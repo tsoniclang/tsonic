@@ -1041,6 +1041,9 @@ export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, quali
   if (decision.operation.kind === "array-extent"
     && (node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "array-extent"))
     emit("operation-type", node, "an array extent may only select its actual checked property read");
+  if (decision.operation.kind === "string-extent"
+    && (node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "string-extent"))
+    emit("operation-type", node, "a string extent may only select its actual checked property read");
   const classTest = node.kind === "BinaryExpression" && node.operatorToken.kind === "InstanceOfKeyword";
   if (classTest || decision.operation.kind === "class-test") {
     const result = table.terms[decision.result];

@@ -255,7 +255,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   function member(row: CheckedMember | CheckedElement): SyntaxCopyResult<CheckedMember | CheckedElement, Stop> {
     const hasKey = "key" in row;
     return admit(hasKey ? 5 : 4, 1, () => following(project.core(row.core), core => {
-      if (row.role === "enum-member" || row.role === "array-extent") return following(valueFields(row.value), value =>
+      if (row.role === "enum-member" || row.role === "array-extent" || row.role === "string-extent") return following(valueFields(row.value), value =>
         copied({ role: row.role, core, value, selectedMember: row.selectedMember }));
       return following(captured(row.accessor, optional(application)), (accessor): SyntaxCopyResult<CheckedMember | CheckedElement, Stop> => {
         const origins = row.origins;

@@ -718,7 +718,8 @@ function optionalObjectValue<Container extends ObjectContainer>(annotation: Obje
 }
 
 function selectedField(access: Access): DefId | null {
-  if (access.questionDotToken !== null || access.tsonic.role === "enum-member" || access.tsonic.role === "array-extent" || access.tsonic.origins.kind !== "available"
+  if (access.questionDotToken !== null || access.tsonic.role === "enum-member" || access.tsonic.role === "array-extent"
+    || access.tsonic.role === "string-extent" || access.tsonic.origins.kind !== "available"
     || access.tsonic.origins.value.length !== 1 || access.tsonic.accessor.kind !== "available" || access.tsonic.accessor.value !== null) return null;
   const origin = access.tsonic.origins.value[0];
   if (origin?.kind !== "declared") return null;

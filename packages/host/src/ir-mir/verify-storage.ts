@@ -8,7 +8,7 @@ import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
 import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingArithmeticOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
-import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
+import { admitWork, chargeWork, densePosition, edgePosition, extentReceiver, findSourceNode, read, reversePostorder, selectedStaticField, selectedStaticRead } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
 import type { SignatureReference, TypeReference } from "./verify-types.js";
 import { ownershipOfMode } from "./local-ownership.js";
@@ -767,7 +767,7 @@ interface DirectProjectionReceiver {
 
 type ReceiverLoad =
   | (DirectProjectionReceiver & { readonly block: MirBlock; readonly statement: number })
-  | { readonly node: NodeId; readonly local: null; readonly block: MirBlock; readonly statement: null };
+  | { readonly node: NodeId; readonly local: null; readonly block: MirBlock; readonly statement: number | null };
 
 interface ReceiverHolder {
   readonly cell: LocalId;
@@ -779,7 +779,7 @@ interface ProjectionReceiverUses {
   readonly uses: ({ readonly node: NodeId; readonly holder: ReceiverHolder } & (
     | { readonly site: PlaceSite; readonly local: LocalRef | null }
     | { readonly site: Extract<MirViolationSite, { readonly kind: "instruction" }>; readonly local: LocalRef | null;
-        readonly call: Extract<MirTerminator, { readonly kind: "call" }> }
+        readonly consumer: NodeId }
   ))[];
 }
 
@@ -813,7 +813,7 @@ function canonicalRational(value: ExactRational, meter: WorkMeter): boolean {
 export function verifyValues(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>,
   places: ReadonlyMap<PlaceId, PlaceLocation>, callableReads: ((node: NodeId) => boolean) | null,
-  callableResults: ((node: NodeId) => boolean) | null, meter: WorkMeter,
+  savedCallResults: ((node: NodeId) => boolean) | null, meter: WorkMeter,
 ): ValueVerification {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const types: TypeReference[] = [];
@@ -846,13 +846,6 @@ export function verifyValues(
   };
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
   const term = (type: TyId): TypeTerm | null => densePosition(type, context.types.terms.length) ? context.types.terms[type] ?? null : null;
-  const selectedStaticField = (node: Expression<TypedPhase>): DefId | null => {
-    if (node.kind !== "PropertyAccessExpression") return null;
-    const phase = node.tsonic;
-    if (phase.role !== "value" && phase.role !== "assignment-target" || phase.selection.kind !== "decided") return null;
-    const location = phase.selection.decision.decision.location;
-    return location.kind === "static" ? location.field.owner : null;
-  };
   const staticTarget = (target: Expression<TypedPhase>): DefId | null => {
     while (target.kind === "ParenthesizedExpression") {
       chargeWork(meter, 1);
@@ -990,6 +983,25 @@ export function verifyValues(
         || local !== null && (actualLocal?.body !== local.body || actualLocal.local !== local.local))
         report("operation-selected", site);
     }
+    if (identity.kind === "string-extent") {
+      if (!admitWork(meter, 2)) return null;
+      const receiver = decision.operands[0];
+      const carrier = receiver === undefined ? null : term(receiver);
+      const result = term(decision.result);
+      if (meter.exhausted) return null;
+      const occurrence = source?.node;
+      const extent = context.selectedNativeFacts.stringExtent;
+      if (value.kind !== "unary" || occurrence?.kind !== "PropertyAccessExpression" || occurrence.tsonic.role !== "string-extent"
+        || decision.execution.kind !== "pure" || decision.operands.length !== 1
+        || carrier?.kind !== "string" && (carrier?.kind !== "literal" || carrier.value.kind !== "string")
+        || extent === null || result?.kind !== "primitive" || result.primitive !== extent.result)
+        report("operation-selected", site);
+      else {
+        if (!admitWork(meter, 1)) return null;
+        const authored = extentReceiver(occurrence.expression, meter);
+        if (authored === null || !verifyExtentOperand(authored, value.operand, occurrence.id, site)) return null;
+      }
+    }
     if (identity.kind === "class-test") {
       if (!admitWork(meter, 3)) return null;
       const occurrence = source?.node;
@@ -1039,6 +1051,16 @@ export function verifyValues(
     }
     if (!admitWork(meter, 1)) return false;
     const input = places.get(operand.place);
+    const shared = savedCallable ? selectedStaticRead(source) : null;
+    if (shared !== null) {
+      if (!admitWork(meter, 1)) return false;
+      const base = body.places[operand.place]?.base;
+      if (base?.kind !== "static" || base.definition !== shared || instruction.step !== null
+        || !sameAuthoredSpan(instruction.origin, source.origin) || holder.loaded !== null) {
+        report("operation-selected", { kind: "instruction", body: body.body, block: block.id, statement });
+      } else holder.loaded = { node: source.id, local: null, block, statement };
+      return true;
+    }
     const classView = source.kind === "Identifier" && source.tsonic.role === "value" && source.tsonic.narrowing?.kind === "class-narrowed";
     if (classView) {
       if (!admitWork(meter, 1)) return false;
@@ -1090,13 +1112,41 @@ export function verifyValues(
     }
     return holder;
   };
-  const retainCallableUse = (cell: LocalId, node: NodeId, local: LocalRef | null,
-    site: Extract<MirViolationSite, { readonly kind: "instruction" }>, call: Extract<MirTerminator, { readonly kind: "call" }>): boolean => {
+  const retainExpressionUse = (cell: LocalId, node: NodeId, local: LocalRef | null,
+    site: Extract<MirViolationSite, { readonly kind: "instruction" }>, consumer: NodeId): boolean => {
     const holder = receiverHolder(cell);
     if (holder === null || !admitWork(meter, 2)) return false;
     const ready = projectionReceivers;
     if (ready === null) throw new Error("A callable holder requires its owning projection inventory.");
-    ready.uses.push({ holder, node, local, site, call });
+    ready.uses.push({ holder, node, local, site, consumer });
+    return true;
+  };
+  const verifyExtentOperand = (expression: Expression<TypedPhase>, operand: MirOperand, consumer: NodeId, site: MirViolationSite): boolean => {
+    if (!admitWork(meter, 1)) return false;
+    if (operand.kind === "constant") {
+      const value = body.constants[operand.constant]?.value;
+      if ((expression.kind === "StringLiteral" || expression.kind === "NoSubstitutionTemplateLiteral")
+        && expression.tsonic.role === "value" && value?.kind === "literal" && value.value.kind === "string") {
+        const authored = expression.tsonic.value;
+        const actual = value.value.value;
+        if (!admitWork(meter, authored.length + actual.length)) return false;
+        if (actual === authored) return true;
+      }
+      report("operation-selected", site);
+      return true;
+    }
+    const base = body.places[operand.place]?.base;
+    if ((base?.kind === "place" || base?.kind === "checked") && base.tir.body === body.body && base.tir.node === expression.id) return true;
+    if (expression.kind === "Identifier" && expression.tsonic.role === "value" && expression.tsonic.resolution.kind === "local") {
+      const root = base?.kind === "local" ? body.locals[base.local] : undefined;
+      if (!sameSourceLocal(root?.source, expression.tsonic.resolution.local)) report("operation-selected", site);
+      return true;
+    }
+    const location = places.get(operand.place);
+    if ((expression.kind === "CallExpression" || selectedStaticRead(expression) !== null)
+      && location?.direct === true && location.root?.role.kind === "temporary"
+      && site.kind === "instruction") return retainExpressionUse(location.root.id, expression.id, null, site, consumer);
+    report("operation-selected", site);
     return true;
   };
   const useType = (operand: MirOperand, source: SourceNode["node"] | undefined, site: MirViolationSite): TyId | null => {
@@ -1534,10 +1584,10 @@ export function verifyValues(
         if (terminator.range !== null) operandType(terminator.range, site);
         break;
       case "call": {
-        if (callableResults !== null || projectedResults !== null) {
+        if (savedCallResults !== null || projectedResults !== null) {
           if (!admitWork(meter, 1)) return result;
           const source = sourceNode?.node;
-          if (source?.kind === "CallExpression" && (projectedResults?.has(source.id) === true || callableResults?.(source.id) === true)) {
+          if (source?.kind === "CallExpression" && (projectedResults?.has(source.id) === true || savedCallResults?.(source.id) === true)) {
             if (!admitWork(meter, 3)) return result;
             const output = terminator.destination === null ? undefined : places.get(terminator.destination);
             if (!sameAuthoredSpan(terminator.origin, source.origin) || terminator.step !== null
@@ -1655,7 +1705,7 @@ export function verifyValues(
             const place = operand.kind === "place" ? body.places[operand.place] : undefined;
             const root = operand.kind === "place" ? places.get(operand.place)?.root : undefined;
             if (root?.role.kind === "temporary" && place?.base.kind === "local") {
-              if (!retainCallableUse(root.id, authored.id, expected, site, terminator)) return result;
+              if (!retainExpressionUse(root.id, authored.id, expected, site, terminator.tir.node)) return result;
             } else report("operation-selected", site);
           } else if (authored?.kind === "Identifier" && authored.tsonic.role === "value"
             && authored.tsonic.resolution.kind === "definition") {
@@ -1668,7 +1718,7 @@ export function verifyValues(
             if (!admitWork(meter, 2)) return result;
             const location = operand.kind === "place" ? places.get(operand.place) : undefined;
             if (location?.direct !== true || location.root?.role.kind !== "temporary") report("operation-selected", site);
-            else if (!retainCallableUse(location.root.id, authored.id, null, site, terminator)) return result;
+            else if (!retainExpressionUse(location.root.id, authored.id, null, site, terminator.tir.node)) return result;
           } else if (authored !== null) {
             report("operation-selected", site);
           }
@@ -1777,8 +1827,8 @@ export function verifyValues(
     if (use === undefined) throw new Error("A retained receiver must have its actual projection.");
     const loaded = use.holder.loaded;
     if (loaded === null || !Object.is(loaded.node, use.node)
-      || (use.local === null ? loaded.statement !== null : !sameSourceLocal(loaded.local, use.local))) {
-      report("call" in use ? "operation-selected" : "projection-valid", use.site);
+      || (use.local === null ? loaded.local !== null : !sameSourceLocal(loaded.local, use.local))) {
+      report("consumer" in use ? "operation-selected" : "projection-valid", use.site);
       continue;
     }
     if (admitted === null) {
@@ -1806,13 +1856,13 @@ export function verifyValues(
       admitted.byLocal.set(use.holder.cell, fact);
     }
     if (!admitWork(meter, 1)) return result;
-    if ("call" in use) {
+    if ("consumer" in use) {
       if (!admitWork(meter, callable === null ? 7 : 3)) return result;
       const owned = callable ??= { facts: new Set(), sites: new Map() };
       (admitted.overwritten ??= new Map()).set(use.holder.cell, fact);
       owned.facts.add(fact);
-      if (owned.sites.has(use.call.tir.node)) report("operation-selected", use.site);
-      else owned.sites.set(use.call.tir.node, fact);
+      if (owned.sites.has(use.consumer)) report("operation-selected", use.site);
+      else owned.sites.set(use.consumer, fact);
     } else {
       if (loaded.statement === null) {
         if (!admitWork(meter, admitted.overwritten === null ? 2 : 1)) return result;

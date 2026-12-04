@@ -1,7 +1,7 @@
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { ElementAccessExpression, Expression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, ParameterMapping } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
@@ -432,11 +432,43 @@ export function argumentRequiresTransferProof(mapping: ParameterMapping | undefi
     && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
 }
 
+export function extentReceiver(expression: Expression<TypedPhase>, meter: WorkMeter): Expression<TypedPhase> | null {
+  while (expression.kind === "ParenthesizedExpression" || expression.kind === "NonNullExpression"
+    || expression.kind === "SatisfiesExpression" || expression.kind === "AsExpression" || expression.kind === "TypeAssertionExpression") {
+    if (!admitWork(meter, 1)) return null;
+    const value = expression.tsonic;
+    if ("role" in value || value.conversion.kind !== "identity" || value.narrowing !== null) break;
+    expression = expression.expression;
+  }
+  return expression;
+}
+
+export function selectedStaticField(node: TirSyntaxOccurrence): DefId | null {
+  if (node.kind !== "PropertyAccessExpression") return null;
+  const phase = node.tsonic;
+  if (phase.role !== "value" && phase.role !== "assignment-target" || phase.selection.kind !== "decided") return null;
+  const location = phase.selection.decision.decision.location;
+  return location.kind === "static" ? location.field.owner : null;
+}
+
+export function selectedStaticRead(node: TirSyntaxOccurrence): DefId | null {
+  if (node.kind === "Identifier" && node.tsonic.role === "value" && node.tsonic.resolution.kind === "static")
+    return node.tsonic.resolution.declaration.owner;
+  return node.kind === "PropertyAccessExpression" && node.tsonic.role === "value" ? selectedStaticField(node) : null;
+}
+
+function retainCallResult(saved: Set<NodeId> | null, node: NodeId, meter: WorkMeter): Set<NodeId> | null {
+  if (!admitWork(meter, saved === null ? 2 : 1)) return null;
+  const results = saved ?? new Set<NodeId>();
+  results.add(node);
+  return results;
+}
+
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverArgumentTransfers: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
     readonly accessors: readonly MirAccessorSyntax[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
     readonly callableReads: ((node: NodeId) => boolean) | null;
-    readonly callableResults: ((node: NodeId) => boolean) | null } | null {
+    readonly savedCallResults: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -474,7 +506,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   let cleanup = false;
   let accessors: MirAccessorSyntax[] | null = null;
   let callableReads: Set<NodeId> | null = null;
-  let callableResults: Set<NodeId> | null = null;
+  let savedCallResults: Set<NodeId> | null = null;
   let argumentTransfers: Map<NodeId, TirSelectedArguments> | null = null;
   const retainArgumentTransfers = (at: NodeId, transport: TirSelectedArguments): boolean => {
     for (let position = 0; position < transport.parameters.length; position += 1) {
@@ -514,6 +546,19 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
         operation(node.tsonic.advance);
       }
       if ("operation" in payload && payload.operation !== null && payload.operation.kind === "decided") operation(payload.operation.decision);
+      if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "string-extent") {
+        if (!admitWork(meter, 1)) return null;
+        const receiver = extentReceiver(node.expression, meter);
+        if (receiver === null) return null;
+        if (receiver.kind === "CallExpression") {
+          savedCallResults = retainCallResult(savedCallResults, receiver.id, meter);
+          if (savedCallResults === null) return null;
+        }
+        if (selectedStaticRead(receiver) !== null) {
+          if (!admitWork(meter, callableReads === null ? 2 : 1)) return null;
+          (callableReads ??= new Set()).add(receiver.id);
+        }
+      }
       if ("calculation" in payload && payload.calculation !== null && payload.calculation.kind === "decided") operation(payload.calculation.decision);
       if ("construction" in payload && payload.construction.kind === "decided") operation(payload.construction.decision);
       // Both arms of a conversion carry the operation that performs it: the conversion identity, or the core or
@@ -541,8 +586,8 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
             (callableReads ??= new Set()).add(operand.id);
           } else if (operand.kind === "CallExpression" && "application" in operand.tsonic
             && operand.tsonic.application.kind === "decided") {
-            if (!admitWork(meter, callableResults === null ? 2 : 1)) return null;
-            (callableResults ??= new Set()).add(operand.id);
+            savedCallResults = retainCallResult(savedCallResults, operand.id, meter);
+            if (savedCallResults === null) return null;
           }
         }
         const mapping = selected.callee.decision.parameters.at(-1);
@@ -608,10 +653,10 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   if (meter.exhausted) return null;
   const retained = callableReads;
   if (retained !== null && !admitWork(meter, 1)) return null;
-  const returned = callableResults;
+  const returned = savedCallResults;
   if (returned !== null && !admitWork(meter, 1)) return null;
   return { nodes, cleanup, accessors, argumentTransfers, callableReads: retained === null ? null : node => retained.has(node),
-    callableResults: returned === null ? null : node => returned.has(node) };
+    savedCallResults: returned === null ? null : node => returned.has(node) };
 }
 
 export function validOrigin(origin: Origin): boolean {
@@ -797,7 +842,7 @@ export function verifySelections(
     if (selected.permissionScope !== null && !knownNode(selected.permissionScope)) report("tir-node-resolves", site);
     const identity = selected.decision.operation;
     if (identity.kind === "library" || identity.kind === "core") definition(identity.declaration, site);
-    if (identity.kind === "array-extent") definition(identity.declaration.owner, site);
+    if (identity.kind === "array-extent" || identity.kind === "string-extent") definition(identity.declaration.owner, site);
     if (identity.kind === "class-test") {
       definition(identity.target.owner, site);
       if (identity.qualifier.body !== body.body || !knownNode(identity.qualifier.node)) report("tir-node-resolves", site);

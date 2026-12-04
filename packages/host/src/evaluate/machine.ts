@@ -443,6 +443,18 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     stringOperation(machine, operation, selected.decision.result, site);
     return;
   }
+  if (operation.kind === "string-extent") {
+    if (!arithmetic(machine, 2, site.origin)) return;
+    const extent = machine.deps.selectedNativeFacts.stringExtent;
+    const values = current(machine).values;
+    const receiver = values[0];
+    if (extent === null || extent.unit !== "utf16-code-unit" || values.length !== 1 || receiver?.kind !== "string")
+      return fail("Evaluate needs the actual selected UTF-16 string value and extent law.", site.origin);
+    const length = receiver.value.length;
+    if (length > extent.maximumCodeUnits) return fail("An evaluated string exceeded its selected native extent domain.", site.origin);
+    putNumber(machine, { numerator: BigInt(length), denominator: 1n, negativeZero: false }, selected.decision.result, site, "observation");
+    return;
+  }
   if (!nativeBoolean && operation.kind !== "boolean-operator" && operation.kind !== "absence-test") return fail("Evaluate needs the actual selected native operation law.", site.origin);
   const first = current(machine).values[0];
   if (first === undefined) return fail("A selected boolean operation must have its actual operand.", site.origin);

@@ -287,6 +287,7 @@ export type TypedMember =
   | (TypedValue & { readonly role: "intrinsic-symbol" })
   | (TypedValue & { readonly role: "enum-member"; readonly resolution: TirEnumResolution })
   | (TypedValue & { readonly role: "array-extent"; readonly operation: RuleOutcome<TypedOperation> })
+  | (TypedValue & { readonly role: "string-extent"; readonly operation: RuleOutcome<TypedOperation> })
   | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess };
 
 export type TypedIndex =

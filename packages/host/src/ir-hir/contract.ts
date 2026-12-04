@@ -4706,6 +4706,7 @@ export interface CheckedMemberTarget extends HirCoreCarrier {
 export type CheckedMember = CheckedMemberValue | CheckedMemberTarget | (HirCoreCarrier & (
   | { readonly role: "enum-member"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "array-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
+  | { readonly role: "string-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
 ));
 
 export type CheckedNamedElement = (CheckedMemberValue | CheckedMemberTarget) & { readonly key: MemberKey };

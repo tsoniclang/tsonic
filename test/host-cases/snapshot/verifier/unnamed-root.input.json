@@ -112,6 +112,7 @@
       "typeTestFailure": "unwind",
       "allocationFailure": "observable",
       "arrayConstruction": null,
+      "stringExtent": null,
       "arrayExtents": [],
       "handleActivation": "at-creation",
       "destinationCheck": "before-value",

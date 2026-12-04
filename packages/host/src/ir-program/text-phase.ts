@@ -497,7 +497,7 @@ export function textTypedMember(value: TypedMember): TextWork {
   return deferred(value, () => {
     if (value.role === "declaration-name-expression") return textNameExpression(value);
     switch (value.role) {
-      case "value": case "enum-member": case "array-extent": case "intrinsic-symbol":
+      case "value": case "enum-member": case "array-extent": case "string-extent": case "intrinsic-symbol":
         return record("TypedMember", [
       field("type", numericIdentity("t", value.type)),
       field("convertedType", numericIdentity("t", value.convertedType)),
@@ -508,7 +508,7 @@ export function textTypedMember(value: TypedMember): TextWork {
       field("role", text(value.role)),
       ...(value.role === "intrinsic-symbol" ? [] : [
         value.role === "enum-member" ? field("resolution", textTirResolution(value.resolution))
-          : value.role === "array-extent" ? field("operation", textRuleOutcome(value.operation, textTypedOperation))
+          : value.role === "array-extent" || value.role === "string-extent" ? field("operation", textRuleOutcome(value.operation, textTypedOperation))
           : field("selection", textRuleOutcome(value.selection, textMemberSelection)),
       ]),
     ]);

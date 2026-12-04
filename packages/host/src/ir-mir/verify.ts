@@ -413,7 +413,7 @@ export function decisionReferences(
           if (meter.exhausted) return;
         }
         break;
-      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test": case "array-extent": case "class-test":
+      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test": case "array-extent": case "string-extent": case "class-test":
       case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset": case "type-query": case "discard": break;
     }
   };
@@ -518,12 +518,12 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   const source = sourceNodes(input.source, texts, meter, input.selectedNativeFacts.interfaceReferenceView === "preserve-reference"
     || input.selectedNativeFacts.nonOptionalSumConstruction === "native-value");
   if (source === null) return refusal;
-  const { nodes, cleanup, accessors, argumentTransfers, callableReads, callableResults } = source;
+  const { nodes, cleanup, accessors, argumentTransfers, callableReads, savedCallResults } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
   if (rows === null) return refusal;
   const places = placeLocations(body, meter);
   if (places === null) return refusal;
-  const values = verifyValues(body, input, nodes, places, callableReads, callableResults, meter);
+  const values = verifyValues(body, input, nodes, places, callableReads, savedCallResults, meter);
   if (meter.exhausted) return refusal;
   const types = values.types;
   const signatures = values.signatures;

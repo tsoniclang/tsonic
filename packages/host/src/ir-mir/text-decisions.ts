@@ -697,6 +697,9 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("declaration", () => itemRef, value => value.declaration, declaration =>
       field("holding", () => literals(["in-place", "by-reference"]), value => value.holding, holding =>
         finish(() => ({ kind: "array-extent", declaration, holding })))));
+  const stringExtentOperation = record<Extract<OperationIdentity, { readonly kind: "string-extent" }>>("string-extent", () =>
+    field("declaration", () => itemRef, value => value.declaration, declaration =>
+      finish(() => ({ kind: "string-extent", declaration }))));
 
   function constructionOperation<Kind extends "object-construction" | "array-construction">(kind: Kind) {
     return record<{ readonly kind: Kind; readonly parts: readonly ConstructionPartDecision[] }>(kind, () =>
@@ -770,7 +773,8 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationIdentity: Wire<OperationIdentity> = variants([
     choice("native-operator", () => nativeOperation), choice("bigint-operator", () => bigintOperation),
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
-    choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
+    choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation),
+    choice("string-extent", () => stringExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
     choice("array-construction", () => constructionOperation("array-construction")), choice("exact-array-construction", () => exactArrayConstruction), choice("protocol", () => protocol),
     choice("conversion", () => conversionOperation), choice("native-sum-injection", () => sumInjection), choice("native-sum-projection", () => sumProjection),
     choice("library", () => declaredOperation("library")), choice("core", () => declaredOperation("core")),
@@ -785,6 +789,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       case "absence-test": return absenceOperation.write(value, path, next);
       case "class-test": return classTest.write(value, path, next);
       case "array-extent": return arrayExtentOperation.write(value, path, next);
+      case "string-extent": return stringExtentOperation.write(value, path, next);
       case "object-construction": case "array-construction": return constructionOperation(value.kind).write(value, path, next);
       case "exact-array-construction": return exactArrayConstruction.write(value, path, next);
       case "protocol": return protocol.write(value, path, next);

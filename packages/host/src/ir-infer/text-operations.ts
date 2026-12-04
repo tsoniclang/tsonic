@@ -250,7 +250,7 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, stringExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
@@ -259,6 +259,7 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
       case "absence-test": return absenceTestSchema.stage(value);
       case "class-test": return classTestSchema.stage(value);
       case "array-extent": return arrayExtentOperationSchema.stage(value);
+      case "string-extent": return stringExtentOperationSchema.stage(value);
       case "object-construction": return objectConstructionSchema.stage(value);
       case "array-construction": return arrayConstructionSchema.stage(value);
       case "exact-array-construction": return exactArrayConstructionSchema.stage(value);
@@ -318,6 +319,10 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
     const holding = read("holding", () => holdingSchema, value => value.holding);
     return { fields: [declaration, holding], value: () => ({ kind: "array-extent", declaration: declaration.value(), holding: holding.value() }) };
+  });
+  const stringExtentOperationSchema = recordSchema<Extract<OperationIdentity, { readonly kind: "string-extent" }>>("StringExtentOperation", "string-extent", read => {
+    const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
+    return { fields: [declaration], value: () => ({ kind: "string-extent", declaration: declaration.value() }) };
   });
 
   const objectConstructionSchema = recordSchema<ObjectConstructionRecord>("ObjectConstruction", "object-construction", read => {

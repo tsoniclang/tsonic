@@ -1,6 +1,6 @@
 import type { InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
@@ -995,17 +995,18 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
   readonly origins: Hir.CapturedFact<readonly MemberOrigin[]>;
   readonly accessor: Hir.CapturedFact<Hir.HirApplication | null>;
   readonly place: Hir.CapturedFact<Hir.HirStoragePlace>;
-  readonly extent: ItemNodeRef | null;
+  readonly extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null;
 }): Hir.PropertyAccessExpression<Checked> {
   if (node.name.kind !== "Identifier") return throwInvariant(invariant("A checked property retains its actual identifier."));
-  const common = { core: coreOf(lowering, node.id), origins: selected.origins, accessor: selected.accessor };
-  const tsonic: Hir.CheckedMember = access === "read" ? { ...common, role: "value", value }
-    : { ...common, role: "assignment-target", views: value.views, access, place: selected.place };
+  const core = selected.extent?.core ?? coreOf(lowering, node.id);
+  const tsonic: Hir.CheckedMember = selected.extent ?? (access === "read"
+    ? { core, origins: selected.origins, accessor: selected.accessor, role: "value", value }
+    : { core, origins: selected.origins, accessor: selected.accessor, role: "assignment-target", views: value.views, access, place: selected.place });
   return { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
     questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken),
     name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
       tsonic: { core: coreOf(lowering, node.name.id), role: "property-name", key: selected.key, origins: selected.origins } },
-    tsonic: selected.extent === null ? tsonic : { core: common.core, role: "array-extent", value, selectedMember: selected.extent } };
+    tsonic };
 }
 
 function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax> | Hir.ElementAccessExpression<Syntax>, value: Hir.CheckedValue,
@@ -1074,19 +1075,20 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   const writeOrigins = actualOrigins("write", selected.write, selected.writeDeclarations, arm.writeDeclarations);
   const key = lowerMemberKey(lowering, member.key);
   if (key.kind !== "complete") return key;
-  let extent: ItemNodeRef | null = null;
+  let extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null = null;
   if (selected.nativeExtent !== null) {
-    const source = selected.nativeExtent;
     if (access !== "read" || selected.callCallee || readFact.kind !== "available"
       || key.value.kind !== "text" || key.value.value !== "length"
-      || !sameSource(source, primary) || selected.readDeclarations.length !== 1
-      || !sameSource(selected.readDeclarations[0], source))
-      return throwInvariant(invariant("An array extent retains its actual selected native read declaration."));
-    const representation = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
-    if (representation.kind !== "complete") return representation;
-    if (representation.value.kind !== "available" || readType(lowering.deps.types, representation.value.value).kind !== "array")
-      return throwInvariant(invariant("A native extent read retains its actual array receiver."));
-    extent = { owner: lowering.deps.definitionOf(source), node: source.node };
+      || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
+      return throwInvariant(invariant("A native extent retains its actual selected read declaration."));
+    if (selected.nativeExtent === "array-extent") {
+      const representation = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
+      if (representation.kind !== "complete") return representation;
+      if (representation.value.kind !== "available" || readType(lowering.deps.types, representation.value.value).kind !== "array")
+        return throwInvariant(invariant("A native extent read retains its actual array receiver."));
+    }
+    extent = { core: coreOf(lowering, node.id), role: selected.nativeExtent, value,
+      selectedMember: { owner: lowering.deps.definitionOf(primary), node: primary.node } };
   }
   let place: Hir.CapturedFact<Hir.HirStoragePlace> = missing;
   if (access !== "read") {

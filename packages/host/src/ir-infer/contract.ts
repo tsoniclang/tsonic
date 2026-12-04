@@ -1,7 +1,7 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
-import type { NativeSumInjection, SelectedNativeSumFacts } from "../ir-types/contract.js";
+import type { NativeSumInjection, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
@@ -93,13 +93,13 @@ export interface WrittenOperatorConstraint extends OperatorConstraintInputs {
   readonly permissionScope: NodeRef | null;
 }
 
-export interface ArrayExtentConstraint extends OperatorConstraintInputs {
-  readonly operator: "array-extent";
+export interface ExtentConstraint extends OperatorConstraintInputs {
+  readonly operator: "array-extent" | "string-extent";
   readonly declaration: ItemNodeRef;
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ArrayExtentConstraint;
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -807,6 +807,7 @@ export type OperationIdentity =
   | { readonly kind: "absence-test"; readonly negated: boolean }
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
+  | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
   | { readonly kind: "object-construction" | "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
   | NativeArrayConstructionOperation
   | { readonly kind: "protocol"; readonly protocol: ProtocolKind; readonly asynchronous: boolean;
@@ -1355,7 +1356,7 @@ export interface InferenceBindingInput {
   readonly solution: Solution | null;
 }
 
-export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedNativeSumFacts {
+export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;

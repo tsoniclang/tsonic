@@ -595,13 +595,13 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "PropertyAccessExpression": {
       const payload = node.tsonic;
       if (payload.role === "enum-member") return enumOperand(lowering, node, payload, payload.resolution);
-      if (payload.role === "array-extent") {
+      if (payload.role === "array-extent" || payload.role === "string-extent") {
         const operation = payload.operation.kind === "decided" ? payload.operation.decision : null;
         const selection = operation?.decision.operation;
-        if (operation === null || selection?.kind !== "array-extent" || node.questionDotToken !== null)
-          return callerDefect("an array extent has no actual selected native read", node.origin);
+        if (operation === null || selection?.kind !== payload.role || node.questionDotToken !== null)
+          return callerDefect("a native extent has no actual selected read", node.origin);
         value(lowering, payload, node);
-        const direct = selection.holding === "in-place" ? directStaticValue(node.expression) : null;
+        const direct = selection.kind === "array-extent" && selection.holding === "in-place" ? directStaticValue(node.expression) : null;
         lowering.work.push({ kind: "operation", node, operation, form: "unary" });
         if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
         else {

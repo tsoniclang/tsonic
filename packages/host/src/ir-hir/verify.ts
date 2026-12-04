@@ -910,7 +910,8 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         || member.tsonic.declaration.kind !== "definition" || member.tsonic.declaration.definition !== selected.owner)
         report("definition-reference", site, "an enum access must retain its actual checked selector, nominal type and member");
     }
-    if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") && node.tsonic.role === "array-extent") {
+    if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
+      && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent")) {
       const selected = node.tsonic.selectedMember;
       const member = sourceNodeData({ kind: "item", value: selected }, module, inventory, context, paths)?.node;
       const name = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.tsonic : null;
@@ -921,7 +922,17 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         || original?.kind !== "declared" || original.declaration !== selected.owner
         || member?.kind !== "PropertySignature" || member.tsonic.declaration.kind !== "definition"
         || member.tsonic.declaration.definition !== selected.owner || member.name.kind !== "Identifier" || member.name.text !== "length")
-        report("definition-reference", site, "an array extent read must retain its actual checked length declaration");
+        report("definition-reference", site, node.tsonic.role === "array-extent"
+          ? "an array extent read must retain its actual checked length declaration"
+          : "a string extent read must retain its actual checked length declaration");
+      if (node.tsonic.role === "string-extent") {
+        if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+        const original = originalModule === module ? localSourceNode(entry.source, module, inventory, paths) : context.nodeOf(entry.source);
+        if (original?.kind !== "PropertyAccessExpression" || original.tsonic.role !== "string-extent"
+          || original.expression.id !== node.expression.id || original.tsonic.selectedMember.owner !== selected.owner
+          || original.tsonic.selectedMember.node !== selected.node)
+          report("definition-reference", site, "a string extent must match its actual independently captured receiver and declaration");
+      }
     }
     const capturedApplication = node.kind === "CallExpression" || node.kind === "NewExpression" ? node.tsonic.application : null;
     if (node.kind === "CallExpression" || node.kind === "NewExpression") {

@@ -539,19 +539,22 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role, resolution) => ({
         type, convertedType, conversion, narrowing, evidenceIndex, demand, role, resolution,
       })));
-  const arrayExtent = defineRecord<Extract<TypedMember, { readonly role: "array-extent" }>>("TypedMember@array-extent", "TypedMember",
-    { field: "role", value: "array-extent" }, "TypedMember", null, null, fields => fields
+  const extentMember = <Role extends "array-extent" | "string-extent">(tag: Role) =>
+    defineRecord<TypedValue & { readonly role: Role; readonly operation: RuleOutcome<TypedOperation> }>("TypedMember@" + tag, "TypedMember",
+    { field: "role", value: tag }, "TypedMember", null, null, fields => fields
       .field("type", "t", value => referenceWork("t", value.type), typeReader)
       .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
       .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
       .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
       .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
       .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
-      .field("role", "'array-extent", value => scalarWork("'array-extent", value.role), literalReader<"array-extent">("'array-extent", ["array-extent"]))
+      .field("role", "'" + tag, value => scalarWork("'" + tag, value.role), literalReader("'" + tag, [tag]))
       .field("operation", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.operation), lazyReader(() => read.work_O_TypedOperation_.reader))
       .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation) => ({
         type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation,
       })));
+  const arrayExtent = extentMember("array-extent");
+  const stringExtent = extentMember("string-extent");
   const intrinsicSymbol = defineRecord<Extract<TypedMember, { readonly role: "intrinsic-symbol" }>>("TypedMember@intrinsic-symbol", "TypedMember",
     { field: "role", value: "intrinsic-symbol" }, "TypedMember", null, null, fields => typedValueFields(fields)
       .field("role", "'intrinsic-symbol", value => scalarWork("'intrinsic-symbol", value.role), literalReader<"intrinsic-symbol">("'intrinsic-symbol", ["intrinsic-symbol"]))
@@ -800,9 +803,10 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       case "enum-member": return enumMember.write(value);
       case "intrinsic-symbol": return intrinsicSymbol.write(value);
       case "array-extent": return arrayExtent.write(value);
+      case "string-extent": return stringExtent.write(value);
       case "assignment-target": return work_TypedMember_assignment_target.write(value);
     }
-  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, intrinsicSymbol.reader, arrayExtent.reader]);
+  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, intrinsicSymbol.reader, arrayExtent.reader, stringExtent.reader]);
   const indexDecision = defineRecord<IndexDecision>("IndexDecision", "IndexDecision", null, "IndexDecision", null, null, fields => fields
     .field("carrier", "IndexCarrier", value => scalarWork("IndexCarrier", value.carrier), literalReader<IndexDecision["carrier"]>("IndexCarrier", ["array", "fixed-array"]))
     .field("holding", "ReceiverAccess", value => scalarWork("ReceiverAccess", value.holding), literalReader<IndexDecision["holding"]>("ReceiverAccess", ["in-place", "by-reference"]))

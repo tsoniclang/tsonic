@@ -127,7 +127,17 @@ export interface SelectedFloatingArithmeticFacts {
   readonly floatingArithmetic: readonly NativeFloatingArithmetic[];
 }
 
-export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts {
+export interface NativeStringExtent {
+  readonly unit: "utf16-code-unit";
+  readonly result: "float64";
+  readonly maximumCodeUnits: number;
+}
+
+export interface SelectedStringExtentFacts {
+  readonly stringExtent: NativeStringExtent | null;
+}
+
+export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, SelectedStringExtentFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;

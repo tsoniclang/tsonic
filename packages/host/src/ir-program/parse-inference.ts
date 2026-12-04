@@ -445,7 +445,7 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
 }
 
 export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: OperationIdentity) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
+  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","string-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -479,6 +479,9 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
             fieldText<ReceiverAccess, Root>(cursor, fields, "holding", (next, done) =>
               atomicText(next, value => readStringChoice(value, ["in-place", "by-reference"]), done), holding =>
                 atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration, holding }, finish))));
+        case "string-extent":
+          return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration }, finish)));
         case "object-construction":
         case "array-construction":
           return fieldText<readonly (ConstructionPartDecision)[], Root>(cursor, fields, "parts", (next, done) => arrayText(next, readConstructionPartDecisionText, done), partsValue =>

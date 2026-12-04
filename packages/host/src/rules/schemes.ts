@@ -1,8 +1,9 @@
 import type { ErrorValue, Result } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
-  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   IterationContributionScheme, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
@@ -192,9 +193,30 @@ export function indexScheme(deps: RulesDeps): IndexContributionScheme {
   };
 }
 
-function selectArrayExtent(deps: RulesDeps, constraint: ArrayExtentConstraint, operands: readonly TypeEvidence[]): OperationDecision {
+function selectExtent(deps: RulesDeps, constraint: ExtentConstraint, operands: readonly TypeEvidence[],
+  work: RuleWork, origin: () => Origin): OperationDecision | TypePublicationStop | Extract<Result<never>, { readonly kind: "refused" }> {
   const selected = operands[0];
-  if (operands.length !== 1 || selected === undefined) return callerDefect("an array extent requires its actual sole receiver", null);
+  if (operands.length !== 1 || selected === undefined) return callerDefect("a native extent requires its actual sole receiver", null);
+  if (constraint.operator === "string-extent") {
+    const read = admitTypePublicationStep(work.typeWork, 2);
+    if (read !== null) return read;
+    const receiver = readType(deps.types, selected.type);
+    if (receiver.kind !== "string" && (receiver.kind !== "literal" || receiver.value.kind !== "string"))
+      return notDecidedYet("an extent without its actual native string receiver", null);
+    const extent = deps.selectedNativeFacts.stringExtent;
+    if (extent === null) {
+      const room = admitTypePublicationStep(work.typeWork, 1, 8);
+      if (room !== null) return room;
+      const code = hostDiagnosticCode("TSONIC_STRING_EXTENT");
+      return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+        site: { kind: "source", origin: origin() }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
+        message: "The selected target does not supply a native UTF-16 string extent." }] };
+    }
+    const retain = admitTypePublicationStep(work.typeWork, 2, 3);
+    if (retain !== null) return retain;
+    return { kind: "selected", operation: { kind: "string-extent", declaration: constraint.declaration },
+      operands: [selected.type], result: internType(deps.types, { kind: "primitive", primitive: extent.result }), execution: { kind: "pure" } };
+  }
   const receiver = readType(deps.types, selected.type);
   if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
     return notDecidedYet("an extent without its actual native array receiver", null);
@@ -237,8 +259,9 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
         decision: { kind: "error", error }, selectedCandidate: null,
       });
       const evidence = operands.map(operand => operand.value);
-      const operation = value.operator === "array-extent" ? selectArrayExtent(deps, value, evidence)
+      const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
+      if (operation.kind === "refused") return operation;
       if (operation.kind !== "selected") return refuseTypeConstruction(work.typeWork, operation, input.origin(), work.unit);
       if (variable === null && value.result !== operation.result)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);

@@ -11,8 +11,9 @@ import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/i
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
-import { internType, instanceKey, viewTypes } from "../../packages/host/dist/ir-types/index.js";
+import { internType, instanceKey, nativeFactsKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
+import { evaluate } from "../../packages/host/dist/evaluate/index.js";
 
 test("the checked native extent retains the exact mutable or readonly receiver declaration", async () => {
   assert.equal(typeof process.env.TSONIC_TEST_ADMISSION, "string");
@@ -146,4 +147,108 @@ test("in-place native extent lowering borrows the original verified receiver pla
   const rejected = verifyMir(crossed, mirVerificationContext(run, body, provided));
   assert.equal(rejected.kind, "complete");
   assert.deepEqual(rejected.violations.map(row => row.rule), ["operation-selected"]);
+});
+
+test("selected string extent preserves the primitive source, exact operand and UTF-16 result", async () => {
+  const fixture = await loadFrontFixture();
+  const text = `
+    export function size(value: string, crossed: string): number { return value.length + crossed.length; }
+    export function literal(): number { return ("🌱\\uD800x").length; }
+    function identity(value: string): string { return value; }
+    export function applied(value: string, other: string): number {
+      return identity(other).length + identity(value).length;
+    }
+  `;
+  const base = analysisInput(fixture, "es5", text, ["size", "literal", "applied"]);
+  const stringExtent = { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 9007199254740991 };
+  const nativeFacts = { ...base.snapshot.nativeFacts, stringExtent };
+  assert.deepEqual(verifyNativeFacts(nativeFacts), []);
+  assert.notEqual(nativeFactsKey(nativeFacts), nativeFactsKey(base.snapshot.nativeFacts));
+  for (const invalid of [{ maximumCodeUnits: 9007199254740992 }, { unit: "byte" }, { result: "int64" }]) {
+    const findings = verifyNativeFacts({ ...nativeFacts, stringExtent: { ...stringExtent, ...invalid } });
+    assert.deepEqual(findings.map(row => [row.rule, row.site.field]), [["native-fact-value", "stringExtent"]]);
+  }
+  const missing = analyzeHostProgram(analysisInput(fixture, "es5",
+    "export function size(value: string): number { return value.length; }", ["size"]));
+  assert.equal(missing.kind, "refused");
+  assert.deepEqual(missing.diagnostics.map(row => row.code.name), ["TSONIC_STRING_EXTENT"]);
+  const inputs = { ...base, snapshot: { ...base.snapshot, nativeFacts } };
+  const source = captureSourceBarrier(inputs);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const { module } = source.value.modules.find(row => row.module.module === inputs.snapshot.entryPoint);
+  const checked = indexSyntaxTree(module.tree).filter(node => node.kind === "PropertyAccessExpression");
+  assert.deepEqual(checked.map(node => node.tsonic.role), Array(5).fill("string-extent"));
+  for (const row of checked) {
+    const sourceDeclaration = row.name.tsonic.origins.value[0].declaration;
+    assert.deepEqual(row.tsonic.selectedMember, source.value.checked.declarationSourceOf(sourceDeclaration).value);
+  }
+  const wire = printHir(module);
+  const decoded = parseHir(wire);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printHir(decoded.value) === wire, true);
+  const other = captureSourceBarrier(analysisInput(fixture, "es5", `
+    type Box = { readonly length: number };
+    export function ordinary(box: Box): number { return box.length; }
+    export function apparent(box: String): number { return box.length; }
+  `));
+  assert.equal(other.kind, "ok", other.diagnostics[0]?.message);
+  const otherModule = other.value.modules.find(row => row.module.module === inputs.snapshot.entryPoint).module;
+  const ordinary = indexSyntaxTree(otherModule.tree).filter(node => node.kind === "PropertyAccessExpression");
+  assert.deepEqual(ordinary.map(node => node.tsonic.role), ["value", "value"]);
+  assert.equal(ordinary[1].name.tsonic.origins.value[0].declaration, checked[0].tsonic.selectedMember.owner);
+  const typed = typeSourceBarrier(inputs, source.value, createAccount(inputs.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const interner = source.value.types;
+  const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+  const run = { selectedNativeFacts: nativeFacts, interner, table: viewTypes(interner), defs,
+    lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    bodyOwner: identity => source.value.checked.bodies.get(identity)?.owner ?? null,
+    bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
+  const compareArtifact = (value, print, parse) => {
+    const original = print(value);
+    const decoded = parse(original);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(print(decoded.value) === original, true);
+    return decoded.value;
+  };
+  for (const [name, count] of [["size", 2], ["literal", 0], ["applied", 2]]) {
+    const actual = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(`;${name}]`));
+    const identity = { body: actual.body, bindings: actual.bindings };
+    const unit = { request: { query: "mirBody", key: instanceKey(identity) }, position: { kind: "result" } };
+    const lowered = lowerToMir(lowerMirDeps(run, unit), actual, [], [count]);
+    assert.equal(lowered.kind, "ok", name);
+    compareArtifact(actual, printTir, parseTir);
+    const candidate = compareArtifact(lowered.value, printMir, parseMir);
+    const verify = graph => verifyMir(graph, mirVerificationContext(run, actual, [count]));
+    assert.deepEqual(verify(candidate), { kind: "complete", violations: [] }, name);
+    const choice = candidate.blocks.flatMap(block => block.statements).filter(row =>
+      row.kind === "assign" && row.value.kind === "unary" && row.value.operation.decision.operation.kind === "string-extent");
+    assert.equal(choice.length, name === "literal" ? 1 : 2, name);
+    const selected = name === "applied" ? choice[1] : choice[0];
+    const cross = name === "literal" ? null : name === "size" ? candidate.places.find(row =>
+      row.base.kind === "local" && candidate.locals[row.base.local].role.kind === "parameter"
+        && candidate.locals[row.base.local].role.index === 1)?.id : candidate.blocks.find(row =>
+      row.terminator.kind === "call" && row.terminator.callee.kind === "direct" && row.terminator.destination !== null)?.terminator.destination;
+    if (cross !== null) {
+      assert.equal(typeof cross, "number", name);
+      assert.notEqual(cross, selected.value.operand.place, name);
+      const altered = { ...candidate, blocks: candidate.blocks.map(block => ({ ...block,
+        statements: block.statements.map(row => row === selected
+          ? { ...row, value: { ...row.value, operand: { kind: "place", place: cross } } } : row),
+      })) };
+      assert.equal(verify(altered).violations.some(row => row.rule === "operation-selected"), true, name);
+    } else {
+      const result = evaluate({ types: run.table, typeOf: type => run.table.terms[type],
+        signatureOf: signature => run.table.signatures[signature], selectedNativeFacts: nativeFacts, limits: inputs.limits.evaluation },
+      identity, candidate, [], "compile-time", { query: "constValue", key: [name, "string-extent"] });
+      assert.equal(result.kind, "done");
+      assert.equal(result.value.kind, "ok");
+      assert.deepEqual(result.value.value.value, { kind: "floating", type: candidate.result, bits: 0x4010000000000000n });
+    }
+  }
+  const published = analyzeHostProgram(inputs);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === inputs.snapshot.entryPoint);
+  compareArtifact(chapter, value => printModuleBodies(published.value.index, value), text => parseModuleBodies(published.value.index, text));
 });

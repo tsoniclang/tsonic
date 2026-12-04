@@ -1,5 +1,5 @@
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
-  arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null, captureFreeCallableCreation = null } = {}) {
+  arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null, captureFreeCallableCreation = null, stringExtent = null } = {}) {
   return {
     nonOptionalSumConstruction: null,
     nonOptionalSumProjection: null,
@@ -8,6 +8,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
       { carrier: "int64", holding: "in-place" }, { carrier: "native-int", holding: "in-place" }],
     arrayExtents: [{ carrier: "array", result: arrayExtent }, { carrier: "fixed-array", result: fixedArrayExtent }],
     arrayConstruction: null,
+    stringExtent,
     captureFreeCallableCreation,
     nativeIntegerWidths: [{ carrier: "native-int", bits: 128 }, { carrier: "native-uint", bits: 64 }],
     floatingFormats: [{ carrier: "float64", interchange: "ieee754-binary64",

@@ -50,6 +50,8 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
   if (sum !== null) data.push(["non-optional-sum-construction", sum]);
   const projection = value.nonOptionalSumProjection;
   if (projection !== null) data.push(["non-optional-sum-projection", projection]);
+  const extent = value.stringExtent;
+  if (extent !== null) data.push(["string-extent", extent.unit, extent.result, extent.maximumCodeUnits]);
   return encodeKey(data);
 }
 
@@ -257,6 +259,12 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && (row.interchange === "ieee754-binary16" || row.interchange === "ieee754-binary32" || row.interchange === "ieee754-binary64")
       && typeof row.nanSignObservable === "boolean" && typeof row.nanPayloadObservable === "boolean"
       && typeof row.signalingNaNObservable === "boolean");
+  const stringExtent = value.stringExtent;
+  scalar(stringExtent === null || stringExtent !== undefined && stringExtent.unit === "utf16-code-unit"
+    && stringExtent.result === "float64" && Number.isSafeInteger(stringExtent.maximumCodeUnits)
+    && stringExtent.maximumCodeUnits >= 0 && !Object.is(stringExtent.maximumCodeUnits, -0)
+    && Array.isArray(value.floatingFormats) && value.floatingFormats.some(row =>
+      row?.carrier === "float64" && row.interchange === "ieee754-binary64"), "stringExtent");
   rows(value.floatingArithmetic, "floatingArithmetic", 9, row => encodeKey([row.carrier, row.operation]),
     row => isNativeBinaryFloatPrimitive(row.carrier) && (row.operation === "*" || row.operation === "+" || row.operation === "-")
       && row.law === "nearest-even-gradual-first-quiet");

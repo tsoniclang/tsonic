@@ -3990,22 +3990,29 @@ function selectedMemberOf(scope: CaptureScope, node: Node, occurrence: RawNodeRe
   return acquired.value;
 }
 
-function isNativeArrayExtent(scope: CaptureScope, info: CheckedMember, primary: Node, key: RawMemberKey): boolean {
+function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node, key: RawMemberKey): Extract<RawMemberUse, { readonly kind: "property" }>["nativeExtent"] {
   if (key.kind !== "text" || key.value !== "length" || info.accessMode !== "read" || info.callCallee
     || info.selectedDeclaration !== primary || info.selectedReadDeclaration !== primary || info.sourceReadType === undefined)
-    return false;
-  if (!admit(scope, "edges")) return false;
+    return null;
+  if (!admit(scope, "edges")) return null;
   const { ast } = scope.checked;
-  if (ast.kindName(primary) !== "KindPropertySignature" || !scope.shape.isNumberLike(info.sourceReadType)) return false;
+  if (ast.kindName(primary) !== "KindPropertySignature" || !scope.shape.isNumberLike(info.sourceReadType)) return null;
   const parent = ast.parent(primary);
-  if (parent === undefined || ast.kindName(parent) !== "KindInterfaceDeclaration") return false;
+  if (parent === undefined || ast.kindName(parent) !== "KindInterfaceDeclaration") return null;
   const receiver = info.receiver.type;
   const native = scope.shape.acquireNativeArrayType(receiver, nativeCaptureAdmission(scope));
-  if (native.kind !== "complete" || !admit(scope, "edges")) return false;
+  if (native.kind === "refused" || !admit(scope, "edges")) return null;
   const name = ast.name(parent);
-  if (name === undefined || !scope.shape.isTypeReference(receiver)) return false;
+  if (name === undefined) return null;
+  if (native.kind === "complete" && !scope.shape.isTypeReference(receiver)) return null;
   const actualOwner = scope.checker.getSymbolAtLocation(name);
-  return actualOwner !== undefined && actualOwner === scope.checker.getTypeSymbol(scope.shape.getTypeReferenceTarget(receiver));
+  if (actualOwner === undefined) return null;
+  if (native.kind === "complete")
+    return actualOwner === scope.checker.getTypeSymbol(scope.shape.getTypeReferenceTarget(receiver)) ? "array-extent" : null;
+  const authored = sourceType(scope, { kind: "expression", node: info.receiver.expression });
+  if (authored === undefined || authored.causes.length !== 0 || !scope.shape.isStringLike(authored.type) || !admit(scope, "edges")) return null;
+  return actualOwner === scope.checker.getTypeSymbol(receiver)
+    && actualOwner === scope.checker.getTypeSymbol(scope.shape.getApparentType(authored.type)) ? "string-extent" : null;
 }
 
 function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMemberAccess,
@@ -4149,7 +4156,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
   const readDeclarations = readDeclaration === null ? [] : [readDeclaration];
   const writeDeclarations = writeDeclaration === null ? [] : [writeDeclaration];
-  const nativeExtent = !("argument" in info) && selector === undefined && isNativeArrayExtent(scope, info, primary, member.key) ? selected : null;
+  const nativeExtent = !("argument" in info) && selector === undefined ? nativeExtentOf(scope, info, primary, member.key) : null;
   if (scope.meter.refusal !== null) return null;
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode, callCallee: info.callCallee,
     optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,

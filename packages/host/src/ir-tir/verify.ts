@@ -416,24 +416,32 @@ function hasIndexedTupleBinding(node: ForOfStatement<TypedPhase>, original: ForO
     && candidate.name.id === source.name.id && candidate.name.tsonic.storage === storage;
 }
 
-function verifyArrayExtent(input: TirSemanticVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
+function verifyExtent(input: TirSemanticVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
   original: HirNode | undefined, emit: TirOccurrenceEmit): void {
   const value = node.tsonic;
-  const checked = original?.kind === "PropertyAccessExpression" && original.tsonic.role === "array-extent" ? original.tsonic : null;
-  const operation = value.role === "array-extent" && value.operation.kind === "decided" ? value.operation.decision : null;
+  const checked = original?.kind === "PropertyAccessExpression"
+    && (original.tsonic.role === "array-extent" || original.tsonic.role === "string-extent") ? original.tsonic : null;
+  const role = value.role;
+  const operation = (role === "array-extent" || role === "string-extent") && value.operation.kind === "decided" ? value.operation.decision : null;
   const selected = operation?.decision.operation;
   const operand = operation?.decision.operands[0];
   const carrier = operand === undefined ? undefined : input.types.terms[operand];
   const result = operation === null ? undefined : input.types.terms[operation.decision.result];
-  if (value.role !== "array-extent" || node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null
-    || checked === null || selected?.kind !== "array-extent" || operation === null
+  const fail = () => emit("access-location", node, role === "string-extent" || checked?.role === "string-extent"
+    ? "a string extent must retain its checked declaration, actual receiver and selected native result"
+    : "an array extent must retain its checked declaration, actual receiver and selected native result");
+  if ((role !== "array-extent" && role !== "string-extent") || node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null
+    || checked?.role !== role || selected?.kind !== role || operation === null
     || operation.permissionScope !== null || operation.decision.execution.kind !== "pure" || operation.decision.operands.length !== 1
     || checked.selectedMember.owner !== selected.declaration.owner || checked.selectedMember.node !== selected.declaration.node
-    || typedValueOf(node.expression)?.convertedType !== operand || value.type !== operation.decision.result
-    || (carrier?.kind !== "array" && carrier?.kind !== "fixed-array") || result?.kind !== "primitive"
-    || result.primitive !== nativeArrayExtentOf(input.selectedNativeFacts.arrayExtents, carrier.kind)
-    || selected.holding !== nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, carrier.kind))
-    emit("access-location", node, "an array extent must retain its checked declaration, actual receiver and selected native result");
+    || typedValueOf(node.expression)?.convertedType !== operand || value.type !== operation.decision.result || result?.kind !== "primitive")
+    return fail();
+  if (selected.kind === "array-extent") {
+    if ((carrier?.kind !== "array" && carrier?.kind !== "fixed-array")
+      || result.primitive !== nativeArrayExtentOf(input.selectedNativeFacts.arrayExtents, carrier.kind)
+      || selected.holding !== nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, carrier.kind)) fail();
+  } else if (carrier?.kind !== "string" && (carrier?.kind !== "literal" || carrier.value.kind !== "string")
+    || result.primitive !== input.selectedNativeFacts.stringExtent?.result) fail();
 }
 
 const validRange = (start: number, length: number): boolean =>
@@ -1538,10 +1546,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         emit("refinement-destination", node, "a narrowed catch read requires its actual local storage and independently qualified native class view");
     }
     if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
-      && (node.tsonic.role === "array-extent" || original?.kind === "PropertyAccessExpression" && original.tsonic.role === "array-extent")) {
+      && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent"
+        || original?.kind === "PropertyAccessExpression" && (original.tsonic.role === "array-extent" || original.tsonic.role === "string-extent"))) {
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
-      verifyArrayExtent(input, node, original, emit);
+      verifyExtent(input, node, original, emit);
     }
     if (node.kind === "ElementAccessExpression" && "index" in node.tsonic) {
       const paid = admit({ kind: "row" });

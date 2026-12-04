@@ -126,7 +126,7 @@ function verificationInput(records = {}) {
     constructionOf: () => null, nativeMethodOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
-      arrayExtents: [], arrayConstruction: null, allocationFailure: "observable",
+      arrayExtents: [], arrayConstruction: null, stringExtent: null, allocationFailure: "observable",
       constructionIdentity: "available", derivedFieldInitialization: "after-base",
       arrayIndexFailure: "unwind", fixedArrayIndexFailure: "abort", absentAccessFailure: "abort", destinationCheck: "before-value",
     },

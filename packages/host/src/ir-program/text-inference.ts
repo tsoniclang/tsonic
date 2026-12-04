@@ -366,6 +366,8 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
         return record(value.kind, [field("target", textItemNodeRef(value.target)), field("qualifier", textNodeRef(value.qualifier))]);
       case "array-extent":
         return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)), field("holding", text(value.holding))]);
+      case "string-extent":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration))]);
       case "object-construction":
       case "array-construction":
         return record(value.kind, [

@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, ExtentConstraint, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -404,12 +404,16 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const ruleIdentitySchema = enumSchema("RuleIdentity", ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","operator","literal-fit","protocol","refinement","library","core","closure"]);
 
   const constraintSchema: RecordSchema<Constraint> = unionSchema<Constraint>("Constraint",
-    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
+    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, stringExtentConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
     switch (value.kind) {
       case "eq": return equalityConstraintSchema.stage(value);
       case "flow": return flowConstraintSchema.stage(value);
       case "literal": return literalConstraintSchema.stage(value);
-      case "op": return value.operator === "array-extent" ? arrayExtentConstraintSchema.stage(value) : operatorConstraintSchema.stage(value);
+      case "op": switch (value.operator) {
+        case "array-extent": return arrayExtentConstraintSchema.stage(value);
+        case "string-extent": return stringExtentConstraintSchema.stage(value);
+        default: return operatorConstraintSchema.stage(value);
+      }
       case "member": return memberConstraintSchema.stage(value);
       case "index": return indexConstraintSchema.stage(value);
       case "call": return callConstraintSchema.stage(value);
@@ -455,14 +459,17 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     return { fields: [occurrence, operator, operands, result, permissionScope], value: () => ({ kind: "op", occurrence: occurrence.value(), operator: operator.value(), operands: operands.value(), result: result.value(), permissionScope: permissionScope.value() }) };
   });
 
-  const arrayExtentConstraintSchema = recordSchema<ArrayExtentConstraint>("ArrayExtentConstraint", "array-extent", read => {
+  const extentConstraintSchema = (operator: ExtentConstraint["operator"]) => recordSchema<ExtentConstraint>(
+    operator === "array-extent" ? "ArrayExtentConstraint" : "StringExtentConstraint", operator, read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
     const operands = read("operands", () => arraySchema(tSchema), value => value.operands);
     const result = read("result", () => tSchema, value => value.result);
-    return { fields: [occurrence, declaration, operands, result], value: () => ({ kind: "op", operator: "array-extent",
+    return { fields: [occurrence, declaration, operands, result], value: () => ({ kind: "op", operator,
       occurrence: occurrence.value(), declaration: declaration.value(), operands: operands.value(), result: result.value(), permissionScope: null }) };
   });
+  const arrayExtentConstraintSchema = extentConstraintSchema("array-extent");
+  const stringExtentConstraintSchema = extentConstraintSchema("string-extent");
 
   const memberConstraintSchema = recordSchema<MemberConstraintRecord>("MemberConstraint", "member", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);

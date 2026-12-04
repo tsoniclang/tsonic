@@ -357,6 +357,10 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const holding = value.holding;
       return { kind: "copied", value: () => ({ kind: "array-extent", declaration: { owner, node }, holding }) };
     });
+    case "string-extent": return paidPhase(scan, 3, () => {
+      const { owner, node } = value.declaration;
+      return { kind: "copied", value: () => ({ kind: "string-extent", declaration: { owner, node } }) };
+    });
     case "object-construction": case "array-construction": return paidPhase(scan, 2, () => {
       const kind = value.kind;
       const parts = prepareProjectionRows(scan, value.parts, (read, index) =>

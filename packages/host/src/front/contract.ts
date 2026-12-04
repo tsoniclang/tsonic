@@ -595,7 +595,7 @@ export interface RawPropertyUse {
   readonly writeDeclarations: readonly RawNodeRef[];
   readonly read: RawTypeId | null;
   readonly write: RawTypeId | null;
-  readonly nativeExtent: RawNodeRef | null;
+  readonly nativeExtent: "array-extent" | "string-extent" | null;
   readonly arms: readonly RawMemberArm[];
 }
 

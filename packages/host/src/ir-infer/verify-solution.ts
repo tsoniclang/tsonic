@@ -782,6 +782,20 @@ function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<numbe
   } else if (operation.operation.kind === "array-extent") {
     emit(output, "operation-types", site, "array-extent");
   }
+  if (constraint.operator === "string-extent") {
+    const selected = operation.operation;
+    const receiver = operation.operands[0];
+    const native = receiver === undefined ? undefined : input.types.terms[receiver];
+    const result = input.types.terms[operation.result];
+    const extent = input.selectedNativeFacts.stringExtent;
+    if (selected.kind !== "string-extent" || selected.declaration.owner !== constraint.declaration.owner
+      || selected.declaration.node !== constraint.declaration.node
+      || !input.nodeExists({ kind: "item", value: constraint.declaration })
+      || operation.operands.length !== 1 || operation.execution.kind !== "pure"
+      || native?.kind !== "string" && (native?.kind !== "literal" || native.value.kind !== "string")
+      || extent === null || result?.kind !== "primitive" || result.primitive !== extent.result)
+      emit(output, "operation-types", site, "string-extent");
+  } else if (operation.operation.kind === "string-extent") emit(output, "operation-types", site, "string-extent");
   const expected = (type: TyId): TyId | null => {
     const term = input.types.terms[type];
     if (term === undefined) return null;

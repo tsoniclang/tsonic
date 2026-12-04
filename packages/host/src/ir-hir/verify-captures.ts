@@ -328,6 +328,7 @@ export function createHirSchema(): HirSchema {
     CheckedMember: variants("CheckedMember", "role", [["value", memberValue],
       ["enum-member", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
       ["array-extent", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
+      ["string-extent", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
       ["assignment-target", memberTarget]], core),
     CheckedElement: hirChoice(variants("CheckedMember", "role", [["value", memberValue], ["assignment-target", memberTarget]], core),
       variants("CheckedNamedElement", "role", [["value", [...memberValue, ["key", "MemberKey"]]],
