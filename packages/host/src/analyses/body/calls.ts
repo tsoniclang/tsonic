@@ -25,9 +25,10 @@ export type CallCaptureTransport = { readonly place: PlaceId } & (
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" | "receiver" }>;
-export type ReadAppliedValue = (call: Call, summary: Summary, producer: IncomingValue, path: ProjectionPathId, actual: OriginsId) => OriginsId | DataflowStop;
+export type ReadAppliedValue<State> = (state: State, call: Call, summary: Summary, producer: IncomingValue,
+  path: ProjectionPathId, actual: OriginsId) => OriginsId | DataflowStop;
 
-export function bindIncomingValue(project: ReadAppliedValue, call: Call, summary: Summary, producer: Producer | undefined,
+export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state: State, call: Call, summary: Summary, producer: Producer | undefined,
   captures: readonly CallCaptureTransport[], readCapture: (place: PlaceId) => OriginsId | DataflowStop,
   readParameter: (index: number) => OriginsId | DataflowStop,
   readReceiver: () => OriginsId | DataflowStop): OriginsId | DataflowStop {
@@ -42,7 +43,7 @@ export function bindIncomingValue(project: ReadAppliedValue, call: Call, summary
     actual = readReceiver();
   else return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
   if (typeof actual !== "number" || producer.path === null) return actual;
-  return project(call, summary, producer, producer.path, actual);
+  return project(state, call, summary, producer, producer.path, actual);
 }
 
 export interface CallError {
@@ -523,11 +524,12 @@ export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirT
   return { kind: "complete", value: captures };
 }
 
-export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
+export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, summary: Summary,
   arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
-  createdReturn: CreatedReturn | null, project: ReadAppliedValue, receiverFields: ProjectedReceiverCall | null): DataflowResult<CallValueEffects> {
+  createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
+  receiverFields: ProjectedReceiverCall | null): DataflowResult<CallValueEffects> {
   let usePrimitiveContents = receiverFields === null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
@@ -594,7 +596,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
     if (work !== null) return work;
     const producer = summary.arena.producers[bound.producer];
     if (isCreatedProducer(summary, producer)) continue;
-    const actual = bindIncomingValue(project, operation, summary, producer, captures, captureOrigins, parameterOrigins,
+    const actual = bindIncomingValue(project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins,
       () => receiver ?? frontier(operation, "An incoming receiver requires the actual construction reference."));
     if (typeof actual !== "number") return actual;
     entries.push({ formal: bound.id, actual });

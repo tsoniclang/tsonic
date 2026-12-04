@@ -288,7 +288,7 @@ test("the application kernel remaps a projected return onto the actual caller fi
   const effects = projectionEffects(deps, new Map([[0, "field"]]), null, false, projections, () => null, () => null, {
     lexical: caller.tir.lexicalBindings, scopeOf: definition => source.value.descriptions.get(definition)?.generics ?? null,
   });
-  const apply = () => effects.appliedValue(call, summary, formal, formal.path, held, origins.value, bound, producers, () => null);
+  const apply = () => effects.appliedValue(call, summary, formal, formal.path, held, origins.value, bound, producers, () => null, null);
   const image = apply();
   assert.equal(typeof image, "number");
   assert.equal(apply(), image);
@@ -1950,8 +1950,8 @@ test("an omitted reference formal is initialized by its real body, with no ficti
   ] } };
   const state = current.input.mir.locals.map(() => supplied.origins);
   assert.throws(() => callValueEffects(deps, current.input, operation, invocation.point, invented, pair.facts.arena,
-    operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("An omitted formal cannot request a projected value."), null),
+    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    () => assert.fail("An omitted formal cannot request a projected value."), null, null),
     /actual provided argument/);
 });
 
@@ -3545,7 +3545,6 @@ test("placed calls apply read and write effects to the actual symbolic class rec
     export function make():boolean { new Box(); return true; }
   `, ["make"]);
   const converge = pipelineWiring.summaries.convergeComponent;
-  const boundary = new Error("the normal constructor summary is verified before applying it to a fresh allocation");
   let observed;
   pipelineWiring.summaries.convergeComponent = (deps, component) => {
     const result = converge(deps, component);
@@ -3555,15 +3554,16 @@ test("placed calls apply read and write effects to the actual symbolic class rec
     const selected = result.value.find(row => row.execution === member.execution)?.result;
     assert.equal(selected?.kind, "ok");
     assert.ok(selected.value.summary);
-    observed = { ...selected.value, member, environment: deps.environment, outside: component.outside };
-    throw boundary;
+    observed = { ...selected.value, member, environment: deps.environment, verification: deps.verification, outside: component.outside };
+    return result;
   };
   try {
-    assert.throws(() => analyzeHostProgram(input), error => error === boundary);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   } finally {
     pipelineWiring.summaries.convergeComponent = converge;
   }
-  const { member, summary, facts, environment, outside } = observed;
+  const { member, summary, facts, environment, verification, outside } = observed;
   const [receiver] = summary.parameters;
   assert.deepEqual(receiver.slot, { kind: "receiver" });
   assert.equal(receiver.reads.kind, "complete");
@@ -3577,6 +3577,8 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   const origin = summary.arena.origins[summary.arena.contexts[0].receiver];
   assert.equal(summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer].kind, "receiver");
   const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
+    dispatchAt: at => verification.dispatchAt(account, member.execution, at),
+    classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(input.limits.dataflow);
   assert.equal(run(complete).kind, "complete");
@@ -3620,7 +3622,7 @@ test("scalar fields of local allocations follow held references, not allocation 
     if (member !== undefined && result.kind === "complete") {
       const completed = result.value.find(row => row.execution === member.execution)?.result;
       if (completed?.kind === "ok" && completed.value.facts !== undefined)
-        observed = { member, facts: completed.value.facts, environment: deps.environment, outside: component.outside };
+        observed = { member, facts: completed.value.facts, environment: deps.environment, verification: deps.verification, outside: component.outside };
     }
     return result;
   };
@@ -3632,8 +3634,10 @@ test("scalar fields of local allocations follow held references, not allocation 
   }
   assert.equal(selected.result.kind, "ok", JSON.stringify(selected.result.diagnostics));
   assert.ok(observed);
-  const { member, facts, environment, outside } = observed;
+  const { member, facts, environment, verification, outside } = observed;
   const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
+    dispatchAt: at => verification.dispatchAt(account, member.execution, at),
+    classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(selected.input.limits.dataflow);
   const reproduced = replay(complete);
@@ -4198,7 +4202,7 @@ test("optional value transfer rejects an unselected or unsupported replacement o
   const constants = initializer.mir.constants.map(() => 0);
   const input = { mir: initializer.mir };
   const call = value => transferValue({ types, typeOf: type => types.terms[type], account: createAccount(limits) }, input,
-    constants, state, state, { ...defaultValue, value }, null);
+    constants, state, state, { ...defaultValue, value }, null, null, null, null, null);
   const value = defaultValue.value;
   assert.throws(() => call({ ...value, kind: "unary" }), /actual selected optional value conversion/);
   assert.throws(() => call({ ...value, to: value.operation.decision.operation.from }), /actual selected absent or present optional conversion/);
@@ -5571,7 +5575,7 @@ test("the canonical reference lattice compares values, pays joins and treats unr
       assert.equal(kernel.lattice.join(unread, [], account), unread);
       assert.equal(transferValue({ ...current.deps, account }, new Proxy({}, {
         get() { assert.fail("No transfer input after stop."); },
-      }), [], [], unread, {}, null), stop);
+      }), [], [], unread, {}, null, null, null, null, null), stop);
     }
     assert.equal(complete, true);
   }
@@ -5940,8 +5944,8 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
   const { current, pair, operation, point, summary, state, initial } = referenceRound("body-round.reference-boundaries");
   const invoke = (changed = operation, answer = summary, overrides = {}) => callValueEffects({ ...current.deps,
     account: createAccount(limits), ...overrides }, current.input, changed, point, answer, pair.facts.arena,
-    operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("The selected reference formal has no projected producer."), null);
+    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    () => assert.fail("The selected reference formal has no projected producer."), null, null);
   assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [] } }),
     /A selected callee entry value requires its actual argument or capture transport/u);
   assert.throws(() => invoke({ ...operation, arguments: [{ kind: "place", place: 0 }] }), /actual operand/);
@@ -5956,7 +5960,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
     /selected call-result representation/);
   assert.throws(() => transferValue(current.deps, current.input, [], initial, state,
     { kind: "assign", place: operation.destination, tir: operation.tir, origin: operation.origin,
-      value: { kind: "convert", operand: operation.arguments[0].operand } }, null), /reference operation value producer/);
+      value: { kind: "convert", operand: operation.arguments[0].operand } }, null, null, null, null, null), /reference operation value producer/);
 });
 
 test("a direct reference throw carries its original value through cleanup unless the finalizer returns", async () => {
@@ -6117,7 +6121,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const ample = bounded(140753, 18815);
   assert.equal(ample.kind, "ok");
   const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value);
-  const maximumRecords = 18040;
+  const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
+    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18040);
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -6360,8 +6365,8 @@ test("Origins rows are interned by complete payload within their actual arena, n
   const actual = indexedOrigins(current, [...rows]);
   const count = actual.rows.length;
   const repeated = callValueEffects({ ...current.deps, account: createAccount(limits) }, current.input, operation,
-    point, summary, pair.facts.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("The repeated call has only its direct reference argument."), null);
+    point, summary, pair.facts.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    () => assert.fail("The repeated call has only its direct reference argument."), null, null);
   assert.equal(repeated.kind, "complete");
   assert.equal(repeated.value.kind, "applied");
   const result = appliedOrigins({ ...current.deps, account: createAccount(limits) }, actual, repeated.value.value.result, (_count, retain) => {

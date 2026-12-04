@@ -51,6 +51,11 @@ function directReceiverField(summary: Summary, id: ProjectionPathId, access: "re
     && (access === "read" ? member.decision.read : member.decision.write) !== null ? member : null;
 }
 
+function projectsReceiver(call: Extract<MirTerminator, { readonly kind: "call" }>): boolean {
+  const kind = call.callee.kind;
+  return kind === "construction" || kind === "virtual" || kind === "body" && call.receiver?.kind === "place";
+}
+
 function operandSite(node: TirSyntaxOccurrence | undefined, position: number, dispatch: boolean): TirSyntaxOccurrence | undefined {
   if (dispatch) {
     switch (node?.kind) {
@@ -465,8 +470,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (placement !== null) return placement;
       hasFieldPlacements ||= isFieldInitialization(mir, call.destination);
     }
-    if ((call.callee.kind === "virtual" || call.callee.kind === "construction" && call.destination === null)
-      && call.receiver?.kind === "place") for (const parameter of summary.parameters) {
+    if (projectsReceiver(call) && call.receiver?.kind === "place") for (const parameter of summary.parameters) {
       const row = chargeWork(account, 1);
       if (row !== null) return row;
       if (parameter.slot.kind !== "receiver") continue;
@@ -476,7 +480,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
-    if (!hasReceiverCalls && (call.callee.kind === "virtual" || call.callee.kind === "construction" && call.destination === null)) {
+    if (!hasReceiverCalls && projectsReceiver(call)) {
       for (let position = 0; position < summary.arena.cells.length; position += 1) {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
@@ -776,8 +780,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (entered !== null) return entered;
       if (isCallError(selected) || isLeastCall(selected) || selected.arena.cells.length === 0) continue;
       const call = mir.blocks[block]?.terminator;
-      if (call?.kind !== "call" || call.callee.kind !== "virtual" && (call.callee.kind !== "construction" || call.destination !== null)) continue;
-      if (call.callee.kind === "virtual") {
+      if (call?.kind !== "call" || !projectsReceiver(call)) continue;
+      if (call.callee.kind !== "construction") {
         let projected = false;
         for (const cell of selected.arena.cells) {
           const read = chargeWork(account, 1);
@@ -923,9 +927,37 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const originsOf = (operand: MirOperand): OriginsId | DataflowStop =>
     operandOrigins(input, constantOrigins, currentOrigins, operand, storageSlots, projections, referenceRead, currentFields);
-  const projectAppliedValue: ReadAppliedValue = (call, summary, producer, path, actual) => projectionEffects === null
-    ? bodyFrontier("An applied projected entry requires its actual caller reference inventory.")
-    : projectionEffects.appliedValue(call, summary, producer, path, actual, values.value, boundProducers, producers, admitUnion);
+  const projectAppliedValue: ReadAppliedValue<ProjectedState> = (fields, call, summary, producer, path, actual) => {
+    const effects = projectionEffects;
+    if (effects === null) return bodyFrontier("An applied projected entry requires its actual caller reference inventory.");
+    let qualified: ProjectionPathId | null = null;
+    if (fields !== null && localFields !== null && producer.kind === "receiver") {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const receiver = call.receiver;
+      if (receiver?.kind === "place" && directReceiverField(summary, path, "read") !== null) {
+        const loaded = localFields.contentAt(fields, receiver.place, () => {
+          const selected = effects.resultPath(summary.arena.projections, path);
+          if (typeof selected === "number") qualified = selected;
+          return selected;
+        });
+        if (loaded.kind !== "complete") return loaded;
+        if (typeof loaded.value === "number") return loaded.value;
+        if (loaded.value === "uninitialized") {
+          const points = summary.initialization.points;
+          for (let position = 0; position < points.length; position += 1) {
+            const admitted = chargeWork(account, 1);
+            if (admitted !== null) return admitted;
+            const point = points[position];
+            if (point?.kind === "receiver-need" && point.path === path) return empty;
+          }
+          return bodyFrontier("An uninitialized applied field retains its actual selected read requirement.");
+        }
+        if (loaded.value === "unknown") return bodyFrontier("An applied field read needs its actual completed projected contents.");
+      }
+    }
+    return effects.appliedValue(call, summary, producer, path, actual, values.value, boundProducers, producers, admitUnion, qualified);
+  };
   const flow = buildFacts && (hasReference || hasOptional || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
     storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, referenceRead, projectAppliedValue, classAllocations,
@@ -1125,7 +1157,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const state = localFields.readAt(currentFields, operation.receiver.place, field);
         if (state.kind !== "complete") return state;
         const original = row.point.witness;
-        if (state.value === "initialized" || state.value === "outside") continue;
+        if (state.value === "initialized" || state.value === "initialized-relative" || state.value === "outside") continue;
         if (state.value === "unknown") return bodyFrontier("A receiver requirement needs its actual completed projected contents.");
         if (state.value === "uninitialized") {
           if (placedFailure === null) {
@@ -1241,7 +1273,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
         const owned = projection.kind === "field" ? localFields?.read(currentFields, projection) : undefined;
         if (owned !== undefined && owned.kind !== "complete") return owned;
-        if (owned === undefined || owned.value === "outside" || owned.value === "incoming") {
+        if (owned === undefined || owned.value === "outside" || owned.value === "incoming" || owned.value === "initialized-relative") {
           const observed = projectionEffects.observe("write", projection, held, boundProducers, producers);
           if (observed !== null) return observed;
         }
@@ -1408,7 +1440,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (work !== null) return work;
         const producer = summary.arena.producers[bound.producer];
         if (isCreatedProducer(summary, producer)) continue;
-        const actual = bindIncomingValue(projectAppliedValue, terminator, summary, producer, callCaptures, captureOrigins, parameterOrigins,
+        const actual = bindIncomingValue(projectAppliedValue, currentFields, terminator, summary, producer, callCaptures, captureOrigins, parameterOrigins,
           () => receiver ?? bodyFrontier("An incoming receiver requires the actual construction reference."));
         if (typeof actual !== "number") return actual;
         entryBindings.push({ formal: bound.id, actual });
@@ -1540,8 +1572,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       contexts.push({ id: context, receiver, arguments: arguments_, captures: environment.value });
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
         (access, parameter) => {
-          if ((terminator.callee.kind === "virtual" || terminator.callee.kind === "construction" && terminator.destination === null)
-            && terminator.receiver?.kind === "place"
+          if (projectsReceiver(terminator) && terminator.receiver?.kind === "place"
             && "slot" in parameter.source && parameter.source.slot.kind === "receiver" && localFields !== null) {
             let bound = false;
             const paths = access === "read" ? parameter.source.reads.paths : parameter.source.writes.paths;
@@ -1553,7 +1584,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
                 return bodyFrontier("An applied owned field effect retains its actual direct field.");
               const admitted = localFields.readAt(currentFields, terminator.receiver.place, field);
               if (admitted.kind !== "complete") return admitted;
-              if (admitted.value === "outside" || admitted.value === "incoming") {
+              if (admitted.value === "outside" || admitted.value === "incoming" || admitted.value === "initialized-relative") {
                 if (bound) return bodyFrontier("An applied owned field read retains the same actual receiver throughout its field paths.");
                 break;
               }

@@ -384,7 +384,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   values: ValueOrigins, constants: readonly OriginsId[], initial: readonly OriginsId[], boundary: CurrentValues,
   reachable: readonly boolean[], admit: AdmitOrigins,
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, tracked: ReadonlySet<number>, calls: ReadonlyMap<BlockId, SelectedCall> | null,
-  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, project: ReadAppliedValue,
+  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, project: ReadAppliedValue<ProjectedState>,
   slots: StorageSlots = null, staticCallees: StaticCalleeCells | null = null, cellSlots: readonly number[] = [], fields: HeldProjections | null = null,
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null): ForwardProblem<ValueState> {
@@ -399,7 +399,10 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     const resolve = (value: AppliedOriginsValue) => appliedOrigins(deps, values, value, admit, boundary, null);
     if (projected !== null && receiverFields !== null && application !== null) {
       const fields = projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, application, arena, "return", resolve);
-      return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
+      if (fields.kind !== "complete") return fields;
+      const updated = keepFields(state, fields.value);
+      if (updated.kind !== "complete") return updated;
+      state = updated.value;
     }
     if (projected === null || operation.destination === null) return { kind: "complete", value: state };
     let selected: "unknown" | null = null;
@@ -587,7 +590,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const result = callValueEffects(deps, input, terminator, { block, statement: null }, selected,
           arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
           terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), { owner: "analyses/body", query: null,
-            origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }), staticCallees, objectValues, createdReturn, project, receiverFields);
+            origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }),
+          staticCallees, objectValues, createdReturn, project, state.projected ?? null, receiverFields);
         if (result.kind !== "complete") return outgoing;
         if (result.value.kind === "applied") {
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
@@ -662,7 +666,8 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   reachable: readonly boolean[], admit: AdmitOrigins,
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, cells: readonly number[], calls: ReadonlyMap<BlockId, SelectedCall> | null,
   slots: StorageSlots, staticCallees: StaticCalleeCells | null, fields: HeldProjections | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
-  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, reference: ReferenceRead | null, project: ReadAppliedValue,
+  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, reference: ReferenceRead | null,
+  project: ReadAppliedValue<ProjectedState>,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
   incomingFields: ProjectedState): DataflowResult<FlowSolution<ValueState>> {
   const work = chargeWork(deps.account, 1 + cells.length) ?? chargeResultEntries(deps.account, 4 + cells.length);

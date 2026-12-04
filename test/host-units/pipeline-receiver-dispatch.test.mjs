@@ -497,6 +497,92 @@ test("constructed fields carry their actual reference values through the selecte
   }
 });
 
+test("a selected virtual reference read uses the caller's held field, not a symbolic formal", async () => {
+  const fixture = await loadFrontFixture();
+  for (const receiver of ["new Box(text, other)", "make(text, other)"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box {
+        constructor(public text: string, public other: string) {}
+        read(): string { return this.text; }
+      }
+      function make(text: string, other: string): Box { return new Box(text, other); }
+      export function run(text: string, other: string): string { return (${receiver}).read(); }
+    `, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const dispatch = result.value.index.dependencyInventory.dependencies.find(row => row.reason === "dispatch"
+      && row.dependent.instance.body === caller.instance.body);
+    const summaries = result.value.index.summaries;
+    const called = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === dispatch.target.execution.instance.body);
+    const callerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const resultProducer = summary => {
+      const origins = summary.arena.origins[summary.result];
+      assert.equal(origins.kind, "complete");
+      assert.equal(origins.includesAbsence, false);
+      assert.equal(origins.producers.length, 1);
+      return summary.arena.producers[summary.arena.boundProducers[origins.producers[0]].producer];
+    };
+    const relative = resultProducer(called);
+    assert.equal(relative.kind, "receiver");
+    assert.equal(called.arena.projections[relative.path].projection.member.decision.key.value, "text");
+    const returned = resultProducer(callerSummary);
+    assert.equal(returned.kind, "parameter");
+    assert.equal(returned.index, 0);
+    assert.equal(returned.path, null);
+  }
+});
+
+test("a returned field joins the reference values from both actual finite exits", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { constructor(public text: string, public peer: string) {} }
+    function make(flag: boolean, text: string, peer: string): Box {
+      if (flag) return new Box(text, peer);
+      return new Box(peer, text);
+    }
+    export function run(flag: boolean, text: string, peer: string): string {
+      const value = make(flag, text, peer);
+      return value.text;
+    }
+  `, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+  const summaries = result.value.index.summaries;
+  const summary = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected(name).instance.body);
+  const actualFormals = (owner, value) => owner.arena.origins[value].producers.map(id => {
+    const producer = owner.arena.producers[owner.arena.boundProducers[id].producer];
+    assert.equal(producer.kind, "parameter");
+    assert.equal(producer.path, null);
+    return producer.index;
+  });
+  const factory = summary("make");
+  const textCell = factory.resultCells.find(row => factory.arena.projections[row.path].projection.member.decision.key.value === "text");
+  assert.deepEqual(actualFormals(factory, factory.contentsOnReturn.find(row => row.target === textCell.cell).value), [1, 2]);
+  const reader = summary("run");
+  assert.deepEqual(actualFormals(reader, reader.result), [1, 2]);
+});
+
+test("a held reference field without a store still reports the original virtual read", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { text: string; read(): string { return this.text; } }
+    export function run(): string { return (new Box()).read(); }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const read = checked.tree.statements.nodes[0].members.nodes[1].body.statements.nodes[0].expression;
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.equal("value" in result, false);
+  assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
+    [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
+});
+
 test("S-7 selects the native constructor and static initialization orders on the same authored program", async () => {
   const fixture = await loadFrontFixture();
   const source = `

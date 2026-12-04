@@ -5,7 +5,7 @@ import type { AdmitSummaryIdentity, FactsVerificationContext, SummaryIdentity, S
 import { admitOwnerIdentity } from "./verification.js";
 import type { DefId } from "../ids/contract.js";
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
 import type { Summary } from "./summary-data.js";
 
@@ -38,8 +38,18 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
     : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };
   const arguments_ = call.arguments;
-  if ((virtual === null ? call.receiver !== null : call.receiver?.kind !== "place") || callee.kind === "body" && arguments_.length !== 0)
-    return { kind: "complete", value: null };
+  const receiver = call.receiver;
+  if (callee.kind === "body") {
+    if (arguments_.length !== 0) return { kind: "complete", value: null };
+    if (receiver !== null) {
+      const admitted = chargeWork(account, 1);
+      if (admitted !== null) return admitted;
+      const target = context.tirBody(callee.instance);
+      const cut = accountFailure(account);
+      if (cut !== null) return cut;
+      if (receiver.kind !== "place" || target?.classReceiver === undefined) return { kind: "complete", value: null };
+    }
+  } else if (virtual === null ? receiver !== null : receiver?.kind !== "place") return { kind: "complete", value: null };
   let provided = 0;
   for (let index = 0; index < arguments_.length; index += 1) {
     const read = chargeWork(account, 1);

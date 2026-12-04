@@ -264,7 +264,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     for (const graph of constructed.mir.values()) for (const { terminator: call } of graph.blocks) {
       if (call.kind !== "call" || call.receiver === null || (call.callee.kind !== "body" && call.callee.kind !== "construction")) continue;
       notApplications.add(call.callee.kind);
-      const independent = { ...constructed.verification, summaryOf: () => assert.fail("a nonapplication must not look up a summary") };
+      if (call.callee.kind === "body") {
+        const target = constructed.verification.summaryOf({ kind: "body", execution: { instance: call.callee.instance, provided: 0 } });
+        assert.notEqual(target, null);
+        assert.equal(plainCallSummary(call, constructed.verification, verificationAccount()).value === target, true);
+      }
+      const independent = { ...constructed.verification, tirBody: () => null,
+        summaryOf: () => assert.fail("A construction or missing placed owner must not look up a body summary.") };
       const run = account => plainCallSummary(call, independent, account);
       assert.deepEqual(run(verificationAccount()), { kind: "complete", value: null });
       verificationStops(run);

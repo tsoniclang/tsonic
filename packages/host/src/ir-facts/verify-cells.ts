@@ -173,7 +173,8 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
   };
   const heldCallReceiver = (role: ProjectedCell, call: Extract<MirTerminator, { readonly kind: "call" }>, mir: MirBody,
     returns: boolean): boolean | DataflowStop => {
-    if (call.receiver?.kind !== "place" || call.callee.kind !== "construction" && call.callee.kind !== "virtual"
+    const callee = call.callee.kind;
+    if (call.receiver?.kind !== "place" || callee !== "construction" && callee !== "virtual" && callee !== "body"
       || role.anchor.kind === "result" && !returns) return false;
     const physical = call.receiver.place;
     const paid = chargeWork(account, 2);
@@ -181,7 +182,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     const place = mir.places[call.receiver.place];
     const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
     const localRole = local?.role.kind;
-    if (localRole !== "receiver" && localRole !== "temporary") return false;
+    if (localRole !== "receiver" && (localRole !== "temporary" || callee === "body")) return false;
     return anchorMatches(role.anchor, identity => {
       const read = chargeWork(account, 2);
       if (read !== null) return read;
@@ -238,7 +239,8 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     }
     if (point.statement !== null) return false;
     const call = block.terminator;
-    if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction" && call.callee.kind !== "virtual") return false;
+    if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction" && call.callee.kind !== "virtual"
+      && (call.callee.kind !== "body" || call.receiver === null)) return false;
     const placement = call.callee.kind === "construction"
       ? context.classPlacementAt(account, occurrence.execution, call.tir, call.callee.execution) : null;
     if (placement !== null && placement.kind !== "complete") return placement;

@@ -796,8 +796,9 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       if (read !== null) return read;
       const subject = bound[identity];
       const producer = subject === undefined ? undefined : producers[subject.producer];
-      if (subject === undefined || producer?.kind !== "parameter" && producer?.kind !== "capture" || related(producer.kind, producer.index) !== "field")
-        return bodyFrontier("A projected field value needs its actual reference formal producer.");
+      if (subject === undefined || producer?.kind !== "parameter" && producer?.kind !== "capture" && producer?.kind !== "receiver"
+        || related(producer.kind, producer.kind === "receiver" ? 0 : producer.index) !== "field")
+        return bodyFrontier("A projected field value needs its actual incoming reference producer.");
       const path = locate(producer.path);
       if (typeof path !== "number") return path;
       const root = producer.path === null ? identity : roots?.get(identity);
@@ -815,7 +816,8 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       }
       const producerIdentity = producerId(producers.length);
       const boundIdentity = boundProducerId(bound.length);
-      producers.push({ id: producerIdentity, path, kind: producer.kind, index: producer.index });
+      producers.push(producer.kind === "receiver" ? { id: producerIdentity, path, kind: "receiver" }
+        : { id: producerIdentity, path, kind: producer.kind, index: producer.index });
       bound.push({ id: boundIdentity, producer: producerIdentity, bindings: subject.bindings, context: subject.context });
       scoped.set(root, boundIdentity);
       roots.set(boundIdentity, root);
@@ -917,12 +919,13 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return null;
   }
   function appliedValue(operation: Call, callee: Summary, producer: IncomingValue, path: ProjectionPathId, receiver: OriginsId,
-    values: ValueOrigins, bound: BoundProducer[], producers: Producer[], admit: AdmitOrigins): OriginsId | DataflowStop {
+    values: ValueOrigins, bound: BoundProducer[], producers: Producer[], admit: AdmitOrigins,
+    knownPath: ProjectionPathId | null): OriginsId | DataflowStop {
     const paid = chargeWork(deps.account, 1);
     if (paid !== null) return paid;
     const view = producer.kind === "receiver" ? null : callFieldView(operation, producer.kind, producer.index);
     return projectValue(receiver, false, values, bound, producers, admit,
-      parent => callerPath(callee.arena.projections, path, view, parent));
+      parent => parent === null && knownPath !== null ? knownPath : callerPath(callee.arena.projections, path, view, parent));
   }
   return { paths: (access: Access, kind: IncomingRole, index: number) => effectsAt(kind, access)?.get(index),
     projections, remember, observe, value, call, appliedValue,
