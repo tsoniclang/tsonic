@@ -1511,6 +1511,36 @@ export function later(value: boolean): boolean { return !value; }`);
   }
 });
 
+test("a checked union keeps its exact type through an unchanged template return", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function forward(value: boolean | string): boolean | string { return value; }
+    export function run(): boolean { return true; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const { value: source } = captured;
+  const module = source.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [authored] = module.tree.statements.nodes;
+  const typed = typeSourceBarrier(input, source, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const instances = [...typed.value.bodies.values()].filter(body => body.body === authored.tsonic.body);
+  assert.equal(instances.length, 1);
+  const [forward] = instances;
+  assert.equal(forward.bindings.kind, "parametric");
+  const signature = fixture.types.readSignature(source.types, forward.signature);
+  assert.equal(fixture.types.readType(source.types, signature.result).kind, "union");
+  assert.equal(signature.parameters[0].type, signature.result);
+  const [returned] = forward.root.statements.nodes;
+  assert.equal(returned.kind, "ReturnStatement");
+  assert.equal(returned.expression.id, authored.body.statements.nodes[0].expression.id);
+  assert.equal(returned.expression.tsonic.conversion.kind, "identity");
+  assert.equal(returned.expression.tsonic.type, signature.result);
+});
+
 test("a cut executable declaration leaves its same-body sibling roles eligible", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -2038,7 +2038,7 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
   const quotation = layoutQuotation(node);
   if (quotation?.views.contextual.kind === "available" && quotation.views.contextual.value === type)
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
-  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "param" || term.kind === "merged-parameter"
+  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "union" || term.kind === "param" || term.kind === "merged-parameter"
     || term.kind === "self" || term.kind === "intrinsic" && term.intrinsic === "unknown")
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "declared")
