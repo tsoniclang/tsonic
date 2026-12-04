@@ -57,6 +57,7 @@ export interface ResolvedCallApplicationEvidence {
     readonly class: {
         readonly owner: Type;
         readonly declaration: Node;
+        readonly application: Type;
         readonly typeArguments: readonly ResolvedCallTypeArgumentEvidence[];
     } | undefined;
     readonly signatureTypeArguments: readonly ResolvedCallTypeArgumentEvidence[];

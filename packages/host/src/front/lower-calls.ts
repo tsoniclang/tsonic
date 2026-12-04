@@ -408,7 +408,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
   const receiverBindings = application.kind === "call" && receiver !== null
-    ? projectReceiverBindings(conversion, application, receiver, original, bindings, checkedSource) : null;
+    ? projectReceiverBindings(conversion, application, receiver, original, candidate.offer, bindings, checkedSource) : null;
   if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {

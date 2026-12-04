@@ -5972,6 +5972,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
   contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
   readonly arguments: readonly RawTypeArgument[];
   readonly classOwner: RawNodeRef | null;
+  readonly declaringApplication: RawTypeId | null;
   readonly classArguments: readonly RawTypeArgument[];
   readonly contributions: RawFact<readonly RawInferenceContribution[]>;
 } | null {
@@ -6020,6 +6021,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     return captured;
   };
   let classOwner: RawNodeRef | null = null;
+  let declaringApplication: RawTypeId | null = null;
   let classArguments: readonly RawTypeArgument[] = [];
   if (selectedClass !== undefined) {
     if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
@@ -6044,6 +6046,13 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
       const captured = vector("class", selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
       if (captured === null) return null;
       classArguments = captured;
+    }
+    if (qualifier !== undefined && qualifier.type !== selectedClass.application) {
+      if (!admit(scope, "edges")) return null;
+      const position = component(scope, invocation, { kind: "receiver", signature: original });
+      if (position === null) return null;
+      declaringApplication = rawType(scope, () => withoutTypeCause(selectedClass.application), position, null);
+      if (declaringApplication === null) return null;
     }
   }
   const arguments_ = vector("signature", nativeArguments, constructor ? [] : authored, originalNodes, constructor ? null : parameters);
@@ -6098,7 +6107,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     if (formal === null) return null;
     contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal });
   }
-  return { arguments: arguments_, classOwner, classArguments,
+  return { arguments: arguments_, classOwner, declaringApplication, classArguments,
     contributions: inferenceContributions.kind === "available" ? available(contributions) : notProvided() };
 }
 
@@ -6146,12 +6155,13 @@ function capturedApplication(kind: "call" | "construct", invocation: RawNodeRef,
   receiver: RawNodeRef | null, signature: RawSignatureId, base: RawNodeRef | null,
   binding: NonNullable<ReturnType<typeof captureSelectedBindings>>): RawApplication {
   if (base !== null) {
-    if (kind !== "call" || receiver !== null || binding.classOwner !== null || binding.classArguments.length !== 0 || binding.arguments.length !== 0)
+    if (kind !== "call" || receiver !== null || binding.classOwner !== null || binding.declaringApplication !== null
+      || binding.classArguments.length !== 0 || binding.arguments.length !== 0)
       return throwInvariant(invariant("A base initializer obtains its bound class from the actual applied constructor, not call arguments."));
     return { kind: "base-initialization", invocation, callee, receiver, signature, classOwner: base };
   }
   return { kind, invocation, callee, receiver, signature, classOwner: binding.classOwner,
-    classArguments: binding.classArguments, signatureArguments: binding.arguments };
+    declaringApplication: binding.declaringApplication, classArguments: binding.classArguments, signatureArguments: binding.arguments };
 }
 
 function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedCheckedCallCandidateEvidence,

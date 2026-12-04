@@ -12656,28 +12656,28 @@ export function Checker_getPropertyOfType(receiver, t, name) {
 export function Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers) {
     return getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers);
 }
-function interfaceMethodTarget(application) {
+function namedMethodTarget(application) {
     if ((application.flags & TypeFlagsObject) === 0)
         return undefined;
     const target = (application.objectFlags & ObjectFlagsReference) !== 0
         ? Type_Target(application)
         : (application.objectFlags & ObjectFlagsClassOrInterface) !== 0 ? application : undefined;
-    return target?.symbol !== undefined && (target.symbol.Flags & SymbolFlagsInterface) !== 0 ? target : undefined;
+    return target?.symbol !== undefined && (target.symbol.Flags & (SymbolFlagsClass | SymbolFlagsInterface)) !== 0 ? target : undefined;
 }
 function resolvedMethodApplication(receiver, application, resolved, name, member) {
     const inherited = resolved.inheritedMethodApplications?.get(name);
     if (inherited !== undefined)
         return inherited ?? undefined;
     admitNativeChecker(receiver, "work");
-    const target = interfaceMethodTarget(application);
+    const target = namedMethodTarget(application);
     return target !== undefined && Type_AsInterfaceType(target)?.declaredMembers?.get(name) === Checker_getTargetSymbol(receiver, member)
         ? application : undefined;
 }
 function selectedMethodApplication(receiver, application) {
     admitNativeChecker(receiver, "work");
-    const target = interfaceMethodTarget(application);
+    const target = namedMethodTarget(application);
     const owner = target === undefined ? undefined : Type_AsInterfaceType(target);
-    if (target === undefined || owner === undefined)
+    if (target?.symbol === undefined || (target.symbol.Flags & SymbolFlagsInterface) === 0 || owner === undefined)
         return undefined;
     if ((application.objectFlags & ObjectFlagsReference) === 0) {
         admitNativeChecker(receiver, "retained", 3);
@@ -13264,7 +13264,7 @@ function inheritedMethodAnchor(receiver, owner, name, member) {
     return structured !== undefined && structured.members?.get(name) === member
         ? resolvedMethodApplication(receiver, owner, structured, name, member) : undefined;
 }
-export function readIteratorMethodApplication(checker, receiver, member) {
+export function readSelectedMethodApplication(checker, receiver, member) {
     admitNativeChecker(checker, "work");
     return inheritedMethodAnchor(checker, receiver, member.Name, member) ?? null;
 }

@@ -457,9 +457,42 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       const implementation = sources.bodies.get(api.body);
       if (method?.kind !== "MethodDeclaration") return unproved();
       const checkedMethod = method.tsonic;
-      if (checkedMethod.definition !== api.declaration
-        || checkedMethod.parent !== owner || method.parent !== klass.id || method.origin.module !== klass.origin.module
+      const declaringOwner = checkedMethod.parent;
+      if (checkedMethod.definition !== api.declaration || declaringOwner === null
         || implementation?.owner !== api.declaration || implementation.root !== method.body) return unproved();
+      let declaringInstance = instance;
+      let reachedClass = contextual;
+      let declaringClass: typeof klass = klass;
+      if (declaringOwner !== owner) {
+        const lexical = read(4 + declaringOwner.length);
+        if (lexical !== null) return lexical;
+        const applied = implementationBindings.selfBindings;
+        const self = applied[0];
+        if (applied.length !== 1 || self?.kind !== "bound" || self.owner !== declaringOwner) return unproved();
+        const bound = readType(source.types, self.type);
+        if (bound.kind !== "declared" || bound.facet !== "instance" || bound.definition !== declaringOwner || bound.extent !== null)
+          return unproved();
+        declaringInstance = self.type;
+        const declaration = sources.declarationSourceOf(declaringOwner);
+        const parent = declaration === null ? null : sources.nodeOf(declaration);
+        if (parent?.kind !== "ClassDeclaration" && parent?.kind !== "ClassExpression" || parent.tsonic.definition !== declaringOwner)
+          return unproved();
+        declaringClass = parent;
+        if (reachedClass === undefined) {
+          const physical = read(2 + owner.length) ?? chargeResultEntries(account, 2);
+          if (physical !== null) return physical;
+          const actual = readType(source.types, instance);
+          if (actual.kind !== "declared" || actual.facet !== "instance" || actual.definition !== owner || actual.extent !== null)
+            return unproved();
+          const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
+            ?? fail("A reached class scope must belong to its actual qualified declaration.");
+          const bindings = prepareClassBindings(body.lexicalBindings, scopeOf,
+            (work, records = 0) => read(work) ?? (records === 0 ? null : chargeResultEntries(account, records)), fail)(instance, owner, actual.arguments);
+          if ("kind" in bindings) return bindings;
+          reachedClass = { type: instance, bindings };
+        }
+      }
+      if (method.parent !== declaringClass.id || method.origin.module !== declaringClass.origin.module) return unproved();
       let ordinal = 0;
       let endpoint: HirCallableEndpoint | null = null;
       const endpoints = checkedMethod.signatures;
@@ -503,10 +536,10 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       const scope = source.descriptions.get(request.definition)?.generics;
       if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
         return fail("A virtual call requires its actual completed placed method signature.");
-      const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance: instance, endpoint,
+      const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance, endpoint,
         placement: { request, signature }, scope };
       return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
-        slot, "method", contextual, fail, unproved, (instance, signature, reachedClass) =>
+        slot, "method", reachedClass, fail, unproved, (instance, signature, reachedClass) =>
           { return { kind: "complete", value: reachedClass === undefined ? { instance, signature, authored, decision }
             : { instance, signature, authored, decision, reachedClass } }; });
     });

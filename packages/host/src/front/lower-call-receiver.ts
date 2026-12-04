@@ -1,4 +1,4 @@
-import type { NodeId, TyId } from "../ids/contract.js";
+import type { NodeId, RawSignatureId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
@@ -19,7 +19,7 @@ export interface CheckedCallSource {
 }
 
 export function projectReceiverBindings(conversion: TypeConversion, application: Extract<RawCallCandidate["application"], { readonly kind: "call" }>,
-  receiver: RawNodeRef, original: RawNodeRef, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource,
+  receiver: RawNodeRef, original: RawNodeRef, offer: RawSignatureId, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource,
 ): ConversionResult<Hir.HirCandidate["bindings"]> {
   const { deps, raw, typeWork } = conversion;
   const unavailable = (): ConversionResult<Hir.HirCandidate["bindings"]> =>
@@ -46,21 +46,43 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
   const checkedType = checked.readReceiver(receiver.node);
   if (checkedType.kind !== "complete") return checkedType;
   if (checkedType.value.kind !== "available") return unavailable();
-  const type = checkedType.value.value;
-  const term = readType(deps.types, type);
+  const receiverType = checkedType.value.value;
+  const receiverTerm = readType(deps.types, receiverType);
   const classOwner = application.classOwner;
   if (classOwner === null) {
-    if (application.classArguments.length !== 0) return fail("a class argument must retain its actual receiver class");
+    if (application.classArguments.length !== 0 || application.declaringApplication !== null)
+      return fail("a class argument must retain its actual receiver class");
     return unavailable();
   }
   const readClass = admitTypePublicationStep(typeWork, 4);
   if (readClass !== null) return readClass;
   const classSource = sourceOccurrence(deps, classOwner);
   const owner = deps.definitionOf(classOwner);
+  let type = receiverType;
+  if (application.declaringApplication !== null) {
+    const source = admitTypePublicationStep(typeWork, 5);
+    if (source !== null) return source;
+    if (receiverTerm.kind === "declared" ? receiverTerm.facet !== "instance" || receiverTerm.definition === owner
+      : receiverTerm.kind !== "self" || receiverTerm.owner === owner)
+      return fail("an inherited application needs its actual distinct class receiver");
+    const rawType = raw.types.types[application.declaringApplication];
+    const component = rawType === undefined ? undefined : raw.types.components[rawType.component];
+    if (rawType?.id !== application.declaringApplication || !sameSource(component?.root, application.invocation)
+      || component?.path?.prefix !== null || component.path.step.kind !== "receiver"
+      || component.path.step.signature !== offer)
+      return fail("an inherited application must retain its actual qualified selected receiver component");
+    const converted = convertRawType(conversion, rawType.id);
+    if (converted.kind === "unavailable") return fail("an inherited application needs its actual checked declaring instance");
+    if (converted.kind !== "complete") return converted;
+    type = converted.value.type;
+  }
+  const term = type === receiverType ? receiverTerm : readType(deps.types, type);
   if ((classSource?.kind !== "ClassDeclaration" && classSource?.kind !== "ClassExpression")
     || term.kind !== "declared" && term.kind !== "self"
     || (term.kind === "declared" ? term.definition !== owner : term.owner !== owner))
-    return fail("a selected class application must retain the actual checked receiver class");
+    return fail("a selected class application must retain the actual checked declaring class");
+  if (application.declaringApplication !== null && (term.kind !== "declared" || term.facet !== "instance"))
+    return fail("an inherited class application must be the actual applied instance");
   const staticReceiver = term.kind === "declared" && term.facet === "value";
   const arguments_ = application.classArguments;
   if (term.kind === "declared" && arguments_.length !== term.arguments.length || staticReceiver && arguments_.length !== 0)

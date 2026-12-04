@@ -642,6 +642,69 @@ test("a base lexical call selects the overriding accessor for its actually const
   assert.equal(reached.target.execution.provided, 0);
 });
 
+test("a directly inherited method uses the reached subclass for its lexical accessor", () => {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      constructor(public held: boolean) {}
+      get value(): boolean { return this.held; }
+      via(): boolean { return this.value; }
+    }
+    class Derived extends Base {
+      constructor(value: boolean) { super(value); }
+      override get value(): boolean { return !this.held; }
+    }
+    export function run(flag: boolean): boolean { return new Derived(flag).via(); }
+  `, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const bodies = published.value.modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
+  const caller = bodies.find(row => row.instance.body.includes(";run]"));
+  const lexical = bodies.find(row => row.instance.body.includes(";Base/via]"));
+  const override = bodies.find(row => row.instance.body.includes(";Derived/value]"));
+  assert.ok(caller && lexical && override);
+  const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "virtual");
+  const accessor = lexical.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "accessor");
+  assert.ok(call && accessor);
+  const dependencies = published.value.index.dependencyInventory.dependencies;
+  const inherited = dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body && row.at.node === call.tir.node);
+  const reached = dependencies.find(row => row.reason === "getter" && row.at.body === lexical.instance.body && row.at.node === accessor.tir.node);
+  assert.equal(inherited?.target.kind, "body");
+  assert.equal(types.sameInstance(inherited.target.execution.instance, lexical.instance), true);
+  assert.equal(inherited.target.execution.reachedClass?.type, call.callee.slot.carrier);
+  assert.equal(reached?.target.kind, "body");
+  assert.equal(types.sameInstance(reached.target.execution.instance, override.instance), true);
+  assert.equal(reached.target.execution.provided, 0);
+});
+
+test("an inherited generic method binds the base parameters, not the derived receiver", () => {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<Item> {
+      constructor() {}
+      take(value: Item): Item { return value; }
+    }
+    class Derived extends Base<boolean> { constructor() { super(); } }
+    export function run(flag: boolean): boolean { return new Derived().take(flag); }
+  `, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const { index, modules } = published.value;
+  const bodies = modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
+  const caller = bodies.find(row => row.instance.body.includes(";run]"));
+  const lexical = bodies.find(row => row.instance.body.includes(";Base/take]"));
+  assert.ok(caller && lexical && caller.instance.bindings.kind === "instantiated" && lexical.instance.bindings.kind === "instantiated");
+  const [parameter] = lexical.instance.bindings.bindings.classBindings;
+  assert.equal(lexical.instance.bindings.bindings.classBindings.length, 1);
+  assert.equal(parameter.kind, "bound");
+  assert.equal(parameter.parameter.includes(";Base/Item]"), true);
+  assert.deepEqual(index.types.terms[parameter.type], { kind: "primitive", primitive: "bool" });
+  const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "virtual");
+  const reached = index.dependencyInventory.dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body);
+  assert.ok(call && reached && reached.target.kind === "body");
+  assert.equal(types.sameInstance(reached.target.execution.instance, lexical.instance), true);
+  assert.equal(reached.target.execution.reachedClass?.type, call.callee.slot.carrier);
+  assert.equal(index.types.signatures[lexical.tir.signature].parameters[0].type, parameter.type);
+});
+
 test("a calculated setter consumes the real getter and RHS at native storage", async () => {
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const source = type => `

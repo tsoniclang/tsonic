@@ -370,6 +370,7 @@ interface RawApplicationFields {
 
 interface RawBoundApplication extends RawApplicationFields {
   readonly classOwner: RawNodeRef | null;
+  readonly declaringApplication: RawTypeId | null;
   readonly classArguments: readonly RawTypeArgument[];
   readonly signatureArguments: readonly RawTypeArgument[];
 }
