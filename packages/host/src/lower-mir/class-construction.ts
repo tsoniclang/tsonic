@@ -39,7 +39,7 @@ export function beginConstruction(lowering: Lowering, node: NewExpression<TypedP
   plan: TirClassConstruction): boolean {
   const { execution, selection, target } = plan.decision;
   if (node.kind === "NewExpression") {
-    if (execution.kind !== "allocation" || selection.instance !== plan.receiver.storage)
+    if (execution.kind !== "allocation" || plan.decision.target.receiver !== plan.receiver.storage)
       return callerDefect("a new expression must carry its actual allocation and physical receiver", node.origin);
     const qualifier = unparenthesizedExpression<TypedPhase>(node.expression);
     if (qualifier.kind !== "Identifier" || qualifier.tsonic.role !== "value" || qualifier.tsonic.resolution.kind !== "definition"

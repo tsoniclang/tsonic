@@ -4037,6 +4037,22 @@ export interface HirConstructSelection {
   readonly originalOwner: ItemNodeRef;
 }
 
+export interface NativeConstructorArgumentInput {
+  readonly at: NodeRef;
+  readonly syntax: NewExpression<CheckedPhase>;
+  readonly candidate: HirCandidate;
+  readonly original: Signature;
+  readonly applied: Signature;
+  readonly terms: readonly TypeTerm[];
+  readonly operandType: (position: number, node: NodeRef) => TyId | null;
+}
+
+export type NativeConstructorArgumentsOf = <Stop extends object>(input: NativeConstructorArgumentInput,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "checked" }
+  | { readonly kind: "refined"; readonly arguments: readonly TyId[] }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
 interface HirApplicationFields {
   readonly receiver: NodeId | null;
   readonly arguments: readonly HirArgument[];

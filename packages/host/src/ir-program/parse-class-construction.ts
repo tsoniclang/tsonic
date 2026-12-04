@@ -44,17 +44,18 @@ function readTarget<Root>(cursor: Cursor, finish: (value: ConstructorInvocation)
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set() };
       return fieldText<TyId, Root>(cursor, fields, "instance", (next, done) => atomicText(next, readTypeId, done), instance =>
+        fieldText<TyId, Root>(cursor, fields, "receiver", (next, done) => atomicText(next, readTypeId, done), receiver =>
         fieldText<ItemNodeRef, Root>(cursor, fields, "owner", (next, done) => atomicText(next, readItemNodeRef, done), owner =>
         fieldText<BindingVector, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readBindings, done), bindings =>
         fieldText<readonly InheritedConstructorStep[], Root>(cursor, fields, "inherited", (next, done) => arrayText(next, readInherited, done), inherited =>
           label === "ImplicitConstructor" ? atomicText(cursor, next => closeRecord(next, fields), () =>
-            acceptText({ kind: "implicit", instance, owner, bindings, inherited }, finish))
+            acceptText({ kind: "implicit", instance, receiver, owner, bindings, inherited }, finish))
           : fieldText<HirCallableEndpoint, Root>(cursor, fields, "endpoint", readHirCallableEndpointText, endpoint =>
             fieldText<number, Root>(cursor, fields, "ordinal", (next, done) => atomicText(next, readNumber, done), ordinal =>
             fieldText<SigId, Root>(cursor, fields, "signature", (next, done) => atomicText(next, readSignatureId, done), signature =>
             fieldText<readonly ParameterMapping[], Root>(cursor, fields, "parameters", (next, done) => arrayText(next, readParameterMappingText, done), parameters =>
               atomicText(cursor, next => closeRecord(next, fields), () =>
-                acceptText({ kind: "declared", instance, owner, bindings, inherited, endpoint, ordinal, signature, parameters }, finish))))))))));
+                acceptText({ kind: "declared", instance, receiver, owner, bindings, inherited, endpoint, ordinal, signature, parameters }, finish)))))))))));
     }));
 }
 

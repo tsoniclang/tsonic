@@ -1,8 +1,9 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, SignatureRequest, TypePublicationStop } from "../ir-types/contract.js";
-import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import { nativeConstructorArgumentsOf } from "../ir-hir/index.js";
+import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
+import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteArgumentSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
 import { collectOriginalFact } from "./constraints.js";
@@ -195,7 +196,7 @@ export function completeGroupArguments<State, Value>(deps: InferDeps<State>, occ
 }
 
 export function selectConstructionTarget<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
-  checked: CheckedConstruction, caller: BindingVector, earned: () => readonly Diagnostic[],
+  checked: CheckedConstruction, caller: BindingVector, operands: readonly CandidateArgument[], earned: () => readonly Diagnostic[],
   complete: (target: ConstructionTarget) => Step<State>): Step<State> {
   return groupClassSelection(deps, occurrence, origin, unit, earned, ({ admit, stopped, pause, refuseForm, walk }) => {
     const { selection } = checked;
@@ -216,8 +217,45 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
         return callerDefect(PORT, "an implicit constructor requires its actual class anchor");
       declaringClass = original.owner;
     } else return callerDefect(PORT, "a class construction requires a written constructor or its implicit class anchor");
+    let receiver = selection.instance;
+    if (checked.action.kind === "allocation" && written !== null && declaringClass === selection.targetClass.owner && operands.length !== 0) {
+      const admitted = admit(2, 0);
+      if (admitted !== null) return stopped(admitted);
+      const syntax = deps.checkedNodeOf({ kind: "body", value: occurrence });
+      const application = syntax?.kind === "NewExpression" && syntax.tsonic.application.kind === "available" ? syntax.tsonic.application.value : null;
+      if (syntax?.kind === "NewExpression" && syntax.typeArguments === null && application?.kind === "construct"
+        && application.selection === selection && application.candidates.kind === "available") {
+        const member = admit(3 + occurrence.body.length, 0);
+        if (member !== null) return stopped(member);
+        const list = deps.hirBody(occurrence.body).candidateLists[application.candidates.value];
+        const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+        if (candidate !== undefined && candidate.contributions.length !== 0) {
+          const table = viewTypes(deps.types);
+          const refined = nativeConstructorArgumentsOf({ at: occurrence, syntax, candidate, terms: table.terms,
+            original: readSignature(deps.types, selection.originalSignature), applied: readSignature(deps.types, checked.appliedSignature),
+            operandType: (position, node) => {
+              const operand = operands[position];
+              return operand?.kind === "value" && operand.occurrence.body === node.body && operand.occurrence.node === node.node
+                ? operand.value.type : null;
+            } }, (work, records) => admit(work, records));
+          if (refined.kind === "resource-stop") return stopped(refined.stop);
+          if (refined.kind === "refined") {
+            const work = admit(3, 4);
+            if (work !== null) return stopped(work);
+            const original = table.terms[selection.instance];
+            if (original?.kind !== "declared") return callerDefect(PORT, "a refined constructor must retain its original declared instance");
+            const published = internTypeGraph({ types: deps.types, work: deps.typeWork }, { typeBase: table.terms.length,
+              signatureBase: table.signatures.length, terms: [{ ...original, arguments: refined.arguments }], signatures: [] });
+            if (published.kind !== "complete") return stopped(published);
+            const actual = published.value.types[0];
+            if (actual === undefined) return callerDefect(PORT, "a refined constructor must retain its completed native instance");
+            receiver = actual;
+          }
+        }
+      }
+    }
     let inherited: InheritedConstructorStep[] | null = null;
-    return walk(selection.instance, selection.targetClass, caller, (heritage, bindings) => {
+    return walk(receiver, selection.targetClass, caller, (heritage, bindings) => {
       const retained = admit(1, inherited === null ? 2 : 1);
       if (retained !== null) return retained;
       (inherited ??= []).push({ heritage, bindings });
@@ -226,7 +264,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
       if (definition !== declaringClass) return base();
       if (written === null) {
         const retained = admit(1, 1);
-        return retained === null ? complete({ kind: "implicit", instance, owner: original, bindings,
+        return retained === null ? complete({ kind: "implicit", instance, receiver, owner: original, bindings,
           inherited: inherited ?? noInheritedConstructors }) : stopped(retained);
       }
       const counters = { advertised: 0, "api-signature": 0, "api-body": 0 };
@@ -252,7 +290,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
             || readSignature(deps.types, answer.value.id) !== answer.value)
             return callerDefect(PORT, "the original constructor requires its actual completed lexical signature");
           const retained = admit(1, 1);
-          return retained === null ? complete({ kind: "declared", instance, owner: original, bindings, inherited: inherited ?? noInheritedConstructors,
+          return retained === null ? complete({ kind: "declared", instance, receiver, owner: original, bindings, inherited: inherited ?? noInheritedConstructors,
             endpoint, request, signature: answer.value }) : stopped(retained);
         });
       }

@@ -508,7 +508,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
       const owned = item;
       return selectConstructionTarget(frame.deps, reached.constraint.occurrence, reached.origin, unit, reached, reached.bindings,
-        earned, target => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+        evaluated.operands, earned, target => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
           () => reached.bindings, earned, evaluated.complete(target), result =>
             finishContribution(frame, task.index, owned, result, null, target) ?? continueSolve(frame, position + 1)));
     }

@@ -27,14 +27,14 @@ function prepareInherited(scan: ProjectionInventory, read: () => InheritedConstr
 }
 
 function prepareTarget(scan: ProjectionInventory, target: ConstructorInvocation, source: BindingVector): PreparedPhase<ConstructorInvocation> {
-  return paidPhase(scan, 5, () => {
-    const { kind, owner, instance } = target;
-    const early = inventoryType(scan, instance);
+  return paidPhase(scan, 6, () => {
+    const { kind, owner, instance, receiver } = target;
+    const early = inventoryType(scan, instance) ?? inventoryType(scan, receiver);
     if (early !== null) return { kind: "refused", stop: early };
     const inherited = prepareProjectionRows(scan, target.inherited, read => prepareInherited(scan, read));
     return withPlan<BindingVector, ConstructorInvocation>(prepareBindingsProjection(scan, source), bindings => {
       if (kind === "implicit") return { kind: "copied", value: image => ({
-        kind, instance: image.type(instance), owner, bindings: bindings(image), inherited: inherited(image),
+        kind, instance: image.type(instance), receiver: image.type(receiver), owner, bindings: bindings(image), inherited: inherited(image),
       }) };
       const written = inventoryFields(scan, 4);
       if (written !== null) return { kind: "refused", stop: written };
@@ -43,7 +43,7 @@ function prepareTarget(scan: ProjectionInventory, target: ConstructorInvocation,
       if (paid !== null) return { kind: "refused", stop: paid };
       const parameters = prepareParameterMappings(scan, target.parameters);
       return withPlan(prepareEndpoint(scan, () => target.endpoint, "image"), endpoint => ({ kind: "copied", value: image => ({
-        kind, instance: image.type(instance), owner, bindings: bindings(image), inherited: inherited(image),
+        kind, instance: image.type(instance), receiver: image.type(receiver), owner, bindings: bindings(image), inherited: inherited(image),
         endpoint: endpoint(image), ordinal, signature: image.signature(signature), parameters: parameters(image),
       }) }));
     });

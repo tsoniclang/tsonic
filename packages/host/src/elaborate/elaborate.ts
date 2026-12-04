@@ -1696,7 +1696,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const allocated = execution.kind === "allocation";
     const paid = admitTypePublicationStep(deps.typeWork, 1, allocated ? 4 : 3);
     if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
-    const receiver = allocated ? { declaration: selection.targetClass, storage: selection.instance } : classReceiver;
+    const receiver = allocated ? { declaration: selection.targetClass, storage: target.receiver } : classReceiver;
     if (receiver === undefined) return callerDefect("a base initializer requires its existing physical class receiver", node.origin);
     const bindings: ArtifactBindings = { kind: "instantiated", bindings: target.bindings };
     const operands = target.kind === "implicit" ? null : prepareSelectedArguments(deps, () => target.signature,
@@ -1708,7 +1708,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const arguments_ = syntax === null ? null : buildArguments(node, syntax, target.kind === "implicit" ? undefined : target.parameters.at(-1), false);
     const typeArguments = buildTypeArguments(node.typeArguments);
     if (typeArguments.kind === "refused") return typeArguments;
-    const tsonic = { ...valueOf(position, allocated ? selection.instance : execution.completion, node.origin), classConstruction: plan.value };
+    const tsonic = { ...valueOf(position, allocated ? target.receiver : execution.completion, node.origin), classConstruction: plan.value };
     if (node.kind === "NewExpression") {
       expressions[position] = { ...header(node), kind: "NewExpression", expression: expressionOf(node.expression),
         typeArguments: typeArguments.value, arguments: arguments_, tsonic };
@@ -1718,7 +1718,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a base initializer must retain its actual super keyword and arguments", node.origin);
       expressions[position] = { ...header(node), kind: "CallExpression", expression: { ...header(base), kind: "SuperKeyword",
         tsonic: { ...valueOf(nodePosition(base.id), receiver.storage, base.origin), role: "super", owner: receiver.declaration.owner,
-          base: selection.instance } }, questionDotToken: null, typeArguments: typeArguments.value, arguments: arguments_, tsonic };
+          base: target.receiver } }, questionDotToken: null, typeArguments: typeArguments.value, arguments: arguments_, tsonic };
     }
     constructions?.delete(position);
   };

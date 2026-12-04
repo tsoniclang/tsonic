@@ -23,6 +23,7 @@ function textInherited(value: InheritedConstructorStep): TextWork {
 function textTarget(value: ConstructorInvocation): TextWork {
   return deferred(value, () => record(value.kind === "implicit" ? "ImplicitConstructor" : "DeclaredConstructor", [
     field("instance", numericIdentity("t", value.instance)),
+    field("receiver", numericIdentity("t", value.receiver)),
     field("owner", textItemNodeRef(value.owner)),
     field("bindings", textBindingVector(value.bindings)),
     field("inherited", sequence(value.inherited, textInherited)),

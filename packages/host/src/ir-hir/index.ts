@@ -27,7 +27,9 @@ import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyO
   checkedCallableBodyOf as callableBody, checkedClosedClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
 import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedClosedClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
+import type { NativeConstructorArgumentsOf } from "./contract.js";
 import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
+import { nativeConstructorArgumentsOf as constructorArguments } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
@@ -97,6 +99,7 @@ export const checkedCallableBodyOf: CheckedCallableBodyOf = callableBody;
 export const checkedClosedClosureTemplateOf: CheckedClosedClosureTemplateOf = closedClosureTemplate;
 export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = apiBodyOrdinal;
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = parameterHeaders;
+export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = constructorArguments;
 export const checkedGroupingFrontierOf: CheckedGroupingFrontierOf = groupingFrontier;
 
 export const childrenOfSyntax: ChildrenOfSyntax = children;

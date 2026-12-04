@@ -1,8 +1,109 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedClosedClosureTemplateOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
+import type { DefId, TyId } from "../ids/contract.js";
+import { isNativeIntegerPrimitive } from "../ir-types/index.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedClosedClosureTemplateOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
+
+export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = (input, admit) => {
+  const entered = admit(4, 0);
+  if (entered !== null) return { kind: "resource-stop", stop: entered };
+  const { at, syntax, candidate, original, applied, terms, operandType } = input;
+  const checked = (): { readonly kind: "checked" } => ({ kind: "checked" });
+  const application = syntax.tsonic.application;
+  if (syntax.id !== at.node || syntax.typeArguments !== null || application.kind !== "available"
+    || application.value.kind !== "construct" || application.value.selection === null) return checked();
+  const { selection, arguments: args } = application.value;
+  const receipt = admit(12, 0);
+  if (receipt !== null) return { kind: "resource-stop", stop: receipt };
+  if (candidate.ordinal !== 0 || candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== applied.id
+    || candidate.bindings.kind !== "available" || candidate.conditionalFailure.kind !== "available" || candidate.conditionalFailure.value !== null
+    || applied.kind !== "construct" || applied.result !== selection.instance || original.kind !== "construct"
+    || original.id !== selection.originalSignature || original.declaration !== selection.originalOwner.owner || candidate.declaration !== original.declaration
+    || original.owner?.kind !== "item" || original.owner.value.owner !== selection.originalOwner.owner
+    || original.owner.value.node !== selection.originalOwner.node || candidate.contributions.length === 0) return checked();
+  const reached = admit(2 + selection.targetClass.owner.length, 0);
+  if (reached !== null) return { kind: "resource-stop", stop: reached };
+  const instance = terms[selection.instance];
+  const { classBindings, methodBindings, selfBindings } = candidate.bindings.value;
+  if (instance?.kind !== "declared" || instance.facet !== "instance" || instance.extent !== null || instance.definition !== selection.targetClass.owner
+    || classBindings.length !== instance.arguments.length || methodBindings.length !== 0 || selfBindings.length !== 1) return checked();
+  const self = selfBindings[0];
+  if (self?.kind !== "bound" || self.owner !== instance.definition || self.type !== selection.instance) return checked();
+  const setup = admit(1, 1);
+  if (setup !== null) return { kind: "resource-stop", stop: setup };
+  const solved = new Map<DefId, { readonly checked: TyId; native: TyId | null | undefined }>();
+  for (let position = 0; position < classBindings.length; position += 1) {
+    const row = admit(2, 0);
+    if (row !== null) return { kind: "resource-stop", stop: row };
+    const binding = classBindings[position];
+    const checkedType = instance.arguments[position];
+    if (binding?.kind !== "bound" || checkedType === undefined || binding.type !== checkedType) return checked();
+    const parameter = binding.parameter;
+    const bind = admit(1 + parameter.length, 2);
+    if (bind !== null) return { kind: "resource-stop", stop: bind };
+    if (solved.has(parameter)) return checked();
+    solved.set(parameter, { checked: checkedType, native: undefined });
+  }
+  let changed = 0;
+  for (let position = 0; position < candidate.contributions.length; position += 1) {
+    const room = admit(1, 0);
+    if (room !== null) return { kind: "resource-stop", stop: room };
+    const contribution = candidate.contributions[position];
+    if (contribution === undefined) return checked();
+    const parameter = contribution.parameter;
+    const identifier = admit(3 + parameter.length, 0);
+    if (identifier !== null) return { kind: "resource-stop", stop: identifier };
+    const selected = solved.get(parameter);
+    if (selected === undefined || selected.native === null) continue;
+    const { source, component } = contribution;
+    const path = component.path[0];
+    let native: TyId | null = null;
+    if (contribution.role === "argument" && source.kind === "body" && source.value.body === at.body
+      && component.root.kind === "item" && component.root.value.owner === original.owner.value.owner
+      && component.root.value.node === original.owner.value.node && component.path.length === 1
+      && path?.kind === "parameter" && path.signature === original.id && Number.isSafeInteger(path.index)
+      && path.index >= 0 && !Object.is(path.index, -0) && contribution.type.kind === "available") {
+      const fields = admit(5, 0);
+      if (fields !== null) return { kind: "resource-stop", stop: fields };
+      const formal = original.parameters[path.index];
+      const erased = applied.parameters[path.index];
+      const argument = args[path.index];
+      if (formal?.kind === "required" && formal.passing === "by-value" && erased?.kind === "required"
+        && erased.passing === "by-value" && erased.declaration === formal.declaration && argument?.kind === "value"
+        && argument.expression === source.value.node && erased.type === contribution.type.value && erased.type === selected.checked) {
+        const binder = terms[formal.type];
+        const checkedType = terms[erased.type];
+        if (binder?.kind === "param" && binder.parameter === parameter) {
+          const actual = operandType(path.index, source.value);
+          if (actual === erased.type) native = actual;
+          else if (actual !== null && checkedType?.kind === "primitive" && checkedType.primitive === "float64") {
+            const read = admit(1, 0);
+            if (read !== null) return { kind: "resource-stop", stop: read };
+            const actualType = terms[actual];
+            if (actualType?.kind === "primitive" && isNativeIntegerPrimitive(actualType.primitive)) native = actual;
+          }
+        }
+      }
+    }
+    if (selected.native === undefined) {
+      selected.native = native;
+      if (native !== null && native !== selected.checked) changed += 1;
+    } else if (selected.native !== native) {
+      if (selected.native !== selected.checked) changed -= 1;
+      selected.native = null;
+    }
+  }
+  if (changed === 0) return checked();
+  const reserve = admit(1 + solved.size, 1 + solved.size);
+  if (reserve !== null) return { kind: "resource-stop", stop: reserve };
+  const refined: TyId[] = [];
+  for (const value of solved.values()) {
+    refined.push(value.native ?? value.checked);
+  }
+  return { kind: "refined", arguments: refined };
+};
 
 export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (call, admit) => {
   if (!admit(1)) return null;

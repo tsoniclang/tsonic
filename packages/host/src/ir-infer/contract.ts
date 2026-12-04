@@ -262,6 +262,7 @@ export interface InheritedConstructorStep {
 
 interface ConstructionLexicalTarget {
   readonly instance: TyId;
+  readonly receiver: TyId;
   readonly owner: ItemNodeRef;
   readonly bindings: BindingVector;
   readonly inherited: readonly InheritedConstructorStep[];
@@ -1210,6 +1211,7 @@ export interface ConstructContributionScheme {
 
 export interface ConstructionTargetPressure {
   readonly kind: "construction-target-pressure";
+  readonly operands: readonly CandidateArgument[];
   readonly complete: (target: ConstructionTarget) => ArgumentSelection<ContributionOutcome>;
 }
 

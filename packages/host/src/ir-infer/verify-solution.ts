@@ -245,7 +245,7 @@ function constructorReferences(context: SolutionContext, decision: ClassConstruc
     || execution.kind !== actual.action.kind
     || (actual.action.kind === "base-initialization" && (execution.kind !== "base-initialization"
       || execution.completion !== actual.action.completion || baseCompletion?.kind !== "intrinsic" || baseCompletion.intrinsic !== "void"))
-    || finalizedType(constraint.application.result) !== (execution.kind === "allocation" ? selection.instance : execution.completion)) {
+    || finalizedType(constraint.application.result) !== (execution.kind === "allocation" ? target.receiver : execution.completion)) {
     emit(output, "endpoint-agreement", site, "construction-selection");
     return;
   }
@@ -253,7 +253,7 @@ function constructorReferences(context: SolutionContext, decision: ClassConstruc
   if (facts.constructionIdentity !== "available" || execution.kind === "allocation" && execution.failure !== (facts.allocationFailure === "abort" ? "abort" : "unwind")
     || decision.derivedFieldInitialization !== facts.derivedFieldInitialization) emit(output, "operation-types", site, "construction-policy");
   const expected = actual.target;
-  if (target.kind !== expected.kind || target.instance !== expected.instance
+  if (target.kind !== expected.kind || target.instance !== expected.instance || target.receiver !== expected.receiver
     || target.owner.owner !== expected.owner.owner || target.owner.node !== expected.owner.node
     || target.bindings !== expected.bindings && bindingVectorKey(target.bindings) !== bindingVectorKey(expected.bindings)) {
     emit(output, "endpoint-agreement", site, "constructor-target");

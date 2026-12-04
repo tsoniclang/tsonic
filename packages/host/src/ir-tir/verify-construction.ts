@@ -1,11 +1,13 @@
 import type { BodyId, DefId, ItemNodeRef, NodeId, SigId, TyId } from "../ids/contract.js";
 import type { CallExpression, HirNode, NewExpression } from "../ir-hir/contract.js";
+import { nativeConstructorArgumentsOf } from "../ir-hir/index.js";
 import type { ArtifactBindings, BindingVector, BodyInstance } from "../ir-types/contract.js";
 import { artifactBindingsKey, sameInstance } from "../ir-types/index.js";
 import type { TirBody, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
 import { visitConstructionPlacements } from "./class-construction.js";
 import { verifyBoundReferenceImage } from "./bound-type-image.js";
 import { verifySelectedArgumentTransport } from "./verify-applications.js";
+import { typedValueOf } from "./verify-occurrences.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 
 const sameItem = (left: ItemNodeRef, right: ItemNodeRef): boolean => left.owner === right.owner && left.node === right.node;
@@ -40,8 +42,40 @@ export function verifyConstruction<Stop extends object>(input: TirSemanticVerifi
     { types: [selection.instance], signatures: [selection.offer, appliedSignature] }, lexical, admit);
   if (selectionImage === false) return reject("A construction must retain the actual bound image of the checked class and signatures.");
   if (selectionImage !== null) return selectionImage;
+  if (target.receiver !== selection.instance) {
+    if (original?.kind !== "NewExpression" || node.kind !== "NewExpression" || target.inherited.length !== 0
+      || actual.candidates.kind !== "available")
+      return reject("A refined constructor receiver needs its own inferred checked allocation.");
+    const qualified = admit({ kind: "native-signature-proof", work: 4 + body.body.length, records: 0 });
+    if (qualified !== null) return qualified;
+    const authored = input.checkedBodyOf(body.body, admit);
+    if (authored.kind !== "complete") return authored.stop;
+    const candidates = authored.value?.candidateLists[actual.candidates.value]?.candidates;
+    const candidate = candidates?.length === 1 ? candidates[0] : undefined;
+    const signature = input.types.signatures[actual.selection.originalSignature];
+    const applied = input.types.signatures[actual.resolvedSignature.value];
+    const native = input.types.terms[target.receiver];
+    if (candidate === undefined || signature === undefined || applied === undefined
+      || native?.kind !== "declared" || native.definition !== selection.targetClass.owner || native.facet !== "instance" || native.extent !== null)
+      return reject("A refined constructor receiver needs its independently checked candidate and actual native class.");
+    const proof = nativeConstructorArgumentsOf({ at: { body: body.body, node: node.id }, syntax: original, candidate,
+      original: signature, applied, terms: input.types.terms, operandType: (position, reference) => {
+        const arguments_ = node.arguments;
+        const operand = arguments_ === null || "kind" in arguments_ ? undefined : arguments_.nodes[position];
+        return reference.body === body.body && operand?.id === reference.node ? typedValueOf(operand)?.convertedType ?? null : null;
+      } }, (work, records) => admit({ kind: "native-signature-proof", work, records }));
+    if (proof.kind === "resource-stop") return proof.stop;
+    if (proof.kind !== "refined" || proof.arguments.length !== native.arguments.length)
+      return reject("A refined constructor receiver needs its actual solved binder vector.");
+    for (let position = 0; position < proof.arguments.length; position += 1) {
+      const row = admit({ kind: "row" });
+      if (row !== null) return row;
+      if (proof.arguments[position] !== native.arguments[position])
+        return reject("A refined constructor receiver cannot borrow an argument from another binder.");
+    }
+  }
   if (execution.kind === "allocation") {
-    if (!sameItem(receiver.declaration, selection.targetClass) || receiver.storage !== selection.instance || phase.type !== selection.instance
+    if (!sameItem(receiver.declaration, selection.targetClass) || receiver.storage !== target.receiver || phase.type !== target.receiver
       || execution.failure !== (facts.allocationFailure === "abort" ? "abort" : "unwind"))
       return reject("An allocation must use its own selected class and native failure without a different receiver.");
   } else {
@@ -49,7 +83,7 @@ export function verifyConstruction<Stop extends object>(input: TirSemanticVerifi
     const lexical = body.classReceiver;
     if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword" || node.expression.tsonic.role !== "super"
       || lexical === undefined || !sameItem(receiver.declaration, lexical.declaration) || receiver.storage !== lexical.storage
-      || node.expression.tsonic.base !== selection.instance || node.expression.tsonic.owner !== lexical.declaration.owner
+      || node.expression.tsonic.base !== target.receiver || node.expression.tsonic.owner !== lexical.declaration.owner
       || node.expression.tsonic.type !== receiver.storage || phase.type !== execution.completion
       || completion?.kind !== "intrinsic" || completion.intrinsic !== "void")
       return reject("Base initialization must use the existing lexical receiver and complete without an allocation.");
@@ -72,7 +106,7 @@ export function verifyConstruction<Stop extends object>(input: TirSemanticVerifi
     }
     return null;
   };
-  let reached = selection.instance;
+  let reached = target.receiver;
   for (let position = 0; position < target.inherited.length; position += 1) {
     const paid = room(1);
     if (paid !== null) return paid;

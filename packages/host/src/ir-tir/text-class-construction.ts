@@ -43,6 +43,7 @@ export function createClassConstructionText(kernel: TirTextKernel, read: Constru
     .finish((heritage, bindings) => ({ heritage, bindings })));
   const targetFields = <Value extends ConstructorInvocation>(fields: TirRecordFields<Value, readonly []>) => fields
     .field("instance", "t", value => referenceWork("t", value.instance), typeReader)
+    .field("receiver", "t", value => referenceWork("t", value.receiver), typeReader)
     .field("owner", "ItemNodeRef", value => read.item.write(value.owner), lazyReader(() => read.item.reader))
     .field("bindings", "BindingVector", value => withBindingOwner(read.bindings.write(value.bindings), value.owner.owner),
       lazyReader(() => read.bindings.reader))
@@ -50,7 +51,7 @@ export function createClassConstructionText(kernel: TirTextKernel, read: Constru
       sequenceReader("[InheritedConstructorStep]", lazyReader(() => inherited.reader)));
   const implicit = defineRecord<Extract<ConstructorInvocation, { readonly kind: "implicit" }>>("ImplicitConstructor", "ImplicitConstructor", null,
     "ImplicitConstructor", null, null, fields => targetFields(fields)
-      .finish((instance, owner, bindings, inherited) => ({ kind: "implicit", instance, owner, bindings, inherited })));
+      .finish((instance, receiver, owner, bindings, inherited) => ({ kind: "implicit", instance, receiver, owner, bindings, inherited })));
   const written = defineRecord<Extract<ConstructorInvocation, { readonly kind: "declared" }>>("DeclaredConstructor", "DeclaredConstructor", null,
     "DeclaredConstructor", null, null, fields => targetFields(fields)
       .field("endpoint", "HirCallableEndpoint", value => read.endpoint.write(value.endpoint), lazyReader(() => read.endpoint.reader))
@@ -58,8 +59,8 @@ export function createClassConstructionText(kernel: TirTextKernel, read: Constru
       .field("signature", "sig", value => referenceWork("sig", value.signature), signatureReader)
       .field("parameters", "[ParameterMapping]", value => sequenceWork("[ParameterMapping]", value.parameters, read.mapping.write),
         sequenceReader("[ParameterMapping]", lazyReader(() => read.mapping.reader)))
-      .finish((instance, owner, bindings, inherited, endpoint, ordinal, signature, parameters) =>
-        ({ kind: "declared", instance, owner, bindings, inherited, endpoint, ordinal, signature, parameters })));
+      .finish((instance, receiver, owner, bindings, inherited, endpoint, ordinal, signature, parameters) =>
+        ({ kind: "declared", instance, receiver, owner, bindings, inherited, endpoint, ordinal, signature, parameters })));
   const target = unionRecord<ConstructorInvocation>("ConstructorInvocation", value => value.kind === "implicit" ? implicit.write(value) : written.write(value),
     () => [implicit.reader, written.reader]);
   const allocate = defineRecord<Extract<ConstructionExecution, { readonly kind: "allocation" }>>("ClassAllocation", "ClassAllocation", null,

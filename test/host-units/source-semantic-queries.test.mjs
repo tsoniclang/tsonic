@@ -1936,6 +1936,85 @@ test("a valid wider return does not discharge a different advertised native resu
   }
 });
 
+test("an inferred constructor uses the solved native operand of its actual checked binder", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { nativeConstructorArgumentsOf } = await import("../../packages/host/dist/ir-hir/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    class Tagged<T> { constructor(readonly value: T) {} }
+    function choose(input: Native): Native;
+    function choose(input: string): string;
+    function choose(input: Native | string): Native | string { return input; }
+    export function run(): boolean { new Tagged(choose(3)); return true; }
+  `, true, ["run"]);
+  const active = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  const result = analyzeHostProgram(active);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const expression = caller.tir.root.statements.nodes[0].expression;
+  const { decision, receiver } = expression.tsonic.classConstruction;
+  assert.equal(decision.target.kind, "declared");
+  assert.notEqual(decision.target.receiver, decision.selection.instance);
+  assert.equal(decision.target.receiver, receiver.storage);
+  const table = result.value.index.types;
+  const constructor = table.signatures[decision.target.signature];
+  assert.deepEqual(table.terms[constructor.parameters[0].type], { kind: "primitive", primitive: "int32" });
+  assert.equal(table.terms[receiver.storage].arguments[0], constructor.parameters[0].type);
+  assert.equal(decision.target.parameters[0].kind, "argument");
+
+  const capture = captureSourceBarrier(active);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const checked = capture.value.checked.bodies.get(caller.tir.body);
+  const syntax = checked.root.statements.nodes[0].expression;
+  const application = syntax.tsonic.application.value;
+  const candidate = checked.candidateLists[application.candidates.value].candidates[0];
+  const sourceTypes = fixture.types.viewTypes(capture.value.types);
+  const int32 = sourceTypes.terms.findIndex(term => term.kind === "primitive" && term.primitive === "int32");
+  const operand = application.arguments[0];
+  const at = { body: checked.body, node: syntax.id };
+  const request = { at, syntax, candidate, terms: sourceTypes.terms,
+    original: sourceTypes.signatures[application.selection.originalSignature], applied: sourceTypes.signatures[application.resolvedSignature.value] };
+  const stop = {};
+  const qualify = (offered, maximumWork, maximumRecords) => {
+    let work = 0;
+    let records = 0;
+    let reads = 0;
+    const result = nativeConstructorArgumentsOf({ ...offered, operandType(position, reference) {
+      reads += 1;
+      assert.equal(position, 0);
+      assert.deepEqual(reference, { body: checked.body, node: operand.expression });
+      return int32;
+    } }, (nextWork, nextRecords) => {
+      if (work + nextWork > maximumWork || records + nextRecords > maximumRecords) return stop;
+      work += nextWork;
+      records += nextRecords;
+      return null;
+    });
+    return { result, work, records, reads };
+  };
+  const complete = qualify(request, Infinity, Infinity);
+  assert.equal(complete.reads, 1);
+  assert.deepEqual(complete.result, { kind: "refined", arguments: [int32] });
+  for (const [work, records] of [[0, complete.records], [complete.work - 1, complete.records], [complete.work, complete.records - 1]]) {
+    const refused = qualify(request, work, records);
+    assert.equal(refused.result.kind, "resource-stop");
+    assert.strictEqual(refused.result.stop, stop);
+    if (work === 0) assert.equal(refused.reads, 0);
+  }
+  const [contribution] = candidate.contributions;
+  for (const crossed of [
+    { ...contribution, source: { kind: "body", value: { body: checked.body, node: syntax.id } } },
+    { ...contribution, parameter: request.original.parameters[0].declaration },
+    { ...contribution, role: "context" },
+  ]) {
+    const opposite = qualify({ ...request, candidate: { ...candidate, contributions: [crossed] } }, Infinity, Infinity);
+    assert.deepEqual(opposite.result, { kind: "checked" });
+    assert.equal(opposite.reads, 0);
+  }
+});
+
 test("a checked union keeps its exact type through an unchanged template return", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

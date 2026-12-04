@@ -410,15 +410,17 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
   const inheritedSchema = arraySchema(inheritedStepSchema);
   const implicitConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "implicit" }>>("ImplicitConstructor", "implicit", read => {
     const instance = read("instance", () => tSchema, value => value.instance);
+    const receiver = read("receiver", () => tSchema, value => value.receiver);
     const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
     const inherited = read("inherited", () => inheritedSchema, value => value.inherited);
-    return { fields: [instance, owner, bindings, inherited], value: () => ({ kind: "implicit", instance: instance.value(),
+    return { fields: [instance, receiver, owner, bindings, inherited], value: () => ({ kind: "implicit", instance: instance.value(), receiver: receiver.value(),
       owner: owner.value(), bindings: bindings.value(), inherited: inherited.value() }) };
   });
 
   const declaredConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "declared" }>>("DeclaredConstructor", "declared", read => {
     const instance = read("instance", () => tSchema, value => value.instance);
+    const receiver = read("receiver", () => tSchema, value => value.receiver);
     const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
     const inherited = read("inherited", () => inheritedSchema, value => value.inherited);
@@ -426,8 +428,8 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     const ordinal = read("ordinal", () => numberSchema, value => value.ordinal);
     const signature = read("signature", () => sigSchema, value => value.signature);
     const parameters = read("parameters", () => arraySchema(parameterMappingSchema), value => value.parameters);
-    return { fields: [instance, owner, bindings, inherited, endpoint, ordinal, signature, parameters], value: () => ({
-      kind: "declared", instance: instance.value(), owner: owner.value(), bindings: bindings.value(), inherited: inherited.value(), endpoint: endpoint.value(),
+    return { fields: [instance, receiver, owner, bindings, inherited, endpoint, ordinal, signature, parameters], value: () => ({
+      kind: "declared", instance: instance.value(), receiver: receiver.value(), owner: owner.value(), bindings: bindings.value(), inherited: inherited.value(), endpoint: endpoint.value(),
       ordinal: ordinal.value(), signature: signature.value(), parameters: parameters.value(),
     }) };
   });
