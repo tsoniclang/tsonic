@@ -93,7 +93,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
       || role === "return" && destination.kind === "optional" && destination.value === from
       && (source.kind === "declared" || source.kind === "shape"));
-  if (!absence && !injection && embedding.conversion !== "literal-fit")
+  if (!absence && !injection && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
     kind: "selected", operation: { kind: "conversion", from, to, embedding },

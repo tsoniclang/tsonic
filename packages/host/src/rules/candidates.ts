@@ -384,7 +384,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if ((transport === "authored" || transport === "constructor" && argument.component === null) && form !== "identity" && form !== "literal-fit")
+    if ((transport === "authored" || transport === "constructor" && argument.component === null) && form !== "identity"
+      && form !== "literal-fit" && form !== "integer-to-float")
       return notDecidedYet("the selected scalar transport to the physical formal", origin);
     if (form !== "identity" && (argument.component !== null || transport !== "inferred")) {
       const retained = admitTypePublicationStep(work.typeWork, 1, 1);

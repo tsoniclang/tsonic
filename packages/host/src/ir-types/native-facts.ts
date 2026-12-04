@@ -2,7 +2,8 @@ import { encodeKey } from "../ids/index.js";
 import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf,
-  NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerGeometryOf, NativeLiteralAdmission,
+  NativeFloatingArithmeticOf, NativeFloatingFormatSelection, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeFloatingWidth,
+  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission,
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
@@ -164,6 +165,11 @@ export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = (primitive
   if (!admit(1, 0)) return { kind: "resource-stop" };
   const width = floatingFormatWidth(format);
   if (width === null) return { kind: "does-not-fit" };
+  return integerFloatingFit(primitive, width, facts, admit);
+};
+
+function integerFloatingFit(primitive: NativeIntegerPrimitive, width: NativeFloatingWidth, facts: SelectedLiteralGeometryFacts,
+  admit: NativeLiteralAdmission): NativeIntegerFloatingFit {
   const integer = integerWidthOf(primitive, facts, admit);
   if (integer.kind === "resource-stop" || integer.kind === "missing-native-width") return integer;
   if (integer.kind !== "width") return { kind: "does-not-fit" };
@@ -171,6 +177,23 @@ export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = (primitive
   const magnitude = integer.bits - (integer.signed ? 1 : 0);
   return magnitude <= floating.fraction + 1 && magnitude <= floating.bias
     ? { kind: "fits", bits: integer.bits, signed: integer.signed } : { kind: "does-not-fit" };
+}
+
+export const nativeIntegerFloatingFlowOf: NativeIntegerFloatingFlowOf = (from, to, facts, admit) => {
+  if (from?.kind !== "primitive" || !isNativeIntegerPrimitive(from.primitive)
+    || to?.kind !== "primitive" || !isNativeBinaryFloatPrimitive(to.primitive)) return { kind: "unavailable" };
+  const selected = nativeFloatingFormatOf(to.primitive, facts, admit);
+  if (selected.kind === "resource-stop") return selected;
+  if (selected.format === null) return { kind: "unavailable" };
+  const width = floatingCarrierWidth(to.primitive);
+  let stopped: ReturnType<typeof admit> = null;
+  const proof = integerFloatingFit(from.primitive, width, facts, work => {
+    stopped ??= admit(work);
+    return stopped === null;
+  });
+  if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+  if (proof.kind === "fits") return { ...proof, format: selected.format, width };
+  return { kind: proof.kind === "does-not-fit" ? "does-not-fit" : "unavailable" };
 };
 
 export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = (first, second, operator, facts, admit) => {
@@ -267,6 +290,15 @@ export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, 
     selected = true;
   }
   if (!selected) return { kind: "complete", format: null };
+  return nativeFloatingFormatOf(carrier, facts, admit);
+};
+
+function floatingCarrierWidth(carrier: NativeBinaryFloatPrimitive): NativeFloatingWidth {
+  return carrier === "float16" ? 16 : carrier === "float32" ? 32 : 64;
+}
+
+function nativeFloatingFormatOf<Stop extends object>(carrier: NativeBinaryFloatPrimitive, facts: Pick<SelectedLiteralGeometryFacts, "floatingFormats">,
+  admit: (work: number) => Stop | null): NativeFloatingFormatSelection<Stop> {
   const formatRead = admit(1);
   if (formatRead !== null) return { kind: "resource-stop", stop: formatRead };
   const formats = facts.floatingFormats;
@@ -278,12 +310,11 @@ export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, 
     const format = formats[index];
     if (format === undefined) return { kind: "complete", format: null };
     if (format.carrier !== carrier) continue;
-    const width = carrier === "float16" ? 16 : carrier === "float32" ? 32 : 64;
-    if (exact !== null || floatingFormatWidth(format) !== width) return { kind: "complete", format: null };
+    if (exact !== null || floatingFormatWidth(format) !== floatingCarrierWidth(carrier)) return { kind: "complete", format: null };
     exact = format;
   }
   return { kind: "complete", format: exact };
-};
+}
 
 export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violation<NativeFactsRule, NativeFactsSite>[] {
   const findings: Violation<NativeFactsRule, NativeFactsSite>[] = [];

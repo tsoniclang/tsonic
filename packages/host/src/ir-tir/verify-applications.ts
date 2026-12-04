@@ -4,7 +4,7 @@ import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndp
 import { callableEndpointKey, isCallableFamilyPair, nativeMethodArgumentsOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable, TypeTransform } from "../ir-types/contract.js";
-import { bindingVectorKey, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TirVirtualCallee, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
@@ -485,6 +485,13 @@ export function verifySelectedArgumentTransport<Stop extends object>(
               if (typeof exact !== "boolean") return exact;
               scalarConversions &&= exact;
             }
+          } else if (conversion.kind === "integer-to-float") {
+            const paid = admit({ kind: "row" });
+            if (paid !== null) return paid;
+            const proof = nativeIntegerFloatingFlowOf(term, types.terms[conversion.to], native,
+              work => admit({ kind: "native-signature-proof", work, records: 0 }));
+            if (proof.kind === "resource-stop") return proof.stop;
+            scalarConversions &&= formal.passing === "by-value" && proof.kind === "fits";
           } else if (conversion.kind !== "literal-fit" || term?.kind !== "literal"
             || (term.value.kind === "boolean" || term.value.kind === "string") && term.base !== conversion.to) scalarConversions = false;
         }
@@ -553,7 +560,7 @@ export function verifySelectedArgumentTransport<Stop extends object>(
   if (rest?.kind === "array-rest")
     return verifyArrayRest(rest, arguments_, parameters, node, signature, original, body.body, types, native, admit, emit);
   return spread && original !== null && (node.kind === "CallExpression" || node.kind === "NewExpression")
-    ? verifyFixedCallSpread(arguments_, parameters, node, signature, original, types, null, admit, emit) : null;
+    ? verifyFixedCallSpread(arguments_, parameters, node, signature, original, types, native, null, admit, emit) : null;
 }
 
 function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { readonly kind: "array-rest" }>,
@@ -588,7 +595,7 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   const split = (fixed?.kind === "argument" || fixed?.kind === "converted-argument" || fixed?.kind === "sum-argument") && fixed.argument === first
     && fixed.component !== null ? fixed.component + 1 : null;
   if ((node.kind === "CallExpression" || node.kind === "NewExpression") && (ordinal !== 0 || first !== 0 || split !== null)) {
-    const stop = verifyFixedCallSpread(arguments_, parameters, node, signature, original, types,
+    const stop = verifyFixedCallSpread(arguments_, parameters, node, signature, original, types, native,
       { firstRest: first, limit: ordinal, split }, admit, emit);
     if (stop !== null) return stop;
   }
@@ -671,7 +678,7 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
 
 function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[],
   node: CallExpression<TypedPhase> | NewExpression<TypedPhase>,
-  signature: Signature, original: HirApplication, types: TypeTable,
+  signature: Signature, original: HirApplication, types: TypeTable, native: InferenceNativeFacts,
   prefix: { readonly firstRest: number; readonly limit: number; readonly split: number | null } | null,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   if (node.arguments === null || "kind" in node.arguments) return null;
@@ -734,8 +741,17 @@ function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgu
           else {
             const paidConversion = admit({ kind: "row" });
             if (paidConversion !== null) return paidConversion;
-            if (conversion.from !== element.type || conversion.to !== formal.type || conversion.from === conversion.to
-              || conversion.kind !== "literal-fit" && conversion.kind !== "absence" && conversion.kind !== "union-injection") exact = false;
+            if (conversion.from !== element.type || conversion.to !== formal.type || conversion.from === conversion.to)
+              exact = false;
+            else if (conversion.kind === "integer-to-float") {
+              const paid = admit({ kind: "native-signature-proof", work: 2, records: 0 });
+              if (paid !== null) return paid;
+              const proof = nativeIntegerFloatingFlowOf(types.terms[conversion.from], types.terms[conversion.to], native,
+                work => admit({ kind: "native-signature-proof", work, records: 0 }));
+              if (proof.kind === "resource-stop") return proof.stop;
+              exact &&= proof.kind === "fits";
+            } else if (conversion.kind !== "literal-fit" && conversion.kind !== "absence" && conversion.kind !== "union-injection")
+              exact = false;
           }
         }
       }

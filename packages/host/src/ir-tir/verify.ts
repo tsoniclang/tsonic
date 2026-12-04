@@ -7,7 +7,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf,
+import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf,
   nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
@@ -2052,6 +2052,15 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       if (proof?.kind === "resource-stop") return proof;
       if (proof?.kind !== "complete" || proof.carrier !== selected.carrier || proof.type !== decision.result || proof.widening !== selected.widening)
         emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law, operand transport and result carrier.");
+    } else if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "integer-to-float") {
+      const paid = admit({ kind: "source-field-proof", work: 2, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const proof = nativeIntegerFloatingFlowOf(input.types.terms[selected.from], input.types.terms[selected.to], input.selectedNativeFacts,
+        work => admit({ kind: "source-field-proof", work, records: 0 }));
+      if (proof.kind === "resource-stop") return proof;
+      if (proof.kind !== "fits" || selected.embedding.check.kind !== "none" || decision.execution.kind !== "pure"
+        || selected.embedding.proof.steps[selected.embedding.proof.conclusion]?.rule !== selected.embedding.conversion)
+        emit("operation-type", operation.node, "Integer-to-floating conversion requires the actual lossless selected interchange.");
     }
   }
   for (const protocol of semantics.protocols) {

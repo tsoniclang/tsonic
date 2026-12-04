@@ -670,7 +670,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "numeric" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "interface-view";
+export type ConversionKind = "numeric" | "integer-to-float" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "interface-view";
 
 export interface CorrespondenceStep {
   readonly from: TypeComponent;
@@ -718,7 +718,7 @@ export interface IndexDecision {
 export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
-  readonly kind: "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
+  readonly kind: "integer-to-float" | "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
 }
 
 export type ParameterMapping =

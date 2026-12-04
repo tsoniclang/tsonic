@@ -40,6 +40,13 @@ export type NativeIntegerFloatingFit =
   | { readonly kind: "resource-stop" };
 export type NativeIntegerFloatingFitOf = (primitive: NativeIntegerPrimitive, format: NativeFloatingFormat,
   facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeIntegerFloatingFit;
+export type NativeIntegerFloatingFlow<Stop> =
+  | { readonly kind: "fits"; readonly format: NativeFloatingFormat; readonly width: NativeFloatingWidth; readonly bits: number; readonly signed: boolean }
+  | { readonly kind: "does-not-fit" | "unavailable" }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeIntegerFloatingFlowOf = <Stop extends object>(
+  from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedLiteralGeometryFacts, admit: (work: number) => Stop | null,
+) => NativeIntegerFloatingFlow<Stop>;
 export type NativeFloatingWidening = "left" | "right";
 export interface NativeFloatingSelectionFacts extends SelectedFloatingArithmeticFacts, SelectedLiteralGeometryFacts {}
 export type NativeFloatingOperandSelection<Stop> =
@@ -116,10 +123,11 @@ export type NativeIntegerGeometryResult =
   | { readonly kind: "resource-stop" };
 export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedLiteralGeometryFacts,
   admit: (work: number, bits: number) => boolean) => NativeIntegerGeometryResult;
-export type NativeFloatingArithmeticOf = <Stop extends object>(carrier: NativeBinaryFloatPrimitive, operation: NativeFloatingOperation,
-  facts: SelectedFloatingArithmeticFacts, admit: (work: number) => Stop | null) =>
+export type NativeFloatingFormatSelection<Stop> =
   { readonly kind: "complete"; readonly format: NativeFloatingFormat | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeFloatingArithmeticOf = <Stop extends object>(carrier: NativeBinaryFloatPrimitive, operation: NativeFloatingOperation,
+  facts: SelectedFloatingArithmeticFacts, admit: (work: number) => Stop | null) => NativeFloatingFormatSelection<Stop>;
 export type PlatformDeclarationKey = (declaration: PlatformDeclaration) => string;
 export type MemberStorageData = (selection: MemberStorageSelection) => KeyData;
 export type VerifyNativeFacts = (facts: SelectedNativeFacts) => readonly Violation<NativeFactsRule, NativeFactsSite>[];

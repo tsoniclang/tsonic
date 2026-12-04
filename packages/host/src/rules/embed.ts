@@ -3,7 +3,7 @@ import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDi
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
 import type { ExactRational, LiteralTypeValue, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -69,7 +69,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "integer-to-float" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -80,16 +80,11 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     return nativeNumericLiteralFit(deps, source.value, to, work);
   if (source.kind === "primitive" && isNativeBinaryFloatPrimitive(source.primitive)
     && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) return "lossy-numeric";
-  if (source.kind === "primitive" && (source.primitive === "int64" || source.primitive === "uint64")
-    && target.kind === "primitive" && target.primitive === "float64") {
-    const formats = deps.selectedNativeFacts.floatingFormats;
-    for (let index = 0; index < formats.length; index += 1) {
-      const stopped = admitTypePublicationStep(work.typeWork);
-      if (stopped !== null) return stopped;
-      const format = formats[index];
-      if (format?.carrier === target.primitive) return format.interchange === "ieee754-binary64" ? "lossy-numeric" : null;
-    }
-    return null;
+  if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive)
+    && target.kind === "primitive" && isNativeBinaryFloatPrimitive(target.primitive)) {
+    const proof = nativeIntegerFloatingFlowOf(source, target, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
+    if (proof.kind === "resource-stop") return proof.stop;
+    return proof.kind === "fits" ? "integer-to-float" : proof.kind === "does-not-fit" ? "lossy-numeric" : null;
   }
   if (source.kind === "literal" && source.base === to) {
     if (source.value.kind === "number" && target.kind === "primitive" && target.primitive === "float64")

@@ -500,4 +500,42 @@ export async function nativeFactsCases(suite, product) {
       assert.deepEqual(result, maximum === 3 ? { kind: "fits", bits: 54, signed: true } : { kind: "resource-stop" });
     }
   });
+
+  await suite.test("integer flow selects the actual interchange without opening an arithmetic law or rereading its format", () => {
+    const facts = nativeFactsFixture();
+    const reads = [];
+    const stop = { kind: "resource-limit" };
+    const term = primitive => ({ kind: "primitive", primitive });
+    const format = { ...facts.floatingFormats[0],
+      get interchange() { reads.push("interchange"); return "ieee754-binary64"; } };
+    const formats = [format];
+    Object.defineProperty(formats, 0, { get() { reads.push("row"); return format; } });
+    const profile = {
+      get floatingFormats() { reads.push("table"); return formats; },
+      get nativeIntegerWidths() { assert.fail("fixed-width input must not open pointer width rows"); },
+      get floatingArithmetic() { assert.fail("pure embedding must not open an arithmetic law"); },
+    };
+    for (let maximum = 0; maximum <= 3; maximum += 1) {
+      reads.length = 0;
+      let work = 0;
+      const result = product.nativeIntegerFloatingFlowOf(term("int32"), term("float64"), profile, amount => {
+        if (work + amount > maximum) return stop;
+        work += amount;
+        return null;
+      });
+      assert.deepEqual(reads, maximum === 0 ? [] : maximum === 1 ? ["table"] : ["table", "row", "interchange"]);
+      if (maximum < 3) assert.equal(result.stop, stop);
+      else {
+        const { format: selected, ...geometry } = result;
+        assert.equal(selected, format);
+        assert.deepEqual(geometry, { kind: "fits", width: 64, bits: 32, signed: true });
+      }
+    }
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int64"), term("float64"), facts, () => null), { kind: "does-not-fit" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int32"), term("float32"), facts, () => null), { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("int32"), term("float64"), { ...facts, floatingFormats: [] }, () => null),
+      { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFloatingFlowOf(term("float64"), term("int32"), profile, () => assert.fail("not a candidate")),
+      { kind: "unavailable" });
+  });
 }

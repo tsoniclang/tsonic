@@ -1604,7 +1604,7 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
             then(readField(state, values, "from", typeIdentity), from =>
               then(readField(state, values, "to", typeIdentity), to =>
                 then(readField<ArgumentConversion["kind"]>(state, values, "fit",
-                  (state, input) => literal(state, input, ["literal-fit","absence","union-injection","interface-view"])), fit =>
+                  (state, input) => literal(state, input, ["integer-to-float","literal-fit","absence","union-injection","interface-view"])), fit =>
                     finishRecord<ParameterMapping>(state, values, {
                       kind, parameter, argument, component, passing: "by-value", conversion: { from, to, kind: fit },
                     }))))))));

@@ -2,14 +2,70 @@ import { throwInvariant } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { MirSite } from "../ir-mir/contract.js";
-import type { ConstValue, ExactRational, LiteralCompatibilityReader, NativeFloatingFormat, TypeTerm } from "../ir-types/contract.js";
-import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf } from "../ir-types/index.js";
+import type { ConstValue, ExactRational, LiteralCompatibilityReader, NativeFloatingFormat, NativeFloatingGeometry, NativeIntegerFloatingFit, TypeTerm } from "../ir-types/contract.js";
+import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf } from "../ir-types/index.js";
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain } from "./budget.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 const fail = (message: string, origin: Origin): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
+
+export function floatingSignBit(width: 16 | 32 | 64): bigint {
+  return width === 16 ? 0x8000n : width === 32 ? 0x80000000n : 0x8000000000000000n;
+}
+
+export function admittedBits(machine: Machine, bits: number, origin: Origin): boolean {
+  return bits <= machine.deps.limits.maximumIntermediateBits
+    ? arithmetic(machine, bits, origin) : limit(machine, "maximumIntermediateBits", origin);
+}
+
+export function roundNativeFloat(machine: Machine, geometry: NativeFloatingGeometry, negative: boolean, magnitude: bigint,
+  exponent: number, bound: number, origin: Origin): bigint | null {
+  const sign = negative ? floatingSignBit(geometry.width) : 0n;
+  if (magnitude === 0n) return sign;
+  if (!arithmetic(machine, bound, origin)) return null;
+  const significantBits = magnitude.toString(2).length;
+  const highest = exponent + significantBits - 1;
+  const minimum = 1 - geometry.bias;
+  const infinite = BigInt(geometry.bias * 2 + 1) << BigInt(geometry.fraction);
+  if (highest > geometry.bias) return sign | infinite;
+  let quantum = Math.max(highest, minimum) - geometry.fraction;
+  const discarded = quantum - exponent;
+  let rounded: bigint;
+  if (discarded > significantBits) return sign;
+  if (discarded <= 0) {
+    if (!admittedBits(machine, significantBits - discarded, origin)) return null;
+    rounded = magnitude << BigInt(-discarded);
+  } else {
+    if (!admittedBits(machine, significantBits + 1, origin)) return null;
+    const shift = BigInt(discarded);
+    const whole = magnitude >> shift;
+    const remainder = magnitude - (whole << shift);
+    const half = 1n << (shift - 1n);
+    rounded = remainder > half || remainder === half && (whole & 1n) !== 0n ? whole + 1n : whole;
+  }
+  const leading = 1n << BigInt(geometry.fraction);
+  if (rounded >= leading * 2n) {
+    rounded >>= 1n;
+    quantum += 1;
+  }
+  if (rounded < leading) return sign | rounded;
+  const storedExponent = quantum + geometry.fraction + geometry.bias;
+  return storedExponent > geometry.bias * 2 ? sign | infinite
+    : sign | (BigInt(storedExponent) << BigInt(geometry.fraction)) | (rounded - leading);
+}
+
+export function widenedIntegerBits(machine: Machine, shape: NativeFloatingGeometry,
+  domain: Pick<Extract<NativeIntegerFloatingFit, { readonly kind: "fits" }>, "bits" | "signed">, value: ConstValue, origin: Origin): bigint | null {
+  if (!admittedBits(machine, domain.bits, origin)) return null;
+  const integer = value.kind === "bigint" ? value.value
+    : value.kind === "number" && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
+  if (integer === null || integer !== (domain.signed ? BigInt.asIntN(domain.bits, integer) : BigInt.asUintN(domain.bits, integer)))
+    return fail("A floating widening requires a value in its actual native integer domain.", origin);
+  const negative = integer < 0n;
+  return roundNativeFloat(machine, shape, negative, negative ? -integer : integer, 0, domain.bits, origin);
+}
 
 export function packFloat64Literal(machine: Machine, value: ExactRational, authored: ExactRational,
   site: MirSite, format: NativeFloatingFormat, source: "authored" | "observation"): bigint | null {
@@ -59,6 +115,19 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none")
     return fail("Evaluate requires the actual selected conversion check and its failure execution.", site.origin);
   const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  if (embedding.conversion === "integer-to-float") {
+    const source = read(operation.from);
+    if (source === null) return null;
+    const target = read(operation.to);
+    if (target === null) return null;
+    const proof = nativeIntegerFloatingFlowOf(source, target, machine.deps.selectedNativeFacts,
+      work => arithmetic(machine, work, site.origin) ? null : machine);
+    if (proof.kind === "resource-stop") return null;
+    if (proof.kind !== "fits") return fail("An integer-to-floating conversion requires its actual exact native format and domain.", site.origin);
+    if (!admittedBits(machine, proof.width, site.origin)) return null;
+    const bits = widenedIntegerBits(machine, nativeFloatingGeometryOf(proof.width), proof, value, site.origin);
+    return bits === null ? null : { kind: "floating", type: result, bits };
+  }
   let sourceLiteral: TypeTerm | undefined;
   let literalDestination: TypeTerm | undefined;
   const reader: LiteralCompatibilityReader = {

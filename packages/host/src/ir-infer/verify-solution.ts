@@ -10,7 +10,7 @@ import type {
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
-  nativeCarrierOf, nativeFloatingOperandsOf, nativeSumHasArm, optionalValueDomainOf,
+  nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
@@ -212,7 +212,8 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const source = arguments_?.[parameter.argument]?.tuple?.[parameter.component];
       if (conversion === null ? source !== undefined && formal?.type !== finalizedType(source)
         : formal?.type !== conversion.to || source !== undefined && finalizedType(source) !== conversion.from
-          || conversion.from === conversion.to)
+          || conversion.from === conversion.to || conversion.kind === "integer-to-float" &&
+            nativeIntegerFloatingFlowOf(input.types.terms[conversion.from], input.types.terms[conversion.to], input.selectedNativeFacts, () => null).kind !== "fits")
         emit(output, "parameter-mapping-total", site, "component");
     }
     if (parameter.kind === "converted-argument" && parameter.component === null) {
@@ -221,6 +222,7 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const term = input.types.terms[conversion.from];
       const target = input.types.terms[conversion.to];
       const valid = conversion.kind === "literal-fit" ? term?.kind === "literal"
+        : conversion.kind === "integer-to-float" ? nativeIntegerFloatingFlowOf(term, target, input.selectedNativeFacts, () => null).kind === "fits"
         : conversion.kind === "callable" ? source?.kind === "value" && source.closure?.captureFree === true
           && input.selectedNativeFacts.captureFreeCallableCreation === "native-value"
           && sameNativeCallableAbi(input.types, conversion.from, conversion.to, () => null) === true
@@ -518,6 +520,15 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
   switch (decision.kind) {
     case "flow": case "literal": {
       const { embedding } = decision;
+      if (embedding.kind === "conversion" && embedding.conversion === "integer-to-float") {
+        const actual = constraint?.value;
+        const from = actual?.kind === "flow" ? context.finalizedType(actual.from) : undefined;
+        const to = actual?.kind === "flow" ? context.finalizedType(actual.to) : undefined;
+        if (embedding.check.kind !== "none" || embedding.proof.steps[embedding.proof.conclusion]?.rule !== embedding.conversion
+          || from === undefined || to === undefined
+          || nativeIntegerFloatingFlowOf(input.types.terms[from], input.types.terms[to], input.selectedNativeFacts, () => null).kind !== "fits")
+          emit(output, "operation-types", site, "integer-to-float");
+      }
       if (embedding.kind === "native-sum") {
         const actual = constraint?.value;
         const { from, to, alternative, fit } = embedding.injection;
