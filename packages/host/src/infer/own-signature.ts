@@ -62,7 +62,8 @@ export function ownSignatureRequest(deps: GroupDeps, body: HirBody, port: string
 
 export function checkedVoidCompletion(deps: InferenceInputs, body: HirBody): TyId | null {
   const owner = deps.itemOf(body.owner);
-  if (owner.kind !== "FunctionDeclaration" && owner.kind !== "MethodDeclaration" && owner.kind !== "GetAccessor"
+  if (owner.kind !== "FunctionDeclaration" && owner.kind !== "FunctionExpression" && owner.kind !== "ArrowFunction"
+    && owner.kind !== "MethodDeclaration" && owner.kind !== "GetAccessor"
     || owner.type !== null || body.root.kind !== "Block") return null;
   const callable = checkedCallableBodyOf(owner, body);
   if (typeof callable === "string" || callable.signatures.length !== 1 || checkedApiBodyOrdinalOf(callable, body.body) !== 0) return null;

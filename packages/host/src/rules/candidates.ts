@@ -588,8 +588,8 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
     if (argument.kind === "value" && argument.tuple !== null)
       return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
     if (argument.closure !== null) {
-      if (argument.kind !== "value" || context === null || origin === null || ordinal === null
-        || argument.closure.formals.length === 0) return callerDefect("contextual formals belong only to their actual selected call", origin);
+      if (argument.kind !== "value" || context === null || origin === null || ordinal === null)
+        return callerDefect("contextual formals belong only to their actual selected call", origin);
       let previous = -1;
       for (let index = 0; index < argument.closure.formals.length; ++index) {
         const offered = admitTypePublicationStep(context.typeWork, 3, contextual === null ? 6 : 5);

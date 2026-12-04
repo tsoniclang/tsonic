@@ -125,7 +125,6 @@ export function callCallbackContext(deps: InferenceInputs, parent: HirBody, chil
     if (retain !== null) return retain;
     (formals ??= []).push({ position, declaration: name.value, local: parameterNode.tsonic.declaration.local, original: checked.type });
   }
-  if (formals === null) return null;
-  const end = admit(1, 1);
-  return end ?? { at, source, argument, child: child.body, declaration: definition, formals };
+  const end = admit(1, formals === null ? 2 : 1);
+  return end ?? { at, source, argument, child: child.body, declaration: definition, formals: formals ?? [] };
 }
