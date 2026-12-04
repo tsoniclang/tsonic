@@ -751,12 +751,49 @@ function fieldHolding(source: CheckedField, value: FieldValue, admit: CheckedSou
     || payload.value.views.read.value !== value.type || !admit(0, 1)) return null;
   const { proof } = source;
   const declaration = proof.field;
-  return proof.kind === "local" ? { kind: "local", local: proof.local, declaration, receiver: value.type }
-    : { kind: "class-receiver", at: proof.at, declaration, receiver: value.type };
+  switch (proof.kind) {
+    case "local": return { kind: "local", local: proof.local, declaration, receiver: value.type };
+    case "class-receiver": return { kind: "class-receiver", at: proof.at, declaration, receiver: value.type };
+    case "call-result": return { kind: "call-result", at: proof.at, call: proof.call, declaration, receiver: value.type };
+  }
 }
 
 function fieldMemberOwner(value: FieldValue, declaration: DefId): DefId {
   return value.container.kind === "TypeLiteral" ? value.alias?.tsonic.definition ?? declaration : value.container.tsonic.definition;
+}
+
+function callResultField<Proof>(body: HirBody, source: Access["expression"], call: CallExpression<CheckedPhase>,
+  read: CheckedSourceObjectRead, select: (holding: SourceObjectHolding, owner: ClassContainer) => Proof | null): Proof | null {
+  const { admit, nodeOf, itemOf } = read;
+  if (!admit(4 + body.body.length, 2)) return null;
+  const at = { body: body.body, node: source.id };
+  if (nodeOf({ kind: "body", value: at }) !== source) return null;
+  const phase = call.tsonic;
+  if (call.questionDotToken !== null || !ordinaryObjectRepresentation(phase.core)) return null;
+  if (call !== source && !admit(1 + body.body.length, 1)) return null;
+  const invocation = call === source ? at : { body: body.body, node: call.id };
+  if (call !== source && nodeOf({ kind: "body", value: invocation }) !== call) return null;
+  const application = phase.application;
+  const result = phase.views.read;
+  if (application.kind !== "available" || application.value.kind !== "call" || result.kind !== "available") return null;
+  const { candidates, resolvedSignature } = application.value;
+  if (candidates.kind !== "available" || resolvedSignature.kind !== "available" || resolvedSignature.value === null
+    || !admit(3, 0)) return null;
+  const list = body.candidateLists[candidates.value];
+  const candidate = list?.id === candidates.value && list.candidates.length === 1 ? list.candidates[0] : undefined;
+  if (candidate === undefined || candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== resolvedSignature.value
+    || candidate.conditionalFailure.kind !== "available" || candidate.conditionalFailure.value !== null
+    || !admit(1 + candidate.declaration.length, 0)) return null;
+  const callee = itemOf(candidate.declaration);
+  if (callee?.kind !== "MethodDeclaration" && callee?.kind !== "FunctionDeclaration" || callee.tsonic.definition !== candidate.declaration
+    || !admit(1, 0))
+    return null;
+  const term = read.typeOf(result.value);
+  if (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null || !admit(2 + term.definition.length, 0)) return null;
+  const pointed = itemOf(term.definition);
+  if (pointed?.kind !== "ClassDeclaration" || pointed.tsonic.definition !== term.definition
+    || !ordinaryObjectRepresentation(pointed.tsonic.core) || excludesRuntimeDeclaration(pointed, read) !== false || !admit(1, 1)) return null;
+  return select({ kind: "call-result", at, call: invocation, declaration: term.definition, receiver: result.value }, pointed);
 }
 
 function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
@@ -838,6 +875,9 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         const reached = { access: current, declaration };
         return finish(select(reached, { kind: "class-receiver", at, declaration: type.owner, receiver: selected.value }, type.owner, owner, null));
       }
+      if (receiver.kind === "CallExpression")
+        return callResultField(body, expression, receiver, read, (holding, owner) =>
+          finish(select({ access: current, declaration }, holding, owner.tsonic.definition, owner, null)));
       if (receiver.kind !== "Identifier" || receiver.tsonic.role !== "value" || receiver.tsonic.resolution.kind !== "local"
         || !admit(0, 1)) return null;
       return sourceObjectHolding((holding, container, presence) => {
@@ -916,6 +956,8 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
       return actual === null ? null : select(actual, actual.declaration, container, null);
     },
       body, operand.tsonic.resolution.local, read, null, operand), read);
+  if (operand.kind === "CallExpression")
+    return callResultField(body, operand, operand, read, (holding, owner) => select(holding, owner.tsonic.definition, owner, null));
   if (operand.kind !== "PropertyAccessExpression" || operand.tsonic.role !== "value" || !read.admit(1, 3)) return null;
   const source = settleHolding(sourceObjectFields(body, read).field(operand, null, null), read);
   if (source === null || source.value === null) return null;

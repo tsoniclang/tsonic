@@ -218,6 +218,22 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         ? "reference-optional" : valueKind(deps, local.storage));
     const afterKind = accountFailure(account);
     if (afterKind !== null) return afterKind;
+    if (kind === "reference" && local.role.kind === "temporary" && projections?.resultOf != null) {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      if (projections.resultOf(local.id) !== null) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const carrier = deps.typeOf(local.storage);
+        const stopped = accountFailure(account);
+        if (stopped !== null) return stopped;
+        if (carrier.kind === "declared" && carrier.facet === "instance") {
+          const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
+          if (retained !== null) return retained;
+          (objectValues ??= new Map()).set(local.id, kind);
+        }
+      }
+    }
     if (kind === null && local.role.kind === "temporary") {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
@@ -756,7 +772,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return null;
   };
   const rememberCompleted = (call: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId,
-    ready: Pick<CreatedCompletion<"return" | "unwind">, "exit" | "declaration" | "origin">,
+    ready: Pick<CreatedCompletion<"return" | "unwind">, "exit" | "declaration" | "bindings" | "origin">,
     retained: "origin-only" | "existing-index" | "new-index"): BoundProducerId | DataflowStop => {
     const growth = admitRelations(2, 2) ?? chargeResultEntries(account, retained === "origin-only" ? 3 : retained === "new-index" ? 6 : 5);
     if (growth !== null) return growth;
@@ -769,7 +785,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     producers.push({ id: producer, path: null, kind: ready.origin, at: call.tir, exit: ready.exit,
       callee: call.callee.kind === "accessor" ? { kind: "accessor", role: call.callee.role, definition: call.callee.endpoint.declaration, block }
         : { kind: "direct", definition: ready.declaration } });
-    boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+    boundProducers.push({ id: bound, producer, bindings: ready.bindings, context: valueContextId(0) });
     return bound;
   };
   let immutableReturns: Map<MirTerminator, CreatedCompletion<"return" | "unwind">> | null = null;

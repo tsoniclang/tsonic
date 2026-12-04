@@ -2214,7 +2214,21 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       if (inherited !== null) return { kind: "resource-stop", stop: inherited };
       if (holding !== null) {
         let sameReceiver = table?.receiver === holding.receiver;
-        if (!sameReceiver && table !== null && body.bindings.kind === "instantiated") {
+        if (holding.kind === "call-result") {
+          const entered = admit({ kind: "source-field-proof", work: 4, records: 0 });
+          if (entered !== null) return { kind: "resource-stop", stop: entered };
+          const source = holding.call.body === body.body ? inventory.sourceNodes.get(holding.call.node) : undefined;
+          const actual = source === undefined ? undefined : inventory.typedOfSource.get(source);
+          const selected = actual?.kind === "CallExpression" ? applicationOf(actual) : null;
+          const sourceReceiver = inventory.typedOfSource.get(original.expression);
+          const typed = member.node.kind === "PropertyAccessExpression" ? member.node.expression : null;
+          const result = selected?.kind === "decided" ? selected.decision.callee.decision.result : null;
+          const typedCarrier = table === null ? undefined : input.types.terms[table.receiver];
+          sameReceiver = typed !== null && typed === sourceReceiver && typedValueOf(typed)?.convertedType === table?.receiver
+            && result !== null && (holding.parent !== null || result === table?.receiver)
+            && typedCarrier?.kind === "declared" && typedCarrier.facet === "instance" && typedCarrier.extent === null
+            && typedCarrier.definition === holding.declaration;
+        } else if (!sameReceiver && table !== null && body.bindings.kind === "instantiated") {
           const paid = admit({ kind: "source-field-proof", work: 1, records: 6 });
           if (paid !== null) return { kind: "resource-stop", stop: paid };
           const image = verifyBoundReferenceImage(input, body.body, member.node.origin,

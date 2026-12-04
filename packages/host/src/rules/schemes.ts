@@ -545,7 +545,18 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
       && receiverEvidence.component.kind === "body" && receiverEvidence.component.value.body === field.at.body
       && receiverEvidence.component.value.node === field.at.node;
-  if (field !== undefined && (!held || field.receiver !== receiver.type || field.field !== origin.declaration
+  let actual = false;
+  if (held && field !== undefined) {
+    if (field.kind === "call-result") {
+      const paid = admitTypePublicationStep(work.typeWork, 2);
+      if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
+      const source = receiverEvidence.component;
+      const root = field.parent?.occurrence ?? field.at;
+      actual = term.kind === "declared" && term.extent === null && source.kind === "body"
+        && source.value.body === root.body && source.value.node === root.node;
+    } else actual = field.receiver === receiver.type;
+  }
+  if (field !== undefined && (!held || !actual || field.field !== origin.declaration
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
     return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);
   if (storage !== null && "staticField" in storage) {

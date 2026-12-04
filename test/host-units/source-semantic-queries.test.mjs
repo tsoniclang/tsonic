@@ -2060,6 +2060,84 @@ test("native method dispatch keeps the actual receiver and its independently pla
   }
 });
 
+test("a native generic call result retains its own field, normal-edge holder and callee bindings", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      wrap<U>(value: U): Tagged<T> { return new Tagged<T>(this.value); }
+    }
+    export function run(flag: boolean): Native {
+      return new Tagged(choose(3)).wrap(flag).value + new Tagged(choose(4)).wrap(flag).value;
+    }
+  `, true, ["run"]);
+  const selectedNativeFacts = { ...input.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...input.snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
+    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };
+  const snapshot = { ...input.snapshot, nativeFacts: selectedNativeFacts };
+  const selected = { ...input, snapshot };
+  const published = analyzeHostProgram(selected);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === snapshot.entryPoint);
+  const ready = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const [returned] = ready.tir.root.statements.nodes;
+  const fields = [returned.expression.left, returned.expression.right];
+  const facts = ready.facts[0];
+  for (const field of fields) {
+    const { callee } = field.expression.tsonic.application.decision;
+    const { implementationBindings, result } = callee.decision;
+    const nativeTypes = published.value.index.types.terms;
+    assert.equal(field.tsonic.selection.decision.decision.location.kind, "data");
+    assert.deepEqual(nativeTypes[field.tsonic.type], { kind: "primitive", primitive: "int32" });
+    assert.equal(nativeTypes[result].arguments[0], field.tsonic.type);
+    const producer = facts.arena.producers.find(row => row.kind === "created-call-result" && row.at.node === field.expression.id);
+    assert.notEqual(producer, undefined, `call result ${field.expression.id} has its own native value Origin`);
+    const bound = facts.arena.boundProducers.find(row => row.producer === producer.id);
+    assert.deepEqual(bound.bindings, implementationBindings);
+    assert.notDeepEqual(bound.bindings, ready.tir.lexicalBindings);
+  }
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok");
+  const interner = captured.value.types;
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const caller = [...typed.value.bodies.values()].find(row => row.owner === ready.tir.owner && row.bindings.kind === "instantiated");
+  const provided = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
+  const verifier = typed.value.verifierOf(snapshot.entryPoint);
+  const run = { interner, table: fixture.types.viewTypes(interner), selectedNativeFacts, declarationOf: typed.value.declarationOf,
+    bodyOf: verifier.bodyOf, bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null,
+    lowering: selected.limits.lowering, verification: selected.limits.mirVerification,
+    defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    fieldInitializerOf: () => assert.fail("the authored field is initialized by the actual parameter property") };
+  const unit = { request: { query: "mirBody", key: caller.body }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], provided);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const decoded = parseMir(printMir(lowered.value));
+  assert.equal(decoded.kind, "parsed");
+  const context = mirVerificationContext(run, caller, provided);
+  const body = decoded.value;
+  assert.deepEqual(verifyMir(body, context), { kind: "complete", violations: [] });
+  const uses = fields.map(field => body.places.find(place => place.base.kind === "place"
+    && place.base.projection.kind === "field" && place.base.tir.node === field.id));
+  const [first, second] = uses.map(place => body.places[place.base.place]);
+  assert.equal(first.storage, second.storage);
+  assert.notEqual(first.id, second.id);
+  const crossed = { ...body, places: body.places.map(place => place === uses[1]
+    ? { ...place, base: { ...place.base, place: first.id } } : place) };
+  assert.equal(verifyMir(crossed, context).violations.some(row => row.rule === "projection-valid"), true);
+});
+
 test("a native method settles its callback formal before its body and lowers the actual code value", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");

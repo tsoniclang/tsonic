@@ -977,12 +977,25 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const declaration = storage.field;
         const paid = admitTypePublicationStep(deps.typeWork, 1 + declaration.length, 1);
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        let receiverType = storage.receiver;
+        if (storage.kind === "call-result") {
+          const entered = admitTypePublicationStep(deps.typeWork, 1);
+          if (entered !== null) return refuseTypeConstruction(deps.typeWork, entered, origin, unit);
+          if (reads.some(value => value.error !== null)) return complete(null);
+          const expected = readType(deps.types, constraint.receiver);
+          const actual = expected.kind === "open" ? settledType(expected) : constraint.receiver;
+          if (actual === undefined) return callerDefect(PORT, "a call-result field needs its solved receiver");
+          const term = readType(deps.types, actual);
+          if (term.kind !== "declared" || term.facet !== "instance" || term.definition !== storage.declaration || term.extent !== null)
+            return callerDefect(PORT, "a call-result field needs its actual native receiver class");
+          receiverType = actual;
+        }
         const scope = deps.bindingScopeOf(declaration);
         const inheritedFrom = storage.inheritedFrom;
         if (inheritedFrom !== undefined) {
           if (reads.some(value => value.error !== null)) return complete(null);
-          const receiver = readType(deps.types, storage.receiver);
-          let instance = storage.receiver;
+          const receiver = readType(deps.types, receiverType);
+          let instance = receiverType;
           if (receiver.kind === "self" && receiver.owner === storage.declaration) {
             const entered = admitTypePublicationStep(deps.typeWork, 1 + receiver.owner.length, 4);
             if (entered !== null) return refuseTypeConstruction(deps.typeWork, entered, origin, unit);
@@ -1020,7 +1033,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         }
         let supplied: BindingVector = constraint.bindings;
         if (storage.parent === null) {
-          const receiver = readType(deps.types, storage.receiver);
+          const receiver = readType(deps.types, receiverType);
           if (receiver.kind === "declared" && storage.declaration === receiver.definition) {
             const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
             if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, origin, unit);
@@ -1039,7 +1052,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
               classBindings.push({ kind: "bound", parameter, type });
             }
             supplied = { ...supplied, classBindings,
-              selfBindings: [{ kind: "bound", owner: receiver.definition, type: storage.receiver }] };
+              selfBindings: [{ kind: "bound", owner: receiver.definition, type: receiverType }] };
           }
         }
         const scoped = projectBindingScope(supplied, scope,

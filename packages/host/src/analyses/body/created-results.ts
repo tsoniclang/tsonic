@@ -4,6 +4,7 @@ import type { BlockId, BodyId, BoundProducerId, DefId, PlaceId } from "../../ids
 import { decodeBodyId } from "../../ids/index.js";
 import type { AppliedProducerValue, CallResultOrigin, MirPoint, Producer, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
+import type { BindingVector } from "../../ir-types/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 
@@ -25,6 +26,7 @@ interface CreatedCompletionSource<Exit extends Completion> {
   readonly summary: Summary;
   readonly origins: ReadonlySet<BoundProducerId>;
   readonly declaration: DefId;
+  readonly bindings: BindingVector;
   readonly presentCreated: boolean;
   readonly origin: "created-call-result" | "immutable-call-result";
 }
@@ -98,16 +100,20 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
   if (created === null || origin === null) return { kind: "complete", value: null };
   const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (qualified !== null) return qualified;
+  const selectedBindings = summary.key.execution.instance.bindings;
+  if (selectedBindings.kind !== "instantiated")
+    return bodyFrontier("A created completion retains its actual concrete callee bindings.");
+  const bindings = selectedBindings.bindings;
   const presentCreated = origin === "created-call-result" && created.size === alternatives.length && result.kind === "complete" && !result.includesAbsence;
   if (call.callee.kind === "direct" || call.callee.kind === "indirect") return { kind: "complete", value: {
-    exit, summary, origins: created, declaration: call.callee.resolution.decision.api.declaration, presentCreated, origin } };
+    exit, summary, origins: created, declaration: call.callee.resolution.decision.api.declaration, bindings, presentCreated, origin } };
   const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.kind === "construction"
     ? call.callee.execution.instance.body : summary.key.execution.instance.body;
   const read = chargeWork(account, body.length);
   if (read !== null) return read;
   const owner = decodeBodyId(body);
   if (owner.kind !== "decoded") return bodyFrontier("A selected placed initializer has its actual body owner.");
-  return { kind: "complete", value: { exit, summary, origins: created, declaration: owner.value.owner, presentCreated, origin } };
+  return { kind: "complete", value: { exit, summary, origins: created, declaration: owner.value.owner, bindings, presentCreated, origin } };
 }
 
 export function admitCreatedCompletion(deps: BodyRoundDeps, proof: CreatedCompletionSource<Completion>, exit: Completion,

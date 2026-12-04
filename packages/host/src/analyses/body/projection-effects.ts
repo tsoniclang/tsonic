@@ -56,6 +56,7 @@ interface ReferenceCopy {
 
 export interface HeldProjections {
   readonly references: ReadonlySet<LocalId>;
+  readonly resultOf: ((local: LocalId) => NodeId | null) | null;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
   readonly includesAbsence: boolean;
   readonly optionalValues: ReadonlyMap<LocalId, OptionalValue> | null;
@@ -286,6 +287,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   let includesAbsence = false;
   let hasWriteOnly = false;
   let heldTuple = false;
+  let hasResult = false;
   let fields: ((node: NodeId) => DataflowResult<SourceObjectField | null>) | null = null;
   for (let position = 0; position < projections.length; position += 1) {
     const admission = chargeWork(account, 4);
@@ -436,6 +438,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           : { holder: id, kind: "index", constant, value: "origin-free-product", absentSlots: product.absentSlots });
     }
     holders.set(holder.id, receiverSource);
+    hasResult ||= typeof receiverSource === "number";
     references.add(holder.id);
   }
   if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
@@ -686,7 +689,12 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const stopped = verifyReferenceCopies(mir, copies, account);
     if (stopped !== null) return stopped;
   }
-  return { kind: "complete", value: { references, places, includesAbsence, optionalValues, refined, saved, copies, caught } };
+  const retained = hasResult ? chargeResultEntries(account, 1) : null;
+  if (retained !== null) return retained;
+  return { kind: "complete", value: { references, resultOf: hasResult ? local => {
+    const actual = holders.get(local);
+    return typeof actual === "number" ? actual : null;
+  } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught } };
 }
 
 export function projectionEffects(deps: BodyRoundDeps, referenceFormals: ReadonlyMap<number, IncomingFamily> | null,
