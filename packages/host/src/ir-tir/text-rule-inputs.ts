@@ -104,6 +104,17 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "native-operator" })["operator"]>("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
     .field("carrier", "NativePrimitive", value => scalarWork("NativePrimitive", value.carrier), literalReader<(OperationIdentity & { readonly kind: "native-operator" })["carrier"]>("NativePrimitive", ["bool","char","int8","uint8","int16","uint16","int32","uint32","int64","uint64","int128","uint128","native-int","native-uint","float16","float32","float64","decimal"]))
     .finish((field_operator, field_carrier) => ({ kind: "native-operator", operator: field_operator, carrier: field_carrier })));
+  type FloatingArithmetic = Extract<OperationIdentity, { readonly kind: "floating-arithmetic" }>;
+  const floatingArithmetic = defineRecord<FloatingArithmetic>(
+    "OperationIdentity#floating-arithmetic", "OperationIdentity", { field: "kind", value: "floating-arithmetic" },
+    "floating-arithmetic", null, null, fields => fields
+      .field("operator", "FloatingOperator", value => scalarWork("FloatingOperator", value.operator),
+        literalReader<FloatingArithmetic["operator"]>("FloatingOperator", ["+", "-", "*"]))
+      .field("carrier", "BinaryFloatCarrier", value => scalarWork("BinaryFloatCarrier", value.carrier),
+        literalReader<FloatingArithmetic["carrier"]>("BinaryFloatCarrier", ["float16", "float32", "float64"]))
+      .field("widening", "?FloatingOperand", value => nullableWork(value.widening, side => scalarWork("FloatingOperand", side)),
+        nullableReader(literalReader<NonNullable<FloatingArithmetic["widening"]>>("FloatingOperand", ["left", "right"])))
+      .finish((operator, carrier, widening) => ({ kind: "floating-arithmetic", operator, carrier, widening })));
   const work_OperationIdentity_bigint_operator: TirRecordCodec<OperationIdentity & { readonly kind: "bigint-operator" }> = defineRecord<OperationIdentity & { readonly kind: "bigint-operator" }>("OperationIdentity#bigint-operator", "OperationIdentity", { field: "kind", value: "bigint-operator" }, "bigint-operator", null, null, fields => fields
     .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "bigint-operator" })["operator"]>("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
     .finish((field_operator) => ({ kind: "bigint-operator", operator: field_operator })));
@@ -454,6 +465,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
   const work_OperationIdentity: TirRecordCodec<OperationIdentity> = unionRecord<OperationIdentity>("OperationIdentity", (value: OperationIdentity): TirTypedRecordWork => {
     switch (value.kind) {
       case "native-operator": return work_OperationIdentity_native_operator.write(value);
+      case "floating-arithmetic": return floatingArithmetic.write(value);
       case "bigint-operator": return work_OperationIdentity_bigint_operator.write(value);
       case "string-operator": return work_OperationIdentity_string_operator.write(value);
       case "boolean-operator": return work_OperationIdentity_boolean_operator.write(value);
@@ -477,7 +489,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "type-query": return work_OperationIdentity_type_query.write(value);
       case "discard": return work_OperationIdentity_discard.write(value);
     }
-  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, stringExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, sumInjection.reader, sumProjection.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
+  }, () => [work_OperationIdentity_native_operator.reader, floatingArithmetic.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, stringExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, sumInjection.reader, sumProjection.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
   const work_DeferredInvocation: TirRecordCodec<DeferredInvocation> = unionRecord<DeferredInvocation>("DeferredInvocation", (value: DeferredInvocation): TirTypedRecordWork => {
     switch (value.rule) {
       case "embed": return work_DeferredInvocation_rule_embed.write(value);

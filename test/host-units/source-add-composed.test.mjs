@@ -385,8 +385,9 @@ test("a selected overload keeps its own header and separate actual implementatio
     assert.equal(refused.kind, "refused");
     assert.equal(refused.diagnostics.length, 1);
     const [diagnostic] = refused.diagnostics;
-    assert.equal(diagnostic.source, "rules");
-    assert.equal(diagnostic.code.rendered, "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+    assert.equal(diagnostic.source, "pipeline");
+    assert.equal(diagnostic.code.rendered, "TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE");
+    assert.deepEqual(diagnostic.related, []);
     assert.equal(refusedSource.slice(diagnostic.site.origin.start, diagnostic.site.origin.start + diagnostic.site.origin.length), "bad(value)");
   } finally {
     wiring.lowerMir.lowerToMir = lower;
@@ -835,7 +836,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const semanticInputs = { inference: deps, groups: grouped.value, sources: domain.sources,
     forms: semanticQueries.formDiagnosticsQuery(base, site => formSites.includes(site)), projectForms: new Map(), groupForms: () => formSites,
     bindingScopeOf: definition => descriptions.get(definition).generics,
-    verification: (group, constraints) => ({ types: table, declarationOf, nominalOf: () => null,
+    verification: (group, constraints) => ({ types: table, selectedNativeFacts: snapshot.nativeFacts, declarationOf, nominalOf: () => null,
       nodeExists: reference => domain.nodeOf(reference) !== null, localExists: domain.localExists,
       bindingScopes: constraints.constraints.flatMap(set => set.constraints.filter(constraint => constraint.kind === "flow")
         .map(() => descriptions.get(domain.bodyOf.get(set.body).owner).generics)) }) };

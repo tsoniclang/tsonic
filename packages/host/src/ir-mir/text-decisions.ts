@@ -675,6 +675,11 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const nativeOperation = record<OperationIdentity & { readonly kind: "native-operator" }>("native-operator", () =>
     field("operator", () => operatorWire, value => value.operator, operator =>
       field("carrier", () => nativeWire, value => value.carrier, carrier => finish(() => ({ kind: "native-operator", operator, carrier })))));
+  const floatingArithmetic = record<Extract<OperationIdentity, { readonly kind: "floating-arithmetic" }>>("floating-arithmetic", () =>
+    field("operator", () => literals(["+", "-", "*"]), value => value.operator, operator =>
+      field("carrier", () => literals(["float16", "float32", "float64"]), value => value.carrier, carrier =>
+        field("widening", () => nullable(() => literals(["left", "right"])), value => value.widening, widening =>
+          finish(() => ({ kind: "floating-arithmetic", operator, carrier, widening }))))));
 
   const bigintOperation = record<OperationIdentity & { readonly kind: "bigint-operator" }>("bigint-operator", () =>
     field("operator", () => operatorWire, value => value.operator, operator => finish(() => ({ kind: "bigint-operator", operator }))));
@@ -771,7 +776,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const discard = record<MarkerOperation>("discard", () => finish<MarkerOperation>(() => ({ kind: "discard" })));
 
   const operationIdentity: Wire<OperationIdentity> = variants([
-    choice("native-operator", () => nativeOperation), choice("bigint-operator", () => bigintOperation),
+    choice("native-operator", () => nativeOperation), choice("floating-arithmetic", () => floatingArithmetic), choice("bigint-operator", () => bigintOperation),
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
     choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation),
     choice("string-extent", () => stringExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
@@ -783,6 +788,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   ], (value, path, next) => {
     switch (value.kind) {
       case "native-operator": return nativeOperation.write(value, path, next);
+      case "floating-arithmetic": return floatingArithmetic.write(value, path, next);
       case "bigint-operator": return bigintOperation.write(value, path, next);
       case "string-operator": return stringOperation.write(value, path, next);
       case "boolean-operator": return booleanOperation.write(value, path, next);

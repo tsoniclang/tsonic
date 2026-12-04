@@ -647,7 +647,7 @@ test("selected native floating arithmetic rounds once and preserves the exact no
     ]) {
       const nativeFacts = { ...nativeFactsFixture(), floatingFormats: [format],
         floatingArithmetic: [{ carrier, operation: operator, law: "nearest-even-gradual-first-quiet" }] };
-      const decision = selected({ kind: "native-operator", operator, carrier }, [type, type], type);
+      const decision = selected({ kind: "floating-arithmetic", operator, carrier, widening: null }, [type, type], type);
       const owner = fixture(`evaluate.floatingArithmetic.${carrier}.${token}`, type, builder => builder.block(builder.returns(
         builder.arithmetic(builder.id("left", 0, type), token, builder.id("right", 1, type), type, decision))),
       [["left", "required", type], ["right", "required", type]], nativeFacts);
@@ -667,6 +667,38 @@ test("selected native floating arithmetic rounds once and preserves the exact no
       assert.throws(() => run(one, one, { ...owner.deps, selectedNativeFacts: formatOnly }), /actual selected operation law and format/u);
     }
   }
+});
+
+test("decoded floating arithmetic independently verifies and evaluates a selected native integer widening", () => {
+  const identity = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "right" };
+  const decision = selected(identity, [T.float64, T.int32], T.float64);
+  const owner = fixture("evaluate.floatingArithmetic.widening", T.float64, builder => builder.block(builder.returns(
+    builder.arithmetic(builder.id("left", 0, T.float64), "MinusToken", builder.id("right", 1, T.int32), T.float64, decision))),
+  [["left", "required", T.float64], ["right", "required", T.int32]]);
+  const operation = owner.body.blocks.flatMap(block => block.statements).find(row =>
+    row.kind === "assign" && row.value.kind === "binary");
+  const cross = { ...owner.body, blocks: owner.body.blocks.map(block => ({ ...block,
+    statements: block.statements.map(row => row === operation ? { ...row, value: { ...row.value,
+      operation: { ...row.value.operation, decision: { ...row.value.operation.decision,
+        operation: { ...identity, widening: "left" } } } } } : row),
+  })) };
+  const crossed = mir.parseMir(mir.printMir(cross));
+  assert.equal(crossed.kind, "parsed");
+  const rejected = owner.verify(crossed.value, owner.deps.selectedNativeFacts);
+  assert.equal(rejected.kind, "complete");
+  assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
+  const args = [{ kind: "floating", type: T.float64, bits: 0x3ff0000000000000n },
+    { kind: "number", type: T.int32, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } }];
+  const decoded = mir.parseMir(mir.printMir(owner.body));
+  assert.equal(decoded.kind, "parsed");
+  const accepted = owner.verify(decoded.value, owner.deps.selectedNativeFacts);
+  assert.equal(accepted.kind, "complete");
+  assert.deepEqual(accepted.violations, []);
+  const deps = { ...owner.deps, limits: { ...owner.deps.limits, maximumArithmeticWork: 4096 } };
+  const result = product.evaluate(deps, owner.entry, decoded.value, args, "compile-time", owner.unit);
+  assert.equal(result.kind, "done");
+  assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
+  assert.deepEqual(result.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0x41e0000000200000n } });
 });
 
 test("exact floating comparisons use selected widths and both unordered operand positions", () => {

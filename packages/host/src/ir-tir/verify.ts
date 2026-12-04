@@ -7,7 +7,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingArithmeticOf,
+import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf,
   nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
@@ -2037,21 +2037,21 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     verifyProtocolOperation(operation.value, operation.node, input.types, emit);
     const decision = operation.value.decision;
     const selected = decision.operation;
-    if (decision.operands.length === 2 && selected.kind === "native-operator" && isNativeBinaryFloatPrimitive(selected.carrier)
-      && (selected.operator === "+" || selected.operator === "-" || selected.operator === "*")) {
-      const law = nativeFloatingArithmeticOf(selected.carrier, selected.operator, input.selectedNativeFacts,
-        work => admit({ kind: "source-field-proof", work, records: 0 }));
-      if (law.kind === "resource-stop") return law;
+    if (selected.kind === "floating-arithmetic") {
       let stopped: Stop | null = null;
       const term = (type: TyId) => (stopped ??= admit({ kind: "row" })) === null ? input.types.terms[type] : null;
       const first = decision.operands[0], second = decision.operands[1];
-      const left = first === undefined ? null : nativeCarrierOf(input.types, first, term);
+      const ready = (type: TyId | undefined): type is TyId => type !== undefined && Number.isSafeInteger(type)
+        && type >= 0 && !Object.is(type, -0) && type < input.types.terms.length;
+      const left = ready(first) ? nativeCarrierOf(input.types, first, term) : null;
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-      const right = second === undefined ? null : nativeCarrierOf(input.types, second, term);
+      const right = ready(second) ? nativeCarrierOf(input.types, second, term) : null;
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-      if (law.format === null || left?.kind !== "primitive" || right?.kind !== "primitive" || right.type !== left.type
-        || left.primitive !== selected.carrier || decision.result !== left.type || decision.execution.kind !== "pure")
-        emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law and native operand and result carriers.");
+      const proof = left === null || right === null ? null : nativeFloatingOperandsOf(left, right, selected.operator,
+        input.selectedNativeFacts, work => admit({ kind: "source-field-proof", work, records: 0 }));
+      if (proof?.kind === "resource-stop") return proof;
+      if (proof?.kind !== "complete" || proof.carrier !== selected.carrier || proof.type !== decision.result || proof.widening !== selected.widening)
+        emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law, operand transport and result carrier.");
     }
   }
   for (const protocol of semantics.protocols) {

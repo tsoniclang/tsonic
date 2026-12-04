@@ -250,9 +250,10 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, stringExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, floatingArithmeticSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, stringExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
+      case "floating-arithmetic": return floatingArithmeticSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
       case "string-operator": return stringOperatorSchema.stage(value);
       case "boolean-operator": return booleanOperatorSchema.stage(value);
@@ -283,6 +284,15 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     const carrier = read("carrier", () => nativePrimitiveSchema, value => value.carrier);
     return { fields: [operator, carrier], value: () => ({ kind: "native-operator", operator: operator.value(), carrier: carrier.value() }) };
   });
+  type FloatingArithmetic = Extract<OperationIdentity, { readonly kind: "floating-arithmetic" }>;
+  const floatingArithmeticSchema = recordSchema<FloatingArithmetic>(
+    "FloatingArithmetic", "floating-arithmetic", read => {
+      const operator = read("operator", () => enumSchema<FloatingArithmetic["operator"]>("FloatingArithmeticOperator", ["+", "-", "*"]), value => value.operator);
+      const carrier = read("carrier", () => enumSchema<FloatingArithmetic["carrier"]>("BinaryFloatCarrier", ["float16", "float32", "float64"]), value => value.carrier);
+      const widening = read("widening", () => nullableSchema(enumSchema<NonNullable<FloatingArithmetic["widening"]>>("FloatingOperand", ["left", "right"])), value => value.widening);
+      return { fields: [operator, carrier, widening], value: () => ({ kind: "floating-arithmetic",
+        operator: operator.value(), carrier: carrier.value(), widening: widening.value() }) };
+    });
 
   const bigintOperatorSchema = recordSchema<BigintOperatorRecord>("BigintOperator", "bigint-operator", read => {
     const operator = read("operator", () => operatorSchema, value => value.operator);

@@ -1238,21 +1238,20 @@ test("final publications, solved constraints and body inventories retain complet
 });
 
 test("a selected operation states its constraint's operand and result types, an open variable read as its final value", () => {
-  // x: float64 = a + b, with a: float64 and b an inference variable whose final value is float64
-  const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "float64" }, { kind: "open", group, variable: 0 }],
+  const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "int64" }, { kind: "open", group, variable: 0 }],
     signatures: [signature] };
   const raw = { kind: "op", occurrence, operator: "+", operands: [1, 2], result: 1, permissionScope: null };
   const solved = (operands, result, final = 1) => ({ ...completeSolution(), variables: [{ variable: 0, value: evidence(final), error: null }],
     constraints: [{ constraint: { body, index: 0 }, decision: { kind: "op", operation: { kind: "selected",
-      operation: { kind: "native-operator", operator: "+", carrier: "float64" }, operands, result, execution: { kind: "pure" } } } }] });
+      operation: { kind: "native-operator", operator: "+", carrier: "int64" }, operands, result, execution: { kind: "pure" } } } }] });
   const input = { constraints: [constraintSet([raw], [localVariable(0)])], types, bindingScopes: [emptyScope], solution: solved([1, 1], 1) };
   const operationTypes = [violation("operation-types", constraintSite(0), "operation")];
   const results = product.verifyInference(verificationInput(input)).filter(found => found.rule === "operation-types");
-  fullEqual(results, [], "the float64 operands and result of the constraint, the open variable read as float64");
+  fullEqual(results, [], "the int64 operands and result of the constraint, the open variable read as int64");
   for (const [label, changed] of [
-    ["int32 operands and result against float64 operand types", solved([0, 0], 0)],
+    ["int32 operands and result against int64 operand types", solved([0, 0], 0)],
     ["an int32 result", solved([1, 1], 0)],
-    ["the open variable's operand stated as int32 while its final value is float64", solved([1, 0], 1)],
+    ["the open variable's operand stated as int32 while its final value is int64", solved([1, 0], 1)],
     ["an operand short", solved([1], 1)],
   ]) fullEqual(product.verifyInference(verificationInput({ ...input, solution: changed })).filter(found => found.rule === "operation-types"),
     operationTypes, label);
@@ -1269,7 +1268,32 @@ test("a selected operation states its constraint's operand and result types, an 
   fullEqual(typesOf([9, 1], solved([0, 1], 1)), [], "a type outside the table is not compared");
   fullEqual(typesOf([2, 1], { ...solved([0, 1], 1), variables: [] }), [], "an open variable without a final value is not compared");
   fullEqual(typesOf([4, 1], solved([4, 1], 1)), [], "an open variable of another group is compared as itself");
-  fullEqual(typesOf([4, 1], solved([1, 1], 1)), operationTypes, "an open variable of another group differs from float64");
+  fullEqual(typesOf([4, 1], solved([1, 1], 1)), operationTypes, "an open variable of another group differs from int64");
+});
+
+test("floating inference keeps the actual widening position and rejects a lossy complete domain", () => {
+  const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "float64" },
+    { kind: "primitive", primitive: "int64" }], signatures: [signature] };
+  const run = (operands, operation) => {
+    const constraint = { kind: "op", occurrence, operator: "-", operands, result: 1, permissionScope: null };
+    const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
+      decision: { kind: "op", operation: { kind: "selected", operation, operands, result: 1, execution: { kind: "pure" } } } }] };
+    return product.verifyInference(verificationInput({ constraints: [constraintSet([constraint])], types, solution,
+      selectedNativeFacts: { ...verificationInput().selectedNativeFacts,
+        floatingFormats: [{ carrier: "float64", interchange: "ieee754-binary64",
+          nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true }],
+        nativeIntegerWidths: [],
+        floatingArithmetic: [{ carrier: "float64", operation: "-", law: "nearest-even-gradual-first-quiet" }] } }))
+      .filter(found => found.rule === "operation-types");
+  };
+  const selected = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "left" };
+  const invalid = [violation("operation-types", constraintSite(0), "floating-arithmetic")];
+  fullEqual(run([0, 1], selected), [], "int32 widens on the actual left source");
+  fullEqual(run([1, 0], { ...selected, widening: "right" }), [], "int32 widens on the actual right source");
+  fullEqual(run([0, 1], { ...selected, widening: "right" }), invalid, "moving the same widening to the other source is rejected");
+  fullEqual(run([2, 1], selected), invalid, "int64 is not widened by observing only its current value");
+  fullEqual(run([1, 1], { kind: "native-operator", operator: "-", carrier: "float64" }), invalid,
+    "binary floating arithmetic no longer has an ordinary native-operator representation");
 });
 
 test("every bound of every contribution has its recorded check, and a flow's check states the flow's solved embedding", () => {

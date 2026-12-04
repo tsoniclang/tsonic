@@ -498,7 +498,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (authored !== null && constraint.operator !== authored)
           return callerDefect("the compound assignment must retain its authored operator", origin);
       }
-      if (decision.operation.operation.kind === "native-operator" && decision.operation.operation.operator !== constraint.operator)
+      if ((decision.operation.operation.kind === "native-operator" || decision.operation.operation.kind === "floating-arithmetic")
+        && decision.operation.operation.operator !== constraint.operator)
         return callerDefect("the native operator decision must retain its selected operator", origin);
       const scope = constraint.permissionScope;
       if (scope !== null) positionOf(scope);

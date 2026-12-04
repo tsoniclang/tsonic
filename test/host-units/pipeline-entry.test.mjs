@@ -3047,8 +3047,9 @@ test("real public AnalyzeHostProgram closes the exported float64 add and every a
   assert.deepEqual(add.mir.entries.map(entry => entry.provided), [2]);
   assert.equal(add.facts.length, 1);
   assert.equal(add.mir.blocks.some(block => block.statements.some(statement => statement.kind === "assign"
-    && statement.value.kind === "binary" && statement.value.operation.decision.operation.kind === "native-operator"
+    && statement.value.kind === "binary" && statement.value.operation.decision.operation.kind === "floating-arithmetic"
     && statement.value.operation.decision.operation.operator === "+"
+    && statement.value.operation.decision.operation.widening === null
     && statement.value.operation.decision.operation.carrier === "float64")), true,
   "the selected native addition survives as the canonical MIR binary assignment");
 });
@@ -6973,12 +6974,14 @@ test("the actual selected compound writes infer one exact native storage carrier
     assert.equal(placed.tir.completion, storage);
     assert.ok(placed.mir.constants.some(row => row.type === storage && row.value.kind === "literal"
       && row.value.value.kind === "number" && row.value.value.value.numerator === 0n));
+    const operationKind = carrier === "float64" ? "floating-arithmetic" : "native-operator";
     const compounds = selected.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.value.kind === "binary"
-      && row.value.operation.decision.kind === "selected" && row.value.operation.decision.operation.kind === "native-operator"
+      && row.value.operation.decision.kind === "selected" && row.value.operation.decision.operation.kind === operationKind
       && row.value.operation.decision.operation.operator === "+");
     assert.ok(compounds.length >= 2);
     for (const row of compounds) {
       assert.equal(row.value.operation.decision.operation.carrier, carrier);
+      if (carrier === "float64") assert.equal(row.value.operation.decision.operation.widening, null);
       assert.deepEqual(row.value.operation.decision.operands, [storage, storage]);
       assert.equal(row.value.operation.decision.result, storage);
     }
@@ -7495,8 +7498,8 @@ test("authored floating multiplication consumes the provider law and retains an 
   assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "float64" });
   assert.deepEqual(body.mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "binary")
     .map(row => row.value.operation.decision.operation), [
-    { kind: "native-operator", operator: "*", carrier: "float64" },
-    { kind: "native-operator", operator: "+", carrier: "float64" },
+    { kind: "floating-arithmetic", operator: "*", carrier: "float64", widening: null },
+    { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null },
   ]);
   const answer = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
     selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation },
@@ -7508,6 +7511,46 @@ test("authored floating multiplication consumes the provider law and retains an 
     .filter(row => row.operation !== "*") };
   assert.throws(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: formatOnly } }),
     error => error.cause?.owner === "rules" && error.message.includes("the actual selected floating arithmetic law for *"));
+});
+
+test("authored mixed floating arithmetic widens only its actual full-domain integer operand", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const inputs = await nativeInt32Input(fixture, `
+    export function left(value: Native, side: number): number { return value - side; }
+    export function right(value: Native, side: number): number { return side - value; }
+  `, true, ["left", "right"]);
+  const answer = analyzeHostProgram(inputs);
+  assert.equal(answer.kind, "ok", answer.diagnostics[0]?.message);
+  const { types } = answer.value.index;
+  const chapter = answer.value.modules.find(row => row.module === inputs.snapshot.entryPoint);
+  for (const [name, expected] of [["left", 0xc1e0000000200000n], ["right", 0x41e0000000200000n]]) {
+    const row = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    const result = row.tir.completion;
+    const operations = row.mir.blocks.flatMap(block => block.statements).filter(statement =>
+      statement.kind === "assign" && statement.value.kind === "binary");
+    assert.equal(operations.length, 1, name);
+    assert.deepEqual(operations[0].value.operation.decision.operation,
+      { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: name });
+    const integer = types.signatures[row.tir.signature].parameters[0].type;
+    assert.deepEqual(types.terms[integer], { kind: "primitive", primitive: "int32" });
+    const operands = name === "left" ? [integer, result] : [result, integer];
+    assert.deepEqual(operations[0].value.operation.decision.operands, operands);
+    const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+      selectedNativeFacts: inputs.snapshot.nativeFacts, limits: inputs.limits.evaluation },
+    row.instance, row.mir, [{ kind: "number", type: integer, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } },
+      { kind: "floating", type: result, bits: 0x3ff0000000000000n }],
+    "compile-time", { query: "constValue", key: [row.instance, "compile-time"] });
+    assert.deepEqual(evaluated.value.value, { kind: "value", value: { kind: "floating", type: result, bits: expected } });
+  }
+  const expression = "side + wide";
+  const lossy = `const wide = 2147483648; export function rejected(side: number): number { return ${expression}; }`;
+  const refused = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", lossy, ["rejected"]));
+  assert.equal(refused.kind, "refused");
+  assert.deepEqual(refused.diagnostics.map(row => [row.code.rendered, row.site.origin.start, row.site.origin.length]),
+    [["TSONIC_LOSSY_NATIVE_FLOATING_OPERAND", lossy.indexOf(expression), expression.length]]);
 });
 
 test("authored arithmetic literals fit their finalized native peer without changing represented operands", async () => {

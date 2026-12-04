@@ -445,7 +445,7 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
 }
 
 export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: OperationIdentity) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","string-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
+  return atomicText(cursor, next => choice(next, ["native-operator","floating-arithmetic","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","string-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -482,6 +482,15 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
         case "string-extent":
           return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
             atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration }, finish)));
+        case "floating-arithmetic":
+          return fieldText<"+" | "-" | "*", Root>(cursor, fields, "operator",
+            (next, done) => atomicText(next, current => readStringChoice(current, ["+", "-", "*"]), done), operator =>
+            fieldText<"float16" | "float32" | "float64", Root>(cursor, fields, "carrier",
+              (next, done) => atomicText(next, current => readStringChoice(current, ["float16", "float32", "float64"]), done), carrier =>
+                fieldText<"left" | "right" | null, Root>(cursor, fields, "widening",
+                  (next, done) => nullableText(next, (current, accept) =>
+                    atomicText(current, value => readStringChoice(value, ["left", "right"]), accept), done), widening =>
+                  atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, operator, carrier, widening }, finish)))));
         case "object-construction":
         case "array-construction":
           return fieldText<readonly (ConstructionPartDecision)[], Root>(cursor, fields, "parts", (next, done) => arrayText(next, readConstructionPartDecisionText, done), partsValue =>

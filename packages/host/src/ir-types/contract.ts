@@ -25,7 +25,32 @@ export type IsNativeSignedIntegerPrimitive = (primitive: NativePrimitive) => pri
 export type IsNativeBinaryFloatPrimitive = (primitive: NativePrimitive | "bigint") => primitive is NativeBinaryFloatPrimitive;
 export type FloatingBitsFit = (bits: bigint, format: NativeFloatingFormat) => boolean;
 export type ExactFloat64LiteralFit = (value: ExactRational, format: NativeFloatingFormat) => boolean;
-export type FloatingFormatWidth = (format: NativeFloatingFormat) => 16 | 32 | 64 | null;
+export type NativeFloatingWidth = 16 | 32 | 64;
+export type FloatingFormatWidth = (format: NativeFloatingFormat) => NativeFloatingWidth | null;
+export interface NativeFloatingGeometry {
+  readonly width: NativeFloatingWidth;
+  readonly fraction: number;
+  readonly bias: number;
+}
+export type NativeFloatingGeometryOf = (width: NativeFloatingWidth) => NativeFloatingGeometry;
+export type NativeIntegerFloatingFit =
+  | { readonly kind: "fits"; readonly bits: number; readonly signed: boolean }
+  | { readonly kind: "does-not-fit" }
+  | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
+  | { readonly kind: "resource-stop" };
+export type NativeIntegerFloatingFitOf = (primitive: NativeIntegerPrimitive, format: NativeFloatingFormat,
+  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeIntegerFloatingFit;
+export type NativeFloatingWidening = "left" | "right";
+export interface NativeFloatingSelectionFacts extends SelectedFloatingArithmeticFacts, SelectedLiteralGeometryFacts {}
+export type NativeFloatingOperandSelection<Stop> =
+  | { readonly kind: "complete"; readonly carrier: NativeBinaryFloatPrimitive; readonly type: TyId;
+      readonly widening: NativeFloatingWidening | null }
+  | { readonly kind: "unavailable"; readonly reason: "not-floating" | "law" | "carry" | "lossy" | "width" }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeFloatingOperandsOf = <Stop extends object>(
+  first: NativeCarrierResult, second: NativeCarrierResult, operator: NativeFloatingOperation,
+  facts: NativeFloatingSelectionFacts, admit: (work: number) => Stop | null,
+) => NativeFloatingOperandSelection<Stop>;
 export type NativeCarrierResult =
   | { readonly kind: "primitive"; readonly type: TyId; readonly primitive: NativePrimitive }
   | { readonly kind: "needs-selected-association"; readonly type: TyId }

@@ -1,6 +1,7 @@
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArrayLiteralExpression, BindingPattern, CheckedPhase, HirNode, ParenthesizedExpression, SwitchStatement, VariableDeclaration } from "../ir-hir/contract.js";
-import { checkedContextualTupleAssertionOf, checkedLayoutRoleOf, compoundAssignmentOperatorOf, prefixOperatorOf, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedContextualTupleAssertionOf, checkedLayoutRoleOf, compoundAssignmentOperatorOf,
+  prefixOperatorOf, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { Origin } from "../ids/contract.js";
 import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, MemberDecision, NativeArrayConstructionOperation, OperationDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { BindingScope, BodyInstance, TypeComponent, TypeEvidence, TypeTable, TypeTerm } from "../ir-types/contract.js";
@@ -899,6 +900,17 @@ export function nativeArrayPolicy<Stop extends object>(native: InferenceNativeFa
 export const verifyOperationShape = (operation: TypedOperation, node: TirNode, emit: TirOccurrenceEmit): void => {
   const decision = operation.decision;
   const identity = decision.operation;
+  if (identity.kind === "floating-arithmetic") {
+    const authored = node.kind !== "BinaryExpression" ? null : node.tsonic.role === "assignment"
+      ? compoundAssignmentOperatorOf(node.operatorToken.kind) : node.tsonic.role === "arithmetic"
+        ? binaryOperatorOf(node.operatorToken.kind) : null;
+    if (authored !== identity.operator || operation.permissionScope !== null
+      || decision.operands.length !== 2 || decision.execution.kind !== "pure")
+      emit("operation-type", node, "floating arithmetic must belong to its actual authored pure operation");
+  } else if (identity.kind === "native-operator" && isNativeBinaryFloatPrimitive(identity.carrier)
+    && decision.operands.length === 2 && (identity.operator === "+" || identity.operator === "-" || identity.operator === "*")) {
+    emit("operation-type", node, "binary floating arithmetic requires its selected operand transport");
+  }
   if ((identity.kind === "exact-array-construction") !== (decision.execution.kind === "array-initialization")
     || identity.kind === "exact-array-construction" && node.kind !== "ArrayLiteralExpression")
     emit("operation-type", node, "staged array initialization belongs only to its actual construction");
@@ -1027,7 +1039,8 @@ export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, quali
       else if (calculation.kind === "decided") {
         const { operation, operands, result } = calculation.decision.decision;
         const right = typedValueOf(node.right);
-        const matches = (operation.kind === "native-operator" || operation.kind === "bigint-operator" || operation.kind === "string-operator")
+        const matches = (operation.kind === "native-operator" || operation.kind === "floating-arithmetic"
+          || operation.kind === "bigint-operator" || operation.kind === "string-operator")
           && operation.operator === compound;
         if (!matches || operands.length !== 2
           || operands[0] !== access.read || right === null || operands[1] !== right.convertedType || result !== storage)

@@ -1,10 +1,27 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
+import type { Result } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
-import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive, nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, readType, viewTypes } from "../ir-types/index.js";
+import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive,
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
+
+function floatingCandidate(term: TypeTerm | undefined): boolean {
+  return term?.kind === "primitive" && isNativeBinaryFloatPrimitive(term.primitive)
+    || term?.kind === "literal" && term.value.kind === "number";
+}
+
+export function refuseFloatingWidening(origin: () => Origin, work: RuleWork): Result<never> {
+  const retained = admitTypePublicationStep(work.typeWork, 1, 8);
+  if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
+  const code = hostDiagnosticCode("TSONIC_LOSSY_NATIVE_FLOATING_OPERAND");
+  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+    site: { kind: "source", origin: origin() }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
+    message: "The whole native integer domain does not fit the selected floating arithmetic operand." }] };
+}
 
 function forms(operator: HirUnaryOperator | HirBinaryOperator): { readonly unary: boolean; readonly binary: boolean } {
   switch (operator) {
@@ -44,7 +61,8 @@ function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId
 }
 
 export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | HirBinaryOperator, operands: readonly TypeEvidence[],
-  occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null, work: RuleWork): OperationDecision | TypePublicationStop {
+  occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null,
+  work: RuleWork): OperationDecision | TypePublicationStop | { readonly kind: "lossy-floating-widening" } {
   const prior = admitTypePublicationStep(work.typeWork, 0);
   if (prior !== null) return prior;
   if (qualification?.kind === "class-test" && operator !== "instanceof")
@@ -132,9 +150,8 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
   }
-  if ((operator === "+" || operator === "-" || operator === "*")
-    && (carrier.kind === "primitive" && isNativeBinaryFloatPrimitive(carrier.primitive)
-      || carrier.kind === "literal" && carrier.value.kind === "number")) {
+  const neighbor = terms[1];
+  if ((operator === "+" || operator === "-" || operator === "*") && (floatingCandidate(carrier) || floatingCandidate(neighbor))) {
     const table = viewTypes(deps.types);
     let stopped: TypePublicationStop | null = null;
     const read = (type: TyId) => {
@@ -143,18 +160,23 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     };
     const selectedLeft = nativeCarrierOf(table, left.type, read);
     if (stopped !== null) return stopped;
-    if (selectedLeft.kind === "primitive" && isNativeBinaryFloatPrimitive(selectedLeft.primitive)) {
+    if (selectedLeft.kind === "primitive" && isNativeBinaryFloatPrimitive(selectedLeft.primitive) || floatingCandidate(neighbor)) {
       const selectedRight = nativeCarrierOf(table, right.type, read);
       if (stopped !== null) return stopped;
-      if (selectedRight.kind !== "primitive" || selectedRight.type !== selectedLeft.type)
-        return notDecidedYet(`the selected native floating operand association for ${operator} over ${named} at ${at(occurrence)}`, origin);
-      const selected = nativeFloatingArithmeticOf(selectedLeft.primitive, operator, deps.selectedNativeFacts, workUnits =>
+      const selected = nativeFloatingOperandsOf(selectedLeft, selectedRight, operator, deps.selectedNativeFacts, workUnits =>
         admitTypePublicationStep(work.typeWork, workUnits));
       if (selected.kind === "resource-stop") return selected.stop;
-      if (selected.format === null)
+      if (selected.kind === "complete") {
+        return { kind: "selected", operation: { kind: "floating-arithmetic", operator, carrier: selected.carrier, widening: selected.widening },
+          operands: [left.type, right.type], result: selected.type, execution: { kind: "pure" } };
+      }
+      if (selected.reason === "law")
         return notDecidedYet(`the actual selected floating arithmetic law for ${operator} over ${named} at ${at(occurrence)}`, origin);
-      return { kind: "selected", operation: { kind: "native-operator", operator, carrier: selectedLeft.primitive },
-        operands: [left.type, right.type], result: selectedLeft.type, execution: { kind: "pure" } };
+      if (selected.reason === "width")
+        return notDecidedYet(`the actual selected native integer width for ${operator} over ${named} at ${at(occurrence)}`, origin);
+      if (selected.reason === "lossy") return { kind: "lossy-floating-widening" };
+      if (selected.reason !== "not-floating")
+        return notDecidedYet(`the selected native floating operand association for ${operator} over ${named} at ${at(occurrence)}`, origin);
     }
   }
   const bitwise = operator === "&" || operator === "|" || operator === "^";

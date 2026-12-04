@@ -368,6 +368,9 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
         return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)), field("holding", text(value.holding))]);
       case "string-extent":
         return record(value.kind, [field("declaration", textItemNodeRef(value.declaration))]);
+      case "floating-arithmetic":
+        return record(value.kind, [field("operator", text(value.operator)), field("carrier", text(value.carrier)),
+          field("widening", value.widening === null ? token("null") : text(value.widening))]);
       case "object-construction":
       case "array-construction":
         return record(value.kind, [

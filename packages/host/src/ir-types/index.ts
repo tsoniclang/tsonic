@@ -12,10 +12,11 @@ import { parseTypes as parse } from "./parse.js";
 import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
-import type { NativeFloatingArithmeticOf } from "./contract.js";
+import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf } from "./contract.js";
 import type { NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
 import { nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
-import { nativeFloatingArithmeticOf as floatingArithmetic } from "./native-facts.js";
+import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands,
+  nativeIntegerFloatingFitOf as integerFloatingFit } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
@@ -51,6 +52,9 @@ export const isNativeIntegerPrimitive: IsNativeIntegerPrimitive = integerPrimiti
 export const isNativeSignedIntegerPrimitive: IsNativeSignedIntegerPrimitive = signedIntegerPrimitive;
 export const floatingBitsFit: FloatingBitsFit = floatingFit;
 export const floatingFormatWidth: FloatingFormatWidth = floatingWidth;
+export const nativeFloatingGeometryOf: NativeFloatingGeometryOf = floatGeometry;
+export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = floatingOperands;
+export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = integerFloatingFit;
 export const nativeCarrierOf: NativeCarrierOf = carrier;
 export const optionalValueDomainOf: OptionalValueDomainOf = optionalValueDomain;
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = absenceComparison;

@@ -469,4 +469,35 @@ export async function nativeFactsCases(suite, product) {
     const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
     assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
   });
+
+  await suite.test("floating widening admits a complete native integer domain and preserves its original first read cuts", () => {
+    const facts = nativeFactsFixture();
+    const format = facts.floatingFormats[0];
+    for (const [primitive, bits, signed, fits] of [
+      ["int32", 32, true, true], ["uint32", 32, false, true], ["int64", 64, true, false],
+      ["native-int", 54, true, true], ["native-uint", 54, false, false], ["native-int", 55, true, false],
+    ]) {
+      const policy = { ...facts, nativeIntegerWidths: [{ carrier: primitive, bits }] };
+      const actual = product.nativeIntegerFloatingFitOf(primitive, format, policy, () => true);
+      assert.deepEqual(actual, fits ? { kind: "fits", bits, signed } : { kind: "does-not-fit" });
+    }
+    assert.deepEqual(product.nativeIntegerFloatingFitOf("native-int", format, { ...facts, nativeIntegerWidths: [] }, () => true),
+      { kind: "missing-native-width", carrier: "native-int" });
+    const required = ["format", "row", "bits"];
+    for (let maximum = 0; maximum <= 3; maximum += 1) {
+      const reads = [];
+      const profile = { ...format, get interchange() { reads.push("format"); return format.interchange; } };
+      const domain = { ...facts, nativeIntegerWidths: [
+        { get carrier() { reads.push("row"); return "native-int"; }, get bits() { reads.push("bits"); return 54; } },
+      ] };
+      let remainder = maximum;
+      const result = product.nativeIntegerFloatingFitOf("native-int", profile, domain, work => {
+        if (work > remainder) return false;
+        remainder -= work;
+        return true;
+      });
+      assert.deepEqual(reads, maximum === 0 ? [] : maximum < 3 ? required.slice(0, 1) : required);
+      assert.deepEqual(result, maximum === 3 ? { kind: "fits", bits: 54, signed: true } : { kind: "resource-stop" });
+    }
+  });
 }

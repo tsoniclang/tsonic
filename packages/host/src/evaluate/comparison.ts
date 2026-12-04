@@ -1,8 +1,10 @@
 import { throwInvariant } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { MirSite } from "../ir-mir/contract.js";
-import type { ConstValue, LiteralTypeValue, NativeBinaryFloatPrimitive, NativeFloatingFormat, NativeFloatingOperation } from "../ir-types/contract.js";
-import { floatingBitsFit, floatingFormatWidth, literalTypeValuesEqual, nativeCarrierOf, nativeFloatingArithmeticOf } from "../ir-types/index.js";
+import type { OperationIdentity } from "../ir-infer/contract.js";
+import type { ConstValue, LiteralTypeValue, NativeBinaryFloatPrimitive, NativeFloatingFormat, NativeFloatingGeometry } from "../ir-types/contract.js";
+import { floatingBitsFit, floatingFormatWidth, isNativeIntegerPrimitive, literalTypeValuesEqual, nativeCarrierOf, nativeFloatingArithmeticOf,
+  nativeFloatingGeometryOf, nativeIntegerFloatingFitOf } from "../ir-types/index.js";
 import { arithmetic, limit, selectedFloatingFormat, selectedFloatingWidth } from "./budget.js";
 import { packFloat64Literal } from "./conversions.js";
 import type { EvaluateDeps } from "./contract.js";
@@ -193,26 +195,12 @@ export function compareFloating(machine: Machine, operator: NumericComparison, c
   return arithmetic(machine, width, origin) ? { kind: "boolean", type: result, value: compareOrdered(operator, first, second) } : null;
 }
 
-interface FloatGeometry {
-  readonly width: 16 | 32 | 64;
-  readonly fraction: number;
-  readonly bias: number;
-}
-
-function geometry(width: FloatGeometry["width"]): FloatGeometry {
-  switch (width) {
-    case 16: return { width, fraction: 10, bias: 15 };
-    case 32: return { width, fraction: 23, bias: 127 };
-    case 64: return { width, fraction: 52, bias: 1023 };
-  }
-}
-
 function admittedBits(machine: Machine, bits: number, origin: Origin): boolean {
   return bits <= machine.deps.limits.maximumIntermediateBits
     ? arithmetic(machine, bits, origin) : limit(machine, "maximumIntermediateBits", origin);
 }
 
-function roundNativeFloat(machine: Machine, geometry: FloatGeometry, negative: boolean, magnitude: bigint,
+function roundNativeFloat(machine: Machine, geometry: NativeFloatingGeometry, negative: boolean, magnitude: bigint,
   exponent: number, bound: number, origin: Origin): bigint | null {
   const sign = negative ? floatingSignBit(geometry.width) : 0n;
   if (magnitude === 0n) return sign;
@@ -248,9 +236,10 @@ function roundNativeFloat(machine: Machine, geometry: FloatGeometry, negative: b
     : sign | (BigInt(storedExponent) << BigInt(geometry.fraction)) | (rounded - leading);
 }
 
-export function binaryFloating(machine: Machine, operator: NativeFloatingOperation, carrier: NativeBinaryFloatPrimitive,
+export function binaryFloating(machine: Machine, selection: Extract<OperationIdentity, { readonly kind: "floating-arithmetic" }>,
   result: TyId, site: MirSite, left: ConstValue, right: ConstValue): ConstValue | null {
   const { origin } = site;
+  const { operator, carrier, widening } = selection;
   const fail = (message: string): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
   const law = nativeFloatingArithmeticOf(carrier, operator, machine.deps.selectedNativeFacts,
     work => arithmetic(machine, work, origin) ? null : machine);
@@ -263,8 +252,44 @@ export function binaryFloating(machine: Machine, operator: NativeFloatingOperati
   const destination = machine.deps.typeOf(result);
   if (destination.kind !== "primitive" || destination.primitive !== carrier)
     return fail("Floating arithmetic retains the actual selected result carrier.");
+  const shape = nativeFloatingGeometryOf(width);
   let bits: readonly [bigint, bigint];
-  if (left.kind === "floating" && right.kind === "floating") {
+  if (widening !== null) {
+    const widened = (value: ConstValue): bigint | null => {
+      const source = nativeCarrierOf(machine.deps.types, value.type,
+        type => arithmetic(machine, 1, origin) ? machine.deps.typeOf(type) : null);
+      if (source.kind === "resource-stop") return null;
+      if (source.kind !== "primitive" || !isNativeIntegerPrimitive(source.primitive))
+        return fail("A selected floating widening requires its actual integer operand.");
+      const domain = nativeIntegerFloatingFitOf(source.primitive, format, machine.deps.selectedNativeFacts,
+        work => arithmetic(machine, work, origin));
+      if (domain.kind === "resource-stop") return null;
+      if (domain.kind !== "fits") return fail("A selected floating widening must fit the whole integer domain.");
+      if (!admittedBits(machine, domain.bits, origin)) return null;
+      const integer = value.kind === "bigint" ? value.value
+        : value.kind === "number" && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
+      if (integer === null || integer !== (domain.signed ? BigInt.asIntN(domain.bits, integer) : BigInt.asUintN(domain.bits, integer)))
+        return fail("A floating widening requires a value in its actual native integer domain.");
+      const negative = integer < 0n;
+      return roundNativeFloat(machine, shape, negative, negative ? -integer : integer, 0, domain.bits, origin);
+    };
+    const floating = (value: ConstValue): bigint | null => {
+      if (value.kind === "floating") {
+        if (operandCarrier(machine, value, carrier, origin) === null || !arithmetic(machine, 1, origin)) return null;
+        const bits = value.bits;
+        return floatingBitsFit(bits, format) ? bits : fail("A native floating operand fits its actual format.");
+      }
+      if (carrier !== "float64" || value.kind !== "number") return fail("The mixed operation retains its actual floating operand.");
+      return exactFloat64LiteralBits(machine, value, site, type => type === result ? result
+        : fail("The mixed operation retains the actual Float64 literal base."), () => format,
+      "The mixed operation retains its actual floating operand.");
+    };
+    const first = widening === "left" ? widened(left) : floating(left);
+    if (first === null) return null;
+    const second = widening === "right" ? widened(right) : floating(right);
+    if (second === null) return null;
+    bits = [first, second];
+  } else if (left.kind === "floating" && right.kind === "floating") {
     if (operandCarrier(machine, left, carrier, origin) === null || !arithmetic(machine, 1, origin)) return null;
     const leftBits = left.bits;
     if (!floatingBitsFit(leftBits, format)) return fail("A native floating operand fits its actual format.");
@@ -278,7 +303,6 @@ export function binaryFloating(machine: Machine, operator: NativeFloatingOperati
     if (represented === null) return null;
     bits = represented;
   }
-  const shape = geometry(width);
   const sign = floatingSignBit(width);
   const leading = 1n << BigInt(shape.fraction);
   const fractionMask = leading - 1n;

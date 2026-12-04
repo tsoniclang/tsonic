@@ -9,7 +9,8 @@ import type {
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeSumHasArm, optionalValueDomainOf,
+import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
+  nativeCarrierOf, nativeFloatingOperandsOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
@@ -751,6 +752,21 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
 // below its top, and this verifier has no substitution.
 function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: OperatorConstraint,
   operation: OperationDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const floating = operation.operation;
+  if (floating.kind === "floating-arithmetic") {
+    const [first, second] = operation.operands;
+    const term = (type: TyId) => input.types.terms[type];
+    const selected = first === undefined || second === undefined
+      || !ordinal(first) || first >= input.types.terms.length || !ordinal(second) || second >= input.types.terms.length ? null : nativeFloatingOperandsOf(
+      nativeCarrierOf(input.types, first, term), nativeCarrierOf(input.types, second, term), floating.operator,
+      input.selectedNativeFacts, () => null);
+    if (constraint.operator !== floating.operator || operation.operands.length !== 2 || operation.execution.kind !== "pure"
+      || selected?.kind !== "complete" || selected.type !== operation.result || selected.carrier !== floating.carrier
+      || selected.widening !== floating.widening) emit(output, "operation-types", site, "floating-arithmetic");
+  } else if (floating.kind === "native-operator" && operation.operands.length === 2 && isNativeBinaryFloatPrimitive(floating.carrier)
+    && (floating.operator === "+" || floating.operator === "-" || floating.operator === "*")) {
+    emit(output, "operation-types", site, "floating-arithmetic");
+  }
   const classTest = constraint.operator === "instanceof";
   if (classTest) {
     const selected = operation.operation;

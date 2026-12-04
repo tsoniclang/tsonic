@@ -5,7 +5,7 @@ import { readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js";
 import { settleEmbedding } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
-import { decideOperator } from "./operators.js";
+import { decideOperator, refuseFloatingWidening } from "./operators.js";
 import { decideIndex, decideIndexedIteration, flowScheme, indexScheme, iteratorScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
 import { localVariableRule, signatureVariableRule } from "./variables.js";
 import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./literal-default.js";
@@ -68,6 +68,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     authoredCandidate: (input, referenceArgument, work) => replayAuthoredCandidate(deps, input, referenceArgument, work),
     operator: (input, work) => {
       const selected = decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null, work);
+      if (selected.kind === "lossy-floating-widening") return refuseFloatingWidening(() => input.context.origin, work);
       return selected.kind === "selected" ? decided(selected) : refuseTypeConstruction(work.typeWork, selected, input.context.origin, work.unit);
     },
     literalFit: (input, work) => {
