@@ -830,6 +830,24 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return projectValue(receiver, projection.value === "reference-optional", values, bound, producers, admit,
       parent => remember(projection, parent));
   }
+  function fieldAtEntry(path: ProjectionPathId, receiver: OriginsId, values: ValueOrigins, bound: BoundProducer[],
+    producers: Producer[], admit: AdmitOrigins): OriginsId | DataflowStop {
+    const paid = chargeWork(deps.account, 2);
+    if (paid !== null) return paid;
+    const row = projections[path];
+    if (row?.id !== path || row.parent !== null || row.projection.kind !== "field")
+      return bodyFrontier("An unchanged receiver field retains its actual relative projection.");
+    const { read, write } = row.projection.member.decision;
+    const storage = read ?? write;
+    if (storage === null) return bodyFrontier("An unchanged receiver field retains its actual storage type.");
+    const kind = valueKind(deps, storage);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    if (kind !== "reference" && kind !== "reference-optional")
+      return bodyFrontier("An unchanged reference field retains its actual value holding.");
+    return projectValue(receiver, kind === "reference-optional", values, bound, producers, admit, parent =>
+      parent === null ? path : bodyFrontier("An unchanged receiver field starts at its actual lexical receiver."));
+  }
   function callerPath(rows: readonly ProjectionPath[], id: ProjectionPathId, view: ReferenceArgumentView | null,
     parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
     let image = parent;
@@ -945,6 +963,6 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       parent => parent === null && knownPath !== null ? knownPath : callerPath(callee.arena.projections, path, view, parent));
   }
   return { paths: (access: Access, kind: IncomingRole, index: number) => effectsAt(kind, access)?.get(index),
-    projections, remember, observe, value, call, appliedValue,
+    projections, remember, observe, value, fieldAtEntry, call, appliedValue,
     resultPath: (rows: readonly ProjectionPath[], path: ProjectionPathId) => callerPath(rows, path, null, null) };
 }

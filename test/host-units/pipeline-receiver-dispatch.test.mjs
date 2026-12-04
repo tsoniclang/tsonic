@@ -193,7 +193,8 @@ test("an applied receiver field read uses the normal exit of its actual placed i
     ({ kind: "complete", value: field.owner === select.decision.primary ? select : null }), member => {
     assert.equal(member === select, true);
     return actualPath;
-  });
+  }, () => assert.fail("An owned allocation does not borrow an incoming receiver field."),
+  () => assert.fail("An owned allocation does not reclassify an incoming receiver field."));
   assert.equal(projections.kind, "complete");
   const field = projections.value;
   const receiverPlace = caller.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator.destination;
@@ -626,6 +627,12 @@ test("reference stores change the reached field without changing an earlier load
   for (const [formals, body, expected] of [
     ["first: string, second: string", sameReceiver("saved"), [0]],
     ["first: string, second: string", sameReceiver("value.text"), [1]],
+    ["first: string, second: string", `
+      let value: Box; value = new Box(first);
+      let copy: Box; copy = value;
+      value.text = second;
+      return copy.text;
+    `, [1]],
     ["first: string, second: string, third: string", `
       let left: Box; left = new Box(first);
       let right: Box; right = new Box(second);
@@ -661,6 +668,95 @@ test("reference stores change the reached field without changing an earlier load
       return producer.index;
     }), expected);
     assert.equal(caller.facts[0].origins.writes.some(row => row.operation === "mutation" && row.destination === "member"), true);
+  }
+});
+
+test("lexical reference writes retain the exact reaching field value and finite receiver contents", async () => {
+  const fixture = await loadFrontFixture();
+  for (const [source, expected, absence] of [
+    [`
+      class Box {
+        constructor(public text: string | undefined) {}
+        clear(): string | undefined { this.text = undefined; return this.text; }
+      }
+      export function run(first: string | undefined): string | undefined { return new Box(first).clear(); }
+    `, [], true],
+    [`
+      class Box {
+        constructor(public text: string) {}
+        replace(value: string): string { this.text = value; return this.text; }
+      }
+      function make(value: string): Box { return new Box(value); }
+      export function run(first: string, second: string): string { return make(first).replace(second); }
+    `, [1], false],
+    [`
+      class Box {
+        constructor(public text: string) {}
+        replace(flag: boolean, value: string): string {
+          if (flag) this.text = value;
+          return this.text;
+        }
+      }
+      export function run(flag: boolean, first: string, second: string): string {
+        return new Box(first).replace(flag, second);
+      }
+    `, [1, 2], false],
+    [`
+      class Box {
+        constructor(public text: string, newer: string, replace: boolean) {
+          if (replace) this.text = newer;
+        }
+      }
+      export function run(first: string, second: string, flag: boolean): string {
+        const box = new Box(first, second, flag);
+        return box.text;
+      }
+    `, [0, 1], false],
+    [`
+      class Box {
+        constructor(public text: string) {}
+        replace(fail: boolean, value: string): boolean {
+          if (fail) throw false;
+          this.text = value;
+          return true;
+        }
+        forward(fail: boolean, value: string): boolean {
+          try { return this.replace(fail, value); } catch { return false; }
+        }
+        load(fail: boolean, value: string): string {
+          this.forward(fail, value);
+          return this.text;
+        }
+      }
+      export function run(fail: boolean, first: string, second: string): string {
+        return new Box(first).load(fail, second);
+      }
+    `, [1, 2], false],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const caller = result.value.index.summaries.find(row => row.key.kind === "body"
+      && row.key.execution.instance.body === selected.instance.body);
+    const actual = caller.arena.origins[caller.result];
+    assert.equal(actual.kind, "complete");
+    assert.equal(actual.includesAbsence, absence);
+    assert.deepEqual(actual.producers.map(id => {
+      const producer = caller.arena.producers[caller.arena.boundProducers[id].producer];
+      assert.equal(producer.kind, "parameter");
+      assert.equal(producer.path, null);
+      return producer.index;
+    }), expected);
+    const writes = result.value.index.summaries.flatMap(summary => summary.contentsOnReturn.flatMap(row => {
+      const cell = summary.arena.cells[row.target];
+      if (cell.role.kind !== "projected" || cell.role.anchor.kind !== "held"
+        || cell.occurrence.source.kind !== "write") return [];
+      const field = summary.arena.projections[cell.role.path].projection;
+      return field.kind === "field" && field.member.decision.key.value === "text" ? [cell] : [];
+    }));
+    assert.notEqual(writes.length, 0);
   }
 });
 

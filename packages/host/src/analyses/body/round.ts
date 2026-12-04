@@ -43,13 +43,15 @@ const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopP
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
 };
 
-function directReceiverField(summary: Summary, id: ProjectionPathId, access: "read" | "write"): MemberSelection | null {
+function directReceiverField(summary: Summary, id: ProjectionPathId, access: "read" | "write" | "entry"): MemberSelection | null {
   const path = summary.arena.projections[id];
   if (path?.id !== id || path.parent !== null || path.projection.kind !== "field") return null;
   const { member } = path.projection;
   const { location } = member.decision;
+  const storage = access === "write" ? member.decision.write
+    : access === "read" ? member.decision.read : member.decision.read ?? member.decision.write;
   return location.kind === "data" && location.receiver === "by-reference" && location.check.kind === "none"
-    && (access === "read" ? member.decision.read : member.decision.write) !== null ? member : null;
+    && storage !== null ? member : null;
 }
 
 function operandSite(node: TirSyntaxOccurrence | undefined, position: number, dispatch: boolean): TirSyntaxOccurrence | undefined {
@@ -729,6 +731,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
   const incomingReceiver = tir.classReceiver !== undefined && (projections !== null || hasReceiverCalls || hasFieldPlacements) ? receiverLocal : null;
+  const retainReceiverEntry = (path: ProjectionPathId, written: OriginsId): OriginsId | DataflowStop => {
+    if (localEffects === null || receiverOrigins === null || values.kind !== "complete")
+      return bodyFrontier("A conditional receiver field write retains its original relative entry value.");
+    const entry = localEffects.fieldAtEntry(path, receiverOrigins, values.value, boundProducers, producers, admitUnion);
+    return typeof entry === "number" ? joinContents(entry, written) : entry;
+  };
   const fieldFlow = localEffects === null || incomingReceiver === null && !appliesProjectedResult && !hasFieldPlacements && (projections === null && appliedReceiverFields === null && !hasReceiverCalls
     || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
     : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
@@ -746,7 +754,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           read: null, write: storage, getter: null, setter: null },
         getter: null, setter: null,
       } };
-    }, member => localEffects.remember({ kind: "field", member }, null));
+    }, member => localEffects.remember({ kind: "field", member }, null), retainReceiverEntry,
+    storage => {
+      const kind = valueKind(deps, storage);
+      const stopped = accountFailure(account);
+      return stopped ?? (kind === "reference" || kind === "reference-optional");
+    });
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
   const localFields = fieldFlow?.value ?? null;
   const receiverFields = incomingReceiver === null ? null : localFields?.incoming(incomingReceiver) ?? null;
@@ -877,7 +890,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (incomingReceiver === null || localFields === null) return null;
     const fields = localFields.initialized(state, incomingReceiver);
     if (fields.kind !== "complete") return fields;
-    const merged = joinReturnedFields(account, exit === "return" ? returnedReceiver : unwoundReceiver, fields.value, joinContents);
+    const merged = joinReturnedFields(account, exit === "return" ? returnedReceiver : unwoundReceiver, fields.value,
+      joinContents, retainReceiverEntry);
     if (merged.kind !== "complete") return merged;
     if (exit === "return") returnedReceiver = merged.value;
     else unwoundReceiver = merged.value;
@@ -933,7 +947,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       fields === null || localFields === null || holding === null ? null : identify => {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
-        if (directReceiverField(summary, path, "read") === null) return null;
+        if (directReceiverField(summary, path, producer.kind === "receiver" ? "entry" : "read") === null) return null;
         const loaded = localFields.contentAt(fields, holding, identify);
         if (loaded.kind !== "complete") return loaded;
         if (typeof loaded.value === "number") return loaded.value;
@@ -1266,9 +1280,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (work !== null) return work;
           const written = arena.origins[incoming];
           if (written?.kind !== "complete" || !written.includesAbsence || written.producers.length !== 0) {
-            const privateCell = projection.kind === "field" ? localFields?.privateHolding(currentFields, projection) : undefined;
-            if (privateCell !== undefined && privateCell.kind !== "complete") return privateCell;
-            if (privateCell?.value !== true) return bodyFrontier("A stored reference requires its actual field retention and projected Origins.");
+            const writable = projection.kind === "field" ? localFields?.writableHolding(currentFields, projection) : undefined;
+            if (writable !== undefined && writable.kind !== "complete") return writable;
+            if (writable?.value !== true) return bodyFrontier("A stored reference requires its actual field retention and projected Origins.");
           }
         }
         const owned = projection.kind === "field" ? localFields?.read(currentFields, projection) : undefined;
@@ -1837,7 +1851,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const returned = terminator.value?.kind === "place"
           ? localFields.returned(flow?.value.exit[block.id]?.projected ?? null, terminator.value.place) : null;
         if (returned !== null && returned.kind !== "complete") return returned;
-        const merged = joinReturnedFields(account, returnedFields, returned?.value ?? null, joinContents);
+        const merged = joinReturnedFields(account, returnedFields, returned?.value ?? null, joinContents, null);
         if (merged.kind !== "complete") return merged;
         returnedFields = merged.value;
       }
