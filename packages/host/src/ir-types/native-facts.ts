@@ -44,6 +44,8 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
   ];
   const construction = value.arrayConstruction;
   if (construction !== null) data.push(["array-construction", construction.kind, construction.extentFailure, construction.rangeCopy]);
+  const callable = value.captureFreeCallableCreation;
+  if (callable !== null) data.push(["capture-free-callable-creation", callable]);
   return encodeKey(data);
 }
 
@@ -290,6 +292,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   scalar(value.derivedFieldInitialization === "before-base" || value.derivedFieldInitialization === "after-base", "derivedFieldInitialization");
   scalar(value.constructionIdentity === "available" || value.constructionIdentity === "unavailable", "constructionIdentity");
   scalar(value.interfaceReferenceView === null || value.interfaceReferenceView === "preserve-reference", "interfaceReferenceView");
+  scalar(value.captureFreeCallableCreation === null || value.captureFreeCallableCreation === "native-value", "captureFreeCallableCreation");
   if (value.geometry === null || value.geometry === undefined || !Array.isArray(value.geometry.layouts)) {
     add("native-fact-value", "geometry", null);
     return findings;

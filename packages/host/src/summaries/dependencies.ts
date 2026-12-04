@@ -1,6 +1,6 @@
 import type { DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { BodyId, DefId, NodeRef } from "../ids/contract.js";
+import type { BodyId, NodeRef } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -72,10 +72,6 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       if (stop !== null) return stop;
     }
     return null;
-  };
-  const callable = (at: NodeRef, definition: DefId): DataflowStop | null => {
-    const lookup = chargeWork(account, 1);
-    return lookup ?? entries(at, "activation", deps.callableEntriesAt(at, definition));
   };
   const callee = (at: NodeRef, value: ResolvedCallee, reason: ExecutionDependency["reason"]): DataflowStop | null => {
     const lookup = chargeWork(account, 1);
@@ -188,7 +184,6 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   const visit = (node: TirNode, accountedTarget: boolean): DataflowStop | null => {
     const at: NodeRef = { body: input.tir.body, node: node.id };
     switch (node.kind) {
-      case "ArrowFunction": case "FunctionExpression": return callable(at, node.tsonic.callable.definition);
       case "Identifier": case "PrivateIdentifier": case "QualifiedName": {
         const name = node.tsonic;
         if ((name.role === "value" || name.role === "shorthand-value") && name.resolution.kind === "definition") {

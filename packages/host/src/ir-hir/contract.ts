@@ -5081,6 +5081,7 @@ export interface HirBody {
 }
 
 export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
+export type CheckedClosedClosureTemplateOf = (owner: HirNode, body: HirBody, scope: BindingScope) => boolean;
 export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
   number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";
 

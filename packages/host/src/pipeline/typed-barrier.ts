@@ -5,7 +5,7 @@ import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
 import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
@@ -383,7 +383,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     | { readonly kind: "visit"; readonly body: BodyId }
     | { readonly kind: "elaborate"; readonly body: HirBody; readonly instance: BodyInstance; readonly key: string;
         readonly scope: BindingScope; readonly publication: ScopedInferencePublication | QueryRefusal; readonly template: TirBody | null;
-        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[]; classTemplates: Set<BodyId> | null };
+        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[]; retainedTemplates: Set<BodyId> | null };
   let layoutAliases: Map<BodyId, CheckedLayoutAlias> | null = null;
   const layoutsAvailable = source.layoutOperands !== null || inputs.snapshot.nativeFacts.geometry.layouts.length !== 0;
   const aliasOf = (body: BodyId): CheckedLayoutAlias | null => layoutAliases?.get(body) ?? null;
@@ -458,7 +458,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           const template = prior;
           const initializers = checked.params.flatMap(parameter => parameter.initializer === null ? [] : [parameter.initializer]);
           const plan: Extract<Work, { kind: "elaborate" }> = { kind: "elaborate", body: checked, instance, key, scope, publication,
-            template, failure, initializers, classTemplates: null };
+            template, failure, initializers, retainedTemplates: null };
           pending.push(plan);
           const eagerDefaults = mode === "parametric" && project.has(checked.root.origin.module) ? initializers : [];
           for (const children of [eagerDefaults, checked.nestedBodies]) {
@@ -466,16 +466,24 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               const child = children[index];
               if (child === undefined) return fail("The checked nested body inventory is dense.");
               if (unopenedChild(checked, child, bindings) !== null) continue;
-              if (mode === "instantiated" && checked.root.kind === "SourceFile") {
+              if (mode === "instantiated" && (checked.root.kind === "SourceFile" || inputs.snapshot.nativeFacts.captureFreeCallableCreation === "native-value")) {
+                const before = checked.root.kind === "SourceFile" ? null : chargeWork(account, 1 + child.length);
+                if (before !== null) return refusal(analysisStop(before, unit));
                 const nested = bodyOf(child);
                 let stopped: DataflowStop | null = null;
-                const retained = checkedClassMemberTemplateOf(checked.root, itemOf(nested.owner), nested, itemOf,
-                  work => (stopped = chargeWork(account, work)) === null);
+                let retained = false;
+                if (checked.root.kind === "SourceFile") {
+                  retained = checkedClassMemberTemplateOf(checked.root, itemOf(nested.owner), nested, itemOf,
+                    work => (stopped = chargeWork(account, work)) === null) === true;
+                } else {
+                  stopped = chargeWork(account, 1 + nested.owner.length);
+                  if (stopped === null) retained = checkedClosedClosureTemplateOf(itemOf(nested.owner), nested, scopeOf(nested.owner));
+                }
                 if (stopped !== null) return refusal(analysisStop(stopped, unit));
                 if (retained) {
-                  const room = chargeResultEntries(account, plan.classTemplates === null ? 2 : 1);
+                  const room = chargeResultEntries(account, plan.retainedTemplates === null ? 2 : 1);
                   if (room !== null) return refusal(analysisStop(room, unit));
-                  (plan.classTemplates ??= new Set()).add(child);
+                  (plan.retainedTemplates ??= new Set()).add(child);
                   continue;
                 }
               }
@@ -486,9 +494,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         }
         const { body: checked, instance, key, scope, publication, template } = next;
         const nestedBodies = checked.nestedBodies.map((body): ElaborationChild => {
-          if (next.classTemplates?.has(body) === true)
+          if (next.retainedTemplates?.has(body) === true)
             return instanceResult(instanceKey({ body, bindings: { kind: "parametric" } }),
-              "A class member template requires its actual completed declaration body.");
+              "A retained callable template requires its actual independently completed declaration body.");
           const child = { body, bindings };
           const checkedChild = unopenedChild(checked, body, bindings);
           const childKey = instanceKey(child);

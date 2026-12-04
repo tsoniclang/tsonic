@@ -6,15 +6,15 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import { checkedClosedClosureTemplateOf, checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
-import { attachDefault, elaborateCatchBinding, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
+import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
 import { prepareClassConstruction } from "./class-construction.js";
 
@@ -252,7 +252,7 @@ export function elaborateBody<State>(deps: ElaborateDeps<State>, input: Elaborat
       return callerDefect("a nested initializer must be its unique completed body or exact no-result under the same actual bindings", body.root.origin);
     if (artifactBindingsKey(owner.bindings) !== bindings) {
       let shared = false;
-      if (instance.bindings.kind === "instantiated" && owner.bindings.kind === "parametric" && body.root.kind === "SourceFile"
+      if (instance.bindings.kind === "instantiated" && owner.bindings.kind === "parametric"
         && (!("kind" in child) || child.kind === "no-result")) {
         const stopped = admitTypePublicationStep(deps.typeWork, 1 + owner.body.length);
         if (stopped !== null)
@@ -262,8 +262,10 @@ export function elaborateBody<State>(deps: ElaborateDeps<State>, input: Elaborat
           const declared = admitTypePublicationStep(deps.typeWork, 1 + actual.owner.length);
           if (declared !== null)
             return normalize(refuseTypeConstruction(deps.typeWork, declared, body.root.origin, { query: "elaborateBody", key: body.body }));
-          const selected = checkedClassMemberTemplateOf(body.root, deps.itemOf(actual.owner), actual, deps.itemOf,
-            work => admitTypePublicationStep(deps.typeWork, work) === null);
+          const authored = deps.itemOf(actual.owner);
+          const selected = body.root.kind === "SourceFile" ? checkedClassMemberTemplateOf(body.root, authored, actual, deps.itemOf,
+            work => admitTypePublicationStep(deps.typeWork, work) === null)
+            : checkedClosedClosureTemplateOf(authored, actual, deps.bindingScopeOf(actual.owner));
           if (selected === null) {
             const stop = admitTypePublicationStep(deps.typeWork, 0)
               ?? compilerDefect("a class template read refused without its Types stop", body.root.origin);
@@ -388,6 +390,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if ("kind" in state && state.kind === "no-result") continue;
       const child = "kind" in state ? state.body : state;
       const path = decodeBodyId(child.body);
+      if (path.kind === "decoded" && path.value.role === "function" && child.root.parent !== null) {
+        const stopped = admitTypePublicationStep(deps.typeWork, 1 + child.owner.length);
+        if (stopped !== null)
+          return refuseTypeConstruction(deps.typeWork, stopped, rootOrigin, { query: "elaborateBody", key: body.body });
+        const owner = deps.nodeOf({ kind: "item", value: { owner: child.owner, node: child.root.parent } });
+        if ((owner?.kind === "ArrowFunction" || owner?.kind === "FunctionExpression") && !("role" in owner.tsonic)
+          && owner.tsonic.body === child.body && owner.body?.id === child.root.id) skipped.push(child.root.id);
+      }
       if (path.kind === "decoded" && (path.value.role === "layout-operand"
         || path.value.role === "initializer" && child.root.parent !== null
           && deps.nodeOf({ kind: "item", value: { owner: child.owner, node: child.root.parent } })?.kind === "BindingElement"))
@@ -431,6 +441,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   let iterations: Map<number, IteratorDecision> | null = null;
+  let closures: Map<number, ClosureDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
   const indexes: (IndexDecision | undefined)[] = [];
   const calleeTypes = new Map<NodeId, TyId>();
@@ -472,6 +483,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const scope = constraint.permissionScope;
       if (scope !== null) positionOf(scope);
       operations[position] = { decision: decision.operation, permissionScope: scope === null ? null : scope.node };
+    } else if (constraint.kind === "closure") {
+      const source = nodes[position];
+      if ((source?.kind !== "ArrowFunction" && source?.kind !== "FunctionExpression") || "role" in source.tsonic
+        || source.tsonic.body !== constraint.created || closures?.has(position) || decision.kind !== "closure"
+        || finalType(constraint.result, origin) !== decision.closure.carrier)
+        return callerDefect("closure elaboration needs the actual solved creator, child and carrier", origin);
+      const cut = admitTypePublicationStep(deps.typeWork, 1, closures === null ? 2 : 1);
+      if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, origin, { query: "elaborateBody", key: body.body });
+      (closures ??= new Map()).set(position, decision.closure);
     } else if (constraint.kind === "construct-literal") {
       const node = nodes[position];
       if (decision.kind !== "construct-literal" || node?.kind !== "ArrayLiteralExpression" || operations[position] !== undefined
@@ -1697,6 +1717,25 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const building = frame.phase === "build";
     if (!building) stack.push({ ...frame, phase: "build" });
     switch (node.kind) {
+      case "FunctionExpression": case "ArrowFunction":
+        if (building) {
+          const checked = node.tsonic;
+          if ("role" in checked) return callerDefect("a layout selector cannot be built as an executable closure", node.origin);
+          const first = admitTypePublicationStep(deps.typeWork);
+          if (first !== null) return refuseTypeConstruction(deps.typeWork, first, node.origin, executionUnit);
+          const decision = closures?.get(position);
+          const child = children.get(checked.body);
+          if (decision === undefined || child === undefined)
+            return callerDefect("closure creation requires its actual completed child and selected formation", node.origin);
+          const paid = admitTypePublicationStep(deps.typeWork, 1 + child.params.length, 5 + child.params.length);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+          const selected = elaborateClosure(deps, node, child,
+            { ...valueOf(position, decision.carrier, node.origin), closure: { kind: "decided", decision } });
+          if (selected.kind === "refused") return selected;
+          expressions[position] = selected.value;
+          closures?.delete(position);
+        }
+        return;
       case "Block":
         if (building) statements[position] = block(node);
         else visitList(node.statements.nodes, node.origin);
@@ -2447,6 +2486,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
   if (iterations !== null && iterations.size !== 0)
     return callerDefect("a solved iterator was not consumed by its typed loop", rootOrigin);
+  if (closures !== null && closures.size !== 0)
+    return callerDefect("a solved closure was not consumed by its typed creation", rootOrigin);
   refuseUnread(members, read.members, "member decision");
   refuseUnread(indexes, read.indexes, "index decision");
 

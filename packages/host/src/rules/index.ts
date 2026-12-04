@@ -12,6 +12,8 @@ import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./lit
 import { decideLiteralFit, literalScheme } from "./literal-fit.js";
 import { callScheme, constructScheme, decideCandidate, replayAuthoredCandidate } from "./candidates.js";
 import { decideCaptureModes } from "./captures.js";
+import { closureScheme } from "./closure-contribution.js";
+import { decideClosure } from "./closure.js";
 import { constructLiteral, constructionScheme } from "./construction.js";
 import { correspondImplementation } from "./dispatch.js";
 import { matchTypePattern as matchPattern } from "./type-pattern.js";
@@ -96,7 +98,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     },
     library: atContext("library"),
     core: atContext("core"),
-    closure: atContext("closure"),
+    closure: (input, work) => decideClosure(deps, input, work),
     variables: { signature: signatureVariableRule(deps), local: localVariableRule(deps), binder: atVariable("binder"), literal: literalVariableRule(deps) },
     constraints: {
       eq: storageEqualityScheme(deps),
@@ -108,6 +110,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       call: callScheme(deps),
       construct: constructScheme(deps),
       constructLiteral: constructionScheme(deps),
+      closure: closureScheme(deps),
       protocol: iteratorScheme(deps),
       refine: atConstraint("refinement"),
       discharge: atConstraint("discharge"),

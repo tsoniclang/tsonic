@@ -1945,6 +1945,206 @@ function ready(source, scope = "post-forms owner") {
   return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, verification, declarationOf, rulesDeps };
 }
 
+test("closure constraints retain the distinct creator, capture declaration and concise return", () => {
+  for (const annotation of [": boolean", ""]) {
+    const program = ready(`export function create(flag: boolean): () => boolean { return ()${annotation} => !flag; }`);
+    const [owner] = program.checked.tree.statements.nodes;
+    const closure = owner.body.statements.nodes[0].expression;
+    assert.equal(closure.kind, "ArrowFunction");
+    const creator = program.domain.bodyOf.get(owner.tsonic.body);
+    const created = program.domain.bodyOf.get(closure.tsonic.body);
+    const group = program.inputs.groups.find(row => row.bodies.includes(creator.body));
+    assert.equal(group.bodies.includes(created.body), true);
+    assert.notEqual(created.root.id, closure.id);
+    assert.strictEqual(created.root, closure.body);
+    const deps = program.inputs.inference;
+    const initial = wiring.infer.constraintsOf(deps, group);
+    assert.equal(initial.kind, "paused");
+    const responses = initial.requests.map(row => {
+      assert.equal(row.kind, "declaredSignatureOf");
+      const response = program.database.run(program.queries.declaredSignatureOf, row.request);
+      assert.equal(response.kind, "completed");
+      return { kind: row.kind, value: response.value };
+    });
+    const step = wiring.infer.resumeConstraintsOf(deps, initial.paused, responses);
+    assert.equal(step.kind, "done");
+    assert.equal(step.value.kind, "ok", step.value.diagnostics[0]?.message);
+    const sets = step.value.value.constraints;
+    const creatorSet = sets.find(row => row.body === creator.body);
+    const executionSet = sets.find(row => row.body === created.body);
+    const [creation] = creatorSet.constraints.filter(row => row.kind === "closure");
+    assert.deepEqual(creation.occurrence, { body: creator.body, node: closure.id });
+    assert.equal(creation.created, created.body);
+    assert.equal(creation.callable, closure.tsonic.views.read.value);
+    assert.notEqual(creation.result, creation.callable);
+    const physical = fixture.types.readType(program.interner, creation.result);
+    assert.deepEqual(physical, { kind: "open", group: group.id, variable: creatorSet.variables.find(row => row.occurrence.node === closure.id).id });
+    const creatorReturn = creatorSet.constraints.find(row => row.kind === "flow" && row.role === "return");
+    assert.equal(creatorReturn.from, creation.result);
+    const [capture] = creation.captures;
+    assert.equal(creation.captures.length, 1);
+    assert.deepEqual(capture.local, { body: creator.body, local: creator.params[0].local });
+    assert.deepEqual(capture.incoming, { kind: "parameter", passing: "by-value" });
+    assert.equal(capture.reassignable, creator.locals[capture.local.local].mutable);
+    assert.equal(capture.type, owner.parameters.nodes[0].type.tsonic.type.value);
+    const [operand] = executionSet.constraints.filter(row => row.kind === "op");
+    const [transfer] = executionSet.constraints.filter(row => row.kind === "flow" && row.role === "return");
+    assert.deepEqual(transfer.occurrence, { body: created.body, node: closure.body.id });
+    assert.equal(transfer.from, operand.result);
+    assert.equal(creation.completion, transfer.to);
+    const wire = irInfer.printConstraints(creatorSet);
+    const decoded = irInfer.parseConstraints(wire);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(irInfer.printConstraints(decoded.value), wire);
+    assert.equal(executionSet.constraints.some(row => row.kind === "closure"), false);
+    assert.equal(creatorSet.constraints.some(row => row.kind === "op"), false);
+    assert.equal(fixture.types.readType(program.interner, transfer.to).kind, annotation ? "primitive" : "open");
+  }
+});
+
+test("a contextually typed closure reads its own formal without requesting its pending return", () => {
+  const program = ready(`
+    function accept(callback: (value: boolean) => boolean): boolean { return true; }
+    export function create(): boolean { return accept(value => !value); }
+  `);
+  const [, creator] = program.checked.tree.statements.nodes;
+  const [closure] = creator.body.statements.nodes[0].expression.arguments.nodes;
+  const execution = program.domain.bodyOf.get(closure.tsonic.body);
+  const [parameter] = closure.parameters.nodes;
+  const group = program.inputs.groups.find(row => row.bodies.includes(creator.tsonic.body));
+  assert.equal(group.bodies.includes(execution.body), true);
+  assert.equal(parameter.type, null);
+  assert.equal(closure.type, null);
+  const deps = program.inputs.inference;
+  const step = wiring.infer.constraintsOf(deps, group);
+  assert.equal(step.kind, "paused");
+  assert.equal(step.requests.some(row => row.kind === "declaredSignatureOf" && row.request.definition === execution.owner), false);
+  const responses = step.requests.map(row => {
+    assert.equal(row.kind, "declaredSignatureOf");
+    const result = program.database.run(program.queries.declaredSignatureOf, row.request);
+    assert.equal(result.kind, "completed");
+    return { kind: row.kind, value: result.value };
+  });
+  const complete = wiring.infer.resumeConstraintsOf(deps, step.paused, responses);
+  assert.equal(complete.kind, "done");
+  assert.equal(complete.value.kind, "ok", complete.value.diagnostics[0]?.message);
+  const child = complete.value.value.constraints.find(row => row.body === execution.body);
+  const calling = complete.value.value.constraints.find(row => row.body === creator.tsonic.body);
+  const [application] = calling.constraints.filter(row => row.kind === "call");
+  const [creation] = calling.constraints.filter(row => row.kind === "closure");
+  assert.equal(application.application.arguments[0].type, creation.result);
+  const [operation] = child.constraints.filter(row => row.kind === "op");
+  const [transfer] = child.constraints.filter(row => row.kind === "flow");
+  const capturedFormal = fixture.types.readSignature(program.interner, closure.tsonic.signatures[0].signature).parameters[0];
+  assert.equal(capturedFormal.declaration, execution.locals[0].declaration.value.owner);
+  assert.deepEqual(operation.operands, [capturedFormal.type]);
+  assert.deepEqual(transfer.occurrence, { body: execution.body, node: closure.body.id });
+  assert.equal(transfer.role, "return");
+  assert.equal(transfer.from, operation.result);
+  assert.equal(fixture.types.readType(program.interner, transfer.to).kind, "open");
+  const creationRule = deps.rules.constraints.closure;
+  const events = [];
+  const observed = { ...deps, rules: { ...deps.rules, constraints: { ...deps.rules.constraints, closure: {
+    enumerate(input, work) {
+      const result = creationRule.enumerate(input, work);
+      assert.equal(result.kind, "ok");
+      const [atom] = result.value;
+      const returned = fixture.types.readType(program.interner, creation.completion).variable;
+      const constructed = fixture.types.readType(program.interner, creation.result).variable;
+      assert.deepEqual(atom.reads, [returned]);
+      assert.deepEqual(atom.bounds, [constructed]);
+      events.push("enumerated");
+      return result;
+    }, evaluate(input, work) {
+      const [completion] = input.reads;
+      assert.equal(input.constraint, creation);
+      assert.equal(completion.variable, fixture.types.readType(program.interner, creation.completion).variable);
+      assert.equal(completion.value.type, capturedFormal.type);
+      assert.equal(completion.error, null);
+      events.push("completed-operand");
+      return creationRule.evaluate(input, work);
+    },
+  } } } };
+  const unit = { query: "solutionOf", key: group.id };
+  const placement = wiring.infer.solveGroup(observed, group, complete.value.value, unit);
+  assert.equal(placement.kind, "paused");
+  assert.equal(placement.paused.kind, "closure");
+  const [request] = placement.requests;
+  assert.equal(request.kind, "placeSignature");
+  assert.equal(request.placement.instance.body, execution.body);
+  assert.deepEqual(request.placement.parts.map(row => [row.part.definition, row.part.part.kind, row.type]),
+    [[execution.owner, "return", capturedFormal.type]]);
+  const placed = wiring.decls.placeSignature(program.base.declarations, request.placement, unit, deps.cuts);
+  assert.equal(placed.kind, "done");
+  assert.equal(placed.value.kind, "ok");
+  assert.equal(placed.value.value.signature.declaration, execution.owner);
+  assert.throws(() => wiring.infer.resumeSolveGroup(observed, placement.paused, [{ kind: request.kind, value: placed.value.value }]),
+    /not decided yet: the selected capture-free native callable formation law/u);
+  assert.deepEqual(events, ["enumerated", "completed-operand"]);
+});
+
+test("unused capture-free callable values retain their real templates without activating them", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey, nativeFactsKey, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `export function run(flag: boolean): boolean {
+    ((value: boolean): boolean => !value);
+    (function(value: boolean): boolean { return !value; });
+    return flag;
+  }`, ["run"]);
+  assert.throws(() => analyzeHostProgram(input), /the selected capture-free native callable formation law/u);
+  const nativeFacts = { ...input.snapshot.nativeFacts, captureFreeCallableCreation: "native-value" };
+  assert.deepEqual(verifyNativeFacts(nativeFacts), []);
+  assert.equal(verifyNativeFacts({ ...nativeFacts, captureFreeCallableCreation: "allocated" })
+    .some(row => row.site.field === "captureFreeCallableCreation"), true);
+  const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const ready = [...typed.value.bodies.values()].find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(";run]"));
+  const codeValues = ready.root.statements.nodes.slice(0, 2).map(row => row.expression.expression);
+  assert.deepEqual(codeValues.map(row => row.kind), ["ArrowFunction", "FunctionExpression"]);
+  assert.notEqual(codeValues[0].tsonic.callable.template.body, codeValues[1].tsonic.callable.template.body);
+  for (const closure of codeValues) {
+    const template = closure.tsonic.callable.template.body;
+    const child = typed.value.bodies.get(instanceKey({ body: template, bindings: { kind: "parametric" } }));
+    assert.equal(child.root === closure.body, true);
+    assert.equal(child.params[0] === closure.parameters.nodes[0], true);
+    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === template), false);
+    assert.equal(fixture.types.readType(captured.value.types, closure.tsonic.type).calls[0], child.signature);
+    assert.deepEqual(closure.tsonic.closure.decision.execution, { kind: "pure" });
+  }
+  const verification = typed.value.verifierOf(selected.snapshot.entryPoint);
+  const verify = (context, account = createAccount(selected.limits.dataflow)) => verifyTir(context, tirReadyReadAdmission(account))(ready);
+  assert.deepEqual(verify(verification).violations, []);
+  const actual = codeValues[0].tsonic.callable.template.body;
+  const peer = codeValues[1].tsonic.callable.template.body;
+  assert.equal(verify({ ...verification, bodyOf: instance => instance.body === actual
+    ? verification.bodyOf({ ...instance, body: peer }) : verification.bodyOf(instance) }).violations
+    .some(row => row.rule === "nested-template-identity"), true);
+  const low = createAccount({ maximumWork: 0, maximumResultEntries: selected.limits.dataflow.maximumResultEntries });
+  const stopped = verify({ ...verification, bodyOf() { assert.fail("a stopped read has no template lookup"); } }, low);
+  assert.equal(stopped.kind, "resource-stop");
+  assert.strictEqual(stopped.stop, accountFailure(low));
+  const program = analyzeHostProgram(selected);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  assert.notEqual(program.value.index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
+  const rows = program.value.modules.flatMap(module => module.bodies);
+  const live = rows.find(row => row.kind === "selected" && row.tir.owner === ready.owner);
+  for (const closure of codeValues) {
+    const body = closure.tsonic.callable.template.body;
+    assert.deepEqual(rows.filter(row => row.instance.body === body).map(row => row.kind), ["template"]);
+    assert.equal(live.mir.blocks.some(block => block.terminator.tir.node === closure.id
+      || block.statements.some(statement => statement.tir.node === closure.id)), false);
+  }
+});
+
 test("two cold dependent body requests report one exact Forms detector without reading the denied endpoint or next operand", () => {
   const actual = ready(`export function first(flag: boolean): boolean { return hidden(flag); }
 export function later(flag: boolean): boolean { return hidden(flag); }

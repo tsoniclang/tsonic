@@ -2,19 +2,20 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
+import { visitBodyCaptureEvidence } from "./captures.js";
 
 const PORT = "ConstraintsOf";
 const RESUME = "ResumeConstraintsOf";
@@ -41,6 +42,7 @@ type DraftLiteralPart = DraftProperty
   | (Omit<Extract<LiteralPart, { readonly kind: "element" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
 type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type"> & { readonly type: Slot };
+type DraftCapture = Omit<ClosureCapture, "type"> & { readonly type: Slot };
 type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
   readonly application: Omit<CallConstraint["application"], "arguments" | "receiver"> & {
     readonly receiver: { readonly occurrence: NodeRef; readonly type: Slot } | null;
@@ -56,6 +58,7 @@ type DraftConstraint =
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
   | Omit<LiteralConstraint, "destination"> & { readonly destination: Slot }
   | Omit<LiteralConstructionConstraint, "parts"> & { readonly parts: readonly DraftLiteralPart[] }
+  | Omit<ClosureConstraint, "captures" | "completion"> & { readonly captures: readonly DraftCapture[]; readonly completion: Slot }
   | DraftApplication | DefaultConstraint | ProtocolConstraint;
 
 interface Draft {
@@ -322,6 +325,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const walk: Walk = { generation, draft, signature: own === null ? undefined : signatures.get(signatureRequestKey(own.request)),
       typeOf: new Map(), operators: new Map(), returnPart, bindingProducts: null, returnedOperand: false, bareReturn: null };
     const inferReturn = returnPart !== undefined;
+    const concise = body.root.kind !== "Block" && body.root.kind !== "SourceFile" && (inferReturn || own !== null);
     const inferInitializer = owned.some(part => part.part.kind === "variable" || part.part.kind === "parameter-initializer"
       || part.part.kind === "enum-member-value");
     for (const part of owned) {
@@ -329,7 +333,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       if (diagnostic !== null) return refused(diagnostic);
     }
     const pending: Frame[] = [{ kind: "enter", node: body.root, statementList: false,
-      nativeDefault: inferInitializer ? "owned" : "none", readWriteTarget: false }];
+      nativeDefault: inferInitializer || concise && inferReturn ? "owned" : "none", readWriteTarget: false }];
     for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
       if (frame.kind === "enter") {
         if (deps.cuts.syntax(frame.node) !== null) continue;
@@ -421,6 +425,10 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (result !== undefined) return { kind: "done", value: result };
       }
     }
+    if (concise) {
+      returnValue(walk, body.root);
+      continue;
+    }
     if (returnPart !== undefined && !walk.returnedOperand) {
       const type = checkedVoidCompletion(deps, body);
       if (type === null) return notInferredYet(PORT, "a no-value result without its actual checked void completion", walk.bareReturn ?? body.root.origin);
@@ -489,6 +497,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           : { occurrence: constraint.application.receiver.occurrence, type: typeOf(constraint.application.receiver.type) },
         arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type) })) } }
       : constraint.kind === "construct-literal" ? { ...constraint, parts: constraint.parts.map(part => ({ ...part, type: typeOf(part.type) })) }
+      : constraint.kind === "closure" ? { ...constraint, completion: typeOf(constraint.completion),
+        captures: constraint.captures.map(capture => ({ ...capture, type: typeOf(capture.type) })) }
       : constraint),
     evidence: draft.evidence.map(entry => {
       const part = typeof entry.type === "number" ? undefined : generation.outsideParts.get(inferredPartKey(entry.type.part));
@@ -1096,8 +1106,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
-  if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic))
-    return notInferredYet(PORT, `an executable ${node.kind}`, node.origin);
+  if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) return closureConstraint(walk, node);
   else if (node.kind === "Identifier") {
     if (authoredCallee) {
       const { deps, group } = walk.generation;
@@ -1593,19 +1602,108 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         return notInferredYet(PORT, "a bare return without an actual declared void completion", node.origin);
       return;
     }
-    walk.returnedOperand = true;
-    const target = own === undefined ? present(walk.signature, "the ready external declared signature").result : { part: own };
-    if (typeof target === "number") {
-      let operand = node.expression;
-      while (operand.kind === "ParenthesizedExpression") operand = operand.expression;
-      if (operand.kind === "CallExpression" && operand.tsonic.views.read.kind === "available" && operand.tsonic.views.read.value === target) {
-        const completion = readType(walk.generation.deps.types, target);
-        if (completion.kind === "intrinsic" && completion.intrinsic === "void") return;
-      }
-    }
-    flow(walk, node.expression, typeAt(walk, node.expression), target, "return", own === undefined
-      ? returnComponent(walk, target) : { kind: "body", value: refOf(walk, node.expression) });
+    returnValue(walk, node.expression);
   }
+  return undefined;
+}
+
+function returnValue(walk: Walk, expression: Expression<CheckedPhase>): void {
+  walk.returnedOperand = true;
+  const own = walk.returnPart;
+  const target = own === undefined ? present(walk.signature, "the ready external declared signature").result : { part: own };
+  if (typeof target === "number") {
+    let operand = expression;
+    while (operand.kind === "ParenthesizedExpression") operand = operand.expression;
+    if (operand.kind === "CallExpression" && operand.tsonic.views.read.kind === "available" && operand.tsonic.views.read.value === target) {
+      const completion = readType(walk.generation.deps.types, target);
+      if (completion.kind === "intrinsic" && completion.intrinsic === "void") return;
+    }
+  }
+  flow(walk, expression, typeAt(walk, expression), target, "return", own === undefined
+    ? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) });
+}
+
+function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "ArrowFunction" | "FunctionExpression" }>): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const before = admitTypePublicationStep(deps.typeWork, 2);
+  if (before !== null) return refuseTypeConstruction(deps.typeWork, before, node.origin, unit);
+  const source = node.tsonic;
+  if ("role" in source) return callerDefect(PORT, "a quoted selector is not the creator of a callable execution");
+  const qualified = admitTypePublicationStep(deps.typeWork, 1 + source.body.length + source.definition.length);
+  if (qualified !== null) return refuseTypeConstruction(deps.typeWork, qualified, node.origin, unit);
+  const occurrence = refOf(walk, node);
+  const created = deps.hirBody(source.body);
+  if (created.body === walk.draft.body.body || created.body !== source.body || deps.itemOf(created.owner) !== node
+    || checkedCallableBodyOf(node, created) !== source || deps.checkedNodeOf({ kind: "body", value: occurrence }) !== node)
+    return callerDefect(PORT, "a closure constraint requires the actual creating occurrence and child execution");
+  const read = source.views.read;
+  if (read.kind !== "available") return notInferredYet(PORT, "the available callable type of an actual closure", node.origin);
+  const callable = readType(deps.types, read.value);
+  if ((callable.kind !== "callable" && callable.kind !== "shape") || callable.calls.length !== 1
+    || source.signatures.length !== 1 || callable.calls[0] !== source.signatures[0]?.signature)
+    return callerDefect(PORT, "a closure result needs the actual checked callable endpoint");
+  const setup = admitTypePublicationStep(deps.typeWork, 3, 9);
+  if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, node.origin, unit);
+  const annotation = node.type;
+  const part = walk.generation.parts.get(created.body)?.find(candidate => candidate.part.kind === "return");
+  let completion: Slot;
+  if (annotation === null) {
+    if (part?.definition !== created.owner) return callerDefect(PORT, "an unannotated closure needs its actual created return slot");
+    completion = { part };
+  } else {
+    if (part !== undefined || annotation.tsonic.type.kind !== "available")
+      return callerDefect(PORT, "an annotated closure needs its actual checked result component");
+    completion = annotation.tsonic.type.value;
+  }
+  const id = walk.generation.nextVariable;
+  const exhausted = allocate(walk, { kind: "local", local: null, occurrence });
+  if (exhausted !== null) return { kind: "refused", diagnostics: [exhausted] };
+  const result = internType(deps.types, { kind: "open", group: group.id, variable: id });
+  const captures: DraftCapture[] = [];
+  walk.draft.evidence.push({ type: read.value, node, component: { kind: "body", value: occurrence } },
+    { type: completion, node: annotation ?? created.root, component: annotation === null
+      ? { kind: "body", value: { body: created.body, node: created.root.id } }
+      : { kind: "item", value: { owner: created.owner, node: annotation.id } } });
+  const progress: { stop: TypePublicationStop | null; refusal?: Refusal } = { stop: null };
+  const take = (work: number) => (progress.stop ??= admitTypePublicationStep(deps.typeWork, work)) === null;
+  const complete = visitBodyCaptureEvidence(deps, created, take, (evidence, owner, local, formal) => {
+    progress.stop ??= admitTypePublicationStep(deps.typeWork, 1, 2);
+    if (progress.stop !== null) return false;
+    let type: Slot;
+    if (formal !== null) {
+      const selected = parametersOf(walk.generation.parameters, owner).get(formal.local);
+      if (selected?.parameter !== formal) return callerDefect(PORT, "a closure capture uses its actual formal position");
+      const selectedType = parameterType(walk.generation, owner, selected);
+      if (typeof selectedType === "object" && "kind" in selectedType) { progress.refusal = selectedType; return false; }
+      type = selectedType;
+    } else if (local.role === "binding") {
+      const binding = localBinding(deps, evidence.local);
+      const declared = binding.declaration.tsonic.declaredType;
+      if (declared.kind !== "available") return notInferredYet(PORT, "the actual declaration type availability of a captured local", node.origin);
+      type = declared.value ?? { part: { definition: binding.definition, part: { kind: "variable" } } };
+    } else if (local.role === "iteration") {
+      const { declaration } = localBinding(deps, evidence.local);
+      if (declaration.kind !== "VariableDeclaration") return callerDefect(PORT, "a captured iteration binding has its actual declaration");
+      const binding = iterationBindingType(walk, evidence.local, declaration);
+      if (binding.kind === "refused") { progress.refusal = binding; return false; }
+      type = binding.storage;
+    } else {
+      if (local.checkerSlot.kind !== "available") return notInferredYet(PORT, "the actual storage slot of a captured local", node.origin);
+      type = local.checkerSlot.value;
+    }
+    const declaration = deps.checkedNodeOf(local.declaration);
+    if (declaration === null) return callerDefect(PORT, "a closure capture needs its independently qualified local declaration");
+    captures.push({ ...evidence, type });
+    walk.draft.evidence.push({ type, node: declaration, component: local.declaration });
+    return true;
+  });
+  if (!complete) return progress.refusal ?? refuseTypeConstruction(deps.typeWork,
+    present(progress.stop ?? undefined, "the capture read's original stop"), node.origin, unit);
+  walk.draft.constraints.push({ kind: "closure", occurrence, created: created.body, callable: read.value,
+    completion, result, captures, bindings: walk.draft.bindings });
+  walk.generation.selectionContexts.push({ kind: "closure", occurrence, origin: node.origin });
+  walk.typeOf.set(node.id, result);
   return undefined;
 }
 
@@ -1981,7 +2079,7 @@ function parameterDeclaration(deps: InferenceInputs, owner: HirBody, parameter: 
   return declaration;
 }
 
-function parameterType(state: Generation, owner: HirBody, selected: ParameterPosition): Slot {
+function parameterType(state: Generation, owner: HirBody, selected: ParameterPosition): Slot | Refusal {
   const declaration = parameterDeclaration(state.deps, owner, selected.parameter);
   const checked = declaration.tsonic.declaredType;
   if (checked.kind !== "available") return notInferredYet(PORT, "the actual parameter type availability", declaration.origin);
@@ -1996,9 +2094,39 @@ function parameterType(state: Generation, owner: HirBody, selected: ParameterPos
   const part: InferredSignaturePart = { definition: owner.owner, part: { kind: "parameter-initializer", index: selected.index } };
   const key = inferredPartKey(part);
   if (state.ownParts.has(key) || state.outsideParts.has(key)) return { part };
-  const signature = present(ownReadySignature(state, owner), "the ready external parameter signature");
+  const signature = ownReadySignature(state, owner);
+  if (signature === undefined && selected.parameter.role === "required" && selected.parameter.initializer === null)
+    return contextualParameterType(state, owner, selected, declaration);
+  if (signature === undefined) return callerDefect(PORT, "the ready external parameter signature is missing");
   return selected.parameter.role === "this" ? signature.receiver ?? callerDefect(PORT, "a demanded receiver retains its actual signature type")
     : present(signature.parameters[selected.index], "the actual parameter type").type;
+}
+
+function contextualParameterType(state: Generation, owner: HirBody, selected: ParameterPosition,
+  declaration: Extract<HirNode, { readonly kind: "Parameter" }>): TyId | Refusal {
+  const { deps, group } = state;
+  const unit = { query: "constraintsOf", key: group.id };
+  const before = admitTypePublicationStep(deps.typeWork, 1 + owner.owner.length);
+  if (before !== null) return refuseTypeConstruction(deps.typeWork, before, declaration.origin, unit);
+  const authored = deps.itemOf(owner.owner);
+  const callable = checkedCallableBodyOf(authored, owner);
+  if (typeof callable === "string") return callerDefect(PORT, "an unwritten formal needs its actual checked callable execution");
+  const endpoints = admitTypePublicationStep(deps.typeWork, callable.signatures.length * 2);
+  if (endpoints !== null) return refuseTypeConstruction(deps.typeWork, endpoints, declaration.origin, unit);
+  const ordinal = checkedApiBodyOrdinalOf(callable, owner.body);
+  const endpoint = typeof ordinal === "number" ? callable.signatures.find(row => row.body === owner.body) : undefined;
+  if (endpoint === undefined || endpoint.body !== owner.body || endpoint.declaration !== owner.owner)
+    return callerDefect(PORT, "an unwritten formal needs its actual executing endpoint");
+  const admitted = admitTypePublicationStep(deps.typeWork, 3);
+  if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, declaration.origin, unit);
+  const signature = readSignature(deps.types, endpoint.signature);
+  const formal = signature.parameters[selected.index];
+  const slot = owner.locals[selected.parameter.local]?.checkerSlot;
+  if (declaration.type !== null || declaration.initializer !== null || signature.declaration !== owner.owner
+    || formal?.declaration !== selected.parameter.declaration || formal.kind !== "required" || formal.initializer !== null
+    || formal.passing !== selected.parameter.passing || slot?.kind !== "available" || slot.value !== formal.type)
+    return callerDefect(PORT, "an unwritten formal must match its own captured declaration and checked input slot");
+  return formal.type;
 }
 
 function returnComponent(walk: Walk, type: Slot): SourceNodeRef {

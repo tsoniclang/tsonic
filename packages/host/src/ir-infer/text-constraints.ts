@@ -228,6 +228,8 @@ export interface ClosureConstraintRecord {
   readonly kind: "closure";
   readonly occurrence: NodeRef;
   readonly created: BodyId;
+  readonly callable: TyId;
+  readonly completion: TyId;
   readonly captures: readonly ClosureCapture[];
   readonly result: TyId;
   readonly bindings: BindingVector;
@@ -647,10 +649,14 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const closureConstraintSchema = recordSchema<ClosureConstraintRecord>("ClosureConstraint", "closure", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const created = read("created", () => bodySchema, value => value.created);
+    const callable = read("callable", () => tSchema, value => value.callable);
+    const completion = read("completion", () => tSchema, value => value.completion);
     const captures = read("captures", () => arraySchema(closureCaptureSchema), value => value.captures);
     const result = read("result", () => tSchema, value => value.result);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
-    return { fields: [occurrence, created, captures, result, bindings], value: () => ({ kind: "closure", occurrence: occurrence.value(), created: created.value(), captures: captures.value(), result: result.value(), bindings: bindings.value() }) };
+    return { fields: [occurrence, created, callable, completion, captures, result, bindings], value: () => ({ kind: "closure",
+      occurrence: occurrence.value(), created: created.value(), callable: callable.value(), completion: completion.value(),
+      captures: captures.value(), result: result.value(), bindings: bindings.value() }) };
   });
 
   const defaultRuleSchema = enumSchema("DefaultRule", ["signature-producers","local-producers","binder-declared-default","literal-native-default","refuse-unseeded"]);

@@ -346,6 +346,8 @@ export interface ClosureConstraint {
   readonly kind: "closure";
   readonly occurrence: NodeRef;
   readonly created: BodyId;
+  readonly callable: TyId;
+  readonly completion: TyId;
   readonly captures: readonly ClosureCapture[];
   readonly result: TyId;
   readonly bindings: BindingVector;
@@ -1095,6 +1097,19 @@ export interface ConstraintScheme<ConstraintKind extends Constraint> {
   readonly evaluate: (input: ContributionEvaluation<ConstraintKind>) => Result<ContributionOutcome>;
 }
 
+export interface ClosureContributionScheme {
+  readonly enumerate: (input: EnumerationInput<ClosureConstraint> & { readonly origin: Origin }, work: RuleWork) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ClosureConstraint> & { readonly origin: Origin }, work: RuleWork) =>
+    Result<ContributionOutcome> | ClosurePlacementPressure;
+}
+
+export interface ClosurePlacementPressure {
+  readonly kind: "closure-placement";
+  readonly completion: TyId;
+  readonly captures: readonly ClosureCaptureEvidence[];
+  readonly complete: (outcome: Result<RuleOutcome<ClosureDecision>>) => Result<ContributionOutcome>;
+}
+
 export interface IterationContributionScheme {
   readonly enumerate: (input: EnumerationInput<ProtocolConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ProtocolConstraint>, selection: IteratorDecision | ErrorValue) => Result<ContributionOutcome>;
@@ -1193,6 +1208,7 @@ export interface ConstraintSchemes<State> {
   readonly call: CallContributionScheme;
   readonly construct: ConstructContributionScheme;
   readonly constructLiteral: ConstructionContributionScheme;
+  readonly closure: ClosureContributionScheme;
   readonly protocol: IterationContributionScheme;
   readonly refine: ConstraintScheme<RefinementConstraint>;
   readonly discharge: ConstraintScheme<DischargeConstraint>;
@@ -1226,7 +1242,7 @@ export interface RuleTable<State> {
   readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null) => Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly closure: (input: ClosureInput) => Result<RuleOutcome<ClosureDecision>>;
+  readonly closure: (input: ClosureInput, work: RuleWork) => Result<RuleOutcome<ClosureDecision>>;
   readonly variables: VariableRules;
   readonly constraints: ConstraintSchemes<State>;
 }
@@ -1300,6 +1316,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts {
   readonly allocationFailure: "observable" | "abort";
   readonly constructionIdentity: "available" | "unavailable";
   readonly interfaceReferenceView: "preserve-reference" | null;
+  readonly captureFreeCallableCreation: "native-value" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;

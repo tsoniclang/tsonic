@@ -559,7 +559,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "type-conversion.ts", "options.ts", "program-data.ts", "provider-model.ts", "syntax-capture.ts", "syntax-support.ts"].map(name => `${host}/front/${name}`),
     ...["definitions.ts", "index.ts", "placement.ts", "signatures.ts", "cycles.ts", "enums.ts", "heritage.ts", "iterator-result.ts", "members.ts", "type-production.ts"].map(name => `${host}/decls/${name}`),
     ...["embed.ts", "errors.ts", "frontier.ts", "index.ts", "literal-default.ts", "literal-fit.ts", "member-pause.ts", "operators.ts", "schemes.ts", "variables.ts",
-      "candidates.ts", "captures.ts", "construction.ts", "dispatch.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
+      "candidates.ts", "captures.ts", "closure.ts", "closure-contribution.ts", "construction.ts", "dispatch.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
     ...["authored-call.ts", "constraints.ts", "construction-target.ts", "frontier.ts", "groups.ts", "index.ts", "iterator-selection.ts", "own-signature.ts", "solve-pause.ts", "solve.ts",
       "candidates.ts", "captures.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
     ...["elaborate.ts", "index.ts", "module.ts", "declarations.ts", "imports.ts", "class-construction.ts"].map(name => `${host}/elaborate/${name}`),

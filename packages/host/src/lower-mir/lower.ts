@@ -372,6 +372,7 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
     case "EmptyStatement": case "TypeAliasDeclaration": case "InterfaceDeclaration": case "EnumDeclaration": return true;
     case "ClassDeclaration": lowering.work.push({ kind: "class-initialization", node, position: 0, statics: null }); return true;
     case "ExpressionStatement":
+      if (unusedNativeCodeValue(node.expression)) return true;
       lowering.work.push({ kind: "discard", node, read: null }, { kind: "expression", node: node.expression });
       return true;
     case "VariableStatement": return declarations(lowering, node.declarationList);
@@ -387,6 +388,20 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
     default:
       return notLoweredYet(`the statement ${node.kind}`, node.origin);
   }
+}
+
+function unusedNativeCodeValue(expression: Expression<TypedPhase>): boolean {
+  let source = expression;
+  while (source.kind === "ParenthesizedExpression") {
+    const { tsonic } = source;
+    if (!("conversion" in tsonic) || tsonic.conversion.kind !== "identity" || tsonic.narrowing !== null || tsonic.demand.kind !== "always") return false;
+    source = source.expression;
+  }
+  if (source.kind !== "ArrowFunction" && source.kind !== "FunctionExpression") return false;
+  const { tsonic } = source;
+  return tsonic.conversion.kind === "identity" && tsonic.narrowing === null && tsonic.demand.kind === "always"
+    && tsonic.closure.kind === "decided" && tsonic.closure.decision.execution.kind === "pure"
+    && tsonic.closure.decision.captures.length === 0;
 }
 
 /** What every value node states beside its own form, including the selected conversion after its source evaluation. */

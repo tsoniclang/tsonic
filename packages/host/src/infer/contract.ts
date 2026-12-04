@@ -7,7 +7,7 @@ import type { ApplicationDecision, ArgumentSelection, AtomicContribution, Author
 import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  ClassSelectionSolvePause, ClassSelectionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
+  ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
 export type { ClassSelectionSolveRequest, OfferRequest };
 
@@ -140,6 +140,8 @@ export interface PlacementPaused {
   readonly captures: readonly (readonly CaptureRow[])[];
   readonly constructorCompletion: TyId | null;
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
+  readonly requestBodies: readonly BodyId[];
+  readonly readyPlacementOf: ((body: BodyId) => { readonly request: PlacementRequest; readonly answer: PlacementAnswer } | undefined) | null;
   readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
 }
@@ -147,7 +149,12 @@ export interface PlacementPaused {
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
   | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>
   | ClassSelectionSolvePause<SolveSuspension<InferDeps<State>, never, never, ClassSelectionSolveContinuation<State>>>
-  | IteratorSolvePause<SolveSuspension<InferDeps<State>, never, never, IteratorSolveContinuation<State>>>;
+  | IteratorSolvePause<SolveSuspension<InferDeps<State>, never, never, IteratorSolveContinuation<State>>>
+  | ClosureSolvePause<SolveSuspension<InferDeps<State>, never, never, ClosureSolveContinuation<State>>>;
+
+export interface ClosureSolveContinuation<State> {
+  readonly resume: (answer: PlacedSignature) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
 
 export interface IteratorSolveContinuation<State> {
   readonly resume: (answer: IteratorCallAnswer | IteratorResultAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
@@ -169,7 +176,7 @@ export type SelectionConstraintContext = {
 } & ({ readonly kind: "member"; readonly method: BoundMethodCallee | null } | { readonly kind: "index" }
   | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
-  | { readonly kind: "construction"; readonly bindings: BindingVector } | { readonly kind: "iteration" });
+  | { readonly kind: "construction"; readonly bindings: BindingVector } | { readonly kind: "iteration" } | { readonly kind: "closure" });
 
 export interface GroupConstraints {
   readonly constraints: readonly ConstraintSet[];
@@ -184,6 +191,7 @@ export interface GroupSolution {
   readonly contributions: readonly AtomicContribution[];
   readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
+  readonly completedPlacement: { readonly requests: readonly PlacementRequest[]; readonly answers: readonly PlacementAnswer[] };
 }
 
 export type InferStep<Value, Request, Paused> = Step<Result<Value>, Request, Paused, Diagnostic>;

@@ -22,7 +22,7 @@ import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { Pause, Route } from "./driver.js";
 import { abandonAtReport, defineQuery, factRoute, nestedRoute, projectionRoute } from "./driver.js";
-import type { CompletedPlacement, InferencePublication, InferenceViews } from "./inference-step.js";
+import type { InferencePublication, InferenceViews } from "./inference-step.js";
 import { completeInference, projectInferredPart } from "./inference-step.js";
 import { pipelineWiring } from "./wiring.js";
 import type { MemberRuleContinuation } from "../rules/contract.js";
@@ -239,7 +239,8 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       if (inputs.sources.nodeOf(source) === null) return fail("A suspended contribution requires its actual checked occurrence.");
       return source;
     }
-    const reference = paused.kind === "constraints" ? paused.state.requestBodies[ready.length] : paused.group.bodies[ready.length];
+    const reference = paused.kind === "constraints" ? paused.state.requestBodies[ready.length]
+      : paused.state.kind === "placement" ? paused.state.requestBodies[ready.length] : undefined;
     const body = reference === undefined ? undefined : inputs.sources.bodies.get(reference);
     if (body === undefined || body !== inputs.inference.hirBody(body.body))
       return fail("An inference demand needs its actual requesting checked execution, not an arbitrary group member.");
@@ -247,13 +248,11 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
   };
 
   function finishSolve(group: InferenceGroup, constraints: GroupConstraints, unit: UnitRequest, inference: InferDeps<MemberRuleContinuation>,
-    step: InferStep<GroupSolution, SolveRequest, InferPaused<MemberRuleContinuation>>,
-    placements: CompletedPlacement | null = null): SolutionStep {
+    step: InferStep<GroupSolution, SolveRequest, InferPaused<MemberRuleContinuation>>): SolutionStep {
     if (step.kind === "paused") return { ...step, paused: { kind: "solve", unit, group, constraints, state: step.paused, inference } };
     if (step.value.kind === "refused") return { kind: "done", value: step.value };
-    if (placements === null) return fail("A completed inference group requires its actual Decls placement answers.");
     const publication = completeInference(group, constraints, step.value.value,
-      inputs.verification(group, constraints, step.value.value), placements, inputs.inference.hirBody, inference.readySourceField,
+      inputs.verification(group, constraints, step.value.value), step.value.value.completedPlacement, inputs.inference.hirBody, inference.readySourceField,
       (occurrence, list) => {
         const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
         const application = node?.kind === "CallExpression" && node.tsonic.application.kind === "available"
@@ -311,7 +310,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       const placements = answers.map(answer => "part" in answer || (answer.kind !== "placeSignature" && answer.kind !== "declaredSignatureOf")
         ? fail("A body signature placement requires an actual signature answer.") : answer);
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
-        pipelineWiring.infer.resumeSolveGroup(current, paused.state, placements), { requests: paused.state.requests, answers: placements });
+        pipelineWiring.infer.resumeSolveGroup(current, paused.state, placements));
     }
     if (paused.state.kind === "offer") {
       const actual = answers.map(answer => !("part" in answer) && answer.kind === "declaredSignatureOf" ? answer
@@ -329,6 +328,12 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.state.kind === "iteration") {
       const actual = answers.map(answer => !("part" in answer) && (answer.kind === "iterator-call" || answer.kind === "iterator-result")
         ? answer : fail("Iteration must consume its actual selected call answer."));
+      return finishSolve(paused.group, paused.constraints, paused.unit, current,
+        pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
+    }
+    if (paused.state.kind === "closure") {
+      const actual = answers.map(answer => !("part" in answer) && answer.kind === "placeSignature"
+        ? answer : fail("Closure creation requires the actual placed child signature."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }

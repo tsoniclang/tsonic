@@ -27,7 +27,7 @@ export type InferenceViews = Pick<InferVerificationInput,
   "types" | "selectedNativeFacts" | "bindingScopes" | "declarationOf" | "nominalOf" | "nodeExists" | "localExists">;
 
 export interface CompletedPlacement {
-  readonly requests: PlacementPaused["requests"];
+  readonly requests: readonly PlacementPaused["requests"][number][];
   readonly answers: readonly PlacementAnswer[];
 }
 

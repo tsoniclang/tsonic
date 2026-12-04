@@ -24,9 +24,9 @@ import { printCheckedDeclarations as printChecked, printHir as print } from "./p
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf, verifyHir as verify } from "./verify.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyOrdinal,
-  checkedCallableBodyOf as callableBody, checkedParameterHeadersOf as parameterHeaders,
+  checkedCallableBodyOf as callableBody, checkedClosedClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
-import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedValueCallOperandOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
+import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedClosedClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
 import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
@@ -94,6 +94,7 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = bindingF
 export const checkedBindingKeyOf: CheckedBindingKeyOf = bindingKey;
 export const checkedFieldKeyOf: CheckedFieldKeyOf = fieldKey;
 export const checkedCallableBodyOf: CheckedCallableBodyOf = callableBody;
+export const checkedClosedClosureTemplateOf: CheckedClosedClosureTemplateOf = closedClosureTemplate;
 export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = apiBodyOrdinal;
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = parameterHeaders;
 export const checkedGroupingFrontierOf: CheckedGroupingFrontierOf = groupingFrontier;

@@ -1337,7 +1337,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   const ownNodeIds = verifyOwnBodyEvidence(body, inventory.original, boundary.nestedRoots, boundary.headers, emit);
   verifyControlledContexts(body, inventory.original, structure, semantics, emit);
   const bindingSlots = verifyBindingSlots(body, structure, inventory.sourceNodes, boundary.bodies,
-    owner.kind === "chapter" ? owner.input.module.bodies : null, input.bodyOf, input.nodeOf, emit, admit);
+    owner.kind === "chapter" ? owner.input.module.bodies : null, input, emit, admit);
   if (bindingSlots !== null) return { kind: "resource-stop", stop: bindingSlots };
   const declarationOf = declarationInventory(input);
   verifyScalarReferences(structure, inventory.sourceNodes, declarationOf, emit);

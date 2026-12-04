@@ -5,7 +5,7 @@ import type { Cause } from "../diag/contract.js";
 import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
 import type { CheckedClassCallQualifier, CheckedClassTest, CheckedPhase, Expression, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
-import { checkedClassMemberTemplateOf, childrenOfSyntax, classQualifierTerminalOf, shortCircuitOperatorOf } from "../ir-hir/index.js";
+import { checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, childrenOfSyntax, classQualifierTerminalOf, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
 import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSemanticVerifierInput, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
@@ -508,9 +508,10 @@ type BindingRead<Value, Stop extends object> =
 
 export const verifyBindingSlots = <Stop extends object>(
   body: TirBody, structure: TirStructure, originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, sources: Pick<ReadonlyMap<BodyId, HirBody>, "get">,
-  published: readonly (TirBody | undefined)[] | null, bodyOf: TirSemanticVerifierInput["bodyOf"], nodeOf: TirSemanticVerifierInput["nodeOf"], emit: TirOccurrenceEmit,
+  published: readonly (TirBody | undefined)[] | null, input: TirSemanticVerifierInput, emit: TirOccurrenceEmit,
   admit: TirReadyReadAdmission<Stop>,
 ): Stop | null => {
+  const { bodyOf, nodeOf } = input;
   const checkedParameters = new Map<BodyId, { readonly declarations: ReadonlyMap<DefId, HirParam>;
     readonly locals: ReadonlyMap<LocalId, HirParam> }>();
   const checkedParameterRows = (owner: BodyId) => {
@@ -640,6 +641,16 @@ export const verifyBindingSlots = <Stop extends object>(
     const instanceRead = admit({ kind: "row" });
     if (instanceRead !== null) return instanceRead;
     let bindings = body.bindings;
+    if (bindings.kind === "instantiated" && (node.kind === "ArrowFunction" || node.kind === "FunctionExpression")
+      && input.selectedNativeFacts.captureFreeCallableCreation === "native-value") {
+      const borrowed = admit({ kind: "artifact", instance: { body: callable.template.body, bindings: { kind: "parametric" } } });
+      if (borrowed !== null) return borrowed;
+      const source = originals.get(node.id);
+      const child = sources.get(callable.template.body);
+      const declaration = input.declarationOf(callable.definition);
+      if (source !== undefined && child !== undefined && declaration !== null
+        && checkedClosedClosureTemplateOf(source, child, declaration.scope)) bindings = { kind: "parametric" };
+    }
     if (bindings.kind === "instantiated" && body.root.kind === "SourceFile"
       && (node.kind === "MethodDeclaration" || node.kind === "Constructor" || node.kind === "GetAccessor" || node.kind === "SetAccessor")) {
       const module = originals.get(body.root.id);
@@ -660,7 +671,11 @@ export const verifyBindingSlots = <Stop extends object>(
     const lookup = admit({ kind: "artifact", instance });
     if (lookup !== null) return lookup;
     const nested = bodyOf(instance);
-    if (nested === null || nested.body !== callable.template.body || nested.owner !== callable.definition) continue;
+    const closure = node.kind === "ArrowFunction" || node.kind === "FunctionExpression" ? node : null;
+    if (nested === null || nested.body !== callable.template.body || nested.owner !== callable.definition) {
+      if (closure !== null) emit("nested-template-identity", closure, "closure creation requires its independently ready body");
+      continue;
+    }
     const nestedRead = admit({ kind: "row" });
     if (nestedRead !== null) return nestedRead;
     const actual = { body: nested.body, bindings: nested.bindings };
@@ -670,7 +685,21 @@ export const verifyBindingSlots = <Stop extends object>(
     const expected = admit({ kind: "artifact", instance });
     if (expected !== null) return expected;
     if (actualKey !== instanceKey(instance) || nested.params.length !== node.parameters.nodes.length
-      || node.parameters.nodes.some((parameter, index) => !Object.is(nested.params[index], parameter))) continue;
+      || closure !== null && nested.root !== closure.body
+      || node.parameters.nodes.some((parameter, index) => !Object.is(nested.params[index], parameter))) {
+      if (closure !== null) emit("nested-template-identity", closure, "closure creation retains its actual body and ordered formal pointers");
+      continue;
+    }
+    if (closure !== null && closure.tsonic.closure.kind === "decided" && closure.tsonic.closure.decision.execution.kind === "pure") {
+      const paid = admit({ kind: "row" });
+      if (paid !== null) return paid;
+      const choice = closure.tsonic.closure.decision;
+      const type = input.types.terms[choice.carrier];
+      if (input.selectedNativeFacts.captureFreeCallableCreation !== "native-value" || choice.captures.length !== 0
+        || nested.captures.length !== 0 || closure.tsonic.type !== choice.carrier || type?.kind !== "callable"
+        || type.constructs.length !== 0 || type.calls.length !== 1 || type.calls[0] !== nested.signature)
+        emit("closure-capture-binding", closure, "pure formation needs the selected capture-free law and actual placed callable carrier");
+    }
     for (const parameter of nested.params) registerParameter(parameter, nested);
   }
   const storage = (reference: LocalRef, type: number | null, node: TirNode): void => {

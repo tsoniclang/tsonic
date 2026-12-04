@@ -3,10 +3,10 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { BindingVector, BodyInstance } from "../ir-types/contract.js";
-import type { CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ArrowFunction, CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, FunctionExpression, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ClassDeclaration, ClassElement, ComputedPropertyName, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, PropertyName, SetAccessorDeclaration } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
-import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
+import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedClosure, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
 import { admitTypePublicationStep, internType, refuseTypeConstruction, typePublicationRefusalOf } from "../ir-types/index.js";
 import type { AttachDefault, ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "./contract.js";
 import { callableTypeHeader, classBodylessMember, classTypeHeader, declarationAlias, declarationFunction, declarationInterface, declarationModifiers as modifiers, declarationName as name, declarationType as annotation, propertyName } from "./declarations.js";
@@ -80,6 +80,36 @@ function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<C
     asteriskToken: node.asteriskToken === null ? null : { ...node.asteriskToken, tsonic: null }, body: body.root,
     tsonic: { definition: checked.definition, parameters: checked.parameters, signatures: checked.signatures,
       template: templateOf(body), attributes: checked.attributes } } };
+}
+
+export function elaborateClosure<State>(deps: ElaborateDeps<State>, node: ArrowFunction<CheckedPhase> | FunctionExpression<CheckedPhase>,
+  child: TirBody, value: Omit<TypedClosure, "callable">): Result<ArrowFunction<TypedPhase> | FunctionExpression<TypedPhase>> {
+  const checked = node.tsonic;
+  if ("role" in checked) return defect("A quoted selector has no callable creation.");
+  const signature = deps.signatureOf(child.signature);
+  const root = child.root;
+  if (child.body !== checked.body || child.owner !== checked.definition || root.kind === "SourceFile" || root.id !== node.body?.id
+    || root.parent !== node.id || signature.kind !== "call" || signature.declaration !== checked.definition
+    || signature.result !== child.completion || child.params.length !== node.parameters.nodes.length)
+    return defect("A closure requires its actual separately placed callable body and headers.");
+  const shaped = callableTypeHeader(deps, node);
+  if (shaped.kind === "refused") return shaped;
+  const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {
+    const selected = child.params[index];
+    if (selected === undefined || selected.id !== parameter.id || selected.parent !== node.id)
+      return defect("A closure reuses its actual typed formal occurrences.");
+    return selected;
+  }) };
+  const common = { id: node.id, parent: node.parent, origin: node.origin, flags: node.flags, loc: node.loc,
+    ...shaped.value, modifiers: modifiers(node.modifiers), parameters,
+    asteriskToken: node.asteriskToken === null ? null : { ...node.asteriskToken, tsonic: null },
+    tsonic: { ...value, callable: { definition: checked.definition, parameters: checked.parameters, signatures: checked.signatures,
+      template: templateOf(child), attributes: checked.attributes } } };
+  if (node.kind === "ArrowFunction") return { kind: "ok", diagnostics: [], value: { ...common, kind: "ArrowFunction",
+    equalsGreaterThanToken: { ...node.equalsGreaterThanToken, tsonic: null }, body: root } };
+  if (root.kind !== "Block") return defect("A function expression retains its actual block root.");
+  return { kind: "ok", diagnostics: [], value: { ...common, kind: "FunctionExpression",
+    name: node.name === null ? null : name(node.name, null), body: root } };
 }
 
 function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase> | EnumMember<CheckedPhase> | PropertyDeclaration<CheckedPhase>,

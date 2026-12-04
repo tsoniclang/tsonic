@@ -2265,6 +2265,7 @@ const captureSourceGoldens = [bindingSourceGolden, ...passingModes.map(parameter
 
 function closureConstraintGolden(reassignable, incoming = reassignable.map(() => bindingSourceGolden)) {
   return recordGolden("closure", { occurrence: nodeGolden, created: bodyGolden,
+    callable: scalarGolden(1, "t"), completion: scalarGolden(2, "t"),
     captures: arrayGolden(reassignable.map((value, local) => recordGolden("ClosureCapture",
       { local: localGolden(local), type: typeGolden, reassignable: scalarGolden(value), incoming: incoming[local] }))), result: typeGolden, bindings: bindingGolden }, "closure");
 }
@@ -3668,6 +3669,16 @@ test("the closure constraint, its decision and its deferred form: codec vectors,
     assertRoundTrip("Constraints", golden.value, golden.text, "closure constraint with every incoming storage of a captured binding");
   }
   const constraints = constraintsGolden([closureConstraintGolden([true])]);
+  for (const [field, next] of [["callable=t:1", "completion"], ["completion=t:2", "captures"]]) {
+    const absent = constraints.text.replace(`${field},`, "");
+    assert.notEqual(absent, constraints.text);
+    const index = absent.indexOf(`${next}=`);
+    assert.ok(index >= 0);
+    const offset = index + 1;
+    fullEqual(product.parseConstraints(absent),
+      { kind: "invalid-text", offset, line: 1, column: offset + 1, expected: [field.split("=")[0]], found: next },
+      "a closure constraint requires both its original callable type and child completion");
+  }
   for (const [slot, replacement, expected, found] of [
     ["reassignable=true", '"let"', ["boolean"], '"let"'],
     ["local=LocalRef(", "t:0", ["LocalRef"], "t:0"],
@@ -3736,7 +3747,7 @@ test("the closure constraint, its decision and its deferred form: codec vectors,
   const captures = bindings.map(([, reassignable, incoming], local) => ({ local: { body, local }, type: 0, reassignable, incoming }));
   const logical = bindings.map(([, , , location]) => location ? "captured-location" : "captured-value");
   const locals = [{ body, ids: bindings.map((_binding, local) => local) }];
-  const constraint = { kind: "closure", occurrence, created: body, captures, result: 0, bindings: emptyBindings };
+  const constraint = { kind: "closure", occurrence, created: body, callable: 0, completion: 0, captures, result: 0, bindings: emptyBindings };
   const solved = decision => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 }, decision }] });
   const rowsOf = modes => modes.map((capture, local) => ({ local: { body, local }, capture }));
   const closure = (modes, rows = rowsOf(modes)) => ({ kind: "closure", closure: { carrier: 0, captures: rows, execution: pure } });
@@ -3773,7 +3784,9 @@ test("the closure constraint, its decision and its deferred form: codec vectors,
   for (const role of [{ kind: "flow" }, { kind: "selection" }, { kind: "default" }]) {
     const key = { node: occurrence, candidate: null, role };
     ruleCase("contribution-role", input, { ...input, contributions: [{ key, reads: [], bounds: [], constraint: { body, index: 0 } }] },
-      [violation("contribution-role", { kind: "contribution", key }, "role")], `a closure constraint has no ${role.kind} contribution`);
+      [violation("contribution-role", { kind: "contribution", key }, "role"),
+        violation("contribution-footprint-complete", { kind: "contribution", key }, "bounds")],
+      `a closure constraint has no ${role.kind} contribution and cannot invent an owned result bound`);
   }
   const evidenceValue = evidence();
   const saved = captures.map(capture => ({ local: capture.local, value: evidenceValue, reassignable: capture.reassignable, incoming: capture.incoming }));
@@ -4657,7 +4670,8 @@ test("the shared closure-source law retains actual storage identity and all code
   const rows = incoming.map((source, local) => recordGolden("ClosureCapture", {
     local: recordGolden("LocalRef", { body: bodyGolden, local: scalarGolden(local, "l") }), type: typeGolden,
     reassignable: scalarGolden(local % 2 === 0), incoming: source }));
-  const constraint = recordGolden("closure", { occurrence: nodeGolden, created: bodyGolden, captures: arrayGolden(rows), result: typeGolden, bindings: bindingGolden }, "closure");
+  const constraint = recordGolden("closure", { occurrence: nodeGolden, created: bodyGolden,
+    callable: scalarGolden(1, "t"), completion: scalarGolden(2, "t"), captures: arrayGolden(rows), result: typeGolden, bindings: bindingGolden }, "closure");
   const golden = constraintsGolden([constraint]);
   assertRoundTrip("Constraints", golden.value, golden.text, "all actual incoming storage arms survive the canonical text boundary");
 });

@@ -3,24 +3,24 @@ import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
-import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
+import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedClassTestOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassTestOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
-import { issueMemberSolve, takeClassSelectionSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
 import { completeGroupArguments, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
-import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
+import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
 const PORT = "SolveGroup";
@@ -43,6 +43,13 @@ export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
 export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   validateInferenceLimits(RESUME, deps.limits, deps.graph);
   if (paused.kind === "member") return resumeMember(deps, paused, answers);
+  if (paused.kind === "closure") {
+    const { resume } = takeClosureSolve(deps, paused);
+    const [answer] = answers;
+    if (answers.length !== 1 || answer?.kind !== "placeSignature")
+      return callerDefect(RESUME, "closure creation must receive its actual child placement");
+    return resume(answer.value);
+  }
   if (paused.kind === "iteration") {
     const pending = takeIteratorSolve(deps, paused);
     const answer = answers[0];
@@ -69,24 +76,46 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   if (answers.length !== paused.requests.length) return callerDefect(RESUME, `${answers.length} answers for ${paused.requests.length} requests`);
   if (paused.captures.length !== paused.group.bodies.length)
     return callerDefect(RESUME, "the retained capture rows must belong to every actual group body");
+  const cuts = paused.readyPlacementOf === null ? null : admitTypePublicationStep(deps.typeWork, 1, 3);
+  const refusal = (stop: Exclude<typeof cuts, null>, body: typeof paused.group.bodies[number]): { readonly kind: "done"; readonly value: Result<never> } =>
+    ({ kind: "done", value: refuseTypeConstruction(deps.typeWork, stop, deps.hirBody(body).root.origin, paused.unit) });
+  if (cuts !== null) return refusal(cuts, present(paused.group.bodies[0], "the placed group body"));
+  if (!answers.every(isPlacementAnswer)) return callerDefect(RESUME, "only an actual placement answer may be published");
+  const joined: null | {
+    requests: GroupSolution["completedPlacement"]["requests"][number][]; answers: GroupSolution["completedPlacement"]["answers"][number][];
+  } = paused.readyPlacementOf === null ? null : { requests: [], answers: [] };
   const bodies: BodyTyping[] = [];
-  for (const [index, answer] of answers.entries()) {
-    const request = present(paused.requests[index], "the actual signature request");
-    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf" || answer.kind === "classInterfaceOf"
-      || answer.kind === "construction-signature" || answer.kind === "iterator-call" || answer.kind === "iterator-result" || request.kind !== answer.kind)
+  let pending = 0;
+  for (const [index, body] of paused.group.bodies.entries()) {
+    if (joined !== null) {
+      const paid = admitTypePublicationStep(deps.typeWork, 1 + body.length, 2);
+      if (paid !== null) return refusal(paid, body);
+    }
+    const early = paused.readyPlacementOf?.(body);
+    const request = early?.request ?? present(paused.requests[pending], "the actual signature request");
+    const answer = early?.answer ?? present(answers[pending], "the actual signature answer");
+    if (early === undefined && paused.requestBodies[pending++] !== body)
+      return callerDefect(RESUME, "an answer must retain the actual body order of its placement request");
+    if (request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
-    const body = present(paused.group.bodies[index], "the actual signature's body");
+    if (joined !== null) { joined.requests.push(request); joined.answers.push(answer); }
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");
     const signature = answer.kind === "placeSignature" ? answer.value.signature : answer.value;
     const completion = signature.kind === "construct" ? present(paused.constructorCompletion ?? undefined,
       "the constructor's actual native void completion") : signature.result;
     bodies.push({ body, captures, signature: signature.id, completion, yielded: null, sent: null });
   }
+  if (pending !== answers.length) return callerDefect(RESUME, "every actual placement answer must be used once");
+  const completedPlacement = joined ?? { requests: paused.requests, answers };
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
     positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories,
-    constructionOf: paused.constructionOf }, diagnostics: [] } };
+    constructionOf: paused.constructionOf, completedPlacement }, diagnostics: [] } };
 };
+
+function isPlacementAnswer(answer: SolveAnswer): answer is PlacementAnswer {
+  return answer.kind === "placeSignature" || answer.kind === "declaredSignatureOf";
+}
 
 type Frame<State> = SolveFrame<InferDeps<State>, GroupConstraints>;
 type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
@@ -126,7 +155,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
         (defaults ??= new Map()).set(variable.id, constraint);
       }
       const source = constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
-        || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol"
+        || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol" || constraint.kind === "closure"
         ? generated.selectionContexts[selectionPosition++] : undefined;
       const reached = reach(constraint, set.evidence, offset, source);
       let originalCandidate: HirCandidate | null = null;
@@ -154,7 +183,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
       }
       hasStorageEquality ||= reached.kind === "eq";
       offset += reached.evidence.length;
-      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length, originalCandidate);
+      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length, originalCandidate, unit);
       if (listed.kind === "refused") return refused(...listed.diagnostics);
       diagnostics.push(...listed.diagnostics);
       for (const contribution of listed.value) {
@@ -182,7 +211,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
   const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
-    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null };
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, closurePlacements: null };
   const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
@@ -450,6 +479,12 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       }, complete, failure => refused(...frame.diagnostics, ...failure.diagnostics));
     }
     const evaluated = evaluate(frame, item, reads);
+    if (evaluated.kind === "closure-placement") {
+      const reached = item.reached;
+      if (reached.kind !== "closure") return ruleDefect("placement pressure belongs to its actual closure contribution");
+      return placeClosure(frame, reached, evaluated, result => finishContribution(frame, task.index, item, result, null)
+        ?? continueSolve(frame, position + 1));
+    }
     const earned = (): readonly Diagnostic[] => {
       const diagnostics = frame.diagnostics;
       frame.diagnostics = [];
@@ -499,6 +534,79 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
     if (stop !== null) return stop;
   }
   return finishSolve(frame);
+}
+
+function placeClosure<State>(frame: Frame<State>, reached: Extract<Reached, { readonly kind: "closure" }>, pressure: ClosurePlacementPressure,
+  finish: (result: Result<ContributionOutcome>) => Step<State>): Step<State> {
+  const { deps, group, unit } = frame;
+  const { constraint, origin } = reached;
+  const admitted = admitTypePublicationStep(deps.typeWork, 2 + constraint.created.length);
+  if (admitted !== null) return finish(refuseTypeConstruction(deps.typeWork, admitted, origin, unit));
+  const source = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
+  const child = deps.hirBody(constraint.created);
+  const callable = source === null ? "not-callable" : checkedCallableBodyOf(source, child);
+  if (typeof callable === "string" || source === null || source.kind !== "ArrowFunction" && source.kind !== "FunctionExpression"
+    || child.body !== constraint.created || callable !== source.tsonic)
+    return callerDefect(PORT, "closure placement requires the independently qualified actual creator and child");
+  const beforeParts = admitTypePublicationStep(deps.typeWork, 2, 1);
+  if (beforeParts !== null) return finish(refuseTypeConstruction(deps.typeWork, beforeParts, origin, unit));
+  const parts: InferredPartType[] = [];
+  for (const part of inferredPartsOf(child.owner, source)) {
+    const paid = admitTypePublicationStep(deps.typeWork, 1, 1);
+    if (paid !== null) return finish(refuseTypeConstruction(deps.typeWork, paid, origin, unit));
+    const completion = readType(deps.types, constraint.completion);
+    if (part.part.kind === "return" && completion.kind === "open" && completion.group === group.id) {
+      const variable = frame.owned[completion.variable];
+      const ready = frame.variables[completion.variable];
+      if (variable?.kind !== "signature" || inferredPartKey(variable.signature) !== inferredPartKey(part)
+        || ready === undefined || ready.error !== null || ready.value.type !== pressure.completion)
+        return callerDefect(PORT, "the created callable placement needs its actual finalized return part");
+      const retained = admitTypePublicationStep(deps.typeWork, 1, 4);
+      if (retained !== null) return finish(refuseTypeConstruction(deps.typeWork, retained, origin, unit));
+      parts.push({ part, type: ready.value.type, error: null, origin: { request: unit,
+        position: { kind: "inference-variable", group: group.id, variable: completion.variable } } });
+      continue;
+    }
+    const outside = frame.generated.outsideParts.find(row => inferredPartKey(row.part) === inferredPartKey(part));
+    if (outside === undefined) return notInferredYet(PORT, "all actual finalized created callable parts before placement", origin);
+    parts.push(outside);
+  }
+  const paid = admitTypePublicationStep(deps.typeWork, 2 + callable.signatures.length, 6);
+  if (paid !== null) return finish(refuseTypeConstruction(deps.typeWork, paid, origin, unit));
+  const ordinal = checkedApiBodyOrdinalOf(callable, child.body);
+  if (typeof ordinal !== "number") return callerDefect(PORT, "closure placement requires its actual executing endpoint");
+  const selection: ClosurePlacementRequest = { kind: "placeSignature", placement: { kind: "callable-body",
+    instance: { body: child.body, bindings: { kind: "parametric" } }, parts } };
+  const paused = issueClosureSolve<InferDeps<State>, ClosureSolveContinuation<State>>(deps, constraint.occurrence,
+    selection,
+    { resume: placed => {
+      const ready = admitTypePublicationStep(deps.typeWork, 3 + child.owner.length, 8);
+      if (ready !== null) return finish(refuseTypeConstruction(deps.typeWork, ready, origin, unit));
+      const { request, signature } = placed;
+      if (request?.definition !== child.owner || request.endpoint !== "api-body" || request.ordinal !== ordinal
+        || request.bindings !== selection.placement.instance.bindings
+        || signature.declaration !== child.owner || signature.kind !== "call" || signature.result !== pressure.completion
+        || readSignature(deps.types, signature.id) !== signature)
+        return callerDefect(RESUME, "closure placement must return the actual child and settled signature");
+      const table = viewTypes(deps.types);
+      const published = internTypeGraph({ types: deps.types, work: deps.typeWork }, { typeBase: table.terms.length,
+        signatureBase: table.signatures.length, terms: [{ kind: "callable", calls: [signature.id], constructs: [] }], signatures: [] });
+      if (published.kind !== "complete") return finish(refuseTypeConstruction(deps.typeWork, published, origin, unit));
+      const type = present(published.value.types[0], "the admitted closure callable type");
+      const decision = pressure.complete(deps.rules.closure({ context: { occurrence: constraint.occurrence, origin, bindings: constraint.bindings },
+        callable: { type, component: { kind: "body", value: constraint.occurrence }, category: { kind: "known", category: "callable" },
+          numeric: null, sum: null, nominal: null, pointer: null }, captures: pressure.captures }, { typeWork: deps.typeWork, unit }));
+      if (decision.kind === "refused") return finish(decision);
+      const retained = admitTypePublicationStep(deps.typeWork, 1, frame.closurePlacements === null ? 3 : 2);
+      if (retained !== null) return finish(refuseTypeConstruction(deps.typeWork, retained, origin, unit));
+      const placements = frame.closurePlacements ??= new Map();
+      if (placements.has(child.body)) return callerDefect(RESUME, "a created callable may enter its group placement only once");
+      placements.set(child.body, { request: selection, answer: { kind: "placeSignature", value: placed } });
+      return finish(decision);
+    } });
+  const earned = frame.diagnostics;
+  frame.diagnostics = [];
+  return { kind: "paused", requests: paused.requests, paused, earned };
 }
 
 function finishSolve<State>(frame: Frame<State>): Step<State> {
@@ -603,8 +711,21 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
       parts: ready.map(part => present(part, "the actual solved signature part")) } };
   };
   const requests: PlacementPaused["requests"][number][] = [];
+  const early = frame.closurePlacements;
+  const beforeRemaining = early === null ? null : admitTypePublicationStep(deps.typeWork, 1, 2);
+  if (beforeRemaining !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, beforeRemaining,
+    deps.hirBody(present(group.bodies[0], "the placed group body")).root.origin, unit).diagnostics);
+  const remaining: typeof group.bodies[number][] | null = early === null ? null : [];
   let constructorCompletion: TyId | null = null;
   for (const [position, reference] of group.bodies.entries()) {
+    if (early !== null) {
+      const paid = admitTypePublicationStep(deps.typeWork, 1 + reference.length);
+      if (paid !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, paid, deps.hirBody(reference).root.origin, unit).diagnostics);
+      if (early.has(reference)) continue;
+      const grow = admitTypePublicationStep(deps.typeWork, 1, 1);
+      if (grow !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, grow, deps.hirBody(reference).root.origin, unit).diagnostics);
+      remaining?.push(reference);
+    }
     const body = deps.hirBody(reference);
     const owner = deps.itemOf(body.owner);
     if (owner.kind === "Constructor" && constructorCompletion === null) {
@@ -632,13 +753,14 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
   const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
     contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, constructorCompletion, requests: pending,
-    memberInventories, constructionOf };
+    memberInventories, constructionOf, requestBodies: remaining ?? group.bodies,
+    readyPlacementOf: early === null ? null : body => early.get(body) };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }
 
 function reach(constraint: Constraint, evidence: readonly InferenceValue[], offset: number, source: SelectionConstraintContext | undefined): Reached {
   if (constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
-    || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol") {
+    || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol" || constraint.kind === "closure") {
     if (source?.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node)
       return callerDefect(PORT, "a selection constraint requires its actual checked occurrence origin in constraint order");
     if (constraint.kind === "member" && source.kind === "member")
@@ -660,6 +782,8 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
         evidence: evidence.slice(offset, offset + constraint.parts.length + (constraint.destination === null ? 1 : 2)) };
     if (constraint.kind === "protocol" && source.kind === "iteration" && constraint.protocol === "iterate")
       return { kind: "iteration", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2) };
+    if (constraint.kind === "closure" && source.kind === "closure")
+      return { kind: "closure", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2 + constraint.captures.length) };
     return callerDefect(PORT, "a selection context must have the same role as its constraint");
   }
   if (constraint.kind === "op") return { kind: "op", constraint, evidence: evidence.slice(offset, offset + constraint.operands.length + 1) };
@@ -675,7 +799,7 @@ function absorbed(unit: UnitRequest, group: InferenceGroup["id"], variable: numb
 }
 
 function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: ConstraintSet, reached: Reached, index: number,
-  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null): Result<readonly AtomicContribution[]> {
+  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null, unit: UnitRequest): Result<readonly AtomicContribution[]> {
   const common = { group: group.id, remainingContributions, reference: { body: set.body, index }, variables,
     candidates: set.candidates, evidence: reached.evidence };
   switch (reached.kind) {
@@ -685,6 +809,9 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
     case "construct-literal": return remainingContributions === 0
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
       : deps.rules.constraints.constructLiteral.enumerate({ ...common, constraint: reached.constraint });
+    case "closure": return remainingContributions === 0
+      ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
+      : deps.rules.constraints.closure.enumerate({ ...common, constraint: reached.constraint, origin: reached.origin }, { typeWork: deps.typeWork, unit });
     case "index": return deps.rules.constraints.index.enumerate({ ...common, constraint: reached.constraint });
     case "iteration": return remainingContributions === 0
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
@@ -703,7 +830,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
   reads: readonly FinalVariable[]): MemberStep<State> | ArgumentSelection<ContributionOutcome> | Result<DetectedFlowContribution>
-  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> {
+  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const settledType = (term: TypeTerm) => term.kind === "open" ? reads.find(variable => variable.variable === term.variable)?.value.type : undefined;
@@ -960,6 +1087,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
     }
     case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
       origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
+    case "closure": return deps.rules.constraints.closure.evaluate({ ...common, constraint: item.reached.constraint,
+      origin: item.reached.origin }, { typeWork: deps.typeWork, unit });
     case "default": return deps.rules.constraints.default.evaluate({ ...common, constraint: item.reached.constraint });
   }
 }

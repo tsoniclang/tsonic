@@ -190,7 +190,7 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
     case "refine": return role.kind === "refinement";
     case "discharge": return role.kind === "discharge";
     case "default": return role.kind === "default";
-    case "closure": return false;
+    case "closure": return role.kind === "construction";
   }
 }
 
@@ -292,8 +292,15 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
         break;
       case "refine": types.add(value.source); types.add(value.checked); types.add(value.result); break;
       case "closure":
+        if (current !== root) return null;
+        const closureResult = input.types.terms[value.result];
+        const closureVariable = closureResult?.kind === "open" ? inventory.variables.get(closureResult.variable) : undefined;
+        if (closureResult?.kind !== "open" || closureResult.group !== input.group.id || closureVariable?.kind !== "local"
+          || closureVariable.local !== null || nodeKey(closureVariable.occurrence) !== nodeKey(value.occurrence)
+          || bounds.size !== 1 || !bounds.has(closureResult.variable) || reads.includes(closureResult.variable)) return false;
+        types.add(value.callable);
+        types.add(value.completion);
         for (const capture of value.captures) types.add(capture.type);
-        types.add(value.result);
         break;
       case "default":
         if (value.rule === "literal-native-default" && value.type === null
