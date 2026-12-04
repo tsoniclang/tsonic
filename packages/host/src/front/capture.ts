@@ -5914,6 +5914,57 @@ function requiredCallReference(scope: CaptureScope, node: Node): RawNodeRef | nu
 }
 
 type SelectedCall = Extract<ResolvedCallSelectionEvidence, { readonly kind: "applicable" }>["selection"];
+type CallbackResult = Extract<ResolvedCallInferenceContribution["sourcePath"][number], { readonly kind: "callable-result" }>;
+
+function capturedCallbackResult(scope: CaptureScope, step: CallbackResult, type: Type, root: RawNodeRef,
+  prefix: RawComponentId | null): { readonly type: Type; readonly row: RawTypeId } | null {
+  if (!admit(scope, "edges", 2) || step.owner !== type || step.signatureKind !== "call") return null;
+  const inventory = scope.shape.getStructuredInventory(type, nativeCaptureAdmission(scope));
+  if (inventory.kind !== "complete") return null;
+  const { signatures, callSignatureCount } = inventory.value;
+  for (let position = 0; position < callSignatureCount; position += 1) {
+    if (!admit(scope, "edges")) return null;
+    const actual = signatures[position];
+    if (actual !== step.signature) continue;
+    if (!admit(scope, "edges") || scope.checker.getSignatureDeclaration(actual) !== step.declaration) return null;
+    const checked = sourceType(scope, { kind: "signature-return", signature: actual });
+    if (checked === undefined || checked.causes.length !== 0) return null;
+    const signature = rawSignature(scope, actual, root, "call");
+    if (signature === null) return null;
+    const row = rawType(scope, () => checked, component(scope, root, { kind: "result", signature }, prefix), null);
+    return row === null ? null : { type: checked.type, row };
+  }
+  return null;
+}
+
+function callbackArgumentContribution(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence,
+  contribution: ResolvedCallInferenceContribution, original: RawSignatureId, callee: Node,
+  parameter: RawNodeRef): RawInferenceContribution | null {
+  const { origin, sourcePath, formalPath, sourceRootType, formalRootType, typeParameter } = contribution;
+  if (origin.kind !== "argument" || sourcePath.length !== 1 || formalPath.length !== 1 || !admit(scope, "edges", 3)) return null;
+  const argument = selected.arguments.kind === "available" ? selected.arguments.values[origin.effectiveArgumentIndex] : undefined;
+  const sourceStep = sourcePath[0];
+  const formalStep = formalPath[0];
+  if (sourceStep?.kind !== "callable-result" || formalStep?.kind !== "callable-result"
+    || argument?.sourceForm !== "value" || argument.parameterForm !== "parameter"
+    || argument.sourceArgument !== origin.subject || argument.effectiveArgument !== origin.subject
+    || argument.parameterIndex !== origin.parameterIndex || argument.selectedArgumentType !== sourceRootType) return null;
+  const source = sourceType(scope, { kind: "expression", node: origin.subject });
+  if (source?.type !== sourceRootType || source.causes.length !== 0) return null;
+  const originalParameters = signatureParameters(scope, selected.application.signature);
+  if (originalParameters === null || !admit(scope, "edges") || originalParameters[origin.parameterIndex]?.type !== formalRootType) return null;
+  const subject = requiredCallReference(scope, origin.subject);
+  const declared = requiredCallReference(scope, callee);
+  if (subject === null || declared === null) return null;
+  const from = capturedCallbackResult(scope, sourceStep, sourceRootType, subject, null);
+  if (from === null) return null;
+  const formal = component(scope, declared, { kind: "parameter", signature: original, index: origin.parameterIndex });
+  if (formal === null) return null;
+  const to = capturedCallbackResult(scope, formalStep, formalRootType, declared, formal);
+  if (to?.type !== typeParameter) return null;
+  return { declaration: parameter, origin: { kind: "argument", subject, effectiveArgumentIndex: origin.effectiveArgumentIndex,
+    parameterIndex: origin.parameterIndex }, source: from.row, formal: to.row };
+}
 
 function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedCallCandidateEvidence["application"],
   contribution: ResolvedCallInferenceContribution): { readonly member: Type; readonly index: number | null } | null | undefined {
@@ -6122,6 +6173,18 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
       const argument = selected.arguments.kind === "available" ? selected.arguments.values[origin.effectiveArgumentIndex] : undefined;
       if (argument?.sourceArgument !== origin.subject || argument.parameterIndex !== origin.parameterIndex)
         return throwInvariant(invariant("An inference contribution must retain its actual selected argument association."));
+      if (contribution.sourcePath.length !== 0 && contribution.formalPath.length !== 0) {
+        if (!admit(scope, "edges")) return null;
+        if (contribution.sourcePath[0]?.kind === "callable-result") {
+          const projected = callbackArgumentContribution(scope, selected, contribution, original, declared, parameter);
+          if (projected === null) {
+            if (scope.meter.refusal !== null) return null;
+            throw new TypeError("front: a callback result contribution requires its actual callable argument and formal.");
+          }
+          contributions.push(projected);
+          continue;
+        }
+      }
     } else if (origin.subject !== application.invocation)
       return throwInvariant(invariant("A contextual-result contribution must retain its original invocation."));
     if (origin.kind === "contextual-result" && contribution.sourcePath.length !== 0) {

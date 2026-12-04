@@ -15,7 +15,7 @@ function fail(message: string): never {
 
 export interface CheckedCallSource {
   readonly callee: Hir.Expression<Hir.CheckedPhase>;
-  readonly readReceiver: (node: NodeId) => ConversionResult<Hir.CapturedFact<TyId>>;
+  readonly readOperand: (node: NodeId) => ConversionResult<Hir.CapturedFact<TyId>>;
 }
 
 export function projectReceiverBindings(conversion: TypeConversion, application: Extract<RawCallCandidate["application"], { readonly kind: "call" }>,
@@ -43,7 +43,7 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     if (origin.declaration === member) { found = true; break; }
   }
   if (!found) return fail("a selected receiver call must retain the actual checked member");
-  const checkedType = checked.readReceiver(receiver.node);
+  const checkedType = checked.readOperand(receiver.node);
   if (checkedType.kind !== "complete") return checkedType;
   if (checkedType.value.kind !== "available") return unavailable();
   const receiverType = checkedType.value.value;

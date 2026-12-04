@@ -112,7 +112,7 @@ test("Checked calls retain the actual authored offer order separately from the c
   const syntax = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === selected.invocation.node);
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
   const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(node => node.id === syntax.id);
-  const sourceView = { callee: checkedCall.expression, readReceiver: () => assert.fail("an ordinary call has no receiver read") };
+  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read") };
   for (const signature of [earlier, later]) assert.equal(signatureOf(ready, signature).kind, "complete");
   const offers = { advertised: new Map([[second.id, checked.callableFamilies[0]]]),
     associations: new Map(raw.callableAssociations.map(row => [row.declaration.node, row])) };
@@ -252,7 +252,7 @@ test("a supplied optional argument preserves its actual original omission arm in
   const { lowerCall } = await import("../../packages/host/dist/front/lower-calls.js");
   const node = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === call.invocation.node);
   const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(candidate => candidate.id === node.id);
-  const sourceView = { callee: checkedCall.expression, readReceiver: () => assert.fail("an ordinary call has no receiver read") };
+  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read") };
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
   for (const id of [signature.id, candidate.application.signature]) assert.equal(signatureOf(ready, id).kind, "complete");
   for (const id of [candidate.application.signatureArguments[0].argument.value, first.source, second.source])

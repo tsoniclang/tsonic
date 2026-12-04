@@ -4104,6 +4104,73 @@ test("a contextual generic construction retains the actual ordered class argumen
   assert.deepEqual(physical.terminator.arguments.map(argument => argument.kind), ["value", "value"]);
 });
 
+test("callback inference reads the result of its own callable argument, not a same-typed peer signature", async () => {
+  const { createTypeInterner, readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    function first(): boolean { return true; }
+    function peer(): boolean { return false; }
+    function accept<T>(callback: () => T): boolean { return true; }
+    export function choose(flag: boolean): boolean {
+      if (flag) return accept(first);
+      return accept(peer);
+    }
+  `;
+  const opened = openedModule(source);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [first, peer, accept] = raw.tree.statements.nodes;
+  const binder = { module: raw.module, node: accept.typeParameters.nodes[0].id };
+  const callbackResults = [];
+  for (const [index, call] of raw.calls.entries()) {
+    const [candidate] = raw.types.candidates[call.candidates].candidates;
+    const [selected] = candidate.inferenceContributions.value;
+    assert.deepEqual(selected.declaration, binder);
+    assert.equal(selected.origin.kind, "argument");
+    assert.equal(selected.origin.effectiveArgumentIndex, 0);
+    assert.equal(selected.origin.parameterIndex, 0);
+    const from = raw.types.components[raw.types.types[selected.source].component];
+    const to = raw.types.components[raw.types.types[selected.formal].component];
+    assert.deepEqual(from.root, selected.origin.subject);
+    const [actual] = rawComponentPath(raw.types.components, from);
+    const [formal, returned] = rawComponentPath(raw.types.components, to);
+    assert.equal(actual.kind, "result");
+    assert.deepEqual(formal, { kind: "parameter", signature: candidate.offer, index: 0 });
+    assert.equal(returned.kind, "result");
+    assert.deepEqual(raw.types.signatures[actual.signature].declaration,
+      { module: raw.module, node: (index === 0 ? first : peer).id });
+    assert.deepEqual(raw.types.types[selected.source].form.value, { kind: "scalar", scalar: "boolean" });
+    callbackResults.push({ from, actual });
+  }
+  assert.equal(callbackResults.length, 2);
+  assert.notEqual(callbackResults[0].actual.signature, callbackResults[1].actual.signature);
+  const identities = identifySingleModule(front, { module: raw,
+    componentRoots: raw.types.components.map(row => row.root).filter(root => root.module === raw.module) });
+  assert.equal(identities.kind, "ok");
+  const types = createTypeInterner();
+  const lower = selected => lowerWithReadyExports(lowerDepsFor(identities.value, types, source), selected);
+  const lowered = lower(raw);
+  assert.equal(lowered.kind, "ok");
+  const contributions = lowered.value.bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates))
+    .flatMap(candidate => candidate.contributions);
+  assert.equal(contributions.length, 2);
+  for (const contribution of contributions) {
+    assert.equal(contribution.role, "argument");
+    const [formal, result] = contribution.component.path;
+    assert.equal(formal.kind, "parameter");
+    assert.equal(result.kind, "result");
+    assert.deepEqual(readType(types, readSignature(types, result.signature).result), { kind: "param", parameter: contribution.parameter });
+    assert.deepEqual(readType(types, contribution.type.value), { kind: "primitive", primitive: "bool" });
+  }
+  const crossed = { ...raw, types: { ...raw.types, components: raw.types.components.map(row => row !== callbackResults[0].from ? row
+    : { ...row, path: { ...row.path, step: callbackResults[1].actual } }) } };
+  assert.throws(() => lower(crossed), /actual callable result signature/u);
+  const checked = captureSourceBarrier(analysisInput(await loadFrontFixture(), "sdk-minimal", source, ["choose"]));
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+});
+
 test("an authored nested finite spread retains its own effective tuple slots and later argument", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

@@ -1475,8 +1475,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
-  const checkedSource = { callee, readReceiver: (receiver: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
-    const views = checkerViewsOf(lowering, receiver);
+  const checkedSource = { callee, readOperand: (operand: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
+    const views = checkerViewsOf(lowering, operand);
     return views.kind === "complete" ? { kind: "complete", value: views.value.read } : views;
   } };
   if (call.kind === "applicable") {

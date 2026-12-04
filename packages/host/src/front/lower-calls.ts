@@ -3,7 +3,7 @@ import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
+import type { RawArgumentBinding, RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
 import { projectReceiverBindings } from "./lower-call-receiver.js";
 import type { CheckedCallSource } from "./lower-call-receiver.js";
@@ -216,6 +216,70 @@ function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, o
     payload?.kind !== "param" || payload.parameter !== deps.definitionOf(binder))
     return fail("an inference contribution must retain its actual checked omission payload and binder");
   return { kind: "complete", value: undefined };
+}
+
+function checkedCallbackResult(conversion: TypeConversion, signature: RawSignatureId, carrier: TyId): ConversionResult<Signature> {
+  const { deps, typeWork } = conversion;
+  const paid = admitTypePublicationStep(typeWork);
+  if (paid !== null) return paid;
+  const type = readType(deps.types, carrier);
+  if (type.kind !== "callable" && type.kind !== "shape")
+    return fail("a callback contribution must retain its actual callable type");
+  const selected = signatureOf(conversion, signature);
+  if (selected.kind !== "complete") return selected;
+  for (let index = 0; index < type.calls.length; index += 1) {
+    const step = admitTypePublicationStep(typeWork);
+    if (step !== null) return step;
+    if (type.calls[index] !== selected.value) continue;
+    const signature = readSignature(deps.types, selected.value);
+    if (signature?.kind === "call") return { kind: "complete", value: signature };
+    break;
+  }
+  return fail("a callback contribution must retain its actual callable result signature");
+}
+
+function lowerCallbackContribution(conversion: TypeConversion, node: Call | Construction, origin: {
+  readonly subject: RawNodeRef; readonly effectiveArgumentIndex: number; readonly parameterIndex: number
+}, argument: RawArgumentBinding | undefined, from: RawComponent, to: RawComponent,
+  original: RawSignature, signature: Signature, checkedSource: CheckedCallSource, selected: RawTypeId,
+  parameter: TypeBinding["parameter"]): ConversionResult<Pick<Hir.HirInferenceContribution, "type"> & { readonly path: readonly ComponentSelector[] }> {
+  const { deps, raw, typeWork } = conversion;
+  const first = admitTypePublicationStep(typeWork, 4);
+  if (first !== null) return first;
+  const syntax = argument === undefined ? undefined : node.arguments?.nodes[argument.sourceArgumentIndex];
+  const sourcePath = from.path;
+  const formalPath = to.path;
+  if (argument?.parameterIndex !== origin.parameterIndex || argument.effectiveArgumentIndex !== origin.effectiveArgumentIndex
+    || argument.sourceForm !== "value" || argument.parameterForm !== "parameter" || !sameSource(argument.sourceArgument, origin.subject)
+    || syntax === undefined || syntax.kind === "SpreadElement" || !sameSource(origin.subject, { module: raw.module, node: syntax.id })
+    || sourcePath?.prefix !== null || sourcePath.step.kind !== "result"
+    || formalPath?.step.kind !== "result" || formalPath.prefix === null || formalPath.prefix >= to.id)
+    return fail("a callback contribution requires the actual value argument and both selected result paths");
+  const paid = admitTypePublicationStep(typeWork, 2);
+  if (paid !== null) return paid;
+  const parent = raw.types.components[formalPath.prefix];
+  const formal = signature.parameters[origin.parameterIndex];
+  if (parent?.id !== formalPath.prefix || !sameSource(parent.root, to.root) || parent.path?.prefix !== null
+    || parent.path.step.kind !== "parameter" || parent.path.step.signature !== original.id
+    || parent.path.step.index !== origin.parameterIndex || formal === undefined)
+    return fail("a callback contribution requires the actual original parameter selector");
+  const type = checkedSource.readOperand(syntax.id);
+  if (type.kind !== "complete") return type;
+  if (type.value.kind !== "available") return fail("a callback contribution requires its actual checked argument");
+  const offered = checkedCallbackResult(conversion, sourcePath.step.signature, type.value.value);
+  if (offered.kind !== "complete") return offered;
+  const expected = checkedCallbackResult(conversion, formalPath.step.signature, formal.type);
+  if (expected.kind !== "complete") return expected;
+  const output = admitTypePublicationStep(typeWork, 2, 4);
+  if (output !== null) return output;
+  const binder = readType(deps.types, expected.value.result);
+  const selectedType = typeOf(conversion, selected);
+  if (selectedType.kind !== "complete") return selectedType;
+  if (binder.kind !== "param" || binder.parameter !== parameter || selectedType.value !== offered.value.result)
+    return fail("a callback contribution requires the actual selected result and original binder");
+  return { kind: "complete", value: { type: { kind: "available", value: selectedType.value }, path: [
+    { kind: "parameter", signature: signature.id, index: origin.parameterIndex }, { kind: "result", signature: expected.value.id },
+  ] } };
 }
 
 export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawCall,
@@ -573,6 +637,16 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
       const qualifiedSource = sourceOccurrence(deps, origin.subject);
       if (qualifiedSource === null) return fail("an inference contribution requires its actual qualified source");
       if (sourceComponent.path !== null) {
+        if (origin.kind === "argument") {
+          if (sourceComponent.id !== source.component || originalSignature === undefined)
+            return fail("a callback contribution requires its actual source component and original signature");
+          const projected = lowerCallbackContribution(conversion, node, origin, parameters[origin.effectiveArgumentIndex],
+            sourceComponent, formalComponent, declared, originalSignature, checkedSource, contribution.source, parameter);
+          if (projected.kind !== "complete") return projected;
+          contributions.push({ parameter, role: "argument", source: qualifiedSource.occurrence,
+            component: { root: qualifiedFormal, path: projected.value.path }, type: projected.value.type });
+          continue;
+        }
         if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation)
           || contextual.kind !== "available" || contextual.value === null || originalSignature === undefined)
           return fail("a projected inference contribution requires its actual contextual result");
