@@ -1,4 +1,4 @@
-import type { LocalId, TyId } from "../ids/contract.js";
+import type { DefId, LocalId, TyId } from "../ids/contract.js";
 import type {
   CapturedFact, CheckedClosure, CheckedContentImage, CheckedEnum, CheckedEnumMember, CheckedExport, CheckedExportAssignment, CheckedExportBinding, CheckedImport, CheckedModule,
   CheckedNamespace, CheckedNamespaceExport, CheckedProperty, CheckedStaticBlock, CheckedAggregate, CheckedApplication, CheckedBinary, CheckedBinding, CheckedBindingList, CheckedCallable,
@@ -318,7 +318,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
 
   function arrow(row: CheckedClosure | CheckedFieldSelector): SyntaxCopyResult<CheckedClosure | CheckedFieldSelector, Stop> {
     return admit<CheckedClosure | CheckedFieldSelector>(1, 0, () => {
-      if (!("role" in row)) return expression<CheckedClosure>(6)(row);
+      if (!("role" in row)) return closure(row);
       return admit(9, 1, () => following(declarationPart(row), ready => following(views(row.views), selectedViews =>
         following(project.type(row.ownerType), ownerType => following(project.type(row.valueType), valueType =>
           admit(5, 1, () => following(project.bindings(row.member.bindings), bindings => copied({
@@ -332,13 +332,25 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     return row => admit(fields, 1, () => following(declarationPart(row), ready => copied({ ...row, ...ready })));
   }
 
+  function callableFields<Value>(row: CheckedCallable,
+    finish: (definition: DefId, parameters: CheckedCallable["parameters"], signatures: CheckedCallable["signatures"]) => Value):
+    SyntaxCopyResult<Value, Stop> {
+    return following(vector(row.parameters, project.parameter), parameters =>
+      following(vector(row.signatures, endpoint => admit(4, 1, () =>
+        following(project.signature(endpoint.signature), signature => copied({
+          declaration: endpoint.declaration, role: endpoint.role, body: endpoint.body, signature,
+        })))), signatures => copied(finish(row.definition, parameters, signatures))));
+  }
+
   function callable(row: CheckedCallable): SyntaxCopyResult<CheckedCallable, Stop> {
     return admit(4, 1, () => following(declarationPart(row), ready =>
-      following(vector(row.parameters, project.parameter), parameters =>
-        following(vector(row.signatures, endpoint => admit(4, 1, () =>
-          following(project.signature(endpoint.signature), signature => copied({
-            declaration: endpoint.declaration, role: endpoint.role, body: endpoint.body, signature,
-          })))), signatures => copied({ ...ready, definition: row.definition, body: row.body, parameters, signatures })))));
+      callableFields(row, (definition, parameters, signatures) => ({ ...ready, definition, body: row.body, parameters, signatures }))));
+  }
+
+  function closure(row: CheckedClosure): SyntaxCopyResult<CheckedClosure, Stop> {
+    return admit(12, 1, () => following(project.core(row.core), core => following(valueFields(row), ready =>
+      callableFields(row, (definition, parameters, signatures) => ({ ...ready, core, definition, parameters, signatures,
+        parent: row.parent, attributes: row.attributes, body: row.body, captures: row.captures })))));
   }
 
   function classFields(row: CheckedClass) {
@@ -559,7 +571,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     ExpressionWithTypeArguments: ready(instantiation),
     ForInOrOfStatement: ready(iteration),
     FunctionDeclaration: ready(callable),
-    FunctionExpression: ready(expression<CheckedClosure>(7)),
+    FunctionExpression: ready(closure),
     FunctionTypeNode: ready(callableType),
     GetAccessorDeclaration: ready(callable),
     HeritageClause: ready(copied),

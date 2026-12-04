@@ -678,7 +678,9 @@ function protocolNodeData(value: Hir.CheckedProtocol): HirDataWork {
 }
 
 function closureData(value: Hir.CheckedClosure): HirDataWork {
-  return recordData("CheckedClosure", value, () => [...valueFields(value), ...coreFields(value), fieldData("body", bodyData(value.body)), fieldData("captures", arrayData(value.captures, localRefData))]);
+  return recordData("CheckedClosure", value, () => [...valueFields(value), ...coreFields(value), ...declarationOwnerFields(value),
+    fieldData("definition", definitionData(value.definition)), ...callableFields(value), fieldData("body", bodyData(value.body)),
+    fieldData("captures", arrayData(value.captures, localRefData))]);
 }
 
 function fieldSelectorData(value: Hir.CheckedFieldSelector): HirDataWork {
@@ -707,9 +709,12 @@ function declarationFields(value: Hir.CheckedDeclaration): readonly HirDataField
   return [...declarationFactsFields(value), fieldData("definition", definitionData(value.definition))];
 }
 
+function callableFields(value: Hir.CheckedCallable): readonly HirDataField[] {
+  return [fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("signatures", arrayData(value.signatures, endpointData))];
+}
+
 function callableData(value: Hir.CheckedCallable): HirDataWork {
-  return recordData("CheckedCallable", value, () => [...declarationFields(value), fieldData("parameters", arrayData(value.parameters, parameterData)),
-    fieldData("signatures", arrayData(value.signatures, endpointData)), fieldData("body", nullableData(value.body, bodyData))]);
+  return recordData("CheckedCallable", value, () => [...declarationFields(value), ...callableFields(value), fieldData("body", nullableData(value.body, bodyData))]);
 }
 
 function classFields(value: Hir.CheckedClass): readonly HirDataField[] {

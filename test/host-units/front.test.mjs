@@ -4959,6 +4959,74 @@ test("an inferred array binding keeps a selected call's tuple distinct from its 
   }
 });
 
+test("Checked closures own exact callable roots, formal slots and lexical captures", async () => {
+  const hir = await import("../../packages/host/dist/ir-hir/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    function accept(callback: (value: boolean) => boolean): boolean { return true; }
+    export function start(flag: boolean): boolean {
+      accept(value => value !== flag);
+      return accept(function compare(other: boolean): boolean { return other !== flag; });
+    }
+  `;
+  const { raw, checked, interner } = checkedModuleOf(source);
+  const start = checked.tree.statements.nodes[1];
+  const outer = checked.bodies.find(row => row.body === start.tsonic.body);
+  const [first, second] = start.body.statements.nodes;
+  const arrow = first.expression.arguments.nodes[0];
+  const named = second.expression.arguments.nodes[0];
+  assert.equal(arrow.kind, "ArrowFunction");
+  assert.equal(named.kind, "FunctionExpression");
+  assert.equal(named.name.text, "compare");
+  assert.deepEqual(outer.nestedBodies, [arrow.tsonic.body, named.tsonic.body]);
+  for (const closure of [arrow, named]) {
+    const body = checked.bodies.find(row => row.body === closure.tsonic.body);
+    const [formal] = closure.parameters.nodes;
+    const owner = checked.items.find(row => row.node === closure.id);
+    const source = raw.callableAssociations.find(row => row.declaration.node === closure.id);
+    assert.equal(source.advertised.length, 1);
+    assert.deepEqual(source.body, { kind: "available", value: { module: checked.module, node: closure.body.id } });
+    assert.equal(raw.types.signatures[source.advertised[0]].declaration.node, closure.id);
+    assert.equal(body.owner, owner.definition);
+    assert.equal(body.root === closure.body, true);
+    assert.deepEqual(closure.tsonic.signatures.map(row => [row.declaration, row.role, row.body]),
+      [[owner.definition, "api-body", body.body]]);
+    assert.equal(closure.tsonic.parent, start.tsonic.definition);
+    assert.equal(formal.tsonic.declaration.local.body, body.body);
+    assert.deepEqual(body.params.map(row => row.local), [formal.tsonic.declaration.local.local]);
+    assert.equal(body.locals[0].declaration.value.node, formal.id);
+    assert.deepEqual(body.captures, [{ body: outer.body, local: outer.params[0].local }]);
+    assert.equal(closure.tsonic.captures === body.captures, true);
+  }
+  assert.notEqual(arrow.parameters.nodes[0].id, named.parameters.nodes[0].id);
+  assert.notEqual(arrow.body.id, named.body.id);
+  assert.deepEqual(verifyChecked(checked, interner), []);
+  const wire = hir.printHir(checked);
+  const parsed = hir.parseHir(wire);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(hir.printHir(parsed.value), wire);
+  assert.deepEqual(verifyChecked(parsed.value, interner), []);
+  const [parsedFirst, parsedSecond] = parsed.value.tree.statements.nodes[1].body.statements.nodes;
+  const firstClosure = parsedFirst.expression.arguments.nodes[0];
+  const peer = parsedSecond.expression.arguments.nodes[0];
+  const originalRead = firstClosure.tsonic.views.read;
+  firstClosure.tsonic.views.read = peer.tsonic.views.read;
+  assert.equal(verifyChecked(parsed.value, interner).some(row => row.rule === "candidate-endpoints"), true);
+  firstClosure.tsonic.views.read = originalRead;
+  firstClosure.tsonic.captures = [];
+  assert.equal(verifyChecked(parsed.value, interner).some(row => row.rule === "capture-owner"), true);
+  firstClosure.tsonic.body = peer.tsonic.body;
+  assert.throws(() => verifyChecked(parsed.value, interner),
+    /A checked parameter domain requires its actual checked callable, declarations and parameter locals/);
+  const fixture = await loadFrontFixture();
+  for (const [text, codes] of [[source, []], [source.replace("value !== flag", "value !== missing"), [2304]]]) {
+    const captured = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", text, ["start"]));
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    assert.deepEqual(captured.value.modules.flatMap(row => row.module.checkerDiagnostics.map(report => report.code.number)), codes);
+  }
+});
+
 test("Checked destructuring owns real leaf storage, not a synthetic container local", async () => {
   const hir = await import("../../packages/host/dist/ir-hir/index.js");
   const { checked, interner } = checkedModuleOf(`

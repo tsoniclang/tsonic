@@ -7147,7 +7147,9 @@ test("HIR nested closure metadata preserves actual body and captured locals for 
     const properties = { modifiers: asynchronous ? nodeList([syntax("AsyncKeyword", 0)]) : null, typeParameters: null, parameters: nodeList([]),
       type: null, fullSignature: null, asteriskToken: generator ? syntax("AsteriskToken", 0) : null, body: inner.body,
       ...(kind === "FunctionExpression" ? { name: null } : { equalsGreaterThanToken: syntax("EqualsGreaterThanToken", 0) }),
-      tsonic: { ...expressionMetadata(), body: innerBody.body, captures } };
+      tsonic: { ...expressionMetadata(), parent: body.owner, definition: innerBody.owner, attributes: [], parameters: [],
+        signatures: [{ declaration: innerBody.owner, role: "api-body", signature: 0, body: innerBody.body }],
+        body: innerBody.body, captures } };
     const closure = syntax(kind, 0, properties);
     body.root.statements.nodes = [syntax("ExpressionStatement", 0, { expression: closure })];
     numberSyntaxFixture(value.tree);
@@ -7159,7 +7161,8 @@ test("HIR nested closure metadata preserves actual body and captured locals for 
     innerBody.asynchronous = asynchronous;
     innerBody.generator = generator;
     const decoded = roundtrip((value), `closure/${kind}/${asynchronous}/${generator}`);
-    assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+    const types = { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: innerBody.owner })] };
+    assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value, { types })), []);
   }
 });
 

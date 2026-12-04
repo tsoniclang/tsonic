@@ -13,16 +13,20 @@ export const hasOverloadEndpoints: HasOverloadEndpoints = endpoints => {
 
 export const checkedCallableBodyOf: CheckedCallableBodyOf = (owner, body) => {
   switch (owner.kind) {
-    case "FunctionDeclaration": case "Constructor": case "MethodDeclaration": case "GetAccessor": case "SetAccessor":
+    case "FunctionDeclaration": case "FunctionExpression": case "Constructor": case "MethodDeclaration": case "GetAccessor": case "SetAccessor":
+      break;
+    case "ArrowFunction":
+      if ("role" in owner.tsonic) return "not-callable";
       break;
     default: return "not-callable";
   }
   const identity = decodeBodyId(body.body);
   const callable = owner.tsonic;
+  if (!("signatures" in callable)) return "not-callable";
   if (callable.definition !== body.owner || callable.body !== body.body || owner.body !== body.root
     || identity.kind !== "decoded" || identity.value.owner !== body.owner || identity.value.role !== "function"
     || identity.value.ordinal !== 0) return "wrong-body";
-  return "signatures" in callable ? callable : "not-callable";
+  return callable;
 };
 
 export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = (owner, body) => {

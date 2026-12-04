@@ -4670,7 +4670,7 @@ export interface CheckedProtocol extends CheckedValue, HirCoreCarrier {
   readonly protocol: CapturedFact<HirProtocolFact>;
 }
 
-export interface CheckedClosure extends CheckedValue, HirCoreCarrier {
+export interface CheckedClosure extends CheckedValue, CheckedCallable {
   readonly body: BodyId;
   readonly captures: readonly LocalRef[];
 }

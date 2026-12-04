@@ -890,7 +890,8 @@ function genericModule(classTexts = ["T"]) {
   const s = definitionOf(segment("C"), segment("s")), t = definitionOf(segment("C"), segment("t")), k = definitionOf(segment("C"), segment("k"));
   const g = definitionOf(segment("g")), Alias = definitionOf(segment("Alias"));
   const arrowNode = { kind: "ArrowFunction", modifiers: null, typeParameters: typeParameters(arrow, "V"), parameters: list([]), type: null, fullSignature: null, asteriskToken: null,
-    equalsGreaterThanToken: token("EqualsGreaterThanToken"), body: block(), tsonic: { core: null, body: "b", captures: [] } };
+    equalsGreaterThanToken: token("EqualsGreaterThanToken"), body: block(), tsonic: { ...facts(m), definition: arrow,
+      parameters: [], signatures: [], body: "b", captures: [] } };
   const dNode = classOf(D, m, ["W"], [method("MethodDeclaration", n, D, ["X"])]);
   const hNode = { kind: "FunctionDeclaration", modifiers: null, asteriskToken: null, name: name("h", h), typeParameters: typeParameters(h, "H"), parameters: list([]),
     type: null, fullSignature: null, body: block(), tsonic: { ...facts(m), definition: h, parameters: [], signatures: [], body: null } };

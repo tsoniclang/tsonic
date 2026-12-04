@@ -1,7 +1,7 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
@@ -199,7 +199,8 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
       if (checked.value !== null || selected.parameter.initializer === null) continue;
       requestPart(reference, { definition: owner.owner, part: { kind: "parameter-initializer", index: selected.index } });
     }
-    const inspected = inspectCheckedExecution(deps, body, originalDiagnostics, part => requestPart(reference, part));
+    const inspected = inspectCheckedExecution(deps, body, originalDiagnostics, part => requestPart(reference, part),
+      request => signatureRequest(reference, { kind: "declaredSignatureOf", request }));
     if (inspected.kind === "form-cut") return pauseForCut(inspected);
     if (inspected.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, inspected,
       body.root.origin, { query: "constraintsOf", key: group.id }) };
@@ -741,11 +742,21 @@ function checkedConstruction(node: CallExpression<CheckedPhase> | NewExpression<
   return { selection, appliedSignature, action: { kind: "base-initialization", completion: completion.value } };
 }
 
+function valueSignatureRequest(deps: InferenceInputs, endpoint: HirCallableEndpoint): SignatureRequest | null {
+  if (endpoint.body === null || readSignature(deps.types, endpoint.signature).typeParameters.length !== 0) return null;
+  const scope = deps.bindingScopeOf(endpoint.declaration);
+  return endpointRequest(deps, endpoint, scope.classParameters.length + scope.methodParameters.length
+    + scope.capturedParameters.length + scope.selfOwners.length === 0
+    ? { kind: "instantiated", bindings: TEMPLATE } : { kind: "parametric" });
+}
+
 function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnostics: Set<Diagnostic>,
-  request: (part: InferredSignaturePart) => void): FormCutRequest | TypePublicationStop | ({ readonly kind: "complete" } & DiscoveredCandidates) {
-  const pending: { readonly parent: HirNode; readonly children: Iterator<HirNode>; next: number }[] = [];
+  request: (part: InferredSignaturePart) => void, requestSignature: (value: SignatureRequest) => void):
+  FormCutRequest | TypePublicationStop | ({ readonly kind: "complete" } & DiscoveredCandidates) {
+  const pending: { readonly parent: HirNode; readonly children: Iterator<HirNode>; readonly directCallee: boolean; next: number }[] = [];
   let node: HirNode | undefined = body.root;
   let statementList = false;
+  let directCallee = false;
   const selectedLists = new Set<HirCandidateList>();
   let constructions: Set<HirCandidateList> | null = null;
   let authored: Map<NodeId, AuthoredExecutableOffers> | null = null;
@@ -762,6 +773,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
       if (child.done) pending.pop();
       else {
         statementList = isStatementListEntry(cursor.parent, cursor.next);
+        directCallee = cursor.next === 0 && cursor.directCallee;
         cursor.next += 1;
         node = present(child.value, "a checked syntax child");
       }
@@ -769,11 +781,12 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     }
     const current = node;
     node = undefined;
+    let calleeSlot = current.kind === "ParenthesizedExpression" && directCallee;
     if (deps.cuts.syntax(current) !== null) continue;
     if (moduleClass(body, current)) {
       const keys = classKeyRoots(deps, current);
       if (keys.kind !== "complete") return keys;
-      if (keys.roots.length !== 0) pending.push({ parent: current, children: keys.roots[Symbol.iterator](), next: 0 });
+      if (keys.roots.length !== 0) pending.push({ parent: current, children: keys.roots[Symbol.iterator](), directCallee: false, next: 0 });
       continue;
     }
     if (!inCurrentExecution(body, current)) continue;
@@ -810,6 +823,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
       && current.tsonic.application.value.kind === "call") {
       const application = current.tsonic.application.value;
       const candidates = application.candidates;
+      calleeSlot = application.authoredOffers !== null;
       const family = authoredExecutableFamily(deps, current, application);
       if (family !== null && "kind" in family) return family;
       if (family !== null) {
@@ -858,21 +872,35 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     }
     if (cut === null && diagnostics.size === 0 && current.kind === "Identifier" && (current.tsonic.role === "value" || current.tsonic.role === "assignment-target")) {
       const selected = resolvedValueName(deps, current.tsonic.resolution);
-      const definition = selected.kind === "declarations" && selected.definitions.length === 1 ? selected.definitions[0] : undefined;
-      if (definition !== undefined) {
-        if (deps.structuralCuts.declaration(definition))
-          return { kind: "form-cut", definition, at: { body: body.body, node: current.id } };
-        const item = deps.itemOf(definition);
-        if (item.kind === "VariableDeclaration" && "declaration" in item.tsonic && item.tsonic.declaration.kind === "definition"
-          && item.tsonic.declaration.definition === definition && item.tsonic.declaredType.kind === "available"
-          && item.tsonic.declaredType.value === null)
-          for (const part of inferredPartsOf(definition, item)) request(part);
-        if (item.kind === "EnumMember") {
-          const source = item.tsonic.valueSource;
-          if (source !== null) {
-            if (deps.structuralCuts.declaration(source.definition))
-              return { kind: "form-cut", definition: source.definition, at: { body: body.body, node: current.id } };
-            request({ definition: source.definition, part: { kind: "enum-member-value" } });
+      const firstClass = !directCallee && current.tsonic.role === "value";
+      if (selected.kind === "declarations" && (selected.definitions.length === 1 || firstClass)) {
+        for (const definition of selected.definitions) {
+          if (deps.structuralCuts.declaration(definition))
+            return { kind: "form-cut", definition, at: { body: body.body, node: current.id } };
+          const item = deps.itemOf(definition);
+          if (item.kind === "VariableDeclaration" && selected.definitions.length === 1
+            && "declaration" in item.tsonic && item.tsonic.declaration.kind === "definition"
+            && item.tsonic.declaration.definition === definition && item.tsonic.declaredType.kind === "available"
+            && item.tsonic.declaredType.value === null)
+            for (const part of inferredPartsOf(definition, item)) request(part);
+          if (item.kind === "EnumMember" && selected.definitions.length === 1) {
+            const source = item.tsonic.valueSource;
+            if (source !== null) {
+              if (deps.structuralCuts.declaration(source.definition))
+                return { kind: "form-cut", definition: source.definition, at: { body: body.body, node: current.id } };
+              request({ definition: source.definition, part: { kind: "enum-member-value" } });
+            }
+          }
+          if (firstClass && item.kind === "FunctionDeclaration") {
+            if (item.tsonic.definition !== definition)
+              return callerDefect(PORT, "a callable value keeps its exact declaration");
+            const endpoints = item.tsonic.signatures;
+            for (let index = 0; index < endpoints.length; index += 1) {
+              const paid = admitTypePublicationStep(deps.typeWork);
+              if (paid !== null) return paid;
+              const required = valueSignatureRequest(deps, present(endpoints[index], "an actual callable value endpoint"));
+              if (required !== null) requestSignature(required);
+            }
           }
         }
       } else if (selected.kind === "local") {
@@ -887,7 +915,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     const children = cut !== null && (current.kind === "CallExpression" || current.kind === "NewExpression")
       && current.tsonic.application.kind === "available"
       ? checkerApplicationChildren(deps, body.body, current, current.tsonic.application.value) : childrenOf(current, statementList);
-    pending.push({ parent: current, children, next: 0 });
+    pending.push({ parent: current, children, next: 0, directCallee: calleeSlot });
   }
   if (cut !== null && diagnostics.size === 0) return cut.request;
   const lists = [...selectedLists];
@@ -1754,11 +1782,11 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
       const endpointStop = admitTypePublicationStep(deps.typeWork, endpoints.length);
       if (endpointStop !== null) return refuseTypeConstruction(deps.typeWork, endpointStop, node.origin, unit);
       for (const endpoint of endpoints) {
-        if (endpoint.body === null || readSignature(deps.types, endpoint.signature).typeParameters.length !== 0) {
+        const request = valueSignatureRequest(deps, endpoint);
+        if (request === null) {
           signatures.push(endpoint.signature);
           continue;
         }
-        const request = endpointRequest(walk.generation.deps, endpoint, { kind: "instantiated", bindings: TEMPLATE });
         signatures.push(present(walk.generation.signatures.get(signatureRequestKey(request)), "the actual declared callee signature").id);
       }
     }

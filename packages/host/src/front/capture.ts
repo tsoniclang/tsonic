@@ -30,7 +30,7 @@ const available = <Value>(value: Value): RawFact<Value> => ({ kind: "available",
 const notProvided = <Value>(): RawFact<Value> => ({ kind: "unavailable", reason: "not-provided", causes: [] });
 
 /** The declaration kinds whose node is the declaration of a callable with a signature and possibly a body. */
-const callableKinds: readonly string[] = ["KindFunctionDeclaration", "KindCallSignature", "KindConstructSignature",
+const callableKinds: readonly string[] = ["KindFunctionDeclaration", "KindArrowFunction", "KindFunctionExpression", "KindCallSignature", "KindConstructSignature",
   "KindConstructor", "KindMethodDeclaration", "KindMethodSignature", "KindGetAccessor", "KindSetAccessor"];
 interface InterfaceCaptureSession {
   descriptions: Set<Type> | null;
@@ -7461,7 +7461,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (annotation === null || !admit(scope, "facts")) break;
       annotations.push({ node: reference.node, type: annotation });
     }
-    if (callableKinds.includes(kind)) {
+    let layoutSelector = false;
+    if (kind === "KindArrowFunction" && scope.fieldSelectors !== null) {
+      if (!admit(scope, "edges")) break;
+      const body = ast.body(node);
+      const id = body === undefined ? undefined : ownNodes.get(body);
+      const selector = id === undefined ? undefined : scope.fieldSelectors.get(id);
+      layoutSelector = selector?.expression.node === reference.node && selector.expression.module === reference.module;
+    }
+    if (callableKinds.includes(kind) && !layoutSelector) {
       const signature = scope.checker.getSignatureFromDeclaration(node);
       if (signature === undefined) return throwInvariant(invariant("The checker gave no signature for a callable declaration."));
       const advertised = rawSignature(scope, signature, reference, kind === "KindConstructSignature" || kind === "KindConstructor" ? "construct" : "call");

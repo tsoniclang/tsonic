@@ -1008,6 +1008,32 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       if (body === undefined || body.root !== root || "definition" in metadata && body.owner !== metadata.definition)
         report("body-owner", site, "body metadata must retain its exact owner and syntax root");
     }
+    const closure = node.kind === "FunctionExpression" ? node.tsonic
+      : node.kind === "ArrowFunction" && !("role" in node.tsonic) ? node.tsonic : null;
+    if (closure !== null) {
+      const body = inventory.bodies.get(closure.body);
+      const identity = paths.bodyPathOf(closure.body);
+      if (body !== undefined && (body.owner !== entry.item || inventory.bodyParents.get(body) !== entry.body
+        || closure.parent !== entry.parent?.item || identity.kind !== "known" || identity.value.role !== "function" || identity.value.ordinal !== 0))
+        report("body-owner", site, "a closure retains its exact definition and nested execution");
+      if (body !== undefined && (closure.captures.length !== body.captures.length ||
+        closure.captures.some((capture, index) => capture.body !== body.captures[index]?.body
+          || !Object.is(capture.local, body.captures[index]?.local))))
+        report("capture-owner", site, "a closure retains the actual ordered captures of its nested execution");
+      const read = closure.views.read;
+      const endpoint = closure.signatures[0];
+      if (closure.signatures.length !== 1 || endpoint?.role !== "api-body" || endpoint.body !== closure.body
+        || endpoint.declaration !== closure.definition)
+        report("candidate-endpoints", site, "a closure owns its one executing endpoint");
+      if (read.kind === "available") {
+        const callable = context.types.terms[read.value];
+        const original = callable?.kind === "callable" || callable?.kind === "shape" ? callable.calls[0] : undefined;
+        const signature = original === undefined ? undefined : context.types.signatures[original];
+        if ((callable?.kind !== "callable" && callable?.kind !== "shape") || callable.calls.length !== 1 || original !== endpoint?.signature
+          || signature?.kind !== "call" || signature.declaration !== entry.item)
+          report("candidate-endpoints", site, "a closure value retains the callable signature of its actual definition");
+      }
+    }
     if (node.kind === "ClassStaticBlockDeclaration") {
       const body = inventory.bodies.get(node.tsonic.body);
       const path = paths.bodyPathOf(node.tsonic.body);

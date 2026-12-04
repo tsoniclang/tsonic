@@ -824,7 +824,8 @@ function genericFunctionScenario(nodes = { callable: 2, typeParameter: 3, typeNa
   const checkedFunction = { ...header(nodes.callable, 1), kind: "FunctionExpression", modifiers: null,
     typeParameters: nodeList([checkedType]), parameters: nodeList([checkedParameter]), type: null, fullSignature: null,
     asteriskToken: null, body: checkedBlock, name: null,
-    tsonic: { core: emptyCore(), ...checkedValue(4), body: functionBody, captures: [] } };
+    tsonic: { core: emptyCore(), ...checkedValue(4), parent: "D[M[P[p];m];]", attributes: [], definition,
+      parameters: [parameter], signatures: [endpoint], body: functionBody, captures: [] } };
   const outer = emptyModuleBody();
   const functionTemplate = { ...emptyModuleBody(), body: functionBody, owner: definition, lexicalBindings: rigid(),
     dependence: "binding-dependent", signature: 1, completion: 1, root: typedFunction(1),
@@ -9223,7 +9224,9 @@ test("F4 a genuine captured local cannot substitute another existing foreign loc
   const foreign = { body: outerBody, owner: outerDefinition, root: { ...header(10), origin: outerOrigin, kind: "FunctionExpression",
     modifiers: null, typeParameters: null, parameters: nodeList(parameters), type: null, fullSignature: null, asteriskToken: null,
     body: { ...header(11, 10), origin: outerOrigin, kind: "Block", statements: nodeList(), multiLine: false, tsonic: null }, name: null,
-    tsonic: { core: emptyCore(), ...checkedValue(), body: outerBody, captures: [] } },
+    tsonic: { core: emptyCore(), ...checkedValue(), parent: "D[M[P[foreign];source];]", attributes: [],
+      definition: outerDefinition, parameters: [], signatures: [{ declaration: outerDefinition, role: "api-body", signature: 0, body: outerBody }],
+      body: outerBody, captures: [] } },
     params: definitions.map((declaration, local) => ({ local, declaration, role: "required", passing: "by-value", initializer: null })),
     locals, captures: [], scopes: [], asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] };
   const first = { body: outerBody, local: 0 };

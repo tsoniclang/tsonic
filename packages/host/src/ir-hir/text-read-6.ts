@@ -20,9 +20,18 @@ export function createReadGroup6(readers: () => HirTextReaders): HirReadGroup6 {
       const field_memory = read("memory", unionReader<Hir.CapturedFact<Hir.HirMemoryFieldCapture | Hir.HirMemoryLayoutCapture | null>>(() => [readers().record_157, readers().record_10]));
       const field_observation = read("observation", unionReader<Hir.CapturedFact<Hir.HirObservationCapture | null>>(() => [readers().record_174, readers().record_10]));
       const field_core = read("core", readers().record_84);
+      const field_parent = read("parent", unionReader<Ids.DefId | null>(() => [readers().scalar_null, readers().identity_def]));
+      const field_attributes = read("attributes", sequenceReader(readers().record_13));
+      const field_definition = read("definition", readers().identity_def);
+      const field_parameters = read("parameters", sequenceReader(readers().record_230));
+      const field_signatures = read("signatures", sequenceReader(readers().record_231));
       const field_body = read("body", readers().identity_body);
       const field_captures = read("captures", sequenceReader(readers().record_11));
-      return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_body, field_captures], value: () => ({ views: field_views.value(), place: field_place.value(), memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), body: field_body.value(), captures: field_captures.value() }) };
+      return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_parent, field_attributes, field_definition,
+        field_parameters, field_signatures, field_body, field_captures], value: () => ({ views: field_views.value(), place: field_place.value(),
+        memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), parent: field_parent.value(),
+        attributes: field_attributes.value(), definition: field_definition.value(), parameters: field_parameters.value(),
+        signatures: field_signatures.value(), body: field_body.value(), captures: field_captures.value() }) };
     });
   const record_183 = recordReader<Hir.CheckedExpression>("CheckedExpression", read => {
       const field_views = read("views", readers().record_141);

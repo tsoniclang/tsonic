@@ -5871,6 +5871,49 @@ test("successive checked member contributions resume the same solver cursor with
   assert.deepEqual(step.earned, []);
 });
 
+test("a first-class callback requests its actual completed signature without a second direct-call demand", () => {
+  const program = ready(`
+    function callback() { return true; }
+    function peer() { return true; }
+    function accept(value: () => boolean): boolean { return true; }
+    export function passed(): boolean { return accept(callback); }
+    export function direct(): boolean { return (callback)(); }
+  `);
+  const [callback, peer, accept, passed, direct] = program.checked.tree.statements.nodes;
+  const definition = callback.tsonic.definition;
+  const run = owner => {
+    const body = owner.tsonic.body;
+    const group = program.inputs.groups.find(row => row.bodies.includes(body));
+    const step = wiring.infer.constraintsOf(program.inputs.inference, group);
+    assert.equal(step.kind, "paused");
+    assert.equal(step.requests.every(row => row.kind === "declaredSignatureOf"), true);
+    assert.equal(step.requests.some(row => row.request.definition === peer.tsonic.definition), false);
+    assert.deepEqual(step.paused.requestBodies, step.requests.map(() => body));
+    const responses = step.requests.map(row => {
+      const answer = program.database.run(program.queries.declaredSignatureOf, row.request);
+      assert.equal(answer.kind, "completed");
+      return { kind: row.kind, value: answer.value };
+    });
+    const selected = step.requests.map((row, index) => [row.request, responses[index].value])
+      .filter(([request]) => request.definition === definition);
+    assert.equal(selected.length, 1);
+    const complete = wiring.infer.resumeConstraintsOf(program.inputs.inference, step.paused, responses);
+    assert.equal(complete.kind, "done");
+    assert.equal(complete.value.kind, "ok");
+    return { selected: selected[0], draft: complete.value.value.constraints.find(row => row.body === body) };
+  };
+  const passedValue = run(passed);
+  const directValue = run(direct);
+  assert.deepEqual(passedValue.selected[0], directValue.selected[0]);
+  assert.equal(passedValue.selected[1] === directValue.selected[1], true);
+  const [invocation] = passedValue.draft.constraints.filter(row => row.kind === "call");
+  assert.equal(invocation.occurrence.node, passed.body.statements.nodes[0].expression.id);
+  const arguments_ = invocation.application.arguments;
+  const argumentType = fixture.types.readType(program.interner, arguments_[0].type);
+  assert.deepEqual(argumentType.calls, [passedValue.selected[1].id]);
+  assert.notEqual(passedValue.selected[1].declaration, accept.tsonic.definition);
+});
+
 test("constraint pauses retain every actual request body and reject removed or foreign ownership metadata", () => {
   const program = ready("export function add(a: number, b: number): number { return a + b; }\n");
   const group = program.inputs.groups.find(group => program.domain.bodyOf.get(group.bodies[0]).root.kind === "Block");
