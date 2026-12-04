@@ -275,7 +275,6 @@ const resolved = (writer: Writer, value: ResolvedCallee): void => record(writer,
 const accessor = (writer: Writer, value: TirAccessorApplication): void => record(writer, "TirAccessorApplication", [
   ["signature", () => identity(writer, "sig", value.signature)],
   ["bindings", () => bindings(writer, value.bindings)],
-  ["activation", () => nullable(writer, value.activation, item => bodyInstance(writer, item))],
 ]);
 const memberSelection = (writer: Writer, value: MemberSelection): void => record(writer, "MemberSelection", [
   ["decision", () => memberDecision(writer, value.decision)], ["getter", () => nullable(writer, value.getter, item => accessor(writer, item))],

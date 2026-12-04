@@ -1,6 +1,6 @@
 import type { DefId, NodeId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingVector } from "../ir-types/contract.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
 import type { BodyFacts, BodyObservations, FactsSite, FactsVerificationContext, MetadataRecord,
   ObservationVerificationContext, RelationalArena, RelationalOwner, Summary } from "./contract.js";
 import type { SummaryPosition } from "./initialization-data.js";
@@ -36,18 +36,11 @@ function* appendCalleeBindings(callee: ResolvedCallee, site: FactsSite, context:
     yield* appendArtifactBindings(callee.activation.bindings, context.tirBody(callee.activation).owner, site);
 }
 
-function* appendAccessorBindings(application: TirAccessorApplication, definition: DefId | null, site: FactsSite,
-  context: FactsVerificationContext): Generator<BindingVisit, void> {
-  yield { vector: application.bindings, definition, site };
-  if (application.activation !== null && application.activation.bindings.kind === "instantiated")
-    yield* appendArtifactBindings(application.activation.bindings, context.tirBody(application.activation).owner, site);
-}
-
-function* appendMemberBindings(member: MemberSelection, site: FactsSite, context: FactsVerificationContext): Generator<BindingVisit, void> {
+function* appendMemberBindings(member: MemberSelection, site: FactsSite): Generator<BindingVisit, void> {
   yield null;
   yield { vector: member.decision.bindings, definition: member.decision.primary, site };
-  if (member.getter !== null) yield* appendAccessorBindings(member.getter, member.decision.getter?.declaration ?? null, site, context);
-  if (member.setter !== null) yield* appendAccessorBindings(member.setter, member.decision.setter?.declaration ?? null, site, context);
+  if (member.getter !== null) yield { vector: member.getter.bindings, definition: member.decision.getter?.declaration ?? null, site };
+  if (member.setter !== null) yield { vector: member.setter.bindings, definition: member.decision.setter?.declaration ?? null, site };
 }
 
 function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,
@@ -73,7 +66,7 @@ function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,
   for (const path of arena.projections) {
     yield null;
     if (path.projection.kind === "field" || path.projection.kind === "method-value")
-      yield* appendMemberBindings(path.projection.member, { kind: "projection", owner, projection: path.id }, context);
+      yield* appendMemberBindings(path.projection.member, { kind: "projection", owner, projection: path.id });
   }
   for (const bound of arena.boundProducers) {
     yield null;
@@ -142,7 +135,7 @@ export function* factBindingInputs(facts: BodyFacts, context: FactsVerificationC
     yield null;
     if (array.kind === "closed") for (const member of array.elements) {
       yield null;
-      yield* appendMemberBindings(member, site(array.node), context);
+      yield* appendMemberBindings(member, site(array.node));
     }
   }
 }

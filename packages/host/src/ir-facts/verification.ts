@@ -102,10 +102,7 @@ function admitAccessorIdentity(read: () => TirAccessorApplication | null, accoun
   if (work !== null) return work;
   const arm = read();
   if (arm === null) return null;
-  const initial = chargeWork(account, 3) ?? chargeResultEntries(account, 1) ?? admitBindingIdentity(arm.bindings, account);
-  if (initial !== null) return initial;
-  const active = arm.activation;
-  return active === null ? null : chargeWork(account, active.body.length) ?? admitArtifactIdentity(active.bindings, account);
+  return chargeWork(account, 2) ?? chargeResultEntries(account, 1) ?? admitBindingIdentity(arm.bindings, account);
 }
 
 export function admitStorageIdentity(member: MemberStorageSelection, account: DataflowAccount): DataflowStop | null {

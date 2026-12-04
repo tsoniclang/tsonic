@@ -585,8 +585,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const accessorWire = record<TirAccessorApplication>("TirAccessorApplication", () =>
     field("signature", () => signatureWire, value => value.signature, signature =>
       field("bindings", () => bindingsWire, value => value.bindings, bindings =>
-        field("activation", () => nullable(() => instanceWire), value => value.activation, activation =>
-          finish(() => ({ signature, bindings, activation }))))));
+        finish(() => ({ signature, bindings })))));
   const selectionWire = record<MemberSelection>("MemberSelection", () =>
     field("decision", () => memberDecision, value => value.decision, decision =>
       field("getter", () => nullable(() => accessorWire), value => value.getter, getter =>

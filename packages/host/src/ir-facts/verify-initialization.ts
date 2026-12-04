@@ -120,7 +120,7 @@ function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind:
     return { kind: "complete", value: false };
   let reached: Execution | null = null;
   if (call.callee.kind === "virtual") {
-    const selected = context.dispatchAt(account, at.execution, call.tir);
+    const selected = context.dispatchAt(account, at.execution, call.tir, "method");
     if (selected.kind !== "complete") return selected;
     reached = selected.value?.execution ?? null;
   } else if (call.callee.kind === "construction") {

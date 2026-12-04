@@ -252,24 +252,9 @@ export const collectSelectionChecks = (
     const arm = read();
     if (arm === null) return null;
     const signature = arm.signature;
-    if (!validIndex(signature, context.types.signatures.length)
-      || !Object.is(context.types.signatures[signature]?.id, signature)) {
-      const stop = recordFinding(account, violations, "last", "signature-resolves", site, "A selected member completion retains its actual signature.");
-      if (stop !== null) return stop;
-    }
-    const activation = arm.activation;
-    if (activation === null) return null;
-    const captures = context.tirBody(activation).captures;
-    for (let position = 0; position < captures.length; position += 1) {
-      const work = chargeWork(account, 1);
-      if (work !== null) return work;
-      const row = captures[position];
-      if (row === undefined || !context.localExists(row.local)) {
-        const stop = recordFinding(account, violations, "last", "capture-locations-exact", site, "A selected accessor retains its actual captured storage locations.");
-        if (stop !== null) return stop;
-      }
-    }
-    return null;
+    return !validIndex(signature, context.types.signatures.length)
+      || !Object.is(context.types.signatures[signature]?.id, signature)
+      ? recordFinding(account, violations, "last", "signature-resolves", site, "A selected member completion retains its actual signature.") : null;
   };
   return checkAccessor(() => selection.getter) ?? checkAccessor(() => selection.setter);
 };

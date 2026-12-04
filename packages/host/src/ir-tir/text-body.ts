@@ -273,9 +273,7 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const work_TirAccessorApplication = defineRecord<TirAccessorApplication>("TirAccessorApplication", "TirAccessorApplication", null, "TirAccessorApplication", null, null, fields => fields
     .field("signature", "sig", value => referenceWork("sig", value.signature), signatureReader)
     .field("bindings", "BindingVector", value => read.work_BindingVector.write(value.bindings), lazyReader(() => read.work_BindingVector.reader))
-    .field("activation", "?BodyInstance", value => nullableWork(value.activation, actual => read.work_BodyInstance.write(actual)),
-      nullableReader(lazyReader(() => read.work_BodyInstance.reader)))
-    .finish((signature, bindings, activation) => ({ signature, bindings, activation })));
+    .finish((signature, bindings) => ({ signature, bindings })));
   const work_MemberSelection: TirRecordCodec<MemberSelection> = defineRecord<MemberSelection>("MemberSelection", "MemberSelection", null, "MemberSelection", null, value => ({ kind: "member-selection", value }), fields => fields
     .field("decision", "MemberDecision", value => read.work_MemberDecision.write(value.decision), lazyReader(() => read.work_MemberDecision.reader))
     .field("getter", "?TirAccessorApplication", value => nullableWork(value.getter, actual =>

@@ -31,7 +31,7 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const paid = chargeWork(account, 1);
   if (paid !== null) return paid;
   const callee = call.callee;
-  const dispatched = callee.kind === "virtual" ? context.dispatchAt(account, caller, call.tir) : null;
+  const dispatched = callee.kind === "virtual" ? context.dispatchAt(account, caller, call.tir, "method") : null;
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
   const instance = virtual?.execution.instance ?? (callee.kind === "body" ? callee.instance

@@ -195,7 +195,6 @@ function textAccessorApplication(value: TirAccessorApplication): TextWork {
   return deferred(value, () => record("TirAccessorApplication", [
     field("signature", numericIdentity("sig", value.signature)),
     field("bindings", textBindingVector(value.bindings)),
-    field("activation", value.activation === null ? token("null") : textBodyInstance(value.activation)),
   ]));
 }
 

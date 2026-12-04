@@ -167,8 +167,10 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       const stop = report("dependency-unique", site, "A complete dependent, occurrence, target and reason identify one dependency.");
       if (stop !== null) return stop;
     } else {
-      if (dependency.reason === "dispatch") {
-        const expected = context.dispatchAt(account, dependency.dependent, dependency.at);
+      const role = dependency.reason === "dispatch" ? "method" : dependency.target.kind === "body"
+        && (dependency.reason === "getter" || dependency.reason === "setter") ? dependency.reason : null;
+      if (role !== null) {
+        const expected = context.dispatchAt(account, dependency.dependent, dependency.at, role);
         if (expected.kind !== "complete") return expected;
         const chosen = expected.value === null ? null : { kind: "body", execution: expected.value.execution } satisfies SummaryKey;
         const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);

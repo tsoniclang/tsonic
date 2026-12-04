@@ -2134,7 +2134,7 @@ test("canonical member paths compare complete actual values rather than authored
   const owner = definitionId("member-owner");
   const body = encodeBodyId({ owner, role: "function", ordinal: 0 });
   const endpoint = { declaration: owner, role: "advertised", signature: sigId(0), body };
-  const accessor = { signature: sigId(0), bindings: emptyBindings(), activation: { body, bindings: { kind: "parametric" } } };
+  const accessor = { signature: sigId(0), bindings: emptyBindings() };
   const base = selectedMember();
   const decisionChanges = [
     { key: { kind: "text", value: "other" } },
@@ -2153,16 +2153,13 @@ test("canonical member paths compare complete actual values rather than authored
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },
   ];
   const variants = [...decisionChanges.map(change => selectedMember({ decision: { ...base.decision, ...change } })),
-    selectedMember({ getter: accessor }), selectedMember({ setter: accessor }),
-    selectedMember({ getter: { ...accessor, activation: null } }),
-    selectedMember({ getter: { ...accessor, activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } } })];
+    selectedMember({ getter: accessor }), selectedMember({ setter: accessor })];
   const comparisons = [{ one: base, two: structuredClone(base), different: false },
     ...variants.flatMap(value => [{ one: value, two: structuredClone(value), different: false },
       { one: base, two: value, different: true }]),
     ...[
       { signature: sigId(1) },
       { bindings: emptyBindings({ selfBindings: [{ kind: "rigid", owner }] }) },
-      { activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } },
     ].map(change => ({ one: selectedMember({ getter: accessor }),
       two: selectedMember({ getter: { ...accessor, ...change } }), different: true }))];
   for (const kind of ["field", "method-value"]) {

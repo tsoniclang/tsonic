@@ -2278,7 +2278,7 @@ test("the member selection key separates two selections that differ in any one f
   const endpoint = { declaration: owner, role: "advertised", signature: 0, body };
   const rigid = { kind: "rigid", parameter: typeParameterDeclaration(owner, 0) };
   const vector = changes => ({ classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [], ...changes });
-  const accessor = { signature: 0, bindings: vector({}), activation: null };
+  const accessor = { signature: 0, bindings: vector({}) };
   const base = { decision: { key: { kind: "text", value: "x" }, origins: [{ kind: "declared", declaration: owner }],
     selectedDeclarations: [owner], primary: owner, read: 0, write: 0, getter: null, setter: null, bindings: vector({}),
     location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: accessor, setter: null };
@@ -2299,8 +2299,6 @@ test("the member selection key separates two selections that differ in any one f
   const accessorChanges = [
     { signature: 1 }, { bindings: vector({ classBindings: [rigid] }) }, { bindings: vector({ methodBindings: [rigid] }) },
     { bindings: vector({ capturedBindings: [rigid] }) }, { bindings: vector({ selfBindings: [{ kind: "rigid", owner }] }) },
-    { activation: { body, bindings: { kind: "parametric" } } }, { activation: { body, bindings: { kind: "instantiated", bindings: vector({}) } } },
-    { activation: { body, bindings: { kind: "instantiated", bindings: vector({ classBindings: [rigid] }) } } },
   ];
   const variants = [
     ...decisionChanges.map(change => ({ ...base, decision: { ...base.decision, ...change } })),
@@ -2316,12 +2314,11 @@ test("the member selection key separates two selections that differ in any one f
   holes.decision.origins = new Array(2);
   holes.decision.selectedDeclarations = new Array(1);
   holes.getter.bindings = vector({ classBindings: new Array(1) });
-  holes.getter.activation = { body, bindings: { kind: "instantiated", bindings: vector({ methodBindings: new Array(1) }) } };
   const holed = product.memberSelectionKey(holes);
   assertCompleteValue(holed[0][1], [null, null]);
   assertCompleteValue(holed[0][2], [null]);
   assertCompleteValue(holed[6][1], [[null], [], [], []]);
-  assertCompleteValue(holed[6][2], [body, ["instantiated", [[], [null], [], []]]]);
+  assert.equal(holed[6].length, 2);
 });
 
 test("the binding vector key encodes each position of each family on its own, a hole included", () => {
@@ -3719,10 +3716,8 @@ test("actual prefix type-literal/update and postfix update roles use their own m
 const codecCallee = { decision: codecApplicationDecision, activation: { body: bodyId, bindings: { kind: "instantiated", bindings: emptyBindings() } } };
 const codecCalleeWire = `ResolvedCallee(decision=${codecApplicationDecisionWire}, activation=BodyInstance(body=body:"${bodyId}", ` +
   `bindings=instantiated(bindings=${codecBindingsWire})))`;
-const codecAccessor = { signature: codecApplicationDecision.completion.signature, bindings: codecApplicationDecision.bindings,
-  activation: codecCallee.activation };
-const codecAccessorWire = `TirAccessorApplication(signature=sig:0, bindings=${codecBindingsWire}, ` +
-  `activation=BodyInstance(body=body:"${bodyId}", bindings=instantiated(bindings=${codecBindingsWire})))`;
+const codecAccessor = { signature: codecApplicationDecision.completion.signature, bindings: codecApplicationDecision.bindings };
+const codecAccessorWire = `TirAccessorApplication(signature=sig:0, bindings=${codecBindingsWire})`;
 const codecTypedOperation = { decision: { kind: "selected", operation: { kind: "discard" }, operands: [0], result: 0, execution: { kind: "pure" } }, permissionScope: 4 };
 const codecTypedOperationWire = 'TypedOperation(decision=selected(operation=discard(), operands=[t:0], result=t:0, execution=pure()), permissionScope=n:4)';
 const codecProtocol = { kind: "delegate", asynchronous: true, steps: [
@@ -3779,7 +3774,7 @@ for (const kind of ["ForInStatement", "ForOfStatement"]) {
   });
 }
 for (const kind of ["PropertyAccessExpression", "ElementAccessExpression"]) {
-  test(`actual ${kind} retains non-null getter/setter activations and the complete assignment access record`, () => {
+  test(`actual ${kind} retains separate getter/setter applications and the complete assignment access record`, () => {
     const selection = { decision: codecMemberDecision, getter: codecAccessor, setter: codecAccessor };
     const selectionWire = `MemberSelection(decision=${codecMemberDecisionWire}, getter=${codecAccessorWire}, setter=${codecAccessorWire})`;
     const memberField = kind === "PropertyAccessExpression" ? "name" : "argumentExpression";
@@ -7737,7 +7732,7 @@ function attachActualGetter(fixture) {
     endpoints: [advertised, api] } : originalDeclarationOf(actual);
   fixture.decision.getter = api;
   fixture.decision.location = { kind: "accessor" };
-  fixture.selection.getter = { signature: 1, bindings: emptyBindings(), activation: null };
+  fixture.selection.getter = { signature: 1, bindings: emptyBindings() };
   fixture.table.members[0].kind = "accessor";
   fixture.table.accessors = [{ origin: fixture.decision.origins[0], getter: definition, setter: null }];
   bodyScopes(fixture.input, fixture.body).push(emptyScope());
@@ -7802,7 +7797,7 @@ function attachActualSetter(fixture) {
     : selected === parameter ? { scope: emptyScope(), parameterCount: 0, endpoints: [] } : declarationOf(selected);
   fixture.decision.setter = api;
   fixture.decision.location = { kind: "accessor" };
-  fixture.selection.setter = { signature, bindings: emptyBindings(), activation: null };
+  fixture.selection.setter = { signature, bindings: emptyBindings() };
   fixture.table.accessors = [{ origin: fixture.decision.origins[0], getter: fixture.decision.getter?.declaration ?? null, setter: definition }];
   fixture.sourceMember.tsonic.accessor = available({ kind: "accessor-set", receiver: 3,
     arguments: [{ kind: "value", expression: 12 }], typeArguments: [],

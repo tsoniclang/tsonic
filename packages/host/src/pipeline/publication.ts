@@ -385,11 +385,11 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     const retain = chargeResultEntries(meter, 1);
     return retain ?? { kind: "complete", value: { execution: final.key.execution, signature: final.signature } };
   };
-  const dispatchAt: ExecutionDispatchAt = typed.required.dispatchCoverage === null ? analysis.verification.dispatchAt : (meter, execution, at) => {
+  const dispatchAt: ExecutionDispatchAt = typed.required.dispatchCoverage === null ? analysis.verification.dispatchAt : (meter, execution, at, role) => {
     const caller = originalExecution(meter, execution);
     if (caller.kind !== "complete") return caller;
     if (caller.value === null) return { kind: "complete", value: null };
-    const reached = typed.required.dispatchAt(meter, caller.value, at);
+    const reached = typed.required.dispatchAt(meter, caller.value, at, role);
     if (reached.kind !== "complete" || reached.value === null) return reached;
     return finalExecution(meter, reached.value.execution, reached.value.signature);
   };

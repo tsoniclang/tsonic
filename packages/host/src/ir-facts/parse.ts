@@ -442,8 +442,7 @@ const resolved: Decode<ResolvedCallee> = (state, input) => then(fields(state, in
 const accessor: Decode<TirAccessorApplication> = (state, input) => then(fields(state, input, "TirAccessorApplication"), values =>
     then(readField(state, values, "signature", signature), signatureValue =>
     then(readField(state, values, "bindings", bindings), bindingsValue =>
-    then(readField(state, values, "activation", (state, input) => nullable(state, input, bodyInstance)), activationValue =>
-      finishRecord<TirAccessorApplication>(state, values, { signature: signatureValue, bindings: bindingsValue, activation: activationValue })))));
+      finishRecord<TirAccessorApplication>(state, values, { signature: signatureValue, bindings: bindingsValue }))));
 const memberSelection: Decode<MemberSelection> = (state, input) => then(fields(state, input, "MemberSelection"), values =>
     then(readField(state, values, "decision", memberDecision), decisionValue =>
     then(readField(state, values, "getter", (state, input) => nullable(state, input, accessor)), getterValue =>

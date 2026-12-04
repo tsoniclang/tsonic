@@ -122,7 +122,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
-  const dispatch = callee.kind === "virtual" ? deps.dispatchAt(operation.tir) : null;
+  const dispatch = callee.kind === "virtual" ? deps.dispatchAt(operation.tir, "method") : null;
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
   if (callee.kind === "virtual" && virtual === null)

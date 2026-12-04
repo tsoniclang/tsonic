@@ -3577,7 +3577,7 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   const origin = summary.arena.origins[summary.arena.contexts[0].receiver];
   assert.equal(summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer].kind, "receiver");
   const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
-    dispatchAt: at => verification.dispatchAt(account, member.execution, at),
+    dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
     classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(input.limits.dataflow);
@@ -3636,7 +3636,7 @@ test("scalar fields of local allocations follow held references, not allocation 
   assert.ok(observed);
   const { member, facts, environment, verification, outside } = observed;
   const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
-    dispatchAt: at => verification.dispatchAt(account, member.execution, at),
+    dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
     classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(selected.input.limits.dataflow);

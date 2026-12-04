@@ -3103,7 +3103,7 @@ test("ir-program complete relational member references retain field, method and 
   const facts = fixture.selected.facts[0];
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const advertised = { declaration: fixture.definition, role: "advertised", signature: 0, body: null };
-  const getter = { signature: 0, bindings, activation: fixture.instance };
+  const getter = { signature: 0, bindings };
   const member = { decision: { key: { kind: "text", value: "selected" }, origins: [], selectedDeclarations: [], primary: null,
     read: 0, write: null, getter: advertised, setter: null, bindings, location: { kind: "accessor" } }, getter, setter: null };
   facts.arena.projections = [{ id: 0, parent: null, projection: { kind: "field", member } },
@@ -3111,7 +3111,7 @@ test("ir-program complete relational member references retain field, method and 
   facts.closedArrays = [{ node: 0, kind: "closed", declarations: [], references: [], literals: [], elements: [member] }];
   fixture.answers.set(encodeContextKey(["sourceBindingScopesOf", { kind: "body", execution: { instance: fixture.instance, provided: 0 } }]), new Array(3).fill(fixture.scope));
   completeProgramValue(moduleViolations(fixture.index, fixture.module, fixture.context), [],
-    "every complete selected record is checked without replaying semantic analysis or losing the exact activation identity");
+    "every selected record keeps its independent endpoint and application bindings without replaying analysis");
   const { prepareSummary } = await import("../../packages/host/dist/ir-program/instantiate-facts.js");
   const { prepareSelection } = await import("../../packages/host/dist/ir-program/instantiate-phase.js");
   const { createProjectionInventory, drainProjectionInventory, summaryBindingsOf } = await import("../../packages/host/dist/ir-program/program-values.js");

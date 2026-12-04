@@ -172,7 +172,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (keep !== null) return keep;
     }
     ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
-      dispatchAt: dispatch ? at => deps.verification.dispatchAt(account, member.execution, at) : noDispatch,
+      dispatchAt: dispatch ? (at, role) => deps.verification.dispatchAt(account, member.execution, at, role) : noDispatch,
       classPlacementAt: classPlacement ? (at, entry) => deps.verification.classPlacementAt(account, member.execution, at, entry) : noClassPlacement,
       declaredAt: calls === undefined ? noDeclaredCall : at => at.body === member.execution.instance.body ? calls.get(at.node) ?? null : null });
   }

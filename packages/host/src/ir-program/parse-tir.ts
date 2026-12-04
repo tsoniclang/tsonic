@@ -232,9 +232,7 @@ function readAccessorApplicationText<Root>(cursor: Cursor, finish: (value: TirAc
   return atomicText(cursor, next => openRecord(next, "TirAccessorApplication"), fields =>
     fieldText<SigId, Root>(cursor, fields, "signature", (next, done) => atomicText(next, readSignatureId, done), signature =>
       fieldText<BindingVector, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readBindings, done), bindings =>
-        fieldText<BodyInstance | null, Root>(cursor, fields, "activation",
-          (next, done) => nullableText(next, (next, done) => atomicText(next, readInstance, done), done), activation =>
-            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ signature, bindings, activation }, finish))))));
+        atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ signature, bindings }, finish)))));
 }
 
 export function readMemberSelectionText<Root>(cursor: Cursor, finish: (value: MemberSelection) => TextStep<Root>): TextStep<Root> {

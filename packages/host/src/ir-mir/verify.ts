@@ -352,8 +352,6 @@ export function decisionReferences(
       if (!admit(1)) return;
       signatures.push({ signature: application.signature, site });
       vector(application.bindings, endpoint?.declaration ?? null, site);
-      if (meter.exhausted) return;
-      if (application.activation !== null) instance(application.activation, site);
     };
     const getter = value.getter;
     if (getter !== null) accessor(getter, declaredGetter);

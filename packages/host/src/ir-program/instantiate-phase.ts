@@ -9,7 +9,7 @@ import type {
 import type {
   CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
 } from "../ir-hir/contract.js";
-import type { ArtifactBindings, BindingVector, BodyInstance, TypeEvidence } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingVector, TypeEvidence } from "../ir-types/contract.js";
 import type { TyId } from "../ids/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { InvariantFailure } from "../diag/contract.js";
@@ -18,7 +18,7 @@ import type { PreparedReferenceProjection, ProjectionInventory, SpecializationRe
 import type { InstantiationStop } from "./work.js";
 import {
   deferComponentProjection, deferProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType,
-  prepareArtifactBindings, prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstance, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
+  prepareArtifactBindings, prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
 } from "./program-values.js";
 import { chargeInstantiationWork, reserveInstantiationRecord } from "./work.js";
 import type { DataflowResult } from "../dataflow/contract.js";
@@ -735,17 +735,13 @@ function completeAccessorReads<Value>(scan: ProjectionInventory, build: () => Pr
 }
 
 function prepareAccessorApplication(scan: ProjectionInventory, value: TirAccessorApplication): PreparedPhase<TirAccessorApplication> {
-  return paidPhase(scan, 3, () => {
+  return paidPhase(scan, 2, () => {
     const signature = value.signature;
     const signatureStop = inventorySignature(scan, signature);
     if (signatureStop !== null) return { kind: "refused", stop: signatureStop };
     const bindings = prepareBindingsProjection(scan, value.bindings);
     if (bindings.kind === "refused") return bindings;
-    const activation = value.activation;
-    const prepared: PreparedPhase<BodyInstance | null> = activation === null ? holdPhase(null) : prepareInstance(scan, activation, null);
-    return withPlan(prepared, materialize => ({ kind: "copied", value: rewrite => ({
-      signature: rewrite.signature(signature), bindings: bindings.value(rewrite), activation: materialize(rewrite),
-    }) }));
+    return { kind: "copied", value: rewrite => ({ signature: rewrite.signature(signature), bindings: bindings.value(rewrite) }) };
   });
 }
 

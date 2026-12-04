@@ -1002,8 +1002,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         || deps.signatureOf(proof.signatureId) !== signature || signature.declaration !== endpoint.declaration
         || request.bindings.kind !== "instantiated")
         return callerDefect("an accessor needs its actual completed role, receiver and applied signature", node.origin);
-      if (endpoint.body !== null)
-        return notElaboratedYet("the actual selected accessor receiver dispatch and implementation", node.origin);
       if (role === "getter") {
         if (signature.parameters.length !== 0 || signature.result !== member.read)
           return callerDefect("a getter retains the actual zero-formal read result", node.origin);
@@ -1017,7 +1015,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (formal.passing !== "by-value")
           return notElaboratedYet("the actual selected accessor setter passing mode", node.origin);
       }
-      return { kind: "ok", value: { signature: proof.signatureId, bindings: request.bindings.bindings, activation: null }, diagnostics: [] };
+      return { kind: "ok", value: { signature: proof.signatureId, bindings: request.bindings.bindings }, diagnostics: [] };
     };
     const getter = armOf("getter", access !== "write", member.getter);
     if (getter.kind === "refused") return getter;

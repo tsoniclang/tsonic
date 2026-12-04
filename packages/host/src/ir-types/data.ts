@@ -57,6 +57,8 @@ export interface ReachedClass {
 
 export type Execution = BodyEntrySelection | (BodyEntry & { readonly reachedClass: ReachedClass });
 
+export type ClassDispatchRole = "method" | "getter" | "setter";
+
 export type ConstantReference =
   | { readonly context: "enum-member"; readonly member: DefId; readonly bindings: ArtifactBindings }
   | { readonly context: "fixed-array-extent" | "compile-time"; readonly initializer: BodyInstance };

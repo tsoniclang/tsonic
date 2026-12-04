@@ -232,10 +232,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           const application = member[role];
           if (application === null) throw new TypeError("A reached accessor needs its actual selected role.");
           const target = deps.accessorAt(at, node, role, application);
-          const stopped = accountFailure(account);
-          if (stopped !== null) return stopped;
-          if (target === null) throw new TypeError("A selected accessor needs its actual complete required entry.");
-          return add(at, role, target);
+          return target.kind === "complete" ? add(at, role, target.value) : target;
         };
         const read = value.role === "value" || value.access.kind === "read-write";
         const getter = read ? accessor("getter") : null;

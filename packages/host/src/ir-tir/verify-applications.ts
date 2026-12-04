@@ -659,8 +659,9 @@ export function verifyReachedAccessor<Stop extends object>(input: TirSemanticVer
   const identity = admit({ kind: "source-declaration", definition: endpoint.declaration })
     ?? admit({ kind: "source-declaration", definition: qualified.endpoint.declaration });
   if (identity !== null) return identity;
-  if (!sameEndpoint(endpoint, qualified.endpoint) || endpoint.role !== "api-signature" || endpoint.body !== null
-    || application.activation !== null || request.definition !== endpoint.declaration || request.endpoint !== endpoint.role)
+  if (!sameEndpoint(endpoint, qualified.endpoint)
+    || (endpoint.role === "api-body" ? endpoint.body === null : endpoint.role !== "api-signature" || endpoint.body !== null)
+    || request.definition !== endpoint.declaration || request.endpoint !== endpoint.role)
     return invalid();
   let corresponding = false;
   for (let position = 0; position < selection.origins.length; position += 1) {

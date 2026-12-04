@@ -1034,7 +1034,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
-      const dispatch = call.callee.kind === "virtual" ? context.dispatchAt(account, facts.execution, call.tir) : null;
+      const dispatch = call.callee.kind === "virtual" ? context.dispatchAt(account, facts.execution, call.tir, "method") : null;
       if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance

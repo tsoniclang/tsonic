@@ -4693,7 +4693,7 @@ test("Rules joins actual class methods and accessor arms to their reached implem
   const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Base {
-      constructor() { this.read(true); this.value; this.value = true; }
+      constructor() { this.read(true); this.value; this.value = true; this.value ||= false; }
       read(value:boolean):boolean { return value; }
       get value(): boolean { return true; }
       set value(next: boolean) { if (next) return; }
@@ -4811,6 +4811,7 @@ test("Rules joins actual class methods and accessor arms to their reached implem
   const [getterUse, setterUse] = constructor.body.statements.nodes.slice(1).map(row => row.expression);
   const originalGetter = prepare(base, "getter", "value");
   const originalSetter = prepare(base, "setter", "value");
+  const reachedArms = new Map();
   for (const [role, occurrence, original, crossed] of [
     ["getter", getterUse, originalGetter, originalSetter.slot],
     ["setter", setterUse.left, originalSetter, originalGetter.slot],
@@ -4822,6 +4823,7 @@ test("Rules joins actual class methods and accessor arms to their reached implem
     assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
     assert.equal(selected.value.implementation === override.slot.placement, true);
     assert.equal(selected.value.body.body, override.slot.endpoint.body);
+    reachedArms.set(role, { instance: selected.value.body, signature: selected.value.implementation.signature });
     const unchanged = decideRole(role, occurrence, inherited, ample(), original.slot);
     assert.equal(unchanged.kind, "ok", unchanged.diagnostics[0]?.message);
     assert.equal(unchanged.value.body.body, original.slot.endpoint.body);
@@ -4854,6 +4856,37 @@ test("Rules joins actual class methods and accessor arms to their reached implem
       assert.equal(decideRole(role, occurrence, override, limited, original.slot) === stopped, true);
     }
   }
+  const update = constructor.body.statements.nodes[3].expression.left;
+  assert.equal(update.tsonic.access, "read-write");
+  const at = { body: constructor.tsonic.body, node: update.id };
+  assert.equal(source.checked.nodeOf({ kind: "body", value: at }) === update, true);
+  const caller = { instance: { body: at.body, bindings: { kind: "instantiated",
+    bindings: bindings(base.tsonic.definition, view.instance) } }, provided: 0 };
+  const { dispatchReader, retainDispatch } = await import("../../packages/host/dist/pipeline/receiver-dispatch.js");
+  const { createAccount, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const dispatchAccount = createAccount(input.limits.dataflow);
+  const getter = reachedArms.get("getter");
+  const setter = reachedArms.get("setter");
+  const getterTarget = { instance: getter.instance, provided: getter.signature.parameters.length };
+  const setterTarget = { instance: setter.instance, provided: setter.signature.parameters.length };
+  assert.notEqual(getterTarget.instance.body, setterTarget.instance.body);
+  const read = (index, role, account = dispatchAccount) => dispatchReader(index)(account, caller, at, role);
+  const firstArm = retainDispatch(dispatchAccount, null, caller, at, "getter", getterTarget, getter.signature.id);
+  assert.equal(firstArm.kind, "complete");
+  assert.equal(read(firstArm.value, "setter").value, null);
+  const deniedAccount = createAccount({ maximumWork: 0, maximumResultEntries: 1 });
+  const originalStop = chargeWork(deniedAccount, 1);
+  const denied = retainDispatch(deniedAccount, firstArm.value, caller, at, "setter", setterTarget, setter.signature.id);
+  assert.equal(denied === originalStop, true);
+  assert.equal(read(firstArm.value, "setter").value, null);
+  const secondArm = retainDispatch(dispatchAccount, firstArm.value, caller, at, "setter", setterTarget, setter.signature.id);
+  assert.equal(secondArm.kind, "complete");
+  assert.equal(read(secondArm.value, "getter").value.execution === getterTarget, true);
+  assert.equal(read(secondArm.value, "setter").value.execution === setterTarget, true);
+  assert.equal(read(secondArm.value, "method").value, null);
+  assert.equal(read(secondArm.value, "getter", deniedAccount) === originalStop, true);
+  assert.throws(() => retainDispatch(dispatchAccount, secondArm.value, caller, at, "getter", getterTarget, getter.signature.id),
+    error => error.cause?.message === "A dispatch role has one actual reached execution at its occurrence.");
 });
 
 test("a bundled well-known class key retains one value decision without a runtime receiver lookup", async () => {

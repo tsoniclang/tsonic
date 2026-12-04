@@ -63,7 +63,6 @@ export interface ResolvedCallee {
 export interface TirAccessorApplication {
   readonly signature: SigId;
   readonly bindings: BindingVector;
-  readonly activation: BodyInstance | null;
 }
 
 export interface TirVirtualCallee {

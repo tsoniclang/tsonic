@@ -150,7 +150,7 @@ test("independent dispatch readiness rejects a crossed, omitted or relabelled de
   for (const dimension of ["work", "result-entries"]) {
     const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
     const original = dimension === "work" ? chargeWork(stopped, 1) : chargeResultEntries(stopped, 1);
-    assert.equal(verification.dispatchAt(stopped, unread, unread) === original, true);
+    assert.equal(verification.dispatchAt(stopped, unread, unread, "method") === original, true);
   }
 });
 
@@ -323,7 +323,7 @@ test("the same base constructor dispatches through the actual lexical or reached
   const applied = edges.find(row => row.dependent.reachedClass !== undefined);
   assert.equal(ordinary.target.execution.instance.body, baseRead.tsonic.body);
   assert.equal(applied.target.execution.instance.body, derivedRead.tsonic.body);
-  const selected = verification.dispatchAt(account, applied.dependent, applied.at);
+  const selected = verification.dispatchAt(account, applied.dependent, applied.at, "method");
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.signature, verification.tirBody(applied.target.execution.instance).signature);
   const required = verification.summaryOf(applied.target);
@@ -345,8 +345,8 @@ test("the same base constructor dispatches through the actual lexical or reached
     points: required.initialization.points.map(row => row === point ? wrongPoint : row) } }, verification, resources);
   assert.equal(crossedRead.kind, "complete");
   assert.equal(crossedRead.violations.some(row => row.rule === "initialization-cells-resolve"), true);
-  const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at) {
-    const proof = verification.dispatchAt(meter, caller, at);
+  const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at, role) {
+    const proof = verification.dispatchAt(meter, caller, at, role);
     return caller === applied.dependent && proof.kind === "complete" && proof.value !== null
       ? { kind: "complete", value: { ...proof.value, signature: verification.tirBody(ordinary.target.execution.instance).signature } }
       : proof;

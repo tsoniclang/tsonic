@@ -2772,8 +2772,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     for (const family of ["classBindings", "methodBindings", "capturedBindings"])
       vector[family] = [undefined, { kind: "bound", parameter: parameterDef(definitions.f, 0), type: 0 }];
     vector.selfBindings = [undefined, { kind: "rigid", owner: definitions.f }];
-    const getter = { signature: 1, bindings: vector, activation: { body, bindings: { kind: "instantiated", bindings: vector } } };
-    const setter = { signature: 2, bindings: vector, activation: null };
+    const getter = { signature: 1, bindings: vector };
+    const setter = { signature: 2, bindings: vector };
     const selected = { decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: definitions.field }],
       selectedDeclarations: [definitions.field, undefined], primary: definitions.field, read: 0, write: 0, getter: null, setter: null,
       bindings: emptyBindings(), location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null };
@@ -3877,7 +3877,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const selected = member();
     selected.decision.getter = { declaration: definitions.callee, role: "api-signature", signature: 1, body: null };
     selected.decision.location = { kind: "accessor" };
-    selected.getter = { signature: 1, bindings: emptyBindings(), activation: null };
+    selected.getter = { signature: 1, bindings: emptyBindings() };
     input.arena.projections.push({ id: 2, parent: null, projection: { kind: "method-value", member: selected } });
     supplied.scopeRows.body = [emptyScope(), emptyScope(), emptyScope()];
   };
@@ -4320,7 +4320,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     'argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")',
   ])}, completion=CompletionEndpoint(signature=sig:1, completion=t:1, yielded=null, sent=null), result=t:1, activation=null)`;
   const resolvedText = `ResolvedCallee(decision=${applicationText}, activation=null)`;
-  const accessorText = `TirAccessorApplication(signature=sig:1, bindings=${bindingsText}, activation=null)`;
+  const accessorText = `TirAccessorApplication(signature=sig:1, bindings=${bindingsText})`;
   for (const passing of ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"]) {
     const input = bodyFacts(); invocationFixture(input, setup());
     const row = input.origins.invocations[0];
@@ -4373,13 +4373,16 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${accessorText}, setter=null)`;
     const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
     const end = text.indexOf(accessorText) + accessorText.length - 1;
-    const earlier = `${text.slice(0, end)}, captures=[]${text.slice(end)}`;
-    const offset = end + 2;
-    const before = earlier.slice(0, offset).split("\n");
-    malformed(product.parseFacts, earlier, offset, ["end of record"], "captures", "an accessor with its own list", before.length, before.at(-1).length + 1);
+    for (const [field, value] of [["captures", "[]"], ["activation", "null"]]) {
+      const earlier = `${text.slice(0, end)}, ${field}=${value}${text.slice(end)}`;
+      const offset = end + 2;
+      const before = earlier.slice(0, offset).split("\n");
+      malformed(product.parseFacts, earlier, offset, ["end of record"], field, "a static accessor arm cannot name runtime evidence", before.length, before.at(-1).length + 1);
+    }
   });
-  await suite.test("an unknown value and a missing last field of the location and activation fields are rejected at the field's own position", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=required(failure="unwind"), receiver="by-reference")), getter=${accessorText}, setter=null)`;
+  await suite.test("an unknown value and a missing last field are rejected at the location or accessor binding field", () => {
+    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText})`;
+    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=required(failure="unwind"), receiver="by-reference")), getter=${getter}, setter=null)`;
     const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
     const refused = (changed, offset, expected, found, label) => {
       const before = changed.slice(0, offset).split("\n");
@@ -4387,7 +4390,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     };
     for (const [slot, unknown, values, found] of [
       ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"], "proved"],
-      ['activation=null', '"when-first-driven"', ['BodyInstance'], '"when-first-driven"'],
+      [`bindings=${fullBindingsText}`, "unqualified()", ["BindingVector"], "unqualified"],
     ]) {
       const start = text.indexOf(slot);
       equal(start >= 0 && text.indexOf(slot, start + 1) === -1, true, `${slot} is stated once`);
@@ -4441,12 +4444,12 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     selected.decision.location = { kind: "accessor" };
     selected.decision.getter = { declaration: definitions.callee, role: "api-body", signature: 1, body };
     selected.decision.setter = { declaration: definitions.callee, role: "api-signature", signature: 1, body: null };
-    selected.getter = { signature: 1, bindings: fullBindings, activation: { body, bindings: { kind: "instantiated", bindings: fullBindings } } };
-    selected.setter = { signature: 1, bindings: emptyBindings(), activation: null };
-    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText}, activation=BodyInstance(body=body:"${body}", bindings=instantiated(bindings=${fullBindingsText})))`;
+    selected.getter = { signature: 1, bindings: fullBindings };
+    selected.setter = { signature: 1, bindings: emptyBindings() };
+    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText})`;
     const getEndpoint = `HirCallableEndpoint(declaration=def:"${definitions.callee}", role="api-body", signature=sig:1, body=body:"${body}")`;
     const decision = `MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=${getEndpoint}, setter=${endpointText("api-signature")}, bindings=${bindingsText}, location=accessor())`;
-    await arenaTextCase("selected accessor retains full bindings and its separate optional activation", "projections",
+    await arenaTextCase("selected accessor retains full bindings and its separate qualified endpoint", "projections",
       [{ id: 0, parent: null, projection: { kind: "method-value", member: selected } }],
       [`ProjectionPath(id=path:0, parent=null, projection=method-value(member=MemberSelection(decision=${decision}, getter=${getter}, setter=${accessorText})))`]);
   }
@@ -4986,86 +4989,45 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   }, (input, supplied) => {
     for (const arena of [input.arena, supplied.canonicalArenas.get(ownerKey(owner()))]) arena.contexts[1].captures.push({ index: 1, location: 0, cell: 0 });
   }, [violation("invocation-contexts-correlated", nodeSite(1), invocationCaptureMessage)]);
-  const capturedAccessor = (kind, reversed, input, supplied) => {
-    accessorSelection(input, supplied);
-    const selected = input.arena.projections[2].projection.member;
-    if (kind === "setter") {
-      selected.setter = selected.getter; selected.getter = null;
-      selected.decision.setter = selected.decision.getter; selected.decision.getter = null;
-    }
-    const resolution = selected[kind]; const locations = captureLocations();
-    const captures = reversed ? [locations[1], locations[0]] : [locations[0], locations[1]];
-    const selectedBody = ids.encodeBodyId({ owner: definitions.callee, role: "function", ordinal: 0 });
-    const actual = tir(); actual.body = selectedBody; actual.owner = definitions.callee; actual.signature = 1;
-    actual.params = [parameterSyntax(actual, 0, { ...parameter(), kind: "optional" })];
-    actual.locals = [{ id: 0, declaration: itemRef(definitions.parameter), name: "argument", role: "parameter", capturedFrom: null, mutable: true, storage: 0 },
-      ...captures.map((capturedFrom, index) => ({ id: index + 1, declaration: { kind: "body", value: { body: capturedFrom.body, node: 1 } },
-        name: `capture${index}`, role: "capture", capturedFrom: clone(capturedFrom), mutable: true, storage: 0 }))];
-    actual.captures = rowsOf(captures); supplied.bodyRows.set(selectedBody, actual); supplied.bodyOwners.set(selectedBody, definitions.callee);
-    resolution.activation = { body: selectedBody, bindings: parametric() };
-    selected.decision[kind].body = selectedBody;
-    supplied.context.localExists = selected => locations.some(actual => actual.body === selected.body && Object.is(actual.local, selected.local));
-  };
-  await suite.test("selected accessor captures are opened only after their actual row admission", async () => {
+  await suite.test("selected accessor signatures are opened only after their actual role admission", async () => {
     const { collectSelectionChecks } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
     const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
     const limits = { maximumWork: 10000, maximumResultEntries: 10000 };
-    for (const kind of ["getter", "setter"]) {
+    for (const role of ["getter", "setter"]) {
       const input = bodyFacts();
       const supplied = setup(input);
-      capturedAccessor(kind, false, input, supplied);
+      accessorSelection(input, supplied);
       const selection = input.arena.projections[2].projection.member;
-      const arm = selection[kind];
-      const captures = supplied.bodyRows.get(arm.activation.body).captures;
-      const fields = [];
-      for (const field of ["signature", "activation"]) {
-        const value = arm[field];
-        Object.defineProperty(arm, field, { get() { fields.push(field); return value; } });
+      const selected = selection.getter;
+      if (role === "setter") {
+        selection.setter = selected;
+        selection.getter = null;
+        selection.decision.setter = selection.decision.getter;
+        selection.decision.getter = null;
       }
+      const signature = selected.signature;
+      let account = createAccount(limits);
       const reads = [];
-      for (const [position, capture] of captures.entries()) {
-        Object.defineProperty(captures, position, { get() { reads.push(position); return capture; } });
-      }
+      Object.defineProperty(selected, "signature", { get() {
+        reads.push(limits.maximumWork - remainingWork(account));
+        return signature;
+      } });
       const site = arenaSite("projection", "projection", 2);
-      const verify = (account, context, violations) => collectSelectionChecks(selection, site, context, violations, account);
-      const full = createAccount(limits);
-      const charges = [];
       const findings = [];
-      assert.equal(verify(full, { ...supplied.context, localExists: local => {
-        charges.push(limits.maximumWork - remainingWork(full));
-        return supplied.context.localExists(local);
-      } }, findings), null);
+      const verify = () => collectSelectionChecks(selection, site, supplied.context, findings, account);
+      assert.equal(verify(), null);
       assert.deepEqual(findings, []);
-      assert.deepEqual(fields, ["signature", "activation"]);
-      assert.deepEqual(reads, [0, 1]);
-      assert.equal(charges[1], charges[0] + 1);
-      const complete = limits.maximumWork - remainingWork(full);
-      for (let maximumWork = charges[0] - 1; maximumWork < complete; maximumWork += 1) {
-        reads.length = 0;
-        fields.length = 0;
-        const account = createAccount({ ...limits, maximumWork });
-        const partial = [];
-        const stop = verify(account, supplied.context, partial);
-        assert.notEqual(stop, null);
-        assert.equal(stop === accountFailure(account), true);
-        assert.equal(verify(account, supplied.context, partial) === stop, true);
-        assert.deepEqual(partial, []);
-        assert.deepEqual(fields, ["signature", "activation"]);
-        assert.deepEqual(reads, charges.flatMap((cost, position) => cost <= maximumWork ? [position] : []), kind);
-      }
+      assert.equal(reads.length, 1);
+      const before = reads[0] - 1;
+      reads.length = 0;
+      account = createAccount({ ...limits, maximumWork: before });
+      const refused = verify();
+      assert.notEqual(refused, null);
+      assert.equal(refused === accountFailure(account), true);
+      assert.equal(verify() === refused, true);
+      assert.deepEqual(reads, []);
     }
   });
-  const accessorLocationMessage = "A selected accessor retains its actual captured storage locations.";
-  for (const kind of ["getter", "setter"]) for (const reversed of [false, true]) {
-    for (const mode of ["body row hole", "body row naming no local"]) {
-      await factOpposite(`selected ${kind} capture: ${mode}, in actual ${reversed ? "reverse" : "forward"} order`,
-        (input, supplied) => capturedAccessor(kind, reversed, input, supplied), (input, supplied) => {
-          const rows = supplied.bodyRows.get(input.arena.projections[2].projection.member[kind].activation.body).captures;
-          if (mode === "body row hole") delete rows[1];
-          if (mode === "body row naming no local") rows[1].local = { body: otherBody, local: 9 };
-        }, [violation("capture-locations-exact", arenaSite("projection", "projection", 2), accessorLocationMessage)]);
-    }
-  }
 
   await suite.test("every numeric identity decoder rejects a different prefix, string payload and bare scalar at its actual field", () => {
     const read = emptyFactsText.replace("reads=[]", `reads=${arrayText(["InitializationFact(node=n:0, place=p:0, assigned=false)"])}`);

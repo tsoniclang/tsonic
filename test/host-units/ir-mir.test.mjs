@@ -1698,7 +1698,7 @@ test("MIR decision-root collection shares admission across bindings, components 
   const applied = { ...application, bindings: vector, implementationBindings: vector, completion: { ...application.completion, yielded: 1, sent: 1 },
     parameters: [{ kind: "omitted", type: 1 }] };
   const callable = { decision: applied, activation: instance };
-  const accessor = { signature: applied.completion.signature, bindings: vector, activation: instance };
+  const accessor = { signature: applied.completion.signature, bindings: vector };
   const selectedMember = { decision: { ...member.decision, bindings: vector, getter: endpoint, setter: apiEndpoint }, getter: accessor, setter: accessor };
   const decisions = [
     { kind: "library", declaration: endpoint.declaration, bindings: vector },
@@ -2570,7 +2570,7 @@ for (const write of [false, true]) test(`MIR refuses a selected ${write ? "sette
     parameters: write ? [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }] : [],
     completion: { signature: identities.sigId(selectedSignature), completion: identities.tyId(result), yielded: null, sent: null },
     result: identities.tyId(result) }, activation: null };
-  const accessor = { signature: activation.decision.completion.signature, bindings: bindingVector, activation: null };
+  const accessor = { signature: activation.decision.completion.signature, bindings: bindingVector };
   const selection = { decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: propertyDefinition }],
     selectedDeclarations: [propertyDefinition], primary: propertyDefinition, read: identities.tyId(1), write: identities.tyId(1),
     getter: getterEndpoint, setter: setterEndpoint, bindings: bindingVector, location: { kind: "accessor" } }, getter: write ? null : accessor, setter: write ? accessor : null };
@@ -2938,7 +2938,7 @@ for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-
   const forged = structuredClone(body);
   forged.blocks[0].statements[1].value.aggregate.fields[0].member = {
     decision: { ...decision, location: { kind: "accessor" }, setter: endpoint },
-    getter: null, setter: { signature: endpoint.signature, bindings: bindingVector, activation: null },
+    getter: null, setter: { signature: endpoint.signature, bindings: bindingVector },
   };
   same(verified(forged, accessorInput), [expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 })],
     "a named accessor with the same written type never authenticates a physical aggregate field");
@@ -4403,8 +4403,8 @@ test("MIR member keys, origins and accessor endpoints retain exact nested select
     const decision = { key, origins, selectedDeclarations: [endpoint.declaration], primary: endpoint.declaration,
       read: null, write: 1, getter, setter: getter, bindings: bindingVector, location: { kind: "accessor" } };
     const decisionText = `MemberDecision(key=${keyText}, origins=[${originsText}], selectedDeclarations=[def:"D[M[P[p];m];run]"], primary=def:"D[M[P[p];m];run]", read=null, write=t:1, getter=${getterText}, setter=${getterText}, bindings=${bindingText}, location=accessor())`;
-    const accessor = { signature: application.completion.signature, bindings: bindingVector, activation: null };
-    const accessorText = `TirAccessorApplication(signature=sig:0, bindings=${bindingText}, activation=null)`;
+    const accessor = { signature: application.completion.signature, bindings: bindingVector };
+    const accessorText = `TirAccessorApplication(signature=sig:0, bindings=${bindingText})`;
     const selected = { decision, getter: accessor, setter: accessor };
     const selectedText = `MemberSelection(decision=${decisionText}, getter=${accessorText}, setter=${accessorText})`;
     const place = { id: 0, storage: 1, base: { kind: "place", place: 1, projection: { kind: "field", member: selected }, tir: nodeRef }, origin };

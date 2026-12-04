@@ -3,7 +3,7 @@ import type { DataflowStop } from "../dataflow/contract.js";
 import { chargeWork } from "../dataflow/index.js";
 import type { ProgramVerificationResult, ProgramSite, ModuleBodies, ProgramIndex, ProgramVerificationContext, PublishedBody, VerifyModuleBodies } from "./contract.js";
 import type { ArgumentTransport, MetadataKey, ObservationsVerification, RelationalOwner, SummaryKey } from "../ir-facts/contract.js";
-import type { MemberSelection, ResolvedCallee, TirChapterSyntax, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirChapterSyntax, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import { summaryKey, verifyFacts, verifyObservations } from "../ir-facts/index.js";
 import { verifyMir } from "../ir-mir/index.js";
@@ -80,10 +80,6 @@ function verifyReferenceRoots(
   function callee(value: Pick<ResolvedCallee, "activation">, path: string): void {
     if (value.activation !== null) instance(value.activation, path + ".activation");
   }
-  function selection(value: MemberSelection, path: string): void {
-    if (value.getter !== null) callee(value.getter, path + ".getter");
-    if (value.setter !== null) callee(value.setter, path + ".setter");
-  }
   for (const [position, constant] of published.mir.constants.entries()) {
     const path = "mir.constants[" + position + "].value";
     switch (constant.value.kind) {
@@ -99,9 +95,6 @@ function verifyReferenceRoots(
       case "observation": break;
     }
   }
-  for (const [position, place] of published.mir.places.entries()) {
-    if ((place.base.kind === "place" || place.base.kind === "checked") && place.base.projection.kind === "field") selection(place.base.projection.member, "mir.places[" + position + "].base.projection.member");
-  }
   for (const [blockIndex, block] of published.mir.blocks.entries()) {
     const path = "mir.blocks[" + blockIndex + "]";
     for (const [position, statement] of block.statements.entries()) {
@@ -109,9 +102,6 @@ function verifyReferenceRoots(
       const value = statement.value;
       const valuePath = path + ".statements[" + position + "].value";
       if (value.kind === "closure") instance(value.instance, valuePath + ".instance");
-      else if (value.kind === "aggregate" && (value.aggregate.kind === "object" || value.aggregate.kind === "record")) {
-        for (const [fieldIndex, field] of value.aggregate.fields.entries()) selection(field.member, valuePath + ".aggregate.fields[" + fieldIndex + "].member");
-      }
     }
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, path + ".terminator.callee.instance");
@@ -120,9 +110,6 @@ function verifyReferenceRoots(
     }
   }
   for (const facts of published.facts) {
-  for (const [position, projection] of facts.arena.projections.entries()) {
-    if (projection.projection.kind === "field" || projection.projection.kind === "method-value") selection(projection.projection.member, "facts.arena.projections[" + position + "].projection.member");
-  }
   for (const [position, invocation] of facts.origins.invocations.entries()) {
     for (const [alternativeIndex, alternative] of invocation.alternatives.entries()) {
       const path = "facts.origins.invocations[" + position + "].alternatives[" + alternativeIndex + "]";
@@ -142,9 +129,6 @@ function verifyReferenceRoots(
   for (const [position, location] of facts.rawLocations.entries()) metadata(location.layout.metadata, "facts.rawLocations[" + position + "].layout.metadata");
   for (const [position, field] of facts.fieldBindings.entries()) metadata(field.field.metadata, "facts.fieldBindings[" + position + "].field.metadata");
   for (const [position, record] of facts.recordBindings.entries()) metadata(record.layout.metadata, "facts.recordBindings[" + position + "].layout.metadata");
-  for (const [position, closed] of facts.closedArrays.entries()) {
-    if (closed.kind === "closed") for (const [elementIndex, element] of closed.elements.entries()) selection(element, "facts.closedArrays[" + position + "].elements[" + elementIndex + "]");
-  }
   }
   for (const [position, observation] of published.observations.rows.entries()) {
     const path = "observations.rows[" + position + "]";

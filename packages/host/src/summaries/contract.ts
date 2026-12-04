@@ -55,7 +55,7 @@ export interface DependencyDeps {
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
   readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase>, role: "getter" | "setter",
-    application: TirAccessorApplication) => SummaryKey | null;
+    application: TirAccessorApplication) => DataflowResult<SummaryKey>;
   readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication) =>
     DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;

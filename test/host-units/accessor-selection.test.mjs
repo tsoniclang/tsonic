@@ -153,8 +153,7 @@ for (const [access, sourceText] of accesses) {
       assert.deepEqual(reached[index].bindings, request.bindings.bindings);
     }
     assert.equal(selected.expression.id, member.expression.id);
-    if (read !== null) assert.equal(read.activation, null);
-    if (write !== null) assert.equal(write.activation, null);
+    for (const arm of reached) assert.deepEqual(Object.keys(arm).sort(), ["bindings", "signature"]);
 
     const ready = typed.value.verifierOf(input.snapshot.entryPoint);
     assert.ok(ready);
@@ -194,6 +193,49 @@ test("an ordinary same-carrier member still lowers to a physical field", () => {
     .flatMap(body => body.mir.places).filter(place => place.base.kind === "place" && place.base.projection.kind === "field");
   assert.equal(locations.some(place => place.base.projection.member.decision.location.kind === "data"
     && place.base.projection.member.getter === null && place.base.projection.member.setter === null), true);
+});
+
+test("actual class accessor occurrences demand their own reached execution and provided count", () => {
+  for (const [source, owner, roles] of [
+    ["return new Box(flag).value;", "run", ["getter"]],
+    ["return new Box(flag).value = !flag;", "run", ["setter"]],
+    ["return new Box(flag).value ||= !flag;", "run", ["getter", "setter"]],
+    ["return new Box(flag).via();", "Box/via", ["getter"]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box {
+        constructor(public held: boolean) {}
+        get value(): boolean { return this.held; }
+        set value(next: boolean) { this.held = next; }
+        via(): boolean { return this.value; }
+      }
+      export function run(flag: boolean): boolean { ${source} }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const { required } = typed.value;
+    const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [box] = chapter.tree.statements.nodes;
+    const item = role => box.members.nodes.find(row => row.kind === (role === "getter" ? "GetAccessor" : "SetAccessor"));
+    const edges = required.dependencies.filter(row => row.reason === "getter" || row.reason === "setter");
+    assert.deepEqual(edges.map(row => row.reason), roles);
+    assert.equal(new Set(edges.map(row => row.at.node)).size, 1);
+    for (const edge of edges) {
+      const { at, dependent, reason, target } = edge;
+      assert.equal(at.body.includes(`;${owner}]`), true);
+      assert.equal(target.kind, "body");
+      assert.equal(target.execution.instance.body, item(reason).tsonic.body);
+      assert.equal(target.execution.provided, reason === "getter" ? 0 : 1);
+      const actual = required.dispatchAt(account, dependent, at, reason);
+      assert.equal(actual.kind, "complete");
+      assert.equal(actual.value.execution === target.execution, true);
+      const ordinary = required.dispatchAt(account, dependent, at, "method");
+      assert.equal(ordinary.value, null);
+    }
+  }
 });
 
 test("an accessor continuation rejects a completed equal-carrier peer result before opening its setter", tester => {
