@@ -3,14 +3,14 @@ import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedClassTestOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -829,7 +829,23 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const { constraint } = item.reached;
       const { operator } = constraint;
       const [first, second] = constraint.operands;
-      let reference: QualifiedOperatorPresence | null = null;
+      let qualification: OperatorQualification | null = null;
+      if (operator === "instanceof" && first !== undefined && second !== undefined
+        && resolved(first).kind !== "error" && resolved(second).kind !== "error") {
+        let stopped: ReturnType<typeof admitTypePublicationStep> = null;
+        const source = checkedClassTestOf(constraint.occurrence, {
+          nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
+          typeOf: type => readType(deps.types, type),
+          admit: (work, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, work, records)) === null,
+        });
+        const cut = stopped ?? (source === null ? null : admitTypePublicationStep(deps.typeWork, 2, 1));
+        if (cut !== null) {
+          const origin = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence })?.origin
+            ?? deps.hirBody(constraint.occurrence.body).root.origin;
+          return refuseTypeConstruction(deps.typeWork, cut, origin, unit);
+        }
+        if (source !== null) qualification = { kind: "class-test", source };
+      }
       if ((operator === "==" || operator === "!=" || operator === "===" || operator === "!==") && first !== undefined && second !== undefined) {
         const left = resolved(first);
         const right = resolved(second);
@@ -856,12 +872,12 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
               const presence = deps.sourceFields(item.set.body)?.presence(field, "read");
               const stop = admitTypePublicationStep(deps.typeWork, 0);
               if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
-              if (presence != null) reference = { operand, at: selected.value, presence };
+              if (presence != null) qualification = { kind: "absence", operand, at: selected.value, presence };
             }
           }
         }
       }
-      return deps.rules.constraints.op.evaluate({ ...common, constraint, reference });
+      return deps.rules.constraints.op.evaluate({ ...common, constraint, qualification });
     }
     case "flow": case "literal": {
       const reached = item.reached;

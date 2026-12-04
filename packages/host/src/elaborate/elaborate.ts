@@ -1354,10 +1354,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         tsonic: { role, storage, calculation, selection, ...valueOf(position, storage, node.origin) } };
     }
     const operation = operations[position] ?? compilerDefect("open position: no operator decision at the binary expression", node.origin);
+    const selected = operation.decision.operation;
+    if (selected.kind === "class-test" && (role !== "comparison" || node.operatorToken.kind !== "InstanceOfKeyword"
+      || selected.qualifier.body !== body.body || selected.qualifier.node !== node.right.id || operation.permissionScope !== null))
+      return callerDefect("a class test retains its original named class operand", node.origin);
     read.operations.add(position);
     const token = node.operatorToken;
     return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null,
-      left: expressionOf(node.left), operatorToken: { ...header(token), kind: token.kind, tsonic: null }, right: expressionOf(node.right),
+      left: expressionOf(node.left), operatorToken: { ...header(token), kind: token.kind, tsonic: null },
+      right: selected.kind === "class-test" ? declarationNameExpression(node.right) : expressionOf(node.right),
       tsonic: { role, operation: { kind: "decided", decision: operation }, ...valueOf(position, operation.decision.result, node.origin) } };
   };
 
@@ -1909,7 +1914,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           expressions[position] = binary(node, position);
         } else {
           admitBinary(node, position);
-          visit(node.right);
+          if (operations[position]?.decision.operation.kind !== "class-test") visit(node.right);
           visit(node.left);
         }
         return;

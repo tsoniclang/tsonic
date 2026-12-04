@@ -1677,7 +1677,7 @@ test("actual Rules propagate only dependent error operands with every original c
     constraint, variables: system.variables, candidates: [], evidence: [...values, system.evidence[2]] });
   assert.equal(enumeration.kind, "ok");
   const evaluate = operands => scheme.evaluate({ constraint, contribution: enumeration.value[0],
-    evidence: [...operands, system.evidence[2]], reads: [], candidates: [], reference: null });
+    evidence: [...operands, system.evidence[2]], reads: [], candidates: [], qualification: null });
   const combined = evaluate(values);
   assert.equal(combined.kind, "ok");
   assert.equal(combined.value.decision.kind, "error");

@@ -629,6 +629,21 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
 // below its top, and this verifier has no substitution.
 function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: OperatorConstraint,
   operation: OperationDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const classTest = constraint.operator === "instanceof";
+  if (classTest) {
+    const selected = operation.operation;
+    const qualifier = constraint.operands[1];
+    const captured = qualifier === undefined ? undefined : input.types.terms[qualifier];
+    const applied = captured?.kind === "open" && captured.group === input.group.id ? finals.get(captured.variable)?.type : qualifier;
+    const type = applied === undefined ? undefined : input.types.terms[applied];
+    const result = input.types.terms[operation.result];
+    if (selected.kind !== "class-test" || constraint.operands.length !== 2 || constraint.permissionScope !== null
+      || selected.qualifier.body !== constraint.occurrence.body || selected.qualifier.node === constraint.occurrence.node
+      || type?.kind !== "declared" || type.facet !== "value" || type.definition !== selected.target.owner
+      || !input.nodeExists({ kind: "body", value: selected.qualifier }) || !input.nodeExists({ kind: "item", value: selected.target })
+      || operation.execution.kind !== "pure" || result?.kind !== "primitive" || result.primitive !== "bool")
+      emit(output, "operation-types", site, "class-test");
+  } else if (operation.operation.kind === "class-test") emit(output, "operation-types", site, "class-test");
   if (constraint.operator === "array-extent") {
     const selected = operation.operation;
     const receiver = operation.operands[0];
@@ -660,7 +675,7 @@ function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<numbe
     const selected = expected(constrained);
     return selected === null || stated === selected;
   };
-  if (operation.operands.length !== constraint.operands.length || operation.operands.some((type, index) => {
+  if (operation.operands.length !== (classTest ? 1 : constraint.operands.length) || operation.operands.some((type, index) => {
     const constrained = constraint.operands[index];
     return constrained === undefined || !agrees(type, constrained);
   }) || !agrees(operation.result, constraint.result)) emit(output, "operation-types", site, "operation");

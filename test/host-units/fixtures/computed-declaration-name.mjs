@@ -195,7 +195,7 @@ export async function checkParenthesizedComputedDeclarationNames() {
   const falseExecution = { ...outer, tsonic: executing.tsonic };
   const falseName = { ...name, expression: falseExecution };
   verifyDeclarationNames([{ ...property, name: falseName }, falseName, { ...executing, tsonic: role }], original,
-    { read: () => null, stop: () => null }, () => null, emit);
+    { read: () => null, test: () => null, stop: () => null }, () => null, emit);
   assert.deepEqual(diagnostics, [["occurrence-role", outer.id], ["occurrence-role", executing.id]]);
 }
 

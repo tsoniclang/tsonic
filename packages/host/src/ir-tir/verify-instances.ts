@@ -4,7 +4,7 @@ import { encodeKey } from "../ids/index.js";
 import type { Cause } from "../diag/contract.js";
 import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
-import type { CheckedClassCallQualifier, CheckedPhase, Expression, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
+import type { CheckedClassCallQualifier, CheckedClassTest, CheckedPhase, Expression, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
 import { checkedClassMemberTemplateOf, childrenOfSyntax, classQualifierTerminalOf, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
@@ -51,6 +51,7 @@ const causeIdentity = (cause: Cause): string => cause.kind === "diagnostic"
 export const verifyDeclarationNames = <Stop extends object>(
   nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">,
   classQualifier: { readonly read: (call: NodeRef, method: DefId) => CheckedClassCallQualifier | null;
+    readonly test: (at: NodeRef, original: HirNode) => CheckedClassTest | null;
     readonly stop: () => Stop | null },
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null => {
@@ -84,6 +85,19 @@ export const verifyDeclarationNames = <Stop extends object>(
   };
   for (const node of nodes) if (node.kind === "PropertySignature" || node.kind === "MethodSignature") parents.set(node.id, node);
   for (const node of nodes) {
+    if (node.kind === "BinaryExpression" && node.tsonic.role === "comparison" && node.tsonic.operation.kind === "decided") {
+      const selected = node.tsonic.operation.decision.decision.operation;
+      if (selected.kind === "class-test") {
+        const original = originals.get(node.id);
+        const proof = original === undefined ? null : classQualifier.test({ body: selected.qualifier.body, node: node.id }, original);
+        const stopped = classQualifier.stop();
+        if (stopped !== null) return stopped;
+        if (proof === null || proof.operand !== node.left.id || proof.qualifier !== node.right.id || proof.qualifier !== selected.qualifier.node
+          || proof.target.owner !== selected.target.owner || proof.target.node !== selected.target.node)
+          emit("operation-type", node, "a native class test requires its independently checked operand and class qualifier");
+        else markName(node.right);
+      }
+    }
     if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
       && node.tsonic.selection.kind === "decided") {
       const location = node.tsonic.selection.decision.decision.location;

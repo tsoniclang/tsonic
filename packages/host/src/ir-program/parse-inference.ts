@@ -391,7 +391,7 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
 }
 
 export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: OperationIdentity) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","array-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
+  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -416,6 +416,10 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
           return fieldText<boolean, Root>(cursor, fields, "negated", (next, done) => atomicText(next, readBoolean, done), negatedValue =>
     atomicText(cursor, next => closeRecord(next, fields), () =>
         acceptText({ kind: label, negated: negatedValue }, finish)));
+        case "class-test":
+          return fieldText<ItemNodeRef, Root>(cursor, fields, "target", (next, done) => atomicText(next, readItemNodeRef, done), target =>
+            fieldText<NodeRef, Root>(cursor, fields, "qualifier", (next, done) => atomicText(next, readNodeRef, done), qualifier =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, target, qualifier }, finish))));
         case "array-extent":
           return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
             fieldText<ReceiverAccess, Root>(cursor, fields, "holding", (next, done) =>

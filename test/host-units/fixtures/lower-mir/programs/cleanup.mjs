@@ -1,6 +1,6 @@
 // S-2, S-3, S-6 (spec/inputs/WALKTHROUGH-PROGRAMS.md): exits through cleanup.
 import { T, arrayIteration, builders, callee, declareType, def, direct, invoking, library, mapped, narrowed, native,
-  protocol, selected, selection, signature, step, typedBody } from "../typed.mjs";
+  operation, protocol, selected, selection, signature, step, typedBody, value } from "../typed.mjs";
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 const SUB = native("-", "int32", [T.int32, T.int32], T.int32);
@@ -82,7 +82,10 @@ export function s3(variant) {
       r.returns(r.id("n", 0, T.int32))) });
 
   const b = builders("s3");
-  const INSTANCE_OF = selected({ kind: "type-query" }, [T.unknown], T.bool);
+  const predicate = b.binary(b.id("e", 1, T.unknown), "InstanceOfKeyword",
+    { $: "class qualifier", kind: "Identifier", text: "Failure", tsonic: { role: "declaration-name-expression" } },
+    at => ({ ...value(T.bool), role: "comparison", operation: operation(selected({ kind: "class-test",
+      target: { owner: def("Failure"), node: 0 }, qualifier: b.nodeRef(at("class qualifier")) }, [T.unknown], T.bool)) }));
   const program = typedBody("s3", { signature: SIG_S3, completion: T.int32,
     locals: [["n", "parameter", T.int32], ["e", "catch", T.unknown]], params: [[0, "required", T.int32]],
     root: b.block({ $: "try", ...b.tryStatement(
@@ -90,7 +93,7 @@ export function s3(variant) {
         at => ({ callee: callee("risky", SIG_RISKY, [mapped(0, 0)], T.int32), receiver: null,
           arguments: [{ kind: "provided", parameter: 0, expression: at("n-argument") }] })) })),
       b.catchClause(b.variable(b.declName("e", 1), 1, T.unknown), b.block(
-        b.ifElse({ $: "e instanceof Failure", ...b.comparison(b.id("e", 1, T.unknown), "InstanceOfKeyword", b.global("Failure", "Failure", T.unknown), INSTANCE_OF) },
+        b.ifElse({ $: "e instanceof Failure", ...predicate },
           b.returns(b.arithmetic(
             { $: "e.code", ...b.property({ $: "e#narrowed", ...b.id("e", 1, FAILURE, { value: { narrowing: narrowed(T.unknown, FAILURE, variant) } }) },
               "code", b.read(T.int32, selection("code", T.int32, T.int32, direct("by-reference")))) },

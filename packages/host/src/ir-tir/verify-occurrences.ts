@@ -1024,6 +1024,15 @@ export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, quali
   if (decision.operation.kind === "array-extent"
     && (node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "array-extent"))
     emit("operation-type", node, "an array extent may only select its actual checked property read");
+  const classTest = node.kind === "BinaryExpression" && node.operatorToken.kind === "InstanceOfKeyword";
+  if (classTest || decision.operation.kind === "class-test") {
+    const result = table.terms[decision.result];
+    if (decision.operation.kind !== "class-test" || !classTest || node.tsonic.role !== "comparison"
+      || decision.execution.kind !== "pure" || outcome.decision.permissionScope !== null || decision.operands.length !== 1
+      || typedValueOf(node.left)?.convertedType !== decision.operands[0] || result?.kind !== "primitive" || result.primitive !== "bool")
+      emit("operation-type", node, "a class predicate takes one original value, a qualified class name and a Boolean result");
+    return;
+  }
   if (decision.operation.kind === "absence-test" && node.kind === "BinaryExpression") {
     const operator = node.operatorToken.kind;
     const left = decision.operands[0];

@@ -410,7 +410,7 @@ export function decisionReferences(
           if (meter.exhausted) return;
         }
         break;
-      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test": case "array-extent":
+      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test": case "array-extent": case "class-test":
       case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset": case "type-query": case "discard": break;
     }
   };

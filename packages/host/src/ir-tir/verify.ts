@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, Sour
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
-import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
+import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedClassTestOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
   checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
@@ -102,14 +102,21 @@ function verifyAccessorUse<Stop extends object>(input: TirSemanticVerifierInput,
 
 function sourceClassQualifierOf<Stop extends object>(input: TirSemanticVerifierInput, admit: TirReadyReadAdmission<Stop>) {
   let stopped: Stop | null = null;
+  const read = {
+    nodeOf: input.nodeOf, bindingOf: input.bindingOf, typeOf: (type: TyId) => input.types.terms[type],
+    itemOf: (definition: DefId) => {
+      const reference = input.declarationSourceOf(definition);
+      return reference?.kind === "item" && reference.value.owner === definition ? input.nodeOf(reference) : null;
+    },
+    admit: (work: number, records: number) => (stopped ??= admit({ kind: "source-field-proof", work, records })) === null,
+  };
   return {
-    read: (call: NodeRef, method: DefId) => checkedClassCallQualifierOf(call, method, {
-      nodeOf: input.nodeOf, bindingOf: input.bindingOf, typeOf: type => input.types.terms[type],
-      itemOf: definition => {
-        const reference = input.declarationSourceOf(definition);
-        return reference?.kind === "item" && reference.value.owner === definition ? input.nodeOf(reference) : null;
+    read: (call: NodeRef, method: DefId) => checkedClassCallQualifierOf(call, method, read),
+    test: (at: NodeRef, original: HirNode) => checkedClassTestOf(at, { ...read,
+      nodeOf: reference => {
+        const source = input.nodeOf(reference);
+        return reference.kind === "body" && reference.value.node === at.node && source !== original ? null : source;
       },
-      admit: (work, records) => (stopped ??= admit({ kind: "source-field-proof", work, records })) === null,
     }),
     stop: () => stopped,
   };

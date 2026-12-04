@@ -811,6 +811,30 @@ export function verifyValues(
         || local !== null && (actualLocal?.body !== local.body || actualLocal.local !== local.local))
         report("operation-selected", site);
     }
+    if (identity.kind === "class-test") {
+      if (!admitWork(meter, 3)) return null;
+      const occurrence = source?.node;
+      const result = term(decision.result);
+      if (meter.exhausted) return null;
+      if (occurrence?.kind !== "BinaryExpression" || occurrence.operatorToken.kind !== "InstanceOfKeyword"
+        || identity.qualifier.node !== occurrence.right.id || value.kind !== "unary" || decision.execution.kind !== "pure"
+        || decision.operands.length !== 1 || result?.kind !== "primitive" || result.primitive !== "bool") {
+        report("operation-selected", site);
+      } else {
+        let subject = occurrence.left;
+        while (subject.kind === "ParenthesizedExpression") {
+          if (!admitWork(meter, 1)) return null;
+          subject = subject.expression;
+        }
+        if (subject.kind === "Identifier" && subject.tsonic.role === "value" && subject.tsonic.resolution.kind === "local"
+          && subject.tsonic.conversion.kind === "identity" && subject.tsonic.narrowing === null) {
+          if (!admitWork(meter, 2)) return null;
+          const base = value.operand.kind === "place" ? body.places[value.operand.place]?.base : undefined;
+          const actual = base?.kind === "local" ? body.locals[base.local]?.source : undefined;
+          if (!sameSourceLocal(actual, subject.tsonic.resolution.local)) report("operation-selected", site);
+        }
+      }
+    }
     if (value.kind === "convert") {
       if (!reference(value.to, site)) return null;
       match(decision.result, value.to, "operation-selected", site);

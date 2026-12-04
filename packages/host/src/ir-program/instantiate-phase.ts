@@ -302,6 +302,14 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
     case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator":
     case "absence-test": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
     case "type-query": case "discard": return borrowPhase(scan, 1, value);
+    case "class-test": return paidPhase(scan, 3, () =>
+      paidPhase(scan, 2, () => {
+        const { owner, node } = value.target;
+        return paidPhase(scan, 2, () => {
+          const { body, node: qualifier } = value.qualifier;
+          return { kind: "copied", value: () => ({ kind: "class-test", target: { owner, node }, qualifier: { body, node: qualifier } }) };
+        });
+      }));
     case "array-extent": return paidPhase(scan, 4, () => {
       const { owner, node } = value.declaration;
       const holding = value.holding;

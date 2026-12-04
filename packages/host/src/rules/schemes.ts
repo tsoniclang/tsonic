@@ -237,7 +237,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
       });
       const evidence = operands.map(operand => operand.value);
       const operation = value.operator === "array-extent" ? selectArrayExtent(deps, value, evidence)
-        : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.reference);
+        : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification);
       if (variable === null && value.result !== operation.result)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);
       const key = input.contribution.key;

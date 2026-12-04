@@ -704,6 +704,10 @@ export function verifySelections(
     const identity = selected.decision.operation;
     if (identity.kind === "library" || identity.kind === "core") definition(identity.declaration, site);
     if (identity.kind === "array-extent") definition(identity.declaration.owner, site);
+    if (identity.kind === "class-test") {
+      definition(identity.target.owner, site);
+      if (identity.qualifier.body !== body.body || !knownNode(identity.qualifier.node)) report("tir-node-resolves", site);
+    }
     if (identity.kind === "protocol") for (const step of identity.steps) {
       if (step.operation.kind === "core") definition(step.operation.declaration, site);
       if (step.operation.kind === "call") {

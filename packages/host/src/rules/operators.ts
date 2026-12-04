@@ -1,6 +1,6 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
-import type { OperationDecision, QualifiedOperatorPresence } from "../ir-infer/contract.js";
+import type { OperationDecision, OperatorQualification } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence } from "../ir-types/contract.js";
 import { internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive, nativeAbsenceComparisonOf, nativeCarrierOf, readType, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -44,7 +44,9 @@ function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId
 }
 
 export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | HirBinaryOperator, operands: readonly TypeEvidence[],
-  occurrence: NodeRef, origin: Origin | null, reference: QualifiedOperatorPresence | null): OperationDecision {
+  occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null): OperationDecision {
+  if (qualification?.kind === "class-test" && operator !== "instanceof")
+    return callerDefect("only its authored class test can use a native class qualifier", origin);
   const terms = operands.map(operand => readType(deps.types, operand.type));
   const named = terms.map(termName).join(" and ");
   if (terms.some(term => term.kind === "open")) return callerDefect(`the operator ${operator} over ${named} at ${at(occurrence)}: an operand is an unsolved variable`, origin);
@@ -82,6 +84,19 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
   const carrier = terms[0];
   if (terms.length !== 2 || !form.binary || left === undefined || right === undefined || carrier === undefined)
     return callerDefect(`the operator ${operator} with ${terms.length} operands at ${at(occurrence)}`, origin);
+  if (operator === "instanceof") {
+    if (qualification?.kind !== "class-test")
+      return notDecidedYet(`the actual native class target of instanceof at ${at(occurrence)}`, origin);
+    const { source } = qualification;
+    const target = terms[1];
+    if (left.component.kind !== "body" || left.component.value.body !== occurrence.body || left.component.value.node !== source.operand
+      || right.component.kind !== "body" || right.component.value.body !== occurrence.body || right.component.value.node !== source.qualifier
+      || target?.kind !== "declared" || target.facet !== "value" || target.definition !== source.target.owner)
+      return callerDefect("a native class test requires its actual subject and class qualifier", origin);
+    return { kind: "selected", operation: { kind: "class-test", target: source.target, qualifier: right.component.value },
+      operands: [left.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
+  }
+  const reference = qualification?.kind === "absence" ? qualification : null;
   const equality = operator === "==" || operator === "===" || operator === "!=" || operator === "!==";
   const presence = reference?.presence;
   if (reference !== null) {

@@ -250,13 +250,14 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
       case "string-operator": return stringOperatorSchema.stage(value);
       case "boolean-operator": return booleanOperatorSchema.stage(value);
       case "absence-test": return absenceTestSchema.stage(value);
+      case "class-test": return classTestSchema.stage(value);
       case "array-extent": return arrayExtentOperationSchema.stage(value);
       case "object-construction": return objectConstructionSchema.stage(value);
       case "array-construction": return arrayConstructionSchema.stage(value);
@@ -302,6 +303,12 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   const absenceTestSchema = recordSchema<AbsenceTestRecord>("AbsenceTest", "absence-test", read => {
     const negated = read("negated", () => booleanSchema, value => value.negated);
     return { fields: [negated], value: () => ({ kind: "absence-test", negated: negated.value() }) };
+  });
+
+  const classTestSchema = recordSchema<Extract<OperationIdentity, { readonly kind: "class-test" }>>("ClassTest", "class-test", read => {
+    const target = read("target", () => itemNodeRefSchema, value => value.target);
+    const qualifier = read("qualifier", () => nodeRefSchema, value => value.qualifier);
+    return { fields: [target, qualifier], value: () => ({ kind: "class-test", target: target.value(), qualifier: qualifier.value() }) };
   });
 
   const holdingSchema = enumSchema("ArrayExtentHolding", ["in-place", "by-reference"]);

@@ -621,8 +621,21 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       }
       value(lowering, payload, node);
       if (payload.operation.kind !== "decided") return callerDefect("a deferred operation", node.origin);
+      const selected = payload.operation.decision;
+      const operation = selected.decision.operation;
+      if (operation.kind === "class-test") {
+        if (payload.role !== "comparison" || node.operatorToken.kind !== "InstanceOfKeyword"
+          || operation.qualifier.body !== lowering.body.body || operation.qualifier.node !== node.right.id
+          || node.right.tsonic === null || !("role" in node.right.tsonic) || node.right.tsonic.role !== "declaration-name-expression"
+          || selected.decision.execution.kind !== "pure" || selected.decision.operands.length !== 1 || selected.permissionScope !== null)
+          return callerDefect("a native class test must retain its one value operand and its original class qualifier", node.origin);
+        lowering.work.push({ kind: "operation", node, operation: selected, form: "unary" }, { kind: "expression", node: node.left });
+        return true;
+      }
+      if (node.operatorToken.kind === "InstanceOfKeyword")
+        return callerDefect("an authored class predicate has no selected native class test", node.origin);
       // The operation is emitted when both operands are evaluated, the left one first.
-      lowering.work.push({ kind: "operation", node, operation: payload.operation.decision, form: "binary" },
+      lowering.work.push({ kind: "operation", node, operation: selected, form: "binary" },
         { kind: "expression", node: node.right }, { kind: "expression", node: node.left });
       return true;
     }

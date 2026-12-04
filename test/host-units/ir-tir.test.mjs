@@ -2140,7 +2140,7 @@ test("the declaration-name owner compares the exact original key and cause relat
     const findings = [];
     const verify = () => {
       findings.length = 0;
-      verifyDeclarationNames(nodes, originals, { read: () => null, stop: () => null }, () => null,
+      verifyDeclarationNames(nodes, originals, { read: () => null, test: () => null, stop: () => null }, () => null,
         (rule, node, detail) => findings.push({ rule, node: node.id, detail }));
       return findings;
     };

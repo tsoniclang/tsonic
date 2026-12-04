@@ -2596,6 +2596,15 @@ test("native array extent wire retains the actual declaration, operands and sele
     ['"in-place"', '"by-reference"'], '"native"');
 });
 
+test("native class test decisions preserve the nominal declaration and qualified selector", () => {
+  const target = recordGolden("ItemNodeRef", { owner: definitionGolden, node: scalarGolden(3, "n") });
+  const operation = recordGolden("class-test", { target, qualifier: nodeGolden }, "class-test");
+  const decision = recordGolden("selected", { operation,
+    operands: arrayGolden([scalarGolden(1, "t")]), result: typeGolden, execution: pureGolden }, "selected");
+  const solution = solutionGolden([recordGolden("op", { operation: decision }, "op")]);
+  assertRoundTrip("Solution", solution.value, solution.text, "the class qualifier is metadata rather than a second executed operand");
+});
+
 test("complete captured Core families survive without provider interpretation or missing closed arms", () => {
   const available = value => recordGolden("available", { value }, "available");
   const fieldBindingGolden = (changes = {}) => recordGolden("HirFieldBindingCapture", { occurrence: nodeGolden, bindings: available(bindingGolden),
@@ -4741,10 +4750,10 @@ test("the independent logic inventory includes every approved port and every nam
   deepEqual([...inputArms.contributions].sort(), ["equality", "flow", "selection", "argument-flow", "receiver-flow", "context-flow",
     "closure-result-flow", "application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default", "construction"].sort());
   deepEqual([...resultArms.decisions].sort(), ["eq", "flow", "literal", "member", "index", "call", "construct", "op", "construct-literal",
-    "protocol", "refine", "discharge", "default", "closure", "deferred", "error"].sort());
+    "protocol", "iteration", "refine", "discharge", "default", "closure", "deferred", "error"].sort(), "complete final decision inventory");
   deepEqual([...resultArms.operations].sort(), ["native-operator", "bigint-operator", "string-operator", "boolean-operator",
-    "absence-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion",
-    "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort());
+    "absence-test", "class-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion",
+    "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort(), "complete operation inventory");
   deepEqual([...resultArms.deferred].sort(), ["embed", "domain-fit", "memory-equivalent", "member", "index", "construct-literal",
     "candidate", "authored-candidate", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort());
   assert.equal(resultArms.public.size, 10);
