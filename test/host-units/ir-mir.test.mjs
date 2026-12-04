@@ -241,7 +241,8 @@ const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8")).areas.map(area => area.directory);
 const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
-  "completion", "constant-projection", "project-values", "verify-accessors", "verify-array-initialization", "verify-departure", "storage-exposures"];
+  "completion", "constant-projection", "project-values", "verify-accessor-results", "verify-accessors", "verify-array-initialization",
+  "verify-departure", "storage-exposures"];
 const runtimeFiles = names.map(name => resolve(repository, `packages/host/dist/ir-mir/${name}.js`));
 const sourceFiles = [...names, "contract"].map(name => `packages/host/src/ir-mir/${name}.ts`);
 const evidenceDirectory = resolve(repository, ".analysis/20261111-f-ir-mir/unit-proof");
@@ -2570,7 +2571,7 @@ for (const write of [false, true]) test(`MIR refuses a selected ${write ? "sette
     parameters: write ? [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }] : [],
     completion: { signature: identities.sigId(selectedSignature), completion: identities.tyId(result), yielded: null, sent: null },
     result: identities.tyId(result) }, activation: null };
-  const accessor = { signature: activation.decision.completion.signature, bindings: bindingVector };
+  const accessor = { signature: activation.decision.completion.signature, bindings: bindingVector, activation: null };
   const selection = { decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: propertyDefinition }],
     selectedDeclarations: [propertyDefinition], primary: propertyDefinition, read: identities.tyId(1), write: identities.tyId(1),
     getter: getterEndpoint, setter: setterEndpoint, bindings: bindingVector, location: { kind: "accessor" } }, getter: write ? null : accessor, setter: write ? accessor : null };
@@ -2620,18 +2621,19 @@ for (const write of [false, true]) test(`MIR refuses a selected ${write ? "sette
     { ...base.blocks[0], id: identities.blockId(1), terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(returnNode) } } }] };
   const witness = { ...context, source, types, requiredEntries: [1] };
   const ordinaryCall = expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: null });
-  same(verified(body, witness), [ordinaryCall], "the exact selected accessor cannot authenticate an ordinary call");
+  const missingEffect = expectedViolation("accessor-path-exact", { kind: "instruction", block: 1, statement: null });
+  same(verified(body, witness), [ordinaryCall, missingEffect], "the ordinary call cannot discharge the reached selected accessor");
   context.declarations.set(propertyDefinition, { scope: emptyScope, parameterCount: null, endpoints: [] });
   const field = { id: identities.placeId(2), storage: identities.tyId(1), origin: base.blocks[0].origin,
     base: { kind: "place", place: identities.placeId(0), projection: { kind: "field", member: selection }, tir: nodeRef } };
-  same(verified({ ...body, places: [...places, field] }, witness), [ordinaryCall,
+  same(verified({ ...body, places: [...places, field] }, witness), [ordinaryCall, missingEffect,
     expectedViolation("operation-selected", { kind: "place", place: 2 })],
     "the same selected getter or setter also cannot authenticate a physical field place");
   const disguised = { ...field, base: { ...field.base, tir: body.blocks[0].terminator.tir, projection: { kind: "field", member: {
     decision: { ...selection.decision, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" }, getter: null, setter: null },
     getter: null, setter: null,
   } } } };
-  same(verified({ ...body, places: [...places, disguised] }, witness), [ordinaryCall,
+  same(verified({ ...body, places: [...places, disguised] }, witness), [ordinaryCall, missingEffect,
     expectedViolation("operation-selected", { kind: "place", place: 2 })],
     "physical storage metadata cannot hide the accessor selected at the actual qualified source");
   const wrongLocal = { ...body, locals: [{ ...locals[0], storage: identities.tyId(2) }, locals[1]] };
@@ -2639,6 +2641,7 @@ for (const write of [false, true]) test(`MIR refuses a selected ${write ? "sette
     expectedViolation("projection-type", { kind: "local", local: 0 }),
     expectedViolation("projection-type", { kind: "place", place: 0 }),
     ordinaryCall,
+    missingEffect,
   ], "one changed local storage disagrees with both its real source slot and its unchanged MIR root place");
 });
 

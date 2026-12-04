@@ -920,6 +920,86 @@ test("prefix and postfix accessor updates return the new and old value respectiv
   }
 });
 
+test("accessor result operands stay exact through returned operations and call arguments", () => {
+  for (const expression of ["!(new Box(flag).value)", "new Box(flag).value === flag", "flag === new Box(flag).value",
+    "choose(new Box(flag).value, flag)", "choose(flag, new Box(flag).value)", "choose(flag, !new Box(flag).value)"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box {
+        constructor(public held: boolean) {}
+        get value(): boolean { return this.held; }
+      }
+      function choose(left: boolean, right: boolean): boolean { return left === right; }
+      export function run(flag: boolean): boolean { return ${expression}; }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok");
+    const compiled = analyzeHostProgram(input);
+    assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+    const bodies = compiled.value.modules.flatMap(module => module.bodies);
+    const selected = bodies.find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
+    assert.ok(selected);
+    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: compiled.value.index.types,
+      limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
+      declarationOf: typed.value.declarationOf, bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner,
+      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
+    const decode = graph => {
+      const parsed = mir.parseMir(mir.printMir(graph));
+      assert.equal(parsed.kind, "parsed", expression);
+      return parsed.value;
+    };
+    const original = decode(selected.mir);
+    assert.deepEqual(mir.verifyMir(original, context), { kind: "complete", violations: [] }, expression);
+    const getter = original.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "accessor")?.terminator;
+    const formal = original.places.find(place => place.base.kind === "local" && original.locals[place.base.local].role.kind === "parameter");
+    assert.ok(getter?.destination !== null && getter?.destination !== undefined && formal, expression);
+    assert.equal(original.places[getter.destination].storage, formal.storage, expression);
+    const replacement = { kind: "place", place: formal.id };
+    const isGetter = operand => operand.kind === "place" && operand.place === getter.destination;
+    let consumed;
+    const crossed = { ...original, blocks: original.blocks.map(block => {
+      const statements = block.statements.map((statement, position) => {
+        if (statement.kind !== "assign") return statement;
+        const value = statement.value;
+        if (value.kind === "unary" && isGetter(value.operand)) {
+          assert.equal(consumed, undefined, expression);
+          consumed = { block: block.id, position, statement };
+          return { ...statement, value: { ...value, operand: replacement } };
+        }
+        if (value.kind !== "binary" || !isGetter(value.left) && !isGetter(value.right)) return statement;
+        assert.equal(consumed, undefined, expression);
+        consumed = { block: block.id, position, statement };
+        return { ...statement, value: { ...value, left: isGetter(value.left) ? replacement : value.left,
+          right: isGetter(value.right) ? replacement : value.right } };
+      });
+      const call = block.terminator;
+      if (call.kind !== "call" || call.callee.kind === "accessor") return { ...block, statements };
+      const arguments_ = call.arguments.map(argument => {
+        if (argument.kind !== "value" || !isGetter(argument.operand)) return argument;
+        assert.equal(consumed, undefined, expression);
+        consumed = { block: block.id, position: null, statement: null };
+        return { ...argument, operand: replacement };
+      });
+      return { ...block, statements, terminator: { ...call, arguments: arguments_ } };
+    }) };
+    assert.ok(consumed, expression);
+    const rejected = mir.verifyMir(decode(crossed), context);
+    assert.equal(rejected.kind, "complete", expression);
+    assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === consumed.block
+      && row.site.statement === consumed.position), true, expression);
+    const exit = original.blocks.find(block => block.terminator.kind === "return").terminator;
+    const missing = { ...original, blocks: original.blocks.map(block => ({ ...block,
+      statements: block.statements.filter(statement => statement !== consumed.statement),
+      terminator: block.terminator === exit || block.id === consumed.block && consumed.statement === null
+        ? { ...exit, value: replacement } : block.terminator,
+    })) };
+    const absent = mir.verifyMir(decode(missing), context);
+    assert.equal(absent.kind, "complete", expression);
+    assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact" && row.site.statement === null), true, expression);
+  }
+});
+
 test("native prefix and postfix updates of a data field stay physical", async () => {
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   for (const [operator, postfix] of [["increment", false], ["decrement", true]]) {

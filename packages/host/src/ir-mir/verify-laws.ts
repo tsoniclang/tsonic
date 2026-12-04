@@ -171,7 +171,7 @@ export function verifyLaws(
         if (start?.kind === "array-start") written(start.place);
       }
       if (statement.kind !== "assign") continue;
-      if (accessor !== null && !accessor.definition(statement.place, statement)) return violations;
+      if (accessor !== null && (!accessor.operator(block, position, statement) || !accessor.definition(statement.place, statement))) return violations;
       written(statement.place);
       if (statement.value.kind === "address-of") handed(statement.value.place);
       else if (statement.value.kind === "closure") captured(statement.value.captures);
@@ -189,7 +189,7 @@ export function verifyLaws(
         completion(terminator.step, terminator.tir.node, sourceOf(terminator.tir), terminator.destination, block.id, null);
         break;
       case "invoke":
-        if (accessor !== null && !accessor.definition(terminator.destination, terminator)) return violations;
+        if (accessor !== null && (!accessor.operator(block, null, terminator) || !accessor.definition(terminator.destination, terminator))) return violations;
         written(terminator.destination);
         completion(terminator.step, terminator.tir.node, sourceOf(terminator.tir), terminator.destination, block.id, null);
         break;

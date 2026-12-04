@@ -41,6 +41,18 @@ function statementOf(expression: Expression<TypedPhase>, root: TirBodyRoot, node
   return null;
 }
 
+function assignmentOf(node: MirAccessorSyntax, nodes: ReadonlyMap<NodeId, SourceNode>, meter: WorkMeter): AccessorWrite | null {
+  let target: Expression<TypedPhase> = node;
+  while (target.parent !== null && admitWork(meter, 1)) {
+    const parent: TirSyntaxOccurrence | undefined = nodes.get(target.parent)?.node;
+    if (parent?.kind === "ParenthesizedExpression" && parent.expression === target) target = parent;
+    else if (parent?.kind === "BinaryExpression" && parent.left === target && parent.tsonic.role === "assignment") return parent;
+    else return (parent?.kind === "PostfixUnaryExpression" || parent?.kind === "PrefixUnaryExpression" && parent.tsonic.role === "update")
+      && parent.operand === target ? parent : null;
+  }
+  return null;
+}
+
 function statementFrontier(effects: ReadonlyMap<StatementScope, ReadonlyMap<ExpressionStatement, number>>,
   root: TirBodyRoot, nodes: ReadonlyMap<NodeId, SourceNode>, body: MirBody["body"], meter: WorkMeter): AccessorFlow["statementFrontier"] {
   if (!admitWork(meter, 2)) return null;
@@ -154,9 +166,18 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
   const applications = new Map<NodeId, Arms>();
   const results = accessorResults(root, body.body, nodes, texts, meter);
   let keys: Map<NodeId, KeyWitness> | null = null;
+  let assignments: Map<NodeId, AccessorWrite> | null = null;
   for (let position = 0; position < occurrences.length; position += 1) {
     if (!admitWork(meter, 1)) break;
     const occurrence = occurrences[position];
+    if (occurrence === undefined) continue;
+    const assignment = occurrence.tsonic.role === "assignment-target" ? assignmentOf(occurrence, nodes, meter) : null;
+    if (meter.exhausted) break;
+    if (assignment !== null) {
+      if (!admitWork(meter, assignments === null ? 2 : 1)) break;
+      (assignments ??= new Map()).set(occurrence.id, assignment);
+    }
+    if (!results.prepare(assignment ?? occurrence)) break;
     if (occurrence?.kind !== "ElementAccessExpression") continue;
     if (!admitWork(meter, 2)) break;
     const pending = [occurrence.argumentExpression];
@@ -197,6 +218,7 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
   const call = (block: MirBlock, call: Call): boolean => {
     const selected = call.callee;
     if (selected.kind !== "accessor") {
+      if (!results.record(block, null, call, "argument")) return false;
       if (keys === null) return true;
       if (!admitWork(meter, 1)) return false;
       const key = keys.get(call.tir.node);
@@ -241,8 +263,8 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
     };
     const requireFact = (consumer: Write, fact: number): boolean => markFact(requirements, consumer, fact);
     const findings: Violation<MirRule, MirViolationSite>[] = [];
-    const reject = (block: MirBlock, rule: "accessor-path-exact" | "call-receiver-exact"): void => {
-      findings.push({ rule, site: { kind: "instruction", body: body.body, block: block.id, statement: null }, detail: [] });
+    const reject = (block: MirBlock, rule: "accessor-path-exact" | "call-receiver-exact", statement: number | null = null): void => {
+      findings.push({ rule, site: { kind: "instruction", body: body.body, block: block.id, statement }, detail: [] });
     };
     const exact = (write: Write, node: Expression<TypedPhase>): boolean =>
       write.tir.body === body.body && write.tir.node === node.id && write.origin.module === node.origin.module
@@ -273,9 +295,9 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
         if (use === undefined) continue;
         if (expected !== null && results.matches(use, expected, reaching, requireWrite,
           consumer => selected === null || requireFact(consumer, selected))
-          && requireFact(use.exit, completed)) continue;
+          && requireFact(use.consumer, completed)) continue;
         if (meter.exhausted) return false;
-        reject(use.block, "accessor-path-exact");
+        reject(use.block, "accessor-path-exact", use.position);
       }
       return true;
     };
@@ -353,17 +375,6 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
         return actual?.body === resolution.local.body && actual.local === resolution.local.local;
       }
     };
-    const assignment = (node: MirAccessorSyntax): AccessorWrite | null => {
-      let target: Expression<TypedPhase> = node;
-      while (target.parent !== null && admitWork(meter, 1)) {
-        const parent: TirSyntaxOccurrence | undefined = nodes.get(target.parent)?.node;
-        if (parent?.kind === "ParenthesizedExpression" && parent.expression === target) target = parent;
-        else if (parent?.kind === "BinaryExpression" && parent.left === target && parent.tsonic.role === "assignment") return parent;
-        else return (parent?.kind === "PostfixUnaryExpression" || parent?.kind === "PrefixUnaryExpression" && parent.tsonic.role === "update")
-          && parent.operand === target ? parent : null;
-      }
-      return null;
-    };
     for (let position = 0; position < occurrences.length; position += 1) {
       if (!admitWork(meter, 1)) return [];
       const node = occurrences[position];
@@ -371,8 +382,7 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
       const arms = applications.get(node.id);
       const getter = arms?.getter ?? null;
       const setter = arms?.setter ?? null;
-      const source = node.tsonic.role === "assignment-target" ? assignment(node) : null;
-      if (meter.exhausted) return [];
+      const source = assignments?.get(node.id) ?? null;
       if (!admitWork(meter, source === null ? 1 : 2)) return [];
       const completed = count;
       count += 1;
@@ -617,5 +627,8 @@ export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: read
     }
     return meter.exhausted ? [] : findings;
   };
-  return { definition, call, exit: results.exit, finish };
+  return { definition, call, exit: results.exit, finish,
+    operator: (block: MirBlock, position: number | null, write: Extract<Write, { readonly kind: "assign" | "invoke" }>) =>
+      (write.kind === "assign" && write.value.kind !== "unary" && write.value.kind !== "binary")
+        || results.record(block, position, write, "operator") };
 }
