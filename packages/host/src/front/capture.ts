@@ -107,7 +107,7 @@ interface MemberBindingUse {
 
 interface ResultMemberBindingUse {
   readonly kind: "result-member";
-  readonly receiver: SelectedMethodResult;
+  readonly receiver: SelectedMethodArrayResult;
   readonly declarations: ReadonlySet<Node>;
 }
 
@@ -308,19 +308,34 @@ interface SelectedMethodTuple {
   readonly type: Type;
 }
 
-interface SelectedMethodResult {
+interface SelectedMethodSelection {
   readonly kind: "selected-method-result";
   readonly selection: SelectedCall;
   readonly receipt: Extract<SelectedCall["interfaceApplication"], { readonly kind: "selected-interface" }>;
   readonly access: NonNullable<SelectedCall["calleeAccess"]>;
   readonly type: Type;
-  readonly array: TypeInterfaceApplication;
-  readonly slot: TypeReferenceArgumentInfo;
-  readonly tuple: SelectedMethodTuple;
   memberAtCall: RawSignatureId | null;
 }
 
-type ProjectedOperandUse = AppliedTupleResult | AppliedTupleSlot | SelectedMethodTuple | ({
+interface SelectedMethodArrayResult extends SelectedMethodSelection {
+  readonly carrier: "array";
+  readonly array: TypeInterfaceApplication;
+  readonly slot: TypeReferenceArgumentInfo;
+  readonly tuple: SelectedMethodTuple;
+}
+
+interface SelectedMethodDirectTuple {
+  readonly kind: "projected-operand";
+  readonly role: "selected-method-direct-tuple";
+  readonly type: Type;
+  readonly invocation: RawNodeRef;
+  readonly callee: RawNodeRef;
+}
+
+type SelectedMethodResult = SelectedMethodArrayResult |
+  (SelectedMethodSelection & { readonly carrier: "direct-tuple"; readonly tuple: SelectedMethodDirectTuple });
+
+type ProjectedOperandUse = AppliedTupleResult | AppliedTupleSlot | SelectedMethodTuple | SelectedMethodDirectTuple | ({
   readonly kind: "projected-operand";
   readonly type: Type;
 } & (
@@ -1978,7 +1993,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
   if (parent === undefined) return throwInvariant(invariant("A tuple type requires its actual captured component."));
   const nativeProjection = projection?.role === "indexed-tuple-object" || projection?.role === "declared-tuple-argument"
     || projection?.role === "receiver-tuple-result" || projection?.role === "applied-tuple-result" || projection?.role === "binding-tuple-slot"
-    || projection?.role === "selected-method-tuple" || projection?.role === "iteration-element"
+    || projection?.role === "selected-method-tuple" || projection?.role === "selected-method-direct-tuple" || projection?.role === "iteration-element"
     || projection?.role === "tuple-element" || projection?.role === "spread-tuple-element"
     || projection?.role === "spread-element-view" || projection?.role === "spread-union-member" || projection?.role === "rest-union-member";
   const prefix = parent.path?.prefix;
@@ -1987,6 +2002,10 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       : projection.role === "applied-tuple-result" ? parent.path !== null && (prefix !== null
         || parent.path.step.kind !== "result" && parent.path.step.kind !== "argument-place")
       : projection.role === "binding-tuple-slot" ? parent.path !== null
+      : projection.role === "selected-method-direct-tuple" ? parent.path === null
+        ? !sameSource(parent.root, projection.invocation)
+        : prefix !== null || parent.path.step.kind !== "result"
+          || !sameSource(parent.root, projection.invocation) && !sameSource(parent.root, projection.callee)
       : projection.role === "selected-method-tuple" ? parent.path?.step.kind === "parameter" ? prefix !== null
         : parent.path?.step.kind !== "argument-place" || parent.path.step.index !== 0
       : projection.role === "indexed-tuple-object" ? parent.path?.step.kind !== "projection-source"
@@ -3105,7 +3124,7 @@ function classDescriptionTemplate(scope: CaptureScope, target: Type, type: Type,
 
 function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
   rest: ReceiverUse | DeclaredRestUse | null, source: OriginalTypeUse | null, selectedType: Type,
-  method: SelectedMethodResult | null): RawTypeForm | null {
+  method: SelectedMethodArrayResult | null): RawTypeForm | null {
   const { target, arguments: nativeArguments, nativeArrayReadonly } = application;
   const group = retainInterfaceDescription(scope, application);
   if (group === null) return null;
@@ -3622,9 +3641,10 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
   }
   if (shape.isTuple(type)) return captureTuple(scope, type, position, originalUse,
     bindingUse?.kind === "tuple-projection" || bindingUse?.kind === "contextual-tuple" || bindingUse?.kind === "literal-tuple"
-      || bindingUse?.kind === "binding-pattern-tuple" ? bindingUse : null, projection, task.contextual);
+      || bindingUse?.kind === "binding-pattern-tuple" ? bindingUse : null,
+    bindingUse?.kind === "selected-method-result" && bindingUse.carrier === "direct-tuple" ? bindingUse.tuple : projection, task.contextual);
   const preparing = bindingUse?.kind === "interface-description";
-  const method = bindingUse?.kind === "selected-method-result" ? bindingUse : null;
+  const method = bindingUse?.kind === "selected-method-result" && bindingUse.carrier === "array" ? bindingUse : null;
   if (method !== null && (type !== method.type || originalUse !== null))
     return throwInvariant(invariant("A projected method result needs its prepared native array and no authored use at the projected position."));
   type DeclaredType = Extract<RawTypeForm, { readonly kind: "declared" }>;
@@ -4083,10 +4103,11 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (scope.meter.refusal !== null) return null;
   const readComponent = info.sourceReadType === undefined ? null : viewRead?.position ?? component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
-  if (methodResult !== null && member.readKind === "method" && !admit(scope, "facts")) return null;
+  const resultReceiver = methodResult?.carrier === "array" ? methodResult : null;
+  if (resultReceiver !== null && member.readKind === "method" && !admit(scope, "facts")) return null;
   const binding: MemberBindingUse | ResultMemberBindingUse | null = member.readKind !== "method" ? null
     : receiverUse !== null ? { kind: "member", receiver: receiverUse, declarations: captured.declarations }
-    : methodResult !== null ? { kind: "result-member", receiver: methodResult, declarations: captured.declarations } : null;
+    : resultReceiver !== null ? { kind: "result-member", receiver: resultReceiver, declarations: captured.declarations } : null;
   const methodCallee = member.readKind === "method" && info.callCallee ? methodCalleeUse(scope, info, binding) : null;
   if (scope.meter.refusal !== null) return null;
   const readUse = methodCallee ?? binding;
@@ -4735,13 +4756,25 @@ function callTupleRead(scope: CaptureScope, node: Node, type: Type): SignatureTu
     (known.read === null || "Kind" in known.read || known.read.kind !== "selected-method-result") ? known.read : null;
   const call = acquireCallEvidence(scope, node);
   if (call === null) return null;
-  const read = selectedTupleRead(scope, call);
+  let read: CallRead["read"] = selectedTupleRead(scope, call);
+  if (scope.meter.refusal !== null) return null;
+  if (read === null && call.kind === "applicable" && call.resultType === type
+    && call.selection.application.receiver !== undefined) {
+    if (!admit(scope, "edges")) return null;
+    const ast = scope.checked.ast;
+    const callee = ast.as.AsCallExpression(node)?.Expression;
+    const kind = ast.kindName(callee);
+    if (callee !== undefined && (kind === "KindPropertyAccessExpression" || kind === "KindElementAccessExpression"))
+      read = selectedMethodResult(scope, call, type, callee);
+    if (scope.meter.refusal !== null) return null;
+  }
   if (!admit(scope, "facts", scope.tables.callReads === null ? 3 : 2)) return null;
   (scope.tables.callReads ??= new Map()).set(node, { call, read });
-  return call.kind === "applicable" && call.resultType === type ? read : null;
+  return call.kind === "applicable" && call.resultType === type
+    && (read === null || "Kind" in read || read.kind !== "selected-method-result") ? read : null;
 }
 
-function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, type: Type, callee: Node): SelectedMethodResult | null {
+function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, type: Type, callee: Node): SelectedMethodResult | null {
   if (call.kind !== "applicable" || call.optionalChain || call.selection.diagnostics.length !== 0
     || call.resultType !== type || !admit(scope, "edges")) return null;
   const selection = call.selection;
@@ -4753,8 +4786,8 @@ function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, ty
     calleeAccess === undefined || application.receiver === undefined || receipt.kind !== "selected-interface") return null;
   const annotation = ast.typeNode(declaration);
   const element = annotation === undefined ? undefined : writtenBracketedElement(scope, annotation);
-  if (element === undefined || annotation === undefined || !admit(scope, "edges")) return null;
-  const name = parameterReferenceName(scope, element);
+  if (annotation === undefined || element === undefined && !scope.shape.isTuple(type) || !admit(scope, "edges")) return null;
+  const name = parameterReferenceName(scope, element ?? annotation);
   if (name === undefined || !admit(scope, "edges")) return null;
   const receiver = calleeAccess.kind === "property" ? ast.as.AsPropertyAccessExpression(callee)?.Expression
     : ast.as.AsElementAccessExpression(callee)?.Expression;
@@ -4769,12 +4802,13 @@ function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, ty
   if (original === undefined || original.causes.length !== 0 || original.typeSource !== annotation) return null;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== original.type || written.causes.length !== 0) return null;
-  const template = readInterfaceApplication(scope, original.type);
-  if (template == null || template.nativeArrayReadonly === null || template.arguments.length !== 1 || !admit(scope, "edges")) return null;
-  const input = template.arguments[0];
-  if (input?.scope !== "local" || !admit(scope, "edges")) return null;
-  const { argument: parameter, parameter: arrayParameter } = input;
-  const binder = sourceType(scope, { kind: "annotation", node: element });
+  const template = element === undefined ? null : readInterfaceApplication(scope, original.type) ?? null;
+  if (element !== undefined && (template == null || template.nativeArrayReadonly === null
+    || template.arguments.length !== 1 || !admit(scope, "edges"))) return null;
+  const input = template?.arguments[0];
+  if (template !== null && (input?.scope !== "local" || !admit(scope, "edges"))) return null;
+  const parameter = input?.argument ?? original.type;
+  const binder = element === undefined ? written : sourceType(scope, { kind: "annotation", node: element });
   if (binder?.type !== parameter || binder.causes.length !== 0 ||
     scope.checker.getSymbolAtLocation(name) !== scope.checker.getTypeSymbol(parameter)) return null;
   const declaring = readInterfaceApplication(scope, receipt.application, receipt.target);
@@ -4806,6 +4840,19 @@ function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, ty
   if (localIndex !== local.length)
     return throwInvariant(invariant("A selected method result requires every original local binder."));
   if (selected === undefined || !scope.shape.isTuple(selected)) return null;
+  if (template === null) {
+    if (selected !== type) return throwInvariant(invariant("A direct method result must retain its selected declaring binder."));
+    const answer = sourceType(scope, { kind: "signature-return", signature: application.instantiatedSignature });
+    if (answer?.type !== type || answer.causes.length !== 0)
+      return scope.meter.refusal === null
+        ? throwInvariant(invariant("A selected method result must match its actual completed signature return.")) : null;
+    const invocation = requiredCallReference(scope, application.invocation);
+    if (invocation === null) return null;
+    const occurrence = requiredCallReference(scope, callee);
+    if (occurrence === null || !admit(scope, "facts", 2)) return null;
+    return { kind: "selected-method-result", carrier: "direct-tuple", selection, receipt, access: calleeAccess, type,
+      tuple: { kind: "projected-operand", role: "selected-method-direct-tuple", type, invocation, callee: occurrence }, memberAtCall: null };
+  }
   const array = readInterfaceApplication(scope, type, template.target);
   if (scope.meter.refusal !== null) return null;
   if (array == null || array.nativeArrayReadonly !== template.nativeArrayReadonly || array.arguments.length !== 1)
@@ -4815,7 +4862,7 @@ function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, ty
   if (output === undefined)
     return throwInvariant(invariant("A selected method result must retain its actual array element slot."));
   const { scope: role, parameter: selectedParameter, argument } = output;
-  if (role !== "local" || selectedParameter !== arrayParameter || argument !== selected)
+  if (role !== "local" || selectedParameter !== input?.parameter || argument !== selected)
     return throwInvariant(invariant("A selected method array element must be its actual declaring binder application."));
   const answer = sourceType(scope, { kind: "signature-return", signature: application.instantiatedSignature });
   if (answer?.type !== type || answer.causes.length !== 0)
@@ -4823,7 +4870,7 @@ function arrayMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, ty
       ? throwInvariant(invariant("A selected method result must match its actual completed signature return.")) : null;
   if (!admit(scope, "facts", 3)) return null;
   const slot = { scope: role, parameter: selectedParameter, argument };
-  return { kind: "selected-method-result", selection, receipt, access: calleeAccess, type, array, slot,
+  return { kind: "selected-method-result", carrier: "array", selection, receipt, access: calleeAccess, type, array, slot,
     tuple: { kind: "projected-operand", role: "selected-method-tuple", type: slot.argument }, memberAtCall: null };
 }
 
@@ -4837,7 +4884,7 @@ function methodCallRead(scope: CaptureScope, node: Node, type: Type): CallRead |
   if (callee === undefined || kind !== "KindPropertyAccessExpression" && kind !== "KindElementAccessExpression") return null;
   const call = acquireCallEvidence(scope, node);
   if (call === null) return null;
-  const read = arrayMethodResult(scope, call, type, callee);
+  const read = selectedMethodResult(scope, call, type, callee);
   if (!admit(scope, "facts", scope.tables.callReads === null ? 3 : 2)) return null;
   const completed: CallRead = { call, read };
   (scope.tables.callReads ??= new Map()).set(node, completed);
