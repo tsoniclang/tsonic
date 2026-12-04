@@ -684,6 +684,24 @@ test("a selected array call can receive its tuple result from an actual precedin
   assert.equal(result.readonly, true);
   assert.deepEqual(result.elements.map(row => fixture.types.readType(captured.value.types, row.type).parameter),
     owner.typeParameters.nodes.map(node => node.tsonic.parameter.declaration));
+  const definitions = new Map(captured.value.modules.flatMap(({ module }) =>
+    fixture.hir.indexSyntaxTree(module.tree).filter(node => node.kind === "InterfaceDeclaration" &&
+      node.members.nodes.some(member => member.kind === "MethodSignature" && ["produce", "take"].includes(member.name.text)))
+      .flatMap(node => node.members.nodes.filter(member => member.kind === "MethodSignature" &&
+        ["produce", "take"].includes(member.name.text)).map(member => [member.name.text, { node, member }]))));
+  for (const [call, name] of [[inner, "produce"], [outer, "take"]]) {
+    const application = call.tsonic.application.value;
+    const selected = body.candidateLists[application.candidates.value].candidates[0];
+    const { node, member } = definitions.get(name);
+    assert.equal(selected.declaration, member.tsonic.definition);
+    const receiver = call.expression.expression.tsonic;
+    const receiverType = receiver.role === "value" ? receiver.value.views.read.value : receiver.views.read.value;
+    assert.deepEqual(selected.bindings, { kind: "available", value: {
+      classBindings: [{ kind: "bound", parameter: node.typeParameters.nodes[0].tsonic.parameter.declaration,
+        type: outer.tsonic.views.read.value }], methodBindings: [], capturedBindings: [],
+      selfBindings: [{ kind: "bound", owner: node.tsonic.definition, type: receiverType }],
+    } });
+  }
 });
 
 test("a prepared chained method result leaves an independent original checker diagnostic intact", async () => {

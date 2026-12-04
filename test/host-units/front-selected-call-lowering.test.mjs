@@ -349,7 +349,7 @@ test("a checked method application retains its own receiver, original offer, and
     [["candidate-endpoints", "a receiver call must retain the bindings of its actual checked selection"]]);
 
   const [first, second] = raw.calls.map(call => raw.types.candidates[call.candidates].candidates[0]);
-  const unreadBindings = new Proxy(first.application.classArguments, {
+  const unreadBindings = new Proxy(first.application.receiverBindings.arguments, {
     get(target, key, receiver) {
       assert.notEqual(key, "0", "a crossed receiver cannot open binding rows");
       return Reflect.get(target, key, receiver);
@@ -357,11 +357,109 @@ test("a checked method application retains its own receiver, original offer, and
   });
   const changed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list =>
     list.candidates[0] !== first ? list : { ...list, candidates: [{ ...first,
-      application: { ...first.application, receiver: second.application.receiver, classArguments: unreadBindings },
+      application: { ...first.application, receiver: second.application.receiver,
+        receiverBindings: { ...first.application.receiverBindings, arguments: unreadBindings } },
     }] }) } };
   const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source);
   assert.throws(() => lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => exports }, changed),
     /actual authored callee operand/u);
+});
+
+test("selected interface calls retain their original lexical fragments independently of the receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    interface Box<Item> { other: Item; }
+    interface Box<Item> { take(): Item; }
+    interface Inherited<Value> extends Box<Value> {}
+    interface Callable<Value> { (value: Value): Value; }
+    export function use(direct: Box<boolean>, inherited: Inherited<boolean>, callable: Callable<boolean>): boolean {
+      direct.take();
+      inherited.take();
+      return callable(true);
+    }
+  `;
+  const { raw, checked, interner, definitions, exports } = fixture.checkedModuleOf(source);
+  const [peer, box, , callable, entry] = checked.tree.statements.nodes;
+  const calls = fixture.hir.indexSyntaxTree(checked.tree).filter(node => node.kind === "CallExpression");
+  const body = checked.bodies.find(row => row.body === entry.tsonic.body);
+  const rawCandidate = rawCall => raw.types.candidates[rawCall.candidates].candidates[0];
+  const [first, inherited, directCall] = raw.calls.map(rawCandidate);
+  assert.deepEqual(first.application.receiverBindings.fragment, { module: checked.module, node: box.id });
+  assert.deepEqual(inherited.application.receiverBindings.fragment, first.application.receiverBindings.fragment);
+  assert.equal(inherited.application.receiverBindings.group === first.application.receiverBindings.group, true);
+  assert.equal(directCall.application.receiver, null);
+  for (const [position, declaration] of [box, box, callable].entries()) {
+    const node = calls[position];
+    const application = node.tsonic.application.value;
+    const selected = body.candidateLists[application.candidates.value].candidates[0];
+    const operand = position === 2 ? node.expression : node.expression.expression;
+    const original = declaration.members.nodes[0].tsonic.definition;
+    assert.equal(selected.declaration, original);
+    assert.deepEqual(selected.bindings, { kind: "available", value: {
+      classBindings: [{ kind: "bound", parameter: declaration.typeParameters.nodes[0].tsonic.parameter.declaration,
+        type: node.tsonic.views.read.value }],
+      methodBindings: [], capturedBindings: [],
+      selfBindings: [{ kind: "bound", owner: declaration.tsonic.definition, type: operand.tsonic.value.views.read.value }],
+    } });
+  }
+  const printed = fixture.hir.printHir(checked);
+  const decoded = fixture.hir.parseHir(printed);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked), []);
+  const qualified = first.application.receiverBindings;
+  const attempt = qualifier => {
+    const crossed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.candidates[0] !== first
+      ? list : { ...list, candidates: [{ ...first, application: { ...first.application, receiverBindings: qualifier } }] }) } };
+    return lowerSingleCheckedModule(fixture.front, { ...fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source),
+      exportsOf: () => exports }, crossed);
+  };
+  assert.throws(() => attempt({ ...qualified, fragment: { module: checked.module, node: peer.id },
+    get arguments() { assert.fail("the crossed fragment opens no binding rows"); },
+  }), /actual signature, fragment and interface group/u);
+  assert.throws(() => attempt({ ...qualified, arguments: inherited.application.receiverBindings.arguments }),
+    /actual invocation and selected slot/u);
+
+  const { createTypeConversion, convertRawType } = await import("../../packages/host/dist/front/type-conversion.js");
+  const { projectReceiverBindings } = await import("../../packages/host/dist/front/lower-call-receiver.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const conversion = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
+  const [actualArgument] = qualified.arguments;
+  assert.equal(convertRawType(conversion, actualArgument.argument.value).kind, "complete");
+  const selected = calls[0];
+  const callee = selected.expression;
+  const read = callee.expression.tsonic.value.views.read;
+  const project = (maximumWork, maximumCreatedRecords) => {
+    const typeWork = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const reached = [];
+    const record = name => reached.push([name, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+    const arguments_ = [{ get parameter() { record("parameter"); return actualArgument.parameter; },
+      declaration: actualArgument.declaration, argument: actualArgument.argument, scope: actualArgument.scope,
+      explicitTypeNode: null, defaultTypeNode: null }];
+    const application = { ...first.application, receiverBindings: { ...qualified, arguments: arguments_,
+      get self() { record("Self"); return qualified.self; },
+    } };
+    const bound = { ...conversion, typeWork, deps: { ...conversion.deps, typeWork } };
+    const lower = () => projectReceiverBindings(bound, application, raw.types.signatures[first.offer].declaration, first.offer, [],
+      { callee, readOperand: () => { record("operand"); return { kind: "complete", value: read }; } });
+    const value = lower();
+    if (value.kind === "resource-limit") {
+      const before = reached.length;
+      assert.equal(lower() === value, true);
+      assert.equal(reached.length, before);
+    }
+    return { value, reached, work: usedPublicationWork(typeWork), records: usedPublicationRecords(typeWork) };
+  };
+  const complete = project(10000, 10000);
+  assert.equal(complete.value.kind, "complete");
+  assert.deepEqual(complete.reached.map(([name]) => name), ["Self", "parameter", "operand"]);
+  for (const [dimension, limit] of [[1, complete.work], [2, complete.records]]) {
+    for (let cap = 0; cap < limit; cap += 1) {
+      const cut = dimension === 1 ? project(cap, 10000) : project(10000, cap);
+      assert.equal(cut.value.kind, "resource-limit", `dimension ${dimension} cap ${cap}`);
+      assert.deepEqual(cut.reached, complete.reached.filter(row => row[dimension] <= cap));
+    }
+  }
 });
 
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {

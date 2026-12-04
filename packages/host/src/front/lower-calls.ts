@@ -358,7 +358,8 @@ function lowerConstructSelection(conversion: TypeConversion, candidate: RawCallC
   instance: TyId | null): ConversionResult<Hir.HirConstructSelection> {
   const paid = admitTypePublicationStep(conversion.typeWork, 6, 2);
   if (paid !== null) return paid;
-  const classOwner = candidate.application.classOwner;
+  const application = candidate.application;
+  const classOwner = application.kind === "call" ? null : application.classOwner;
   if (classOwner === null || instance === null)
     return fail("an applicable construction requires its actual target class and instance");
   const original = originalCallableSignature(conversion, offered, offered.declaration);
@@ -402,8 +403,7 @@ function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSi
     if (rawSignature === undefined || rawSignature.id !== id || rawSignature.kind !== "call" ||
       header === null || header === undefined || rawSignature.composition !== null)
       return invalid();
-    const terminal: ConversionResult<RawSignature> = original.receiver === null ? { kind: "complete", value: rawSignature }
-      : originalCallableSignature(conversion, rawSignature, header);
+    const terminal = originalCallableSignature(conversion, rawSignature, header);
     if (terminal.kind !== "complete") return terminal;
     if (terminal.value.target !== null || terminal.value.composition !== null) return invalid();
     const declaration = deps.definitionOf(header);
@@ -487,8 +487,8 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   const application = candidate.application;
   const receiver = application.receiver;
   if (receiver !== null && application.kind !== "call"
-    || receiver === null && application.kind === "call" && application.classArguments.length !== 0)
-    return fail("a call candidate must retain its actual class receiver");
+    || receiver === null && application.kind === "call" && application.receiverBindings.kind === "class")
+    return fail("a call candidate must retain its actual receiver");
   if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
   const appliedId = application.signature;
   const applied = raw.types.signatures[appliedId];
@@ -508,7 +508,8 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
       : declared.typeParameters.value.length === 0 ? appliedId !== originalId : target !== originalId))
     return fail("a selected call must retain its actual declared and applied signature association");
   const definition = deps.definitionOf(original);
-  const owner = constructing && application.classOwner !== null ? deps.definitionOf(application.classOwner) : null;
+  const classOwner = application.kind === "call" ? null : application.classOwner;
+  const owner = classOwner === null ? null : deps.definitionOf(classOwner);
   const paidOwner = owner === null ? null : admitTypePublicationStep(deps.typeWork, 1 + owner.length + definition.length, 5);
   if (paidOwner !== null) return paidOwner;
   let instance = owner !== null && read.kind === "available" ? read.value : null;
@@ -528,23 +529,22 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     baseParameters = form.parameters;
   }
   const result = instance === null ? null : readType(deps.types, instance);
-  if (constructing && (owner === null || result?.kind !== "declared" || result.facet !== "instance" || result.definition !== owner
+  if (application.kind !== "call" && (owner === null || result?.kind !== "declared" || result.facet !== "instance" || result.definition !== owner
     || result.arguments.length !== (application.kind === "base-initialization" ? baseParameters?.length : application.classArguments.length)
-    || application.kind !== "base-initialization" && application.signatureArguments.length !== 0
     || declared.declaration === null && (definition !== owner || !sameSource(applied.owner, original))))
     return fail("a construction candidate requires its actual instantiated class and independent signature");
   const ownConstructor = owner !== null && (declared.declaration === null || directChildOf(definition, owner));
   const classPath = ownConstructor && owner !== null ? decodeDefId(owner) : null;
   const completeClassBindings = classPath?.kind === "decoded" && classPath.value.segments.length === 1;
-  const supplied = application.kind === "base-initialization" ? [] : constructing ? application.classArguments : application.signatureArguments;
+  const supplied = application.kind === "base-initialization" ? [] : application.kind === "construct" ? application.classArguments : application.signatureArguments;
   const authored = node.typeArguments?.nodes ?? [];
   if ((baseParameters === null && (!constructing || ownConstructor) && supplied.length !== declared.typeParameters.value.length)
     || authored.length > supplied.length)
     return fail("selected bindings must cover the actual original signature binder inventory");
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
-  const receiverBindings = application.kind === "call" && receiver !== null
-    ? projectReceiverBindings(conversion, application, receiver, original, candidate.offer, bindings, checkedSource) : null;
+  const receiverBindings = application.kind === "call" && (receiver !== null || application.receiverBindings.kind !== "unqualified")
+    ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource) : null;
   if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {
@@ -552,7 +552,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
       if (row !== null) return row;
       const binder = baseParameters[index];
       const argument = result.arguments[index];
-      if (binder === undefined || argument === undefined || binder.module !== application.classOwner?.module)
+      if (binder === undefined || argument === undefined || binder.module !== classOwner?.module)
         return fail("a base initializer must retain every actual base binding");
       const parameter = deps.definitionOf(binder);
       const identity = admitTypePublicationStep(deps.typeWork, parameter.length + owner.length);
@@ -575,7 +575,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         : "a selected signature binding requires its actual non-defaulted argument");
     const originalBinder = id === undefined ? null : rawSignatureParameter(raw, id);
     const binder = originalBinder?.parameter ?? binding.parameter;
-    if (binder.module !== (constructing ? application.classOwner?.module : original.module)
+    if (binder.module !== (constructing ? classOwner?.module : original.module)
       || !sameSource(binding.parameter, binder) || !sameSource(binding.declaration, binder) || binding.scope !== "local"
       || binders?.has(binder.node) === true)
       return fail("a selected signature binding must retain its actual original parameter");

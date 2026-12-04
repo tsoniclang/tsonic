@@ -5,7 +5,7 @@ import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
-import type { RawCallCandidate, RawNodeRef } from "./contract.js";
+import type { RawCallCandidate, RawCallReceiverBindings, RawNodeRef } from "./contract.js";
 import { convertRawType } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
 
@@ -18,18 +18,19 @@ export interface CheckedCallSource {
   readonly readOperand: (node: NodeId) => ConversionResult<Hir.CapturedFact<TyId>>;
 }
 
-export function projectReceiverBindings(conversion: TypeConversion, application: Extract<RawCallCandidate["application"], { readonly kind: "call" }>,
-  receiver: RawNodeRef, original: RawNodeRef, offer: RawSignatureId, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource,
-): ConversionResult<Hir.HirCandidate["bindings"]> {
-  const { deps, raw, typeWork } = conversion;
-  const unavailable = (): ConversionResult<Hir.HirCandidate["bindings"]> =>
-    ({ kind: "complete", value: { kind: "unavailable", reason: "missing-original-component", causes: [] } });
-  const first = admitTypePublicationStep(typeWork, 5);
-  if (first !== null) return first;
-  const callee = unparenthesizedExpression<Hir.CheckedPhase>(checked.callee);
-  if ((callee.kind !== "PropertyAccessExpression" && callee.kind !== "ElementAccessExpression")
-    || callee.tsonic.role !== "value" || !sameSource(receiver, { module: raw.module, node: callee.expression.id }))
-    return fail("a selected receiver must be the actual authored callee operand");
+type Call = Extract<RawCallCandidate["application"], { readonly kind: "call" }>;
+type CandidateBindings = ConversionResult<Hir.HirCandidate["bindings"]>;
+
+function unavailable(reason?: Extract<CandidateBindings, { readonly kind: "complete" }>["value"] &
+  { readonly kind: "unavailable" }): CandidateBindings {
+  return { kind: "complete", value: reason ?? { kind: "unavailable", reason: "missing-original-component", causes: [] } };
+}
+
+function verifyMemberOrigin(conversion: TypeConversion,
+  callee: Hir.PropertyAccessExpression<Hir.CheckedPhase> | Hir.ElementAccessExpression<Hir.CheckedPhase>,
+  original: RawNodeRef): ReturnType<typeof admitTypePublicationStep> {
+  const { deps, typeWork } = conversion;
+  if (callee.tsonic.role !== "value") return fail("a selected receiver must be the actual authored callee operand");
   const member = deps.definitionOf(original);
   const origins = callee.tsonic.origins;
   let found = false;
@@ -43,31 +44,159 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     if (origin.declaration === member) { found = true; break; }
   }
   if (!found) return fail("a selected receiver call must retain the actual checked member");
+  return null;
+}
+
+export function projectReceiverBindings(conversion: TypeConversion, application: Call, original: RawNodeRef,
+  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource): CandidateBindings {
+  const { raw, typeWork } = conversion;
+  const first = admitTypePublicationStep(typeWork, 5);
+  if (first !== null) return first;
+  const receiver = application.receiver;
+  const qualifier = application.receiverBindings;
+  const callee = unparenthesizedExpression<Hir.CheckedPhase>(checked.callee);
+  const access = callee.kind === "PropertyAccessExpression" || callee.kind === "ElementAccessExpression" ? callee : null;
+  if (receiver !== null && (access === null || !sameSource(receiver, { module: raw.module, node: access.expression.id })))
+    return fail("a selected receiver must be the actual authored callee operand");
+  if (qualifier.kind === "unavailable-interface") return unavailable();
+  if (qualifier.kind === "interface")
+    return projectInterfaceBindings(conversion, application, qualifier, original, offer, argumentBindings, checked, access);
+  if (receiver === null || access === null) return fail("a selected receiver must be the actual authored callee operand");
+  const selected = verifyMemberOrigin(conversion, access, original);
+  if (selected !== null) return selected;
+  if (qualifier.kind === "unqualified") return unavailable();
   const checkedType = checked.readOperand(receiver.node);
   if (checkedType.kind !== "complete") return checkedType;
   if (checkedType.value.kind !== "available") return unavailable();
-  const receiverType = checkedType.value.value;
-  const receiverTerm = readType(deps.types, receiverType);
-  const classOwner = application.classOwner;
-  if (classOwner === null) {
-    if (application.classArguments.length !== 0 || application.declaringApplication !== null)
-      return fail("a class argument must retain its actual receiver class");
-    return unavailable();
+  return projectClassBindings(conversion, application, qualifier, original, offer, argumentBindings, checkedType.value.value);
+}
+
+function projectInterfaceBindings(conversion: TypeConversion, application: Call,
+  qualifier: Extract<RawCallReceiverBindings, { readonly kind: "interface" }>, original: RawNodeRef,
+  offer: RawSignatureId, methodBindings: readonly TypeBinding[], checked: CheckedCallSource,
+  access: Hir.PropertyAccessExpression<Hir.CheckedPhase> | Hir.ElementAccessExpression<Hir.CheckedPhase> | null): CandidateBindings {
+  const { deps, raw, typeWork } = conversion;
+  const ready = admitTypePublicationStep(typeWork, 8);
+  if (ready !== null) return ready;
+  const { fragment, group } = qualifier;
+  const declaration = sourceOccurrence(deps, original);
+  const originalSignature = raw.types.signatures[offer];
+  if (declaration?.kind !== "MethodSignature" && declaration?.kind !== "CallSignature" ||
+    original.module !== fragment.module || declaration.parent !== fragment.node ||
+    raw.types.interfaceGroups[group.ordinal] !== group || originalSignature?.id !== offer ||
+    !sameSource(originalSignature.declaration, original))
+    return fail("an interface call must retain its actual signature, fragment and interface group");
+  const receiver = application.receiver;
+  if (declaration.kind === "MethodSignature" && receiver !== null) {
+    if (access === null) return fail("an interface method must retain its actual checked access");
+    const selected = verifyMemberOrigin(conversion, access, original);
+    if (selected !== null) return selected;
   }
+  const { declarations, slots } = group.evidence;
+  let owned = false;
+  for (let index = 0; index < declarations.length; ++index) {
+    const paid = admitTypePublicationStep(typeWork);
+    if (paid !== null) return paid;
+    if (sameSource(declarations[index], fragment)) { owned = true; break; }
+  }
+  if (!owned || slots.length !== qualifier.arguments.length)
+    return fail("an interface call must cover the slots of its actual declaring group");
+  const owner = deps.definitionOf(fragment);
+  const identity = admitTypePublicationStep(typeWork, owner.length);
+  if (identity !== null) return identity;
+  const path = decodeDefId(owner);
+  if (path.kind !== "decoded" || path.value.segments.length !== 1) return unavailable();
+  const self = qualifier.self;
+  const explicit = originalSignature.receiver;
+  if (explicit.kind !== "available" || (self === null) !== (explicit.value !== null))
+    return fail("an interface call must retain the selected declaration's actual lexical Self");
+  const setup = admitTypePublicationStep(typeWork, 1, self === null ? 5 : 6);
+  if (setup !== null) return setup;
+  const classBindings: TypeBinding[] = [];
+  for (let index = 0; index < slots.length; ++index) {
+    const paid = admitTypePublicationStep(typeWork, 8, 1);
+    if (paid !== null) return paid;
+    const slot = slots[index];
+    const row = qualifier.arguments[index];
+    if (slot?.scope !== "local" || row === undefined)
+      return fail("an interface call must retain every actual original lexical binding");
+    const { parameter: binder, declaration, argument, scope, explicitTypeNode, defaultTypeNode } = row;
+    if (scope !== "local" || explicitTypeNode !== null || defaultTypeNode !== null ||
+      argument.kind !== "available" || !sameSource(declaration, binder))
+      return fail("an interface call must retain every actual original lexical binding");
+    const parameter = deps.definitionOf(binder);
+    const identity = admitTypePublicationStep(typeWork, parameter.length + owner.length);
+    if (identity !== null) return identity;
+    if (binder.module !== fragment.module || !directChildOf(parameter, owner))
+      return fail("an interface call binding must name a parameter of the selected fragment");
+    let bound = false;
+    for (let position = 0; position < slot.parameters.length; ++position) {
+      const member = admitTypePublicationStep(typeWork);
+      if (member !== null) return member;
+      if (sameSource(slot.parameters[position], binder)) { bound = true; break; }
+    }
+    const type = raw.types.types[argument.value];
+    const component = type === undefined ? undefined : raw.types.components[type.component];
+    const selected = component?.path?.step;
+    if (!bound || type?.id !== argument.value || component?.path?.prefix !== null ||
+      !sameSource(component.root, application.invocation) || selected?.kind !== "type-argument" ||
+      selected.index !== index || !sameSource(selected.declaration, binder))
+      return fail("an interface call binding must retain the actual invocation and selected slot");
+    const value = convertRawType(conversion, type.id);
+    if (value.kind === "unavailable") return unavailable(value);
+    if (value.kind !== "complete") return value;
+    classBindings.push({ kind: "bound", parameter, type: value.value.type });
+  }
+  let selfType: TyId | null = null;
+  if (self !== null) {
+    const paid = admitTypePublicationStep(typeWork, self.kind === "mapped" ? 4 : 1);
+    if (paid !== null) return paid;
+    if (self.kind === "mapped") {
+      const type = raw.types.types[self.type];
+      const component = type === undefined ? undefined : raw.types.components[type.component];
+      if (type?.id !== self.type || !sameSource(component?.root, application.invocation) ||
+        component?.path?.prefix !== null || component.path.step.kind !== "receiver" || component.path.step.signature !== offer)
+        return fail("an interface call must retain the actual qualified lexical Self");
+      const value = convertRawType(conversion, type.id);
+      if (value.kind === "unavailable") return unavailable(value);
+      if (value.kind !== "complete") return value;
+      selfType = value.value.type;
+    } else {
+      const operand = declaration.kind === "CallSignature" ? application.callee : receiver;
+      if (operand === null) return fail("an interface call must retain the actual checked Self operand");
+      const value = checked.readOperand(operand.node);
+      if (value.kind !== "complete") return value;
+      if (value.value.kind !== "available") return unavailable();
+      selfType = value.value.value;
+    }
+  }
+  return { kind: "complete", value: { kind: "available", value: {
+    classBindings, methodBindings, capturedBindings: [], selfBindings: selfType === null ? [] : [{ kind: "bound", owner, type: selfType }],
+  } } };
+}
+
+function projectClassBindings(conversion: TypeConversion, application: Call,
+  qualifier: Extract<RawCallReceiverBindings, { readonly kind: "class" }>, original: RawNodeRef,
+  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], receiverType: TyId): CandidateBindings {
+  const { deps, raw, typeWork } = conversion;
+  const receiverTerm = readType(deps.types, receiverType);
+  const classOwner = qualifier.owner;
   const readClass = admitTypePublicationStep(typeWork, 4);
   if (readClass !== null) return readClass;
   const classSource = sourceOccurrence(deps, classOwner);
   const owner = deps.definitionOf(classOwner);
+  const member = deps.definitionOf(original);
   let type = receiverType;
-  if (application.declaringApplication !== null) {
+  const declaringApplication = qualifier.application;
+  if (declaringApplication !== null) {
     const source = admitTypePublicationStep(typeWork, 5);
     if (source !== null) return source;
     if (receiverTerm.kind === "declared" ? receiverTerm.facet !== "instance" || receiverTerm.definition === owner
       : receiverTerm.kind !== "self" || receiverTerm.owner === owner)
       return fail("an inherited application needs its actual distinct class receiver");
-    const rawType = raw.types.types[application.declaringApplication];
+    const rawType = raw.types.types[declaringApplication];
     const component = rawType === undefined ? undefined : raw.types.components[rawType.component];
-    if (rawType?.id !== application.declaringApplication || !sameSource(component?.root, application.invocation)
+    if (rawType?.id !== declaringApplication || !sameSource(component?.root, application.invocation)
       || component?.path?.prefix !== null || component.path.step.kind !== "receiver"
       || component.path.step.signature !== offer)
       return fail("an inherited application must retain its actual qualified selected receiver component");
@@ -81,10 +210,10 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     || term.kind !== "declared" && term.kind !== "self"
     || (term.kind === "declared" ? term.definition !== owner : term.owner !== owner))
     return fail("a selected class application must retain the actual checked declaring class");
-  if (application.declaringApplication !== null && (term.kind !== "declared" || term.facet !== "instance"))
+  if (declaringApplication !== null && (term.kind !== "declared" || term.facet !== "instance"))
     return fail("an inherited class application must be the actual applied instance");
   const staticReceiver = term.kind === "declared" && term.facet === "value";
-  const arguments_ = application.classArguments;
+  const arguments_ = qualifier.arguments;
   if (term.kind === "declared" && arguments_.length !== term.arguments.length || staticReceiver && arguments_.length !== 0)
     return fail("a selected class application must retain its actual checked receiver argument inventory");
   const scope = admitTypePublicationStep(typeWork, 3 + owner.length + member.length);

@@ -11,7 +11,7 @@ import type { RawComponentId, RawSignatureId, RawSymbolId, RawTypeId } from "../
 import type {
   CaptureDeps, CheckedProgram, RawArgumentBinding, RawAuthoredArgument, RawBinding, RawBindingTarget, RawCallSelection, RawCallableAssociation, RawCandidateList, RawCoreCapture, RawCheckedType, RawCheckerViews, RawComponent, RawComponentStep, RawDiagnosticCoverage, RawFact, RawIndexSignature, RawInferenceContribution, RawLiteral, RawMember, RawMemberOrigin, RawMemberKey, RawMemberTable, RawMemberUse, RawModule, RawModuleExport, RawModuleLink, RawNodeRef, RawParameter, RawPropertyName, RawProviderDeclaration, RawReference, RawSignature, RawStorageCapture, RawSymbol, RawTypeArgument, RawTypeForm,
 } from "./contract.js";
-import type { RawApplication, RawCallCandidate, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember,
+import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
   RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
@@ -308,10 +308,20 @@ interface SelectedMethodTuple {
   readonly type: Type;
 }
 
+type NativeInterfaceSelection = Extract<SelectedCall["interfaceApplication"], { readonly kind: "selected-interface" }>;
+
+interface PreparedInterfaceCall {
+  readonly fragment: Node;
+  readonly declarationSignature: Signature;
+  readonly application: TypeInterfaceApplication;
+  readonly rows: NativeInterfaceSelection["typeArguments"];
+  readonly self: Type | undefined;
+}
+
 interface SelectedMethodSelection {
   readonly kind: "selected-method-result";
   readonly selection: SelectedCall;
-  readonly receipt: Extract<SelectedCall["interfaceApplication"], { readonly kind: "selected-interface" }>;
+  readonly declarationSignature: Signature;
   readonly access: NonNullable<SelectedCall["calleeAccess"]>;
   readonly type: Type;
   memberAtCall: RawSignatureId | null;
@@ -341,6 +351,7 @@ type ProjectedOperandUse = AppliedTupleResult | AppliedTupleSlot | SelectedMetho
 } & (
   | { readonly role: "indexed-result" | "indexed-tuple-object" | "declared-tuple-argument" | "receiver-tuple-result" }
   | { readonly role: "iteration-element"; readonly occurrence: RawNodeRef }
+  | { readonly role: "interface-call-binding"; readonly invocation: RawNodeRef; readonly parameter: RawNodeRef; readonly ordinal: number }
   | { readonly role: "tuple-element" | "spread-union-member" | "rest-union-member"; readonly parent: RawComponent; readonly ordinal: number }
   | { readonly role: "spread-tuple-element"; readonly invocation: RawNodeRef; readonly ordinal: number }
   | { readonly role: "spread-element-view"; readonly occurrence: RawNodeRef; readonly tuples: ReadonlySet<Type> }
@@ -430,6 +441,7 @@ interface CaptureScope extends CaptureAdmission {
 interface CallRead {
   readonly call: ResolvedSourceCallInfo;
   readonly read: SignatureTupleRead | SelectedMethodResult | null;
+  readonly interfaceBinding: PreparedInterfaceCall | null;
 }
 
 interface TupleAnnotation {
@@ -1994,6 +2006,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
   const nativeProjection = projection?.role === "indexed-tuple-object" || projection?.role === "declared-tuple-argument"
     || projection?.role === "receiver-tuple-result" || projection?.role === "applied-tuple-result" || projection?.role === "binding-tuple-slot"
     || projection?.role === "selected-method-tuple" || projection?.role === "selected-method-direct-tuple" || projection?.role === "iteration-element"
+    || projection?.role === "interface-call-binding"
     || projection?.role === "tuple-element" || projection?.role === "spread-tuple-element"
     || projection?.role === "spread-element-view" || projection?.role === "spread-union-member" || projection?.role === "rest-union-member";
   const prefix = parent.path?.prefix;
@@ -2006,6 +2019,9 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
         ? !sameSource(parent.root, projection.invocation)
         : prefix !== null || parent.path.step.kind !== "result"
           || !sameSource(parent.root, projection.invocation) && !sameSource(parent.root, projection.callee)
+      : projection.role === "interface-call-binding" ? !sameSource(parent.root, projection.invocation) || prefix !== null
+        || parent.path?.step.kind !== "type-argument" || parent.path.step.index !== projection.ordinal
+        || !sameSource(parent.path.step.declaration, projection.parameter)
       : projection.role === "selected-method-tuple" ? parent.path?.step.kind === "parameter" ? prefix !== null
         : parent.path?.step.kind !== "argument-place" || parent.path.step.index !== 0
       : projection.role === "indexed-tuple-object" ? parent.path?.step.kind !== "projection-source"
@@ -3836,7 +3852,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         const signature = signatures[index];
         if (signature === undefined) return throwInvariant(invariant("A callable inventory contains an absent signature."));
         const callee = bindingUse?.kind === "method-callee" ? bindingUse : null;
-        const result = callee?.result.receipt.memberSignature === signature ? callee.result : null;
+        const result = callee?.result.selection.application.signature === signature ? callee.result : null;
         const callable = callee === null
           ? bindingUse?.kind === "member" || bindingUse?.kind === "callback" || bindingUse?.kind === "result-member" ? bindingUse : null
           : callee.member;
@@ -4757,48 +4773,111 @@ function callTupleRead(scope: CaptureScope, node: Node, type: Type): SignatureTu
   const call = acquireCallEvidence(scope, node);
   if (call === null) return null;
   let read: CallRead["read"] = selectedTupleRead(scope, call);
+  let interfaceBinding: PreparedInterfaceCall | null = null;
   if (scope.meter.refusal !== null) return null;
-  if (read === null && call.kind === "applicable" && call.resultType === type
-    && call.selection.application.receiver !== undefined) {
+  if (call.kind === "applicable" && call.resultType === type && call.selection.interfaceApplication.kind === "selected-interface") {
     if (!admit(scope, "edges")) return null;
     const ast = scope.checked.ast;
     const callee = ast.as.AsCallExpression(node)?.Expression;
-    const kind = ast.kindName(callee);
-    if (callee !== undefined && (kind === "KindPropertyAccessExpression" || kind === "KindElementAccessExpression"))
-      read = selectedMethodResult(scope, call, type, callee);
+    if (callee !== undefined) {
+      interfaceBinding = prepareInterfaceCall(scope, call.selection, node, callee);
+      if (read === null && interfaceBinding !== null) read = selectedMethodResult(scope, call, type, interfaceBinding);
+    }
     if (scope.meter.refusal !== null) return null;
   }
   if (!admit(scope, "facts", scope.tables.callReads === null ? 3 : 2)) return null;
-  (scope.tables.callReads ??= new Map()).set(node, { call, read });
+  (scope.tables.callReads ??= new Map()).set(node, { call, read, interfaceBinding });
   return call.kind === "applicable" && call.resultType === type
     && (read === null || "Kind" in read || read.kind !== "selected-method-result") ? read : null;
 }
 
-function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, type: Type, callee: Node): SelectedMethodResult | null {
+function verifyInterfaceCallAccess(scope: CaptureScope, selection: SelectedCall, receipt: NativeInterfaceSelection,
+  invocation: Node, callee: Node, declaration: Node): void {
+  const ast = scope.checked.ast;
+  const { application, calleeAccess: access } = selection;
+  if (application.invocation !== invocation || application.signature.declaration !== declaration || callee !== application.callee.expression ||
+    ast.parent(declaration) !== receipt.fragment || receipt.memberSignature !== application.signature ||
+    scope.checker.getSignatureFromDeclaration(declaration) !== receipt.declarationSignature)
+    return throwInvariant(invariant("A selected interface call must retain its actual declaring fragment, access and receiver."));
+  if (application.receiver !== undefined) {
+    const receiver = access?.kind === "property" ? ast.as.AsPropertyAccessExpression(callee)?.Expression
+      : ast.as.AsElementAccessExpression(callee)?.Expression;
+    if (access === undefined || access.expression !== callee || receiver !== application.receiver.expression ||
+      access.receiver !== application.receiver || ast.kindName(declaration) === "KindMethodSignature" &&
+      access.selectedDeclaration !== declaration && access.declaration !== declaration)
+      return throwInvariant(invariant("A selected interface call must retain its actual declaring fragment, access and receiver."));
+  }
+}
+
+function visitInterfaceCallBindings(scope: CaptureScope, receipt: NativeInterfaceSelection,
+  visit: (role: "outer" | "local", declaration: Node, parameter: Type, argument: Type) => boolean): TypeInterfaceApplication | null {
+  const declaring = readInterfaceApplication(scope, receipt.application, receipt.target);
+  if (declaring == null || !admit(scope, "edges")) return null;
+  const fragments = scope.tables.interfaceCapture.declarations?.get(receipt.target);
+  const local = scope.checked.ast.typeParameters(receipt.fragment);
+  if (fragments === undefined || receipt.typeArguments.length !== declaring.arguments.length)
+    return throwInvariant(invariant("A selected method result requires the complete declaring interface application."));
+  let owned = false;
+  for (let index = 0; index < fragments.length; ++index) {
+    if (!admit(scope, "edges")) return null;
+    if (fragments[index] === receipt.fragment) { owned = true; break; }
+  }
+  if (!owned) return throwInvariant(invariant("A selected method result requires its actual declaring fragment in the target inventory."));
+  let localIndex = 0;
+  for (let index = 0; index < receipt.typeArguments.length; ++index) {
+    if (!admit(scope, "edges")) return null;
+    const row = receipt.typeArguments[index];
+    const actual = declaring.arguments[index];
+    if (row === undefined || actual === undefined)
+      return throwInvariant(invariant("A selected method result requires its actual ordered lexical bindings."));
+    const { scope: role, declaration, typeParameter, argument } = row;
+    if (role !== actual.scope || typeParameter !== actual.parameter || argument !== actual.argument ||
+      role === "local" && declaration !== local[localIndex++])
+      return throwInvariant(invariant("A selected method result requires its actual ordered lexical bindings."));
+    if (!visit(role, declaration, typeParameter, argument)) return null;
+  }
+  if (localIndex !== local.length)
+    return throwInvariant(invariant("A selected method result requires every original local binder."));
+  return declaring;
+}
+
+function prepareInterfaceCall(scope: CaptureScope, selection: SelectedCall, invocation: Node, callee: Node): PreparedInterfaceCall | null {
+  const { application, interfaceApplication: receipt } = selection;
+  if (application.kind !== "call" || receipt.kind !== "selected-interface") return null;
+  if (!admit(scope, "edges", 2) || !admit(scope, "facts", 2)) return null;
+  const declaration = application.signatureShape.declaration;
+  const kind = scope.checked.ast.kindName(declaration);
+  if (declaration === undefined || kind !== "KindMethodSignature" && kind !== "KindCallSignature")
+    return throwInvariant(invariant("A selected interface call must retain its actual member declaration."));
+  verifyInterfaceCallAccess(scope, selection, receipt, invocation, callee, declaration);
+  const rows: NativeInterfaceSelection["typeArguments"][number][] = [];
+  const declaring = visitInterfaceCallBindings(scope, receipt, (role, parameter, typeParameter, argument) => {
+    if (!admit(scope, "facts")) return false;
+    rows.push({ scope: role, declaration: parameter, typeParameter, argument });
+    return true;
+  });
+  return declaring === null ? null : { fragment: receipt.fragment, declarationSignature: receipt.declarationSignature,
+    application: declaring, rows, self: application.signatureShape.receiver === undefined ? receipt.self : undefined };
+}
+
+function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo, type: Type,
+  interfaceBinding: PreparedInterfaceCall): SelectedMethodResult | null {
   if (call.kind !== "applicable" || call.optionalChain || call.selection.diagnostics.length !== 0
     || call.resultType !== type || !admit(scope, "edges")) return null;
   const selection = call.selection;
-  const { application, calleeAccess, interfaceApplication: receipt } = selection;
+  const { application, calleeAccess } = selection;
+  const { declarationSignature, rows } = interfaceBinding;
   const declaration = application.signatureShape.declaration;
   const ast = scope.checked.ast;
   if (application.kind !== "call" || application.signatureShape.composite !== undefined ||
     ast.kindName(declaration) !== "KindMethodSignature" || declaration === undefined ||
-    calleeAccess === undefined || application.receiver === undefined || receipt.kind !== "selected-interface") return null;
+    calleeAccess === undefined || application.receiver === undefined) return null;
   const annotation = ast.typeNode(declaration);
   const element = annotation === undefined ? undefined : writtenBracketedElement(scope, annotation);
   if (annotation === undefined || element === undefined && !scope.shape.isTuple(type) || !admit(scope, "edges")) return null;
   const name = parameterReferenceName(scope, element ?? annotation);
   if (name === undefined || !admit(scope, "edges")) return null;
-  const receiver = calleeAccess.kind === "property" ? ast.as.AsPropertyAccessExpression(callee)?.Expression
-    : ast.as.AsElementAccessExpression(callee)?.Expression;
-  if (application.invocation !== call.call || application.signature.declaration !== declaration ||
-    calleeAccess.expression !== callee || callee !== application.callee.expression ||
-    receiver === undefined || receiver !== application.receiver.expression || calleeAccess.receiver !== application.receiver ||
-    calleeAccess.selectedDeclaration !== declaration && calleeAccess.declaration !== declaration ||
-    ast.parent(declaration) !== receipt.fragment || receipt.memberSignature !== application.signature ||
-    scope.checker.getSignatureFromDeclaration(declaration) !== receipt.declarationSignature)
-    return throwInvariant(invariant("A selected method result must retain its actual declaring fragment, access and receiver."));
-  const original = sourceType(scope, { kind: "signature-return", signature: receipt.declarationSignature });
+  const original = sourceType(scope, { kind: "signature-return", signature: declarationSignature });
   if (original === undefined || original.causes.length !== 0 || original.typeSource !== annotation) return null;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== original.type || written.causes.length !== 0) return null;
@@ -4811,34 +4890,12 @@ function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo,
   const binder = element === undefined ? written : sourceType(scope, { kind: "annotation", node: element });
   if (binder?.type !== parameter || binder.causes.length !== 0 ||
     scope.checker.getSymbolAtLocation(name) !== scope.checker.getTypeSymbol(parameter)) return null;
-  const declaring = readInterfaceApplication(scope, receipt.application, receipt.target);
-  if (declaring == null || !admit(scope, "edges")) return null;
-  const fragments = scope.tables.interfaceCapture.declarations?.get(receipt.target);
-  const local = ast.typeParameters(receipt.fragment);
-  if (fragments === undefined || receipt.typeArguments.length !== declaring.arguments.length)
-    return throwInvariant(invariant("A selected method result requires the complete declaring interface application."));
-  let owned = false;
-  for (let index = 0; index < fragments.length; ++index) {
-    if (!admit(scope, "edges")) return null;
-    if (fragments[index] === receipt.fragment) { owned = true; break; }
-  }
-  if (!owned) return throwInvariant(invariant("A selected method result requires its actual declaring fragment in the target inventory."));
-  let localIndex = 0;
   let selected: Type | undefined;
-  for (let index = 0; index < receipt.typeArguments.length; ++index) {
+  for (let index = 0; index < rows.length; index += 1) {
     if (!admit(scope, "edges")) return null;
-    const row = receipt.typeArguments[index];
-    const actual = declaring.arguments[index];
-    if (row === undefined || actual === undefined)
-      return throwInvariant(invariant("A selected method result requires its actual ordered lexical bindings."));
-    const { scope: role, declaration, typeParameter, argument } = row;
-    if (role !== actual.scope || typeParameter !== actual.parameter || argument !== actual.argument ||
-      role === "local" && declaration !== local[localIndex++])
-      return throwInvariant(invariant("A selected method result requires its actual ordered lexical bindings."));
-    if (typeParameter === parameter) selected = argument;
+    const row = rows[index];
+    if (row?.typeParameter === parameter) { selected = row.argument; break; }
   }
-  if (localIndex !== local.length)
-    return throwInvariant(invariant("A selected method result requires every original local binder."));
   if (selected === undefined || !scope.shape.isTuple(selected)) return null;
   if (template === null) {
     if (selected !== type) return throwInvariant(invariant("A direct method result must retain its selected declaring binder."));
@@ -4848,9 +4905,9 @@ function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo,
         ? throwInvariant(invariant("A selected method result must match its actual completed signature return.")) : null;
     const invocation = requiredCallReference(scope, application.invocation);
     if (invocation === null) return null;
-    const occurrence = requiredCallReference(scope, callee);
+    const occurrence = requiredCallReference(scope, calleeAccess.expression);
     if (occurrence === null || !admit(scope, "facts", 2)) return null;
-    return { kind: "selected-method-result", carrier: "direct-tuple", selection, receipt, access: calleeAccess, type,
+    return { kind: "selected-method-result", carrier: "direct-tuple", selection, declarationSignature, access: calleeAccess, type,
       tuple: { kind: "projected-operand", role: "selected-method-direct-tuple", type, invocation, callee: occurrence }, memberAtCall: null };
   }
   const array = readInterfaceApplication(scope, type, template.target);
@@ -4870,7 +4927,7 @@ function selectedMethodResult(scope: CaptureScope, call: ResolvedSourceCallInfo,
       ? throwInvariant(invariant("A selected method result must match its actual completed signature return.")) : null;
   if (!admit(scope, "facts", 3)) return null;
   const slot = { scope: role, parameter: selectedParameter, argument };
-  return { kind: "selected-method-result", carrier: "array", selection, receipt, access: calleeAccess, type, array, slot,
+  return { kind: "selected-method-result", carrier: "array", selection, declarationSignature, access: calleeAccess, type, array, slot,
     tuple: { kind: "projected-operand", role: "selected-method-tuple", type: slot.argument }, memberAtCall: null };
 }
 
@@ -4884,9 +4941,10 @@ function methodCallRead(scope: CaptureScope, node: Node, type: Type): CallRead |
   if (callee === undefined || kind !== "KindPropertyAccessExpression" && kind !== "KindElementAccessExpression") return null;
   const call = acquireCallEvidence(scope, node);
   if (call === null) return null;
-  const read = selectedMethodResult(scope, call, type, callee);
+  const interfaceBinding = call.kind === "applicable" ? prepareInterfaceCall(scope, call.selection, node, callee) : null;
+  const read = interfaceBinding === null ? null : selectedMethodResult(scope, call, type, interfaceBinding);
   if (!admit(scope, "facts", scope.tables.callReads === null ? 3 : 2)) return null;
-  const completed: CallRead = { call, read };
+  const completed: CallRead = { call, read, interfaceBinding };
   (scope.tables.callReads ??= new Map()).set(node, completed);
   return completed;
 }
@@ -4906,10 +4964,10 @@ function methodCalleeUse(scope: CaptureScope,
   const owner = scope.checked.ast.parent(member.expression);
   const read = owner === undefined ? null : scope.tables.callReads.get(owner)?.read ?? null;
   if (read === null || "Kind" in read || read.kind !== "selected-method-result") return null;
-  const { access, receipt } = read;
+  const { access, declarationSignature } = read;
   if (access.expression !== member.expression) return null;
   if (access.receiver.expression !== member.receiver.expression || access.receiver.type !== member.receiver.type ||
-    member.selectedDeclaration !== receipt.declarationSignature.declaration)
+    member.selectedDeclaration !== declarationSignature.declaration)
     return throwInvariant(invariant("A selected method callee read must retain its actual checked access."));
   return admit(scope, "facts") ? { kind: "method-callee", result: read, member: binding } : null;
 }
@@ -5543,7 +5601,7 @@ function rawSignature(scope: CaptureScope, signature: Signature, owner: RawNodeR
   if (scope.meter.refusal !== null) return null;
   const method = appliedTuple?.kind === "selected-method-result" ? appliedTuple : null;
   if (method !== null || resultMember && formalUses !== null) {
-    const retainMember = method !== null && signature === method.receipt.memberSignature &&
+    const retainMember = method !== null && signature === method.selection.application.signature &&
       owner.module === scope.module && scope.ownNodes.get(method.selection.application.invocation) === owner.node;
     if (retainMember && method.memberAtCall !== null) return method.memberAtCall;
     if (!admit(scope, "facts")) return null;
@@ -5628,7 +5686,7 @@ function captureSignature(scope: CaptureScope, id: RawSignatureId, signature: Si
   const owner = retainedOwner ?? occurrence;
   const original = signature.target;
   if (original === signature) return throwInvariant(invariant("A signature cannot be its own original target."));
-  const method = use?.result?.kind === "selected-method-result" && original === use.result.receipt.memberSignature ? use.result : null;
+  const method = use?.result?.kind === "selected-method-result" && original === use.result.selection.application.signature ? use.result : null;
   const target = original === undefined ? null : rawSignature(scope, original, owner, kind, null, method);
   if (original !== undefined && target === null) return;
   const parameterInfos = signatureParameters(scope, signature);
@@ -6115,6 +6173,56 @@ function contextualClassArgument(scope: CaptureScope, source: Type, formal: Type
   return { declaration: occurrence, source: actual.argument, formal: original.argument };
 }
 
+function captureInterfaceCallBindings(scope: CaptureScope, selected: SelectedCall, invocation: RawNodeRef, signature: RawSignatureId):
+  Extract<RawCallReceiverBindings, { readonly kind: "interface" }> | null {
+  if (!admit(scope, "edges")) return null;
+  const { application } = selected;
+  const cached = scope.tables.callReads?.get(application.invocation);
+  const prepared = cached?.call.kind === "applicable" && cached.call.selection === selected && cached.interfaceBinding !== null
+    ? cached.interfaceBinding : prepareInterfaceCall(scope, selected, application.invocation, application.callee.expression);
+  if (prepared === null) {
+    if (scope.meter.refusal !== null) return null;
+    return throwInvariant(invariant("An interface application requires its actual qualified receiver bindings."));
+  }
+  if (!admit(scope, "facts", 2)) return null;
+  const fragment = requiredCallReference(scope, prepared.fragment);
+  const group = retainInterfaceGroup(scope, prepared.application);
+  if (fragment === null || group === null) return null;
+  const arguments_: RawTypeArgument[] = [];
+  for (let index = 0; index < prepared.rows.length; index += 1) {
+    if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+    const row = prepared.rows[index];
+    if (row === undefined) return throwInvariant(invariant("An interface binding must retain each actual lexical parameter."));
+    const parameter = requiredCallReference(scope, row.declaration);
+    if (parameter === null) return null;
+    const position = component(scope, invocation, { kind: "type-argument", declaration: parameter, index });
+    if (position === null) return null;
+    const tuple = scope.shape.isTuple(row.argument);
+    if (tuple && !admit(scope, "facts")) return null;
+    const projection: ProjectedOperandUse | null = tuple ? { kind: "projected-operand", role: "interface-call-binding",
+      type: row.argument, invocation, parameter, ordinal: index } : null;
+    const argument = rawType(scope, () => withoutTypeCause(row.argument), position, null, projection);
+    if (argument === null) return null;
+    arguments_.push({ parameter, declaration: parameter, argument: available(argument), scope: row.scope,
+      explicitTypeNode: null, defaultTypeNode: null });
+  }
+  let self: Extract<RawCallReceiverBindings, { readonly kind: "interface" }>["self"] = null;
+  if (prepared.self !== undefined) {
+    if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+    const operand = scope.checked.ast.kindName(prepared.declarationSignature.declaration) === "KindCallSignature"
+      ? application.callee : application.receiver;
+    if (prepared.self === operand?.type) self = { kind: "operand" };
+    else {
+      const mapped = prepared.self;
+      const position = component(scope, invocation, { kind: "receiver", signature });
+      const type = rawType(scope, () => withoutTypeCause(mapped), position, null);
+      if (type === null) return null;
+      self = { kind: "mapped", type };
+    }
+  }
+  return { kind: "interface", fragment, group, arguments: arguments_, self };
+}
+
 function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence, invocation: RawNodeRef, original: RawSignatureId,
   contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
   readonly arguments: readonly RawTypeArgument[];
@@ -6312,15 +6420,25 @@ function isBaseInitialization(scope: CaptureScope, invocation: Node): boolean {
 
 function capturedApplication(kind: "call" | "construct", invocation: RawNodeRef, callee: RawNodeRef,
   receiver: RawNodeRef | null, signature: RawSignatureId, base: RawNodeRef | null,
-  binding: NonNullable<ReturnType<typeof captureSelectedBindings>>): RawApplication {
+  binding: NonNullable<ReturnType<typeof captureSelectedBindings>>,
+  interfaceBindings: Extract<RawCallReceiverBindings, { readonly kind: "interface" | "unavailable-interface" }> | null): RawApplication {
   if (base !== null) {
     if (kind !== "call" || receiver !== null || binding.classOwner !== null || binding.declaringApplication !== null
-      || binding.classArguments.length !== 0 || binding.arguments.length !== 0)
+      || binding.classArguments.length !== 0 || binding.arguments.length !== 0 || interfaceBindings !== null)
       return throwInvariant(invariant("A base initializer obtains its bound class from the actual applied constructor, not call arguments."));
     return { kind: "base-initialization", invocation, callee, receiver, signature, classOwner: base };
   }
-  return { kind, invocation, callee, receiver, signature, classOwner: binding.classOwner,
-    declaringApplication: binding.declaringApplication, classArguments: binding.classArguments, signatureArguments: binding.arguments };
+  if (kind === "construct") {
+    if (binding.declaringApplication !== null || interfaceBindings !== null || binding.arguments.length !== 0)
+      return throwInvariant(invariant("A construction carries its class arguments without a call receiver qualification."));
+    return { kind, invocation, callee, receiver, signature, classOwner: binding.classOwner, classArguments: binding.classArguments };
+  }
+  if (interfaceBindings !== null && binding.classOwner !== null)
+    return throwInvariant(invariant("A receiver call must have one actual declaring application."));
+  const receiverBindings: RawCallReceiverBindings = interfaceBindings
+    ?? (binding.classOwner === null ? { kind: "unqualified" } : { kind: "class", owner: binding.classOwner,
+      application: binding.declaringApplication, arguments: binding.classArguments });
+  return { kind, invocation, callee, receiver, signature, receiverBindings, signatureArguments: binding.arguments };
 }
 
 function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedCheckedCallCandidateEvidence,
@@ -6474,7 +6592,7 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       coverage.push({ kind: "complete", root, obligations, purpose: { kind: "alternative-applicability", invocation, notes } });
     }
     candidates.push({ ordinal, offer: original,
-      application: capturedApplication(application.kind, invocation, callee, receiver, signature, baseClass, binding),
+      application: capturedApplication(application.kind, invocation, callee, receiver, signature, baseClass, binding, null),
       sourceArguments, arguments: notProvided(),
       inferenceContributions: binding.contributions, constraints, diagnostics: causes, diagnosticCoverage: coverage });
   }
@@ -6815,7 +6933,13 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (result === null) return null;
   const candidates = rawCandidateListId(scope.tables.candidates.length);
   if (!admit(scope, "facts") || !admit(scope, "facts")) return null;
-  const rawApplication = capturedApplication(application.kind, invocation, callee, receiver, signature, classOwnerOfBase, capturedBindings);
+  const interfaceBindings: Extract<RawCallReceiverBindings, { readonly kind: "interface" | "unavailable-interface" }> | null =
+    selected.interfaceApplication.kind === "selected-interface"
+    ? captureInterfaceCallBindings(scope, selected, invocation, original)
+    : selected.interfaceApplication.kind === "unavailable" ? { kind: "unavailable-interface" } : null;
+  if (selected.interfaceApplication.kind === "selected-interface" && interfaceBindings === null) return null;
+  const rawApplication = capturedApplication(application.kind, invocation, callee, receiver, signature, classOwnerOfBase,
+    capturedBindings, interfaceBindings);
   scope.tables.candidates.push({ id: candidates, candidates: [{ ordinal: 0, offer: original,
     application: rawApplication, sourceArguments,
     arguments: available(bindings), inferenceContributions: capturedBindings.contributions,

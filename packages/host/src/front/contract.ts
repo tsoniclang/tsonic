@@ -368,19 +368,23 @@ interface RawApplicationFields {
   readonly receiver: RawNodeRef | null;
 }
 
-interface RawBoundApplication extends RawApplicationFields {
-  readonly classOwner: RawNodeRef | null;
-  readonly declaringApplication: RawTypeId | null;
-  readonly classArguments: readonly RawTypeArgument[];
+export type RawCallReceiverBindings =
+  | { readonly kind: "unqualified" }
+  | { readonly kind: "unavailable-interface" }
+  | { readonly kind: "class"; readonly owner: RawNodeRef; readonly application: RawTypeId | null; readonly arguments: readonly RawTypeArgument[] }
+  | { readonly kind: "interface"; readonly fragment: RawNodeRef; readonly group: RawInterfaceGroup;
+      readonly arguments: readonly RawTypeArgument[];
+      readonly self: { readonly kind: "operand" } | { readonly kind: "mapped"; readonly type: RawTypeId } | null };
+
+interface RawCallApplication extends RawApplicationFields {
+  readonly kind: "call";
+  readonly receiverBindings: RawCallReceiverBindings;
   readonly signatureArguments: readonly RawTypeArgument[];
 }
 
-interface RawCallApplication extends RawBoundApplication {
-  readonly kind: "call";
-}
-
 export type RawApplication = RawCallApplication
-  | (RawBoundApplication & { readonly kind: "construct" })
+  | (RawApplicationFields & { readonly kind: "construct"; readonly classOwner: RawNodeRef | null;
+      readonly classArguments: readonly RawTypeArgument[] })
   | (RawApplicationFields & { readonly kind: "base-initialization"; readonly classOwner: RawNodeRef });
 
 export interface RawCallCandidate {

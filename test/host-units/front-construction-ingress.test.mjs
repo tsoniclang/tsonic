@@ -1562,7 +1562,7 @@ test("class construction captures the actual class independently of its selected
     assert.deepEqual(application.callee, { module, node: written.expression.id });
     assert.equal(application.receiver, null);
     assert.deepEqual(application.classArguments, []);
-    assert.deepEqual(application.signatureArguments, []);
+    assert.equal(Object.hasOwn(application, "signatureArguments"), false);
     const declaration = raw.types.signatures[call.declarationOrder.value[call.declarationOrdinal]].declaration;
     assert.deepEqual(declaration, constructor === null ? null : { module, node: constructor.id });
     const result = raw.types.types[call.result].form.value;
@@ -1921,12 +1921,13 @@ test("construction and method selections retain distinct class and signature bin
     assert.equal(constructor.kind, "NewExpression");
     const applied = get(call);
     const classBinding = get(constructor);
-    assert.deepEqual(applied.classOwner, { module, node: owner.id });
-    assert.deepEqual(classBinding.classOwner, applied.classOwner);
+    assert.equal(applied.receiverBindings.kind, "class");
+    assert.deepEqual(applied.receiverBindings.owner, { module, node: owner.id });
+    assert.deepEqual(classBinding.classOwner, applied.receiverBindings.owner);
     assert.deepEqual(applied.receiver, { module, node: constructor.id });
-    assert.deepEqual(classBinding.signatureArguments, []);
+    assert.equal(Object.hasOwn(classBinding, "signatureArguments"), false);
     assert.deepEqual(applied.signatureArguments.map(row => row.parameter), [methodParameter]);
-    assert.deepEqual(applied.classArguments.map(row => row.parameter), [classParameter]);
+    assert.deepEqual(applied.receiverBindings.arguments.map(row => row.parameter), [classParameter]);
     assert.deepEqual(classBinding.classArguments.map(row => row.parameter), [classParameter]);
     assert.equal(applied.signatureArguments[0].explicitTypeNode?.node ?? null, writtenTypes ? call.typeArguments.nodes[0].id : null);
     assert.equal(classBinding.classArguments[0].explicitTypeNode?.node ?? null, writtenTypes ? constructor.typeArguments.nodes[0].id : null);
@@ -1964,8 +1965,8 @@ test("a generic class value contributes no instance bindings to its selected sta
   const statics = [at(direct), at(held)];
   const actualInstance = at(instance);
   const values = statics.map(({ node, application, selected, original }) => {
-    assert.deepEqual(selected.application.classOwner, { module: checked.module, node: owner.id });
-    assert.deepEqual(selected.application.classArguments, []);
+    assert.deepEqual(selected.application.receiverBindings, { kind: "class",
+      owner: { module: checked.module, node: owner.id }, application: null, arguments: [] });
     assert.equal(selected.application.signatureArguments[0].explicitTypeNode.node, node.typeArguments.nodes[0].id);
     assert.equal(original.declaration, staticMethod.tsonic.definition);
     assert.equal(original.bindings.kind, "available");
@@ -1979,20 +1980,21 @@ test("a generic class value contributes no instance bindings to its selected sta
   });
   assert.notEqual(values[0], values[1]);
   assert.equal(actualInstance.original.declaration, instanceMethod.tsonic.definition);
-  assert.equal(actualInstance.selected.application.classArguments.length, 1);
-  const instanceArgument = actualInstance.selected.application.classArguments[0];
+  assert.equal(actualInstance.selected.application.receiverBindings.arguments.length, 1);
+  const instanceArgument = actualInstance.selected.application.receiverBindings.arguments[0];
   assert.deepEqual(instanceArgument.parameter, { module: checked.module, node: owner.typeParameters.nodes[0].id });
   const instanceReceiver = fixture.types.readType(interner, actualInstance.node.expression.expression.tsonic.value.views.read.value);
   assert.deepEqual([instanceReceiver.kind, instanceReceiver.facet, instanceReceiver.definition, instanceReceiver.arguments],
     ["declared", "instance", owner.tsonic.definition, [values[0]]]);
 
   const first = statics[0];
-  const misplaced = { ...first.selected.application, classArguments: new Proxy(actualInstance.selected.application.classArguments, {
-    get(target, key, receiver) {
-      if (key === "0") assert.fail("a value facet must not open an instance binding row");
-      return Reflect.get(target, key, receiver);
-    },
-  }) };
+  const misplaced = { ...first.selected.application, receiverBindings: { ...first.selected.application.receiverBindings,
+    arguments: new Proxy(actualInstance.selected.application.receiverBindings.arguments, {
+      get(target, key, receiver) {
+        if (key === "0") assert.fail("a value facet must not open an instance binding row");
+        return Reflect.get(target, key, receiver);
+      },
+    }) } };
   const crossed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.id !== first.rawCall.candidates
     ? list : { ...list, candidates: [{ ...first.selected, application: misplaced }] }) } };
   const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source);
