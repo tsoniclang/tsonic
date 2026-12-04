@@ -793,14 +793,17 @@ test("native returns preserve exact integer storage and diagnose a nonliteral Fl
         for (const [index, row] of rows.entries()) {
           Object.defineProperty(formats, index, { get() { formatReads.push(index); return row; } });
         }
-        const exactWork = rows.length + 3;
+        const formatHeaderWork = 1;
+        const fixedDomainWork = 1;
+        const detectorWork = 3;
+        const exactWork = formatHeaderWork + rows.length + fixedDomainWork + detectorWork;
         for (const [maximumWork, maximumCreatedRecords] of [
           ...Array.from({ length: exactWork }, (_, work) => [work, 23]), [exactWork, 22], [exactWork, 23],
         ]) {
           const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
           formatReads.length = 0;
           const selected = detection.run(account, formats);
-          const reads = Array.from({ length: Math.min(maximumWork, rows.length) }, (_, index) => index);
+          const reads = Array.from({ length: Math.min(Math.max(0, maximumWork - formatHeaderWork), rows.length) }, (_, index) => index);
           assert.deepEqual(formatReads, reads);
           if (maximumWork === exactWork && maximumCreatedRecords === 23) {
             assert.equal(selected.kind, "ok");

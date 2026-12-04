@@ -259,6 +259,22 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
         decision: { kind: "error", error }, selectedCandidate: null,
       });
       const evidence = operands.map(operand => operand.value);
+      if (value.operator === "conditional") {
+        const paid = admitTypePublicationStep(work.typeWork, 1, 6);
+        if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, input.origin(), work.unit);
+        const [guard, yes, no] = evidence;
+        if (evidence.length !== 3 || guard === undefined || yes === undefined || no === undefined || variable === null)
+          return callerDefect("a conditional requires its actual guard, arms and result position", input.origin());
+        const control = readType(deps.types, guard.type);
+        if (!(control.kind === "primitive" && control.primitive === "bool" || control.kind === "literal" && control.value.kind === "boolean")
+          || yes.type !== no.type)
+          return notDecidedYet("a conditional expression without its Boolean control and same-carrier arms", input.origin());
+        const result = yes.type;
+        return ok({ bounds: [bound(input.contribution.key, variable, "producer", { error: null, value: {
+          type: result, component: { kind: "body", value: value.occurrence }, category: resultCategory([yes, no]),
+          numeric: null, sum: null, nominal: null, pointer: null,
+        } })], decision: { kind: "conditional", result }, selectedCandidate: null });
+      }
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
       if (operation.kind === "refused") return operation;

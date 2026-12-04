@@ -893,6 +893,8 @@ function constructionTypes(input: InferVerificationInput, finals: ReadonlyMap<nu
 }
 
 function decisionMatches(input: InferVerificationInput, decision: ConstraintDecision, constraint: OwnedConstraint): boolean {
+  if (constraint.value.kind === "op" && constraint.value.operator === "conditional")
+    return decision.kind === "conditional" || decision.kind === "error";
   if (constraint.value.kind === "protocol" && constraint.value.protocol === "iterate" && !constraint.value.asynchronous) {
     if (decision.kind === "iteration") return true;
     const checked = input.checkedIterationOf(constraint.value.occurrence);
@@ -994,6 +996,14 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       }
     }
     if (target !== undefined && target.value.kind === "op" && record.decision.kind === "op") operationTypes(input, finals, target.value, record.decision.operation, site, output);
+    if (target?.value.kind === "op" && target.value.operator === "conditional" && record.decision.kind === "conditional") {
+      const [guard, yes, no] = target.value.operands.map(finalizedType);
+      const control = guard === undefined ? undefined : input.types.terms[guard];
+      if (target.value.operands.length !== 3
+        || !(control?.kind === "primitive" && control.primitive === "bool" || control?.kind === "literal" && control.value.kind === "boolean")
+        || record.decision.result !== yes || yes !== no || finalizedType(target.value.result) !== yes)
+        emit(output, "operation-types", site, "conditional");
+    }
     if (target !== undefined && target.value.kind === "construct-literal" && record.decision.kind === "construct-literal")
       constructionTypes(input, finals, target.value, record.decision.operation, site, output);
     if (target?.value.kind === "index" && record.decision.kind === "index") indexTypes(input, finals, target.value, record.decision.index, site, output);

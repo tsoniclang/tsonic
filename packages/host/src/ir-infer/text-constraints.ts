@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, ExtentConstraint, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, CaptureSource, ClosureCapture, ConditionalConstraint, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, ExtentConstraint, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -404,7 +404,7 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const ruleIdentitySchema = enumSchema("RuleIdentity", ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","operator","literal-fit","protocol","refinement","library","core","closure"]);
 
   const constraintSchema: RecordSchema<Constraint> = unionSchema<Constraint>("Constraint",
-    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, stringExtentConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
+    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, stringExtentConstraintSchema, conditionalConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
     switch (value.kind) {
       case "eq": return equalityConstraintSchema.stage(value);
       case "flow": return flowConstraintSchema.stage(value);
@@ -412,6 +412,7 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
       case "op": switch (value.operator) {
         case "array-extent": return arrayExtentConstraintSchema.stage(value);
         case "string-extent": return stringExtentConstraintSchema.stage(value);
+        case "conditional": return conditionalConstraintSchema.stage(value);
         default: return operatorConstraintSchema.stage(value);
       }
       case "member": return memberConstraintSchema.stage(value);
@@ -470,6 +471,14 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   });
   const arrayExtentConstraintSchema = extentConstraintSchema("array-extent");
   const stringExtentConstraintSchema = extentConstraintSchema("string-extent");
+
+  const conditionalConstraintSchema = recordSchema<ConditionalConstraint>("ConditionalConstraint", "conditional", read => {
+    const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
+    const operands = read("operands", () => arraySchema(tSchema), value => value.operands);
+    const result = read("result", () => tSchema, value => value.result);
+    return { fields: [occurrence, operands, result], value: () => ({ kind: "op", operator: "conditional",
+      occurrence: occurrence.value(), operands: operands.value(), result: result.value(), permissionScope: null }) };
+  });
 
   const memberConstraintSchema = recordSchema<MemberConstraintRecord>("MemberConstraint", "member", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);

@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
@@ -58,6 +58,7 @@ type DraftConstraint =
   | Omit<FlowConstraint, "from" | "to"> & { readonly from: Slot; readonly to: Slot }
   | Omit<EqualityConstraint, "left"> & { readonly left: Slot }
   | Omit<WrittenOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
+  | Omit<ConditionalConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<ExtentConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<MemberConstraint, "receiver" | "result"> & { readonly receiver: Slot; readonly result: Slot }
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
@@ -435,6 +436,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
+          || frame.node.kind === "ConditionalExpression"
           || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
           || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
           || frame.node.kind === "PropertyAccessExpression" && (frame.node.tsonic.role === "value"
@@ -1233,9 +1235,19 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     walk.typeOf.set(node.id, selected);
   }
   else if (node.kind === "ConditionalExpression") {
-    const result = node.tsonic.views.read;
-    if (result.kind !== "available") return notInferredYet(PORT, "a conditional expression without its actual checked result", node.origin);
-    walk.typeOf.set(node.id, result.value);
+    const { deps, group } = walk.generation;
+    const occurrence = refOf(walk, node);
+    const admitted = admitTypePublicationStep(deps.typeWork, 4, 6);
+    if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, node.origin, { query: "constraintsOf", key: group.id });
+    const result = present(walk.operators.get(node.id), "the actual conditional result position");
+    const operands = [node.condition, node.whenTrue, node.whenFalse].map(child => {
+      const type = typeAt(walk, child);
+      walk.draft.evidence.push({ type, node: child, component: { kind: "body", value: refOf(walk, child) } });
+      return type;
+    });
+    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", operands, result, permissionScope: null });
+    walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
+    walk.typeOf.set(node.id, result);
   }
   else if (quotation !== null) {
     const type = quotation.views.contextual;

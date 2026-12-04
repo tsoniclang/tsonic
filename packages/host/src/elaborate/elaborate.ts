@@ -452,6 +452,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const originAt = (position: number): Origin => requirePresent(nodes[position], failure("compiler defect", "a position without a node", rootOrigin)).origin;
 
   const operations: (TypedOperation | undefined)[] = [];
+  let conditionals: Map<number, TyId> | null = null;
   const flows: (Flow | undefined)[] = [];
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
@@ -483,6 +484,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const origin = originAt(position);
     const decision = solved.decision;
     if (constraint.kind === "op") {
+      if (constraint.operator === "conditional") {
+        if (nodes[position]?.kind !== "ConditionalExpression" || conditionals?.has(position) || decision.kind !== "conditional"
+          || constraint.operands.length !== 3 || finalType(constraint.result, origin) !== decision.result)
+          return callerDefect("a conditional must retain its actual authored selection and solved result", origin);
+        const paid = admitTypePublicationStep(deps.typeWork, 1, conditionals === null ? 2 : 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+        (conditionals ??= new Map()).set(position, decision.result);
+        continue;
+      }
       if (operations[position] !== undefined) callerDefect("two operator decisions at one occurrence", origin);
       if (decision.kind === "deferred") notElaboratedYet("a retained (deferred) operator decision", origin);
       if (decision.kind !== "op") return callerDefect(`an operator constraint solved by a decision of kind ${decision.kind}`, origin);
@@ -2048,21 +2058,22 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           visit(node.condition);
           return;
         }
-        const result = node.tsonic.views.read;
-        if (result.kind !== "available") return callerDefect("a conditional expression without its actual checked result", node.origin);
+        const result = conditionals?.get(position);
+        if (result === undefined) return callerDefect("a conditional expression without its actual solved result", node.origin);
+        conditionals?.delete(position);
         const guard = values[nodePosition(node.condition.id)]?.convertedType;
         const control = guard === undefined ? null : readType(deps.types, guard);
-        const type = readType(deps.types, result.value);
+        const type = readType(deps.types, result);
         const optional = optionalValueDomainOf(type, value => readType(deps.types, value));
         const booleanControl = control?.kind === "primitive" && control.primitive === "bool" || control?.kind === "literal" && control.value.kind === "boolean";
         const selectedResult = type.kind === "primitive" || type.kind === "string" || type.kind === "tuple" || optional.kind === "optional-value";
-        if (!booleanControl || !selectedResult || values[nodePosition(node.whenTrue.id)]?.convertedType !== result.value
-          || values[nodePosition(node.whenFalse.id)]?.convertedType !== result.value)
+        if (!booleanControl || !selectedResult || values[nodePosition(node.whenTrue.id)]?.convertedType !== result
+          || values[nodePosition(node.whenFalse.id)]?.convertedType !== result)
           return notElaboratedYet("a conditional expression without its Boolean control and same-carrier arms", node.origin);
         expressions[position] = { ...header(node), kind: "ConditionalExpression", condition: expressionOf(node.condition),
           questionToken: { ...header(node.questionToken), kind: "QuestionToken", tsonic: null }, whenTrue: expressionOf(node.whenTrue),
           colonToken: { ...header(node.colonToken), kind: "ColonToken", tsonic: null }, whenFalse: expressionOf(node.whenFalse),
-          tsonic: { ...valueOf(position, result.value, node.origin), selection: { kind: "conditional", control: node.condition.id,
+          tsonic: { ...valueOf(position, result, node.origin), selection: { kind: "conditional", control: node.condition.id,
             whenTrue: node.whenTrue.id, whenFalse: node.whenFalse.id, disposition: "dynamic" } } };
         return;
       }

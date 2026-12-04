@@ -100,7 +100,12 @@ export interface ExtentConstraint extends OperatorConstraintInputs {
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint;
+export interface ConditionalConstraint extends OperatorConstraintInputs {
+  readonly operator: "conditional";
+  readonly permissionScope: null;
+}
+
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ConditionalConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -964,6 +969,7 @@ export type ConstraintDecision =
       readonly operation: RuleOutcome<OperationDecision> | null }
   | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
+  | { readonly kind: "conditional"; readonly result: TyId }
   | { readonly kind: "iteration"; readonly iteration: IteratorDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "discharge"; readonly proof: DischargeProof }
