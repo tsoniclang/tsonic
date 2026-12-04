@@ -120,6 +120,59 @@ test("a closed numeric indexed result verifies the actual selected source vector
   }
 });
 
+test("a closed indexed read retains one selected native marker without borrowing a same-checker-type peer", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    export interface Pair {
+      first: Native;
+      second: number;
+      nativeValue: Pair["first"];
+      ordinaryValue: Pair["second"];
+      either: Pair["first" | "second"];
+    }
+    export type Forward = Pair["first"];
+    export type Borrowed = (Forward);
+  `, true);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const { module } = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [primitiveImport, pair, forward, borrowed] = module.tree.statements.nodes;
+  assert.equal(primitiveImport.kind, "ImportDeclaration");
+  const carrier = node => {
+    const fact = node.type.tsonic.type;
+    assert.equal(fact.kind, "available");
+    const type = fixture.types.readType(checked.value.types, fact.value);
+    assert.equal(type.kind, "primitive");
+    return type.primitive;
+  };
+  assert.deepEqual(pair.members.nodes.map(carrier), ["int32", "float64", "int32", "float64", "float64"]);
+  assert.deepEqual([carrier(forward), carrier(borrowed)], ["int32", "int32"]);
+});
+
+test("closed indexed numeric reads follow each selected property's own completed literal annotation", async () => {
+  const actual = await captured(`
+    type First = 9007199254740993;
+    type Second = 9007199254740992;
+    export type Read = { first: First; second: Second }["first"];
+    export type Either = { first: (First); second: Second }["first" | "second"];
+  `);
+  const [first, second, read, either] = actual.raw.tree.statements.nodes;
+  const rowAt = node => actual.raw.types.types.find(entry => entry.authoredTypeNode?.node === node.type.id);
+  const compare = (taken, original) => {
+    assert.equal(taken.literal.value.value.kind, "authored");
+    assert.deepEqual(taken.literal, rowAt(original).literal);
+  };
+  compare(rowAt(read), first);
+  const union = rowAt(either).form.value;
+  assert.equal(union.kind, "union");
+  assert.equal(union.numericOrigin.kind, "indexed-read");
+  const byNode = new Map([[first.type.id, first], [second.type.id, second]]);
+  assert.deepEqual(new Set(union.numericOrigin.sources.map(source => source.node)), new Set(byNode.keys()));
+  for (const [index, member] of union.members.entries()) compare(actual.raw.types.types[member], byNode.get(union.numericOrigin.sources[index].node));
+});
+
 test("original signatures retain authored operator syntax separately from their real parameter and result positions", async () => {
   const actual = await captured(`
     export declare function conditional<T>(value: T extends string ? boolean : number): T extends string ? number : boolean;

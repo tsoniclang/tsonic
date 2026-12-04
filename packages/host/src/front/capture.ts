@@ -940,14 +940,20 @@ function primitiveFieldSource(scope: CaptureScope, property: TypePropertyHeader,
     if (!isParameterProperty(scope, declaration)) return null;
   } else if (root !== property.symbol || kind !== "KindPropertySignature" && kind !== "KindPropertyDeclaration") return null;
   const annotation = ast.typeNode(declaration);
-  if (annotation === undefined || !admit(scope, "edges") || scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey) === undefined)
-    return null;
+  if (annotation === undefined || !admit(scope, "edges")) return null;
+  const written = unparenthesizedType(scope, annotation);
+  if (written === undefined) return null;
+  const direct = scope.checked.sourceFacts.getFact(written, sourcePrimitiveFactKey);
+  const syntax = ast.kindName(written);
+  if (direct === undefined && syntax !== "KindIndexedAccessType" && syntax !== "KindTypeReference" && syntax !== "KindImportType") return null;
   const authored = sourceType(scope, { kind: "annotation", node: annotation });
   if (authored === undefined || authored.causes.length !== 0) return null;
-  if (authored.type === selected) return { annotation, present: authored.type, optional: null };
+  const source = direct === undefined ? indexedMarkerSite(scope, authored) : written;
+  if (source === undefined) return null;
+  if (authored.type === selected) return { annotation: source, present: authored.type, optional: null };
   if (!property.optional) return null;
   const union = undefinedUnionArms(scope, selected);
-  return union?.value === authored.type ? { annotation, present: authored.type, optional: selected } : null;
+  return union?.value === authored.type ? { annotation: source, present: authored.type, optional: selected } : null;
 }
 
 function captureFieldSource(field: PrimitiveFieldSource | null, selected: Type | undefined):
@@ -5071,6 +5077,18 @@ function declaredIndexResult(scope: CaptureScope, task: TypeCapture, type: Type)
   return argument === undefined ? undefined : captureTuple(scope, type, task.position, argument, null, null, task.contextual);
 }
 
+function indexedPropertyOf(answer: ResolvedSourceTypeInfo): Node | undefined {
+  const receipt = answer.indexedRead;
+  return receipt?.kind === "indexed-read" && receipt.properties.length === 1 ? receipt.properties[0] : undefined;
+}
+
+function indexedLiteralSource(scope: CaptureScope, property: Node): Node | undefined {
+  const annotation = unparenthesizedType(scope, property);
+  if (annotation === undefined || scope.checked.ast.kindName(annotation) === "KindLiteralType") return annotation;
+  const selected = sourceType(scope, { kind: "annotation", node: property });
+  return selected?.causes.length === 0 ? selected.typeSource : undefined;
+}
+
 function exactNumericUnion(scope: CaptureScope, task: TypeCapture): RawTypeForm | undefined | null {
   const ast = scope.checked.ast;
   const position = scope.tables.components[task.position];
@@ -5081,20 +5099,28 @@ function exactNumericUnion(scope: CaptureScope, task: TypeCapture): RawTypeForm 
   const source = selected?.annotation ?? task.answer.typeSource ?? direct;
   if (source === undefined || ast.kindName(source) !== (selected === undefined ? "KindUnionType" : "KindIndexedAccessType")) return undefined;
   const operands = selected?.properties ?? ast.as.AsUnionTypeNode(source)?.Types?.Nodes;
+  if (selected !== undefined && operands?.length === 1) return undefined;
   if (operands === undefined || operands.length < 2)
     return throwInvariant(invariant("An authored union requires its actual constituent syntax."));
-  for (const operand of operands) {
-    if (operand === undefined) return throwInvariant(invariant("An authored union cannot omit a constituent."));
+  if (selected !== undefined && !admit(scope, "facts")) return null;
+  const indexedOperands: Node[] | null = selected === undefined ? null : [];
+  for (const original of operands) {
+    if (original === undefined) return throwInvariant(invariant("An authored union cannot omit a constituent."));
     if (!admit(scope, "edges")) return null;
-    if (ast.kindName(operand) !== "KindLiteralType" || forwardedNumericToken(scope, operand) === null)
+    const operand = indexedOperands === null ? original : indexedLiteralSource(scope, original);
+    if (operand === undefined || ast.kindName(operand) !== "KindLiteralType" || forwardedNumericToken(scope, operand) === null)
       return scope.meter.refusal === null ? undefined : null;
+    if (indexedOperands !== null) {
+      if (!admit(scope, "facts")) return null;
+      indexedOperands.push(operand);
+    }
   }
   const annotation = referenceTo(scope, scope.program, source);
   if (scope.meter.refusal !== null) return null;
   if (annotation === null) return throwInvariant(invariant("An authored numeric union requires its actual admitted source."));
   const members: RawTypeId[] = [];
   const sources: RawNodeRef[] | null = selected === undefined ? null : [];
-  for (const operand of operands) {
+  for (const operand of indexedOperands ?? operands) {
     if (operand === undefined) return throwInvariant(invariant("An authored numeric union requires its actual constituent."));
     const reference = referenceTo(scope, scope.program, operand);
     if (scope.meter.refusal !== null) return null;
@@ -5115,14 +5141,37 @@ function primitiveAnnotationKind(kind: string): boolean {
 
 type SelectedPrimitive = Extract<RawCheckedType["primitive"], { readonly kind: "available" }>;
 
-function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type: Type): SelectedPrimitive | undefined {
-  const annotation = unparenthesizedType(scope, written);
+function primitiveMarkerAt(scope: CaptureScope, annotation: Node | undefined) {
   if (annotation === undefined || !primitiveAnnotationKind(scope.checked.ast.kindName(annotation)) || !admit(scope, "edges")) return undefined;
-  const primitive = scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey);
-  if (primitive === undefined) return undefined;
-  const selected = sourceType(scope, { kind: "annotation", node: annotation });
-  if (selected?.type !== type || selected.causes.length !== 0) return undefined;
+  return scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey);
+}
+
+function indexedMarkerSite(scope: CaptureScope, answer: ResolvedSourceTypeInfo): Node | undefined {
+  const property = indexedPropertyOf(answer);
+  if (property === undefined || !admit(scope, "edges")) return undefined;
+  const annotation = unparenthesizedType(scope, property);
+  return primitiveMarkerAt(scope, annotation) === undefined ? undefined : annotation;
+}
+
+function retainPrimitive(scope: CaptureScope, primitive: NonNullable<ReturnType<typeof primitiveMarkerAt>>): SelectedPrimitive | undefined {
   return admit(scope, "facts") ? { kind: "available", value: { primitive: primitive.kind, runtimeBase: primitive.runtimeBase } } : undefined;
+}
+
+function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type: Type, indexed: ResolvedSourceTypeInfo | undefined): SelectedPrimitive | undefined {
+  const annotation = unparenthesizedType(scope, written);
+  const direct = primitiveMarkerAt(scope, annotation);
+  if (scope.meter.refusal !== null) return undefined;
+  if (direct !== undefined) {
+    const selected = sourceType(scope, { kind: "annotation", node: annotation });
+    return selected?.type === type && selected.causes.length === 0 ? retainPrimitive(scope, direct) : undefined;
+  }
+  const authored = indexed ?? (scope.checked.ast.kindName(annotation) === "KindIndexedAccessType"
+    ? sourceType(scope, { kind: "annotation", node: annotation }) : undefined);
+  if (authored?.type !== type || authored.causes.length !== 0) return undefined;
+  const property = indexedPropertyOf(authored);
+  if (property === undefined || !admit(scope, "edges")) return undefined;
+  const primitive = primitiveMarkerAt(scope, unparenthesizedType(scope, property));
+  return primitive === undefined ? undefined : retainPrimitive(scope, primitive);
 }
 
 function primitiveCallResult(scope: CaptureScope, call: ResolvedSourceCallInfo, answer: ResolvedSourceTypeInfo): SelectedPrimitive | undefined {
@@ -5134,7 +5183,7 @@ function primitiveCallResult(scope: CaptureScope, call: ResolvedSourceCallInfo, 
     || declaration === undefined || signature.declaration !== declaration
     || instantiatedSignature !== signature && (instantiatedSignature.target !== signature || instantiatedSignature.declaration !== declaration))
     return undefined;
-  const selected = sourcePrimitiveAt(scope, scope.checked.ast.typeNode(declaration), answer.type);
+  const selected = sourcePrimitiveAt(scope, scope.checked.ast.typeNode(declaration), answer.type, undefined);
   if (selected === undefined) return undefined;
   const original = sourceType(scope, { kind: "signature-return", signature });
   if (original?.type !== answer.type || original.causes.length !== 0) return undefined;
@@ -5147,7 +5196,7 @@ function storeRawType(scope: CaptureScope, row: TypeCapture, form: RawFact<RawTy
   alias: RawCheckedType["alias"]): void {
   const primitive = scope.sourcePrimitiveFacts && form.kind === "available" && literal === null
     ? row.selectedPrimitive ?? sourcePrimitiveAt(scope, row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse),
-      row.answer.type) : undefined;
+      row.answer.type, row.answer.indexedRead === undefined ? undefined : row.answer) : undefined;
   if (scope.meter.refusal !== null) return;
   scope.tables.types[row.id] = {
     id: row.id, component: row.position, authoredTypeNode: row.originalUse !== null && "module" in row.originalUse ? row.originalUse : null,
@@ -5228,7 +5277,9 @@ function captureFacts(scope: CaptureScope): void {
         } else if ((scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type)) && scope.checker.getTypeSymbol(type) === undefined) {
           const numeric = scope.shape.getNumericLiteralTypeValue(type);
           if (numeric !== undefined) {
-            const source = next.answer.typeSource;
+            const property = indexedPropertyOf(next.answer);
+            if (property !== undefined && !admit(scope, "edges")) return;
+            const source = property === undefined ? next.answer.typeSource : indexedLiteralSource(scope, property);
             const authored = next.literalNode !== null ? captureNumericToken(scope, next.literalNode)
               : source === undefined ? null : forwardedNumericToken(scope, source);
             if (scope.meter.refusal !== null) return;

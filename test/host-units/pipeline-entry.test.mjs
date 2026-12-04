@@ -5804,6 +5804,60 @@ export { value as "native-value" };`,
   assert.equal(fixture.ids.decodeDefId(call.callee.resolution.decision.api.declaration).value.module, leafId);
 });
 
+test("WT-3 publishes named, renamed and default call targets and the selected indexed property carrier", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createModuleBindingViews, resolveModuleExport } = await import("../../packages/host/dist/ir-hir/index.js");
+  const primitive = 'import type { int32 } from "native-fixture";\n';
+  const input = await nativeInt32Input(fixture, primitive + `
+    import d, { b, a } from "./barrel.js";
+    import type { A } from "./types.js";
+    export function main(x: A): int32 { return a() + b() + d() + x.b; }
+  `, true, ["main"], {
+    "m.ts": primitive + "export function a(): int32 { return 1; } export default function d(): int32 { return 2; }",
+    "barrel.ts": 'export { a as b } from "./m.js"; export * from "./m.js"; export { default } from "./m.js";',
+    "types.ts": primitive + 'export interface A { a: int32; b: A["a"]; }',
+  });
+  const oldNative = input.snapshot.nativeFacts;
+  input.snapshot = { ...input.snapshot, nativeFacts: { ...oldNative, integerOverflow: [
+    { carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+    ...oldNative.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add"),
+  ] } };
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const { index, modules } = program.value;
+  const moduleId = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
+  const barrel = index.modules.find(row => row.module === moduleId("barrel"));
+  const bindings = createModuleBindingViews(index.modules.map(row => row.bindings));
+  const target = name => {
+    const entry = barrel.exports.find(row => row.name === name);
+    const answer = resolveModuleExport(bindings, entry);
+    assert.equal(answer.target.kind, "available");
+    assert.equal(answer.target.value.kind, "declarations");
+    assert.equal(answer.target.value.definitions.length, 1);
+    return answer.target.value.definitions[0];
+  };
+  const named = target("a");
+  const defaulted = target("default");
+  assert.equal(target("b"), named);
+  assert.notEqual(defaulted, named);
+  for (const declaration of [named, defaulted]) assert.equal(fixture.ids.decodeDefId(declaration).value.module, moduleId("m"));
+  assert.equal(input.snapshot.entryPoint, moduleId("main"));
+  const exposure = index.initialization.external.find(row => row.module === input.snapshot.entryPoint && row.name === "main");
+  assert.equal(exposure.definitions.length, 1);
+  const main = modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = main.bodies.find(row => row.kind === "selected" && row.tir.owner === exposure.definitions[0]);
+  assert.ok(caller);
+  const calls = caller.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call" && row.callee.kind === "direct");
+  assert.deepEqual(calls.map(row => row.callee.resolution.decision.api.declaration).sort(), [named, named, defaulted].sort());
+  const field = caller.mir.places.find(row => row.base.kind === "place" && row.base.projection.kind === "field"
+    && row.base.projection.member.decision.key.value === "b");
+  assert.ok(field);
+  assert.deepEqual(index.types.terms[field.storage], { kind: "primitive", primitive: "int32" });
+  assert.equal(modules.find(row => row.module === moduleId("types")).bodies.some(row => row.kind === "selected"), false);
+});
+
 test("real public Host analysis re-exports an imported type without inventing a callable endpoint", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

@@ -120,14 +120,21 @@ function isCompletedSourceType(checker, node, type) {
     return links?.resolvedType === type && links.resolutionFailure === undefined
         && links.grammarFailure === undefined && links.declarationFailure === undefined;
 }
-export function completedRequiredPropertySource(checker, property, type) {
+function requiredPropertyAnnotation(checker, property, type) {
     if (type === checker.errorType || (property.Flags & (SymbolFlagsProperty | SymbolFlagsOptional | SymbolFlagsTransient)) !== SymbolFlagsProperty)
         return undefined;
     const declaration = property.ValueDeclaration;
     if (declaration === undefined || !IsPropertySignatureDeclaration(declaration) || property.Declarations?.length !== 1
         || property.Declarations[0] !== declaration || Node_Symbol(declaration) !== property)
         return undefined;
-    return completedAnnotationSource(checker, Node_Type(declaration), type);
+    return Node_Type(declaration);
+}
+export function completedRequiredPropertySource(checker, property, type) {
+    return completedAnnotationSource(checker, requiredPropertyAnnotation(checker, property, type), type);
+}
+export function completedRequiredPropertyAnnotation(checker, property, type) {
+    const annotation = requiredPropertyAnnotation(checker, property, type);
+    return isCompletedSourceType(checker, unparenthesizedTypeSource(checker, annotation), type) ? annotation : undefined;
 }
 export function completedAnnotationSource(checker, annotation, type) {
     const source = directTypeSource(checker, annotation, type);
@@ -150,11 +157,15 @@ export function signatureReturnAnswer(checker, signature, type, admits) {
     const typeSource = completedAnnotationSource(checker, annotation, type);
     return typeSource !== undefined && answer.causes.length === 0 ? { ...answer, typeSource } : answer;
 }
-export function directTypeSource(checker, node, type) {
+function unparenthesizedTypeSource(checker, node) {
     while (node?.Kind === KindParenthesizedType) {
         admitNativeChecker(checker, "work");
         node = Node_Type(node);
     }
+    return node;
+}
+export function directTypeSource(checker, annotation, type) {
+    const node = unparenthesizedTypeSource(checker, annotation);
     if (node === undefined)
         return undefined;
     const retained = LinkStore_TryGet(checker.typeNodeLinks, node);

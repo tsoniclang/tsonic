@@ -45,9 +45,10 @@ export declare function retainHeritageFailure(checker: Checker, operand: Node, c
 export declare function completedCallErrorAnswer(checker: Checker, node: Node | undefined, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer | undefined;
 export declare function retainErrorOperandSource(checker: Checker, result: Node | undefined, mode: CheckMode, left: Node | undefined, right?: Node): void;
 export declare function completedRequiredPropertySource(checker: Checker, property: Symbol, type: Type): Node | undefined;
+export declare function completedRequiredPropertyAnnotation(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedAnnotationSource(checker: Checker, annotation: Node | undefined, type: Type): Node | undefined;
 export declare function originalSignatureDeclaration(checker: Checker, signature: Signature): Node | undefined;
 export declare function signatureReturnAnswer(checker: Checker | undefined, signature: Signature | undefined, type: Type | undefined, admits?: CheckerDiagnosticMembership): SourceTypeAnswer | undefined;
-export declare function directTypeSource(checker: Checker, node: Node | undefined, type: Type): Node | undefined;
+export declare function directTypeSource(checker: Checker, annotation: Node | undefined, type: Type): Node | undefined;
 export {};
 //# sourceMappingURL=source-type-answers.d.ts.map
