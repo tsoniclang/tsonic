@@ -1,7 +1,7 @@
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { Constraint, ConstraintScheme, RefinementDecision, RuleContext, RuleOutcome, ThrowOperandUseInput, VariableRule } from "../ir-infer/contract.js";
-import { readType } from "../ir-types/index.js";
+import { readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js";
 import { settleEmbedding } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
@@ -67,7 +67,10 @@ export const createRuleTable: CreateRuleTable = deps => {
       return selected.kind === "refused" ? selected : decided(selected.value);
     },
     authoredCandidate: (input, referenceArgument, work) => replayAuthoredCandidate(deps, input, referenceArgument, work),
-    operator: input => decided(decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null)),
+    operator: (input, work) => {
+      const selected = decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null, work);
+      return selected.kind === "selected" ? decided(selected) : refuseTypeConstruction(work.typeWork, selected, input.context.origin, work.unit);
+    },
     literalFit: (input, work) => {
       const selected = decideLiteralFit(deps, input.literal, input.destination.type, input.context.origin, work);
       return selected.kind === "refused" ? selected : decided(selected.value);

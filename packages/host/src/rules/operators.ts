@@ -1,8 +1,8 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
-import type { OperationDecision, OperatorQualification } from "../ir-infer/contract.js";
-import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence } from "../ir-types/contract.js";
-import { internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive, nativeAbsenceComparisonOf, nativeCarrierOf, readType, viewTypes } from "../ir-types/index.js";
+import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
+import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive, nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingArithmeticOf, readType, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -44,7 +44,9 @@ function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId
 }
 
 export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | HirBinaryOperator, operands: readonly TypeEvidence[],
-  occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null): OperationDecision {
+  occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null, work: RuleWork): OperationDecision | TypePublicationStop {
+  const prior = admitTypePublicationStep(work.typeWork, 0);
+  if (prior !== null) return prior;
   if (qualification?.kind === "class-test" && operator !== "instanceof")
     return callerDefect("only its authored class test can use a native class qualifier", origin);
   const terms = operands.map(operand => readType(deps.types, operand.type));
@@ -130,11 +132,35 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
   }
+  if ((operator === "+" || operator === "-" || operator === "*")
+    && (carrier.kind === "primitive" && isNativeBinaryFloatPrimitive(carrier.primitive)
+      || carrier.kind === "literal" && carrier.value.kind === "number")) {
+    const table = viewTypes(deps.types);
+    let stopped: TypePublicationStop | null = null;
+    const read = (type: TyId) => {
+      stopped ??= admitTypePublicationStep(work.typeWork, 1);
+      return stopped === null ? table.terms[type] : null;
+    };
+    const selectedLeft = nativeCarrierOf(table, left.type, read);
+    if (stopped !== null) return stopped;
+    if (selectedLeft.kind === "primitive" && isNativeBinaryFloatPrimitive(selectedLeft.primitive)) {
+      const selectedRight = nativeCarrierOf(table, right.type, read);
+      if (stopped !== null) return stopped;
+      if (selectedRight.kind !== "primitive" || selectedRight.type !== selectedLeft.type)
+        return notDecidedYet(`the selected native floating operand association for ${operator} over ${named} at ${at(occurrence)}`, origin);
+      const selected = nativeFloatingArithmeticOf(selectedLeft.primitive, operator, deps.selectedNativeFacts, workUnits =>
+        admitTypePublicationStep(work.typeWork, workUnits));
+      if (selected.kind === "resource-stop") return selected.stop;
+      if (selected.format === null)
+        return notDecidedYet(`the actual selected floating arithmetic law for ${operator} over ${named} at ${at(occurrence)}`, origin);
+      return { kind: "selected", operation: { kind: "native-operator", operator, carrier: selectedLeft.primitive },
+        operands: [left.type, right.type], result: selectedLeft.type, execution: { kind: "pure" } };
+    }
+  }
   const bitwise = operator === "&" || operator === "|" || operator === "^";
   const shift = operator === "<<" || operator === ">>" || operator === ">>>";
   if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/" && operator !== "%" && !shift && !bitwise
-    || carrier.kind !== "primitive" || left.type !== right.type
-    || carrier.primitive === "float64" && operator !== "+")
+    || carrier.kind !== "primitive" || left.type !== right.type)
     return notDecidedYet(`the binary operator ${operator} over ${named} at ${at(occurrence)}`, origin);
   if (operator === "/" || operator === "%" || shift || bitwise) {
     if (!isNativeIntegerPrimitive(carrier.primitive))
@@ -177,10 +203,8 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
       operands: [left.type, right.type], result: left.type, execution: { kind: "invocation", writesStorage: false, failure: zero.law } };
   }
-  const selection: Pick<OperationDecision, "result" | "execution"> = carrier.primitive === "float64"
-    ? { result: left.type, execution: { kind: "pure" } }
-    : overflowSelection(deps, carrier.primitive, left.type, operator === "+" ? "add" : operator === "-" ? "subtract" : "multiply",
-      named, occurrence, origin);
+  const selection = overflowSelection(deps, carrier.primitive, left.type, operator === "+" ? "add" : operator === "-" ? "subtract" : "multiply",
+    named, occurrence, origin);
   return {
     kind: "selected",
     operation: { kind: "native-operator", operator, carrier: carrier.primitive },

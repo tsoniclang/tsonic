@@ -434,4 +434,39 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(product.verifyNativeFacts({ ...facts, floatingFormats: [...facts.floatingFormats].reverse() }).filter(row => row.rule === "native-fact-order").length, 2);
   });
+
+  await suite.test("floating arithmetic selects its exact operation law before opening the matching format", () => {
+    const facts = nativeFactsFixture();
+    const exact = facts.floatingFormats[0];
+    const original = { kind: "resource-limit" };
+    const observed = [];
+    const readRows = (rows, label) => new Proxy(rows, { get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/u.test(key)) observed.push(`${label}:${key}`);
+      return Reflect.get(target, key, receiver);
+    } });
+    const selected = {
+      get floatingArithmetic() { observed.push("law"); return readRows(facts.floatingArithmetic, "law"); },
+      get floatingFormats() { observed.push("format"); return readRows(facts.floatingFormats, "format"); },
+    };
+    const reads = ["law", "law:0", "law:1", "law:2", "format", "format:0"];
+    for (let maximum = 0; maximum <= reads.length; maximum += 1) {
+      let work = 0;
+      observed.length = 0;
+      const result = product.nativeFloatingArithmeticOf("float64", "*", selected, units => {
+        if (work + units > maximum) return original;
+        work += units;
+        return null;
+      });
+      assert.deepEqual(observed, reads.slice(0, maximum));
+      if (maximum < reads.length) assert.equal(result.stop, original);
+      else assert.equal(result.format, exact);
+    }
+    const formatOnly = { floatingArithmetic: [], get floatingFormats() { assert.fail("no format read without the selected law"); } };
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", formatOnly, () => null), { kind: "complete", format: null });
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", { ...facts,
+      floatingFormats: [{ ...exact, interchange: "ieee754-binary32" }] }, () => null), { kind: "complete", format: null });
+    assert.notEqual(product.nativeFactsKey({ ...facts, floatingArithmetic: [] }), product.nativeFactsKey(facts));
+    const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
+    assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
+  });
 }

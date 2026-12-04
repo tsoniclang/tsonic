@@ -71,6 +71,14 @@ export interface NativeFloatingFormat {
   readonly signalingNaNObservable: boolean;
 }
 
+export type NativeFloatingOperation = "+" | "-" | "*";
+
+export interface NativeFloatingArithmetic {
+  readonly carrier: NativeBinaryFloatPrimitive;
+  readonly operation: NativeFloatingOperation;
+  readonly law: "nearest-even-gradual-first-quiet";
+}
+
 export interface NativeOverflow {
   readonly carrier: NativeIntegerPrimitive;
   readonly operation: NativeIntegerOperation;
@@ -114,12 +122,16 @@ export interface NativeConversion {
   readonly negativeInfinity: NativeConversionResult;
 }
 
-export interface SelectedNativeFacts {
+export interface SelectedFloatingArithmeticFacts {
+  readonly floatingFormats: readonly NativeFloatingFormat[];
+  readonly floatingArithmetic: readonly NativeFloatingArithmetic[];
+}
+
+export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
-  readonly floatingFormats: readonly NativeFloatingFormat[];
   readonly integerOverflow: readonly NativeOverflow[];
   readonly divisionByZero: readonly NativeZeroBehavior[];
   readonly remainderByZero: readonly NativeZeroBehavior[];

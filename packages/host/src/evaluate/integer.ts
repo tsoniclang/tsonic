@@ -7,7 +7,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
 import { arithmetic, evaluationFault, limit } from "./budget.js";
-import { compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
+import { binaryFloating, compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
 import { enterUnwind } from "./execution.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
@@ -568,6 +568,12 @@ export function nativeNumericOperation(machine: Machine, operation: NativeNumeri
       return unaryFloating(machine, operation.operator, operation.carrier, result, site, value);
     return operation.operator === "-" ? unaryIntegerArithmetic(machine, operation, result, site, unwind, value)
       : unaryIntegerIdentity(machine, operation, result, site, value);
+  }
+  if (isNativeBinaryFloatPrimitive(operation.carrier) && (operation.operator === "+" || operation.operator === "-" || operation.operator === "*")) {
+    const [left, right] = values;
+    if (values.length !== 2 || left === undefined || right === undefined || unwind !== null)
+      return fail("A selected floating arithmetic operation requires exactly two operands and its pure continuation.", site.origin);
+    return binaryFloating(machine, operation.operator, operation.carrier, result, site, left, right);
   }
   return operation.operator === "+" || operation.operator === "-" || operation.operator === "*" || operation.operator === "<<"
       ? binaryIntegers(machine, operation, result, site, unwind, values)

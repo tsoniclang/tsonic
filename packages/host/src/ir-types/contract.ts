@@ -5,8 +5,8 @@ import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, Membe
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
 export type { TypePublicationLimits, TypePublicationStop } from "./work.js";
-import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeHoldingCarrier, PlatformDeclaration,
-  ReceiverAccess, SelectedNativeFacts } from "./native-facts-data.js";
+import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, PlatformDeclaration,
+  ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedNativeFacts } from "./native-facts-data.js";
 export type * from "./data.js";
 export type * from "./native-facts-data.js";
 
@@ -61,6 +61,10 @@ export type NativeIntegerGeometryResult =
   | { readonly kind: "resource-stop" };
 export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedNativeFacts,
   admit: (work: number, bits: number) => boolean) => NativeIntegerGeometryResult;
+export type NativeFloatingArithmeticOf = <Stop extends object>(carrier: NativeBinaryFloatPrimitive, operation: NativeFloatingOperation,
+  facts: SelectedFloatingArithmeticFacts, admit: (work: number) => Stop | null) =>
+  { readonly kind: "complete"; readonly format: NativeFloatingFormat | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type PlatformDeclarationKey = (declaration: PlatformDeclaration) => string;
 export type MemberStorageData = (selection: MemberStorageSelection) => KeyData;
 export type VerifyNativeFacts = (facts: SelectedNativeFacts) => readonly Violation<NativeFactsRule, NativeFactsSite>[];

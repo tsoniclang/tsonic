@@ -7480,6 +7480,36 @@ test("authored literal operands select native defaults before the real operator"
   assert.throws(() => analyzeHostProgram(outOfRange), /authored integral literal outside its selected int64 range/u);
 });
 
+test("authored floating multiplication consumes the provider law and retains an exact selected result", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    "export function area(side: number): number { return side * 1.5 + 0.25; }", ["area"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { types } = result.value.index;
+  const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
+  const type = body.tir.completion;
+  assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "float64" });
+  assert.deepEqual(body.mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "binary")
+    .map(row => row.value.operation.decision.operation), [
+    { kind: "native-operator", operator: "*", carrier: "float64" },
+    { kind: "native-operator", operator: "+", carrier: "float64" },
+  ]);
+  const answer = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation },
+  body.instance, body.mir, [{ kind: "floating", type, bits: 0x4000000000000000n }],
+  "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+  assert.equal(answer.value.kind, "ok");
+  assert.deepEqual(answer.value.value, { kind: "value", value: { kind: "floating", type, bits: 0x400a000000000000n } });
+  const formatOnly = { ...input.snapshot.nativeFacts, floatingArithmetic: input.snapshot.nativeFacts.floatingArithmetic
+    .filter(row => row.operation !== "*") };
+  assert.throws(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: formatOnly } }),
+    error => error.cause?.owner === "rules" && error.message.includes("the actual selected floating arithmetic law for *"));
+});
+
 test("authored arithmetic literals fit their finalized native peer without changing represented operands", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");

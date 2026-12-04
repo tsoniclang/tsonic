@@ -978,13 +978,15 @@ test("boolean negation never substitutes truthiness for a different native opera
     component: { kind: "body", value: occurrence }, category: { kind: "dynamic" },
     numeric: null, sum: null, nominal: null, pointer: null }] });
   const boolean = insertFixtureType(fixture.types, program.interner, { kind: "primitive", primitive: "bool" });
-  const selected = program.deps.rules.operator(input(boolean));
+  const group = program.groups.find(row => row.bodies.includes(body.body));
+  const work = { typeWork: program.deps.typeWork, unit: { query: "solutionOf", key: group.id } };
+  const selected = program.deps.rules.operator(input(boolean), work);
   assert.equal(selected.kind, "ok");
   assert.equal(selected.value.kind, "decided");
   assert.equal(selected.value.decision.result, boolean);
   for (const primitive of ["float64", "int32", "char"]) {
     const type = insertFixtureType(fixture.types, program.interner, { kind: "primitive", primitive });
-    assert.throws(() => program.deps.rules.operator(input(type)),
+    assert.throws(() => program.deps.rules.operator(input(type), work),
       error => error.cause?.owner === "rules" && error.message.includes(`the unary operator ! over ${primitive}`));
   }
 });

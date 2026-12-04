@@ -877,7 +877,9 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           }
         }
       }
-      return deps.rules.constraints.op.evaluate({ ...common, constraint, qualification });
+      return deps.rules.constraints.op.evaluate({ ...common, constraint, qualification,
+        origin: () => present(deps.checkedNodeOf({ kind: "body", value: constraint.occurrence }) ?? undefined, "the actual operator source").origin,
+      }, { typeWork: deps.typeWork, unit });
     }
     case "flow": case "literal": {
       const reached = item.reached;

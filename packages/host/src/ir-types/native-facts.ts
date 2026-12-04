@@ -1,7 +1,7 @@
 import { encodeKey } from "../ids/index.js";
 import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
-import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf, NativeIntegerGeometryOf } from "./contract.js";
+import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf, NativeFloatingArithmeticOf, NativeIntegerGeometryOf } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
   NativeFloatingFormat, NativeRounding, PlatformDeclaration, SelectedNativeFacts } from "./native-facts-data.js";
@@ -26,6 +26,7 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
     value.arrayExtents.map(row => [row.carrier, row.result]),
     value.nativeIntegerWidths.map(row => [row.carrier, row.bits]),
     value.floatingFormats.map(row => [row.carrier, row.interchange, row.nanSignObservable, row.nanPayloadObservable, row.signalingNaNObservable]),
+    value.floatingArithmetic.map(row => [row.carrier, row.operation, row.law]),
     value.integerOverflow.map(row => [row.carrier, row.operation, row.result, row.law]),
     value.divisionByZero.map(row => [row.carrier, row.law]),
     value.remainderByZero.map(row => [row.carrier, row.law]),
@@ -176,6 +177,40 @@ export const nativeArrayExtentOf: NativeArrayExtentOf = (facts, carrier) => {
   return result;
 };
 
+export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, operation, facts, admit) => {
+  const started = admit(1);
+  if (started !== null) return { kind: "resource-stop", stop: started };
+  const laws = facts.floatingArithmetic;
+  if (!Array.isArray(laws) || laws.length > 9) return { kind: "complete", format: null };
+  let selected = false;
+  for (let index = 0; index < laws.length; index += 1) {
+    const read = admit(1);
+    if (read !== null) return { kind: "resource-stop", stop: read };
+    const law = laws[index];
+    if (law === undefined) return { kind: "complete", format: null };
+    if (law.carrier !== carrier || law.operation !== operation) continue;
+    if (selected || law.law !== "nearest-even-gradual-first-quiet") return { kind: "complete", format: null };
+    selected = true;
+  }
+  if (!selected) return { kind: "complete", format: null };
+  const formatRead = admit(1);
+  if (formatRead !== null) return { kind: "resource-stop", stop: formatRead };
+  const formats = facts.floatingFormats;
+  if (!Array.isArray(formats) || formats.length > 3) return { kind: "complete", format: null };
+  let exact: NativeFloatingFormat | null = null;
+  for (let index = 0; index < formats.length; index += 1) {
+    const read = admit(1);
+    if (read !== null) return { kind: "resource-stop", stop: read };
+    const format = formats[index];
+    if (format === undefined) return { kind: "complete", format: null };
+    if (format.carrier !== carrier) continue;
+    const width = carrier === "float16" ? 16 : carrier === "float32" ? 32 : 64;
+    if (exact !== null || floatingFormatWidth(format) !== width) return { kind: "complete", format: null };
+    exact = format;
+  }
+  return { kind: "complete", format: exact };
+};
+
 export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violation<NativeFactsRule, NativeFactsSite>[] {
   const findings: Violation<NativeFactsRule, NativeFactsSite>[] = [];
   const add = (rule: NativeFactsRule, field: string, index: number | null): void => {
@@ -216,6 +251,9 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && (row.interchange === "ieee754-binary16" || row.interchange === "ieee754-binary32" || row.interchange === "ieee754-binary64")
       && typeof row.nanSignObservable === "boolean" && typeof row.nanPayloadObservable === "boolean"
       && typeof row.signalingNaNObservable === "boolean");
+  rows(value.floatingArithmetic, "floatingArithmetic", 9, row => encodeKey([row.carrier, row.operation]),
+    row => isNativeBinaryFloatPrimitive(row.carrier) && (row.operation === "*" || row.operation === "+" || row.operation === "-")
+      && row.law === "nearest-even-gradual-first-quiet");
   rows(value.integerOverflow, "integerOverflow", 84, row => encodeKey([row.carrier, row.operation]), row => {
     const operation = row.operation;
     return isNativeIntegerPrimitive(row.carrier) && isNativeIntegerPrimitive(row.result) && (row.law === "wrap" || failure(row.law))

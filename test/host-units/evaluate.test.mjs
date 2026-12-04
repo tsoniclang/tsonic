@@ -64,12 +64,14 @@ function fixture(name, type = T.bool, makeRoot = b => b.block(b.returns(b.keywor
   assert.equal(produced.kind, "ok", "the real LowerMir producer completed");
   const parsed = mir.parseMir(mir.printMir(produced.value));
   assert.equal(parsed.kind, "parsed", "the actual MIR codec completed");
-  const checked = mir.verifyMir(parsed.value, { ...verificationContext(program), selectedNativeFacts: nativeFacts });
+  const verify = (body, facts) => mir.verifyMir(body, { ...verificationContext(program), selectedNativeFacts: facts });
+  const checked = verify(parsed.value, nativeFacts);
   same(checked, { kind: "complete", violations: [] }, "the actual selected typed-body/MIR barrier completed");
   const body = parsed.value;
   const deps = { ...views, types: types.viewTypes(interner), selectedNativeFacts: nativeFacts, limits };
   const entry = { body: body.body, bindings: body.bindings };
-  return { body, deps, entry, unit, start: (selected = limits) => product.evaluate({ ...deps, limits: selected }, entry, body, [], "compile-time", unit) };
+  return { body, deps, entry, unit, verify, start: (selected = limits) => product.evaluate(
+    { ...deps, limits: selected }, entry, body, [], "compile-time", unit) };
 }
 
 test("real lowered and verified literal returns the exact typed value", () => {
@@ -621,6 +623,51 @@ function floatingComparisonFixture(name, operator, token, carrier, type, format)
   const run = (left, right, given = deps, body = value.body) => product.evaluate(given, value.entry, body, [left, right], "compile-time", value.unit);
   return { ...value, deps, operand, run };
 }
+
+test("selected native floating arithmetic rounds once and preserves the exact nonfinite law", () => {
+  for (const [carrier, interchange, fraction, bias, sign] of [
+    ["float16", "ieee754-binary16", 10n, 15n, 1n << 15n],
+    ["float32", "ieee754-binary32", 23n, 127n, 1n << 31n],
+    ["float64", "ieee754-binary64", 52n, 1023n, 1n << 63n],
+  ]) {
+    const type = declareType(`evaluate.floatingArithmetic.${carrier}`, { kind: "primitive", primitive: carrier });
+    const format = { carrier, interchange, nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true };
+    const one = bias << fraction;
+    const half = one - (1n << fraction);
+    const halfUlp = (bias - fraction - 1n) << fraction;
+    const infinity = (2n * bias + 1n) << fraction;
+    const quiet = 1n << (fraction - 1n);
+    for (const [operator, token, cases] of [
+      ["*", "AsteriskToken", [[one, half, half], [sign | 1n, half, sign], [3n, half, 2n], [infinity - 1n, one + (1n << fraction), infinity],
+        [0n, infinity, infinity | quiet], [sign, one, sign], [sign | infinity | 7n, infinity | 11n, sign | infinity | quiet | 7n]]],
+      ["+", "PlusToken", [[one, halfUlp, one], [one | 1n, halfUlp, one | 2n], [sign, sign, sign], [sign, 0n, 0n],
+        [infinity, sign | infinity, infinity | quiet], [one, sign | infinity | 11n, sign | infinity | quiet | 11n]]],
+      ["-", "MinusToken", [[one, one, 0n], [infinity, infinity, infinity | quiet], [sign, 0n, sign],
+        [one, sign | infinity | 11n, sign | infinity | quiet | 11n]]],
+    ]) {
+      const nativeFacts = { ...nativeFactsFixture(), floatingFormats: [format],
+        floatingArithmetic: [{ carrier, operation: operator, law: "nearest-even-gradual-first-quiet" }] };
+      const decision = selected({ kind: "native-operator", operator, carrier }, [type, type], type);
+      const owner = fixture(`evaluate.floatingArithmetic.${carrier}.${token}`, type, builder => builder.block(builder.returns(
+        builder.arithmetic(builder.id("left", 0, type), token, builder.id("right", 1, type), type, decision))),
+      [["left", "required", type], ["right", "required", type]], nativeFacts);
+      const operand = bits => ({ kind: "floating", type, bits });
+      const run = (left, right, deps = owner.deps) => product.evaluate(
+        { ...deps, limits: { ...deps.limits, maximumArithmeticWork: 4096 } },
+        owner.entry, owner.body, [operand(left), operand(right)], "compile-time", owner.unit);
+      for (const [left, right, expected] of cases) {
+        const actual = run(left, right);
+        assert.equal(actual.value.kind, "ok", `${carrier} ${operator} ${left} ${right}`);
+        assert.deepEqual(actual.value.value, { kind: "value", value: operand(expected) });
+      }
+      const formatOnly = { ...nativeFacts, floatingArithmetic: [] };
+      const rejected = owner.verify(owner.body, formatOnly);
+      assert.equal(rejected.kind, "complete");
+      assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
+      assert.throws(() => run(one, one, { ...owner.deps, selectedNativeFacts: formatOnly }), /actual selected operation law and format/u);
+    }
+  }
+});
 
 test("exact floating comparisons use selected widths and both unordered operand positions", () => {
   for (const [carrier, interchange, width, negative, positive, nan] of [

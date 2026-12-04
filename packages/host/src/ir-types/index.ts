@@ -12,6 +12,8 @@ import { parseTypes as parse } from "./parse.js";
 import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
+import type { NativeFloatingArithmeticOf } from "./contract.js";
+import { nativeFloatingArithmeticOf as floatingArithmetic } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
@@ -52,6 +54,7 @@ export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = absenceCompa
 export const literalCompatibilityOf: LiteralCompatibilityOf = literalCompatibility;
 export const exactFloat64LiteralFit: ExactFloat64LiteralFit = exactFloat64;
 export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = integerGeometry;
+export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = floatingArithmetic;
 export const platformDeclarationKey: PlatformDeclarationKey = platformKey;
 export const verifyNativeFacts: VerifyNativeFacts = verifyNative;
 export const memberStorageData: MemberStorageData = projectMemberStorage;

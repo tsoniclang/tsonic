@@ -6,7 +6,7 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
-import { literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingArithmeticOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
@@ -915,6 +915,23 @@ export function verifyValues(
     }
     if (!reference(decision.result, site)) return null;
     const identity = decision.operation;
+    if (value.kind === "binary" && identity.kind === "native-operator" && isNativeBinaryFloatPrimitive(identity.carrier)
+      && (identity.operator === "+" || identity.operator === "-" || identity.operator === "*")) {
+      const law = nativeFloatingArithmeticOf(identity.carrier, identity.operator, context.selectedNativeFacts, work =>
+        admitWork(meter, work) ? null : meter);
+      if (law.kind === "resource-stop") return null;
+      const first = decision.operands[0], second = decision.operands[1];
+      const left = first === undefined ? null : nativeCarrierOf(context.types, first, term);
+      if (meter.exhausted) return null;
+      const right = second === undefined ? null : nativeCarrierOf(context.types, second, term);
+      if (meter.exhausted) return null;
+      const result = term(decision.result);
+      if (meter.exhausted) return null;
+      if (law.format === null || left?.kind !== "primitive" || right?.kind !== "primitive" || result?.kind !== "primitive"
+        || left.primitive !== identity.carrier || right.type !== left.type || decision.result !== left.type
+        || decision.execution.kind !== "pure")
+        report("operation-selected", site);
+    }
     if (identity.kind === "absence-test" && value.kind === "binary") {
       if (!admitWork(meter, 1)) return null;
       const left = decision.operands[0];

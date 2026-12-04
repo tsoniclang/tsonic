@@ -9,6 +9,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
     nativeIntegerWidths: [{ carrier: "native-int", bits: 128 }, { carrier: "native-uint", bits: 64 }],
     floatingFormats: [{ carrier: "float64", interchange: "ieee754-binary64",
       nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true }],
+    floatingArithmetic: ["*", "+", "-"].map(operation => ({ carrier: "float64", operation, law: "nearest-even-gradual-first-quiet" })),
     integerOverflow: [{ carrier: "int64", operation: "add", result: "int64", law: "wrap" }],
     divisionByZero: [{ carrier: "float64", law: "ieee754" }, { carrier: "int64", law: "unwind" }],
     remainderByZero: [{ carrier: "float64", law: "ieee754" }, { carrier: "int64", law: "abort" }],

@@ -218,7 +218,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
       return one({ node: value.occurrence, candidate: null, role: { kind: "operator" } }, [...reads].sort((left, right) => left - right),
         result === null ? [] : [result], input.reference);
     },
-    evaluate: input => {
+    evaluate: (input, work) => {
       const value = input.constraint;
       const final = new Map(input.reads.map(variable => [variable.variable, variable]));
       const operands = positions(deps, input.evidence, [...value.operands, value.result], value.occurrence).slice(0, value.operands.length).map(evidence => {
@@ -238,7 +238,8 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
       });
       const evidence = operands.map(operand => operand.value);
       const operation = value.operator === "array-extent" ? selectArrayExtent(deps, value, evidence)
-        : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification);
+        : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
+      if (operation.kind !== "selected") return refuseTypeConstruction(work.typeWork, operation, input.origin(), work.unit);
       if (variable === null && value.result !== operation.result)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);
       const key = input.contribution.key;
