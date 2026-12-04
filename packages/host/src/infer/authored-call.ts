@@ -23,9 +23,12 @@ export function selectAuthoredCall<State>(deps: InferDeps<State>, authored: Auth
       const paused = issueOfferSolve(deps, occurrence, request, { resume });
       return { kind: "paused", requests: paused.requests, paused, earned: takeEarned() };
     }, settle, ({ decision, selectedCandidate }) => {
-      if (decision?.kind !== "call" || decision.application.candidate !== selectedCandidate)
+      const selection = decision?.kind === "call" ? decision.application
+        : decision?.kind === "deferred" && decision.deferred.invocation.rule === "overload-result"
+          ? decision.deferred.invocation.input.selection : null;
+      if (selection === null || selection.candidate !== selectedCandidate)
         return callerDefect(PORT, "an ordered selection must settle the reached header and its actual implementation");
-      return decision.application;
+      return selection;
     }, finish);
 }
 

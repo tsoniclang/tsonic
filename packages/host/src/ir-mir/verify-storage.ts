@@ -1687,7 +1687,10 @@ export function verifyValues(
           }
         }
         if (!reference(decision.result, site)) return result;
-        if (terminator.destination !== null) match(placeType(terminator.destination, site), decision.result, "call-destination-type", site);
+        if (terminator.destination !== null) {
+          const physical = terminator.callee.kind === "direct" ? terminator.callee.resolution.forwarding?.physical : undefined;
+          match(placeType(terminator.destination, site), physical ?? decision.result, "call-destination-type", site);
+        }
         break;
       }
       case "invoke":

@@ -276,8 +276,10 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
     return ruleDefect("an accessor contribution must retain exactly its actual applied arm answers");
   if ("emission" in outcome) frame.emissions.push(outcome.emission);
   const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
-  if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
-    || outcome.decision.application.candidate !== outcome.selectedCandidate
+  const selection = outcome.decision?.kind === "call" ? outcome.decision.application
+    : outcome.decision?.kind === "deferred" && outcome.decision.deferred.invocation.rule === "overload-result"
+      ? outcome.decision.deferred.invocation.input.selection : null;
+  if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || selection?.candidate !== outcome.selectedCandidate
     || item.reached.authored === null && !item.set.candidates.some(list => list.id === application?.candidates
       && list.candidates.some(candidate => candidate.ordinal === outcome.selectedCandidate))))
     return ruleDefect("a selected candidate must retain its actual call constraint, decision and captured candidate identity");

@@ -2,8 +2,8 @@ import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../di
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassCallQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, ConstraintSet, FlowRole, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
-import type { CompletedConversionDecision, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
+import type { ApplicationDecision, ConstraintSet, FlowRole, OverloadResultInput, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
+import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
 export interface ElaborateDeps<State> extends HirBindingViews {
   readonly cuts: CheckedTypingCuts;
@@ -62,7 +62,14 @@ export interface ElaborateInput {
   readonly initializers: readonly ElaborationChild[];
 }
 
-export type ElaborationResult = Extract<Result<TirBody>, { readonly kind: "ok" }> | ElaborationNoResult;
+export interface ElaborationResultDemand {
+  readonly kind: "result-demand";
+  readonly caller: BodyInstance;
+  readonly request: OverloadResultInput;
+  readonly promised: TyId;
+  readonly resume: (answer: Result<ForwardedOverloadResult>) => ElaborationResult;
+}
+export type ElaborationResult = Extract<Result<TirBody>, { readonly kind: "ok" }> | ElaborationNoResult | ElaborationResultDemand;
 export type Elaborate = <State>(deps: ElaborateDeps<State>, input: ElaborateInput) => ElaborationResult;
 
 export interface SelectedCallDeps {
@@ -81,7 +88,7 @@ export interface SelectedCallOperands {
 }
 
 export type SelectedCallTarget =
-  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null }
+  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null; readonly forwarding?: ForwardedFormalResult }
   | { readonly kind: "indirect"; readonly operand: NodeId }
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 

@@ -1,6 +1,6 @@
 import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirAccessorApplication, TirApplication, TirClassReceiver, TirIndirectCallee, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
-import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textSourceNodeRef } from "./text-values.js";
+import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textNodeRef, textSourceNodeRef } from "./text-values.js";
 import { textRefinementDecision, textEmbeddingDecision, textDeferredDecision, textOperationDecision, textMemberDecision, textApplicationDecision } from "./text-inference.js";
 import { textImportTarget } from "./text-core.js";
 import { textArtifactBindings, textBindingVector, textBodyInstance } from "./text-types.js";
@@ -219,9 +219,15 @@ export function textMemberSelection(value: MemberSelection): TextWork {
 
 export function textResolvedCallee(value: ResolvedCallee): TextWork {
   return deferred(value, () => {
-    return record("ResolvedCallee", [
+    const forwarding = value.forwarding;
+    return record(forwarding === undefined ? "ResolvedCallee" : "ForwardedCallee", [
       field("decision", textApplicationDecision(value.decision)),
       field("activation", (value.activation === null ? token("null") : textBodyInstance(value.activation))),
+      ...(forwarding === undefined ? [] : [field("forwarding", record("ForwardedFormalResult", [
+        field("formal", identity("def", forwarding.formal)),
+        field("local", textLocalRef(forwarding.local)), field("read", textNodeRef(forwarding.read)),
+        field("returned", textNodeRef(forwarding.returned)), field("physical", numericIdentity("t", forwarding.physical)),
+      ]))]),
     ]);
   });
 }

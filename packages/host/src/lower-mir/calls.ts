@@ -322,7 +322,9 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
     && (nextWork.kind !== "complete" || nextWork.node.kind === "ThrowStatement" || lowering.body.completion !== decision.result))
     return notLoweredYet("a void call with a value consumer", node.origin);
   const needsDestination = !returnsVoid && nextWork.kind !== "discard";
-  const result = needsDestination ? temporary(lowering, decision.result, site) : null;
+  const forwarding = "forwarding" in callee ? callee.forwarding : undefined;
+  const physical = forwarding === undefined ? decision.result : forwarding.physical;
+  const result = needsDestination ? temporary(lowering, physical, site) : null;
   if (needsDestination && result === null) return false;
   const next = newBlock(lowering.state, siteOf(lowering.body, workNode(nextWork)));
   if (next === null) return false;
@@ -333,8 +335,19 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
       resolution: callee } : { kind: "direct", resolution: callee }, receiver,
     arguments: arguments_, destination: result, next, unwind, step: null });
   enterBlock(lowering.state, next);
-  if (result !== null) pushOperand(lowering, held(result, decision.result, site));
-  else {
+  if (result !== null) {
+    if (forwarding === undefined) pushOperand(lowering, held(result, decision.result, site));
+    else {
+      const projected = temporary(lowering, decision.result, site);
+      if (projected === null || !emitStatement(lowering.state, { ...site, kind: "assign", place: projected, step: null, value: {
+        kind: "convert", to: decision.result, operand: { kind: "place", place: result }, operation: {
+          permissionScope: null, decision: { kind: "selected", operation: { kind: "native-sum-projection", from: physical, to: decision.result },
+            operands: [physical], result: decision.result, execution: { kind: "pure" } },
+        },
+      } })) return false;
+      pushOperand(lowering, held(projected, decision.result, site));
+    }
+  } else {
     lowering.work.pop();
     if (nextWork.kind === "complete") lowering.work.push({ ...nextWork, result: "void" });
   }

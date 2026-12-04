@@ -12,15 +12,15 @@ import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "..
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
-import type { StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirMemberOccurrence, TirModule,
+import type { ForwardedOverloadResult, StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirMemberOccurrence, TirModule,
   TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
-import { layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
+import { forwardedOverloadOf, layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
 import type { Database, Query } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { ClassSelectionSolveAnswer, ClassSelectionSolveRequest } from "../infer/contract.js";
-import type { ElaborateDeps, ElaborateInput, ElaborationCause, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
+import type { ElaborateDeps, ElaborateInput, ElaborationCause, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand } from "../elaborate/contract.js";
 import type { QueryRefusal, RunResult } from "../query/contract.js";
 import type { DispatchQueries } from "./receiver-dispatch.js";
 import type { FormDiagnosticSite } from "../validate/contract.js";
@@ -379,11 +379,13 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return { kind: "ok", diagnostics: [], value: { body: body.body,
       bindings: { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } } };
   };
-  type Work =
-    | { readonly kind: "visit"; readonly body: BodyId }
-    | { readonly kind: "elaborate"; readonly body: HirBody; readonly instance: BodyInstance; readonly key: string;
-        readonly scope: BindingScope; readonly publication: ScopedInferencePublication | QueryRefusal; readonly template: TirBody | null;
-        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[]; retainedTemplates: Set<BodyId> | null };
+  type ElaborationPlan = { readonly kind: "elaborate"; readonly body: HirBody; readonly instance: BodyInstance; readonly key: string;
+    readonly scope: BindingScope; readonly publication: ScopedInferencePublication | QueryRefusal; readonly template: TirBody | null;
+    readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[]; retainedTemplates: Set<BodyId> | null };
+  type Work = ElaborationPlan
+    | { readonly kind: "visit"; readonly body: BodyId; readonly bindings: BodyInstance["bindings"] }
+    | { readonly kind: "settle-result"; readonly plan: ElaborationPlan; readonly demand: ElaborationResultDemand;
+        readonly target: BodyInstance; readonly key: string; readonly provided: number };
   let layoutAliases: Map<BodyId, CheckedLayoutAlias> | null = null;
   const layoutsAvailable = source.layoutOperands !== null || inputs.snapshot.nativeFacts.geometry.layouts.length !== 0;
   const aliasOf = (body: BodyId): CheckedLayoutAlias | null => layoutAliases?.get(body) ?? null;
@@ -411,13 +413,46 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       attachments.push({ key, complete });
       return { kind: "ok", diagnostics: [], value: undefined };
     } });
+  const admit = tirReadyReadAdmission(account);
+  const parametric = { kind: "parametric" } satisfies BodyInstance["bindings"];
+  const empty = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } satisfies BodyInstance["bindings"];
+  const unavailableResult = (demand: ElaborationResultDemand): QueryRefusal => {
+    const code = hostDiagnosticCode("TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE");
+    return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+      site: { kind: "source", origin: demand.request.context.origin }, source: "pipeline", evidence: [],
+      message: "The selected overload has no independently proved native result for this call.",
+      arguments: [], related: [], fix: null }] };
+  };
+  const settleResult = (work: Extract<Work, { readonly kind: "settle-result" }>): DataflowResult<Result<ForwardedOverloadResult>> => {
+    const { demand, target, key } = work;
+    const room = pay(2, 0);
+    if (room !== null) return room;
+    const unavailable = refusedInstances.get(key);
+    if (unavailable !== undefined) {
+      const original = unavailable.causes[0];
+      return { kind: "complete", value: original.kind === "producer" ? original.refusal
+        : original.kind === "form" ? { kind: "refused", diagnostics: original.cut.diagnostics } : refusal() };
+    }
+    const selected = bodies.get(key);
+    if (selected === undefined) return { kind: "complete", value: unavailableResult(demand) };
+    const read = pay(3, 2);
+    if (read !== null) return read;
+    const { selection } = demand.request;
+    const forwarded = forwardedOverloadOf({ selection, advertised: readSignature(source.types, selection.advertised.signature),
+      implementation: { checked: bodyOf(target.body), selected: selected.body, placement: selected.placed.signature, provided: work.provided } }, admit);
+    if (forwarded.kind !== "complete") return forwarded.stop;
+    return { kind: "complete", value: forwarded.value === null ? unavailableResult(demand)
+      : { kind: "ok", value: forwarded.value, diagnostics: [] } };
+  };
   const produce = (seeds: readonly BodyId[], bindings: BodyInstance["bindings"]): QueryRefusal | null => {
-      const mode = bindings.kind;
-      const pending: Work[] = seeds.map((body): Work => ({ kind: "visit", body })).reverse();
+      const pending: Work[] = seeds.map((body): Work => ({ kind: "visit", body, bindings })).reverse();
+      let suspended: Set<string> | null = null;
       while (pending.length !== 0) {
         const next = pending.pop();
         if (next === undefined) return fail("The actual typed work vector is dense.");
         if (next.kind === "visit") {
+          const { bindings } = next;
+          const mode = bindings.kind;
           const checked = bodyOf(next.body);
           const instance: BodyInstance = { body: checked.body, bindings };
           const key = instanceKey(instance);
@@ -487,50 +522,92 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
                   continue;
                 }
               }
-              pending.push({ kind: "visit", body: child });
+              pending.push({ kind: "visit", body: child, bindings });
             }
           }
           continue;
         }
-        const { body: checked, instance, key, scope, publication, template } = next;
-        const nestedBodies = checked.nestedBodies.map((body): ElaborationChild => {
-          if (next.retainedTemplates?.has(body) === true)
-            return instanceResult(instanceKey({ body, bindings: { kind: "parametric" } }),
-              "A retained callable template requires its actual independently completed declaration body.");
-          const child = { body, bindings };
-          const checkedChild = unopenedChild(checked, body, bindings);
-          const childKey = instanceKey(child);
-          if (checkedChild !== null && (bindings.kind === "instantiated" || !bodies.has(childKey) && !refusedInstances.has(childKey)))
-            return checkedChildOf(checkedChild, child, childKey);
-          return instanceResult(childKey, "A required nested occurrence needs its actual same-binding body.");
-        });
-        const initializers = next.initializers.map((body): ElaborationChild => {
-          const child = { body, bindings };
-          const childKey = instanceKey(child);
-          return bindings.kind === "parametric" && (bodies.has(childKey) || refusedInstances.has(childKey))
-            ? instanceResult(childKey, "A required default needs its actual same-binding body.")
-            : checkedChildOf(bodyOf(body), child, childKey);
-        });
-        const constraints = "kind" in publication ? undefined : publication.constraints.constraints.find(system => system.body === checked.body);
-        if (layoutsAvailable && mode === "parametric" && !("kind" in publication)) {
-          const alias = resolveCheckedLayoutAlias({ ...sources, bindingOf: source.bindingOf,
-            admit: (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)) }, checked);
-          if (alias.kind !== "complete") return analysisStop(alias.stop, unit);
-          if (alias.value !== null) {
-            const keep = chargeResultEntries(account, layoutAliases === null ? 2 : 1);
-            if (keep !== null) return analysisStop(keep, unit);
-            (layoutAliases ??= new Map()).set(checked.body, alias.value);
-          }
+        const plan = next.kind === "settle-result" ? next.plan : next;
+        const { body: checked, instance, key, scope, publication, template } = plan;
+        let result: ElaborationResult;
+        if (next.kind === "settle-result") {
+          const answer = settleResult(next);
+          if (answer.kind !== "complete") return refusal(analysisStop(answer, unit));
+          result = next.demand.resume(answer.value);
         }
-        const geometry: ElaborateInput["constantExecution"] = mode === "instantiated" && source.layoutOperands?.has(checked.body) === true
-          ? { kind: "geometry", initializerOf, admit: constantAdmission } : undefined;
-        const result = pipelineWiring.elaborate.elaborate("kind" in publication ? elaboration : { ...elaboration, cuts: publication.checkedCuts },
-          { instance, scope, body: checked, layoutAlias: aliasOf(checked.body),
-          ...(geometry === undefined ? {} : { constantExecution: geometry }),
-          typing: next.failure ?? ("kind" in publication ? fail("An unavailable group must retain its original cause.") : {
-            kind: "ready", constraints: constraints ?? fail("Elaboration requires the actual verified completed group solution."),
-            solution: publication.solution, template,
-          }), nestedBodies, initializers });
+        else {
+          const { bindings } = instance;
+          const mode = bindings.kind;
+          const nestedBodies = checked.nestedBodies.map((body): ElaborationChild => {
+            if (next.retainedTemplates?.has(body) === true)
+              return instanceResult(instanceKey({ body, bindings: { kind: "parametric" } }),
+                "A retained callable template requires its actual independently completed declaration body.");
+            const child = { body, bindings };
+            const checkedChild = unopenedChild(checked, body, bindings);
+            const childKey = instanceKey(child);
+            if (checkedChild !== null && (bindings.kind === "instantiated" || !bodies.has(childKey) && !refusedInstances.has(childKey)))
+              return checkedChildOf(checkedChild, child, childKey);
+            return instanceResult(childKey, "A required nested occurrence needs its actual same-binding body.");
+          });
+          const initializers = next.initializers.map((body): ElaborationChild => {
+            const child = { body, bindings };
+            const childKey = instanceKey(child);
+            return bindings.kind === "parametric" && (bodies.has(childKey) || refusedInstances.has(childKey))
+              ? instanceResult(childKey, "A required default needs its actual same-binding body.")
+              : checkedChildOf(bodyOf(body), child, childKey);
+          });
+          const constraints = "kind" in publication ? undefined : publication.constraints.constraints.find(system => system.body === checked.body);
+          if (layoutsAvailable && mode === "parametric" && !("kind" in publication)) {
+            const alias = resolveCheckedLayoutAlias({ ...sources, bindingOf: source.bindingOf,
+              admit: (work, records) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)) }, checked);
+            if (alias.kind !== "complete") return analysisStop(alias.stop, unit);
+            if (alias.value !== null) {
+              const keep = chargeResultEntries(account, layoutAliases === null ? 2 : 1);
+              if (keep !== null) return analysisStop(keep, unit);
+              (layoutAliases ??= new Map()).set(checked.body, alias.value);
+            }
+          }
+          const geometry: ElaborateInput["constantExecution"] = mode === "instantiated" && source.layoutOperands?.has(checked.body) === true
+            ? { kind: "geometry", initializerOf, admit: constantAdmission } : undefined;
+          result = pipelineWiring.elaborate.elaborate("kind" in publication ? elaboration : { ...elaboration, cuts: publication.checkedCuts },
+            { instance, scope, body: checked, layoutAlias: aliasOf(checked.body),
+            ...(geometry === undefined ? {} : { constantExecution: geometry }),
+            typing: next.failure ?? ("kind" in publication ? fail("An unavailable group must retain its original cause.") : {
+              kind: "ready", constraints: constraints ?? fail("Elaboration requires the actual verified completed group solution."),
+              solution: publication.solution, template,
+            }), nestedBodies, initializers });
+        }
+        if (result.kind === "result-demand") {
+          const stopped = typesRefusal();
+          if (stopped !== null) return refusal(stopped);
+          const room = pay(7, 5 + (suspended === null ? 1 : 0));
+          if (room !== null) return analysisStop(room, unit);
+          const { selection } = result.request;
+          const actual = selection.api.body;
+          if (result.caller !== instance)
+            return fail("An overload result demand must retain its actual selected caller.");
+          const [argument] = selection.parameters;
+          if (actual !== null && inputs.snapshot.nativeFacts.nonOptionalSumProjection === "known-arm"
+            && selection.parameters.length === 1 && argument?.kind === "sum-argument" && argument.parameter === 0 && argument.argument === 0) {
+            const target: BodyInstance = { body: actual, bindings: { kind: "instantiated", bindings: selection.implementationBindings } };
+            const admitted = admit({ kind: "artifact", instance: target });
+            if (admitted !== null) return refusal(analysisStop(admitted, unit));
+            const targetKey = instanceKey(target);
+            if (targetKey !== key && suspended?.has(targetKey) !== true) {
+              const active = suspended ??= new Set();
+              active.add(key);
+              pending.push({ kind: "settle-result", plan, demand: result, target, key: targetKey, provided: selection.parameters.length });
+              if (!bodies.has(targetKey) && !refusedInstances.has(targetKey)) {
+                pending.push({ kind: "visit", body: target.body, bindings: target.bindings },
+                  { kind: "visit", body: target.body, bindings: parametric });
+              }
+              continue;
+            }
+          }
+          result = result.resume(unavailableResult(result));
+          if (result.kind === "result-demand") return fail("A refused result cannot demand more of its own caller.");
+        }
+        if (next.kind === "settle-result") suspended?.delete(key);
         for (const diagnostic of result.diagnostics) elaborationDiagnostics.push(diagnostic);
         const stopped = typesRefusal();
         if (stopped !== null) return refusal(stopped);
@@ -563,8 +640,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       }
       return null;
   };
-  const parametric = { kind: "parametric" } satisfies BodyInstance["bindings"];
-  const empty = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } satisfies BodyInstance["bindings"];
   for (const module of roots) {
     if (!project.has(module.module.module)) continue;
     const seeds = module.module.bodies.map(body => body.body);
@@ -574,7 +649,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const hasTemplateError = refusedInstances.size !== 0
     || database.diagnostics().some(diagnostic => diagnostic.severity === "error")
     || elaborationDiagnostics.some(diagnostic => diagnostic.severity === "error");
-  const admit = tirReadyReadAdmission(account);
   let replayResources: ProgramVerificationWork | null = null;
   const readyReplay = <Value>(selected: RunResult<Value>): Result<Value> => {
     const stopped = typesRefusal();
@@ -857,6 +931,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     declarationOf, declarationSourceOf: sources.declarationSourceOf, nominalOf: source.nominalOf,
     nodeOf: sources.nodeOf, bindingOf: source.bindingOf, localExists: sources.localExists, staticStorageOf,
     diagnostics: original.checkerDiagnostics, bodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
+    checkedBodyOf: body => ({ kind: "complete", value: sources.bodies.get(body) ?? null }),
     immutableInitializerOf,
     layoutAliasOf: layoutAliases === null ? null : aliasOf,
     layoutOperandOf: instance => {
@@ -1073,6 +1148,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           constantExecution: { kind: "initializer", initializerOf, admit: constantAdmission },
           typing: { kind: "ready", constraints, solution: publication.solution, template: null }, nestedBodies: [], initializers: [],
         });
+        if (result.kind === "result-demand") return unavailableResult(result);
         if (result.kind !== "ok") {
           const cause = result.causes[0];
           if (cause.kind === "producer") return cause.refusal;

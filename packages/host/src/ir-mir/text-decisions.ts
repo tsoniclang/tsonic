@@ -15,7 +15,7 @@ import type {
 } from "../ir-types/contract.js";
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { ForwardedCallee, ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { ArgumentConversion } from "../ir-infer/contract.js";
 import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
@@ -589,10 +589,22 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
                     field("activation", () => nullable(() => literals<HandleActivation>(["at-creation", "when-first-driven"])), value => value.activation, activation =>
                       finish(() => ({ candidate, advertised, api, bindings, implementationBindings, parameters, completion, result, activation }))))))))))));
 
-  const calleeWire = record<ResolvedCallee>("ResolvedCallee", () =>
+  const ordinaryCallee = record<ResolvedCallee>("ResolvedCallee", () =>
     field("decision", () => applicationWire, value => value.decision, decision =>
       field("activation", () => nullable(() => instanceWire), value => value.activation, activation =>
         finish(() => ({ decision, activation })))));
+  const forwardedResult = record<ForwardedFormalResult>("ForwardedFormalResult", () =>
+    field("formal", () => definitionWire, value => value.formal, formal =>
+      field("local", () => localRefWire, value => value.local, local =>
+        field("read", () => nodeRefWire, value => value.read, read =>
+          field("returned", () => nodeRefWire, value => value.returned, returned =>
+            field("physical", () => typeWire, value => value.physical, physical => finish(() => ({ formal, local, read, returned, physical }))))))));
+  const forwardedCallee = record<ForwardedCallee>("ForwardedCallee", () =>
+    field("decision", () => applicationWire, value => value.decision, decision =>
+      field("activation", () => instanceWire, value => value.activation, activation =>
+        field("forwarding", () => forwardedResult, value => value.forwarding, forwarding => finish(() => ({ decision, activation, forwarding }))))));
+  const calleeWire = variants<ResolvedCallee>([choice("ResolvedCallee", () => ordinaryCallee), choice("ForwardedCallee", () => forwardedCallee)],
+    (value, path, next) => value.forwarding === undefined ? ordinaryCallee.write(value, path, next) : forwardedCallee.write(value, path, next));
   const indirectCalleeWire = record<TirIndirectCallee>("TirIndirectCallee", () =>
     field("decision", () => applicationWire, value => value.decision, decision =>
       field("operand", () => nodeWire, value => value.operand, operand => finish(() => ({ decision, operand })))));
@@ -723,6 +735,10 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
             field("fit", () => literals<"identity" | "literal-fit">(["identity", "literal-fit"]), value => value.injection.fit,
               fit => finish(() => ({ kind: "native-sum-injection", parameter, injection: { from, to, alternative, fit } }))))))));
 
+  const sumProjection = record<Extract<OperationIdentity, { readonly kind: "native-sum-projection" }>>("native-sum-projection", () =>
+    field("from", () => typeWire, value => value.from, from =>
+      field("to", () => typeWire, value => value.to, to => finish(() => ({ kind: "native-sum-projection", from, to })))));
+
   function declaredOperation<Kind extends "library" | "core">(kind: Kind) {
     return record<{ readonly kind: Kind; readonly declaration: DefId; readonly bindings: BindingVector }>(kind, () =>
       field("declaration", () => definitionWire, value => value.declaration, declaration =>
@@ -746,7 +762,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
     choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
     choice("array-construction", () => constructionOperation("array-construction")), choice("exact-array-construction", () => exactArrayConstruction), choice("protocol", () => protocol),
-    choice("conversion", () => conversionOperation), choice("native-sum-injection", () => sumInjection),
+    choice("conversion", () => conversionOperation), choice("native-sum-injection", () => sumInjection), choice("native-sum-projection", () => sumProjection),
     choice("library", () => declaredOperation("library")), choice("core", () => declaredOperation("core")),
     choice("pointer-address", () => pointerAddress), choice("pointer-read", () => pointerRead), choice("pointer-write", () => pointerWrite),
     choice("pointer-offset", () => pointerOffset), choice("type-query", () => typeQuery), choice("discard", () => discard),
@@ -764,6 +780,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       case "protocol": return protocol.write(value, path, next);
       case "conversion": return conversionOperation.write(value, path, next);
       case "native-sum-injection": return sumInjection.write(value, path, next);
+      case "native-sum-projection": return sumProjection.write(value, path, next);
       case "library": case "core": return declaredOperation(value.kind).write(value, path, next);
       case "pointer-address": return pointerAddress.write(value, path, next);
       case "pointer-read": return pointerRead.write(value, path, next);

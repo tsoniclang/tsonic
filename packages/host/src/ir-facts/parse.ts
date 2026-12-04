@@ -14,7 +14,7 @@ import {
 } from "../ids/index.js";
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
+import type { ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
   TypeBinding, MemberStorageSelection, ReferenceArgumentField,
@@ -435,7 +435,15 @@ const memberDecision: Decode<MemberDecision> = (state, input) => then(fields(sta
     then(readField(state, values, "bindings", bindings), bindingsValue =>
     then(readField(state, values, "location", accessLocation), locationValue =>
       finishRecord<MemberDecision>(state, values, { key: keyValue, origins: originsValue, selectedDeclarations: selectedDeclarationsValue, primary: primaryValue, read: readValue, write: writeValue, getter: getterValue, setter: setterValue, bindings: bindingsValue, location: locationValue }))))))))))));
-const resolved: Decode<ResolvedCallee> = (state, input) => then(fields(state, input, "ResolvedCallee"), values =>
+const forwardedFormal: Decode<ForwardedFormalResult> = (state, input) => then(fields(state, input, "ForwardedFormalResult"), values =>
+  then(readField(state, values, "formal", definition), formal => then(readField(state, values, "local", localRef), local =>
+    then(readField(state, values, "read", nodeRef), read => then(readField(state, values, "returned", nodeRef), returned =>
+      then(readField(state, values, "physical", typeIdentity), physical => finishRecord(state, values, { formal, local, read, returned, physical })))))));
+const resolved: Decode<ResolvedCallee> = (state, input) => input.kind === "word" && input.text === "ForwardedCallee"
+  ? then(fields(state, input, "ForwardedCallee"), values => then(readField(state, values, "decision", application), decision =>
+    then(readField(state, values, "activation", bodyInstance), activation =>
+      then(readField(state, values, "forwarding", forwardedFormal), forwarding => finishRecord(state, values, { decision, activation, forwarding })))))
+  : then(fields(state, input, "ResolvedCallee"), values =>
     then(readField(state, values, "decision", application), decisionValue =>
     then(readField(state, values, "activation", (state, input) => nullable(state, input, bodyInstance)), activationValue =>
       finishRecord<ResolvedCallee>(state, values, { decision: decisionValue, activation: activationValue }))));

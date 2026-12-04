@@ -1,14 +1,14 @@
-import type { DefId, BodyId, ItemNodeRef, NodeId, LocalId, TyId, SigId, SourceNodeRef, LocalRef } from "../ids/contract.js";
+import type { DefId, BodyId, ItemNodeRef, NodeId, NodeRef, LocalId, TyId, SigId, SourceNodeRef, LocalRef } from "../ids/contract.js";
 import type { BindingVector, ArtifactBindings, BodyInstance, TypeEvidence } from "../ir-types/contract.js";
 import type { ImportTarget, HirLexicalScope } from "../ir-hir/contract.js";
 import type { BodyCaptureRow, FlowRole, EmbeddingDecision, MemberDecision, ApplicationDecision, OperationDecision, OperationIdentity, DeferredDecision, RefinementDecision } from "../ir-infer/contract.js";
-import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
+import type { BackedConversionIdentity, ConversionIdentity, ForwardedFormalResult, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
 import type { TirAccessorApplication, TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirIndirectCallee, TirOrdinaryApplication, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { ChapterReadPorts, SyntaxValue } from "./parse-syntax-values.js";
 import { delimiter, readString, readNumber, choice, readBoolean, readStringChoice, readSignatureId, openRecord, closeRecord, readDefinitionId, readBodyId, readTypeId, readNodeId, readLocalId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeEvidenceText, readBindings, readArtifactBindings, readInstance } from "./parse-types.js";
-import { readItemNodeRef, readSourceNodeRef, readLocalRef } from "./parse-diagnostics.js";
+import { readItemNodeRef, readSourceNodeRef, readNodeRef, readLocalRef } from "./parse-diagnostics.js";
 import { readHirLexicalScopeText, readImportTargetText } from "./parse-core.js";
 import { readBodyCaptureRowText, readDeferredDecisionText, readEmbeddingDecisionText, readMemberDecisionText, readApplicationDecisionText, readBackedIdentityText, readConversionIdentityText, readOperationDecisionWith, readOperationIdentityText, readRefinementDecisionText } from "./parse-inference.js";
 import { resolveSyntaxValue, finishSyntaxRecord, readSyntaxReference } from "./parse-syntax-values.js";
@@ -254,11 +254,29 @@ export function readMemberSelectionText<Root>(cursor: Cursor, finish: (value: Me
 }
 
 export function readResolvedCalleeText<Root>(cursor: Cursor, finish: (value: ResolvedCallee) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "ResolvedCallee"), fields =>
-    fieldText<ApplicationDecision, Root>(cursor, fields, "decision", readApplicationDecisionText, decisionValue =>
-    fieldText<BodyInstance | null, Root>(cursor, fields, "activation", (next, done) => nullableText(next, (next, done) => atomicText(next, readInstance, done), done), activationValue =>
-      atomicText(cursor, next => closeRecord(next, fields), () =>
-          acceptText({ decision: decisionValue, activation: activationValue }, finish)))));
+  return atomicText(cursor, next => choice(next, ["ResolvedCallee", "ForwardedCallee"]), label =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set<string>() };
+      return fieldText<ApplicationDecision, Root>(cursor, fields, "decision", readApplicationDecisionText, decision =>
+        label === "ForwardedCallee"
+          ? fieldText<BodyInstance, Root>(cursor, fields, "activation", (next, done) => atomicText(next, readInstance, done), activation =>
+            fieldText<ForwardedFormalResult, Root>(cursor, fields, "forwarding", readForwardedFormalText, forwarding =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ decision, activation, forwarding }, finish))))
+          : fieldText<BodyInstance | null, Root>(cursor, fields, "activation",
+            (next, done) => nullableText(next, (next, done) => atomicText(next, readInstance, done), done), activation =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ decision, activation }, finish))));
+    }));
+}
+
+function readForwardedFormalText<Root>(cursor: Cursor, finish: (value: ForwardedFormalResult) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "ForwardedFormalResult"), fields =>
+    fieldText<DefId, Root>(cursor, fields, "formal", (next, done) => atomicText(next, readDefinitionId, done), formal =>
+      fieldText<LocalRef, Root>(cursor, fields, "local", (next, done) => atomicText(next, readLocalRef, done), local =>
+        fieldText<NodeRef, Root>(cursor, fields, "read", (next, done) => atomicText(next, readNodeRef, done), read =>
+          fieldText<NodeRef, Root>(cursor, fields, "returned", (next, done) => atomicText(next, readNodeRef, done), returned =>
+            fieldText<TyId, Root>(cursor, fields, "physical", (next, done) => atomicText(next, readTypeId, done), physical =>
+              atomicText(cursor, next => closeRecord(next, fields), () =>
+                acceptText({ formal, local, read, returned, physical }, finish))))))));
 }
 
 export function readTirArgumentText<Root>(cursor: Cursor, finish: (value: TirArgument) => TextStep<Root>): TextStep<Root> {

@@ -2239,11 +2239,15 @@ function solutionGolden(decisions, variables = [], checks = [], bodies = []) {
   checks: arrayGolden(checks), bodies: arrayGolden(bodies) });
 }
 
-function applicationGolden(parameters = [], activation = nullGolden) {
-  return recordGolden("ApplicationDecision", { candidate: scalarGolden(0), advertised: endpointGolden(),
+function applicationFieldsGolden(parameters) {
+  return { candidate: scalarGolden(0), advertised: endpointGolden(),
     api: endpointGolden("api-body", bodyGolden), bindings: bindingGolden, implementationBindings: bindingGolden,
     parameters: arrayGolden(parameters), completion: recordGolden("CompletionEndpoint", { signature: signatureGolden,
-      completion: typeGolden, yielded: nullGolden, sent: nullGolden }), result: typeGolden, activation });
+      completion: typeGolden, yielded: nullGolden, sent: nullGolden }) };
+}
+
+function applicationGolden(parameters = [], activation = nullGolden) {
+  return recordGolden("ApplicationDecision", { ...applicationFieldsGolden(parameters), result: typeGolden, activation });
 }
 
 function localGolden(local) {
@@ -2877,6 +2881,9 @@ test("every saved rule invocation retains its actual closed input rather than on
     deferredGolden("authored-candidate", recordGolden("AuthoredCandidateInput", {
       context: contextGolden, implementation: definitionGolden, callee: evidenceGolden, arguments: arrayGolden(candidateArguments.slice(0, 1)),
     })),
+    deferredGolden("overload-result", recordGolden("OverloadResultInput", {
+      context: contextGolden, selection: recordGolden("ApplicationSelection", { ...applicationFieldsGolden([]), activation: nullGolden }),
+    })),
     deferredGolden("operator", recordGolden("OperatorInput", { context: contextGolden, operator: scalarGolden("*"),
       operands: arrayGolden([evidenceGolden, evidenceGolden]), permissionScope: nodeGolden })),
     deferredGolden("literal-fit", recordGolden("LiteralFitInput", { context: contextGolden, literal: literalGolden, destination: evidenceGolden })),
@@ -2893,7 +2900,7 @@ test("every saved rule invocation retains its actual closed input rather than on
         { local: localGolden(local), value: evidenceGolden, reassignable: scalarGolden(local % 2 === 0), incoming }))) })),
   ];
   const golden = solutionGolden(invocations.map(deferred => recordGolden("deferred", { deferred }, "deferred")));
-  assertRoundTrip("Solution", golden.value, golden.text, "all fourteen rule input families and candidate/protocol subarms");
+  assertRoundTrip("Solution", golden.value, golden.text, "all saved rule input families and candidate/protocol subarms");
   const call = solutionGolden([recordGolden("call", { application: applicationGolden(),
     operation: recordGolden("deferred", { deferred: invocations[0] }, "deferred") }, "call")]);
   assertRoundTrip("Solution", call.value, call.text, "deferred operation inside an otherwise selected application");
@@ -3260,7 +3267,7 @@ test("the earliest real text position wins across lexical, framing, field, value
   const ruleOffset = wrongRule.indexOf('"unknown"');
   fullEqual(product.parseSolution(wrongRule), { kind: "invalid-text", offset: ruleOffset, line: 1, column: ruleOffset + 1,
     expected: ['"embed"', '"domain-fit"', '"memory-equivalent"', '"member"', '"index"', '"construct-literal"', '"candidate"',
-      '"authored-candidate"', '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
+      '"authored-candidate"', '"overload-result"', '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
     "the complete saved-rule prefix is checked before any rule-specific input layout");
 });
 

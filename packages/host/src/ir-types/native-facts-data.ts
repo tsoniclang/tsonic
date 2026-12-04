@@ -156,6 +156,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts {
   readonly interfaceReferenceView: "preserve-reference" | null;
   readonly captureFreeCallableCreation: "native-value" | null;
   readonly nonOptionalSumConstruction: "native-value" | null;
+  readonly nonOptionalSumProjection: "known-arm" | null;
   readonly geometry: PlatformFacts;
 }
 

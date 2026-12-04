@@ -17,10 +17,11 @@ import type {
   Diagnostic
 } from "../diag/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
-import type { NativeArrayConstructionOperation, NativeArrayConstructionPart } from "../ir-infer/contract.js";
+import type { ApplicationSelection, NativeArrayConstructionOperation, NativeArrayConstructionPart, OverloadResultInput } from "../ir-infer/contract.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
 export interface RuleInputsTextReads {
+  readonly work_ApplicationSelection: TirRecordCodec<ApplicationSelection>;
   readonly work_ItemNodeRef: TirRecordCodec<ItemNodeRef>;
   readonly work_BindingVector: TirRecordCodec<BindingVector>;
   readonly work_ConstructionPartDecision: TirRecordCodec<ConstructionPartDecision>;
@@ -183,6 +184,11 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       .field("fit", "SumPayloadFit", value => scalarWork("SumPayloadFit", value.injection.fit),
         literalReader<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]))
       .finish((parameter, from, to, alternative, fit) => ({ kind: "native-sum-injection", parameter, injection: { from, to, alternative, fit } })));
+  const sumProjection = defineRecord<Extract<OperationIdentity, { readonly kind: "native-sum-projection" }>>(
+    "OperationIdentity#native-sum-projection", "OperationIdentity", { field: "kind", value: "native-sum-projection" }, "native-sum-projection", null, null, fields => fields
+      .field("from", "t", value => referenceWork("t", value.from), typeReader)
+      .field("to", "t", value => referenceWork("t", value.to), typeReader)
+      .finish((from, to) => ({ kind: "native-sum-projection", from, to })));
   const work_OperationIdentity_library: TirRecordCodec<OperationIdentity & { readonly kind: "library" | "core" }> = defineRecord<OperationIdentity & { readonly kind: "library" | "core" }>("OperationIdentity#library", "OperationIdentity", { field: "kind", value: "library" }, "library", null, null, fields => fields
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .field("bindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.bindings), value.declaration), lazyReader(() => read.work_BindingVector.reader))
@@ -245,6 +251,15 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     "DeferredInvocation@rule=authored-candidate", "DeferredInvocation", { field: "rule", value: "authored-candidate" }, "DeferredInvocation", null, null, fields => fields
       .field("rule", "'authored-candidate", value => scalarWork("'authored-candidate", value.rule), literalReader<"authored-candidate">("'authored-candidate", ["authored-candidate"]))
       .field("input", "AuthoredCandidateInput", value => authoredCandidateInput.write(value.input), lazyReader(() => authoredCandidateInput.reader))
+      .finish((rule, input) => ({ rule, input })));
+  const overloadResultInput = defineRecord<OverloadResultInput>("OverloadResultInput", "OverloadResultInput", null, "OverloadResultInput", null, null, fields => fields
+    .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
+    .field("selection", "ApplicationSelection", value => read.work_ApplicationSelection.write(value.selection), lazyReader(() => read.work_ApplicationSelection.reader))
+    .finish((context, selection) => ({ context, selection })));
+  const overloadResultInvocation = defineRecord<Extract<DeferredInvocation, { readonly rule: "overload-result" }>>(
+    "DeferredInvocation@rule=overload-result", "DeferredInvocation", { field: "rule", value: "overload-result" }, "DeferredInvocation", null, null, fields => fields
+      .field("rule", "'overload-result", value => scalarWork("'overload-result", value.rule), literalReader<"overload-result">("'overload-result", ["overload-result"]))
+      .field("input", "OverloadResultInput", value => overloadResultInput.write(value.input), lazyReader(() => overloadResultInput.reader))
       .finish((rule, input) => ({ rule, input })));
   const work_DeferredInvocation_rule_operator: TirRecordCodec<DeferredInvocation & { readonly rule: "operator" }> = defineRecord<DeferredInvocation & { readonly rule: "operator" }>("DeferredInvocation@rule=operator", "DeferredInvocation", { field: "rule", value: "operator" }, "DeferredInvocation", null, null, fields => fields
     .field("rule", "'operator", value => scalarWork("'operator", value.rule), literalReader<(DeferredInvocation & { readonly rule: "operator" })["rule"]>("'operator", ["operator"]))
@@ -446,6 +461,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "protocol": return work_OperationIdentity_protocol.write(value);
       case "conversion": return work_OperationIdentity_conversion.write(value);
       case "native-sum-injection": return sumInjection.write(value);
+      case "native-sum-projection": return sumProjection.write(value);
       case "library": return work_OperationIdentity_library.write(value);
       case "core": return work_OperationIdentity_core.write(value);
       case "pointer-address": return work_OperationIdentity_pointer_address.write(value);
@@ -455,7 +471,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "type-query": return work_OperationIdentity_type_query.write(value);
       case "discard": return work_OperationIdentity_discard.write(value);
     }
-  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, sumInjection.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
+  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, sumInjection.reader, sumProjection.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
   const work_DeferredInvocation: TirRecordCodec<DeferredInvocation> = unionRecord<DeferredInvocation>("DeferredInvocation", (value: DeferredInvocation): TirTypedRecordWork => {
     switch (value.rule) {
       case "embed": return work_DeferredInvocation_rule_embed.write(value);
@@ -466,6 +482,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "construct-literal": return work_DeferredInvocation_rule_construct_literal.write(value);
       case "candidate": return work_DeferredInvocation_rule_candidate.write(value);
       case "authored-candidate": return authoredCandidateInvocation.write(value);
+      case "overload-result": return overloadResultInvocation.write(value);
       case "operator": return work_DeferredInvocation_rule_operator.write(value);
       case "literal-fit": return work_DeferredInvocation_rule_literal_fit.write(value);
       case "protocol": return work_DeferredInvocation_rule_protocol.write(value);
@@ -474,6 +491,6 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "core": return work_DeferredInvocation_rule_core.write(value);
       case "closure": return work_DeferredInvocation_rule_closure.write(value);
     }
-  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, authoredCandidateInvocation.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
+  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, authoredCandidateInvocation.reader, overloadResultInvocation.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
   return { work_ClosureCaptureEvidence, work_ClosureInput, work_DeferredInvocation_rule_closure, work_OperationIdentity_native_operator, work_OperationIdentity_bigint_operator, work_OperationIdentity_string_operator, work_OperationIdentity_boolean_operator, work_OperationIdentity_absence_test, work_OperationIdentity_object_construction, work_OperationIdentity_array_construction, work_OperationIdentity_protocol, work_OperationIdentity_conversion, work_OperationIdentity_library, work_OperationIdentity_core, work_OperationIdentity_pointer_address, work_OperationIdentity_pointer_read, work_OperationIdentity_pointer_write, work_OperationIdentity_pointer_offset, work_OperationIdentity_type_query, work_OperationIdentity_discard, work_CorrespondenceStep, work_DeferredDecision, work_DeferredInvocation_rule_embed, work_DeferredInvocation_rule_domain_fit, work_DeferredInvocation_rule_memory_equivalent, work_DeferredInvocation_rule_member, work_DeferredInvocation_rule_index, work_DeferredInvocation_rule_construct_literal, work_DeferredInvocation_rule_candidate, work_DeferredInvocation_rule_operator, work_DeferredInvocation_rule_literal_fit, work_DeferredInvocation_rule_protocol, work_DeferredInvocation_rule_refinement, work_DeferredInvocation_rule_library, work_DeferredInvocation_rule_core, work_RuleContext, work_EmbedInput, work_DomainFitInput, work_MemoryEquivalentInput, work_MemberInput, work_IndexInput, work_LiteralConstructionInput, work_CandidateInput, work_CandidateArgument, work_CandidateEndpoint, work_OperatorInput, work_LiteralFitInput, work_ProtocolInput, work_RefinementInput, work_LibraryInput, work_CoreInput, work_OperationIdentity, exactArray, work_DeferredInvocation };
 };

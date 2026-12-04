@@ -1,8 +1,8 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, Signature, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
-import type { AppliedAccessorSelection, ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedClassCallQualifier, CheckedLayoutAlias, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
@@ -55,10 +55,16 @@ export type TirResolution =
   | { readonly kind: "error"; readonly diagnostic: number };
 
 // The captured locals of an activated callee are the rows of its activation body; a call site states no list of its own.
-export interface ResolvedCallee {
+interface ResolvedCalleeEndpoints {
   readonly decision: ApplicationDecision;
   readonly activation: BodyInstance | null;
 }
+export interface ForwardedCallee extends ResolvedCalleeEndpoints {
+  readonly activation: BodyInstance;
+  readonly forwarding: ForwardedFormalResult;
+}
+export type SameForwardedFormalResult = (left: ForwardedFormalResult, right: ForwardedFormalResult) => boolean;
+export type ResolvedCallee = (ResolvedCalleeEndpoints & { readonly forwarding?: never }) | ForwardedCallee;
 
 export interface TirIndirectCallee {
   readonly decision: ApplicationDecision;
@@ -905,6 +911,8 @@ export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => TirMemberEvidence | null;
   readonly requiredEntriesOf: (instance: BodyInstance) => readonly number[] | null;
   readonly bodyOf: (instance: BodyInstance) => TirBody | null;
+  readonly checkedBodyOf: <Stop extends object>(body: BodyId, admit: TirReadyReadAdmission<Stop>) =>
+    { readonly kind: "complete"; readonly value: HirBody | null } | { readonly kind: "resource-stop"; readonly stop: Stop };
   readonly layoutOperandOf: (instance: BodyInstance) => Expression<TypedPhase> | null;
   readonly layoutAliasOf: ((body: BodyId) => CheckedLayoutAlias | null) | null;
   readonly immutableInitializerOf?: TirInitializerSourceOf;
@@ -1012,6 +1020,35 @@ export type TirReadyRead =
   | { readonly kind: "member"; readonly instance: BodyInstance; readonly occurrence: TirMemberOccurrence }
   | { readonly kind: "module-scope"; readonly module: ModuleId };
 export type TirReadyReadAdmission<Stop extends object> = (request: TirReadyRead) => Stop | null;
+export interface ForwardingEvidenceInput {
+  readonly checked: HirBody;
+  readonly selected: TirBody;
+  readonly placement: Signature;
+  readonly provided: number;
+}
+export interface ForwardedFormalResult {
+  readonly formal: DefId;
+  readonly local: LocalRef;
+  readonly read: NodeRef;
+  readonly returned: NodeRef;
+  readonly physical: TyId;
+}
+export type SynchronousForwardingOf = <Stop extends object>(input: ForwardingEvidenceInput,
+  admit: TirReadyReadAdmission<Stop>) =>
+  | { readonly kind: "complete"; readonly value: ForwardedFormalResult | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export interface ForwardedOverloadInput {
+  readonly selection: ApplicationSelection;
+  readonly advertised: Signature;
+  readonly implementation: ForwardingEvidenceInput;
+}
+export interface ForwardedOverloadResult {
+  readonly evidence: ForwardedFormalResult;
+  readonly result: TyId;
+}
+export type ForwardedOverloadOf = <Stop extends object>(input: ForwardedOverloadInput, admit: TirReadyReadAdmission<Stop>) =>
+  | { readonly kind: "complete"; readonly value: ForwardedOverloadResult | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type TirVerificationResult<Site, Stop extends object> =
   | { readonly kind: "complete"; readonly violations: readonly Violation<TirRule, Site>[] }
   | { readonly kind: "resource-stop"; readonly stop: Stop };

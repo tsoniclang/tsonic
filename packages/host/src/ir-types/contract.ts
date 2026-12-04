@@ -53,6 +53,7 @@ export interface SelectedLiteralGeometryFacts {
 }
 export interface SelectedNativeSumFacts extends SelectedLiteralGeometryFacts {
   readonly nonOptionalSumConstruction: "native-value" | null;
+  readonly nonOptionalSumProjection: "known-arm" | null;
 }
 export interface NativeSumRequest {
   readonly source: TyId;
@@ -73,6 +74,7 @@ export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, f
   admit: NativeLiteralAdmission) => NativeSumPayloadResult;
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
+export type NativeSumHasArm = (table: TypeTable, sum: TyId, arm: TyId) => boolean;
 export type LiteralCompatibilityResult =
   | { readonly kind: "compatible" | "incompatible" }
   | { readonly kind: "malformed-type"; readonly type: TyId }

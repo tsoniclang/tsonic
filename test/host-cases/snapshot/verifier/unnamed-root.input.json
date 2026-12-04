@@ -126,7 +126,8 @@
       "floatingArithmetic": [],
       "interfaceReferenceView": null,
       "captureFreeCallableCreation": null,
-      "nonOptionalSumConstruction": null
+      "nonOptionalSumConstruction": null,
+      "nonOptionalSumProjection": null
     },
     "contributions": {
       "externalEntries": [],

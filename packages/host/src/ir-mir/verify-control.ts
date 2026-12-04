@@ -1,5 +1,5 @@
 import type { Violation } from "../diag/contract.js";
-import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from "../ids/contract.js";
+import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
@@ -10,7 +10,7 @@ import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexCh
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirControlProjection, MirExecutionEdge, MirExecutionPoint, MirFixedControlEdge, MirRule, MirSite, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite, VisitMirControlEdges } from "./contract.js";
-import type { MirOperand } from "./contract.js";
+import type { MirOperand, MirStatement } from "./contract.js";
 import { hasUnwindKind, prepareExecutionGraph } from "./completion.js";
 import type { CleanupDeparture } from "./verify-departure.js";
 import { verifyRequiredDepartures } from "./verify-departure.js";
@@ -626,10 +626,25 @@ export function isPhysicalFieldSelection(location: MemberSelection["decision"]["
 
 export function verifySelections(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>, texts: WireTexts,
-  internalBody: (instance: BodyInstance) => TirBody | undefined, meter: WorkMeter,
+  internalBody: (instance: BodyInstance) => TirBody | undefined, meter: WorkMeter, control: ControlInventory,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
+  type ResultTransfer = {
+    producer: { readonly block: BlockId; readonly destination: PlaceId; readonly from: TyId; readonly to: TyId; readonly site: MirSite } | null;
+    projection: { readonly assignment: Extract<MirStatement, { readonly kind: "assign" }>; readonly position: number } | null;
+  };
+  let transfers: Map<BlockId, ResultTransfer> | null = null;
+  const transferAt = (block: BlockId): ResultTransfer | null => {
+    if (!admitWork(meter, 1)) return null;
+    const known = transfers?.get(block);
+    if (known !== undefined) return known;
+    if (!admitWork(meter, transfers === null ? 4 : 3)) return null;
+    const row: ResultTransfer = { producer: null, projection: null };
+    (transfers ??= new Map()).set(block, row);
+    return row;
+  };
+  const resultTransfers = (): ReadonlyMap<BlockId, ResultTransfer> | null => transfers;
   let classCalls: Map<NodeId, MirBlock> | null = null;
   interface ConstructionChain {
     readonly plan: TirClassConstruction;
@@ -776,6 +791,7 @@ export function verifySelections(
       selection = !source.operations.has(offered) && (operand === null || !projectedConversion(selected, source.node, operand, offered));
       if (meter.exhausted) return;
     }
+    if (selected.decision.operation.kind === "native-sum-projection") selection = true;
     if (selection) report("operation-selected", site);
     if (selected.permissionScope !== null && !knownNode(selected.permissionScope)) report("tir-node-resolves", site);
     const identity = selected.decision.operation;
@@ -837,7 +853,15 @@ export function verifySelections(
         if (base?.kind === "place" && base.projection.kind === "initialization-field" && base.projection.placement === "formal")
           formalStores += 1;
       }
-      if (value.kind === "unary" || value.kind === "binary" || value.kind === "convert")
+      if (value.kind === "convert" && value.operation.decision.operation.kind === "native-sum-projection") {
+        const row = transferAt(block.id);
+        if (row === null) return violations;
+        if (row.projection !== null) report("operation-selected", site);
+        else {
+          if (!admitWork(meter, 1)) return violations;
+          row.projection = { assignment: statement, position };
+        }
+      } else if (value.kind === "unary" || value.kind === "binary" || value.kind === "convert")
         operation(value.operation, source, site, value.kind === "convert" ? value.operand : null);
       if (meter.exhausted) return violations;
       if (value.kind === "aggregate" && (value.aggregate.kind === "object" || value.aggregate.kind === "record")) {
@@ -1012,6 +1036,26 @@ export function verifySelections(
             report("call-receiver-exact", site);
         }
         callee(block.terminator.callee.resolution, source, site);
+        const call = block.terminator;
+        const resolution = call.callee.kind === "direct" ? call.callee.resolution : null;
+        const forwarding = resolution?.forwarding;
+        if (resolution !== null && forwarding !== undefined) {
+          if (!admitWork(meter, 1)) return violations;
+          if (context.selectedNativeFacts.nonOptionalSumProjection !== "known-arm" || call.step !== null) report("operation-selected", site);
+          if (call.destination !== null) {
+            const normal = control[block.id]?.[0];
+            if (normal?.kind !== "normal" || normal.destination !== call.destination) report("operation-selected", site);
+            else {
+              const row = transferAt(normal.target);
+              if (row === null) return violations;
+              if (row.producer !== null) report("operation-selected", site);
+              else {
+                if (!admitWork(meter, 1)) return violations;
+                row.producer = { block: block.id, destination: call.destination, from: forwarding.physical, to: resolution.decision.result, site: call };
+              }
+            }
+          }
+        }
       } else {
         const selected = block.terminator.callee;
         if (source !== undefined && !source.bodies.has(selected.instance.body)
@@ -1049,6 +1093,57 @@ export function verifySelections(
             || capture.capture === null && body.bindings.kind !== "parametric") report("local-storage-exact", site);
         }
       }
+    }
+  }
+  const realized = resultTransfers();
+  if (realized !== null) {
+    for (const [target, row] of realized) {
+      if (!admitWork(meter, 2)) return violations;
+      const { producer, projection } = row;
+      const site: MirViolationSite = { kind: "instruction", body: body.body, block: target, statement: projection?.position ?? null };
+      const assignment = projection?.assignment;
+      const value = assignment?.value;
+      if (producer === null || projection === null || assignment === undefined || value?.kind !== "convert") {
+        report("operation-selected", site);
+        continue;
+      }
+      if (!admitWork(meter, 12)) return violations;
+      const physical = body.places[producer.destination]?.base;
+      const projected = body.places[assignment.place]?.base;
+      const begin = body.blocks[target]?.statements[0];
+      const { decision, permissionScope } = value.operation;
+      const identity = decision.operation;
+      if (projection.position !== 1 || assignment.step !== null || assignment.tir.body !== producer.site.tir.body
+        || assignment.tir.node !== producer.site.tir.node || physical?.kind !== "local" || projected?.kind !== "local"
+        || body.locals[physical.local]?.role.kind !== "temporary" || body.locals[projected.local]?.role.kind !== "temporary"
+        || physical.local === projected.local || begin?.kind !== "storage-live" || begin.local !== projected.local
+        || value.operand.kind !== "place" || value.operand.place !== producer.destination || value.to !== producer.to
+        || identity.kind !== "native-sum-projection" || identity.from !== producer.from || identity.to !== producer.to
+        || decision.kind !== "selected" || decision.operands.length !== 1 || decision.operands[0] !== producer.from
+        || decision.result !== producer.to || decision.execution.kind !== "pure" || permissionScope !== null)
+        report("operation-selected", site);
+    }
+    for (let position = 0; position < control.length; position += 1) {
+      if (!admitWork(meter, 2)) return violations;
+      const terminator = body.blocks[position]?.terminator;
+      if (terminator?.kind === "cleanup-enter" && realized.has(terminator.continuation))
+        report("operation-selected", { kind: "instruction", body: body.body, block: terminator.continuation, statement: null });
+      const edges = control[position];
+      if (edges === undefined) continue;
+      for (let edgePosition = 0; edgePosition < edges.length; edgePosition += 1) {
+        if (!admitWork(meter, 2)) return violations;
+        const edge = edges[edgePosition];
+        if (edge === undefined) continue;
+        const producer = realized.get(edge.target)?.producer;
+        if (producer != null && (producer.block !== position || edgePosition !== 0))
+          report("operation-selected", { kind: "instruction", body: body.body, block: edge.target, statement: null });
+      }
+    }
+    for (let position = 0; position < body.entries.length; position += 1) {
+      if (!admitWork(meter, 2)) return violations;
+      const entry = body.entries[position];
+      if (entry !== undefined && realized.has(entry.block))
+        report("operation-selected", { kind: "instruction", body: body.body, block: entry.block, statement: null });
     }
   }
   const chains = constructions();

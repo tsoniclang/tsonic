@@ -10,10 +10,10 @@ import { checkedClosedClosureTemplateOf, checkedValueCallOperandOf, sameCheckedM
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
-import type { TirEnumResolution } from "../ir-tir/contract.js";
+import type { ForwardedFormalResult, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
-import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
+import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
 import { prepareClassConstruction } from "./class-construction.js";
@@ -186,7 +186,12 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: target.qualifier, arguments: prepared.value } };
+  const forwarding = target.forwarding;
+  if (forwarding !== undefined && activation === null)
+    return callerDefect("a forwarding result requires its selected implementation activation", origin);
+  return { kind: "ok", diagnostics: [], value: {
+    callee: forwarding === undefined || activation === null ? { decision: application, activation } : { decision: application, activation, forwarding },
+    receiver: target.qualifier, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
@@ -236,6 +241,14 @@ function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typ
     || (part.part.kind === "variable" ? declaration.kind !== "VariableDeclaration" : declaration.kind !== "PropertyDeclaration"))
     return callerDefect("an inferred initializer part has no matching checked declaration kind and owner", origin);
   return typing.completion;
+}
+
+type ElaborationAttempt = ElaborationResult | Extract<Result<never>, { readonly kind: "refused" }>;
+
+function finishElaboration(instance: BodyInstance, result: ElaborationAttempt): ElaborationResult {
+  return result.kind === "refused"
+    ? { kind: "no-result", instance, causes: [{ kind: "producer", refusal: result }], diagnostics: result.diagnostics }
+    : result;
 }
 
 export function elaborateBody<State>(deps: ElaborateDeps<State>, input: ElaborateInput): ElaborationResult {
@@ -288,13 +301,12 @@ export function elaborateBody<State>(deps: ElaborateDeps<State>, input: Elaborat
     if (produced.kind === "ok") return compilerDefect("a blocked module cannot produce a complete source tree", body.root.origin);
     return produced.kind === "refused" ? normalize(produced) : produced;
   }
-  const result = elaborateReady(deps, input, typing, childStates);
-  return result.kind === "refused" ? normalize(result) : result;
+  return finishElaboration(instance, elaborateReady(deps, input, typing, childStates));
 }
 
 function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput,
   ready: Extract<ElaborateInput["typing"], { readonly kind: "ready" }>, childStates: ReadonlyMap<BodyId, ElaborationChild>,
-): Result<TirBody> | ElaborationNoResult {
+): ElaborationAttempt {
   const { instance, body } = input;
   const { constraints, solution, template } = ready;
   const root = body.root;
@@ -435,7 +447,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const flows: (Flow | undefined)[] = [];
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
-  const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
+  const applications: ((RuleOutcome<ApplicationDecision> & { readonly forwarding?: ForwardedFormalResult }) | undefined)[] = [];
   let classQualifiers: Map<number, NonNullable<TirOrdinaryApplication["receiver"]>> | null = null;
   let virtualCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
   let classQualifierTypes: Map<number, TyId> | null = null;
@@ -662,7 +674,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (partIndex !== rest.plan.operation.parts.length)
             return callerDefect("an array rest plan must cover exactly the actual reached slots", origin);
         }
-      } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate"
+      } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate" || decision.deferred.invocation.rule === "overload-result"
         || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       if (constraint.application.receiver !== null) {
@@ -1192,7 +1204,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const retained = application?.kind === "deferred" && application.deferred.invocation.rule === "candidate"
             && application.deferred.invocation.input.candidates.length === 1
             ? application.deferred.invocation.input.candidates[0] : undefined;
-          const endpoints = application?.kind === "decided" ? application.decision : retained;
+          const endpoints = application?.kind === "decided" ? application.decision
+            : authored?.rule === "overload-result" ? authored.input.selection : retained;
           if (endpoints === undefined)
             return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
           const selected = endpoints.advertised.declaration;
@@ -1701,7 +1714,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     constructions?.delete(position);
   };
-  const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | void => {
+  const visitCall = (node: CallExpression<CheckedPhase>): void => {
+    if (checkedLayoutRoleOf(node) === "field-offset") {
+      const operand = node.arguments.nodes[0];
+      if (operand === undefined) return callerDefect("a field offset requires its actual layout operand", node.origin);
+      visit(operand);
+    } else if (checkedLayoutConstructionOf(node) === null) {
+      for (let at = node.arguments.nodes.length - 1; at >= 0; at -= 1) {
+        const argument = requirePresent(node.arguments.nodes[at], failure("caller defect", "a call argument list contains a hole", node.origin));
+        visit(argument.kind === "SpreadElement" ? argument.expression : argument);
+      }
+    }
+    visit(node.expression, enclosingLoop, enclosingBreak, node.id);
+  };
+  const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | ElaborationResultDemand | void => {
     enclosingLoop = frame.loop;
     enclosingBreak = frame.breakTarget;
     const node = frame.node;
@@ -2175,6 +2201,30 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       case "NewExpression":
       case "CallExpression":
+        if (!building && node.kind === "CallExpression" && instance.bindings.kind === "instantiated") {
+          const selected = applications[position];
+          if (selected?.kind === "deferred" && selected.deferred.invocation.rule === "overload-result") {
+            const paid = admitTypePublicationStep(deps.typeWork, 1, 2);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+            const { input: request } = selected.deferred.invocation;
+            const promised = selected.deferred.result;
+            let waiting = true;
+            return { kind: "result-demand", caller: instance, request, promised, resume: answer => {
+              if (!waiting) return compilerDefect("an overload result may resume only its actual current caller", node.origin);
+              waiting = false;
+              if (answer.kind === "refused") return finishElaboration(instance, answer);
+              const received = admitTypePublicationStep(deps.typeWork, 2, 2);
+              if (received !== null) return finishElaboration(instance, refuseTypeConstruction(deps.typeWork, received, node.origin, executionUnit));
+              const confirmed = answer.value;
+              if (confirmed.result !== promised || confirmed.evidence.physical !== request.selection.completion.completion ||
+                confirmed.evidence.returned.body !== request.selection.api.body)
+                return compilerDefect("a completed overload result must answer the actual pending result", node.origin);
+              applications[position] = { kind: "decided", decision: { ...request.selection, result: promised }, forwarding: confirmed.evidence };
+              visitCall(node);
+              return finishElaboration(instance, drive());
+            } };
+          }
+        }
         if (node.kind === "NewExpression" || node.expression.kind === "SuperKeyword") {
           const decision = constructions?.get(position);
           if (decision === undefined) return callerDefect("a construction expression has no solved construction", node.origin);
@@ -2193,7 +2243,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             return notElaboratedYet("the selected argument and receiver transport of this call", node.origin);
           const result = application.kind === "decided" ? application.decision.result : application.deferred.result;
           let selected: RuleOutcome<TirApplication>;
-          if (application.kind === "deferred") selected = application;
+          if (application.kind === "deferred") {
+            if (instance.bindings.kind === "instantiated" && application.deferred.invocation.rule === "overload-result")
+              return notElaboratedYet("the independently settled result of this selected overload", node.origin);
+            selected = application;
+          }
           else {
             const qualifier = classQualifiers?.get(position) ?? null;
             const virtual = virtualCalls?.get(position);
@@ -2201,8 +2255,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             const operand = qualifier !== null || virtual !== undefined ? null
               : checkedValueCallOperandOf(node, work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
             if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, executionUnit);
+            const forwarding = application.forwarding;
+            if (forwarding !== undefined && (virtual !== undefined || qualifier !== null || operand !== null))
+              return callerDefect("the selected forwarding result requires its actual direct ordinary invocation", node.origin);
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { target: virtual ?? (operand === null ? { kind: "ordinary", qualifier } : { kind: "indirect", operand }),
+              { target: virtual ?? (operand === null ? { kind: "ordinary", qualifier, ...(forwarding === undefined ? {} : { forwarding }) } : { kind: "indirect", operand }),
                 argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };
@@ -2246,19 +2303,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             arguments: arguments_, typeArguments: typeArguments.value, questionDotToken: null,
             tsonic: layout === null ? { ...valueOf(position, result, node.origin), operation: null, application: selected }
               : { ...valueOf(position, result, node.origin), layout, application: selected } };
-        } else {
-          if (checkedLayoutRoleOf(node) === "field-offset") {
-            const operand = node.arguments.nodes[0];
-            if (operand === undefined) return callerDefect("a field offset requires its actual layout operand", node.origin);
-            visit(operand);
-          } else if (checkedLayoutConstructionOf(node) === null) {
-            for (let at = node.arguments.nodes.length - 1; at >= 0; at -= 1) {
-              const argument = requirePresent(node.arguments.nodes[at], failure("caller defect", "a call argument list contains a hole", node.origin));
-              visit(argument.kind === "SpreadElement" ? argument.expression : argument);
-            }
-          }
-          visit(node.expression, enclosingLoop, enclosingBreak, node.id);
-        }
+        } else visitCall(node);
         return;
       case "ParenthesizedExpression":
         if (building) {
@@ -2434,68 +2479,74 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   }
   else if (root.kind === "Block") visitList(root.statements.nodes, root.origin);
   else { visiting = null; visit(root); }
-  for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
-    const refusal = step(frame);
-    if (refusal !== undefined) return refusal;
-  }
-
-  const lexicalBindings = instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(scope);
-  const dependence = "parametric";
-  const moduleRoot = root.kind === "SourceFile" ? elaborateModuleSyntax(deps, root, childStates, instance, {
-    kind: "ready", template: { body: body.body, lexicalBindings, dependence },
-    statementOf: statement => blocked.get(statement.id) ?? statementOf(statement),
-    classKeyOf: (owner, name): ComputedPropertyName<TypedPhase> | ElaborationNoResult | null => {
-      const planned = classKeys?.get(owner.id)?.get(name.id);
-      if (planned === undefined) return null;
-      if (planned.kind === "symbol")
-        return { ...header(name), kind: "ComputedPropertyName", expression: planned.expression, tsonic: { kind: "constant", key: planned.key } };
-      const unavailable = blocked.get(planned.root.id);
-      if (unavailable !== undefined) return unavailable;
-      const expression = expressionOf(planned.root);
-      const value = expression.tsonic;
-      if (name.tsonic.key.kind !== "available" || value === null || !("convertedType" in value))
-        return notElaboratedYet("a computed class key without its selected name and executable value", name.origin);
-      return { ...header(name), kind: "ComputedPropertyName", expression, tsonic: { kind: "computed", type: value.convertedType } };
-    },
-  }) : null;
-  if (moduleRoot !== null && moduleRoot.kind !== "ok") return moduleRoot;
-  const rootBlock = blocked.get(root.id);
-  if (rootBlock !== undefined) return rootBlock;
-  for (const child of childStates.values()) if ("kind" in child) {
-    if (child.kind === "no-result") return { ...child, instance, diagnostics: [] };
-    if (root.kind !== "SourceFile") {
-      const parent = child.body.root.parent;
-      if (parent === null || deps.nodeOf({ kind: "item", value: { owner: child.body.owner, node: parent } })?.kind !== "BindingElement")
-        return callerDefect("an unopened execution must retain its actual placed binding default", rootOrigin);
+  function drive(): ElaborationAttempt {
+    for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
+      const pending = step(frame);
+      if (pending !== undefined) return pending;
     }
+    return assemble();
   }
-  const typedRoot = moduleRoot === null ? root.kind === "Block" ? block(root) : expressionOf(root) : moduleRoot.value;
-  const refuseUnread = (entries: readonly unknown[], seen: ReadonlySet<number>, label: string): void => {
-    for (const [position, entry] of entries.entries()) {
-      if (entry !== undefined && !seen.has(position)) {
-        const node = requirePresent(nodes[position], failure("compiler defect", "a decision position without a node", rootOrigin));
-        callerDefect(`a solved ${label} at a ${node.kind}, which the typed body does not read`, node.origin);
+  return drive();
+
+  function assemble(): ElaborationAttempt {
+    const lexicalBindings = instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(scope);
+    const dependence = "parametric";
+    const moduleRoot = root.kind === "SourceFile" ? elaborateModuleSyntax(deps, root, childStates, instance, {
+      kind: "ready", template: { body: body.body, lexicalBindings, dependence },
+      statementOf: statement => blocked.get(statement.id) ?? statementOf(statement),
+      classKeyOf: (owner, name): ComputedPropertyName<TypedPhase> | ElaborationNoResult | null => {
+        const planned = classKeys?.get(owner.id)?.get(name.id);
+        if (planned === undefined) return null;
+        if (planned.kind === "symbol")
+          return { ...header(name), kind: "ComputedPropertyName", expression: planned.expression, tsonic: { kind: "constant", key: planned.key } };
+        const unavailable = blocked.get(planned.root.id);
+        if (unavailable !== undefined) return unavailable;
+        const expression = expressionOf(planned.root);
+        const value = expression.tsonic;
+        if (name.tsonic.key.kind !== "available" || value === null || !("convertedType" in value))
+          return notElaboratedYet("a computed class key without its selected name and executable value", name.origin);
+        return { ...header(name), kind: "ComputedPropertyName", expression, tsonic: { kind: "computed", type: value.convertedType } };
+      },
+    }) : null;
+    if (moduleRoot !== null && moduleRoot.kind !== "ok") return moduleRoot;
+    const rootBlock = blocked.get(root.id);
+    if (rootBlock !== undefined) return rootBlock;
+    for (const child of childStates.values()) if ("kind" in child) {
+      if (child.kind === "no-result") return { ...child, instance, diagnostics: [] };
+      if (root.kind !== "SourceFile") {
+        const parent = child.body.root.parent;
+        if (parent === null || deps.nodeOf({ kind: "item", value: { owner: child.body.owner, node: parent } })?.kind !== "BindingElement")
+          return callerDefect("an unopened execution must retain its actual placed binding default", rootOrigin);
       }
     }
-  };
-  refuseUnread(operations, read.operations, "operator decision");
-  refuseUnread(flows, read.flows, "flow decision");
-  refuseUnread(variables, read.variables, "variable");
-  refuseUnread(applications, read.applications, "application decision");
-  if (constructions !== null && constructions.size !== 0)
-    return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
-  if (iterations !== null && iterations.size !== 0)
-    return callerDefect("a solved iterator was not consumed by its typed loop", rootOrigin);
-  if (closures !== null && closures.size !== 0)
-    return callerDefect("a solved closure was not consumed by its typed creation", rootOrigin);
-  refuseUnread(members, read.members, "member decision");
-  refuseUnread(indexes, read.indexes, "index decision");
+    const typedRoot = moduleRoot === null ? root.kind === "Block" ? block(root) : expressionOf(root) : moduleRoot.value;
+    const refuseUnread = (entries: readonly unknown[], seen: ReadonlySet<number>, label: string): void => {
+      for (const [position, entry] of entries.entries()) {
+        if (entry !== undefined && !seen.has(position)) {
+          const node = requirePresent(nodes[position], failure("compiler defect", "a decision position without a node", rootOrigin));
+          callerDefect(`a solved ${label} at a ${node.kind}, which the typed body does not read`, node.origin);
+        }
+      }
+    };
+    refuseUnread(operations, read.operations, "operator decision");
+    refuseUnread(flows, read.flows, "flow decision");
+    refuseUnread(variables, read.variables, "variable");
+    refuseUnread(applications, read.applications, "application decision");
+    if (constructions !== null && constructions.size !== 0)
+      return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
+    if (iterations !== null && iterations.size !== 0)
+      return callerDefect("a solved iterator was not consumed by its typed loop", rootOrigin);
+    if (closures !== null && closures.size !== 0)
+      return callerDefect("a solved closure was not consumed by its typed creation", rootOrigin);
+    refuseUnread(members, read.members, "member decision");
+    refuseUnread(indexes, read.indexes, "index decision");
 
-  return { kind: "ok", diagnostics: [], value: {
-    body: body.body, owner: body.owner, bindings: instance.bindings,
-    lexicalBindings,
-    dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
-    ...(classReceiver === undefined ? {} : { classReceiver }),
-    params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
-    asynchronous: body.asynchronous, generator: body.generator } };
+    return { kind: "ok", diagnostics: [], value: {
+      body: body.body, owner: body.owner, bindings: instance.bindings,
+      lexicalBindings,
+      dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
+      ...(classReceiver === undefined ? {} : { classReceiver }),
+      params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
+      asynchronous: body.asynchronous, generator: body.generator } };
+  }
 }

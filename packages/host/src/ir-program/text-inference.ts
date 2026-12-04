@@ -1,6 +1,7 @@
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, CheckRequirement, ClosureDecision, ClosureInput, OperationExecution, DeferredDecision, EmbeddingDecision, MemberDecision, ApplicationDecision, ConstructionPartDecision, OperationDecision, RefinementDecision, DeferredInvocation, EmbeddingProof, ParameterMapping, CompletionEndpoint, OperationIdentity, RuleOutcome, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionInput, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, CorrespondenceStep, ProtocolStepDecision, RuleContext, LiteralConstructionPart, CandidateArgument, CandidateEndpoint, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { TextWork } from "./text-values.js";
 import type { NativeSumInjection } from "../ir-types/contract.js";
+import type { ApplicationSelection } from "../ir-infer/contract.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textNodeRef, textLocalRef, textOrigin, textDiagnostic } from "./text-values.js";
 import { textMemberKey, textMemberOrigin, textBindingVector, textTypeComponent, textTypeEvidence, textLiteralValue } from "./text-types.js";
 import { textHirCallableEndpoint, textHirCoreCapture } from "./text-core.js";
@@ -98,17 +99,18 @@ export function textMemberDecision(value: MemberDecision): TextWork {
 export function textApplicationDecision(value: ApplicationDecision): TextWork {
   return deferred(value, () => {
     return record("ApplicationDecision", [
-      field("candidate", numeric(value.candidate)),
-      field("advertised", textHirCallableEndpoint(value.advertised)),
-      field("api", textHirCallableEndpoint(value.api)),
-      field("bindings", textBindingVector(value.bindings)),
-      field("implementationBindings", textBindingVector(value.implementationBindings)),
-      field("parameters", sequence(value.parameters, entry0 => textParameterMapping(entry0))),
-      field("completion", textCompletionEndpoint(value.completion)),
+      ...textApplicationSelectionPrefix(value),
       field("result", numericIdentity("t", value.result)),
       field("activation", (value.activation === null ? token("null") : text(value.activation))),
     ]);
   });
+}
+
+function textApplicationSelectionPrefix(value: ApplicationSelection) {
+  return [field("candidate", numeric(value.candidate)), field("advertised", textHirCallableEndpoint(value.advertised)),
+    field("api", textHirCallableEndpoint(value.api)), field("bindings", textBindingVector(value.bindings)),
+    field("implementationBindings", textBindingVector(value.implementationBindings)),
+    field("parameters", sequence(value.parameters, textParameterMapping)), field("completion", textCompletionEndpoint(value.completion))];
 }
 
 export function textConstructionPartDecision(value: ConstructionPartDecision): TextWork {
@@ -207,6 +209,15 @@ export function textDeferredInvocation(value: DeferredInvocation): TextWork {
             field("callee", textTypeEvidence(input.callee)), field("arguments", sequence(input.arguments, textCandidateArgument)),
           ]))),
         ]);
+      }
+      case "overload-result": {
+        const { context, selection } = value.input;
+        return record("DeferredInvocation", [field("rule", text(value.rule)),
+          field("input", deferred(value.input, () => record("OverloadResultInput", [field("context", textRuleContext(context)),
+            field("selection", deferred(selection, () => record("ApplicationSelection", [
+              ...textApplicationSelectionPrefix(selection), field("activation", selection.activation === null ? token("null") : text(selection.activation)),
+            ]))),
+          ])))]);
       }
       case "operator":
         return record("DeferredInvocation", [
@@ -386,6 +397,8 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
     ]);
       case "native-sum-injection":
         return record(value.kind, [field("parameter", numeric(value.parameter)), ...textNativeSumInjection(value.injection)]);
+      case "native-sum-projection":
+        return record(value.kind, [field("from", numericIdentity("t", value.from)), field("to", numericIdentity("t", value.to))]);
       case "library":
       case "core":
         return record(value.kind, [

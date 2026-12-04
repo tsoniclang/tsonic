@@ -15,7 +15,7 @@ import type { IndexDecision } from "../ir-infer/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
-import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
+import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
@@ -28,6 +28,7 @@ import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
 import { verifyConstruction } from "./verify-construction.js";
 import { verifyBoundReferenceImage } from "./bound-type-image.js";
 import { hasIterationBinding, matchesIterationFit, verifyIterator } from "./verify-iterator.js";
+import { forwardedOverloadOf, sameForwardedFormalResult } from "./forwarding-result.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
@@ -1863,9 +1864,48 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         else verifyPublishedInstance(activated, application.node, emit);
       }
     }
+    let resultTransport: "direct" | "forwarded" | "refused-forwarding" = "direct";
+    if (application.kind === "callee" && "forwarding" in application.value) {
+      resultTransport = "refused-forwarding";
+      const paid = admit({ kind: "native-signature-proof", work: 5, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const offered = application.value.forwarding;
+      const activation = application.value.activation;
+      if (input.selectedNativeFacts.nonOptionalSumProjection === "known-arm" && offered !== undefined
+        && activation !== null && activated != null && original?.kind === "call" && original.receiver === null) {
+        const admitted = admit({ kind: "native-signature-proof", work: 2 + activation.body.length, records: 0 });
+        if (admitted !== null) return { kind: "resource-stop", stop: admitted };
+        const authored = input.checkedBodyOf(activation.body, admit);
+        if (authored.kind !== "complete") return authored;
+        const placement = input.types.signatures[activated.signature];
+        const advertised = input.types.signatures[decision.advertised.signature];
+        const entries = input.requiredEntriesOf(activation);
+        const provided = decision.parameters.length;
+        let required = false;
+        if (entries !== null) for (let index = 0; index < entries.length; index += 1) {
+          const row = admit({ kind: "row" });
+          if (row !== null) return { kind: "resource-stop", stop: row };
+          if (entries[index] === provided) { required = true; break; }
+        }
+        if (authored.value !== null && placement !== undefined && advertised !== undefined && required) {
+          const verified = forwardedOverloadOf({ selection: decision, advertised,
+            implementation: { checked: authored.value, selected: activated, placement, provided } }, admit);
+          if (verified.kind !== "complete") return verified;
+          const witness = verified.value;
+          if (witness !== null && witness.result === decision.result) {
+            const definition = admit({ kind: "source-declaration", definition: offered.formal });
+            if (definition !== null) return { kind: "resource-stop", stop: definition };
+            const comparison = admit({ kind: "native-signature-proof", work: 10 + offered.local.body.length
+              + offered.read.body.length + offered.returned.body.length, records: 0 });
+            if (comparison !== null) return { kind: "resource-stop", stop: comparison };
+            if (sameForwardedFormalResult(offered, witness.evidence)) resultTransport = "forwarded";
+          }
+        }
+      }
+    }
     const endpointStop = verifyCallEndpoints(decision, application.node, input.types,
       { advertised: declarationOf(decision.advertised.declaration), api: declarationOf(decision.api.declaration),
-        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated }, admit, emit);
+        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated, resultTransport }, admit, emit);
     if (endpointStop !== null) return { kind: "resource-stop", stop: endpointStop };
   }
   for (const instance of semantics.initializers) {
@@ -1905,6 +1945,10 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const authored = verifyDeferredAuthoredCall(body, deferred.node, inventory.sourceNodes.get(deferred.node.id),
         deferred.value.invocation.input, deferred.value.result, input, admit, emit);
       if (authored !== null) return { kind: "resource-stop", stop: authored };
+    } else if (deferred.value.invocation.rule === "overload-result") {
+      const result = verifyDeferredOverloadResult(body, deferred.node, inventory.sourceNodes.get(deferred.node.id),
+        deferred.value.invocation.input, deferred.value.result, inventory.sourceNodes, input, admit, emit);
+      if (result !== null) return { kind: "resource-stop", stop: result };
     }
   }
   for (const operation of semantics.operations) {

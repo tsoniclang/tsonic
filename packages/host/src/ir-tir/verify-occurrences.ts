@@ -208,6 +208,7 @@ export const deferredEvidence = (deferred: DeferredDecision): readonly TypeEvide
     case "candidate": return [invocation.input.callee, ...(invocation.input.receiver === null ? [] : [invocation.input.receiver]),
       ...invocation.input.typeArguments, ...invocation.input.arguments.flatMap(argument => [argument.value, ...(argument.tuple ?? [])])];
     case "authored-candidate": return [invocation.input.callee, ...invocation.input.arguments.map(argument => argument.value)];
+    case "overload-result": return [];
     case "operator": return invocation.input.operands;
     case "literal-fit": return [invocation.input.destination];
     case "protocol": return [...(invocation.input.subject === null ? [] : [invocation.input.subject]), ...invocation.input.operands,
@@ -907,6 +908,8 @@ export const verifyOperationShape = (operation: TypedOperation, node: TirNode, e
     || decision.result !== identity.injection.to || decision.execution.kind !== "pure" || operation.permissionScope !== null
     || node.kind !== "CallExpression" && node.kind !== "NewExpression"))
     emit("operation-type", node, "a native sum injection belongs to its actual by-value invocation operand and formal carrier");
+  if (identity.kind === "native-sum-projection")
+    emit("operation-type", node, "a native sum result projection belongs to the physical normal call successor");
   if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "interface-view"
     && node.kind !== "CallExpression" && node.kind !== "NewExpression")
     emit("conversion-carried", node, "an interface view belongs to its actual invocation and receiving formal");

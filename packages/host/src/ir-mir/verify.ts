@@ -548,7 +548,7 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
       internal.set(key, target);
     }
     return target ?? undefined;
-  }, meter);
+  }, meter, edges.control);
   if (meter.exhausted) return refusal;
   let control = edges.ordinary;
   if (cleanup || edges.completion) {

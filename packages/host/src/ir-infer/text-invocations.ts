@@ -4,6 +4,8 @@ import type { DataSchemas } from "./text-data.js";
 import type { RuleInputsSchemas } from "./text-rule-inputs.js";
 import type { RecordSchema } from "./text-data.js";
 import type { Schema } from "./text-data.js";
+import type { OverloadResultInput } from "./contract.js";
+import type { DecisionValuesSchemas } from "./text-decision-values.js";
 
 export interface DeferredEmbedRecord {
   readonly rule: "embed";
@@ -108,7 +110,7 @@ export interface InvocationsSchemas {
   readonly closureRuleSchema: Schema<"closure">;
 }
 
-export function createInvocationsSchemas(data: DataSchemas, ruleInputs: RuleInputsSchemas): InvocationsSchemas {
+export function createInvocationsSchemas(data: DataSchemas, ruleInputs: RuleInputsSchemas, decisions: DecisionValuesSchemas): InvocationsSchemas {
   const { tSchema } = data;
   const { authoredCandidateInputSchema, candidateInputSchema, closureInputSchema, coreInputSchema, domainFitInputSchema, embedInputSchema, indexInputSchema, libraryInputSchema, literalConstructionInputSchema, literalFitInputSchema, memberInputSchema, memoryEquivalentInputSchema, operatorInputSchema, protocolInputSchema, refinementInputSchema } = ruleInputs;
   const deferredDecisionSchema = recordSchema<DeferredDecision>("DeferredDecision", "DeferredDecision", read => {
@@ -118,7 +120,7 @@ export function createInvocationsSchemas(data: DataSchemas, ruleInputs: RuleInpu
   });
 
   const deferredInvocationSchema: RecordSchema<DeferredInvocation> = unionSchema<DeferredInvocation>("DeferredInvocation",
-    () => [deferredEmbedSchema, deferredDomainSchema, deferredMemorySchema, deferredMemberSchema, deferredIndexSchema, deferredConstructionSchema, deferredCandidateSchema, deferredAuthoredCandidateSchema, deferredOperatorSchema, deferredLiteralSchema, deferredProtocolSchema, deferredRefinementSchema, deferredLibrarySchema, deferredCoreSchema, deferredClosureSchema], value => {
+    () => [deferredEmbedSchema, deferredDomainSchema, deferredMemorySchema, deferredMemberSchema, deferredIndexSchema, deferredConstructionSchema, deferredCandidateSchema, deferredAuthoredCandidateSchema, deferredOverloadResultSchema, deferredOperatorSchema, deferredLiteralSchema, deferredProtocolSchema, deferredRefinementSchema, deferredLibrarySchema, deferredCoreSchema, deferredClosureSchema], value => {
     switch (value.rule) {
       case "embed": return deferredEmbedSchema.stage(value);
       case "domain-fit": return deferredDomainSchema.stage(value);
@@ -128,6 +130,7 @@ export function createInvocationsSchemas(data: DataSchemas, ruleInputs: RuleInpu
       case "construct-literal": return deferredConstructionSchema.stage(value);
       case "candidate": return deferredCandidateSchema.stage(value);
       case "authored-candidate": return deferredAuthoredCandidateSchema.stage(value);
+      case "overload-result": return deferredOverloadResultSchema.stage(value);
       case "operator": return deferredOperatorSchema.stage(value);
       case "literal-fit": return deferredLiteralSchema.stage(value);
       case "protocol": return deferredProtocolSchema.stage(value);
@@ -185,6 +188,19 @@ export function createInvocationsSchemas(data: DataSchemas, ruleInputs: RuleInpu
     "DeferredAuthoredCandidate", "DeferredInvocation", read => {
       const rule = read("rule", () => authoredCandidateRule, value => value.rule);
       const input = read("input", () => authoredCandidateInputSchema, value => value.input);
+      return { fields: [rule, input], value: () => ({ rule: rule.value(), input: input.value() }) };
+    });
+
+  const overloadResultInput = recordSchema<OverloadResultInput>("OverloadResultInput", "OverloadResultInput", read => {
+    const context = read("context", () => ruleInputs.ruleContextSchema, value => value.context);
+    const selection = read("selection", () => decisions.applicationSelectionSchema, value => value.selection);
+    return { fields: [context, selection], value: () => ({ context: context.value(), selection: selection.value() }) };
+  });
+  const overloadResultRule = enumSchema("OverloadResultRule", ["overload-result"]);
+  const deferredOverloadResultSchema = recordSchema<Extract<DeferredInvocation, { readonly rule: "overload-result" }>>(
+    "DeferredOverloadResult", "DeferredInvocation", read => {
+      const rule = read("rule", () => overloadResultRule, value => value.rule);
+      const input = read("input", () => overloadResultInput, value => value.input);
       return { fields: [rule, input], value: () => ({ rule: rule.value(), input: input.value() }) };
     });
 

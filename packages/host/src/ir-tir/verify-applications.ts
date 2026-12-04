@@ -2,7 +2,7 @@ import type { BodyId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact, NewExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, nativeSumPayloadOf, verifyDirectNativeSignature } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
@@ -15,6 +15,62 @@ export interface TirDeclarationInventory {
   readonly declaration: InferenceDeclaration;
   readonly endpoints: ReadonlySet<string>;
   readonly overloaded: boolean;
+}
+
+export function verifyDeferredOverloadResult<Stop extends object>(body: TirBody, node: TirNode, original: HirNode | undefined,
+  saved: OverloadResultInput, result: TyId, sources: Pick<ReadonlyMap<NodeId, HirNode>, "get">, input: TirSemanticVerifierInput,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const first = admit({ kind: "native-signature-proof", work: 9, records: 0 });
+  if (first !== null) return first;
+  const bad = () => emit("deferred-parameters", node, "a pending overload result requires its exact selected header, implementation and authored argument transport");
+  const { context, selection } = saved;
+  const occurrence = context.occurrence;
+  if (body.bindings.kind !== "parametric" || node.kind !== "CallExpression" || original?.kind !== "CallExpression"
+    || occurrence.body !== body.body || occurrence.node !== original.id || original.id !== node.id
+    || original.tsonic.application.kind !== "available" || original.tsonic.application.value.kind !== "call") {
+    bad();
+    return null;
+  }
+  const owned = original.tsonic.application.value;
+  const { advertised, api, completion } = selection;
+  const admitted = admit({ kind: "source-declaration", definition: advertised.declaration })
+    ?? admit({ kind: "source-declaration", definition: api.declaration })
+    ?? admit({ kind: "native-signature-proof", work: 9, records: 0 });
+  if (admitted !== null) return admitted;
+  const offer = validOrdinal(selection.candidate) ? owned.authoredOffers?.declarations[selection.candidate] : undefined;
+  const header = input.types.signatures[advertised.signature];
+  const signature = input.types.signatures[completion.signature];
+  const declaredHeader = input.declarationOf(advertised.declaration);
+  const implementation = input.declarationOf(api.declaration);
+  if (owned.receiver !== null || owned.typeArguments.length !== 0 || offer?.declaration !== advertised.declaration
+    || offer.signature !== advertised.signature || header?.kind !== "call" || header.result !== result
+    || signature?.kind !== "call" || signature.declaration !== api.declaration || signature.result !== completion.completion
+    || completion.completion === result || completion.yielded !== null || completion.sent !== null || selection.activation !== null
+    || api.body === null || declaredHeader === null || implementation === null
+    || !isCallableFamilyPair(advertised, declaredHeader.family, api, implementation.family)
+    || !declaredHeader.endpoints.some(endpoint => callableEndpointKey(advertised) === callableEndpointKey(endpoint))
+    || !implementation.endpoints.some(endpoint => callableEndpointKey(api) === callableEndpointKey(endpoint))) {
+    bad();
+    return null;
+  }
+  const setup = admit({ kind: "native-signature-proof", work: 1, records: 1 });
+  if (setup !== null) return setup;
+  const argumentTransport: TirArgument[] = [];
+  for (let position = 0; position < selection.parameters.length; position += 1) {
+    const read = admit({ kind: "native-signature-proof", work: 3, records: 1 });
+    if (read !== null) return read;
+    const selected = selection.parameters[position];
+    const authored = owned.arguments[position];
+    if (selected?.kind !== "argument" && selected?.kind !== "converted-argument" && selected?.kind !== "reference-argument"
+      && selected?.kind !== "sum-argument" || selected.parameter !== position || selected.component !== null
+      || selected.argument !== position || authored?.kind !== "value") {
+      bad();
+      return null;
+    }
+    argumentTransport.push({ kind: "provided", parameter: position, expression: authored.expression });
+  }
+  return verifySelectedArgumentTransport(argumentTransport, selection.parameters, null, node, signature, advertised.signature,
+    owned, sources, body, input, admit, emit);
 }
 
 export function verifyDeferredAuthoredCall<Stop extends object>(body: TirBody, node: TirNode, original: HirNode | undefined,
@@ -83,6 +139,7 @@ export interface TirCallDeclarations {
   readonly candidates: readonly HirCandidate[] | null;
   readonly authoredOffers: HirAuthoredOffers | null;
   readonly activated: TirBody | null | undefined;
+  readonly resultTransport: "direct" | "forwarded" | "refused-forwarding";
 }
 
 export const declarationEndpoints = (declaration: InferenceDeclaration): ReadonlySet<string> => {
@@ -152,9 +209,11 @@ export const verifyCallEndpoints = <Stop extends object>(
   if (advertisedSignature?.declaration !== null && advertisedSignature?.declaration !== decision.advertised.declaration) valid = false;
   if (apiSignature?.declaration !== null && apiSignature?.declaration !== decision.api.declaration) valid = false;
   if (split && (advertisedSignature === undefined || apiSignature === undefined
-    || advertisedSignature.result !== apiSignature.result || decision.result !== advertisedSignature.result
+    || (declarations.resultTransport === "direct" ? advertisedSignature.result !== apiSignature.result : declarations.resultTransport === "refused-forwarding")
+    || decision.result !== advertisedSignature.result
     || candidate !== undefined && (candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== advertisedSignature.id)))
     valid = false;
+  if (!split && declarations.resultTransport !== "direct") valid = false;
   if (!valid) emit("call-endpoints", node, "selected callable endpoints do not belong to their actual declarations and candidate");
   const completion = decision.completion;
   if (activated !== undefined && activated !== null) {

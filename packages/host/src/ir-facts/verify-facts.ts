@@ -2,6 +2,7 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirArgument } from "../ir-tir/contract.js";
+import { sameForwardedFormalResult } from "../ir-tir/index.js";
 import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
 import { admitSummaryIdentity, plainCallSummary, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
@@ -697,6 +698,24 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     if (step !== null) return step;
 
       const decision = alternative.resolution.decision;
+      const received = alternative.resolution.forwarding;
+      const direct = operation?.kind === "call" && operation.callee.kind === "direct" ? operation.callee.resolution : null;
+      const reached = direct?.forwarding;
+      if (received !== undefined || reached !== undefined) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        let exact = false;
+        if (received !== undefined && reached !== undefined) {
+          const fields = chargeWork(account, 10 + received.formal.length + received.local.body.length
+            + received.read.body.length + received.returned.body.length);
+          if (fields !== null) return fields;
+          exact = sameForwardedFormalResult(received, reached) && decision.result === direct?.decision.result;
+        }
+        if (!exact) {
+          const stop = report("summary-reference-exact", site, "An invocation retains the result proof of its actual direct MIR call.");
+          if (stop !== null) return stop;
+        }
+      }
       const identity = admitOwnerIdentity({ kind: "summary", key: alternative.summary }, account);
       if (identity !== null) return identity;
       { const stop = valueContext(alternative.context, site); if (stop !== null) return stop; } { const stop = origins(alternative.result, site); if (stop !== null) return stop; } { const stop = origins(alternative.thrown, site); if (stop !== null) return stop; }

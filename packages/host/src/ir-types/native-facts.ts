@@ -48,6 +48,8 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
   if (callable !== null) data.push(["capture-free-callable-creation", callable]);
   const sum = value.nonOptionalSumConstruction;
   if (sum !== null) data.push(["non-optional-sum-construction", sum]);
+  const projection = value.nonOptionalSumProjection;
+  if (projection !== null) data.push(["non-optional-sum-projection", projection]);
   return encodeKey(data);
 }
 
@@ -296,6 +298,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   scalar(value.interfaceReferenceView === null || value.interfaceReferenceView === "preserve-reference", "interfaceReferenceView");
   scalar(value.captureFreeCallableCreation === null || value.captureFreeCallableCreation === "native-value", "captureFreeCallableCreation");
   scalar(value.nonOptionalSumConstruction === null || value.nonOptionalSumConstruction === "native-value", "nonOptionalSumConstruction");
+  scalar(value.nonOptionalSumProjection === null || value.nonOptionalSumProjection === "known-arm", "nonOptionalSumProjection");
   if (value.geometry === null || value.geometry === undefined || !Array.isArray(value.geometry.layouts)) {
     add("native-fact-value", "geometry", null);
     return findings;

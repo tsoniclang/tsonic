@@ -366,8 +366,9 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   if (signature.receiver !== null || signature.parameters.length !== operation.arguments.length)
     return frontier(operation, "BodyAnalysis requires the actual selected argument mapping of this callee signature.");
+  const physical = callee.kind === "direct" ? callee.resolution.forwarding?.physical : undefined;
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null && (ordinary.parameters.length !== operation.arguments.length
-    || (virtual?.signature ?? ordinary.completion.signature) !== signatureId || ordinary.result !== signature.result))
+    || (virtual?.signature ?? ordinary.completion.signature) !== signatureId || (physical ?? ordinary.result) !== signature.result))
     return frontier(operation, "A direct call retains its actual selected completion and result association.");
   if (construction !== null && (construction.signature !== signatureId || construction.parameters.length !== operation.arguments.length))
     return frontier(operation, "A construction call retains its actual selected constructor signature.");

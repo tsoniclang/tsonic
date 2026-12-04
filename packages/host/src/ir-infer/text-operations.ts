@@ -250,7 +250,7 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
@@ -265,6 +265,7 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
       case "protocol": return protocolOperationSchema.stage(value);
       case "conversion": return conversionOperationSchema.stage(value);
       case "native-sum-injection": return sumInjectionSchema.stage(value);
+      case "native-sum-projection": return sumProjectionSchema.stage(value);
       case "library": return libraryOperationSchema.stage(value);
       case "core": return coreOperationSchema.stage(value);
       case "pointer-address": return pointerAddressSchema.stage(value);
@@ -381,6 +382,13 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
       const fit = read("fit", () => enumSchema<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]), value => value.injection.fit);
       return { fields: [parameter, from, to, alternative, fit], value: () => ({ kind: "native-sum-injection", parameter: parameter.value(),
         injection: { from: from.value(), to: to.value(), alternative: alternative.value(), fit: fit.value() } }) };
+    });
+
+  const sumProjectionSchema = recordSchema<Extract<OperationIdentity, { readonly kind: "native-sum-projection" }>>(
+    "NativeSumProjection", "native-sum-projection", read => {
+      const from = read("from", () => tSchema, value => value.from);
+      const to = read("to", () => tSchema, value => value.to);
+      return { fields: [from, to], value: () => ({ kind: "native-sum-projection", from: from.value(), to: to.value() }) };
     });
 
   const libraryOperationSchema = recordSchema<LibraryOperationRecord>("LibraryOperation", "library", read => {

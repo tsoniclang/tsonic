@@ -272,10 +272,22 @@ const memberDecision = (writer: Writer, value: MemberDecision): void => record(w
   ["setter", () => nullable(writer, value.setter, item => endpoint(writer, item))], ["bindings", () => bindings(writer, value.bindings)],
   ["location", () => accessLocation(writer, value.location)],
 ]);
-const resolved = (writer: Writer, value: ResolvedCallee): void => record(writer, "ResolvedCallee", [
-  ["decision", () => application(writer, value.decision)],
-  ["activation", () => nullable(writer, value.activation, item => bodyInstance(writer, item))],
-]);
+const resolved = (writer: Writer, value: ResolvedCallee): void => {
+  const { forwarding } = value;
+  if (forwarding === undefined) record(writer, "ResolvedCallee", [
+    ["decision", () => application(writer, value.decision)],
+    ["activation", () => nullable(writer, value.activation, item => bodyInstance(writer, item))],
+  ]);
+  else record(writer, "ForwardedCallee", [
+    ["decision", () => application(writer, value.decision)],
+    ["activation", () => bodyInstance(writer, value.activation)],
+    ["forwarding", () => record(writer, "ForwardedFormalResult", [
+      ["formal", () => identity(writer, "def", forwarding.formal)], ["local", () => localRef(writer, forwarding.local)],
+      ["read", () => nodeRef(writer, forwarding.read)], ["returned", () => nodeRef(writer, forwarding.returned)],
+      ["physical", () => identity(writer, "t", forwarding.physical)],
+    ])],
+  ]);
+};
 const accessor = (writer: Writer, value: TirAccessorApplication): void => record(writer, "TirAccessorApplication", [
   ["signature", () => identity(writer, "sig", value.signature)],
   ["bindings", () => bindings(writer, value.bindings)],

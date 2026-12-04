@@ -381,16 +381,18 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
           || value.operation.decision.kind !== "selected" || value.operation.decision.execution.kind !== "pure")
           return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
         const identity = value.operation.decision.operation;
-        if (identity.kind !== "conversion" || identity.to !== storage.storage || identity.embedding.kind !== "conversion"
-          || identity.embedding.conversion !== "literal-fit" || identity.embedding.check.kind !== "none")
-          return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
-        const sourceWork = chargeWork(deps.account, 1);
-        if (sourceWork !== null) return sourceWork;
-        const source = deps.typeOf(identity.from);
-        const sourceStop = accountFailure(deps.account);
-        if (sourceStop !== null) return sourceStop;
-        if (source.kind !== "literal" || source.value.kind !== "string")
-          return bodyFrontier("A native string fit retains its actual immutable literal value.");
+        if (identity.kind !== "native-sum-projection" || identity.to !== storage.storage) {
+          if (identity.kind !== "conversion" || identity.to !== storage.storage || identity.embedding.kind !== "conversion"
+            || identity.embedding.conversion !== "literal-fit" || identity.embedding.check.kind !== "none")
+            return bodyFrontier("BodyAnalysis requires the actual selected reference operation value producer.");
+          const sourceWork = chargeWork(deps.account, 1);
+          if (sourceWork !== null) return sourceWork;
+          const source = deps.typeOf(identity.from);
+          const sourceStop = accountFailure(deps.account);
+          if (sourceStop !== null) return sourceStop;
+          if (source.kind !== "literal" || source.value.kind !== "string")
+            return bodyFrontier("A native string fit retains its actual immutable literal value.");
+        }
         operand = value.operand;
       }
       if (kind === "primitive-optional" || kind === "reference-optional") {

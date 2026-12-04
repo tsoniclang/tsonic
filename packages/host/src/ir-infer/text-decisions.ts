@@ -539,7 +539,7 @@ export function createTextSchemas(): DecisionsSchemas {
   const constraints = createConstraintsSchemas(captureValues, captures, contributions, data, errors);
   const decisionValues = createDecisionValuesSchemas(captureValues, constraints, data, evidence, () => operations.nativeArrayPlanSchema);
   const ruleInputs = createRuleInputsSchemas(captureValues, captures, constraints, data, evidence);
-  const invocations = createInvocationsSchemas(data, ruleInputs);
+  const invocations = createInvocationsSchemas(data, ruleInputs, decisionValues);
   const operations = createOperationsSchemas(constraints, data, decisionValues, evidence, invocations);
   return createDecisionsSchemas(captureValues, constraints, contributions, data, decisionValues, evidence, invocations, operations, errors);
 }

@@ -718,7 +718,7 @@ export interface CompletionEndpoint {
   readonly sent: TyId | null;
 }
 
-export interface ApplicationDecision {
+export interface ApplicationSelection {
   readonly candidate: number;
   readonly advertised: HirCallableEndpoint;
   readonly api: HirCallableEndpoint;
@@ -726,8 +726,16 @@ export interface ApplicationDecision {
   readonly implementationBindings: BindingVector;
   readonly parameters: readonly ParameterMapping[];
   readonly completion: CompletionEndpoint;
-  readonly result: TyId;
   readonly activation: HandleActivation | null;
+}
+
+export interface ApplicationDecision extends ApplicationSelection {
+  readonly result: TyId;
+}
+
+export interface OverloadResultInput {
+  readonly context: RuleContext;
+  readonly selection: ApplicationSelection;
 }
 
 export interface ThrowOperandUseInput {
@@ -788,6 +796,7 @@ export type OperationIdentity =
       readonly yielded: TyId | null; readonly sent: TyId | null; readonly thrown: TyId }
   | { readonly kind: "conversion"; readonly from: TyId; readonly to: TyId; readonly embedding: EmbeddingDecision }
   | { readonly kind: "native-sum-injection"; readonly parameter: number; readonly injection: NativeSumInjection }
+  | { readonly kind: "native-sum-projection"; readonly from: TyId; readonly to: TyId }
   | { readonly kind: "library" | "core"; readonly declaration: DefId; readonly bindings: BindingVector }
   | { readonly kind: "pointer-address" | "pointer-read" | "pointer-write" | "pointer-offset" }
   | { readonly kind: "type-query" | "discard" };
@@ -814,6 +823,7 @@ export type DeferredInvocation =
   | { readonly rule: "construct-literal"; readonly input: LiteralConstructionInput }
   | { readonly rule: "candidate"; readonly input: CandidateInput }
   | { readonly rule: "authored-candidate"; readonly input: AuthoredCandidateInput }
+  | { readonly rule: "overload-result"; readonly input: OverloadResultInput }
   | { readonly rule: "operator"; readonly input: OperatorInput }
   | { readonly rule: "literal-fit"; readonly input: LiteralFitInput }
   | { readonly rule: "protocol"; readonly input: ProtocolInput }

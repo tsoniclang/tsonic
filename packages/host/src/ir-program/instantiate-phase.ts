@@ -1,10 +1,10 @@
 import type {
-  AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
+  AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
   EmbeddingProof, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
-  ConversionDecision, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirIndirectCallee, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
+  ConversionDecision, ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirIndirectCallee, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
 } from "../ir-tir/contract.js";
 import type {
   CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
@@ -260,6 +260,33 @@ function prepareApplicationWith<Output>(scan: ProjectionInventory, value: Applic
   }));
 }
 
+function prepareApplicationSelection(scan: ProjectionInventory, selection: ApplicationSelection): PreparedPhase<ApplicationSelection> {
+  return paidPhase(scan, 8, () => {
+    const parameters = prepareParameterMappings(scan, selection.parameters);
+    const advertised = prepareEndpoint(scan, () => selection.advertised, "image");
+    if (advertised.kind === "refused") return advertised;
+    const api = prepareEndpoint(scan, () => selection.api, "image");
+    if (api.kind === "refused") return api;
+    const bindings = prepareBindingsProjection(scan, selection.bindings);
+    if (bindings.kind === "refused") return bindings;
+    const implementation = prepareBindingsProjection(scan, selection.implementationBindings);
+    if (implementation.kind === "refused") return implementation;
+    return paidPhase(scan, 4, () => {
+      const { signature, completion, yielded, sent } = selection.completion;
+      const cut = inventorySignature(scan, signature) ?? inventoryType(scan, completion)
+        ?? inventoryType(scan, yielded) ?? inventoryType(scan, sent);
+      if (cut !== null) return { kind: "refused", stop: cut };
+      const { candidate, activation } = selection;
+      return { kind: "copied", value: image => ({ candidate, activation,
+        advertised: advertised.value(image), api: api.value(image), parameters: parameters(image),
+        bindings: bindings.value(image), implementationBindings: implementation.value(image),
+        completion: { signature: image.signature(signature), completion: image.type(completion),
+          yielded: yielded === null ? null : image.type(yielded), sent: sent === null ? null : image.type(sent) },
+      }) };
+    });
+  });
+}
+
 function prepareProtocolStep(scan: ProjectionInventory, read: () => ProtocolStepDecision): PreparedPhase<ProtocolStepDecision> {
   return paidPhase<ProtocolStepDecision>(scan, 4, () => {
     const value = read();
@@ -353,6 +380,10 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
         kind: "copied", value: image => ({ kind: "native-sum-injection", parameter, injection: inject(image) }),
       }));
     });
+    case "native-sum-projection": return paidPhase(scan, 3, () =>
+      withPlan(typePhase(scan, value.from), from => withPlan(typePhase(scan, value.to), to => ({
+        kind: "copied", value: image => ({ kind: "native-sum-projection", from: from(image), to: to(image) }),
+      }))));
     case "library": case "core": return prepareBackedIdentity(scan, value);
   }
 }
@@ -582,6 +613,8 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
         } }) };
       }));
     });
+    case "overload-result": return paidPhase(scan, 3, () => withPlan(prepareApplicationSelection(scan, invocation.input.selection),
+      selection => ({ kind: "copied", value: image => ({ rule: "overload-result", input: { context: context(image), selection: selection(image) } }) })));
     case "authored-candidate": return paidPhase(scan, 4, () => {
       const input = invocation.input;
       const { implementation } = input;
@@ -739,9 +772,27 @@ export function prepareCallee(scan: ProjectionInventory, value: ResolvedCallee, 
         vector === source ? { kind: "copied", value: (_rewrite, implementation) => implementation } : prepareBindingsProjection(scan, vector));
     });
     if (activation.kind === "refused") return activation;
+    let forwarding: ((rewrite: TypeReferenceRewrite) => ForwardedFormalResult) | null = null;
+    if ("forwarding" in value) {
+      const header = inventoryRecord(scan, 5);
+      if (header !== null) return { kind: "refused", stop: header };
+      const proof = requirePresent(value.forwarding, { owner: "ir-program", query: null, origin: null,
+        message: "A forwarded callee requires its actual retained result evidence." });
+      const retained = inventoryRecord(scan, 2) ?? inventoryRecord(scan, 2) ?? inventoryRecord(scan, 2);
+      if (retained !== null) return { kind: "refused", stop: retained };
+      const { formal, local, read, returned, physical } = proof;
+      const actualLocal = { body: local.body, local: local.local };
+      const actualRead = { body: read.body, node: read.node };
+      const actualReturn = { body: returned.body, node: returned.node };
+      const type = inventoryType(scan, physical);
+      if (type !== null) return { kind: "refused", stop: type };
+      forwarding = rewrite => ({ formal, local: actualLocal, read: actualRead, returned: actualReturn, physical: rewrite.type(physical) });
+    }
     return { kind: "copied", value: rewrite => {
       const selected = decision(rewrite);
-      return { decision: selected, activation: activation.value(rewrite, selected.implementationBindings) };
+      const instance = activation.value(rewrite, selected.implementationBindings);
+      return forwarding === null ? { decision: selected, activation: instance }
+        : { decision: selected, activation: instance, forwarding: forwarding(rewrite) };
     } };
   });
 }

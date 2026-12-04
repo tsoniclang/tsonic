@@ -14,7 +14,7 @@ import type {
   AccessLocation, ApplicationDecision, BodyCaptureRow, CaptureRow, LogicalCapture, CheckRequirement, ClosureDecision, CompletionEndpoint, ConstructionPartDecision, OperationExecution, CorrespondenceStep, EmbeddingDecision, EmbeddingProof, LiteralConstructionPart, MemberDecision, OperationDecision, OperationIdentity, ParameterMapping, ProtocolStepDecision, ProtocolStepOperation, RefinementDecision
 } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity } from "./contract.js";
-import type { ArgumentConversion, NativeArrayConstructionOperation, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { ApplicationSelection, ArgumentConversion, NativeArrayConstructionOperation, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
@@ -56,6 +56,7 @@ export interface RuleDecisionsTextModel {
   readonly work_RefinementDecision_narrowed: TirRecordCodec<RefinementDecision & { readonly kind: "narrowed" }>;
   readonly work_MemberDecision: TirRecordCodec<MemberDecision>;
   readonly work_ApplicationDecision: TirRecordCodec<ApplicationDecision>;
+  readonly work_ApplicationSelection: TirRecordCodec<ApplicationSelection>;
   readonly work_ParameterMapping_argument: TirRecordCodec<ParameterMapping & { readonly kind: "argument" }>;
   readonly work_ParameterMapping_default: TirRecordCodec<ParameterMapping & { readonly kind: "default" }>;
   readonly work_ParameterMapping_omitted: TirRecordCodec<ParameterMapping & { readonly kind: "omitted" }>;
@@ -232,6 +233,18 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
       implementationBindings: field_implementationBindings, parameters: field_parameters, completion: field_completion,
       result: field_result, activation: field_activation,
     })));
+  const work_ApplicationSelection = defineRecord<ApplicationSelection>("ApplicationSelection", "ApplicationSelection", null, "ApplicationSelection", null, null, fields => fields
+    .field("candidate", "number", value => scalarWork("number", value.candidate), numberReader)
+    .field("advertised", "HirCallableEndpoint", value => read.work_HirCallableEndpoint.write(value.advertised), lazyReader(() => read.work_HirCallableEndpoint.reader))
+    .field("api", "HirCallableEndpoint", value => read.work_HirCallableEndpoint.write(value.api), lazyReader(() => read.work_HirCallableEndpoint.reader))
+    .field("bindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.bindings), value.advertised.declaration), lazyReader(() => read.work_BindingVector.reader))
+    .field("implementationBindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.implementationBindings), value.api.declaration), lazyReader(() => read.work_BindingVector.reader))
+    .field("parameters", "[ParameterMapping]", value => sequenceWork("[ParameterMapping]", value.parameters, actual => work_ParameterMapping.write(actual)), sequenceReader("[ParameterMapping]", lazyReader(() => work_ParameterMapping.reader)))
+    .field("completion", "CompletionEndpoint", value => work_CompletionEndpoint.write(value.completion), lazyReader(() => work_CompletionEndpoint.reader))
+    .field("activation", "?HandleActivation", value => nullableWork(value.activation, actual => scalarWork("HandleActivation", actual)), nullableReader(literalReader<NonNullable<ApplicationSelection["activation"]>>("HandleActivation", ["at-creation","when-first-driven"])))
+    .finish((candidate, advertised, api, bindings, implementationBindings, parameters, completion, activation) => ({
+      candidate, advertised, api, bindings, implementationBindings, parameters, completion, activation,
+    })));
   const work_ParameterMapping_argument: TirRecordCodec<ParameterMapping & { readonly kind: "argument" }> = defineRecord<ParameterMapping & { readonly kind: "argument" }>("ParameterMapping#argument", "ParameterMapping", { field: "kind", value: "argument" }, "argument", null, null, fields => fields
     .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
     .field("argument", "number", value => scalarWork("number", value.argument), numberReader)
@@ -372,5 +385,5 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
       case "spread": return work_LiteralConstructionPart_spread.write(value);
     }
   }, () => [work_LiteralConstructionPart_element.reader, work_LiteralConstructionPart_property.reader, work_LiteralConstructionPart_spread.reader]);
-  return { work_OperationDecision_conversion, work_OperationDecision_backed, work_CaptureRow, work_BodyCaptureRow, work_ClosureDecision, work_OperationDecision, work_ConstructionPartDecision, work_ProtocolStepDecision, work_ProtocolStepOperation_call, work_ProtocolStepOperation_core, work_ProtocolStepOperation_completion, work_EmbeddingDecision_identity, work_EmbeddingDecision_conversion, work_EmbeddingDecision_refused, work_EmbeddingProof, work_RefinementDecision_identity, work_RefinementDecision_narrowed, work_MemberDecision, work_ApplicationDecision, work_ParameterMapping_argument, work_ParameterMapping_default, work_ParameterMapping_omitted, work_ParameterMapping_rest, work_CompletionEndpoint, work_LiteralConstructionPart_element, work_LiteralConstructionPart_property, work_LiteralConstructionPart_spread, work_ProtocolStepOperation, work_EmbeddingDecision, work_RefinementDecision, work_ParameterMapping, work_LiteralConstructionPart };
+  return { work_OperationDecision_conversion, work_OperationDecision_backed, work_CaptureRow, work_BodyCaptureRow, work_ClosureDecision, work_OperationDecision, work_ConstructionPartDecision, work_ProtocolStepDecision, work_ProtocolStepOperation_call, work_ProtocolStepOperation_core, work_ProtocolStepOperation_completion, work_EmbeddingDecision_identity, work_EmbeddingDecision_conversion, work_EmbeddingDecision_refused, work_EmbeddingProof, work_RefinementDecision_identity, work_RefinementDecision_narrowed, work_MemberDecision, work_ApplicationDecision, work_ApplicationSelection, work_ParameterMapping_argument, work_ParameterMapping_default, work_ParameterMapping_omitted, work_ParameterMapping_rest, work_CompletionEndpoint, work_LiteralConstructionPart_element, work_LiteralConstructionPart_property, work_LiteralConstructionPart_spread, work_ProtocolStepOperation, work_EmbeddingDecision, work_RefinementDecision, work_ParameterMapping, work_LiteralConstructionPart };
 };

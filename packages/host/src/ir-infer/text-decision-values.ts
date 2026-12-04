@@ -1,6 +1,6 @@
 import type { AccessLocation, ApplicationDecision, CheckRequirement, CompletionEndpoint, CorrespondenceStep, DischargeObligationProof, DischargeProof, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, ParameterMapping, RefinementDecision } from "./contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
-import type { ArgumentConversion, ClassNarrowedRefinement, ConversionKind, NativeArrayPlan } from "./contract.js";
+import type { ApplicationSelection, ArgumentConversion, ClassNarrowedRefinement, ConversionKind, NativeArrayPlan } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import { arraySchema, enumSchema, nullableSchema, recordSchema, unionSchema } from "./text-data.js";
@@ -100,6 +100,7 @@ export interface DecisionValuesSchemas {
   readonly correspondenceRuleSchema: Schema<CorrespondenceStep["rule"]>;
   readonly memberDecisionSchema: RecordSchema<MemberDecision>;
   readonly applicationDecisionSchema: RecordSchema<ApplicationDecision>;
+  readonly applicationSelectionSchema: RecordSchema<ApplicationSelection>;
   readonly parameterMappingSchema: RecordSchema<ParameterMapping>;
   readonly argumentMappingSchema: RecordSchema<ArgumentMappingRecord>;
   readonly defaultMappingSchema: RecordSchema<DefaultMappingRecord>;
@@ -256,6 +257,20 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     return { fields: [candidate, advertised, api, bindings, implementationBindings, parameters, completion, result, activation], value: () => ({ candidate: candidate.value(), advertised: advertised.value(), api: api.value(), bindings: bindings.value(), implementationBindings: implementationBindings.value(), parameters: parameters.value(), completion: completion.value(), result: result.value(), activation: activation.value() }) };
   });
 
+  const applicationSelectionSchema = recordSchema<ApplicationSelection>("ApplicationSelection", "ApplicationSelection", read => {
+    const candidate = read("candidate", () => numberSchema, value => value.candidate);
+    const advertised = read("advertised", () => hirCallableEndpointSchema, value => value.advertised);
+    const api = read("api", () => hirCallableEndpointSchema, value => value.api);
+    const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    const implementationBindings = read("implementationBindings", () => bindingVectorSchema, value => value.implementationBindings);
+    const parameters = read("parameters", () => arraySchema(parameterMappingSchema), value => value.parameters);
+    const completion = read("completion", () => completionEndpointSchema, value => value.completion);
+    const activation = read("activation", () => nullableSchema(handleActivationSchema), value => value.activation);
+    return { fields: [candidate, advertised, api, bindings, implementationBindings, parameters, completion, activation],
+      value: () => ({ candidate: candidate.value(), advertised: advertised.value(), api: api.value(), bindings: bindings.value(),
+        implementationBindings: implementationBindings.value(), parameters: parameters.value(), completion: completion.value(), activation: activation.value() }) };
+  });
+
   const parameterMappingSchema: RecordSchema<ParameterMapping> = unionSchema<ParameterMapping>("ParameterMapping",
     () => [argumentMappingSchema, convertedArgumentSchema, sumArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, arrayRestMappingSchema], value => {
     switch (value.kind) {
@@ -410,5 +425,5 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     const evidence = read("evidence", () => embeddingProofSchema, value => value.evidence);
     return { fields: [ordinal, rule, evidence], value: () => ({ ordinal: ordinal.value(), rule: rule.value(), evidence: evidence.value() }) };
   });
-  return { embeddingDecisionSchema, identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema, conversionKindSchema, embeddingRefusalSchema, embeddingProofSchema, correspondenceStepSchema, correspondenceRuleSchema, memberDecisionSchema, applicationDecisionSchema, parameterMappingSchema, argumentMappingSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, completionEndpointSchema, refinementDecisionSchema, identityRefinementSchema, narrowedRefinementSchema, dischargeProofSchema, dischargeObligationProofSchema, checkFailureSchema, failureKindSchema, checkRequirementSchema, noCheckSchema, requiredCheckSchema, accessLocationSchema, dataLocationSchema, accessorLocationSchema, receiverAccessSchema, handleActivationSchema };
+  return { embeddingDecisionSchema, identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema, conversionKindSchema, embeddingRefusalSchema, embeddingProofSchema, correspondenceStepSchema, correspondenceRuleSchema, memberDecisionSchema, applicationDecisionSchema, applicationSelectionSchema, parameterMappingSchema, argumentMappingSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, completionEndpointSchema, refinementDecisionSchema, identityRefinementSchema, narrowedRefinementSchema, dischargeProofSchema, dischargeObligationProofSchema, checkFailureSchema, failureKindSchema, checkRequirementSchema, noCheckSchema, requiredCheckSchema, accessLocationSchema, dataLocationSchema, accessorLocationSchema, receiverAccessSchema, handleActivationSchema };
 }

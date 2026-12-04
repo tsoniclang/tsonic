@@ -7,7 +7,7 @@ import type { BlockOrExpression, FunctionDeclarationHeader, SourceFileHeader } f
 import { requirePresent } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
 import type {
-  BackedConversionIdentity, ConversionDecision, ConversionIdentity, MemberSelection, ResolvedCallee, TargetAccess, TirApplication, TirArgument, TirBody, TirDemand, TirLocal, TirProtocol, TirProtocolStep, TirResolution, TirRestPart, TirSelection, TypedCallable, TypedClosure, TypedOperation, TypedOperationOf, TypedPhase, TypedSourceFile, TypedStaticBlock
+  BackedConversionIdentity, ConversionDecision, ConversionIdentity, ForwardedCallee, ForwardedFormalResult, MemberSelection, ResolvedCallee, TargetAccess, TirApplication, TirArgument, TirBody, TirDemand, TirLocal, TirProtocol, TirProtocolStep, TirResolution, TirRestPart, TirSelection, TypedCallable, TypedClosure, TypedOperation, TypedOperationOf, TypedPhase, TypedSourceFile, TypedStaticBlock
 } from "./contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, TypeEvidence
@@ -42,6 +42,7 @@ export interface BodyTextReads {
   readonly work_L_Statement_: TirRecordCodec<NodeList<Statement<TypedPhase>>>;
   readonly work_L_TypeParameterDeclaration_: TirRecordCodec<NodeList<TypeParameterDeclaration<TypedPhase>>>;
   readonly work_LocalRef: TirRecordCodec<LocalRef>;
+  readonly work_NodeRef: TirRecordCodec<ForwardedFormalResult["read"]>;
   readonly work_MemberDecision: TirRecordCodec<MemberDecision>;
   readonly work_ModifierList: TirRecordCodec<ModifierList<TypedPhase>>;
   readonly work_Origin: TirRecordCodec<Origin>;
@@ -264,12 +265,28 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const work_TirResolution_error: TirRecordCodec<TirResolution & { readonly kind: "error" }> = defineRecord<TirResolution & { readonly kind: "error" }>("TirResolution#error", "TirResolution", { field: "kind", value: "error" }, "error", null, null, fields => fields
     .field("diagnostic", "number", value => scalarWork("number", value.diagnostic), numberReader)
     .finish((field_diagnostic) => ({ kind: "error", diagnostic: field_diagnostic })));
-  const work_ResolvedCallee: TirRecordCodec<ResolvedCallee> = defineRecord<ResolvedCallee>("ResolvedCallee", "ResolvedCallee", null, "ResolvedCallee", null, null, fields => fields
+  const ordinaryCallee: TirRecordCodec<ResolvedCallee> = defineRecord<ResolvedCallee>("ResolvedCallee", "ResolvedCallee", null, "ResolvedCallee", null, null, fields => fields
     .field("decision", "ApplicationDecision", value => read.work_ApplicationDecision.write(value.decision), lazyReader(() => read.work_ApplicationDecision.reader))
     .field("activation", "?BodyInstance", value => nullableWork(value.activation,
       actual => withBindingOwner(read.work_BodyInstance.write(actual), value.decision.api.declaration)),
     nullableReader(lazyReader(() => read.work_BodyInstance.reader)))
     .finish((field_decision, field_activation) => ({ decision: field_decision, activation: field_activation })));
+  const forwardedResult = defineRecord<ForwardedFormalResult>("ForwardedFormalResult", "ForwardedFormalResult", null, "ForwardedFormalResult", null, null, fields => fields
+    .field("formal", "def", value => referenceWork("def", value.formal), definitionReader)
+    .field("local", "LocalRef", value => read.work_LocalRef.write(value.local), lazyReader(() => read.work_LocalRef.reader))
+    .field("read", "NodeRef", value => read.work_NodeRef.write(value.read), lazyReader(() => read.work_NodeRef.reader))
+    .field("returned", "NodeRef", value => read.work_NodeRef.write(value.returned), lazyReader(() => read.work_NodeRef.reader))
+    .field("physical", "t", value => referenceWork("t", value.physical), typeReader)
+    .finish((formal, local, read, returned, physical) => ({ formal, local, read, returned, physical })));
+  const forwardedCallee = defineRecord<ForwardedCallee>("ForwardedCallee", "ForwardedCallee", null, "ForwardedCallee", null, null, fields => fields
+    .field("decision", "ApplicationDecision", value => read.work_ApplicationDecision.write(value.decision), lazyReader(() => read.work_ApplicationDecision.reader))
+    .field("activation", "BodyInstance", value => withBindingOwner(read.work_BodyInstance.write(value.activation), value.decision.api.declaration),
+      lazyReader(() => read.work_BodyInstance.reader))
+    .field("forwarding", "ForwardedFormalResult", value => forwardedResult.write(value.forwarding), lazyReader(() => forwardedResult.reader))
+    .finish((decision, activation, forwarding) => ({ decision, activation, forwarding })));
+  const work_ResolvedCallee = unionRecord<ResolvedCallee>("ResolvedCallee",
+    value => value.forwarding === undefined ? ordinaryCallee.write(value) : forwardedCallee.write(value),
+    () => [ordinaryCallee.reader, forwardedCallee.reader]);
   const work_TirAccessorApplication = defineRecord<TirAccessorApplication>("TirAccessorApplication", "TirAccessorApplication", null, "TirAccessorApplication", null, null, fields => fields
     .field("signature", "sig", value => referenceWork("sig", value.signature), signatureReader)
     .field("bindings", "BindingVector", value => read.work_BindingVector.write(value.bindings), lazyReader(() => read.work_BindingVector.reader))

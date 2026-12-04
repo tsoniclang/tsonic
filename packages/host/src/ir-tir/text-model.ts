@@ -44,6 +44,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_L_Statement_: lazyRecord(() => syntax_statements.work_L_Statement_),
     work_L_TypeParameterDeclaration_: lazyRecord(() => syntax_types.work_L_TypeParameterDeclaration_),
     work_LocalRef: lazyRecord(() => type_values.work_LocalRef),
+    work_NodeRef: lazyRecord(() => type_values.work_NodeRef),
     work_MemberDecision: lazyRecord(() => rule_decisions.work_MemberDecision),
     work_ModifierList: lazyRecord(() => type_values.work_ModifierList),
     work_Origin: lazyRecord(() => type_values.work_Origin),
@@ -134,6 +135,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypeEvidence: lazyRecord(() => type_values.work_TypeEvidence)
   });
   const rule_inputs = createRuleInputsText(kernel, {
+    work_ApplicationSelection: lazyRecord(() => rule_decisions.work_ApplicationSelection),
     work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_LocalRef: lazyRecord(() => type_values.work_LocalRef),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),

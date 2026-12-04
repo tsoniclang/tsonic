@@ -12,6 +12,9 @@ import { printTypedBody } from "./print.js";
 import { selectionKey } from "./selection-key.js";
 import type { CallArgumentOperation, ClassConstructionOf, TupleArrayElementOperation, VisitConstructionPlacements } from "./contract.js";
 import { callArgumentOperation as argumentOperation } from "./argument-operation.js";
+import type { ForwardedOverloadOf, SameForwardedFormalResult, SynchronousForwardingOf } from "./contract.js";
+import { forwardedOverloadOf as forwardedOverload, sameForwardedFormalResult as sameForwardedResult,
+  synchronousForwardingOf as forwardingOf } from "./forwarding-result.js";
 import { classConstructionOf as constructionOf, visitConstructionPlacements as constructionPlacements } from "./class-construction.js";
 import { tupleArrayElementOperation as arrayElementOperation } from "./verify-applications.js";
 import { tirOperationsOf as operationsOf, verifyTypedBody, verifyTypedModule } from "./verify.js";
@@ -40,4 +43,7 @@ export const layoutBindingOf: LayoutBindingOf = layoutBinding;
 export const layoutObservationOf: LayoutObservationOf = layoutObservation;
 export const rawValueTypeOf: RawValueTypeOf = rawValueType;
 export const callArgumentOperation: CallArgumentOperation = argumentOperation;
+export const synchronousForwardingOf: SynchronousForwardingOf = forwardingOf;
+export const forwardedOverloadOf: ForwardedOverloadOf = forwardedOverload;
+export const sameForwardedFormalResult: SameForwardedFormalResult = sameForwardedResult;
 export const tupleArrayElementOperation: TupleArrayElementOperation = arrayElementOperation;

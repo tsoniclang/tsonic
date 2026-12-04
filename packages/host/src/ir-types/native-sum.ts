@@ -1,5 +1,5 @@
 import type { TyId } from "../ids/contract.js";
-import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeSumCarrier, NativeSumCarrierOf, NativeSumFit, NativeSumPayloadOf } from "./contract.js";
+import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeSumCarrier, NativeSumCarrierOf, NativeSumFit, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
 import { literalCompatibilityOf } from "./literal-compatibility.js";
@@ -13,20 +13,62 @@ function inspectAlternatives(term: TypeTerm | undefined, typeOf: NativeLiteralTy
   admit: NativeLiteralAdmission, accepts: (alternative: TyId, target: TypeTerm) => "continue" | "unavailable" | "resource-stop"): NativeSumCarrier {
   if (term?.kind !== "union" || term.members.length < 2) return "unavailable";
   let hasReference = false;
+  let booleanBase: TyId | null = null;
+  let booleanTrue = false;
+  let booleanFalse = false;
+  let representedBoolean = false;
+  let arms = 0;
   for (let position = 0; position < term.members.length; position += 1) {
     if (!admit(2, 0)) return "resource-stop";
     const alternative = term.members[position];
     const target = alternative === undefined ? undefined : typeOf(alternative);
-    if (alternative === undefined || target == null || !isNativeSumAlternative(target)) return "unavailable";
+    if (alternative === undefined || target == null) return "unavailable";
+    if (target.kind === "literal" && target.value.kind === "boolean") {
+      if (!admit(1, 0)) return "resource-stop";
+      if (representedBoolean || booleanBase !== null && booleanBase !== target.base) return "unavailable";
+      booleanBase = target.base;
+      if (target.value.value) {
+        if (booleanTrue) return "unavailable";
+        booleanTrue = true;
+      } else {
+        if (booleanFalse) return "unavailable";
+        booleanFalse = true;
+      }
+      continue;
+    }
+    if (!isNativeSumAlternative(target)) return "unavailable";
+    if (target.kind === "primitive" && target.primitive === "bool") {
+      if (representedBoolean || booleanBase !== null) return "unavailable";
+      representedBoolean = true;
+    }
     hasReference ||= target.kind === "string";
+    arms += 1;
     const result = accepts(alternative, target);
     if (result !== "continue") return result;
   }
-  return hasReference ? "reference-sum" : "primitive-sum";
+  if (booleanBase !== null) {
+    if (!booleanTrue || !booleanFalse) return "unavailable";
+    if (!admit(1, 0)) return "resource-stop";
+    const target = typeOf(booleanBase);
+    if (target?.kind !== "primitive" || target.primitive !== "bool") return "unavailable";
+    arms += 1;
+    const result = accepts(booleanBase, target);
+    if (result !== "continue") return result;
+  }
+  return arms < 2 ? "unavailable" : hasReference ? "reference-sum" : "primitive-sum";
 }
 
 export const nativeSumCarrierOf: NativeSumCarrierOf = (term, typeOf, admit) =>
   inspectAlternatives(term, typeOf, admit, () => "continue");
+
+export const nativeSumHasArm: NativeSumHasArm = (table, sum, arm) => {
+  let found = false;
+  const carrier = inspectAlternatives(table.terms[sum], type => table.terms[type], () => true, alternative => {
+    found ||= alternative === arm;
+    return "continue";
+  });
+  return found && (carrier === "primitive-sum" || carrier === "reference-sum");
+};
 
 export const nativeSumPayloadOf: NativeSumPayloadOf = (table, request, facts, admit) => {
   if (!admit(1, 0)) return { kind: "resource-stop" };

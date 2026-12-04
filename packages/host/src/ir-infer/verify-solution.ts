@@ -9,7 +9,7 @@ import type {
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf } from "../ir-types/index.js";
+import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeSumHasArm, optionalValueDomainOf } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
@@ -208,9 +208,8 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const source = arguments_?.[parameter.argument];
       const actual = parameter.component === null ? source?.type : source?.tuple?.[parameter.component];
       const { from, to, alternative, fit } = parameter.injection;
-      const sum = input.types.terms[to];
       if (input.selectedNativeFacts.nonOptionalSumConstruction !== "native-value" || formal?.type !== to || from === to
-        || sum?.kind !== "union" || !sum.members.includes(alternative)
+        || !nativeSumHasArm(input.types, to, alternative)
         || (fit === "identity" ? from !== alternative : from === alternative || input.types.terms[from]?.kind !== "literal")
         || source !== undefined && (actual === undefined || finalizedType(actual) !== from
           || (source.kind === "spread") !== (parameter.component !== null)))
@@ -438,6 +437,25 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
             && sameNode(original.occurrence, argument.occurrence) && argument.value.type === context.finalizedType(original.type)
             && argument.value.component.kind === "body" && sameNode(original.occurrence, argument.value.component.value);
         });
+      break;
+    }
+    case "overload-result": {
+      const { selection } = invocation.input;
+      const { advertised, api, completion } = selection;
+      const advertisedSignature = input.types.signatures[advertised.signature];
+      const physicalSignature = input.types.signatures[completion.signature];
+      const authored = value.kind === "call" ? input.authoredCallOffersOf(value.occurrence, value.application.candidates) : null;
+      const candidate = ordinal(selection.candidate) ? authored?.declarations[selection.candidate] : undefined;
+      matches = value.kind === "call" && value.application.receiver === null && value.application.typeArguments.length === 0
+        && record.result === context.finalizedType(value.application.result) && advertisedSignature?.kind === "call"
+        && advertisedSignature.result === record.result && physicalSignature?.kind === "call"
+        && physicalSignature.declaration === api.declaration && physicalSignature.result === completion.completion
+        && completion.completion !== record.result && completion.yielded === null && completion.sent === null && selection.activation === null
+        && api.body !== null && candidate?.declaration === advertised.declaration && candidate.signature === advertised.signature
+        && actualEndpoint(input, advertised, endpoints) && actualEndpoint(input, api, endpoints)
+        && executableFamilyMatch(input, advertised, api);
+      if (matches && value.kind === "call")
+        parameterReferences(context, selection.parameters, api, physicalSignature, site, value.application.arguments, value.application.arguments.length, output);
       break;
     }
     case "operator": matches = value.kind === "op" && invocation.input.operator === value.operator &&
@@ -1063,6 +1081,12 @@ export function visitBindings(input: InferenceBindingInput,
           evidence(invocation.input.callee);
           for (const argument of invocation.input.arguments) evidence(argument.value);
           break;
+        case "overload-result": {
+          const { selection } = invocation.input;
+          vector(selection.bindings, selection.advertised.declaration);
+          vector(selection.implementationBindings, selection.api.declaration);
+          break;
+        }
         case "operator": for (const operand of invocation.input.operands) evidence(operand); break;
         case "literal-fit": evidence(invocation.input.destination); break;
         case "protocol":

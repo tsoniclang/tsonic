@@ -1685,6 +1685,226 @@ test("an authored overload retains its native argument payload in the wider impl
   assert.equal(printModuleBodies(complete.value.index, loaded.value), published);
 });
 
+test("an unexecuted overload keeps a qualified wider result obligation rather than publishing a decided call", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { forwardedOverloadOf, parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function choose(input: Native): Native;
+    export function choose(input: string): string;
+    export function choose(input: Native | string): Native | string { return input; }
+    export function pending(): Native { return choose(3); }
+    export function run(): Native { return choose(3); }
+  `, true, ["run"]);
+  const selected = { ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...input.snapshot.nativeFacts, nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  const checked = captureSourceBarrier(selected);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(selected, checked.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const template = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";pending]"));
+  assert.equal(template.bindings.kind, "parametric");
+  const invocation = template.root.statements.nodes[0].expression;
+  assert.equal(invocation.tsonic.application.kind, "deferred");
+  const pending = invocation.tsonic.application.deferred.invocation;
+  assert.equal(pending.rule, "overload-result");
+  assert.deepEqual(pending.input.context.occurrence, { body: template.body, node: invocation.id });
+  const { selection } = pending.input;
+  assert.equal(selection.parameters[0].kind, "sum-argument");
+  assert.equal(selection.parameters[0].injection.to, selection.completion.completion);
+  assert.equal(selection.parameters[0].injection.alternative, invocation.tsonic.application.deferred.result);
+  assert.equal(Object.hasOwn(selection, "result"), false);
+  const text = printTir(template);
+  const parsed = parseTir(text);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(printTir(parsed.value), text);
+  const actual = [...typed.value.bodies.values()].find(row => row.body === selection.api.body && row.bindings.kind === "instantiated");
+  const authored = checked.value.checked.bodies.get(selection.api.body);
+  const placement = fixture.types.readSignature(checked.value.types, actual.signature);
+  const advertised = fixture.types.readSignature(checked.value.types, selection.advertised.signature);
+  const [provided] = typed.value.required.entriesByInstance.get(instanceKey(actual)).provided;
+  const proof = { selection, advertised, implementation: { checked: authored, selected: actual, placement, provided } };
+  const verify = (request, account = createAccount(selected.limits.dataflow)) =>
+    forwardedOverloadOf(request, tirReadyReadAdmission(account));
+  const offered = verify(proof);
+  assert.equal(offered.kind, "complete");
+  assert.equal(offered.value.result, invocation.tsonic.application.deferred.result);
+  assert.equal(offered.value.evidence.formal, authored.params[0].declaration);
+  assert.deepEqual(offered.value.evidence.returned, { body: actual.body, node: authored.root.statements.nodes[0].id });
+  const caller = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+  const bound = caller.root.statements.nodes[0].expression.tsonic.application;
+  assert.equal(bound.kind, "decided");
+  assert.deepEqual(bound.decision.callee.forwarding, offered.value.evidence);
+  assert.equal(bound.decision.callee.decision.result, offered.value.result);
+  assert.notEqual(bound.decision.callee.decision.completion.completion, offered.value.result);
+  const boundText = printTir(caller);
+  const decoded = parseTir(boundText);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printTir(decoded.value), boundText);
+  assert.deepEqual(verify({ ...proof, advertised: placement }), { kind: "complete", value: null });
+  const account = createAccount({ ...selected.limits.dataflow, maximumWork: 2 });
+  const stopped = verify({ get selection() { assert.fail("unadmitted selection"); } }, account);
+  assert.equal(stopped.kind, "resource-stop");
+  assert.equal(stopped.stop === accountFailure(account), true);
+
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const published = analyzeHostProgram(selected);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === selected.snapshot.entryPoint);
+  const { mir } = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === caller.body);
+  const call = mir.blocks.map(row => row.terminator).find(term => term.kind === "call" && term.tir.node === caller.root.statements.nodes[0].expression.id);
+  const projection = mir.blocks[call.next].statements[1];
+  assert.equal(projection.value.operation.decision.operation.kind, "native-sum-projection");
+  assert.deepEqual(projection.value.operand, { kind: "place", place: call.destination });
+  assert.equal(mir.places[call.destination].storage, call.callee.resolution.forwarding.physical);
+  assert.equal(mir.places[projection.place].storage, call.callee.resolution.decision.result);
+  const serialized = printMir(mir);
+  const parsedMir = parseMir(serialized);
+  assert.equal(parsedMir.kind, "parsed");
+  assert.equal(printMir(parsedMir.value), serialized);
+});
+
+test("foreign overload results project only the actual physical normal return and keep discarded calls", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const main = `
+    import { choose } from "./choices.js";
+    export function run(flag: boolean): boolean {
+      try { return choose(flag); } finally { choose(flag); }
+    }
+  `;
+  const choices = `
+    export function choose(input: boolean): boolean;
+    export function choose(input: string): string;
+    export function choose(input: boolean | string): boolean | string { return input; }
+  `;
+  const provisional = analysisInput(fixture, "sdk-minimal", main, ["run"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": main, "choices.ts": choices },
+    externalEntries: provisional.snapshot.contributions.externalEntries,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const input = { ...provisional, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts,
+    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  const withoutProjection = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...input.snapshot.nativeFacts, nonOptionalSumProjection: null } } });
+  assert.equal(withoutProjection.kind, "refused");
+  assert.equal("value" in withoutProjection, false);
+  assert.deepEqual(withoutProjection.diagnostics.map(diagnostic => diagnostic.code.name), ["TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const row = chapter.bodies.find(value => value.kind === "selected" && value.tir.owner.endsWith(";run]"));
+  const calls = row.mir.blocks.filter(block => block.terminator.kind === "call");
+  assert.equal(calls.length, 2);
+  const used = calls.find(block => block.terminator.destination !== null);
+  const discarded = calls.find(block => block.terminator.destination === null);
+  assert.ok(used.terminator.callee.resolution.forwarding);
+  assert.ok(discarded.terminator.callee.resolution.forwarding);
+  assert.notEqual(used.terminator.callee.resolution.activation.body, row.mir.body);
+  const projections = row.mir.blocks.flatMap(block => block.statements)
+    .filter(statement => statement.kind === "assign" && statement.value.kind === "convert"
+      && statement.value.operation.decision.operation.kind === "native-sum-projection");
+  assert.equal(projections.length, 1);
+  assert.strictEqual(row.mir.blocks[used.terminator.next].statements[1], projections[0]);
+  assert.deepEqual(projections[0].value.operand, { kind: "place", place: used.terminator.destination });
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const original = [...typed.value.bodies.values()].find(body => body.body === row.tir.body && body.bindings.kind === "instantiated");
+  const originalVerifier = typed.value.verifierOf(input.snapshot.entryPoint);
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const interner = checked.value.types;
+  const run = { interner, table: viewTypes(interner), bodyOf: originalVerifier.bodyOf, declarationOf: originalVerifier.declarationOf,
+    bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null, selectedNativeFacts: input.snapshot.nativeFacts,
+    defs: { completionSelector: insertFixtureType(fixture.types, interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: insertFixtureType(fixture.types, interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    lowering: input.limits.lowering, verification: input.limits.mirVerification };
+  const unit = { request: { query: "mirBody", key: [original.body, fixture.types.artifactBindingsData(original.bindings)] }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), original, [], [1]);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const context = mirVerificationContext(run, original, [1]);
+  const verify = (mir, changes = {}) => verifyMir(mir, { ...context, ...changes });
+  assert.deepEqual(verify(lowered.value), { kind: "complete", violations: [] });
+  const production = lowered.value.blocks.find(block => block.terminator.kind === "call" && block.terminator.destination !== null);
+  const normal = lowered.value.blocks[production.terminator.next];
+  const [begin, transfer, ...rest] = normal.statements;
+  const crossed = { ...transfer, value: { ...transfer.value, operand: production.terminator.arguments[0].operand } };
+  assert.equal(lowered.value.places[crossed.value.operand.place].storage, lowered.value.places[production.terminator.destination].storage);
+  const replace = (block, update) => ({ ...lowered.value, blocks: lowered.value.blocks.map(actual => actual === block ? update : actual) });
+  const assertRejected = mir => {
+    const result = verify(mir);
+    assert.equal(result.kind, "complete");
+    assert.equal(result.violations.some(finding => finding.rule === "operation-selected"
+      && finding.site.block === normal.id), true);
+  };
+  assertRejected(replace(normal, { ...normal, statements: [begin, crossed, ...rest] }));
+  assertRejected(replace(normal, { ...normal, statements: [begin, ...rest] }));
+  assertRejected(replace(production, { ...production, terminator: { ...production.terminator,
+    unwind: { kind: "carry", target: normal.id } } }));
+  const departure = lowered.value.blocks.find(block => block.terminator.kind === "cleanup-enter");
+  assertRejected(replace(departure, { ...departure, terminator: { ...departure.terminator, continuation: normal.id } }));
+});
+
+test("synchronous forwarding evidence requires the actual selected formal and unchanged returned operand", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { synchronousForwardingOf } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function forward(input: boolean | string): boolean | string { return ((input)); }
+    export function peer(input: boolean | string): boolean | string { return ((input)); }
+    export function replaced(input: boolean | string): boolean | string { const saved = input; return saved; }
+  `, ["forward", "peer", "replaced"]);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const module = capture.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const evidence = name => {
+    const declaration = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
+    const checked = module.bodies.find(body => body.owner === declaration.tsonic.definition);
+    const selected = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
+    const placement = fixture.types.readSignature(capture.value.types, selected.signature);
+    const [provided] = typed.value.required.entriesByInstance.get(instanceKey({ body: selected.body, bindings: selected.bindings })).provided;
+    assert.equal(provided, 1);
+    return { checked, selected, placement, provided };
+  };
+  const forward = evidence("forward");
+  const peer = evidence("peer");
+  const verify = (offered, account = createAccount(input.limits.dataflow)) => synchronousForwardingOf(offered, tirReadyReadAdmission(account));
+  const returned = forward.checked.root.statements.nodes[0];
+  assert.deepEqual(verify(forward), { kind: "complete", value: {
+    formal: forward.checked.params[0].declaration,
+    local: { body: forward.checked.body, local: forward.checked.params[0].local },
+    read: { body: forward.checked.body, node: returned.expression.expression.expression.id },
+    returned: { body: forward.checked.body, node: returned.id }, physical: forward.placement.result,
+  } });
+  assert.equal(peer.placement.result, forward.placement.result);
+  for (const invalid of [evidence("replaced"), { ...forward, selected: peer.selected }, { ...forward, placement: peer.placement },
+    { ...forward, provided: 0 }]) assert.deepEqual(verify(invalid), { kind: "complete", value: null });
+  const low = createAccount({ ...input.limits.dataflow, maximumWork: 3 });
+  const opaque = { get checked() { assert.fail("the original stop leaves every body input unread"); } };
+  const refusal = verify(opaque, low);
+  assert.equal(refusal.kind, "resource-stop");
+  assert.strictEqual(refusal.stop, accountFailure(low));
+  assert.strictEqual(verify(opaque, low).stop, refusal.stop);
+});
+
 test("a checked union keeps its exact type through an unchanged template return", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

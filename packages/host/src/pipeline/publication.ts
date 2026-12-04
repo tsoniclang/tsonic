@@ -192,6 +192,24 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     }
     tirInputs.set(module, { ...originalTir, source: checkedImage.module, module: { module, tree, bodies }, types,
       declarationOf, nodeOf: scopedNode, bodyOf, requiredEntriesOf: instance => requiredEntries.get(instanceKey(instance)) ?? null,
+      checkedBodyOf: (body, take) => {
+        const source = originalTir.checkedBodyOf(body, take);
+        if (source.kind !== "complete" || source.value === null) return source;
+        const admitted = take({ kind: "native-signature-proof", work: 3, records: 0 });
+        if (admitted !== null) return { kind: "resource-stop", stop: admitted };
+        const owner = checked.get(source.value.root.origin.module);
+        const root = owner?.syntax.nodeOf(source.value.root);
+        if (owner !== undefined && root != null) {
+          const bodies = owner.module.bodies;
+          for (let position = 0; position < bodies.length; position += 1) {
+            const row = take({ kind: "row" });
+            if (row !== null) return { kind: "resource-stop", stop: row };
+            const actual = bodies[position];
+            if (actual?.root === root) return { kind: "complete", value: actual };
+          }
+        }
+        return { kind: "complete", value: null };
+      },
       layoutOperandOf: instance => layoutOperands?.get(instanceKey(instance)) ?? null,
       immutableInitializerOf: (item, take) => {
         const original = originalTir.immutableInitializerOf?.(item, take);
