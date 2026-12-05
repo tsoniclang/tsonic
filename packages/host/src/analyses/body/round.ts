@@ -2118,6 +2118,20 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (place.base.projection.kind === "index" && syntax?.kind === "ElementAccessExpression" && projections?.places.has(place.id) === true) {
         stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
           ?? read(place.base.projection.operand, syntax.argumentExpression, assigned, point);
+      } else if (place.base.projection.kind === "refined" && syntax?.kind === "NonNullExpression" && !("role" in syntax.tsonic)
+        && syntax.tsonic.narrowing?.kind === "narrowed") {
+        const parent = mir.places[place.base.place];
+        const selected = syntax.tsonic.narrowing;
+        if (parent?.base.kind !== "local" || selected.source !== parent.storage || selected.result !== place.storage
+          || place.base.tir.node !== syntax.id || place.base.tir.body !== tir.body)
+          return bodyFrontier("A presence check retains its selected operand, source storage and result view.");
+        if (projections?.refined?.has(place.id) !== true) {
+          const carrier = valueKind(deps, place.storage);
+          const cut = accountFailure(account);
+          if (cut !== null) return cut;
+          if (carrier !== "primitive") return bodyFrontier("A checked reference requires its actual held reference producer.");
+        }
+        stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point);
       } else if (place.base.projection.kind === "refined" &&
         (syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "Identifier" && projections?.refined?.has(place.id) === true)
         && syntax.tsonic.role === "value"
@@ -2254,7 +2268,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     hasFor ||= node.kind === "ForStatement";
     if (node.tsonic !== null && "convertedType" in node.tsonic) {
       if (node.tsonic.narrowing !== null) {
-        if ((node.kind !== "PropertyAccessExpression" && node.kind !== "Identifier") || node.tsonic.role !== "value"
+        if ((node.kind !== "NonNullExpression" && ((node.kind !== "PropertyAccessExpression" && node.kind !== "Identifier") || node.tsonic.role !== "value"))
           || node.tsonic.narrowing.kind === "identity" || node.tsonic.narrowing.kind === "class-narrowed" && node.kind !== "Identifier")
           return bodyFrontier("BodyAnalysis requires the actual selected guard proof/invalidation relation for this refinement.");
         hasNarrowedField ||= node.tsonic.narrowing.kind === "narrowed";

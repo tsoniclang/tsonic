@@ -1403,6 +1403,46 @@ test("HIR contextual tuple assertion borrows only the authored literal, context 
   }
 });
 
+test("HIR assignment literal selection follows only the result of each authored comma and parenthesis", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { chargeWork, createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal",
+    "export function sum(value:number):number { value += (2, (3, 4)); return value; }");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const outer = module.tree.statements.nodes[0].body.statements.nodes[0].expression.right;
+  const comma = outer.expression;
+  const inner = comma.right;
+  const result = inner.expression.right;
+  assert.equal(result.text, "4");
+  const reads = [];
+  const deepest = { ...inner.expression, get left() { assert.fail("discarded expression"); },
+    get right() { reads.push("last value"); return result; } };
+  const grouped = { ...inner, get expression() { reads.push("inner group"); return deepest; } };
+  const first = { ...comma, get left() { assert.fail("discarded expression"); }, get right() { reads.push("first value"); return grouped; } };
+  const observed = { ...outer, get expression() { reads.push("outer group"); return first; } };
+  const expected = ["outer group", "first value", "inner group", "last value"];
+  for (let maximumWork = 0; maximumWork <= 5; maximumWork++) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const select = () => product.checkedResultLiteralOf(observed, "assignment-result", () => chargeWork(account, 1));
+    const answer = select();
+    if (maximumWork === 5) assert.equal(answer.kind === "complete" && answer.value === result, true);
+    else {
+      assert.equal(answer.kind === "resource-stop" && answer.stop === accountFailure(account), true);
+      assert.equal(select().stop === answer.stop, true);
+    }
+    assert.deepEqual(reads, expected.slice(0, maximumWork));
+  }
+  const selected = expression => product.checkedResultLiteralOf(expression, "assignment-result", () => null).value;
+  assert.equal(selected({ ...comma, right: result }), null);
+  assert.equal(selected({ ...comma, operatorToken: { ...comma.operatorToken, kind: "PlusToken" } }), null);
+  assert.equal(product.checkedResultLiteralOf(comma, "coalescing-fallback", () => null).value, null);
+});
+
 test("HIR coalescing fallback borrows only its actual transparent edges and one authored sign", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -1419,8 +1459,8 @@ test("HIR coalescing fallback borrows only its actual transparent edges and one 
   const parenthesized = signed.operand;
   const literal = parenthesized.expression;
   const crossed = { ...signed, operand: nested.operand };
-  assert.equal(product.checkedCoalescingLiteralOf(crossed, () => null).value, null);
-  assert.equal(product.checkedCoalescingLiteralOf(nested, () => null).value, null);
+  assert.equal(product.checkedResultLiteralOf(crossed, "coalescing-fallback", () => null).value, null);
+  assert.equal(product.checkedResultLiteralOf(nested, "coalescing-fallback", () => null).value, null);
   const reads = [];
   const observed = { ...signed, get operand() {
     reads.push("sign");
@@ -1429,7 +1469,7 @@ test("HIR coalescing fallback borrows only its actual transparent edges and one 
   for (let maximumWork = 0; maximumWork <= 3; maximumWork += 1) {
     reads.length = 0;
     const account = createAccount({ maximumWork, maximumResultEntries: 0 });
-    const read = () => product.checkedCoalescingLiteralOf(observed, () => chargeWork(account, 1));
+    const read = () => product.checkedResultLiteralOf(observed, "coalescing-fallback", () => chargeWork(account, 1));
     const answer = read();
     if (maximumWork === 3) assert.equal(answer.kind === "complete" && answer.value === literal, true);
     else {
@@ -2647,7 +2687,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedCoalescingLiteralOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeConstructorArgumentsOf", "nativeMethodArgumentsOf", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

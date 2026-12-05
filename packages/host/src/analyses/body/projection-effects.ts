@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { Identifier, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
+import type { Identifier, NonNullExpression, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -31,7 +31,7 @@ type HeldProjection = { readonly holder: LocalId } &
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
-type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | ThisExpression<TypedPhase>;
+type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase> | ThisExpression<TypedPhase>;
 
 function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
   return node.kind === "ThisKeyword";
@@ -418,6 +418,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       ? receiver.kind === "Identifier" && receiver.tsonic.role === "value"
         && receiver.tsonic.narrowing !== null && receiver.tsonic.narrowing.kind !== "identity"
         ? receiver : resolution.local
+      : receiver.kind === "NonNullExpression" && !("role" in receiver.tsonic) && receiver.tsonic.narrowing?.kind === "narrowed" ? receiver
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
         ? receiver : isThisExpression(receiver) && receiver.tsonic.role === "receiver"
@@ -485,9 +486,22 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const temporary = base.kind === "checked" ? mir.places[base.place] : undefined;
       const local = temporary?.base.kind === "local" ? mir.locals[temporary.base.local] : undefined;
       const node = base.kind === "checked" && base.tir.body === tir.body ? source.get(base.tir.node) : undefined;
-      if (node?.kind === "Identifier" && node.tsonic.role === "value" && node.tsonic.narrowing !== null && node.tsonic.narrowing.kind !== "identity") {
-        const { narrowing, resolution } = node.tsonic;
-        if (resolution.kind !== "local" || local === undefined ||
+      const narrowing = node?.kind === "Identifier" && node.tsonic.role === "value" ? node.tsonic.narrowing
+        : node?.kind === "NonNullExpression" && !("role" in node.tsonic) ? node.tsonic.narrowing : null;
+      if (node !== undefined && narrowing != null && narrowing.kind !== "identity") {
+        let subject: TirSyntaxOccurrence = node;
+        if (subject.kind === "NonNullExpression") {
+          const operand = chargeWork(account, 1);
+          if (operand !== null) return operand;
+          subject = subject.expression;
+          while (subject.kind === "ParenthesizedExpression") {
+            const child = chargeWork(account, 1);
+            if (child !== null) return child;
+            subject = subject.expression;
+          }
+        }
+        const resolution = subject.kind === "Identifier" && subject.tsonic.role === "value" ? subject.tsonic.resolution : null;
+        if (resolution?.kind !== "local" || local === undefined ||
           local.source?.body !== resolution.local.body || local.source.local !== resolution.local.local ||
           narrowing.source !== local.storage || narrowing.result !== view.storage)
           return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");

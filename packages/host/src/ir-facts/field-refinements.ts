@@ -790,8 +790,17 @@ export const fieldRefinements: FieldRefinementsOf = (account, mir, provided, inp
     const block = denseRow(blocks, position);
     const check = block.terminator;
     if (check.kind !== "check" || check.tir.body !== mir.body || flow.reachable[block.id] !== true) continue;
-    const source = inputs.sourceOf(check.tir.node);
-    if ((source?.kind !== "PropertyAccessExpression" && source?.kind !== "Identifier")
+    let source = inputs.sourceOf(check.tir.node);
+    if (source?.kind === "NonNullExpression" && !("role" in source.tsonic) && source.tsonic.narrowing?.kind === "narrowed") {
+      const operand = chargeWork(account, 1);
+      if (operand !== null) return operand;
+      source = source.expression;
+      while (source.kind === "ParenthesizedExpression") {
+        const child = chargeWork(account, 1);
+        if (child !== null) return child;
+        source = source.expression;
+      }
+    } else if ((source?.kind !== "PropertyAccessExpression" && source?.kind !== "Identifier")
       || source.tsonic.role !== "value" || source.tsonic.narrowing?.kind !== "narrowed") continue;
     const proved = fieldProof(mir, block, check, source, flow, inputs, account);
     if (proved.kind !== "complete") return proved;

@@ -879,13 +879,8 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
       if (receiver.kind === "CallExpression")
         return callResultField(body, expression, receiver, read, (holding, owner) =>
           finish(select({ access: current, declaration }, holding, owner.tsonic.definition, owner, null)));
-      if (receiver.kind !== "Identifier" || receiver.tsonic.role !== "value" || receiver.tsonic.resolution.kind !== "local"
-        || !admit(0, 1)) return null;
-      return sourceObjectHolding((holding, container, presence) => {
-        const actual = presentHolding(receiver, holding, presence, read);
-        return actual === null ? null : finish(select({ access: current, declaration }, actual, actual.declaration, container, null));
-      },
-        body, receiver.tsonic.resolution.local, read, before, receiver);
+      return localObjectOperand(body, receiver, read, before, true, (actual, container) =>
+        finish(select({ access: current, declaration }, actual, actual.declaration, container, null)));
     }
   };
   return { field, ready: (node: NodeId) => fields?.get(node)?.proof ?? null };
@@ -923,7 +918,9 @@ function settleHolding<Proof extends object | "reference" | "reference-optional"
 export const checkedSourceObjectFieldsOf: CheckedSourceObjectFieldsOf = (body, read) => {
   const source = sourceObjectFields(body, read);
   const field: CheckedSourceObjectFieldReader = access => settleHolding(source.field(access, null, null), read)?.proof ?? null;
-  const presence = (operand: HirNode, access: "read" | "write"): SourceObjectFieldPresence | null => {
+  const presence = (sourceOperand: HirNode, access: "read" | "write"): SourceObjectFieldPresence | null => {
+    const operand = admittedOperand(sourceOperand, read.admit);
+    if (operand === null) return null;
     if (operand.kind === "PropertyAccessExpression")
       return settleHolding(source.field(operand, null, access === "read" ? "value" : "assignment-target"), read)?.proof.presence ?? null;
     if (operand.kind !== "Identifier" || !read.admit(1, 0) ||
@@ -941,22 +938,44 @@ export const checkedSourceObjectFieldsOf: CheckedSourceObjectFieldsOf = (body, r
   return { field, presence, ready: source.ready };
 };
 
-function presentHolding(operand: HirNode, holding: SourceObjectHolding, presence: SourceObjectFieldPresence | null,
-  read: CheckedSourceObjectRead): SourceObjectHolding | null {
-  if (presence === null) return holding;
-  if (operand.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.value.views.read.kind !== "available" ||
-    operand.tsonic.value.views.read.value !== presence.present || !read.admit(1, 1)) return null;
-  return { ...holding, receiver: presence.present };
+function localObjectOperand<Proof extends object>(body: HirBody, operand: HirNode, read: CheckedSourceObjectRead, before: LocalRef | null,
+  retainField: boolean, select: (holding: SourceObjectHolding, container: ObjectContainer) => Proof | null): HoldingProof<Proof> {
+  const asserted = operand.kind === "NonNullExpression" ? operand : null;
+  let local = operand;
+  if (asserted !== null) {
+    if (!read.admit(2 + body.body.length, 1) || read.nodeOf({ kind: "body", value: { body: body.body, node: asserted.id } }) !== asserted)
+      return null;
+    const child = asserted.expression;
+    if (child.parent !== asserted.id || !read.admit(1 + body.body.length, 1)
+      || read.nodeOf({ kind: "body", value: { body: body.body, node: child.id } }) !== child) return null;
+    const selected = admittedOperand(child, read.admit);
+    if (selected === null) return null;
+    local = selected;
+  }
+  if (local.kind !== "Identifier") return null;
+  const payload = local.tsonic;
+  if (payload.role !== "value") return null;
+  const resolution = payload.resolution;
+  if (resolution.kind !== "local" || retainField && !read.admit(0, 1)) return null;
+  return sourceObjectHolding((holding, container, presence) => {
+    if (presence === null) return asserted === null ? select(holding, container) : null;
+    const actual = payload.value.views.read;
+    if (actual.kind !== "available") return null;
+    if (asserted === null) {
+      if (actual.value !== presence.present) return null;
+    } else {
+      const result = asserted.tsonic.views.read;
+      if (actual.value !== presence.storage || result.kind !== "available" || result.value !== presence.present) return null;
+    }
+    return read.admit(1, 1) ? select({ ...holding, receiver: presence.present }, container) : null;
+  }, body, resolution.local, read, before, local);
 }
 
 function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode, read: CheckedSourceObjectRead,
   select: ObjectOperandSelection<Proof>): Proof | null {
-  if (operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "local")
-    return settleHolding(sourceObjectHolding((holding, container, presence) => {
-      const actual = presentHolding(operand, holding, presence, read);
-      return actual === null ? null : select(actual, actual.declaration, container, null);
-    },
-      body, operand.tsonic.resolution.local, read, null, operand), read);
+  if (operand.kind === "Identifier" || operand.kind === "NonNullExpression")
+    return settleHolding(localObjectOperand(body, operand, read, null, false, (holding, container) =>
+      select(holding, holding.declaration, container, null)), read);
   if (operand.kind === "CallExpression")
     return callResultField(body, operand, operand, read, (holding, owner) => select(holding, owner.tsonic.definition, owner, null));
   if (operand.kind !== "PropertyAccessExpression" || operand.tsonic.role !== "value" || !read.admit(1, 3)) return null;

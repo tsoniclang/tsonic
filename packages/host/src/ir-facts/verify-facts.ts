@@ -373,7 +373,8 @@ for (const violation of rows) {
  const stop = node(guard); if (stop !== null) return stop; }
     const source = nodes.get(refinement.node);
     if ((source?.kind === "PropertyAccessExpression" || source?.kind === "Identifier")
-      && source.tsonic.role === "value" && source.tsonic.narrowing?.kind === "narrowed") {
+      && source.tsonic.role === "value" && source.tsonic.narrowing?.kind === "narrowed"
+      || source?.kind === "NonNullExpression" && !("role" in source.tsonic) && source.tsonic.narrowing?.kind === "narrowed") {
       const proved = provedFields();
       if (proved.kind !== "complete") return proved;
       const proof = proofAt(proved.value, refinement.node);

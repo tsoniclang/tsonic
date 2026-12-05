@@ -8,7 +8,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedCoalescingLiteralOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedResultLiteralOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -1367,7 +1367,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         const result = present(walk.operators.get(node.id), "the actual coalescing result position");
         const left = typeAt(walk, node.left);
         const right = typeAt(walk, node.right);
-        const fallback = checkedCoalescingLiteralOf(node.right, () => admitTypePublicationStep(deps.typeWork));
+        const fallback = checkedResultLiteralOf(node.right, "coalescing-fallback", () => admitTypePublicationStep(deps.typeWork));
         if (fallback.kind === "resource-stop") return failed(fallback.stop);
         const literal = fallback.value;
         if (literal !== null) {
@@ -1421,9 +1421,13 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       }
       const storage = typeAt(walk, node.left);
       const targetComponent: SourceNodeRef = { kind: "body", value: refOf(walk, leaf) };
-      const literal = unparenthesizedExpression<CheckedPhase>(node.right);
+      const { deps, group } = walk.generation;
+      const reached = checkedResultLiteralOf(node.right, "assignment-result", () => admitTypePublicationStep(deps.typeWork));
+      if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin,
+        { query: "constraintsOf", key: group.id });
+      const literal = reached.value;
       let right = typeAt(walk, node.right);
-      if (literal.kind === "NumericLiteral" && literal.tsonic.role === "value" && literal.tsonic.literal.kind === "number") {
+      if (literal?.tsonic.role === "value" && literal.tsonic.literal.kind === "number") {
         const types = walk.generation.deps.types;
         const checked = typeof right === "number" && !reads ? readType(types, right) : null;
         const optional = checked?.kind === "literal" && typeof storage === "number" && checked.base !== storage

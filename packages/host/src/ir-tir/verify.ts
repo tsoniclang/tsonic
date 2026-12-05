@@ -1511,6 +1511,22 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           emit("conversion-carried", node, "a native sum return must use the qualified annotation and selected native payload");
       }
     }
+    if (node.kind === "NonNullExpression" && !("role" in node.tsonic) && node.tsonic.narrowing?.kind === "narrowed") {
+      const paid = admit({ kind: "row" });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const { narrowing } = node.tsonic;
+      const source = input.types.terms[narrowing.source];
+      const domain = source === undefined ? null : optionalValueDomainOf(source, type => input.types.terms[type] ?? null);
+      const checked = original?.kind === "NonNullExpression" ? original.tsonic.views.read : null;
+      const witness = domain?.kind !== "optional-value" && original?.kind === "NonNullExpression"
+        ? fields.presence(original.expression, "read") : null;
+      const stopped = fields.stop();
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      const present = domain?.kind === "optional-value" ? domain.present : witness?.storage === narrowing.source ? witness.present : null;
+      if (checked?.kind !== "available" || checked.value !== narrowing.result || present !== narrowing.result
+        || typedValueOf(node.expression)?.convertedType !== narrowing.source || narrowing.failure !== input.selectedNativeFacts.absentAccessFailure)
+        emit("refinement-destination", node, "a non-null assertion must check its operand against its selected present carrier and failure policy");
+    }
     if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "value" && node.tsonic.narrowing?.kind === "narrowed") {
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
