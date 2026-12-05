@@ -2,13 +2,13 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedCoalescingLiteralOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -58,7 +58,7 @@ type DraftConstraint =
   | Omit<FlowConstraint, "from" | "to"> & { readonly from: Slot; readonly to: Slot }
   | Omit<EqualityConstraint, "left"> & { readonly left: Slot }
   | Omit<WrittenOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
-  | Omit<ConditionalConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
+  | Omit<SelectionConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<ExtentConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<MemberConstraint, "receiver" | "result"> & { readonly receiver: Slot; readonly result: Slot }
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
@@ -118,7 +118,8 @@ interface Walk {
 
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
   readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee } &
-  ({ readonly kind: "enter"; readonly statementList: boolean; readonly nativeDefault: "none" | "owned" | "operand" }
+  ({ readonly kind: "enter"; readonly statementList: boolean;
+    readonly nativeDefault: "none" | "owned" | "operand" | "fallback" | "signed-fallback" }
     | { readonly kind: "leave" }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
 
@@ -415,7 +416,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             { query: "constraintsOf", key: group.id }) };
         }
         if (node.kind === "NumericLiteral" && node.tsonic.role === "value"
-          && (frame.nativeDefault === "owned" || frame.nativeDefault === "operand"
+          && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback" || frame.nativeDefault === "signed-fallback" || frame.nativeDefault === "operand"
             && node.tsonic.value.views.contextual.kind === "available" && node.tsonic.value.views.contextual.value === null)) {
           const occurrence = refOf(walk, node);
           const variable = generation.nextVariable;
@@ -433,8 +434,9 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         }
         const compound = node.kind === "BinaryExpression" && compoundAssignmentOperatorOf(node.operatorToken.kind) !== null;
         const logical = node.kind === "BinaryExpression" && shortCircuitOperatorOf(node.operatorToken.kind, "assignment") !== null;
+        const coalesce = node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken";
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
-        if (frame.node.kind === "BinaryExpression" && (compound || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
+        if (frame.node.kind === "BinaryExpression" && (compound || coalesce || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
           || frame.node.kind === "ConditionalExpression"
           || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
@@ -455,7 +457,9 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const operatorOperand = node.kind === "BinaryExpression" && (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison")
           || node.kind === "PrefixUnaryExpression" && node.operator !== "ExclamationToken" && node.tsonic.role === "value";
         const nativeDefault = node.kind === "ReturnStatement" ? inferReturn ? "owned" : "none"
-          : node.kind === "ParenthesizedExpression" ? frame.nativeDefault : operatorOperand ? "operand" : "none";
+          : node.kind === "ParenthesizedExpression" ? frame.nativeDefault
+          : frame.nativeDefault === "fallback" && node.kind === "PrefixUnaryExpression" && node.tsonic.role === "value"
+            && (node.operator === "PlusToken" || node.operator === "MinusToken") ? "signed-fallback" : operatorOperand ? "operand" : "none";
         const readWriteTarget = node.kind === "ParenthesizedExpression" && frame.readWriteTarget
           || (node.kind === "PostfixUnaryExpression" || node.kind === "PrefixUnaryExpression")
             && (node.operator === "PlusPlusToken" || node.operator === "MinusMinusToken");
@@ -466,7 +470,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           const authoredCallee = index === 0 && (node.kind === "CallExpression" && draft.authored?.(node.id) != null
             || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
           pending.push({ kind: "enter", node: child, nativeDefault: node.kind === "ElementAccessExpression" && index === 1 ? "owned"
-            : sequence && index === 1 ? frame.nativeDefault : nativeDefault,
+            : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
+            : sequence && index === 1 && (frame.nativeDefault === "owned" || frame.nativeDefault === "operand") ? frame.nativeDefault : nativeDefault,
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
             ...(authoredCallee ? { authoredCallee: true } : {}),
@@ -531,7 +536,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const literal = generation.directLiterals.get(demand.initializer.body);
     if (literal?.node !== demand.initializer.literal.id)
       return callerDefect(PORT, "a carrier equality must join its actual owned literal variable");
-    demand.draft.constraints.push({ kind: "eq", occurrence: demand.occurrence, left: demand.type, right: literal.type });
+    demand.draft.constraints.push({ kind: "eq", occurrence: demand.occurrence, sourceView: "direct", left: demand.type, right: literal.type });
     demand.draft.evidence.push({ type: demand.type, node: demand.operand,
       component: { kind: "body", value: { body: demand.occurrence.body, node: demand.operand.id } } },
     { type: literal.type, node: demand.initializer.literal, component: { kind: "body", value: { body: demand.initializer.body, node: literal.node } } });
@@ -1352,6 +1357,36 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       return;
     }
     if (node.tsonic.role === "short-circuit") {
+      if (node.operatorToken.kind === "QuestionQuestionToken") {
+        const { deps, group } = walk.generation;
+        const occurrence = refOf(walk, node);
+        const failed = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, node.origin,
+          { query: "constraintsOf", key: group.id });
+        const keep = admitTypePublicationStep(deps.typeWork, 3, 5);
+        if (keep !== null) return failed(keep);
+        const result = present(walk.operators.get(node.id), "the actual coalescing result position");
+        const left = typeAt(walk, node.left);
+        const right = typeAt(walk, node.right);
+        const fallback = checkedCoalescingLiteralOf(node.right, () => admitTypePublicationStep(deps.typeWork));
+        if (fallback.kind === "resource-stop") return failed(fallback.stop);
+        const literal = fallback.value;
+        if (literal !== null) {
+          const selected = typeAt(walk, literal);
+          if (typeof selected !== "number" || readType(deps.types, selected).kind !== "open")
+            return callerDefect(PORT, "the actual native fallback literal must own its inference variable");
+          const demand = admitTypePublicationStep(deps.typeWork, 1, 3);
+          if (demand !== null) return failed(demand);
+          walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "optional-present", left, right: selected });
+          walk.draft.evidence.push({ type: left, node: node.left, component: { kind: "body", value: refOf(walk, node.left) } },
+            { type: selected, node: literal, component: { kind: "body", value: refOf(walk, literal) } });
+        }
+        walk.draft.constraints.push({ kind: "op", occurrence, operator: "coalesce", operands: [left, right], result, permissionScope: null });
+        walk.draft.evidence.push({ type: left, node: node.left, component: { kind: "body", value: refOf(walk, node.left) } },
+          { type: right, node: node.right, component: { kind: "body", value: refOf(walk, node.right) } },
+          { type: result, node, component: { kind: "body", value: occurrence } });
+        walk.typeOf.set(node.id, result);
+        return;
+      }
       const result = node.tsonic.value.views.read;
       if (shortCircuitOperatorOf(node.operatorToken.kind, "short-circuit") === null || result.kind !== "available")
         return notInferredYet(PORT, "a short-circuit expression without its authored operator and checked result", node.origin);
@@ -1462,7 +1497,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         if (typeof target === "number" && readType(deps.types, target).kind === "open") {
           const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
-          walk.draft.constraints.push({ kind: "eq", occurrence, left: source, right: target });
+          walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "direct", left: source, right: target });
           walk.draft.evidence.push({ type: source, node: peer, component: { kind: "body", value: refOf(walk, peer) } },
             { type: target, node: leaf, component: { kind: "body", value: refOf(walk, leaf) } });
         }

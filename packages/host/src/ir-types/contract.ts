@@ -70,6 +70,10 @@ export type OptionalValueDomain =
   | { readonly kind: "not-optional-value" }
   | { readonly kind: "resource-stop" };
 export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null) => OptionalValueDomain;
+export type NativeCoalescingResult =
+  | { readonly kind: "selected"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic" }
+  | { readonly kind: "unavailable" | "resource-stop" };
+export type NativeCoalescingResultOf = (left: TyId, right: TyId, typeOf: NativeLiteralTypeOf) => NativeCoalescingResult;
 export type NativeAbsenceComparisonOf = (left: TypeTerm | undefined, right: TypeTerm | undefined,
   typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null) => "native-absence" | "unavailable" | "resource-stop";
 export type NativeLiteralTypeOf = (type: TyId) => TypeTerm | null | undefined;

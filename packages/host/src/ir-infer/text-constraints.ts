@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, CaptureSource, ClosureCapture, ConditionalConstraint, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, ExtentConstraint, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, EqualityConstraint, ExtentConstraint, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture, SelectionConstraint } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -69,6 +69,7 @@ export interface LiteralVariableRecord {
 export interface EqualityConstraintRecord {
   readonly kind: "eq";
   readonly occurrence: NodeRef;
+  readonly sourceView: EqualityConstraint["sourceView"];
   readonly left: TyId;
   readonly right: TyId;
 }
@@ -404,7 +405,7 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const ruleIdentitySchema = enumSchema("RuleIdentity", ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","operator","literal-fit","protocol","refinement","library","core","closure"]);
 
   const constraintSchema: RecordSchema<Constraint> = unionSchema<Constraint>("Constraint",
-    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, stringExtentConstraintSchema, conditionalConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
+    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, stringExtentConstraintSchema, conditionalConstraintSchema, coalesceConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
     switch (value.kind) {
       case "eq": return equalityConstraintSchema.stage(value);
       case "flow": return flowConstraintSchema.stage(value);
@@ -413,6 +414,7 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
         case "array-extent": return arrayExtentConstraintSchema.stage(value);
         case "string-extent": return stringExtentConstraintSchema.stage(value);
         case "conditional": return conditionalConstraintSchema.stage(value);
+        case "coalesce": return coalesceConstraintSchema.stage(value);
         default: return operatorConstraintSchema.stage(value);
       }
       case "member": return memberConstraintSchema.stage(value);
@@ -430,9 +432,12 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
 
   const equalityConstraintSchema = recordSchema<EqualityConstraintRecord>("EqualityConstraint", "eq", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
+    const sourceView = read("sourceView", () => enumSchema<EqualityConstraint["sourceView"]>("SourceView", ["direct","optional-present"]), value => value.sourceView);
     const left = read("left", () => tSchema, value => value.left);
     const right = read("right", () => tSchema, value => value.right);
-    return { fields: [occurrence, left, right], value: () => ({ kind: "eq", occurrence: occurrence.value(), left: left.value(), right: right.value() }) };
+    return { fields: [occurrence, sourceView, left, right], value: () => ({
+      kind: "eq", occurrence: occurrence.value(), sourceView: sourceView.value(), left: left.value(), right: right.value(),
+    }) };
   });
 
   const flowConstraintSchema = recordSchema<FlowConstraintRecord>("FlowConstraint", "flow", read => {
@@ -472,13 +477,15 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const arrayExtentConstraintSchema = extentConstraintSchema("array-extent");
   const stringExtentConstraintSchema = extentConstraintSchema("string-extent");
 
-  const conditionalConstraintSchema = recordSchema<ConditionalConstraint>("ConditionalConstraint", "conditional", read => {
+  const selectionConstraintSchema = (operator: SelectionConstraint["operator"]) => recordSchema<SelectionConstraint>("SelectionConstraint", operator, read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const operands = read("operands", () => arraySchema(tSchema), value => value.operands);
     const result = read("result", () => tSchema, value => value.result);
-    return { fields: [occurrence, operands, result], value: () => ({ kind: "op", operator: "conditional",
+    return { fields: [occurrence, operands, result], value: () => ({ kind: "op", operator,
       occurrence: occurrence.value(), operands: operands.value(), result: result.value(), permissionScope: null }) };
   });
+  const conditionalConstraintSchema = selectionConstraintSchema("conditional");
+  const coalesceConstraintSchema = selectionConstraintSchema("coalesce");
 
   const memberConstraintSchema = recordSchema<MemberConstraintRecord>("MemberConstraint", "member", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);

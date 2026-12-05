@@ -1403,6 +1403,44 @@ test("HIR contextual tuple assertion borrows only the authored literal, context 
   }
 });
 
+test("HIR coalescing fallback borrows only its actual transparent edges and one authored sign", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { accountFailure, chargeWork, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function signed(value: number | null): number { return value ?? -(1); }
+    export function nested(value: number | null): number { return value ?? -(-1); }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const current = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [signed, nested] = current.tree.statements.nodes.map(node => node.body.statements.nodes[0].expression.right);
+  const parenthesized = signed.operand;
+  const literal = parenthesized.expression;
+  const crossed = { ...signed, operand: nested.operand };
+  assert.equal(product.checkedCoalescingLiteralOf(crossed, () => null).value, null);
+  assert.equal(product.checkedCoalescingLiteralOf(nested, () => null).value, null);
+  const reads = [];
+  const observed = { ...signed, get operand() {
+    reads.push("sign");
+    return { ...parenthesized, get expression() { reads.push("parentheses"); return literal; } };
+  } };
+  for (let maximumWork = 0; maximumWork <= 3; maximumWork += 1) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const read = () => product.checkedCoalescingLiteralOf(observed, () => chargeWork(account, 1));
+    const answer = read();
+    if (maximumWork === 3) assert.equal(answer.kind === "complete" && answer.value === literal, true);
+    else {
+      assert.equal(answer.kind === "resource-stop" && answer.stop === accountFailure(account), true);
+      const retried = read();
+      assert.equal(retried.kind === "resource-stop" && retried.stop === answer.stop, true);
+    }
+    assert.deepEqual(reads, ["sign", "parentheses"].slice(0, maximumWork));
+  }
+});
+
 test("HIR tuple product proof follows admitted binding ordinals, not arbitrary initializer descendants", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2609,7 +2647,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedCoalescingLiteralOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeConstructorArgumentsOf", "nativeMethodArgumentsOf", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

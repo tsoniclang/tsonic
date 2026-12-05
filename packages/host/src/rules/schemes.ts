@@ -9,7 +9,7 @@ import type {
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
@@ -259,21 +259,38 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
         decision: { kind: "error", error }, selectedCandidate: null,
       });
       const evidence = operands.map(operand => operand.value);
-      if (value.operator === "conditional") {
+      if (value.operator === "conditional" || value.operator === "coalesce") {
         const paid = admitTypePublicationStep(work.typeWork, 1, 6);
         if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, input.origin(), work.unit);
-        const [guard, yes, no] = evidence;
-        if (evidence.length !== 3 || guard === undefined || yes === undefined || no === undefined || variable === null)
-          return callerDefect("a conditional requires its actual guard, arms and result position", input.origin());
-        const control = readType(deps.types, guard.type);
-        if (!(control.kind === "primitive" && control.primitive === "bool" || control.kind === "literal" && control.value.kind === "boolean")
-          || yes.type !== no.type)
-          return notDecidedYet("a conditional expression without its Boolean control and same-carrier arms", input.origin());
-        const result = yes.type;
+        const [first, second, third] = evidence;
+        if (first === undefined || second === undefined || variable === null)
+          return callerDefect("a selection requires its actual guard, arms and result position", input.origin());
+        let result: TyId;
+        let category: CategoryEvidence;
+        if (value.operator === "conditional") {
+          if (evidence.length !== 3 || third === undefined)
+            return callerDefect("a conditional requires its actual three operand roles", input.origin());
+          const control = readType(deps.types, first.type);
+          if (!(control.kind === "primitive" && control.primitive === "bool" || control.kind === "literal" && control.value.kind === "boolean")
+            || second.type !== third.type)
+            return notDecidedYet("a conditional expression without its Boolean control and same-carrier arms", input.origin());
+          result = second.type;
+          category = resultCategory([second, third]);
+        } else {
+          if (evidence.length !== 2) return callerDefect("a coalescence requires its actual two operand roles", input.origin());
+          let stop: TypePublicationStop | null = null;
+          const selected = nativeCoalescingResultOf(first.type, second.type, type =>
+            (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
+          if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+          if (selected.kind !== "selected")
+            return notDecidedYet("a coalescence without its native optional carrier and selected compatible fallback", input.origin());
+          result = selected.result;
+          category = selected.disposition === "left" ? first.category : selected.disposition === "right" ? second.category : resultCategory([first, second]);
+        }
         return ok({ bounds: [bound(input.contribution.key, variable, "producer", { error: null, value: {
-          type: result, component: { kind: "body", value: value.occurrence }, category: resultCategory([yes, no]),
+          type: result, component: { kind: "body", value: value.occurrence }, category,
           numeric: null, sum: null, nominal: null, pointer: null,
-        } })], decision: { kind: "conditional", result }, selectedCandidate: null });
+        } })], decision: { kind: "selection", result }, selectedCandidate: null });
       }
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);

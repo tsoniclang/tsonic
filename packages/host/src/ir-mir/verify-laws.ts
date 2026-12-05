@@ -9,7 +9,7 @@ import type {
 } from "./contract.js";
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
 import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
-import type { ControlFlow, MirAccessorSyntax, MirArgumentTransfers, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, FallbackRegion, MirArgumentTransfers, SelectedOperandSource, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
 import { ownershipOfMode } from "./local-ownership.js";
 import { selectedOperandLaws } from "./verify-accessors.js";
@@ -22,7 +22,8 @@ import { selectedOperandLaws } from "./verify-accessors.js";
 export function verifyLaws(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>, texts: WireTexts,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
-  operands: { readonly accessors: readonly MirAccessorSyntax[]; readonly argumentTransfers: MirArgumentTransfers | null;
+  operands: { readonly sources: readonly SelectedOperandSource[]; readonly argumentTransfers: MirArgumentTransfers | null;
+    readonly fallbackRegions: ReadonlyMap<NodeId, FallbackRegion> | null;
     readonly retain: (proof: AccessorFlow) => void } | null,
   meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
@@ -116,7 +117,7 @@ export function verifyLaws(
   const handedOut = new Uint8Array(body.locals.length);
   if (operands !== null && !admitWork(meter, 3)) return violations;
   const accessor = operands === null ? null
-    : selectedOperandLaws(body, context.source.root, operands.accessors, operands.argumentTransfers, nodes, places, control, texts, meter);
+    : selectedOperandLaws(body, context.source.root, operands.sources, operands.argumentTransfers, operands.fallbackRegions !== null, nodes, places, control, texts, meter);
   if (meter.exhausted) return violations;
   const rootOf = (place: PlaceId | null): number | null => {
     if (place === null) return null;
@@ -173,7 +174,7 @@ export function verifyLaws(
         if (start?.kind === "array-start") written(start.place);
       }
       if (statement.kind !== "assign") continue;
-      if (accessor !== null && (!accessor.operator(block, position, statement) || !accessor.definition(statement.place, statement))) return violations;
+      if (accessor !== null && (!accessor.operator(block, position, statement) || !accessor.definition(statement.place, statement, block))) return violations;
       written(statement.place);
       if (statement.value.kind === "address-of") handed(statement.value.place);
       else if (statement.value.kind === "closure") captured(statement.value.captures);
@@ -278,7 +279,9 @@ export function verifyLaws(
       if (parent !== undefined && parent.base.kind === "local" && densePosition(parent.base.local, body.locals.length)) {
         const local = body.locals[parent.base.local];
         const count = read(cellWrites, parent.base.local, 0);
-        if (local !== undefined && handedOut[parent.base.local] !== 1 && (presentOnEntry(local) ? count === 0 : count === 1)) {
+        const selected = count === 2 && local?.role.kind === "temporary" ? sourceOf(place.base.tir)?.node : undefined;
+        if (local !== undefined && handedOut[parent.base.local] !== 1 && (presentOnEntry(local) ? count === 0 : count === 1
+          || selected?.kind === "BinaryExpression" && selected.tsonic.role === "short-circuit" && selected.tsonic.selection.kind === "coalesce")) {
           stable[position] = 1;
         }
       }
@@ -336,8 +339,29 @@ export function verifyLaws(
   // as the contract states it, and the contract states the cost. Each block and record is visited once; a use is
   // one test of a stamp; within a chain of blocks a set is ended by advancing a counter.
   const incoming = new Uint32Array(control.length);
+  const regions = operands?.fallbackRegions ?? null;
+  const within = (current: FallbackRegion | null, required: FallbackRegion | null): boolean => {
+    if (required === null) return true;
+    while (current !== required && current !== null) {
+      if (!admitWork(meter, 1)) return false;
+      current = current.outer;
+    }
+    return current === required;
+  };
   const edge = (target: number): void => { incoming[target] = read(incoming, target, 0) + 1; };
-  for (const entry of control.entries) edge(entry);
+  for (const entry of control.entries) {
+    edge(entry);
+    if (regions !== null) {
+      if (!admitWork(meter, 2)) return violations;
+      const block = control.blockAt(entry);
+      if (block !== undefined && regions.has(block.tir.node)) reportAt("operation-selected", block.id, null);
+    }
+  }
+  if (regions !== null && !control.qualified && incoming[0] === 0) {
+    if (!admitWork(meter, 2)) return violations;
+    const first = control.blockAt(0);
+    if (first !== undefined && regions.has(first.tir.node)) reportAt("operation-selected", first.id, null);
+  }
   for (let position = 0; position < control.length; position += 1) {
     if (control.blockAt(position) !== undefined) for (const out of control.edgesAt(position)) edge(edgePosition(out));
   }
@@ -641,7 +665,16 @@ export function verifyLaws(
       const block = control.blockAt(position);
       if (block === undefined) return true;
       const edges = control.edgesAt(position);
+      if (regions !== null && !admitWork(meter, 1)) return false;
+      const scope = regions?.get(block.tir.node) ?? null;
       for (const [index, statement] of block.statements.entries()) {
+        if (regions !== null) {
+          if (!admitWork(meter, 1)) return false;
+          if (!within(scope, regions.get(statement.tir.node) ?? null)) {
+            if (meter.exhausted) return false;
+            reportAt("operation-selected", block.id, index);
+          }
+        }
         if (statement.kind === "assign") {
           useValue(statement.value, block.id, index);
           use(statement.place, block.id, index);
@@ -653,6 +686,32 @@ export function verifyLaws(
         } else if (statement.kind !== "array-range" && densePosition(statement.local, body.locals.length)) touched(statement.local);
       }
       const terminator = block.terminator;
+      if (regions !== null) {
+        if (!admitWork(meter, 1)) return false;
+        if (!within(scope, regions.get(terminator.tir.node) ?? null)) {
+          if (meter.exhausted) return false;
+          reportAt("operation-selected", block.id, null);
+        }
+        for (const out of edges) {
+          if (!admitWork(meter, 2)) return false;
+          const target = control.blockAt(edgePosition(out));
+          const required = target === undefined ? null : regions.get(target.tir.node) ?? null;
+          if (required === null || within(scope, required)) continue;
+          if (!admitWork(meter, 10)) return false;
+          const selection = required.selection;
+          const from = sourceOf(terminator.tir)?.node;
+          const arm = terminator.kind === "switch" && terminator.targets.length === 1 ? terminator.targets[0] : undefined;
+          const constant = arm === undefined ? undefined : body.constants[arm.constant];
+          const left = selection.left.tsonic;
+          if (required.outer !== scope || terminator.kind !== "switch" || terminator.step !== null
+            || from !== selection && from !== selection.left || out.kind !== "normal" || arm?.target !== out.target
+            || terminator.otherwise === arm.target || left === null || !("convertedType" in left) || constant?.type !== left.convertedType
+            || constant.value.kind !== "literal" || constant.value.value.kind !== "absence")
+            reportAt("operation-selected", block.id, null);
+          else if (accessor !== null && !accessor.coalescingView(block, selection,
+            checkedAt.get(selection.id * 6 + viewKind({ kind: "refined" }))?.place ?? null)) return false;
+        }
+      }
       switch (terminator.kind) {
         case "goto": case "unreachable": break;
         case "switch": {
@@ -698,6 +757,26 @@ export function verifyLaws(
               || absent.receiver !== null || absent.arguments.length !== 0 || absent.step !== null) {
               reportAt("check-place-exact", block.id, null);
             } else availableOnPresent = view.place;
+          } else if (node?.kind === "BinaryExpression" && node.tsonic.role === "short-circuit"
+            && node.tsonic.selection.kind === "coalesce") {
+            const view = checkedAt.get(node.id * 6 + viewKind({ kind: "refined" }));
+            if (view !== undefined) {
+              if (!admitWork(meter, 12)) return false;
+              const left = node.left.tsonic;
+              const only = terminator.targets.length === 1 ? terminator.targets[0] : undefined;
+              const constant = only === undefined ? undefined : body.constants[only.constant];
+              const presentEdge = edges[1];
+              if (stable[view.place] !== 1 || terminator.operand.kind !== "place" || terminator.operand.place !== view.base.place
+                || terminator.step !== null || only === undefined || only.target === terminator.otherwise
+                || left === null || !("convertedType" in left) || constant?.type !== left.convertedType || constant.value.kind !== "literal"
+                || constant.value.value.kind !== "absence" || edges.length !== 2 || presentEdge === undefined
+                || incoming[edgePosition(presentEdge)] !== 1)
+                reportAt("check-place-exact", block.id, null);
+              else {
+                if (accessor === null) reportAt("operation-selected", block.id, null);
+                availableOnPresent = view.place;
+              }
+            }
           }
           for (const [index, edge] of edges.entries()) {
             if (availableOnPresent !== null && index === 1 && !begin(availableOnPresent)) return false;
@@ -1102,6 +1181,8 @@ function decisionOfView(base: ProjectedBase, source: SourceNode | undefined): Vi
   const payload = source.node.tsonic;
   if (base.projection.kind === "refined") {
     if (source.node.kind === "BindingElement" && source.node.tsonic.role === "field-binding" && source.node.tsonic.present !== null)
+      return { check: { kind: "branch" }, receiver: null };
+    if (source.node.kind === "BinaryExpression" && source.node.tsonic.role === "short-circuit" && source.node.tsonic.selection.kind === "coalesce")
       return { check: { kind: "branch" }, receiver: null };
     const narrowing = payload !== null && "narrowing" in payload ? payload.narrowing : null;
     return { check: narrowing !== null && narrowing.kind !== "identity" ? { kind: "required", failure: narrowing.failure } : { kind: "none" }, receiver: null };

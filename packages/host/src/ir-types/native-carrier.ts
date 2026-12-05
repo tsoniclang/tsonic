@@ -1,8 +1,8 @@
 import type { DefId, TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf,
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, OptionalValueDomainOf,
   SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
-import { isNativeIntegerPrimitive } from "./native-facts.js";
+import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
 
 function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]): boolean {
   if (left === null || right === null || left.value.node !== right.value.node) return false;
@@ -302,6 +302,26 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
   return base.kind === "primitive" && base.primitive === "bool"
     ? { kind: "optional-value", payload: "boolean", present, category: booleanOrAbsence }
     : { kind: "not-optional-value" };
+};
+
+export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, typeOf) => {
+  const selected = typeOf(left);
+  if (selected === null) return { kind: "resource-stop" };
+  if (selected?.kind === "intrinsic" && selected.intrinsic === "absence" || selected?.kind === "literal" && selected.value.kind === "absence")
+    return { kind: "selected", result: right, disposition: "right" };
+  if (selected?.kind === "string" || selected?.kind === "literal" || selected?.kind === "primitive"
+    && (selected.primitive === "bool" || isNativeBinaryFloatPrimitive(selected.primitive) || isNativeIntegerPrimitive(selected.primitive)))
+    return { kind: "selected", result: left, disposition: "left" };
+  if (selected?.kind !== "optional") return { kind: "unavailable" };
+  let missing = false;
+  const domain = optionalValueDomainOf(selected, type => {
+    const term = typeOf(type);
+    if (term === undefined) missing = true;
+    return term ?? null;
+  });
+  if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
+  return domain.kind === "optional-value" && (right === left || right === domain.present)
+    ? { kind: "selected", result: right, disposition: "dynamic" } : { kind: "unavailable" };
 };
 
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent) => {

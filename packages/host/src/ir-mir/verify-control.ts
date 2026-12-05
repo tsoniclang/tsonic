@@ -1,7 +1,7 @@
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { ElementAccessExpression, Expression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { BinaryExpression, ElementAccessExpression, Expression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, ParameterMapping } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
@@ -348,6 +348,11 @@ export interface SourceNode {
   readonly bodies: ReadonlySet<BodyId>;
 }
 
+export interface FallbackRegion {
+  readonly selection: BinaryExpression<TypedPhase>;
+  readonly outer: FallbackRegion | null;
+}
+
 /** The account of one body's verification (`MirVerificationLimits`). A pass stops reading once it is exhausted. */
 export interface WorkMeter {
   spent: number;
@@ -425,6 +430,7 @@ const mirOccurrenceSlots: ChapterSyntaxSlots = function* (subject) {
 };
 
 export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+export type SelectedOperandSource = MirAccessorSyntax | BinaryExpression<TypedPhase>;
 export type MirArgumentTransfers = ReadonlyMap<NodeId, TirSelectedArguments>;
 export function argumentRequiresTransferProof(mapping: ParameterMapping | undefined):
   mapping is Extract<ParameterMapping, { readonly kind: "sum-argument" | "converted-argument" }> {
@@ -466,7 +472,8 @@ function retainCallResult(saved: Set<NodeId> | null, node: NodeId, meter: WorkMe
 
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverArgumentTransfers: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
-    readonly accessors: readonly MirAccessorSyntax[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
+    readonly sources: readonly SelectedOperandSource[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
+    readonly fallbackRegions: ReadonlyMap<NodeId, FallbackRegion> | null;
     readonly callableReads: ((node: NodeId) => boolean) | null;
     readonly savedCallResults: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
@@ -504,7 +511,8 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
     return edge?.node === node ? edge.ordinal : null;
   };
   let cleanup = false;
-  let accessors: MirAccessorSyntax[] | null = null;
+  let fallbackRegions: Map<NodeId, FallbackRegion> | null = null;
+  let sources: SelectedOperandSource[] | null = null;
   let callableReads: Set<NodeId> | null = null;
   let savedCallResults: Set<NodeId> | null = null;
   let argumentTransfers: Map<NodeId, TirSelectedArguments> | null = null;
@@ -524,14 +532,38 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
     if (!admitWork(meter, 1)) return null;
     const node = subject.node;
     cleanup ||= node.kind === "TryStatement" && node.finallyBlock !== null;
+    let region: FallbackRegion | null = null;
+    if (fallbackRegions !== null) {
+      if (!admitWork(meter, 1)) return null;
+      region = fallbackRegions.get(node.id) ?? null;
+      if (region === null && node.parent !== null) {
+        if (!admitWork(meter, 1)) return null;
+        region = fallbackRegions.get(node.parent) ?? null;
+        if (region !== null) {
+          if (!admitWork(meter, 1)) return null;
+          fallbackRegions.set(node.id, region);
+        }
+      }
+    }
+    if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.tsonic.selection.kind === "coalesce"
+      && node.tsonic.selection.disposition === "dynamic") {
+      if (!admitWork(meter, 2)) return null;
+      const left = node.left.tsonic;
+      if (left !== null && "convertedType" in left) {
+        if (!admitWork(meter, fallbackRegions === null ? 4 : 3)) return null;
+        (fallbackRegions ??= new Map()).set(node.right.id, { selection: node, outer: region });
+        if (!admitWork(meter, sources === null ? 2 : 1)) return null;
+        (sources ??= []).push(node);
+      }
+    }
     let payload: TirSyntaxOccurrence["tsonic"];
     if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
       const value = node.tsonic;
       payload = value;
       if ("selection" in value && (value.role === "value" || value.role === "assignment-target") && value.selection.kind === "decided"
         && value.selection.decision.decision.location.kind === "accessor") {
-        if (!admitWork(meter, accessors === null ? 2 : 1)) return null;
-        (accessors ??= []).push(node);
+        if (!admitWork(meter, sources === null ? 2 : 1)) return null;
+        (sources ??= []).push(node);
       }
     } else payload = node.tsonic;
     if (nodes.has(node.id)) throw new TypeError("The selected source roots contain conflicting syntax occurrences.");
@@ -655,7 +687,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   if (retained !== null && !admitWork(meter, 1)) return null;
   const returned = savedCallResults;
   if (returned !== null && !admitWork(meter, 1)) return null;
-  return { nodes, cleanup, accessors, argumentTransfers, callableReads: retained === null ? null : node => retained.has(node),
+  return { nodes, cleanup, sources, argumentTransfers, fallbackRegions, callableReads: retained === null ? null : node => retained.has(node),
     savedCallResults: returned === null ? null : node => returned.has(node) };
 }
 

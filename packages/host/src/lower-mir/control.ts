@@ -137,11 +137,15 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
   }
   const head = lowering.state.current;
   if (head === null) return callerDefect("a short-circuit expression has no executing split", node.origin);
-  if (left.storage !== rawType(payload)) return notLoweredYet("a selected result storage embedding", node.origin);
+  const resultType = rawType(payload);
+  const present = selected.kind === "coalesce" && store === null && left.storage !== resultType;
+  if (!present && left.storage !== resultType) return notLoweredYet("a selected result storage embedding", node.origin);
   const site = siteOf(lowering.body, node);
-  const place = discard === null ? temporary(lowering, rawType(payload), site) : null;
+  const saved = present && discard === null ? holdReceiver(lowering, left) : null;
+  if (present && discard === null && saved === null) return false;
+  const place = discard === null ? temporary(lowering, resultType, site) : null;
   if (discard === null && place === null) return false;
-  const guard = place !== null && left.pendingRead ? { block: head.id, value: left } : null;
+  const guard = place !== null && !present && left.pendingRead ? { block: head.id, value: left } : null;
   const separateForward = place !== null && guard === null;
   const forward = separateForward ? newBlock(lowering.state, siteOf(lowering.body, node.left)) : null;
   if (separateForward && forward === null) return false;
@@ -150,13 +154,19 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
   const exit = newBlock(lowering.state, site);
   if (exit === null) return false;
   const retained = forward ?? exit;
-  const operand: MirOperand = place !== null && guard !== null ? { kind: "place", place } : left.operand;
+  const operand: MirOperand = saved !== null ? { kind: "place", place: saved }
+    : place !== null && guard !== null ? { kind: "place", place } : left.operand;
   const switchSite = discard !== null && left.pendingRead ? left.site : site;
   terminate(lowering.state, { ...switchSite, kind: "switch", operand,
     targets: [{ constant, target: rightOnMatch ? right : retained }], otherwise: rightOnMatch ? retained : right, step: null });
   if (forward !== null && place !== null) {
     enterBlock(lowering.state, forward);
-    if (!assignSelected(lowering, node, place, left)) return false;
+    if (saved === null) {
+      if (!assignSelected(lowering, node, place, left)) return false;
+    } else {
+      const view = newPlace(lowering.state, { kind: "checked", place: saved, projection: { kind: "refined" }, tir: site.tir }, resultType, site.origin);
+      if (view === null || !assignSelected(lowering, node, place, held(view, resultType, site))) return false;
+    }
     terminate(lowering.state, { ...site, kind: "goto", target: exit });
   }
   enterBlock(lowering.state, right);

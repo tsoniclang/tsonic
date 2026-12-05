@@ -6,7 +6,7 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
-import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, extentReceiver, findSourceNode, read, reversePostorder, selectedStaticField, selectedStaticRead } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
@@ -1467,6 +1467,14 @@ export function verifyValues(
         if (source?.kind === "BindingElement" && source.tsonic.role === "field-binding"
           && (source.tsonic.present !== place.storage || source.tsonic.field.decision.read !== parent.storage))
           report("projection-type", site);
+        if (source?.kind === "BinaryExpression" && source.tsonic.role === "short-circuit" && source.tsonic.selection.kind === "coalesce") {
+          if (!admitWork(meter, 1)) return result;
+          const selected = nativeCoalescingResultOf(parent.storage, place.storage,
+            type => admitWork(meter, 1) ? term(type) ?? undefined : null);
+          if (meter.exhausted) return result;
+          if (parent.storage === place.storage || selected.kind !== "selected" || selected.disposition !== "dynamic" || selected.result !== source.tsonic.type)
+            report("projection-type", site);
+        }
         const payload = source?.tsonic;
         const narrowing = payload != null && "narrowing" in payload ? payload.narrowing : null;
         if (narrowing != null && narrowing.kind !== "identity") {

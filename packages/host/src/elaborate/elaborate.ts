@@ -6,13 +6,13 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedClosedClosureTemplateOf, checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedClosedClosureTemplateOf, checkedCoalescingLiteralOf, checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
@@ -454,7 +454,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const originAt = (position: number): Origin => requirePresent(nodes[position], failure("compiler defect", "a position without a node", rootOrigin)).origin;
 
   const operations: (TypedOperation | undefined)[] = [];
-  let conditionals: Map<number, TyId> | null = null;
+  let selections: Map<number, TyId | { readonly left: TyId; readonly right: TyId; readonly result: TyId;
+    readonly disposition: "left" | "right" | "dynamic" }> | null = null;
   const flows: (Flow | undefined)[] = [];
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
@@ -486,13 +487,30 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const origin = originAt(position);
     const decision = solved.decision;
     if (constraint.kind === "op") {
-      if (constraint.operator === "conditional") {
-        if (nodes[position]?.kind !== "ConditionalExpression" || conditionals?.has(position) || decision.kind !== "conditional"
-          || constraint.operands.length !== 3 || finalType(constraint.result, origin) !== decision.result)
-          return callerDefect("a conditional must retain its actual authored selection and solved result", origin);
-        const paid = admitTypePublicationStep(deps.typeWork, 1, conditionals === null ? 2 : 1);
-        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
-        (conditionals ??= new Map()).set(position, decision.result);
+      if (constraint.operator === "conditional" || constraint.operator === "coalesce") {
+        const node = nodes[position];
+        const conditional = constraint.operator === "conditional";
+        const matches = conditional ? node?.kind === "ConditionalExpression"
+          : node?.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken";
+        if (!matches || selections?.has(position) || decision.kind !== "selection"
+          || constraint.operands.length !== (conditional ? 3 : 2) || finalType(constraint.result, origin) !== decision.result)
+          return callerDefect("a selection must retain its actual authored roles and solved result", origin);
+        const unit = { query: "elaborateBody", key: body.body };
+        const paid = admitTypePublicationStep(deps.typeWork, conditional ? 1 : 4, (selections === null ? 2 : 1) + (conditional ? 0 : 1));
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        if (constraint.operator === "coalesce") {
+          const [first, second] = constraint.operands;
+          if (first === undefined || second === undefined) return callerDefect("a coalescence needs both solved operands", origin);
+          const left = finalType(first, origin);
+          const right = finalType(second, origin);
+          let stop: TypePublicationStop | null = null;
+          const selected = nativeCoalescingResultOf(left, right, type =>
+            (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
+          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
+          if (selected.kind !== "selected" || selected.result !== decision.result)
+            return callerDefect("a coalescence must preserve the solved native operand carriers", origin);
+          (selections ??= new Map()).set(position, { left, right, result: selected.result, disposition: selected.disposition });
+        } else (selections ??= new Map()).set(position, decision.result);
         continue;
       }
       if (operations[position] !== undefined) callerDefect("two operator decisions at one occurrence", origin);
@@ -567,8 +585,35 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       operations[position] = { decision: decision.operation, permissionScope: null };
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
-      if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || !decision.equivalent
-        || finalType(constraint.left, origin) !== finalType(constraint.right, origin))
+      if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || constraint.sourceView === "direct" && !decision.equivalent)
+        return callerDefect("a carrier equality requires its actual binary operand roles", origin);
+      const leftType = finalType(constraint.left, origin);
+      const rightType = finalType(constraint.right, origin);
+      if (constraint.sourceView === "optional-present") {
+        if (node.tsonic.role !== "short-circuit" || node.operatorToken.kind !== "QuestionQuestionToken")
+          return callerDefect("an optional-present demand must belong to an authored coalescence", origin);
+        const unit = { query: "elaborateBody", key: body.body };
+        const admission = admitTypePublicationStep(deps.typeWork, 4);
+        if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
+        const literal = checkedCoalescingLiteralOf(node.right, () => admitTypePublicationStep(deps.typeWork));
+        if (literal.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, literal.stop, origin, unit);
+        const selected = literal.value === null ? undefined : variables[nodePosition(literal.value.id)];
+        const target = deps.typeOf(constraint.right);
+        const operation = constraints.constraints[solved.constraint.index + 1];
+        if (selected?.kind !== "literal-decision" || target.kind !== "open" || target.group !== solution.group || selected.id !== target.variable
+          || operation?.kind !== "op" || operation.operator !== "coalesce" || operation.occurrence.body !== constraint.occurrence.body
+          || operation.occurrence.node !== node.id || operation.operands.length !== 2 || operation.operands[0] !== constraint.left)
+          return callerDefect("a coalescing carrier demand must retain its actual literal and left operand", origin);
+        let stop: TypePublicationStop | null = null;
+        const carrier = nativeCoalescingResultOf(leftType, rightType, type =>
+          (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
+        if (carrier.kind !== "selected" || (carrier.disposition === "dynamic") !== decision.equivalent
+          || decision.equivalent && leftType === rightType)
+          return callerDefect("a coalescing carrier demand must retain the left operand's present type", origin);
+        continue;
+      }
+      if (leftType !== rightType)
         return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
       if (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
@@ -1182,6 +1227,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     demands[nodePosition(arm.id)] = { kind: "selected", control, when };
   };
   const demandRight = (node: BinaryExpression<CheckedPhase>, logical: ShortCircuitOperator): void => {
+    if (logical === "coalesce" && node.tsonic.role === "short-circuit") {
+      const plan = selections?.get(nodePosition(node.id));
+      if (typeof plan !== "object") return callerDefect("a coalescing demand needs its selected carriers", node.origin);
+      if (plan.disposition !== "dynamic") {
+        demands[nodePosition(node.right.id)] = plan.disposition === "left" ? { kind: "never", control: node.left.id } : { kind: "always" };
+        return;
+      }
+    }
     demandArm(node.left.id, node.right, logical === "and" ? "true" : logical === "or" ? "false" : "absent");
   };
   const names: ({ readonly resolution: TirResolution; readonly storage: TyId; readonly role: "value" | "assignment-target";
@@ -1449,13 +1502,22 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     if (role === "short-circuit") {
       const logical = shortCircuitOperatorOf(node.operatorToken.kind, role);
-      const result = node.tsonic.value.views.read;
-      if (logical === null || result.kind !== "available")
-        return callerDefect("a short-circuit expression without its actual checked operator and result", node.origin);
-      const selection = shortCircuitOf(node, logical, result.value, values[nodePosition(node.left.id)]?.convertedType, values[nodePosition(node.right.id)]);
+      const checked = node.tsonic.value.views.read;
+      const plan = logical === "coalesce" ? selections?.get(position) : undefined;
+      const result = logical === "coalesce" ? typeof plan === "object" ? plan.result : undefined : checked.kind === "available" ? checked.value : undefined;
+      if (logical === null || result === undefined)
+        return callerDefect("a short-circuit expression without its actual operator and selected result", node.origin);
+      if (logical === "coalesce") selections?.delete(position);
+      const left = values[nodePosition(node.left.id)]?.convertedType;
+      const right = values[nodePosition(node.right.id)];
+      if (typeof plan === "object" && (plan.left !== left || plan.right !== right?.convertedType))
+        return callerDefect("a coalescence requires its actual solved child values", node.origin);
+      const selection: TirSelection = typeof plan === "object"
+        ? { kind: "coalesce", control: node.left.id, right: node.right.id, disposition: plan.disposition }
+        : shortCircuitOf(node, logical, result, left, right);
       return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null, left: expressionOf(node.left),
         operatorToken: { ...header(node.operatorToken), kind: node.operatorToken.kind, tsonic: null }, right: expressionOf(node.right),
-        tsonic: { role, selection, ...valueOf(position, result.value, node.origin) } };
+        tsonic: { role, selection, ...valueOf(position, result, node.origin) } };
     }
     if (role === "assignment") {
       const left = expressionOf(node.left);
@@ -2061,9 +2123,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           visit(node.condition);
           return;
         }
-        const result = conditionals?.get(position);
-        if (result === undefined) return callerDefect("a conditional expression without its actual solved result", node.origin);
-        conditionals?.delete(position);
+        const result = selections?.get(position);
+        if (typeof result !== "number") return callerDefect("a conditional expression without its actual solved result", node.origin);
+        selections?.delete(position);
         const guard = values[nodePosition(node.condition.id)]?.convertedType;
         const control = guard === undefined ? null : readType(deps.types, guard);
         const type = readType(deps.types, result);

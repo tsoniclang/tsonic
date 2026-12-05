@@ -8403,7 +8403,42 @@ for (const kind of ["DeleteExpression", "TypeOfExpression", "VoidExpression"]) {
   });
 }
 
-for (const [token, kind] of [["BarBarToken", "or"], ["QuestionQuestionToken", "coalesce"],
+for (const [disposition, storage] of [["left", "boolean"], ["right", "null"], ["dynamic", "boolean | null"]]) {
+  test(`F4 actual QuestionQuestionToken/${disposition} demand endpoints retain complete outcomes`, async () => {
+    const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+    const input = analysisInput(await loadFrontFixture(), "sdk-minimal",
+      `export function pick(value: ${storage}, other: boolean): boolean { return value ?? other; }`, ["pick"]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+    const body = reader.bodyOf({ body: reader.source.tree.statements.nodes[0].tsonic.body, bindings: { kind: "parametric" } });
+    const expression = body.root.statements.nodes[0].expression;
+    const selection = expression.tsonic.selection;
+    const offered = expression.right.tsonic;
+    const demand = offered.demand;
+    assert.deepEqual(selection, { kind: "coalesce", control: expression.left.id, right: expression.right.id, disposition });
+    assert.deepEqual(demand, disposition === "right" ? { kind: "always" } : disposition === "left"
+      ? { kind: "never", control: expression.left.id } : { kind: "selected", control: expression.left.id, when: "absent" });
+    const verify = () => product.verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body).violations
+      .map(row => [row.rule, row.site.node]);
+    assert.deepEqual(verify(), []);
+    offered.demand = disposition === "right" ? { kind: "never", control: expression.left.id } : { kind: "always" };
+    assert.deepEqual(verify(), [["controlled-demand", expression.right.id]]);
+    offered.demand = demand;
+    selection.control = expression.right.id;
+    assert.ok(verify().some(([rule, node]) => rule === "controlled-demand" && node === expression.id));
+    selection.control = expression.left.id;
+    selection.disposition = disposition === "left" ? "right" : "left";
+    assert.ok(verify().some(([rule, node]) => rule === "operation-type" && node === expression.id));
+  });
+}
+
+for (const [token, kind] of [["BarBarToken", "or"],
   ["BarBarEqualsToken", "or"], ["QuestionQuestionEqualsToken", "coalesce"]]) {
   for (const disposition of ["left", "right", "dynamic"]) {
     test(`F4 actual ${token}/${disposition} demand endpoints retain complete outcomes`, () => {

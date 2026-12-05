@@ -5,11 +5,11 @@ import type { IterateFunctionHeaderSlots, IterateParameterHeaderSlots, IterateSo
 import { iterateFunctionHeaderSlots as functionSlots, iterateParameterHeaderSlots as parameterSlots,
   iterateSourceFileHeaderSlots as sourceFileSlots, iterateSyntaxChildSlots as childSlots,
   prepareFunctionHeader as functionShape, prepareSourceFileHeader as sourceFileShape, prepareSyntaxStructure as structure } from "./children.js";
-import { checkedContextualTupleAssertionOf as contextualTupleAssertion, indexSyntaxTree as index, unparenthesizedExpression as unparenthesized,
+import { checkedCoalescingLiteralOf as coalescingLiteral, checkedContextualTupleAssertionOf as contextualTupleAssertion, indexSyntaxTree as index, unparenthesizedExpression as unparenthesized,
   visitCheckedInferredTupleProducts as visitInferredTupleProducts,
   walkCheckedModuleExecution as walkExecution, walkSyntaxForest as walkForest, walkSyntaxTree as walk } from "./walk.js";
 import { prepareSyntaxArgumentList as argumentList } from "./control-slots.js";
-import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
+import type { CheckedCoalescingLiteralOf, CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
@@ -125,6 +125,7 @@ export const copyCheckedModule: CopyCheckedModule = copyModule;
 export const copyCheckedContent: CopyCheckedContent = copyContent;
 export const projectCheckedContent: ProjectCheckedContent = projectContent;
 export const unparenthesizedExpression: UnparenthesizedExpression = unparenthesized;
+export const checkedCoalescingLiteralOf: CheckedCoalescingLiteralOf = coalescingLiteral;
 export const checkedContextualTupleAssertionOf: CheckedContextualTupleAssertionOf = contextualTupleAssertion;
 export const visitCheckedInferredTupleProducts: VisitCheckedInferredTupleProducts = visitInferredTupleProducts;
 export const parseHir: ParseHir = parse;

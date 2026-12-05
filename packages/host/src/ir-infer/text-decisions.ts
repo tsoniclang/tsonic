@@ -310,12 +310,12 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     const iteration = read("iteration", () => iteratorSchema, value => value.iteration);
     return { fields: [iteration], value: () => ({ kind: "iteration", iteration: iteration.value() }) };
   });
-  const conditionalDecisionSchema = recordSchema<Extract<ConstraintDecision, { readonly kind: "conditional" }>>("ConditionalDecision", "conditional", read => {
+  const selectionDecisionSchema = recordSchema<Extract<ConstraintDecision, { readonly kind: "selection" }>>("SelectionDecision", "selection", read => {
     const result = read("result", () => tSchema, value => value.result);
-    return { fields: [result], value: () => ({ kind: "conditional", result: result.value() }) };
+    return { fields: [result], value: () => ({ kind: "selection", result: result.value() }) };
   });
   const constraintDecisionSchema: RecordSchema<ConstraintDecision> = unionSchema<ConstraintDecision>("ConstraintDecision",
-    () => [equalityDecisionSchema, flowDecisionSchema, literalDecisionSchema, memberConstraintDecisionSchema, indexConstraintDecisionSchema, callDecisionSchema, constructDecisionSchema, operatorConstraintDecisionSchema, conditionalDecisionSchema, constructionDecisionSchema, protocolDecisionSchema, iterationDecisionSchema, refinementConstraintDecisionSchema, dischargeDecisionSchema, defaultDecisionSchema, closureConstraintDecisionSchema, deferredConstraintDecisionSchema, errorDecisionSchema], value => {
+    () => [equalityDecisionSchema, flowDecisionSchema, literalDecisionSchema, memberConstraintDecisionSchema, indexConstraintDecisionSchema, callDecisionSchema, constructDecisionSchema, operatorConstraintDecisionSchema, selectionDecisionSchema, constructionDecisionSchema, protocolDecisionSchema, iterationDecisionSchema, refinementConstraintDecisionSchema, dischargeDecisionSchema, defaultDecisionSchema, closureConstraintDecisionSchema, deferredConstraintDecisionSchema, errorDecisionSchema], value => {
     switch (value.kind) {
       case "error": return errorDecisionSchema.stage(value);
       case "eq": return equalityDecisionSchema.stage(value);
@@ -326,7 +326,7 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
       case "call": return callDecisionSchema.stage(value);
       case "construct": return constructDecisionSchema.stage(value);
       case "op": return operatorConstraintDecisionSchema.stage(value);
-      case "conditional": return conditionalDecisionSchema.stage(value);
+      case "selection": return selectionDecisionSchema.stage(value);
       case "construct-literal": return constructionDecisionSchema.stage(value);
       case "protocol": return protocolDecisionSchema.stage(value);
       case "iteration": return iterationDecisionSchema.stage(value);

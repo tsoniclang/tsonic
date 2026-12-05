@@ -866,6 +866,40 @@ test("native presence comparison borrows only the actual optional payload", asyn
   }
 });
 
+test("coalescence selects only the actual native domain and stops before the next type row", () => {
+  const arena = createTypeInterner();
+  const put = term => insertFixtureType(product, arena, term);
+  const integer = put({ kind: "primitive", primitive: "int32" });
+  const optional = put({ kind: "optional", value: integer });
+  const absence = put({ kind: "intrinsic", intrinsic: "absence" });
+  const string = put({ kind: "string" });
+  const object = put({ kind: "shape", members: [], calls: [], constructs: [], indexes: [] });
+  const choose = (left, right, reader = type => readType(arena, type)) => product.nativeCoalescingResultOf(left, right, reader);
+  for (const [left, right, result, disposition] of [[integer, string, integer, "left"], [absence, integer, integer, "right"],
+    [optional, integer, integer, "dynamic"], [optional, optional, optional, "dynamic"]]) {
+    assert.deepEqual(choose(left, right), { kind: "selected", result, disposition });
+  }
+  assert.deepEqual(choose(optional, string), { kind: "unavailable" });
+  assert.deepEqual(choose(object, integer), { kind: "unavailable" });
+  assert.deepEqual(choose(optional, integer, type => type === optional ? readType(arena, type) : undefined), { kind: "unavailable" });
+  for (const maximumWork of [0, 1, 2]) {
+    const work = product.createTypePublicationWork({ maximumWork, maximumCreatedRecords: 0 });
+    const reads = [];
+    const result = choose(optional, integer, type => {
+      if (product.admitTypePublicationStep(work, 1, 0) !== null) return null;
+      reads.push(type);
+      return readType(arena, type);
+    });
+    assert.deepEqual(reads, [optional, integer].slice(0, maximumWork));
+    assert.deepEqual(result, maximumWork === 2 ? { kind: "selected", result: integer, disposition: "dynamic" } : { kind: "resource-stop" });
+    if (maximumWork < 2) {
+      const stop = product.typePublicationRefusalOf(work);
+      assert.ok(stop);
+      assert.equal(product.admitTypePublicationStep(work, 1, 0), stop);
+    }
+  }
+});
+
 test("optional domain evidence keeps the selected numeric or string carrier and complementary Boolean members", async () => {
   const { isNativeIntegerPrimitive, optionalValueDomainOf } = await import("../../packages/host/dist/ir-types/index.js");
   assert.equal(isNativeIntegerPrimitive("boolean"), false);

@@ -2,7 +2,7 @@ import type { ApplicationSyntaxReceipt, ArrayLiteralExpression, BindingElement, 
   DefaultInitializerOwner, BindingElementSyntaxReceipt, OrdinarySyntaxPhase, Phase, SyntaxArgumentListReceipt, SyntaxForest, SyntaxNode, SyntaxRootSlot, SyntaxWalkAdmission, UnparenthesizedExpression,
   SyntaxCallArgumentsImage, SyntaxInitializerImage, VisitCheckedInferredTupleProducts, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
 import type { BodyId, CandidateListId, DefId, Derivation, ItemNodeRef, LocalId, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { HirResolution } from "./contract.js";
+import type { CheckedCoalescingLiteralOf, HirResolution } from "./contract.js";
 import type { MemberKey } from "../ir-types/contract.js";
 import type { CheckerDiagnosticRef } from "../diag/contract.js";
 import type { HirBindingTarget } from "./contract.js";
@@ -16,6 +16,24 @@ import { missingStructure } from "./child-slot-storage.js";
 export const unparenthesizedExpression: UnparenthesizedExpression = expression => {
   while (expression.kind === "ParenthesizedExpression") expression = expression.expression;
   return expression;
+};
+
+export const checkedCoalescingLiteralOf: CheckedCoalescingLiteralOf = (expression, admit) => {
+  let operand = expression;
+  let sign = false;
+  let parent: NodeId | null = null;
+  for (;;) {
+    const stopped = admit();
+    if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+    if (parent !== null && operand.parent !== parent) return { kind: "complete", value: null };
+    parent = operand.id;
+    if (operand.kind === "ParenthesizedExpression") operand = operand.expression;
+    else if (!sign && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
+      && (operand.operator === "PlusToken" || operand.operator === "MinusToken")) {
+      sign = true;
+      operand = operand.operand;
+    } else return { kind: "complete", value: operand.kind === "NumericLiteral" && operand.tsonic.role === "value" ? operand : null };
+  }
 };
 
 function noContextualTupleProduct(): { readonly kind: "complete"; readonly value: null } {

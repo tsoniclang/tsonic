@@ -287,7 +287,7 @@ test("closed and variable storage equality operands must agree with the final li
   const solved = { constraint, decision: { kind: "eq", equivalent: true } };
   for (const [left, reads] of [[0, []], [2, [1]]]) {
     const original = { types, nodes: [{ owner: source, ids: [0, 1] }],
-      constraints: [constraintSet([{ kind: "eq", occurrence, left, right: 1 }], [variable, other])],
+      constraints: [constraintSet([{ kind: "eq", occurrence, sourceView: "direct", left, right: 1 }], [variable, other])],
       contributions: [{ key, reads, bounds: [0], constraint }],
       solution: { ...completeSolution(), variables: [final, otherFinal], constraints: [solved], checks: [check] } };
     fullEqual(product.verifyInference(verificationInput(original)), [], "the actual agreed carrier");
@@ -306,7 +306,7 @@ test("closed and variable storage equality operands must agree with the final li
 });
 
 test("duplicate inventories and each stable group ordering retain their complete positional findings", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const set = { ...constraintSet([equality], [localVariable(0)]), candidates: [{ id: 0, candidates: [candidate] }] };
@@ -365,7 +365,7 @@ test("duplicate inventories and each stable group ordering retain their complete
 });
 
 test("constraint, candidate and contribution references are qualified complete records", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
   const contribution = { key, reads: [], bounds: [], constraint: { body, index: 0 } };
   const original = { constraints: [constraintSet([equality])], contributions: [contribution] };
@@ -515,7 +515,7 @@ test("candidate inventories retain HIR original ordinals instead of dense list p
 });
 
 test("open terms are resolved and owned transitively but never published as final solution types", () => {
-  const equality = { kind: "eq", occurrence, left: 1, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 1, right: 0 };
   const closed = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "string" }], signatures: [signature] };
   const variable = localVariable(0);
   ruleCase("open-term-resolves", { constraints: [constraintSet([equality], [variable])], types: closed },
@@ -540,7 +540,7 @@ test("ordinary peer arena holes retain missing rows through the one canonical ve
   const missingType = violation("qualified-reference", groupSite, "type-reference");
   const missingSignature = violation("qualified-reference", groupSite, "signature-reference");
   const missingRoot = violation("qualified-reference", constraintSite(0), "types");
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const check = (types, expected, constraints = [constraintSet()]) =>
     fullEqual(product.verifyInference(verificationInput({ types, constraints })), expected,
       "complete ordinary arena/reference vector, including the canonical missing-row result");
@@ -616,7 +616,7 @@ test("ordinary peer arena holes retain missing rows through the one canonical ve
 test("open variable references keep their numeric domain through actual type and signature closure", () => {
   const primitive = { kind: "primitive", primitive: "int32" };
   const variable = localVariable(0);
-  const equality = root => ({ kind: "eq", occurrence, left: root, right: 0 });
+  const equality = root => ({ kind: "eq", occurrence, sourceView: "direct", left: root, right: 0 });
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const rows = value => {
@@ -699,8 +699,8 @@ test("the seven final-record footprint kinds retain every dependency and explici
   signatures: [signature, { ...signature, id: 1, declaration: null, owner: null, receiver: 3, result: 2 }] };
   const variables = [localVariable(0), localVariable(1)];
   const rows = [
-    [{ kind: "eq", occurrence, left: 3, right: 4 }, { kind: "equality", direction: "left-to-right" }, [0, 1]],
-    [{ kind: "eq", occurrence, left: 4, right: 3 }, { kind: "equality", direction: "right-to-left" }, [0, 1]],
+    [{ kind: "eq", occurrence, sourceView: "direct", left: 3, right: 4 }, { kind: "equality", direction: "left-to-right" }, [0, 1]],
+    [{ kind: "eq", occurrence, sourceView: "direct", left: 4, right: 3 }, { kind: "equality", direction: "right-to-left" }, [0, 1]],
     [{ kind: "flow", occurrence, from: 1, to: 2, role: "initialization", bindings: emptyBindings }, { kind: "flow" }, [0, 1]],
     [{ kind: "literal", occurrence, value: { kind: "string", value: "value" }, destination: 3 }, { kind: "literal" }, [0]],
     [{ kind: "op", occurrence, operator: "+", operands: [3, 0], result: 2, permissionScope: null }, { kind: "operator" }, [0, 1]],
@@ -731,7 +731,7 @@ test("the seven final-record footprint kinds retain every dependency and explici
     contributions: [{ ...contribution, reads: [], bounds: [0] }] },
   [violation("contribution-footprint-complete", { kind: "contribution", key }, "bounds")], "transitive discharge with a real reference cycle");
   const cyclicTypes = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "array", element: 1, readonly: false }], signatures: [signature] };
-  const closed = { kind: "eq", occurrence, left: 1, right: 0 };
+  const closed = { kind: "eq", occurrence, sourceView: "direct", left: 1, right: 0 };
   fullEqual(product.verifyInference(verificationInput({ constraints: [constraintSet([closed])], types: cyclicTypes,
     contributions: [{ key: { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } },
       reads: [], bounds: [], constraint: { body, index: 0 } }] })), [], "cyclic type closure is iterative and does not invent an open variable");
@@ -785,7 +785,7 @@ test("a checked signature completion retains its exact resolved void decision an
 });
 
 test("typed bad numeric references reach their actual verifier without text normalization", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
   const contribution = { key, reads: [], bounds: [], constraint: { body, index: 0 } };
   for (const invalid of [-0, -1, 0.5, NaN, Infinity, -Infinity, 9007199254740992]) {
@@ -820,7 +820,7 @@ test("typed bad numeric references reach their actual verifier without text norm
 });
 
 test("repeated footprint queries are keyed by their actual root and complete bound vector", () => {
-  const equality = { kind: "eq", occurrence, left: 1, right: 2 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 1, right: 2 };
   const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "open", group, variable: 0 },
     { kind: "array", element: 3, readonly: false }, { kind: "open", group, variable: 1 }], signatures: [signature] };
   const keys = ["left-to-right", "right-to-left"].map(direction => ({ node: occurrence, candidate: null, role: { kind: "equality", direction } }));
@@ -900,7 +900,7 @@ test("type and signature closure follows every actual arena edge without travers
     typeParameters: [{ declaration: parameterDeclaration, constraint: 0, default: 1 }],
     receiver: 0, parameters: [{ declaration: parameterDeclaration, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false }],
     result: 19 };
-  const constraints = terms.map((term, index) => ({ kind: "eq", occurrence: { body, node: index }, left: index, right: 0 }));
+  const constraints = terms.map((term, index) => ({ kind: "eq", occurrence: { body, node: index }, sourceView: "direct", left: index, right: 0 }));
   const contributions = constraints.map((constraint, index) => ({ key: { node: constraint.occurrence, candidate: null,
     role: { kind: "equality", direction: "left-to-right" } }, reads: [], bounds: [0], constraint: { body, index } }));
   const input = { constraints: [constraintSet(constraints, [localVariable(0)])], contributions,
@@ -940,7 +940,7 @@ test("genuine sum-family type and composed-signature edges participate in the sa
   const types = { terms, signatures: [{ ...signature, result: 1 }, { ...signature, id: 1, declaration: null, owner: null,
     composition: { kind: "union", signatures: [0] } }] };
   for (const root of [2, 3]) {
-    const equality = { kind: "eq", occurrence, left: root, right: 0 };
+    const equality = { kind: "eq", occurrence, sourceView: "direct", left: root, right: 0 };
     const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
     const contribution = { key, reads: [], bounds: [0], constraint: { body, index: 0 } };
     const valid = { constraints: [constraintSet([equality], [localVariable(0)])], contributions: [contribution], types };
@@ -950,7 +950,7 @@ test("genuine sum-family type and composed-signature edges participate in the sa
   }
   const cyclic = { terms, signatures: [{ ...signature, result: 1, composition: { kind: "intersection", signatures: [1] } },
     { ...signature, id: 1, declaration: null, owner: null, composition: { kind: "union", signatures: [0] } }] };
-  const equality = { kind: "eq", occurrence, left: 3, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 3, right: 0 };
   const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
   const contribution = { key, reads: [], bounds: [0], constraint: { body, index: 0 } };
   const cyclicInput = { constraints: [constraintSet([equality], [localVariable(0)])], contributions: [contribution], types: cyclic };
@@ -962,7 +962,7 @@ test("genuine sum-family type and composed-signature edges participate in the sa
 test("open and invalid arena edges coexist without inventing a footprint refusal or dropping the reference finding", () => {
   const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
   const contribution = { key, reads: [], bounds: [0], constraint: { body, index: 0 } };
-  const base = { constraints: [constraintSet([{ kind: "eq", occurrence, left: 2, right: 0 }], [localVariable(0)])],
+  const base = { constraints: [constraintSet([{ kind: "eq", occurrence, sourceView: "direct", left: 2, right: 0 }], [localVariable(0)])],
     contributions: [contribution] };
   const leaves = [{ kind: "primitive", primitive: "int32" }, { kind: "open", group, variable: 0 }];
   const union = { ...base, types: { terms: [...leaves, { kind: "union", members: [0, 1] }], signatures: [signature] } };
@@ -1215,7 +1215,7 @@ test("selected operation and narrowed-proof traversal verifies every actual clos
 });
 
 test("final publications, solved constraints and body inventories retain complete duplicate and missing-record findings", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const solved = { constraint: { body, index: 0 }, decision: { kind: "eq", equivalent: true } };
   const solution = { ...completeSolution(), constraints: [solved] };
   const input = { constraints: [constraintSet([equality])], solution };
@@ -1407,7 +1407,7 @@ function deepEqual(actual, expected, label) {
 }
 
 test("discharge obligation references preserve every original missing or nonordinal position", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const valid = { constraints: [constraintSet([equality, { kind: "discharge", occurrence, obligations: [{ body, index: 0 }] }])] };
   for (const obligations of [[{ body, index: -1 }], [{ body, index: 9 }], [{ body, index: 0 }, { body, index: 9 }, { body, index: -1 }]]) {
     ruleCase("constraint-reference", valid, { constraints: [constraintSet([equality, { kind: "discharge", occurrence, obligations }])] },
@@ -1477,7 +1477,7 @@ test("actual formal tables and canonical endpoint associations are independent o
       [violation("candidate-reference", constraintSite(0), "candidate")], "negative zero cannot alias original candidate zero");
   }
   ruleCase("decision-kind", input, { ...input,
-    constraints: [constraintSet([{ kind: "eq", occurrence, left: 0, right: 0 }])] },
+    constraints: [constraintSet([{ kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 }])] },
     [violation("decision-kind", constraintSite(0), "decision")], "a final call cannot stand in for an equality constraint");
   ruleCase("parameter-mapping-total", input, { ...input,
     solution: solved({ ...selected, api: { ...selected.api, signature: -0 } }) }, [
@@ -1950,7 +1950,7 @@ test("all thirteen deferred rule families retain their independently observable 
   const context = contextGolden.value;
   const value = evidence();
   const key = { kind: "text", value: "member" };
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const flow = { kind: "flow", occurrence, from: 0, to: 0, role: "initialization", bindings: emptyBindings };
   const member = { kind: "member", occurrence, receiver: 0, key, access: "read", result: 0, origins: [], bindings: emptyBindings };
   const index = { kind: "index", occurrence, receiver: 0, key: 0, access: "read", result: 0, bindings: emptyBindings };
@@ -2102,7 +2102,7 @@ test("saved accessor and helper inputs use genuine endpoint and declaration fact
 });
 
 test("discharge obligations retain the complete original diagnostic and positional proof association", () => {
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const discharge = { kind: "discharge", occurrence, checkerDiagnostic: 4, obligations: [{ body, index: 0 }] };
   const proof = { steps: [{ from: componentGolden.value, to: componentGolden.value, rule: "identity", premises: [] }], conclusion: 0 };
   const obligation = { ordinal: 0, rule: "memory-equivalent", evidence: proof };
@@ -2381,7 +2381,8 @@ test("every closed constraint and variable arm has an independently authored com
     return recordGolden("ApplicationConstraintData", { ...head, receiver, typeArguments, arguments: arguments_, candidates, result });
   };
   const constraints = [
-    recordGolden("eq", { occurrence: nodeGolden, left: typeGolden, right: typeGolden }, "eq"),
+    ...["direct", "optional-present"].map(view => recordGolden("eq", { occurrence: nodeGolden, sourceView: scalarGolden(view),
+      left: typeGolden, right: typeGolden }, "eq")),
     recordGolden("flow", { occurrence: nodeGolden, from: typeGolden, to: typeGolden, role: scalarGolden("initialization"), bindings: bindingGolden }, "flow"),
     recordGolden("literal", { occurrence: nodeGolden, value: literalGolden, destination: typeGolden }, "literal"),
     recordGolden("op", { occurrence: nodeGolden, operator: scalarGolden("+"), operands: arrayGolden([typeGolden, typeGolden]), result: typeGolden, permissionScope: nullGolden }, "op"),
@@ -2411,6 +2412,7 @@ test("every closed constraint and variable arm has an independently authored com
   ];
   const golden = constraintsGolden(constraints, variables);
   assertRoundTrip("Constraints", golden.value, golden.text, "13 constraint arms and 4 variable arms with three distinct binder families");
+  assert.equal(product.parseConstraints(golden.text.replace(', sourceView="direct"', "")).kind, "invalid-text");
   const reversed = constraintsGolden([...constraints].reverse(), [...variables].reverse());
   assertRoundTrip("Constraints", reversed.value, reversed.text, "element ordering is data, not parser normalization");
   const unqualified = constraintsGolden([recordGolden("call", { occurrence: nodeGolden, application: application(typeGolden) }, "call")]);
@@ -2430,6 +2432,19 @@ test("all seventeen contribution roles preserve complete key payloads and both e
     reads: arrayGolden([scalarGolden(0), scalarGolden(2)]), bounds: arrayGolden([scalarGolden(1)]), constraint: referenceGolden }));
   for (const order of [contributions, [...contributions].reverse()]) assertRoundTrip("Contributions", order.map(value => value.value),
     order.map(value => value.text).join("\n"), "complete role and candidate-sensitive document");
+});
+
+test("conditional and coalescing operands have distinct wires and one solved selection result", () => {
+  const selections = ["conditional", "coalesce"].map(operator => {
+    const operands = (operator === "conditional" ? [0, 1, 2] : [1, 2]).map(type => scalarGolden(type, "t"));
+    const record = recordGolden(operator, { occurrence: nodeGolden, operands: arrayGolden(operands), result: typeGolden });
+    return { text: record.text, value: { kind: "op", operator, ...record.value, permissionScope: null } };
+  });
+  const constraints = constraintsGolden(selections);
+  assertRoundTrip("Constraints", constraints.value, constraints.text, "authored guard and operand order");
+  const solution = solutionGolden([recordGolden("selection", { result: typeGolden }, "selection")]);
+  assertRoundTrip("Solution", solution.value, solution.text, "selection is not an executable operation");
+  assert.equal(product.parseSolution(solution.text.replace("selection(result=", "conditional(result=")).kind, "invalid-text");
 });
 
 const testContextualFormal = position => ({ position, declaration: { owner: definition, node: position },
@@ -2452,7 +2467,7 @@ test("all contribution role ranks and numeric payload columns have complete adja
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const constraints = [
-    { kind: "eq", occurrence, left: 0, right: 0 },
+    { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 },
     { kind: "flow", occurrence, from: 0, to: 0, role: "assignment", bindings: emptyBindings },
     { kind: "call", occurrence, application },
     { kind: "member", occurrence, receiver: 0, key: { kind: "text", value: "item" }, access: "read", result: 0, origins: [], bindings: emptyBindings },
@@ -2589,7 +2604,7 @@ test("application contribution roles retain actual arguments, closures, receiver
       contributions: [contribution({ kind: "construction" }, null)] },
     { constraints: [constraintSet([{ ...construction, parts }])], contributions: [invalidConstruction] },
     [violation("contribution-role", { kind: "contribution", key: invalidConstruction.key }, "role")], "one contribution owns the full construction, including no operands");
-  const equality = { kind: "eq", occurrence, left: 0, right: 0 };
+  const equality = { kind: "eq", occurrence, sourceView: "direct", left: 0, right: 0 };
   const directed = { kind: "equality", direction: "left-to-right" };
   const foreignCandidate = contribution(directed);
   ruleCase("contribution-role", { constraints: [constraintSet([equality])], contributions: [contribution(directed, null)] },
@@ -2972,7 +2987,7 @@ test("all host numbers and exact literals survive text before semantic validatio
     ]) });
     assertRoundTrip("InferenceGroup", golden.value, golden.text, `total number ${String(number)}`);
     const constraints = constraintsGolden([recordGolden("eq", { occurrence: recordGolden("NodeRef", { body: bodyGolden, node: scalarGolden(number, "n") }),
-      left: scalarGolden(number, "t"), right: scalarGolden(number, "t") }, "eq")]);
+      sourceView: scalarGolden("direct"), left: scalarGolden(number, "t"), right: scalarGolden(number, "t") }, "eq")]);
     assertRoundTrip("Constraints", constraints.value, constraints.text, "all numeric ID slots transport data without range repair");
   }
   const rational = recordGolden("ExactRational", { numerator: scalarGolden(-9223372036854775809n), denominator: scalarGolden(3n), negativeZero: scalarGolden(true) });
@@ -3169,7 +3184,7 @@ test("unknown text retains every scalar prefix boundary and exact malformed lexi
   const flow = recordGolden("flow", { occurrence: nodeGolden, from: typeGolden, to: typeGolden,
     role: scalarGolden("assignment"), bindings: bindingGolden }, "flow");
   const constraints = constraintsGolden([
-    recordGolden("eq", { occurrence: nodeGolden, left: typeGolden, right: typeGolden }, "eq"), flow,
+    recordGolden("eq", { occurrence: nodeGolden, sourceView: scalarGolden("direct"), left: typeGolden, right: typeGolden }, "eq"), flow,
     recordGolden("literal", { occurrence: nodeGolden, value: literal, destination: typeGolden }, "literal"),
     recordGolden("protocol", { occurrence: nodeGolden, protocol: scalarGolden("iterate"), asynchronous: scalarGolden(false),
       subject: typeGolden, operands: emptyGolden, result: typeGolden, bindings: bindingGolden }, "protocol"),
@@ -4841,7 +4856,7 @@ test("the independent logic inventory includes every approved port and every nam
   deepEqual([...inputArms.contributions].sort(), ["equality", "flow", "selection", "argument-flow", "receiver-flow", "context-flow",
     "closure-result-flow", "application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default", "construction"].sort());
   deepEqual([...resultArms.decisions].sort(), ["eq", "flow", "literal", "member", "index", "call", "construct", "op", "construct-literal",
-    "protocol", "iteration", "refine", "discharge", "default", "closure", "deferred", "error"].sort(), "complete final decision inventory");
+    "selection", "protocol", "iteration", "refine", "discharge", "default", "closure", "deferred", "error"].sort(), "complete final decision inventory");
   deepEqual([...resultArms.operations].sort(), ["native-operator", "bigint-operator", "string-operator", "boolean-operator",
     "absence-test", "class-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion", "native-sum-injection",
     "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort(), "complete operation inventory");
@@ -4864,5 +4879,5 @@ test("the independent logic inventory includes every approved port and every nam
     "no-open-in-solution", "check-recorded", "decision-kind", "binding-vector-complete", "parameter-mapping-total", "endpoint-agreement", "proof-reference",
     "proof-order", "qualified-reference", "body-completion-endpoints", "construction-part-total", "protocol-channels", "api-endpoint-role", "deferred-invocation",
     "access-location", "closure-capture-total", "closure-capture-binding"].sort());
-  console.log("F.ir-infer logic ports15/15 input-outer-arms35/35 result-outer-arms57/57 rules35/35 limits0/0 nested-string9/9 boolean7/7 native29/29 bigint29/29 carriers18/18 member-key3/3 known-category8/8 (no runtime certificate from authored inventory)");
+  console.log("F.ir-infer logic ports15/15 input-outer-arms35/35 result-outer-arms58/58 rules35/35 limits0/0 nested-string9/9 boolean7/7 native29/29 bigint29/29 carriers18/18 member-key3/3 known-category8/8 (no runtime certificate from authored inventory)");
 });

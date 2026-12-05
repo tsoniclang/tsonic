@@ -5,7 +5,7 @@ import type { TirBodyRoot, TirModuleRoot, TirSelectedArguments, TirSyntaxOccurre
 import { callArgumentOperation, classConstructionOf } from "../ir-tir/index.js";
 import { literalTypeValuesEqual } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirViolationSite } from "./contract.js";
-import type { ControlFlow, MirAccessorSyntax, MirArgumentTransfers, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, MirArgumentTransfers, SelectedOperandSource, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
 import { admitWork, argumentRequiresTransferProof } from "./verify-control.js";
 import type { AccessorFlow, AccessorResultEdge, PlaceLocation } from "./verify-storage.js";
 import type { ResultUse } from "./verify-accessor-results.js";
@@ -161,19 +161,27 @@ function statementFrontier(effects: ReadonlyMap<StatementScope, ReadonlyMap<Expr
   } };
 }
 
-export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrences: readonly MirAccessorSyntax[], transfers: MirArgumentTransfers | null,
-  nodes: ReadonlyMap<NodeId, SourceNode>,
+export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrences: readonly SelectedOperandSource[], transfers: MirArgumentTransfers | null,
+  coalescing: boolean, nodes: ReadonlyMap<NodeId, SourceNode>,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, texts: WireTexts, meter: WorkMeter) {
-  const definitions = new Map<LocalId, { readonly local: LocalId; readonly write: Write } | null>();
+  type Definition = { readonly local: LocalId; readonly write: Write; readonly block?: MirBlock };
+  const definitions = new Map<LocalId, Definition | null>();
+  let paired: Map<LocalId, readonly [Definition, Definition]> | null = null;
   const applications = new Map<NodeId, Arms>();
   const results = accessorResults(root, body.body, nodes, texts, meter);
   let keys: Map<NodeId, KeyWitness> | null = null;
   let assignments: Map<NodeId, AccessorWrite> | null = null;
   let transferringCalls: { readonly arm: Arm; readonly transport: TirSelectedArguments }[] | null = null;
+  type Dispatch = { readonly block: MirBlock; readonly node: BinaryExpression<TypedPhase>; readonly view: PlaceId | null };
+  let coalescingReads: Map<NodeId, Dispatch | null> | null = null;
   for (let position = 0; position < occurrences.length; position += 1) {
     if (!admitWork(meter, 1)) break;
     const occurrence = occurrences[position];
     if (occurrence === undefined) continue;
+    if (occurrence.kind === "BinaryExpression") {
+      if (!results.prepare(occurrence)) break;
+      continue;
+    }
     const assignment = occurrence.tsonic.role === "assignment-target" ? assignmentOf(occurrence, nodes, meter) : null;
     if (meter.exhausted) break;
     if (assignment !== null) {
@@ -208,14 +216,23 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
       keys.set(occurrence.id, { kind: "key", steps });
     }
   }
-  const definition = (destination: PlaceId | null, write: Write): boolean => {
+  const definition = (destination: PlaceId | null, write: Write, block?: MirBlock): boolean => {
     if (destination === null) return true;
     if (!admitWork(meter, 1)) return false;
     const place = places.get(destination);
     const local = place?.root;
     if (place?.direct !== true || local?.role.kind !== "temporary") return true;
     if (!admitWork(meter, 1)) return false;
-    definitions.set(local.id, definitions.has(local.id) ? null : { local: local.id, write });
+    const previous = definitions.get(local.id);
+    if (coalescing && block !== undefined && write.kind === "assign" && write.value.kind === "use") {
+      if (!admitWork(meter, 1)) return false;
+      const current = { local: local.id, write, block };
+      if (previous?.block !== undefined) {
+        if (!admitWork(meter, paired === null ? 3 : 2)) return false;
+        (paired ??= new Map()).set(local.id, [previous, current]);
+      }
+      definitions.set(local.id, previous === undefined ? current : null);
+    } else definitions.set(local.id, previous === undefined ? { local: local.id, write } : null);
     return true;
   };
   const call = (block: MirBlock, call: Call): boolean => {
@@ -325,6 +342,45 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
       const argument = setter?.call.arguments[0];
       return argument?.kind === "value" ? argument.operand : null;
     };
+    type Input = { readonly operand: MirOperand; readonly node: Expression<TypedPhase>; readonly consumer: Write; readonly block: MirBlock };
+    let pendingInputs: Input[] | null = null;
+    let joins: Map<LocalId, { readonly node: BinaryExpression<TypedPhase>; readonly fact: number }> | null = null;
+    const selectedJoin = (place: PlaceId, local: LocalId, node: BinaryExpression<TypedPhase>): number | null => {
+      if (!admitWork(meter, 3)) return null;
+      const previous = joins?.get(local);
+      if (previous !== undefined) return previous.node === node ? previous.fact : null;
+      const pair = paired?.get(local);
+      const dispatch = coalescingReads?.get(node.id);
+      if (pair === undefined || dispatch == null || !stable(local, 2) || !admitWork(meter, 5)) return null;
+      const head = dispatch.block;
+      const split = head.terminator;
+      const target = split.kind === "switch" ? split.targets[0] : undefined;
+      if (split.kind !== "switch" || target === undefined || split.targets.length !== 1 || target.target === split.otherwise) return null;
+      const seeded = split.operand.kind === "place" && split.operand.place === place;
+      const first = seeded ? head : body.blocks[split.otherwise];
+      const left = pair[0].block === first ? pair[0] : pair[1];
+      const right = left === pair[0] ? pair[1] : pair[0];
+      if (first === undefined || left.block !== first || right.block === undefined || right.block === first
+        || left.write.kind !== "assign" || left.write.value.kind !== "use" || left.write.place !== place
+        || right.write.kind !== "assign" || right.write.value.kind !== "use" || right.write.place !== place) return null;
+      if (!seeded && (split.operand.kind !== "place" || left.write.value.operand.kind !== "place"
+        || left.write.value.operand.place !== (dispatch.view ?? split.operand.place))) return null;
+      if (!admitWork(meter, 11 + (joins === null ? 1 : 0) + (pendingInputs === null ? 1 : 0))) return null;
+      const absent = count++;
+      const selected = count++;
+      const bypass = seeded ? selected : count++;
+      (joins ??= new Map()).set(local, { node, fact: selected });
+      localFacts.set(local, selected);
+      branches.set(split, { fact: absent, target: target.target, completed: bypass, bypass: split.otherwise });
+      writes.set(right.write, selected);
+      if (!seeded) {
+        writes.set(left.write, selected);
+        if (!requireFact(left.write, bypass) || !markFact(resets, split, bypass)) return null;
+      }
+      if (!markFact(resets, split, absent) || !markFact(resets, split, selected) || !requireFact(right.write, absent)) return null;
+      (pendingInputs ??= []).push({ operand: right.write.value.operand, node: node.right, consumer: right.write, block: right.block });
+      return selected;
+    };
     const authored = (offered: MirOperand, expression: Expression<TypedPhase>, held: boolean, use: Write): boolean => {
       let operand = offered;
       let expected = expression;
@@ -352,6 +408,11 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
         if (expected.kind === "ParenthesizedExpression") {
           expected = expected.expression;
           continue;
+        }
+        if (expected.kind === "BinaryExpression" && expected.tsonic.role === "short-circuit" && expected.tsonic.selection.kind === "coalesce"
+          && local?.direct === true && local.root?.role.kind === "temporary" && operand.kind === "place") {
+          const fact = selectedJoin(operand.place, local.root.id, expected);
+          return fact !== null && requireFact(consumer, fact);
         }
         if (held) return false;
         if (operand.kind === "constant") {
@@ -384,10 +445,65 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
         }
         if (expected.kind !== "Identifier" || expected.tsonic.role !== "value") return false;
         const resolution = expected.tsonic.resolution;
+        if (resolution.kind === "static") {
+          if (operand.kind !== "place" || !admitWork(meter, 1)) return false;
+          const source = body.places[operand.place]?.base;
+          return source?.kind === "static" && source.definition === resolution.declaration.owner;
+        }
         if (resolution.kind !== "local") return false;
         const actual = local?.direct === true ? local.root?.source : null;
         return actual?.body === resolution.local.body && actual.local === resolution.local.local;
       }
+    };
+    const checkCoalescence = (occurrence: BinaryExpression<TypedPhase>): boolean => {
+      if (!admitWork(meter, 1)) return false;
+      const uses = results.forSource(occurrence);
+      if (meter.exhausted) return false;
+      const dispatch = coalescingReads?.get(occurrence.id);
+      if (dispatch == null) {
+        for (const use of uses ?? []) {
+          if (!admitWork(meter, 1)) return false;
+          reject(use.block, "operation-selected", use.position);
+        }
+        return true;
+      }
+      const { block, node, view } = dispatch;
+      const split = block.terminator;
+      let seed: Write | undefined;
+      if (view === null && split.kind === "switch" && split.operand.kind === "place" && paired !== null) {
+        if (!admitWork(meter, 3)) return false;
+        const local = places.get(split.operand.place)?.root;
+        const pair = local === null || local === undefined ? undefined : paired.get(local.id);
+        if (pair !== undefined && local != null && stable(local.id, 2))
+          seed = pair[0].block === block ? pair[0].write : pair[1].block === block ? pair[1].write : undefined;
+      }
+      if (split.kind !== "switch" || !(seed?.kind === "assign" && seed.value.kind === "use"
+        ? authored(seed.value.operand, node.left, false, seed) : authored(split.operand, node.left, view !== null, split))) {
+        if (meter.exhausted) return false;
+        reject(block, "operation-selected");
+        return true;
+      }
+      if (uses !== null || view !== null) {
+        if (!admitWork(meter, 5)) return false;
+        const move = seed ?? body.blocks[split.otherwise]?.statements[0];
+        const result = move?.kind === "assign" ? places.get(move.place) : undefined;
+        const fact = move?.kind === "assign" && result?.direct === true && result.root?.role.kind === "temporary"
+          ? selectedJoin(move.place, result.root.id, node) : null;
+        if (move?.kind !== "assign" || fact === null) {
+          if (meter.exhausted) return false;
+          reject(block, "operation-selected");
+          return true;
+        }
+        for (const use of uses ?? []) {
+          if (!admitWork(meter, 1)) return false;
+          if (!results.matches(use, { kind: "place", place: move.place }, reaching, requireWrite,
+            consumer => requireFact(consumer, fact))) {
+            if (meter.exhausted) return false;
+            reject(use.block, "operation-selected", use.position);
+          }
+        }
+      }
+      return true;
     };
     for (const { arm, transport } of transferringCalls ?? []) {
       if (!admitWork(meter, 1)) return [];
@@ -427,6 +543,10 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
       if (!admitWork(meter, 1)) return [];
       const node = occurrences[position];
       if (node === undefined) continue;
+      if (node.kind === "BinaryExpression") {
+        if (!checkCoalescence(node)) return [];
+        continue;
+      }
       const arms = applications.get(node.id);
       const getter = arms?.getter ?? null;
       const setter = arms?.setter ?? null;
@@ -650,6 +770,14 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
           || !consuming(uses, { kind: "place", place: left.place }, completed, selected)) return [];
       }
     }
+    const inputs: readonly Input[] = pendingInputs ?? [];
+    for (const input of inputs) {
+      if (!admitWork(meter, 1)) return [];
+      if (!authored(input.operand, input.node, false, input.consumer)) {
+        if (meter.exhausted) return [];
+        reject(input.block, "operation-selected");
+      }
+    }
     if (count !== 0) {
       if (!admitWork(meter, 1)) return [];
       const completionAt = (terminator: MirTerminator): number | undefined => {
@@ -676,6 +804,14 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
     return meter.exhausted ? [] : findings;
   };
   return { definition, call, exit: results.exit, finish,
+    coalescingView: (block: MirBlock, node: BinaryExpression<TypedPhase>, view: PlaceId | null): boolean => {
+      if (!admitWork(meter, coalescingReads === null ? 4 : 3)) return false;
+      coalescingReads ??= new Map();
+      const prior = coalescingReads.get(node.id);
+      if (prior === undefined) coalescingReads.set(node.id, { block, node, view });
+      else if (prior?.block !== block) coalescingReads.set(node.id, null);
+      return true;
+    },
     operator: (block: MirBlock, position: number | null, write: Extract<Write, { readonly kind: "assign" | "invoke" }>) =>
       (write.kind === "assign" && write.value.kind !== "unary" && write.value.kind !== "binary")
         || results.record(block, position, write, "operator") };

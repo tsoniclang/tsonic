@@ -715,8 +715,8 @@ async function referenceWorkOf(body, context) {
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const meter = preparationMeter();
-  const { nodes, callableReads, callableResults } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter, false);
-  const values = verifyValues(body, context, nodes, placeLocations(body, meter), callableReads, callableResults, meter);
+  const { nodes, callableReads, savedCallResults } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter, false);
+  const values = verifyValues(body, context, nodes, placeLocations(body, meter), callableReads, savedCallResults, meter);
   const types = values.types, signatures = values.signatures;
   decisionReferences(body, context, types, signatures, meter);
   verifyTypeReferences(context.types, types, signatures, meter);

@@ -8,7 +8,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf,
-  nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
+  nativeCoalescingResultOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
@@ -1376,6 +1376,18 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   const sourceNode = (id: NodeId) => inventory.sourceNodes.get(id);
   for (const node of structure.nodes) {
     const original = sourceNode(node.id);
+    if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken") {
+      const first = admit({ kind: "source-field-proof", work: 5, records: 0 });
+      if (first !== null) return { kind: "resource-stop", stop: first };
+      let stopped: Stop | null = null;
+      const left = typedValueOf(node.left);
+      const right = typedValueOf(node.right);
+      const result = left === null || right === null ? null : nativeCoalescingResultOf(left.convertedType, right.convertedType,
+        type => (stopped ??= admit({ kind: "source-field-proof", work: 1, records: 0 })) === null ? input.types.terms[type] : null);
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      if (result?.kind !== "selected" || result.result !== node.tsonic.type || node.tsonic.selection.disposition !== result.disposition)
+        emit("operation-type", node, "a coalescence requires the actual optional operand, compatible fallback and result");
+    }
     if (node.kind === "VariableDeclaration") {
       const stop = verifyPatternBinding(node, original, sourceNode, input.types, admit, emit);
       if (stop !== null) return { kind: "resource-stop", stop };

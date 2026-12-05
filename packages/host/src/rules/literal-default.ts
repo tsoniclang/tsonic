@@ -1,10 +1,11 @@
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { Origin } from "../ids/contract.js";
-import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
+import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, EqualityContributionScheme, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
 import type { CategoryEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
+import type { TypePublicationStop } from "../ir-types/contract.js";
 import { fitsFloat64, nativeNumericLiteralFit } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
@@ -77,7 +78,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
   };
 }
 
-export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<EqualityConstraint> {
+export function storageEqualityScheme(deps: RulesDeps): EqualityContributionScheme {
   const operands = (left: InferenceValue | undefined, right: InferenceValue | undefined, constraint: EqualityConstraint) => {
     if (left?.value.type !== constraint.left || right?.value.type !== constraint.right)
       return callerDefect("an equality has the actual operand and literal storage positions", null);
@@ -95,7 +96,7 @@ export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<Equalit
         reads: from === null ? [] : [from], bounds: [into], constraint: reference,
       }] };
     },
-    evaluate: ({ constraint, contribution, reads, evidence }) => {
+    evaluate: ({ constraint, contribution, reads, evidence, origin }, work) => {
       const positions = operands(evidence[0], evidence[1], constraint);
       const from = variableOf(deps, constraint.left, constraint.occurrence, null);
       const into = variableOf(deps, constraint.right, constraint.occurrence, null);
@@ -108,13 +109,31 @@ export function storageEqualityScheme(deps: RulesDeps): ConstraintScheme<Equalit
       const error = source.error ?? destination?.error ?? null;
       if (error !== null)
         return { kind: "ok", diagnostics: [], value: { bounds: [], selectedCandidate: null, decision: { kind: "error", error } } };
-      const offered = readType(deps.types, source.value.type);
-      const native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64");
+      let selected = source.value;
+      let native: boolean;
+      if (constraint.sourceView === "optional-present") {
+        let stopped: TypePublicationStop | null = admitTypePublicationStep(work.typeWork);
+        if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
+        const domain = optionalValueDomainOf(readType(deps.types, selected.type), type =>
+          (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
+        if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
+        native = domain.kind === "optional-value" && (domain.payload === "float64" || isNativeIntegerPrimitive(domain.payload));
+        if (native && domain.kind === "optional-value") {
+          const retained = admitTypePublicationStep(work.typeWork, 1, 2);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
+          selected = { type: domain.present, component: selected.component, category: { kind: "known", category: "number" },
+            numeric: null, nominal: null, sum: null, pointer: null };
+        }
+      } else {
+        const offered = readType(deps.types, selected.type);
+        native = offered.kind === "primitive" && (isNativeIntegerPrimitive(offered.primitive) || offered.primitive === "float64");
+      }
       const bounds: readonly VariableBound[] = native && destination === null
-        ? [{ contribution: contribution.key, variable: into, kind: "demand", value: source.value, error: null }]
+        ? [{ contribution: contribution.key, variable: into, kind: "demand", value: selected, error: null }]
         : [];
       return { kind: "ok", diagnostics: [], value: { bounds, selectedCandidate: null,
-        decision: { kind: "eq", equivalent: destination === null ? native : source.value.type === destination.value.type } } };
+        decision: { kind: "eq", equivalent: destination === null ? native
+          : (constraint.sourceView === "direct" || native) && selected.type === destination.value.type } } };
     },
   };
 }

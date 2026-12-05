@@ -23,6 +23,7 @@ import { ACTIVATION, GENERATOR_STEP, activationOf, deep, excluded, firstZero, ha
 import { EXECUTIONS, add, nested, plus, shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { wt1 } from "./fixtures/lower-mir/programs/wt1.mjs";
 import { wt4 } from "./fixtures/lower-mir/programs/wt4.mjs";
+import { wt4Input } from "./fixtures/native-coalescing.mjs";
 import { wt6 } from "./fixtures/lower-mir/programs/wt6.mjs";
 import { s7 } from "./fixtures/lower-mir/programs/s7.mjs";
 import { s2, s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
@@ -1844,7 +1845,7 @@ test("static short-circuit disposition and actual literal boolean/absence eviden
   for (const kind of ["and", "or", "coalesce"]) {
     for (const disposition of ["left", "right", "dynamic"]) {
       for (const known of [true, false]) {
-        if (kind === "coalesce" && (disposition === "dynamic" ? !known : false)) continue;
+        if (kind === "coalesce" && disposition === "dynamic") continue;
         const readRight = disposition === "right" || disposition === "dynamic" && (kind === "coalesce" || known === (kind === "and"));
         const result = disposition === "dynamic" && !readRight ? known ? literalTrue : literalFalse : T.bool;
         const program = shaped(`logical.static.${kind}.${disposition}.${known}`, [], result, b => shortCircuit(b, kind,
@@ -1864,6 +1865,19 @@ test("static short-circuit disposition and actual literal boolean/absence eviden
       }
     }
   }
+});
+
+test("a dynamic coalescing label on an absence-only control does not verify as a runtime split", () => {
+  const program = shaped("logical.absence.only", [], T.bool, b => shortCircuit(b, "coalesce",
+    b.keyword("NullKeyword", T.absence), b.keyword("TrueKeyword", T.bool), T.bool, "right"));
+  const mir = lower(program);
+  assert.equal(mir.blocks.length, 1);
+  assert.equal(mir.locals.length, 0);
+  const root = program.tir.root;
+  const crossed = { ...program, tir: { ...program.tir, root: { ...root, tsonic: { ...root.tsonic,
+    selection: { ...root.tsonic.selection, disposition: "dynamic" } } } } };
+  assert.deepEqual(verified(mir, crossed).map(row => [row.rule, row.site.block]), [["operation-selected", mir.entries[0].block]]);
+  exactLowerBudget(program, mir);
 });
 
 test("selected short-circuit effects preserve pre-split pending reads once and never run on the retained-left path", () => {
@@ -5280,26 +5294,41 @@ test("WT-4 x default: next() is one call in the default body, and f's own graph 
   assert.deepEqual(inF, []);
 });
 
-test("WT-4 calls: an omitted argument is represented as omitted; a supplied absence is a value", () => {
-  const programs = wt4();
-  const mir = lower(programs.calls);
-  // R7: "an omitted argument is represented as omitted at the call; a default runs in the callee's entry". Section 7
-  // part 8: "`f()` passes two omitted arguments, `f(null)` and `f(undefined)` a supplied absence and one omitted".
-  const shape = label => at(mir, programs.calls.at(label), "call").map(argumentKindsOf);
-  assert.deepEqual(shape("f()"), [["omitted", "omitted"]]);
-  assert.deepEqual(shape("f(null)"), [["value", "omitted"]]);
-  assert.deepEqual(shape("f(undefined)"), [["value", "omitted"]]);
-  assert.deepEqual(shape("f(1)"), [["value", "omitted"]]);
-  assert.deepEqual(shape("f(1,2)"), [["value", "value"]]);
-  // The supplied absence is the absence constant; a supplied 1 is the number (R1 section 4).
-  const firstArgument = label => argumentConstantOf(mir, at(mir, programs.calls.at(label), "call")[0], 0);
-  assert.equal(firstArgument("f(null)"), null);
-  assert.equal(firstArgument("f(undefined)"), null);
-  assert.equal(firstArgument("f(1)"), 1n);
-  // No default executes at a call site.
-  assert.deepEqual(internalCalls(walk(mir)), []);
-  // R5: the five calls execute in authored order.
-  assert.deepEqual(labelled(programs.calls, nodesOn(walk(mir))), ["f()", "f(null)", "f(undefined)", "f(1)", "f(1,2)"]);
+test("WT-4 calls: an omitted argument is represented as omitted; a supplied absence is a value", async () => {
+  const fixture = await loadFrontFixture();
+  const input = await wt4Input(fixture);
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && fixture.ids.decodeDefId(row.tir.owner).value.segments.at(-1)?.name === "calls");
+  assert.ok(caller);
+  const sum = caller.tir.root.statements.nodes[0].expression;
+  const syntax = [sum.left.left.left.left, sum.left.left.left.right, sum.left.left.right, sum.left.right, sum.right];
+  assert.deepEqual(syntax.map(node => [node.expression.text, node.arguments.nodes.map(arg => arg.text ?? arg.kind)]),
+    [["f", []], ["f", ["NullKeyword"]], ["f", ["undefined"]], ["f", ["1"]], ["f", ["1", "2"]]]);
+  assert.deepEqual(syntax[2].arguments.nodes[0].tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
+  const path = walk(caller.mir);
+  const calls = path.events.filter(isCall);
+  assert.deepEqual(internalCalls(path), []);
+  assert.deepEqual(calls.map(row => row.node), syntax.map(node => node.id));
+  assert.deepEqual(calls.map(argumentKindsOf), [["omitted", "omitted"], ["value", "omitted"], ["value", "omitted"],
+    ["value", "omitted"], ["value", "value"]]);
+  for (const [index, conversion] of [[1, "absence"], [2, "absence"], [3, "optional-integer-literal"], [4, "optional-integer-literal"]]) {
+    const call = calls[index];
+    const argument = syntax[index].arguments.nodes[0];
+    const writes = caller.mir.blocks[call.block].statements.filter(row => row.tir.node === argument.id && row.kind === "assign");
+    assert.equal(writes.length, 1);
+    const [write] = writes;
+    assert.deepEqual(call.record.arguments[0].operand, { kind: "place", place: write.place });
+    assert.equal(write.value.kind, "convert");
+    assert.equal(write.value.operation.decision.operation.embedding.conversion, conversion);
+    assert.equal(write.value.operand.kind, "constant");
+    const literal = caller.mir.constants[write.value.operand.constant].value;
+    assert.deepEqual(literal, { kind: "literal", value: conversion === "absence" ? { kind: "absence" }
+      : { kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false } } });
+  }
+  assert.equal(argumentConstantOf(caller.mir, calls[4], 1), 2n);
 });
 
 // ---- S-7 ------------------------------------------------------------------------------------

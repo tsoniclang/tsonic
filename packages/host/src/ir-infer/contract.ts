@@ -62,6 +62,7 @@ export type RuleIdentity = "embed" | "domain-fit" | "memory-equivalent" | "membe
 export interface EqualityConstraint {
   readonly kind: "eq";
   readonly occurrence: NodeRef;
+  readonly sourceView: "direct" | "optional-present";
   readonly left: TyId;
   readonly right: TyId;
 }
@@ -100,12 +101,12 @@ export interface ExtentConstraint extends OperatorConstraintInputs {
   readonly permissionScope: null;
 }
 
-export interface ConditionalConstraint extends OperatorConstraintInputs {
-  readonly operator: "conditional";
+export interface SelectionConstraint extends OperatorConstraintInputs {
+  readonly operator: "conditional" | "coalesce";
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ConditionalConstraint;
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | SelectionConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -969,7 +970,7 @@ export type ConstraintDecision =
       readonly operation: RuleOutcome<OperationDecision> | null }
   | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
-  | { readonly kind: "conditional"; readonly result: TyId }
+  | { readonly kind: "selection"; readonly result: TyId }
   | { readonly kind: "iteration"; readonly iteration: IteratorDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "discharge"; readonly proof: DischargeProof }
@@ -1144,6 +1145,12 @@ export interface ConstraintScheme<ConstraintKind extends Constraint> {
   readonly evaluate: (input: ContributionEvaluation<ConstraintKind>) => Result<ContributionOutcome>;
 }
 
+export interface EqualityContributionScheme {
+  readonly enumerate: (input: EnumerationInput<EqualityConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<EqualityConstraint> & { readonly origin: () => Origin }, work: RuleWork) =>
+    Result<ContributionOutcome>;
+}
+
 export interface ClosureContributionScheme {
   readonly enumerate: (input: EnumerationInput<ClosureConstraint> & { readonly origin: Origin; readonly contextual: readonly ContextualFormalSlot[] },
     work: RuleWork) => Result<readonly AtomicContribution[]>;
@@ -1260,7 +1267,7 @@ export interface ConstructionTargetPressure {
 }
 
 export interface ConstraintSchemes<State> {
-  readonly eq: ConstraintScheme<EqualityConstraint>;
+  readonly eq: EqualityContributionScheme;
   readonly flow: FlowContributionScheme;
   readonly literal: PaidConstraintScheme<LiteralConstraint>;
   readonly op: OperatorContributionScheme;

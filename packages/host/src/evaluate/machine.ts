@@ -95,6 +95,19 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
       evaluationFault(machine, site.origin, "Constant evaluation reached a read of unwritten storage.");
       return;
     }
+    const selected = frame.body.places[operand.place];
+    if (selected?.base.kind === "checked" && selected.base.projection.kind === "refined" && value.type !== selected.storage) {
+      if (!arithmetic(machine, 1, site.origin)) return;
+      const parent = frame.body.places[selected.base.place];
+      if (parent === undefined || parent.storage !== value.type || value.kind === "absence")
+        return fail("A native present view requires the actual present value of its checked parent.", site.origin);
+      const domain = selectedOptionalDomain(machine, value.type, site.origin);
+      if (domain.kind === "resource-stop") return;
+      if (domain.kind !== "optional-value" || domain.present !== selected.storage)
+        return fail("A native present view requires its actual selected optional carrier.", site.origin);
+      put(machine, { ...value, type: selected.storage }, site);
+      return;
+    }
     put(machine, value, site);
     return;
   }

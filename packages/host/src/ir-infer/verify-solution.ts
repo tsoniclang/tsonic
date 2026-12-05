@@ -4,13 +4,13 @@ import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contrac
 import type { HirCallableEndpoint, HirIteratorCall } from "../ir-hir/contract.js";
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
-  CallConstraint, ConstructConstraint, ParameterMapping,
+  CallConstraint, ConstructConstraint, EqualityConstraint, ParameterMapping,
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, PlacedSignature, ProtocolConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
-  nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
+  nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
@@ -906,8 +906,8 @@ function constructionTypes(input: InferVerificationInput, finals: ReadonlyMap<nu
 }
 
 function decisionMatches(input: InferVerificationInput, decision: ConstraintDecision, constraint: OwnedConstraint): boolean {
-  if (constraint.value.kind === "op" && constraint.value.operator === "conditional")
-    return decision.kind === "conditional" || decision.kind === "error";
+  if (constraint.value.kind === "op" && (constraint.value.operator === "conditional" || constraint.value.operator === "coalesce"))
+    return decision.kind === "selection" || decision.kind === "error";
   if (constraint.value.kind === "protocol" && constraint.value.protocol === "iterate" && !constraint.value.asynchronous) {
     if (decision.kind === "iteration") return true;
     const checked = input.checkedIterationOf(constraint.value.occurrence);
@@ -971,6 +971,16 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
     const term = input.types.terms[type];
     return term?.kind === "open" ? term.group === input.group.id ? finals.get(term.variable)?.type : undefined : type;
   };
+  const matchesLiteralDemand = (constraint: EqualityConstraint, required: TyId): boolean => {
+    const source = finalizedType(constraint.left);
+    if (constraint.sourceView === "direct") return source === required;
+    if (source === undefined || source === required) return false;
+    const selected = input.types.terms[required];
+    if (selected?.kind !== "primitive" || selected.primitive !== "float64" && !isNativeIntegerPrimitive(selected.primitive))
+      return false;
+    const result = nativeCoalescingResultOf(source, required, type => input.types.terms[type]);
+    return result.kind === "selected" && result.disposition === "dynamic";
+  };
   let calls: Map<BodyId, ReadonlyMap<NodeId, CallConstraint | null>> | null = null;
   const callAt = (occurrence: NodeRef): CallConstraint | null => {
     calls ??= new Map();
@@ -1004,18 +1014,30 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       const destination = input.types.terms[target.value.right];
       if (destination?.kind === "open" && destination.group === input.group.id && inventory.variables.get(destination.variable)?.kind === "literal") {
         const final = finals.get(destination.variable)?.type;
-        if (!record.decision.equivalent || final === undefined || finalizedType(target.value.left) !== final)
+        const source = finalizedType(target.value.left);
+        const outcome = source === undefined || final === undefined || target.value.sourceView !== "optional-present" ? null
+          : nativeCoalescingResultOf(source, final, type => input.types.terms[type]);
+        if (final === undefined || (outcome?.kind === "selected" && outcome.disposition !== "dynamic"
+          ? record.decision.equivalent : !record.decision.equivalent || !matchesLiteralDemand(target.value, final)))
           emit(output, "operation-types", site, "storage carrier equality");
       }
     }
     if (target !== undefined && target.value.kind === "op" && record.decision.kind === "op") operationTypes(input, finals, target.value, record.decision.operation, site, output);
-    if (target?.value.kind === "op" && target.value.operator === "conditional" && record.decision.kind === "conditional") {
+    if (target?.value.kind === "op" && target.value.operator === "conditional" && record.decision.kind === "selection") {
       const [guard, yes, no] = target.value.operands.map(finalizedType);
       const control = guard === undefined ? undefined : input.types.terms[guard];
       if (target.value.operands.length !== 3
         || !(control?.kind === "primitive" && control.primitive === "bool" || control?.kind === "literal" && control.value.kind === "boolean")
         || record.decision.result !== yes || yes !== no || finalizedType(target.value.result) !== yes)
         emit(output, "operation-types", site, "conditional");
+    }
+    if (target?.value.kind === "op" && target.value.operator === "coalesce" && record.decision.kind === "selection") {
+      const [left, right] = target.value.operands.map(finalizedType);
+      const selected = left === undefined || right === undefined ? null
+        : nativeCoalescingResultOf(left, right, type => input.types.terms[type]);
+      if (target.value.operands.length !== 2 || selected?.kind !== "selected" || selected.result !== record.decision.result
+        || finalizedType(target.value.result) !== record.decision.result)
+        emit(output, "operation-types", site, "coalesce");
     }
     if (target !== undefined && target.value.kind === "construct-literal" && record.decision.kind === "construct-literal")
       constructionTypes(input, finals, target.value, record.decision.operation, site, output);
@@ -1057,7 +1079,7 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       const target = inventory.constraints.get(constraintKey(contribution.value.constraint))?.value;
       const destination = target?.kind === "eq" ? input.types.terms[target.right] : undefined;
       if (target?.kind !== "eq" || destination?.kind !== "open" || destination.group !== input.group.id || destination.variable !== check.variable
-        || check.bound.kind !== "demand" || check.bound.value.type !== finalizedType(target.left)
+        || check.bound.kind !== "demand" || !matchesLiteralDemand(target, check.bound.value.type)
         || check.bound.value.type !== finalizedType(target.right) || contribution.value.key.role.direction !== "left-to-right")
         emit(output, "check-recorded", site, "storage carrier");
     }

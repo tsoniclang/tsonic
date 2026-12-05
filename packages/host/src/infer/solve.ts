@@ -1065,7 +1065,12 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       return complete(boundStorage);
     }
     case "index": return deps.rules.constraints.index.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin });
-    case "eq": return deps.rules.constraints.eq.evaluate({ ...common, constraint: item.reached.constraint });
+    case "eq": {
+      const { constraint } = item.reached;
+      return deps.rules.constraints.eq.evaluate({ ...common, constraint,
+        origin: () => present(deps.checkedNodeOf({ kind: "body", value: constraint.occurrence }) ?? undefined, "the actual equality source").origin,
+      }, { typeWork: deps.typeWork, unit });
+    }
     case "op": {
       const { constraint } = item.reached;
       const { operator } = constraint;
