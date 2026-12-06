@@ -2,7 +2,7 @@ import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-ad
 import { interfaceCallOccurrence } from "./interface-call-application.js";
 import { appendSignaturesWithOccurrences, Checker_getSignaturesOfStructuredType } from "./signatures.js";
 import { activeBackingCandidate, checkedComponent, withBackingConstraint } from "./backing-constraint-evidence.js";
-import { Checker_instantiateTypeWorkerWithCapture } from "./types.js";
+import { Checker_checkCallableEnd, Checker_instantiateTypeWorkerWithCapture } from "./types.js";
 import { recordProviderStructuredTypeDemand } from "../../../extensions/provider-materialization-integration.js";
 import { callEvidenceWantedForCallee, retainElementCallCalleeEvidence, retainIdentifierCallCalleeEvidence, retainPropertyCallCalleeEvidence, } from "./call-evidence.js";
 import { NewGoStructMap } from "../../../go/compat.js";
@@ -1457,6 +1457,8 @@ export function Checker_checkAccessorDeclaration(receiver, node) {
         Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver, node, returnType);
     }
     Checker_checkSourceElement(receiver, Node_Body(node));
+    if (node.Kind !== KindGetAccessor)
+        Checker_checkCallableEnd(receiver, node, false);
     Checker_setNodeLinksForPrivateIdentifierScope(receiver, node);
 }
 /**

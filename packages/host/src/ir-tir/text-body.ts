@@ -156,13 +156,14 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("scopes", "[HirLexicalScope]", value => sequenceWork("[HirLexicalScope]", value.scopes, actual => read.work_HirLexicalScope.write(actual)), sequenceReader("[HirLexicalScope]", lazyReader(() => read.work_HirLexicalScope.reader)))
     .field("evidence", "[TypeEvidence]", value => sequenceWork("[TypeEvidence]", value.evidence, actual => read.work_TypeEvidence.write(actual)), sequenceReader("[TypeEvidence]", lazyReader(() => read.work_TypeEvidence.reader)))
     .field("asynchronous", "boolean", value => scalarWork("boolean", value.asynchronous), booleanReader)
-    .field("generator", "boolean", value => scalarWork("boolean", value.generator), booleanReader);
+    .field("generator", "boolean", value => scalarWork("boolean", value.generator), booleanReader)
+    .field("reachesEnd", "?boolean", value => nullableWork(value.reachesEnd, end => scalarWork("boolean", end)), nullableReader(booleanReader));
   const makeBody: Parameters<ReturnType<typeof bodyFields<TirBody, readonly []>>["finish"]>[0] =
-    (field_body, field_owner, field_bindings, field_lexicalBindings, field_dependence, field_signature, field_completion, field_yielded, field_sent, field_params, field_locals, field_root, field_nestedBodies, field_captures, field_scopes, field_evidence, field_asynchronous, field_generator) => ({
+    (field_body, field_owner, field_bindings, field_lexicalBindings, field_dependence, field_signature, field_completion, field_yielded, field_sent, field_params, field_locals, field_root, field_nestedBodies, field_captures, field_scopes, field_evidence, field_asynchronous, field_generator, reachesEnd) => ({
       body: field_body, owner: field_owner, bindings: field_bindings, lexicalBindings: field_lexicalBindings,
       dependence: field_dependence, signature: field_signature, completion: field_completion, yielded: field_yielded, sent: field_sent,
       params: field_params, locals: field_locals, root: field_root, nestedBodies: field_nestedBodies, captures: field_captures,
-      scopes: field_scopes, evidence: field_evidence, asynchronous: field_asynchronous, generator: field_generator,
+      scopes: field_scopes, evidence: field_evidence, asynchronous: field_asynchronous, generator: field_generator, reachesEnd,
     });
   type ClassBody = TirBody & { readonly classReceiver: TirClassReceiver };
   const hasClassReceiver = (value: TirBody): value is ClassBody => value.classReceiver !== undefined;

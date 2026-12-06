@@ -872,12 +872,21 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
   let originalModule: HirModule | null | undefined;
-  let originalReceiverBodies: Map<BodyId, HirBody> | null = null;
+  let originalBodies: Map<BodyId, HirBody> | null = null;
   const storageCandidates: InferredStorageCandidate[] = [];
   const storageBounds: { readonly bound: InferredStorageBound; readonly site: HirSite }[] = [];
   let receiverOwners: Map<HirNodeEntry, DefId | null> | null = null;
   for (const { body, lists } of arenas) {
     const site: HirSite = { kind: "body", body: body.body };
+    const path = paths.bodyPathOf(body.body);
+    if (body.root.kind === "Block" && path.kind === "known" && path.value.role === "function") {
+      if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+      if (originalModule !== module) {
+        originalBodies ??= new Map(originalModule?.bodies.map(row => [row.body, row]));
+        if (body.reachesEnd !== (originalBodies.get(body.body)?.reachesEnd ?? null))
+          report("body-owner", site, "a callable body must retain its actual checked end");
+      }
+    } else if (body.reachesEnd !== null) report("body-owner", site, "only a callable block has a checked end");
     for (const list of lists) for (const candidate of list.candidates) {
       if (candidate.bindings.kind === "available")
         requests.push({ kind: "definition", definition: candidate.declaration, vector: candidate.bindings.value, site });
@@ -990,8 +999,8 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
           else if (originalModule !== module && captured.kind === "available" && source?.kind === "available"
             && captured.value.resolvedSignature.kind === "available" && captured.value.resolvedSignature.value !== null
             && captured.value.candidates.kind === "available" && source.value.candidates.kind === "available") {
-            originalReceiverBodies ??= new Map(originalModule?.bodies.map(body => [body.body, body]));
-            const originalBody = originalReceiverBodies.get(entry.sourceBody.body);
+            originalBodies ??= new Map(originalModule?.bodies.map(body => [body.body, body]));
+            const originalBody = originalBodies.get(entry.sourceBody.body);
             const bound = entry.sourceBody.candidateLists[captured.value.candidates.value]?.candidates[0]?.bindings;
             const recorded = originalBody?.candidateLists[source.value.candidates.value]?.candidates[0]?.bindings;
             if (recorded === undefined || bound?.kind !== recorded.kind || bound.kind === "available"

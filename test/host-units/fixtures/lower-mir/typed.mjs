@@ -302,7 +302,7 @@ export function typedBody(name, { signature: signatureId, completion, params = [
           : { kind: "item", value: { owner: parameter.tsonic.declaration, node: parameter.id } },
         name: localName, role, capturedFrom, mutable, storage };
       }),
-      root: sealed.root, nestedBodies, captures, scopes: [], evidence: [], asynchronous, generator, ...extra,
+      root: sealed.root, nestedBodies, captures, scopes: [], evidence: [], reachesEnd: null, asynchronous, generator, ...extra,
     },
   };
 }

@@ -426,6 +426,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       continue;
     }
     const isAbsence = literal?.kind === "absence";
+    if (isAbsence && kind === null) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      const storage = deps.typeOf(constant.type);
+      if (storage.kind === "intrinsic" && (storage.intrinsic === "any" || storage.intrinsic === "unknown")) {
+        hasAbsence = true;
+        constantOrigins.push(absent);
+        continue;
+      }
+    }
     if (literal === null || kind === null || kind === "reference" || kind === "array-reference"
       || (isAbsence ? kind !== "absence" && kind !== "primitive-optional" && kind !== "reference-optional"
         : kind === "absence" || kind === "reference-optional")) {

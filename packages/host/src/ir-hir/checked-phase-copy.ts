@@ -526,11 +526,11 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function body(row: HirBody, image: SyntaxImage<CheckedPhase>): SyntaxCopyResult<HirBody, Stop> {
-    return admit(10, 1, () => following(vector(row.locals, local), locals =>
+    return admit(11, 1, () => following(vector(row.locals, local), locals =>
       following(admit(1, 0, () => optional(suspension)(row.suspension)), channels => following(vector(row.candidateLists, candidateList), candidateLists => copied({
         body: row.body, owner: row.owner, params: row.params, locals,
         root: requirePresent(image.bodyRootOf(row.root) ?? undefined, missingEvidence),
-        captures: row.captures, scopes: row.scopes, suspension: channels,
+        captures: row.captures, scopes: row.scopes, reachesEnd: row.reachesEnd, suspension: channels,
         candidateLists, nestedBodies: row.nestedBodies,
       })))));
   }

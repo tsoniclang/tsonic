@@ -443,6 +443,7 @@ export interface RawCallableAssociation {
   readonly declaration: RawNodeRef;
   readonly advertised: readonly RawSignatureId[];
   readonly body: RawFact<RawNodeRef>;
+  readonly reachesEnd: boolean | null;
   readonly classParameters: RawFact<readonly RawNodeRef[]>;
   readonly advertisedParameters: readonly RawAdvertisedParameters[];
   readonly bodyParameters: RawFact<readonly RawNodeRef[]>;
@@ -699,7 +700,6 @@ export type RawProtocol =
         | { readonly kind: "initializer"; readonly expression: RawNodeRef }
         | { readonly kind: "iteration"; readonly statement: RawNodeRef };
       readonly disposal: RawFact<readonly RawDisposalAlternative[]> }
-  | { readonly kind: "callable-completion"; readonly declaration: RawNodeRef; readonly canFallThrough: boolean }
   | { readonly kind: "flow-conditions"; readonly reference: RawNodeRef; readonly conditions: readonly RawFlowCondition[] };
 
 export interface RawProtocolCapture {

@@ -8070,9 +8070,19 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           if (admitted !== null && admitted.container === parent) implementation = admitted;
         }
       }
+      let reachesEnd: boolean | null = null;
+      if (body !== undefined && bodyReference !== undefined && ast.kindName(body) === "KindBlock") {
+        const end = scope.checker.acquireCallableEnd(node, body, nativeCaptureAdmission(scope));
+        if (end.kind === "refused") {
+          if (end.stop !== scope.meter.refusal) return throwInvariant(invariant("Callable end acquisition must preserve its first capture refusal."));
+          break;
+        }
+        if (end.kind === "complete") reachesEnd = end.value;
+      }
       if (!admit(scope, "facts")) break;
       associations.push({
         declaration: reference, advertised: [advertised],
+        reachesEnd,
         body: bodyReference === undefined ? implementation?.body ?? notProvided() : available({ module, node: bodyReference }),
         classParameters: available([]), advertisedParameters: [{ signature: advertised, parameters: available(parameters) }],
         bodyParameters: bodyReference === undefined ? implementation?.parameters ?? notProvided() : available(parameters), captures: available([]),

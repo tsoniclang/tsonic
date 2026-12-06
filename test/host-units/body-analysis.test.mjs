@@ -6237,7 +6237,7 @@ test("ordinary reference call results retain their actual producer through direc
 
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
-  const { analysisInput, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
+  const { analysisInput, callableEndWork, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
   export function property(input: { value: string }): string { return input.value; }
@@ -6262,7 +6262,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const selectedOperandWork = 2 * 2 * 2;
   const summarySourceWork = 2 * ample.value.index.summaries.filter(row => row.key.kind === "body").length;
   const formalLookupWork = 4 * 5 + 2 * 9;
-  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + summarySourceWork + formalLookupWork;
+  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + summarySourceWork + formalLookupWork
+    + callableEndWork(ample.value, 10);
   const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18040);
   const result = bounded(maximumWork, maximumRecords);

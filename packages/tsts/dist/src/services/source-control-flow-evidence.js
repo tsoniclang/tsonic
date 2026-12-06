@@ -1,28 +1,28 @@
 import { Node_Body, Node_Expression, Node_Initializer, Node_QuestionDotToken, } from "../internal/ast/ast.js";
 import { FunctionFlagsAsync, FunctionFlagsGenerator, GetFunctionFlags, } from "../internal/ast/functionflags.js";
 import { NodeFlagsAwaitUsing, NodeFlagsBlockScoped, NodeFlagsUsing, } from "../internal/ast/generated/flags.js";
-import { IsBlock, IsClassDeclaration, IsComputedPropertyName, IsForOfStatement, IsIdentifier, IsInterfaceDeclaration, IsPropertyAccessExpression, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, } from "../internal/ast/generated/predicates.js";
+import { IsClassDeclaration, IsComputedPropertyName, IsForOfStatement, IsIdentifier, IsInterfaceDeclaration, IsPropertyAccessExpression, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, } from "../internal/ast/generated/predicates.js";
 import { GetSourceFileOfNode, IsFunctionLikeDeclaration, } from "../internal/ast/utilities.js";
 import { LinkStore_TryGet } from "../internal/core/linkstore.js";
 import { completedTypeArgument } from "./type-shape.js";
 import { admitNativeChecker } from "../internal/checker/resource-admission.js";
 import { Checker_getIterationTypesOfGeneratorFunctionReturnType, Checker_getSignaturesOfType, } from "../internal/checker/checker/signatures.js";
-import { Checker_checkExpressionCached, Checker_getCombinedNodeFlagsCached, Checker_getCompletedForOfSource, Checker_getCompletedYieldSource, Checker_functionHasImplicitReturn, } from "../internal/checker/checker/syntax-checking.js";
+import { Checker_checkExpressionCached, Checker_getCombinedNodeFlagsCached, Checker_getCompletedForOfSource, Checker_getCompletedYieldSource, } from "../internal/checker/checker/syntax-checking.js";
 import { Checker_checkYieldStarWithExtensionSelection, Checker_GetTypeAtLocation, Checker_getTypeWithFacts, getKnownIteratorMethodTypeParameterBindings, } from "../internal/checker/checker/types.js";
 import { Checker_getCompletedAwaitedTypeNoAlias, Checker_getPropertyOfType, Checker_getResolvedSymbolOrNil, Checker_getTypeOfSymbol, Checker_widenTypeForVariableLikeDeclaration, } from "../internal/checker/checker/symbols.js";
 import { ObjectFlagsClassOrInterface, ObjectFlagsReference, SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsObject, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_AsInterfaceType, Type_Target, Type_Types, } from "../internal/checker/types.js";
 import { getPropertyNameFromType } from "../internal/checker/utilities.js";
 import { TypeFactsNEUndefinedOrNull } from "../internal/checker/checker/state.js";
 import { TypeMapper_Map } from "../internal/checker/mapper.js";
-export function resolveSourceCallableCompletionInfo(checker, declaration) {
-    if (checker === undefined || declaration === undefined ||
-        !IsFunctionLikeDeclaration(declaration) || Node_Body(declaration) === undefined) {
+export function completedSourceCallableEnd(checker, file, declaration, body) {
+    admitNativeChecker(checker, "work", 2);
+    if (LinkStore_TryGet(checker.sourceFileLinks, file)?.typeChecked !== true || !IsFunctionLikeDeclaration(declaration))
         return undefined;
-    }
-    return Object.freeze({
-        declaration,
-        canFallThrough: IsBlock(Node_Body(declaration)) && Checker_functionHasImplicitReturn(checker, declaration),
-    });
+    admitNativeChecker(checker, "work", 2);
+    if (body === undefined || Node_Body(declaration) !== body || body.Parent !== declaration)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    return LinkStore_TryGet(checker.nodeLinks, body)?.completedCallableEnd;
 }
 export function resolveSourceAsyncFunctionInfo(checker, sourceFile, declaration) {
     admitNativeChecker(checker, "work");

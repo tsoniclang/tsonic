@@ -29,7 +29,7 @@ const missingParameter: InvariantFailure = { owner: "ir-program", query: null, o
 
 export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   { readonly kind: "complete"; readonly value: PreparedTirBody } | InstantiationStop {
-  const header = inventoryRecord(scan, 18);
+  const header = inventoryRecord(scan, 19);
   if (header !== null) return header;
   const params: AdmittedTirSyntax["params"] = [];
   scan.pending.push(() => {
@@ -80,11 +80,11 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   }
   const stop = drainProjectionInventory(scan);
   if (stop !== null) return stop;
-  const { root, body, owner, dependence, nestedBodies, captures, scopes, asynchronous, generator } = value;
+  const { root, body, owner, dependence, nestedBodies, captures, scopes, reachesEnd, asynchronous, generator } = value;
   return { kind: "complete", value: {
     roots: { root, params },
     project: (rewrite, root, params, bindings, placement) => ({
-      root, params, bindings, body, owner, dependence, nestedBodies, captures, scopes, asynchronous, generator,
+      root, params, bindings, body, owner, dependence, nestedBodies, captures, scopes, reachesEnd, asynchronous, generator,
       lexicalBindings: lexical.value(rewrite), signature: placement.kind === "selected" ? placement.signature : rewrite.signature(signature),
       completion: rewrite.type(completion),
       yielded: yielded === null ? null : rewrite.type(yielded), sent: sent === null ? null : rewrite.type(sent),

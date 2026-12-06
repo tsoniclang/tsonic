@@ -1856,7 +1856,7 @@ function checkedBinding(lowering: Lowering, pattern: Hir.BindingPattern<Syntax>)
       const body = lowering.bodyOf.get(initializer.id);
       if (body === undefined) return throwInvariant(invariant("A binding default retains its actual planned initializer body."));
       lowering.bodies.push({ body, owner, params: [], locals: [], root: initializer, captures: [], scopes: [],
-        suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+        reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     }
     nodes.push({ ...headerOf(element), kind: element.kind, dotDotDotToken: null, propertyName, name, initializer,
       tsonic: { core: coreOf(lowering, element.id), declaration, declaredType } });
@@ -1898,7 +1898,7 @@ function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<S
   }
   const body = initializer === null ? null : encodeBodyId({ owner: definition, role: "initializer", ordinal: 0 });
   if (body !== null && initializer !== null) lowering.bodies.push({ body, owner: definition, params: [], locals: [],
-    root: initializer, captures: [], scopes: [], suspension: null,
+    root: initializer, captures: [], scopes: [], reachesEnd: null, suspension: null,
     candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
   return { kind: "complete", value: { ...headerOf(node), kind: "VariableDeclaration", name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
     tsonic: { core: coreOf(lowering, node.name.id), role: "declaration-name", declaration } }, exclamationToken: null,
@@ -1928,7 +1928,7 @@ function enumDeclaration(lowering: Lowering, node: Hir.EnumDeclaration<Syntax>, 
     const body = initializer === null ? null : encodeBodyId({ owner: identity, role: "enum-member-initializer", ordinal: 0 });
     if (body !== null) valueSource = { definition: identity, body };
     if (body !== null && initializer !== null) lowering.bodies.push({ body, owner: identity, params: [], locals: [], root: initializer,
-      captures: [], scopes: [], suspension: null,
+      captures: [], scopes: [], reachesEnd: null, suspension: null,
       candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     members.push({ ...headerOf(member), kind: "EnumMember", modifiers: lowerCheckedModifiers(member.modifiers),
       name: name.value, postfixToken: member.postfixToken === null ? null : token(member.postfixToken), initializer,
@@ -1960,7 +1960,7 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
     const body = lowering.bodyOf.get(root.id);
     if (body === undefined) return throwInvariant(invariant("A class initializer requires its actual qualified source body."));
     lowering.bodies.push({ body, owner, root, params: [], locals: lowering.variableLocals.get(body) ?? [], captures: [], scopes: [],
-      suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
     return body;
   };
   for (const member of node.members.nodes) {
@@ -2316,7 +2316,7 @@ function callableBody<Root extends CallableRoot<Checked>, Annotation>(lowering: 
     const initializer = parameter.initializer === null ? null : expression(lowering, parameter.initializer);
     if (initializerBody !== null && initializer !== null) lowering.bodies.push({
       body: initializerBody, owner: parameterDefinition, params: [], locals: [], root: initializer, captures: [], scopes: [],
-      suspension: null, candidateLists: lowering.candidateLists.get(initializerBody) ?? [], nestedBodies: [],
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(initializerBody) ?? [], nestedBodies: [],
     });
     if (parameter.name.kind !== "Identifier") return throwInvariant(invariant("A parameter of a written form has no identifier name."));
     const target = targetOf(lowering, parameter.id);
@@ -2359,7 +2359,7 @@ function callableBody<Root extends CallableRoot<Checked>, Annotation>(lowering: 
       name: parameter.lowered.name.kind === "Identifier" ? parameter.lowered.name.text : "", role: "parameter",
       checkerSlot: { kind: "available", value: parameter.checkedType }, capturedFrom: null, mutable: true })),
       ...lowering.variableLocals.get(body) ?? []],
-    root: loweredBody, captures: [], scopes: [], suspension, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
+    root: loweredBody, captures: [], scopes: [], reachesEnd: association.reachesEnd, suspension, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
   });
   return { kind: "complete", value: { modifiers, asteriskToken, typeParameters: own.value,
     parameters: { loc: node.parameters.loc, nodes: parameters.map(parameter => parameter.lowered) },
@@ -2579,7 +2579,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     const root = lowering.expressions.get(node);
     if (root === undefined) return throwInvariant(invariant("The private Layout operand body must retain its actual lowered expression."));
     lowering.bodies.push({ body, owner, params: [], locals: variableLocals.get(body) ?? [], root, captures: [], scopes: [],
-      suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+      reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
   }
   if (lowering.memberUses.size !== 0)
     return throwInvariant(invariant("Every captured member use must project to its actual selected syntax."));
@@ -2592,7 +2592,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     tsonic: { core: coreOf(lowering, raw.tree.id), parent: null, attributes: [], memory: memoryOf(lowering, raw.tree.id), definition: moduleDefinition, body: moduleBody } };
   // Each body's captures, and its nested bodies: the bodies it directly encloses, in preorder, as the body walk recorded them.
   const actualBodies: Hir.HirBody[] = [{ body: moduleBody, owner: moduleDefinition, params: [], locals: variableLocals.get(moduleBody) ?? [], root: tree, captures: [], scopes: [],
-    suspension: null, candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
+    reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
     .map(body => ({ ...body, captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [] }));
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));
   const bodies = actualBodies.map(body => ({ ...body, locals: [...body.locals, ...body.captures.map((reference, index): Hir.HirLocal => {

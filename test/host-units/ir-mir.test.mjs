@@ -1251,7 +1251,7 @@ function sourceContext(body = parsedBody()) {
   const source = { body: body.body, owner, bindings: { kind: "parametric" }, lexicalBindings: bindingVector,
     dependence: "parametric", signature: identities.sigId(0), completion: identities.tyId(0), yielded: null, sent: null,
     params: [], locals: [], root, nestedBodies: [], captures: [], scopes: [{ node: identities.nodeId(0), parent: null, attributes: [] }],
-    evidence: [], asynchronous: false, generator: false };
+    evidence: [], reachesEnd: null, asynchronous: false, generator: false };
   const types = { terms: [{ kind: "intrinsic", intrinsic: "void" }, { kind: "primitive", primitive: "bool" },
     { kind: "string" }, { kind: "primitive", primitive: "int32" }, { kind: "intrinsic", intrinsic: "unknown" }],
   signatures: [{ id: identities.sigId(0), declaration: owner, owner: { kind: "body", value: { body: body.body, node: identities.nodeId(0) } },
@@ -4815,7 +4815,7 @@ const source: TirBody = { body: identity, owner: definition, bindings: { kind: "
   dependence: "parametric", signature: sigId(0), completion: tyId(0), yielded: null, sent: null, params: [], locals: [],
   root: { ...root, kind: "Block", multiLine: false, tsonic: null, statements: { loc: root.loc, nodes: [
     { ...root, id: nodeId(1), parent: nodeId(0), kind: "ReturnStatement", expression: null, tsonic: null }] } },
-  nestedBodies: [], captures: [], scopes: [{ node: nodeId(0), parent: null, attributes: [] }], evidence: [], asynchronous: false, generator: false };
+  nestedBodies: [], captures: [], scopes: [{ node: nodeId(0), parent: null, attributes: [] }], evidence: [], reachesEnd: null, asynchronous: false, generator: false };
 const types: TypeTable = { terms: [{ kind: "intrinsic", intrinsic: "void" }], signatures: [{ id: sigId(0), declaration: definition,
   owner: null, composition: null, kind: "call", typeParameters: [], receiver: null, parameters: [], result: tyId(0) }] };
 export const body: MirBody = { body: identity, bindings: { kind: "parametric" }, entries: [{ provided: 0, block: blockId(0) }],

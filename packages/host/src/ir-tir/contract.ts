@@ -872,6 +872,7 @@ export interface TirBody {
   readonly evidence: readonly TypeEvidence[];
   readonly asynchronous: boolean;
   readonly generator: boolean;
+  readonly reachesEnd: boolean | null;
 }
 
 export interface TirModule {

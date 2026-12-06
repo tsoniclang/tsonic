@@ -991,7 +991,7 @@ export function hirBodyData(value: Hir.HirBody): HirDataWork {
   return recordData("HirBody", value, () => [fieldData("body", bodyData(value.body)), fieldData("owner", definitionData(value.owner)),
     fieldData("params", arrayData(value.params, formalData)), fieldData("locals", arrayData(value.locals, localData)),
     fieldData("root", hirNodeData(value.root)), fieldData("captures", arrayData(value.captures, localRefData)),
-    fieldData("scopes", arrayData(value.scopes, lexicalScopeData)), fieldData("suspension", nullableData(value.suspension, suspensionData)),
+    fieldData("scopes", arrayData(value.scopes, lexicalScopeData)), fieldData("reachesEnd", nullableData(value.reachesEnd, scalarData)), fieldData("suspension", nullableData(value.suspension, suspensionData)),
     fieldData("candidateLists", arrayData(value.candidateLists, candidateListData)),
     fieldData("nestedBodies", arrayData(value.nestedBodies, bodyData))]);
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
-import { sdkMinimalComputedNameWork } from "./front/analysis-input.mjs";
+import { callableEndWork, sdkMinimalComputedNameWork } from "./front/analysis-input.mjs";
 
 const limits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 
@@ -126,7 +126,7 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
     assert.equal(program.index.types.terms[result].primitive, "bool");
   }
   const workBeforeOrderingProof = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
-  const work = workBeforeOrderingProof + orderingBodies.length * verificationPasses * 2;
+  const work = workBeforeOrderingProof + orderingBodies.length * verificationPasses * 2 + callableEndWork(program, 8);
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,

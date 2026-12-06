@@ -1,8 +1,32 @@
 import type { BodyId, Origin, SigId, TyId } from "../ids/contract.js";
 import type { HirBody } from "../ir-hir/contract.js";
 import type { BindingVector, TypeReferenceRoots } from "../ir-types/contract.js";
-import { projectBindingValues, viewTypes } from "../ir-types/index.js";
+import { literalCompatibilityOf, projectBindingValues, viewTypes } from "../ir-types/index.js";
 import type { TirBody, TirReadyReadAdmission, TirSemanticVerifierInput } from "./contract.js";
+
+export function verifyBodyEnd<Stop extends object>(input: TirSemanticVerifierInput, original: HirBody, body: TirBody,
+  admit: TirReadyReadAdmission<Stop>): Stop | false | null {
+  const fields = admit({ kind: "source-field-proof", work: 2, records: 0 });
+  if (fields !== null) return fields;
+  const end = original.reachesEnd;
+  if (body.reachesEnd !== end || end !== null && original.root.kind !== "Block") return false;
+  if (end === true) {
+    const paid = admit({ kind: "native-signature-proof", work: 1, records: 0 });
+    if (paid !== null) return paid;
+    const completion = input.types.terms[body.completion];
+    if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void") {
+      let stop: Stop | null = null;
+      const pay = (work: number, records: number): boolean =>
+        (stop ??= admit({ kind: "native-signature-proof", work, records })) === null;
+      const fit = literalCompatibilityOf(input.types, body.completion, { kind: "absence" }, input.selectedNativeFacts, {
+        numericRepresentation: "literal-operand", typeOf: type => pay(1, 0) ? input.types.terms[type] : null, admit: pay,
+      });
+      if (stop !== null) return stop;
+      if (fit.kind !== "compatible") return false;
+    }
+  }
+  return null;
+}
 
 export function verifyBodyChannels<Stop extends object>(input: TirSemanticVerifierInput, original: HirBody, body: TirBody,
   admit: TirReadyReadAdmission<Stop>): Stop | false | null {

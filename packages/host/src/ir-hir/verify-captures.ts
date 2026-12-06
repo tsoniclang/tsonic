@@ -382,7 +382,7 @@ export function createHirSchema(): HirSchema {
         [["yielded", captured("HirExecutionChannel")], ["sent", captured("HirExecutionChannel")], ["completion", captured("HirExecutionChannel")]]]),
     ]),
     HirBody: hirRecord("HirBody", [["body", "BodyId"], ["owner", "DefId"], ["params", hirArray("HirParam")], ["locals", hirArray("HirLocal")],
-      ["root", "BodyRoot"], ["captures", hirArray("LocalRef")], ["scopes", hirArray("HirLexicalScope")], ["suspension", hirNullable("HirSuspension")],
+      ["root", "BodyRoot"], ["captures", hirArray("LocalRef")], ["scopes", hirArray("HirLexicalScope")], ["reachesEnd", hirNullable("boolean")], ["suspension", hirNullable("HirSuspension")],
       ["candidateLists", hirArray("HirCandidateList")], ["nestedBodies", hirArray("BodyId")]]),
     HirDeclarationEntry: hirRecord("HirDeclarationEntry", [["definition", "DefId"], ["node", "NodeId"]]),
     HirUnaryOperator: hirLiteral("+", "-", "!", "~", "++", "--", "typeof", "void", "delete"),

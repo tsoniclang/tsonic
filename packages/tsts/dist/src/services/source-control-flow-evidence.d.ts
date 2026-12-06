@@ -5,11 +5,7 @@ import type { Symbol } from "../internal/ast/symbol.js";
 import type { Checker } from "../internal/checker/checker/state.js";
 import type { ExtensionForAwaitOfIterationMechanism, ExtensionForOfIterationMechanism } from "../internal/checker/checker/iteration-evidence.js";
 import type { Signature, Type } from "../internal/checker/types.js";
-export interface ResolvedSourceCallableCompletionInfo {
-    readonly declaration: Node;
-    readonly canFallThrough: boolean;
-}
-export declare function resolveSourceCallableCompletionInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceCallableCompletionInfo>;
+export declare function completedSourceCallableEnd(checker: Checker, file: SourceFile, declaration: Node, body: GoPtr<Node>): boolean | undefined;
 interface GeneratorChannelBinding {
     readonly declaration: Node;
     readonly resultParameter: GoPtr<Node>;

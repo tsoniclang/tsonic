@@ -289,6 +289,7 @@ export declare function Checker_checkMappedType(receiver: GoPtr<Checker>, node: 
  * }
  */
 export declare function Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver: GoPtr<Checker>, fn: GoPtr<Node>, returnType: GoPtr<Type>): void;
+export declare function Checker_checkCallableEnd(checker: GoPtr<Checker>, declaration: GoPtr<Node>, requiresReturn: boolean): boolean;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkBaseTypeAccessibility","kind":"method","status":"implemented","sigHash":"56c0c1212d7d83aaf82e135d984976a7039ba3679f10d86a909d8210510ce86e","bodyHash":"e1e55dc8cf7091f688af5c54377e61d95551bbc7dcd0bae38e558de2e7e24808"}
  *

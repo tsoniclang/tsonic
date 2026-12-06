@@ -413,7 +413,8 @@ function readBodyFields<Root>(cursor: Cursor, fields: RecordFields, chapter: Cha
     fieldText<readonly (TypeEvidence)[], Root>(cursor, fields, "evidence", (next, done) => arrayText(next, readTypeEvidenceText, done), evidenceValue =>
     fieldText<boolean, Root>(cursor, fields, "asynchronous", (next, done) => atomicText(next, readBoolean, done), asynchronousValue =>
     fieldText<boolean, Root>(cursor, fields, "generator", (next, done) => atomicText(next, readBoolean, done), generatorValue =>
+    fieldText<boolean | null, Root>(cursor, fields, "reachesEnd", (next, done) => nullableText(next, (current, accept) => atomicText(current, readBoolean, accept), done), reachesEnd =>
     finishSyntaxRecord<TirBody, Root>(cursor, fields, {
-      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, ...(classReceiver === undefined ? {} : { classReceiver }), params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue })),
-    }, finish)))))))))))))))))));
+      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, ...(classReceiver === undefined ? {} : { classReceiver }), params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue, reachesEnd })),
+    }, finish))))))))))))))))))));
 }

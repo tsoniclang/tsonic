@@ -557,13 +557,9 @@ export function Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver
     if (returnType !== undefined) {
         t = Checker_unwrapReturnType(receiver, returnType, functionFlags);
     }
-    if (t !== undefined && (Checker_maybeTypeOfKind(receiver, t, TypeFlagsVoid) || (t.flags & (TypeFlagsAny | TypeFlagsUndefined)) !== 0)) {
+    const requiresReturn = t === undefined || !(Checker_maybeTypeOfKind(receiver, t, TypeFlagsVoid) || (t.flags & (TypeFlagsAny | TypeFlagsUndefined)) !== 0);
+    if (IsMethodSignatureDeclaration(fn) || !Checker_checkCallableEnd(receiver, fn, requiresReturn) || !requiresReturn)
         return;
-    }
-    const body = Node_Body(fn);
-    if (IsMethodSignatureDeclaration(fn) || NodeIsMissing(body) || !IsBlock(body) || !Checker_functionHasImplicitReturn(receiver, fn)) {
-        return;
-    }
     const hasExplicitReturn = ((fn.Flags & NodeFlagsHasExplicitReturn) !== 0);
     let errorNode = Node_Type(fn);
     if (errorNode === undefined) {
@@ -596,6 +592,25 @@ export function Checker_checkAllCodePathsInNonVoidFunctionReturnOrThrow(receiver
         }
         Checker_error(receiver, errorNode, diagnosticsMessages.Not_all_code_paths_return_a_value);
     }
+}
+export function Checker_checkCallableEnd(checker, declaration, requiresReturn) {
+    if (checker === undefined || declaration === undefined)
+        return false;
+    const retain = checker.saveDeferredDiagnostics && checker.flowLoopStack.length === 0;
+    if (!requiresReturn && !retain)
+        return false;
+    const body = Node_Body(declaration);
+    if (body === undefined || NodeIsMissing(body))
+        return false;
+    const fallsThrough = IsBlock(body) && Checker_functionHasImplicitReturn(checker, declaration);
+    if (retain) {
+        admitNativeChecker(checker, "work");
+        const prior = LinkStore_TryGet(checker.nodeLinks, body);
+        if (prior === undefined)
+            admitNativeChecker(checker, "retained", 2);
+        (prior ?? LinkStore_Get(checker.nodeLinks, body)).completedCallableEnd = fallsThrough;
+    }
+    return fallsThrough;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkBaseTypeAccessibility","kind":"method","status":"implemented","sigHash":"56c0c1212d7d83aaf82e135d984976a7039ba3679f10d86a909d8210510ce86e","bodyHash":"e1e55dc8cf7091f688af5c54377e61d95551bbc7dcd0bae38e558de2e7e24808"}

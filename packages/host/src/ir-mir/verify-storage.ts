@@ -1601,12 +1601,29 @@ export function verifyValues(
     const terminator = block.terminator;
     const sourceNode = terminator.tir.body === context.source.body ? findSourceNode(nodes, terminator.tir.node) : undefined;
     switch (terminator.kind) {
-      case "goto": case "unreachable": break;
+      case "goto": break;
+      case "unreachable":
+        if (context.source.reachesEnd === true && sourceNode?.node === context.source.root)
+          report("operation-selected", site);
+        break;
       case "switch":
         operandType(terminator.operand, site);
         for (const target of terminator.targets) operandType({ kind: "constant", constant: target.constant }, site);
         break;
       case "return":
+        if (sourceNode?.node === context.source.root && context.source.reachesEnd !== null) {
+          const completion = term(body.result);
+          if (context.source.reachesEnd === false || (completion?.kind === "intrinsic" && completion.intrinsic === "void"
+            ? terminator.value !== null : terminator.value?.kind !== "constant"))
+            report("operation-selected", site);
+          else if (terminator.value?.kind === "constant") {
+            chargeWork(meter, 1);
+            if (meter.exhausted) return result;
+            const constant = body.constants[terminator.value.constant];
+            if (constant?.value.kind !== "literal" || constant.value.value.kind !== "absence")
+              report("operation-selected", site);
+          }
+        }
         if (terminator.value !== null) match(operandType(terminator.value, site), body.result, "assignment-type", site);
         else {
           const result = term(body.result);

@@ -31,7 +31,7 @@ import { Checker_GetConstantValue, Checker_GetRootSymbols, Checker_GetSignatureF
 import { Checker_TypeToString } from "../internal/checker/printer.js";
 import { ContextFlagsNone, SignatureKindCall, SignatureKindConstruct, TypeFlagsNumberLiteral, TypeFlagsStringLiteral, TypeFlagsUniqueESSymbol } from "../internal/checker/types.js";
 import { Number_String } from "../internal/jsnum/string.js";
-import { resolveSourceAsyncFunctionInfo, resolveSourceCallableCompletionInfo, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
+import { resolveSourceAsyncFunctionInfo, completedSourceCallableEnd, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
 import { resolveSourceFlowConditionInfo } from "./source-flow-conditions.js";
 export function createTypeCheckerQueries(program, defaultOptions) {
     if (program === undefined || defaultOptions.sourceFile === undefined) {
@@ -221,7 +221,6 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         storageInfos.set(node, completed);
         return { kind: "complete", value: completed };
     };
-    const callableCompletionInfos = new WeakMap();
     const flowConditionInfos = new WeakMap();
     const generatorInfos = new WeakMap();
     const yieldInfos = new WeakMap();
@@ -396,7 +395,7 @@ export function createTypeCheckerQueries(program, defaultOptions) {
             return result.kind === "complete" ? result.value : undefined;
         },
         acquireResolvedStorage: readStorage,
-        getResolvedCallableCompletionInfo: (node) => memoizeResolvedNodeQuery(callableCompletionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceCallableCompletionInfo(checker, node))),
+        acquireCallableEnd: (declaration, body, admit) => readOccurrence(declaration, admit, (checker, file, node) => completedSourceCallableEnd(checker, file, node, body)),
         getResolvedFlowConditionInfo: (node) => memoizeResolvedNodeQuery(flowConditionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceFlowConditionInfo(checker, node))),
         acquireResolvedGenerator: (node, admit) => readOccurrence(node, admit, readGenerator),
         acquireResolvedAsyncFunction: (node, admit) => readOccurrence(node, admit, resolveSourceAsyncFunctionInfo),

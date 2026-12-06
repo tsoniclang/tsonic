@@ -41,3 +41,12 @@ export function sdkMinimalComputedNameWork(program) {
     ? [expression.expression.text, expression.name.text] : [expression.kind]), [["Symbol", "toStringTag"]]);
   return names.length;
 }
+
+export function callableEndWork(program, checkedBodyCount) {
+  const ready = program.modules.flatMap(module => module.bodies.map(row => row.tir));
+  const reached = ready.filter(body => body.reachesEnd === true);
+  for (const body of reached) assert.deepEqual(program.index.types.terms[body.completion], { kind: "intrinsic", intrinsic: "void" });
+  const projection = checkedBodyCount + ready.length;
+  const oneVerification = 2 * ready.length + reached.length;
+  return projection + 2 * oneVerification;
+}

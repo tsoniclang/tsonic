@@ -51,6 +51,32 @@ before(async () => {
   ({ childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } = product);
 });
 
+test("a decoded callable end belongs to its checked body, not a sibling or module", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", "export function falls():void {} export function closed():void {return;}");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const source = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const wire = product.printHir(source);
+  const decoded = product.parseHir(wire);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(product.parseHir(wire.replace("reachesEnd=", "notEnd=")).kind, "invalid-text");
+  const actual = decoded.value;
+  const verify = () => fixture.verifyChecked(actual, captured.value.types, [], undefined, source);
+  assert.deepEqual(verify(), []);
+  for (const [name, expected] of [["falls", true], ["closed", false], [null, null]]) {
+    const body = actual.bodies.find(row => name === null ? row.root.kind === "SourceFile" : row.owner.endsWith(";" + name + "]"));
+    assert.equal(body.reachesEnd, expected);
+    for (const crossed of [false, true, null].filter(value => value !== expected)) {
+      body.reachesEnd = crossed;
+      assert.equal(verify().some(issue => issue.rule === "body-owner" && issue.site.body === body.body), true);
+    }
+    body.reachesEnd = expected;
+  }
+});
+
 test("a checked computed symbol key distinguishes its direct global reference from an equal alias", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2323,7 +2349,7 @@ function moduleWith(statements = []) {
     tsonic: { core: absentCore(), parent: null, attributes: [], memory: available(null), definition: definitionIdentity, body: bodyIdentity } });
   numberSyntaxFixture(tree);
   return { module: moduleIdentity, tree, items: [], bodies: [{ body: bodyIdentity, owner: definitionIdentity,
-    params: [], locals: [], root: tree, captures: [], scopes: [], suspension: null,
+    params: [], locals: [], root: tree, captures: [], scopes: [], reachesEnd: null, suspension: null,
     candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
 }
 
@@ -7028,7 +7054,7 @@ function functionModule(roles = ["required"], nested = false) {
   const body = { body: bodyId, owner: definition, params: parameters.map((parameter, ordinal) => ({ local: ordinal,
     declaration: parameter.tsonic.declaration.definition, role: roles[ordinal], passing: "by-value", initializer: parameter.tsonic.initializer })),
   locals: parameters.map((parameter, ordinal) => ({ id: ordinal, declaration: bodySource(parameter.id), name: parameter.name.text,
-    role: "parameter", checkerSlot: available(0), capturedFrom: null, mutable: false })), root: block, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: inner === null ? [] : [innerBodyId] };
+    role: "parameter", checkerSlot: available(0), capturedFrom: null, mutable: false })), root: block, captures: [], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: inner === null ? [] : [innerBodyId] };
   value.bodies.push(body);
   value.items.push({ definition, node: declaration.id }, ...parameters.map(parameter => ({ definition: parameter.tsonic.declaration.definition, node: parameter.id })));
   const initializers = [];
@@ -7036,7 +7062,7 @@ function functionModule(roles = ["required"], nested = false) {
     const captured = { body: bodyId, local: 0 };
     const initializer = { body: parameter.tsonic.initializer, owner: parameter.tsonic.declaration.definition, params: [],
       locals: [{ id: 0, declaration: bodySource(parameters[0].id), name: parameters[0].name.text, role: "capture", checkerSlot: available(0),
-        capturedFrom: captured, mutable: false }], root: parameter.initializer, captures: [captured], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] };
+        capturedFrom: captured, mutable: false }], root: parameter.initializer, captures: [captured], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] };
     initializers.push(initializer);
     value.bodies.push(initializer);
   }
@@ -7045,7 +7071,7 @@ function functionModule(roles = ["required"], nested = false) {
     const captures = parameters.map((_, local) => ({ body: bodyId, local }));
     value.bodies.push({ body: innerBodyId, owner: innerDefinition, params: [], locals: captures.map((reference, ordinal) => ({ id: ordinal,
       declaration: bodySource(parameters[ordinal].id), name: parameters[ordinal].name.text, role: "capture", checkerSlot: available(0), capturedFrom: reference,
-      mutable: false })), root: inner.body, captures, scopes: [], suspension: null, candidateLists: [], nestedBodies: [] });
+      mutable: false })), root: inner.body, captures, scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
     value.items.push({ definition: innerDefinition, node: inner.id });
   }
   value.items.sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
@@ -7122,7 +7148,7 @@ test("HIR a genuine nested binding default captures earlier parameters in the ca
   body.locals.push({ id: 2, declaration: bodySource(element.id), name: "second", role: "binding", checkerSlot: available(0), capturedFrom: null, mutable: false });
   value.bodies.push({ body: initializerBody, owner: declaration, params: [], locals: [{ id: 0, declaration: bodySource(parameters[0].id), name: "p0",
     role: "capture", checkerSlot: available(0), capturedFrom: { body: body.body, local: 0 }, mutable: false }], root: initializer,
-  captures: [{ body: body.body, local: 0 }], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] });
+  captures: [{ body: body.body, local: 0 }], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
   value.bodies.find(candidate => candidate.body === bodyIdentity).nestedBodies = [initializerBody, body.body];
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   const decoded = roundtrip((value), "nested binding default lexical capture and SDK-style omission");
@@ -7291,7 +7317,7 @@ test("HIR class static initializer is one real nested body owned by its own decl
   value.items.push({ definition: owner, node: member.id });
   value.items.sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
   value.bodies[0].nestedBodies = [body];
-  value.bodies.push({ body, owner, params: [], locals: [], root: block, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] });
+  value.bodies.push({ body, owner, params: [], locals: [], root: block, captures: [], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   const decoded = roundtrip((value), "class static initializer");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
@@ -7547,7 +7573,7 @@ function initializerModule(kind) {
   value.items.push({ definition, node: declaration.id });
   value.items.sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
   value.bodies.find(candidate => candidate.body === bodyIdentity).nestedBodies = [body];
-  value.bodies.push({ body, owner: definition, params: [], locals: [], root: initializer, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] });
+  value.bodies.push({ body, owner: definition, params: [], locals: [], root: initializer, captures: [], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   return { value, declaration, initializer, body, definition };
 }

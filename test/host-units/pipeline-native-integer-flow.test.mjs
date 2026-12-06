@@ -139,3 +139,63 @@ test("the counted generator checks the original wide induction value before yiel
   assert.deepEqual(suspension.operand, { kind: "place", place: check.destination });
   assert.notEqual(check.destination, check.operands[0].place);
 });
+
+test("the counted generator's natural end supplies native absence, not its consumer return", async () => {
+  const fixture = await loadFrontFixture();
+  const lib = fixture.sdk.barebonesLibContent + " interface Step<T>{value:T;done:boolean;} interface Generator<T,R=any,N=unknown>{next(value:N):Step<T|R>;return(value:R):Step<T|R>;} interface IterableIterator<T>{}";
+  const original = await nativeInt32Input(fixture, "export function* take(n:Native):Generator<Native>{for(let i=0;i<n;i++)yield i;}",
+    true, ["take"], {}, [{ name: "lib.es5.d.ts", text: lib }]);
+  const nativeFacts = { ...original.snapshot.nativeFacts, integerOverflow: [{ carrier: "int64", operation: "increment", result: "int64", law: "wrap" }],
+    conversions: [outcome("unwind")] };
+  const input = { ...original, snapshot: { ...original.snapshot, nativeFacts } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const source = [...typed.value.bodies.values()].find(body => body.generator && body.bindings.kind === "instantiated");
+  assert.equal(source.reachesEnd, true);
+  assert.equal(captured.value.checked.bodies.get(source.body).reachesEnd, true);
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
+  try {
+    for (const crossed of [false, null]) {
+      source.reachesEnd = crossed;
+      assert.equal(verify(authority, source).some(issue => issue.rule === "type-closed"), true);
+    }
+  } finally { source.reachesEnd = true; }
+  const { verifyBodyEnd } = await import("../../packages/host/dist/ir-tir/bound-type-image.js");
+  const { checkTirAdmissionCuts } = await import("./fixtures/typed-occurrence-witnesses.mjs");
+  const checked = captured.value.checked.bodies.get(source.body);
+  checkTirAdmissionCuts(() => () => null, (admit, read) => verifyBodyEnd(authority, {
+    ...checked, get reachesEnd() { read("checked end"); return checked.reachesEnd; },
+  }, { ...source, get reachesEnd() { read("typed end"); return source.reachesEnd; } }, admit));
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const key = instanceKey({ body: source.body, bindings: source.bindings });
+  const mir = parseMir(printMir(analyzed.value.mir.get(key))).value;
+  const exits = mir.blocks.map(block => block.terminator).filter(term => term.kind === "return");
+  const natural = exits.find(term => term.tir.node === source.root.id);
+  const consumer = exits.find(term => term.tir.node !== source.root.id);
+  assert.equal(natural.value.kind, "constant");
+  assert.deepEqual(mir.constants[natural.value.constant].value, { kind: "literal", value: { kind: "absence" } });
+  assert.equal(mir.constants[natural.value.constant].type, source.completion);
+  assert.equal(consumer.value.kind, "place");
+  const context = { source, requiredEntries: typed.value.required.entriesByInstance.get(key).provided,
+    types: viewTypes(captured.value.types), selectedNativeFacts: nativeFacts, limits: input.limits.mirVerification,
+    bodyOf: selected => typed.value.bodies.get(instanceKey(selected)) ?? null, declarationOf: typed.value.declarationOf,
+    bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null };
+  assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+  natural.value = consumer.value;
+  assert.equal(verifyMir(mir, context).violations.some(issue => issue.rule === "operation-selected"), true);
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const summary = program.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === source.body);
+  const result = summary.arena.origins[summary.result];
+  assert.equal(result.includesAbsence, true);
+  assert.deepEqual(result.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].channel), ["return"]);
+  const decoded = parseModuleBodies(program.value.index, printModuleBodies(program.value.index, chapter));
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(decoded.value.bodies.find(row => row.kind === "selected" && row.tir.generator).tir.reachesEnd, true);
+});

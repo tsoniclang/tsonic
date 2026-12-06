@@ -282,10 +282,19 @@ function classStatic(lowering: Lowering, pending: Extract<Work, { readonly kind:
 function finish(lowering: Lowering, entries: readonly number[]): MirBody | null {
   const { state, body } = lowering;
   if (state.current !== null) {
-    const completion = lowering.typeOf(body.completion);
-    if (completion.kind !== "intrinsic" || completion.intrinsic !== "void")
-      return callerDefect("the end of a body that completes with a value is reached", body.root.origin);
-    terminate(state, { ...siteOf(body, body.root), kind: "return", value: null });
+    const end = body.reachesEnd;
+    const at = siteOf(body, body.root);
+    if (end === false) terminate(state, { ...at, kind: "unreachable" });
+    else {
+      const completion = lowering.typeOf(body.completion);
+      if (completion.kind === "intrinsic" && completion.intrinsic === "void") terminate(state, { ...at, kind: "return", value: null });
+      else {
+        if (end !== true) return callerDefect("the end of a body that completes with a value is reached", body.root.origin);
+        const value = constantOperand(state, body.completion, { kind: "literal", value: { kind: "absence" } });
+        if (value === null) return null;
+        terminate(state, { ...at, kind: "return", value });
+      }
+    }
   }
   if (!omittedEntries(lowering, entries)) return null;
   return finishBody(state);

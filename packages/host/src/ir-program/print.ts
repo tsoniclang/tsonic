@@ -109,7 +109,7 @@ function tirBodyRecord(value: TirBody, context: ChapterTextContext): TextWork {
       field("captures", sequence(value.captures, textBodyCaptureRow)),
       field("scopes", sequence(value.scopes, textHirLexicalScope)),
       field("evidence", sequence(value.evidence, textTypeEvidence)),
-      field("asynchronous", boolean(value.asynchronous)), field("generator", boolean(value.generator)),
+      field("asynchronous", boolean(value.asynchronous)), field("generator", boolean(value.generator)), field("reachesEnd", nullable(value.reachesEnd, boolean)),
     ]);
   });
 }

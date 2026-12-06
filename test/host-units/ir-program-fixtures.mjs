@@ -134,7 +134,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
     body: bodyId, owner: definition, bindings: instance.bindings, lexicalBindings: bindings,
     dependence: "parametric", signature: 0, completion: 0, yielded: null, sent: null,
     params: [], locals: [], root: tree, nestedBodies: [], captures: [], scopes, evidence: [],
-    asynchronous: false, generator: false,
+    reachesEnd: null, asynchronous: false, generator: false,
   };
   const site = { origin, tir: { body: bodyId, node: 0 } };
   const mir = {
@@ -175,7 +175,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   const source = {
     module: moduleId, tree: checked, items: [{ definition, node: 0 }],
     bodies: [{ body: bodyId, owner: definition, params: [], locals: [], root: checked, captures: [], scopes,
-      suspension: null, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [],
+      reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [],
   };
   const rows = [
     ["requiredEntriesOf", instance, [0]],

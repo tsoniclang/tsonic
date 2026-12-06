@@ -5117,6 +5117,7 @@ export interface HirBody {
   readonly root: BodyRoot<CheckedPhase>;
   readonly captures: readonly LocalRef[];
   readonly scopes: readonly HirLexicalScope[];
+  readonly reachesEnd: boolean | null;
   readonly suspension: HirSuspension | null;
   readonly candidateLists: readonly HirCandidateList[];
   readonly nestedBodies: readonly BodyId[];

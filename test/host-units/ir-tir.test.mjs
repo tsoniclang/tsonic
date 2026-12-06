@@ -853,7 +853,7 @@ function genericFunctionScenario(nodes = { callable: 2, typeParameter: 3, typeNa
     params: [{ local: 0, declaration: valueDefinition, role: "required", passing: "by-value", initializer: null }],
     locals: [{ id: 0, declaration: localSource, name: "v", role: "parameter", checkerSlot: available(1),
       capturedFrom: null, mutable: true }], root: checkedFunction, captures: [], scopes: [],
-    suspension: null, candidateLists: [], nestedBodies: [] };
+    reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] };
   initial.source.bodies[0].nestedBodies = [functionBody];
   initial.source.bodies.push(originalFunction);
   initial.source.items.push({ definition, node: nodes.callable }, { definition: typeDefinition, node: nodes.typeParameter },
@@ -1015,7 +1015,7 @@ function nestedDeclarationScenario(bodyless) {
       name: index === 0 ? "input" : "value", role: index === 0 ? "parameter" : "binding", storage: index === 0 ? 2 : 1, capturedFrom: null, mutable: true }));
     const typed = { body: nestedBody, owner: definition, bindings: { kind: "parametric" }, lexicalBindings: emptyBindings(),
       dependence: "parametric", signature: 1, completion: 1, yielded: null, sent: null, params, locals, root: block,
-      nestedBodies: [], captures: [], scopes: [], evidence: [], asynchronous: false, generator: false };
+      nestedBodies: [], captures: [], scopes: [], evidence: [], reachesEnd: null, asynchronous: false, generator: false };
     input.module.bodies.push(typed);
     input.source.bodies.push({ ...typed, root: sourceDeclaration.body,
       params: [{ local: 0, declaration: parameterDefinition, role: "required", passing: "by-value", initializer: null }],
@@ -8800,7 +8800,7 @@ test("F4 a genuine namespace definition owns its authentic nested Block template
   input.source.items.push({ definition, node: 1 });
   input.source.bodies[0].nestedBodies = [nestedId];
   input.source.bodies.push({ body: nestedId, owner: definition, root: sourceBlock, params: [], locals: [], captures: [], scopes: [],
-    suspension: null, candidateLists: [], nestedBodies: [] });
+    reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] });
   input.module.bodies.push(nested);
   input.types.signatures.push({ id: 1, declaration: definition, owner: { kind: "body", value: { body: nestedId, node: 3 } },
     composition: null, kind: "call", typeParameters: [], receiver: null, parameters: [], result: 0 });
@@ -9329,7 +9329,7 @@ test("F4 a genuine captured local cannot substitute another existing foreign loc
       definition: outerDefinition, parameters: [], signatures: [{ declaration: outerDefinition, role: "api-body", signature: 0, body: outerBody }],
       body: outerBody, captures: [] } },
     params: definitions.map((declaration, local) => ({ local, declaration, role: "required", passing: "by-value", initializer: null })),
-    locals, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] };
+    locals, captures: [], scopes: [], reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] };
   const first = { body: outerBody, local: 0 };
   const declaration = { kind: "item", value: { owner: definitions[0], node: 0 } };
   body.params = [];

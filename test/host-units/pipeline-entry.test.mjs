@@ -3,7 +3,7 @@ import { readyDefaultRoot, readyModuleRoot, readyModuleStatements } from "./fixt
 import { createAccount as createDataflowAccount } from "../../packages/host/dist/dataflow/index.js";
 import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { analysisInput, sdkMinimalComputedNameWork } from "./fixtures/front/analysis-input.mjs";
+import { analysisInput, callableEndWork, sdkMinimalComputedNameWork } from "./fixtures/front/analysis-input.mjs";
 import { checkCapturedFieldRefinement, checkDocumentedRefinementWalkthrough, checkNativeRefinementWalkthrough } from "./fixtures/native-refinement-proofs.mjs";
 import { checkDeclaredNullableReferenceStorage, checkSavedReferencePresence } from "./fixtures/saved-reference-presence.mjs";
 import { checkNullableReferenceAliases } from "./fixtures/nullable-reference-alias.mjs";
@@ -351,7 +351,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
     work + 1 + entry.definitions[0].length, 0);
   const formalLookupWork = 2 * 9;
   const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + checkedOperandWork + bodySummaryReads + formalLookupWork
-    + sdkMinimalComputedNameWork(result.value) + externalWork;
+    + sdkMinimalComputedNameWork(result.value) + externalWork + callableEndWork(result.value, 9);
   const exactRecords = result.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 16567);
   assert.equal(run(exactWork, exactRecords).kind, "ok");

@@ -59,6 +59,6 @@ export function expectedComposedAdd(hir, run) {
     }),
     locals: hir.locals.map(local => ({ id: local.id, declaration: local.declaration, name: local.name, role: "parameter", capturedFrom: null,
       mutable: local.mutable, storage: F })),
-    root: typedRoot, nestedBodies: [], captures: [], scopes: hir.scopes, evidence: [], asynchronous: false, generator: false,
+    root: typedRoot, nestedBodies: [], captures: [], scopes: hir.scopes, evidence: [], reachesEnd: false, asynchronous: false, generator: false,
   };
 }

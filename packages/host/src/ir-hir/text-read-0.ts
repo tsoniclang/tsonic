@@ -63,10 +63,11 @@ export function createReadGroup0(readers: () => HirTextReaders): HirReadGroup0 {
       const field_root = read("root", readers().syntax_1);
       const field_captures = read("captures", sequenceReader(readers().record_11));
       const field_scopes = read("scopes", sequenceReader(readers().record_12));
+      const reachesEnd = read("reachesEnd", unionReader<boolean | null>(() => [readers().scalar_null, readers().scalar_boolean]));
       const suspension = read("suspension", unionReader<Hir.HirSuspension | null>(() => [readers().scalar_null, asyncBody, syncGenerator, asyncGenerator]));
       const field_candidateLists = read("candidateLists", sequenceReader(readers().record_14));
       const field_nestedBodies = read("nestedBodies", sequenceReader(readers().identity_body));
-      return { fields: [field_body, field_owner, field_params, field_locals, field_root, field_captures, field_scopes, suspension, field_candidateLists, field_nestedBodies], value: () => ({ body: field_body.value(), owner: field_owner.value(), params: field_params.value(), locals: field_locals.value(), root: field_root.value(), captures: field_captures.value(), scopes: field_scopes.value(), suspension: suspension.value(), candidateLists: field_candidateLists.value(), nestedBodies: field_nestedBodies.value() }) };
+      return { fields: [field_body, field_owner, field_params, field_locals, field_root, field_captures, field_scopes, reachesEnd, suspension, field_candidateLists, field_nestedBodies], value: () => ({ body: field_body.value(), owner: field_owner.value(), params: field_params.value(), locals: field_locals.value(), root: field_root.value(), captures: field_captures.value(), scopes: field_scopes.value(), reachesEnd: reachesEnd.value(), suspension: suspension.value(), candidateLists: field_candidateLists.value(), nestedBodies: field_nestedBodies.value() }) };
     });
   const record_3 = recordReader<Hir.HirParam>("HirParam", read => {
       const field_local = read("local", readers().identity_l);

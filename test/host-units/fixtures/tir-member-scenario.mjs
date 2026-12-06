@@ -18,7 +18,7 @@ export function emptyModuleBody() {
     tsonic: { module: moduleId, template: { body: bodyId, lexicalBindings: emptyBindings(), dependence: "parametric" } } };
   return { body: bodyId, owner: ownerId, bindings: { kind: "parametric" }, lexicalBindings: emptyBindings(),
     dependence: "parametric", signature: 0, completion: 0, yielded: null, sent: null, params: [], locals: [], root,
-    nestedBodies: [], captures: [], scopes: [], evidence: [], asynchronous: false, generator: false };
+    nestedBodies: [], captures: [], scopes: [], evidence: [], reachesEnd: null, asynchronous: false, generator: false };
 }
 
 export const emptyScope = () => ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] });
@@ -39,7 +39,7 @@ export function emptyVerificationInput(body, authoredNodes = [], scopeCount = 2)
     languageVariant: "Standard", scriptKind: "TS", commentDirectives: [], pragmas: [], checkJsDirective: null,
     tsonic: { core: emptyCore(), parent: null, attributes: [], memory: available(null), definition: ownerId, body: bodyId } };
   const original = { body: bodyId, owner: ownerId, params: [], locals: [], root, captures: [], scopes: [],
-    suspension: null, candidateLists: [], nestedBodies: [] };
+    reachesEnd: null, suspension: null, candidateLists: [], nestedBodies: [] };
   const source = { module: moduleId, tree: root, items: [{ definition: ownerId, node: 0 }], bodies: [original],
     exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
   const module = { module: moduleId, tree: { kind: "ready-root", root: body.root }, bodies: [body] };

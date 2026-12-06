@@ -646,7 +646,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     completion: 1, yielded: null, sent: null, params: [], locals: [],
     root: { ...header(0), kind: "Block", statements: { loc: { pos: 0, end: 32 }, nodes: Array.from({ length: 31 }, (_, index) =>
       ({ ...header(index + 1), kind: "EmptyStatement", tsonic: null })) }, tsonic: null },
-    nestedBodies: [], captures: [], scopes: [], evidence: [], asynchronous: false, generator: false });
+    nestedBodies: [], captures: [], scopes: [], evidence: [], reachesEnd: null, asynchronous: false, generator: false });
   const parameterSyntax = (selected, local, formal) => {
     const id = 32 + local * 2;
     const reference = { body: selected.body, local };
