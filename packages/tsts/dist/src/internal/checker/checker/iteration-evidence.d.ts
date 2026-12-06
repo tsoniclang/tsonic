@@ -178,6 +178,28 @@ export interface CompletedForOfSource {
     readonly sourceElementType: Type;
     selection?: ExtensionCheckedIterationSelection;
 }
+export type PromiseResolution = {
+    readonly kind: "native-promise";
+    readonly argument: Type;
+} | {
+    readonly kind: "thenable";
+    readonly argument: Type;
+    readonly member: Symbol;
+    readonly method: Signature;
+    readonly callbackType: Type;
+    readonly callback: Signature;
+} | {
+    readonly kind: "unselected";
+    readonly argument: Type;
+};
+export interface CompletedAwaitSource {
+    readonly expression: Node;
+    readonly operandType: Type;
+    readonly completion: Type;
+    readonly route: "immediate" | Exclude<PromiseResolution, {
+        readonly kind: "unselected";
+    }>;
+}
 export interface CompletedYieldSource {
     readonly declaration: Node;
     readonly expression: GoPtr<Node>;

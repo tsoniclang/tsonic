@@ -4087,11 +4087,16 @@ export interface HirCandidateList {
   readonly candidates: readonly HirCandidate[];
 }
 
+export type HirAwaitRoute =
+  | { readonly kind: "immediate" }
+  | { readonly kind: "native-promise"; readonly handle: TyId; readonly depth: number }
+  | { readonly kind: "thenable"; readonly member: ItemNodeRef; readonly method: SigId; readonly callback: SigId };
+
 export type HirProtocolFact =
   | { readonly kind: "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
       readonly iterator: TyId; readonly element: TyId; readonly completion: TyId; readonly sent: TyId;
       readonly next: SigId; readonly finish: SigId | null; readonly fail: SigId | null }
-  | { readonly kind: "await"; readonly subject: NodeId; readonly completion: TyId }
+  | { readonly kind: "await"; readonly subject: NodeId; readonly completion: TyId; readonly route: HirAwaitRoute }
   | { readonly kind: "yield" | "delegate"; readonly subject: NodeId | null; readonly yielded: TyId;
       readonly sent: TyId; readonly completion: TyId }
   | { readonly kind: "dispose"; readonly subject: NodeId; readonly asynchronous: boolean; readonly signature: SigId };

@@ -21,6 +21,28 @@ export interface ResolvedSourceAsyncFunctionInfo {
     readonly completion: Type;
 }
 export declare function resolveSourceAsyncFunctionInfo(checker: Checker, sourceFile: SourceFile, declaration: Node): GoPtr<ResolvedSourceAsyncFunctionInfo>;
+interface SourceAwaitOccurrence {
+    readonly occurrence: Node;
+    readonly expression: Node;
+    readonly operandType: Type;
+    readonly completion: Type;
+}
+export type ResolvedSourceAwaitInfo = (SourceAwaitOccurrence & {
+    readonly kind: "immediate";
+}) | (SourceAwaitOccurrence & {
+    readonly kind: "native-promise";
+    readonly target: Type;
+    readonly parameter: Type;
+    readonly argument: Type;
+}) | (SourceAwaitOccurrence & {
+    readonly kind: "thenable";
+    readonly member: Symbol;
+    readonly method: Signature;
+    readonly callbackType: Type;
+    readonly callback: Signature;
+    readonly argument: Type;
+});
+export declare function resolveSourceAwaitInfo(checker: Checker, sourceFile: SourceFile, occurrence: Node): GoPtr<ResolvedSourceAwaitInfo>;
 export interface ResolvedSourceGeneratorInfo {
     readonly declaration: Node;
     readonly signature: Signature;

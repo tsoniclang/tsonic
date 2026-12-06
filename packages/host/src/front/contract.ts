@@ -680,6 +680,11 @@ export interface RawGeneratorChannelBinding {
   readonly directArgument: number | null;
 }
 
+export type RawAwaitRoute =
+  | { readonly kind: "immediate" }
+  | { readonly kind: "native-promise"; readonly group: RawInterfaceGroup; readonly depth: number }
+  | { readonly kind: "thenable"; readonly member: RawNodeRef; readonly method: RawSignatureId; readonly callback: RawSignatureId };
+
 export type RawProtocol =
   | { readonly kind: "iteration"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
       readonly form: "for-in" | "for-of" | "for-await-of" | "spread";
@@ -694,7 +699,7 @@ export type RawProtocol =
       readonly form: "value" | "delegate"; readonly operand: RawNodeRef | null;
       readonly mechanism: RawFact<RawIterationMechanism | null> }
   | { readonly kind: "await"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
-      readonly completion: RawFact<RawTypeId> }
+      readonly completion: RawFact<RawTypeId>; readonly route: RawAwaitRoute }
   | { readonly kind: "resource-management"; readonly declaration: RawNodeRef; readonly form: "using" | "await using";
       readonly acquisition:
         | { readonly kind: "initializer"; readonly expression: RawNodeRef }

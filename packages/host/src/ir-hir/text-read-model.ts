@@ -215,7 +215,7 @@ export interface HirReadGroup6 {
   readonly record_184: HirReader<Hir.CheckedProtocol>;
   readonly record_185: HirReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact; }>;
   readonly record_187: HirReader<Extract<Hir.HirProtocolFact, { readonly kind: "spread" }>>;
-  readonly record_188: HirReader<{ readonly kind: "await"; readonly subject: Ids.NodeId; readonly completion: Ids.TyId; }>;
+  readonly record_188: HirReader<Extract<Hir.HirProtocolFact, { readonly kind: "await" }>>;
   readonly record_189: HirReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>;
   readonly record_190: HirReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>;
   readonly record_191: HirReader<{ readonly kind: "dispose"; readonly subject: Ids.NodeId; readonly asynchronous: boolean; readonly signature: Ids.SigId; }>;

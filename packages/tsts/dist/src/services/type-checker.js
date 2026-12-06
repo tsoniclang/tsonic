@@ -2,7 +2,7 @@ import { checkerBackingConstraints } from "../internal/checker/checker/backing-c
 import { Background } from "../go/context.js";
 import { AsSourceFile, Node_Arguments, Node_Expression, Node_PropertyNameOrName, Node_Symbol, Node_Text, SourceFile_FileName, SourceFile_Path } from "../internal/ast/ast.js";
 import { AsExportDeclaration } from "../internal/ast/generated/casts.js";
-import { KindForOfStatement, KindSourceFile, KindYieldExpression } from "../internal/ast/generated/kinds.js";
+import { KindAwaitExpression, KindForOfStatement, KindSourceFile, KindYieldExpression } from "../internal/ast/generated/kinds.js";
 import { LinkStore_TryGet } from "../internal/core/linkstore.js";
 import { Node_Name } from "../internal/ast/spine.js";
 import { readTypeIndexInfo, readTypePropertyHeader } from "./type-members.js";
@@ -31,7 +31,7 @@ import { Checker_GetConstantValue, Checker_GetRootSymbols, Checker_GetSignatureF
 import { Checker_TypeToString } from "../internal/checker/printer.js";
 import { ContextFlagsNone, SignatureKindCall, SignatureKindConstruct, TypeFlagsNumberLiteral, TypeFlagsStringLiteral, TypeFlagsUniqueESSymbol } from "../internal/checker/types.js";
 import { Number_String } from "../internal/jsnum/string.js";
-import { resolveSourceAsyncFunctionInfo, completedSourceCallableEnd, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
+import { resolveSourceAsyncFunctionInfo, resolveSourceAwaitInfo, completedSourceCallableEnd, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
 import { resolveSourceFlowConditionInfo } from "./source-flow-conditions.js";
 export function createTypeCheckerQueries(program, defaultOptions) {
     if (program === undefined || defaultOptions.sourceFile === undefined) {
@@ -399,6 +399,7 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         getResolvedFlowConditionInfo: (node) => memoizeResolvedNodeQuery(flowConditionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceFlowConditionInfo(checker, node))),
         acquireResolvedGenerator: (node, admit) => readOccurrence(node, admit, readGenerator),
         acquireResolvedAsyncFunction: (node, admit) => readOccurrence(node, admit, resolveSourceAsyncFunctionInfo),
+        acquireResolvedAwait: (node, admit) => readOccurrence(node, admit, (checker, file, occurrence, kind) => kind === KindAwaitExpression ? resolveSourceAwaitInfo(checker, file, occurrence) : undefined),
         acquireResolvedYield: (node, admit) => readOccurrence(node, admit, (checker, sourceFile, occurrence, kind) => {
             if (kind !== KindYieldExpression)
                 return undefined;

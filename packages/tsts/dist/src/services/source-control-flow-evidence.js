@@ -40,6 +40,12 @@ export function resolveSourceAsyncFunctionInfo(checker, sourceFile, declaration)
     const handle = signature.resolvedReturnType;
     if (handle === undefined)
         return undefined;
+    return readPromiseCompletion(checker, handle, (_target, parameter, argument, completion) => {
+        admitNativeChecker(checker, "retained");
+        return Object.freeze({ declaration, signature, handle, parameter, argument, completion });
+    });
+}
+function readPromiseCompletion(checker, handle, read) {
     const target = callableResultTarget(checker, handle);
     if (target === undefined)
         return undefined;
@@ -59,8 +65,39 @@ export function resolveSourceAsyncFunctionInfo(checker, sourceFile, declaration)
     const completion = Checker_getCompletedAwaitedTypeNoAlias(checker, argument);
     if (completion === undefined || completion === checker.errorType)
         return undefined;
-    admitNativeChecker(checker, "retained");
-    return Object.freeze({ declaration, signature, handle, parameter, argument, completion });
+    return read(target, parameter, argument, completion);
+}
+export function resolveSourceAwaitInfo(checker, sourceFile, occurrence) {
+    admitNativeChecker(checker, "work");
+    if (LinkStore_TryGet(checker.sourceFileLinks, sourceFile)?.typeChecked !== true)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const selected = LinkStore_TryGet(checker.nodeLinks, occurrence)?.completedAwait;
+    if (selected === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work", 4);
+    const { expression, operandType, completion, route: promised } = selected;
+    if (promised === "immediate") {
+        admitNativeChecker(checker, "retained");
+        return Object.freeze({ kind: "immediate", occurrence, expression, operandType, completion });
+    }
+    admitNativeChecker(checker, "work");
+    if (promised.kind === "thenable") {
+        admitNativeChecker(checker, "work");
+        const argument = promised.argument;
+        if (Checker_getCompletedAwaitedTypeNoAlias(checker, argument) !== completion)
+            return undefined;
+        admitNativeChecker(checker, "work", 4);
+        admitNativeChecker(checker, "retained");
+        return Object.freeze({ kind: "thenable", occurrence, expression, operandType, completion, argument,
+            member: promised.member, method: promised.method, callbackType: promised.callbackType, callback: promised.callback });
+    }
+    return readPromiseCompletion(checker, operandType, (target, parameter, argument, result) => {
+        if (promised.argument !== argument || result !== completion)
+            return undefined;
+        admitNativeChecker(checker, "retained");
+        return Object.freeze({ kind: "native-promise", occurrence, expression, operandType, completion, target, parameter, argument });
+    });
 }
 export function resolveSourceGeneratorInfo(checker, sourceFile, declaration) {
     admitNativeChecker(checker, "work");

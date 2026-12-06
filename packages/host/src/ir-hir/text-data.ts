@@ -256,13 +256,23 @@ function candidateListData(value: Hir.HirCandidateList): HirDataWork {
   return recordData("HirCandidateList", value, () => [fieldData("id", candidateIdData(value.id)), fieldData("candidates", arrayData(value.candidates, candidateData))]);
 }
 
+function awaitRouteData(route: Hir.HirAwaitRoute): HirDataWork {
+  switch (route.kind) {
+    case "immediate": return recordData(route.kind, route, () => []);
+    case "native-promise": return recordData(route.kind, route, () => [fieldData("handle", typeData(route.handle)), fieldData("depth", scalarData(route.depth))]);
+    case "thenable": return recordData(route.kind, route, () => [fieldData("member", itemRefData(route.member)), fieldData("method", signatureData(route.method)),
+      fieldData("callback", signatureData(route.callback))]);
+  }
+}
+
 function protocolData(value: Hir.HirProtocolFact): HirDataWork {
   switch (value.kind) {
     case "spread": return recordData(value.kind, value, () => [fieldData("asynchronous", scalarData(value.asynchronous)),
       fieldData("subject", nodeIdData(value.subject)), fieldData("iterator", typeData(value.iterator)), fieldData("element", typeData(value.element)),
       fieldData("completion", typeData(value.completion)), fieldData("sent", typeData(value.sent)), fieldData("next", signatureData(value.next)),
       fieldData("finish", nullableData(value.finish, signatureData)), fieldData("fail", nullableData(value.fail, signatureData))]);
-    case "await": return recordData(value.kind, value, () => [fieldData("subject", nodeIdData(value.subject)), fieldData("completion", typeData(value.completion))]);
+    case "await": return recordData(value.kind, value, () => [fieldData("subject", nodeIdData(value.subject)), fieldData("completion", typeData(value.completion)),
+      fieldData("route", awaitRouteData(value.route))]);
     case "yield": case "delegate": return recordData(value.kind, value, () => [fieldData("subject", nullableData(value.subject, nodeIdData)),
       fieldData("yielded", typeData(value.yielded)), fieldData("sent", typeData(value.sent)), fieldData("completion", typeData(value.completion))]);
     case "dispose": return recordData(value.kind, value, () => [fieldData("subject", nodeIdData(value.subject)),

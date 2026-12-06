@@ -5108,7 +5108,7 @@ test("HIR observation-capture-owner rejects a mismatched occurrence and illegal 
 });
 
 test("HIR actual await protocol and minimally wrong closed arm have independent complete values", () => {
-  const expression = syntax("AwaitExpression", 0, { expression: nameExpression(), tsonic: { ...expressionMetadata(), protocol: available({ kind: "await", subject: 3, completion: 0 }) } });
+  const expression = syntax("AwaitExpression", 0, { expression: nameExpression(), tsonic: { ...expressionMetadata(), protocol: available({ kind: "await", subject: 3, completion: 0, route: { kind: "immediate" } }) } });
   const value = (expressionModule(expression));
   assert.deepStrictEqual(product.verifyHir(roundtrip(value, "await protocol").value, contextFor(value)), []);
   const wrong = syntax("AwaitExpression", 0, { expression: nameExpression(), tsonic: { ...expressionMetadata(),
@@ -5118,7 +5118,7 @@ test("HIR actual await protocol and minimally wrong closed arm have independent 
     violation("protocol-kind", nodeSite(2), "protocol must match its syntactic operation"),
   ]);
   const wrongSubject = syntax("AwaitExpression", 0, { expression: nameExpression(), tsonic: { ...expressionMetadata(),
-    protocol: available({ kind: "await", subject: 2, completion: 0 }) } });
+    protocol: available({ kind: "await", subject: 2, completion: 0, route: { kind: "immediate" } }) } });
   const wrongSubjectModule = (expressionModule(wrongSubject));
   assert.deepStrictEqual(product.verifyHir(wrongSubjectModule, contextFor(wrongSubjectModule)), [
     violation("protocol-kind", nodeSite(2), "protocol subject must be the actual syntactic operand"),
@@ -5184,7 +5184,7 @@ test("HIR resource disposal facts retain empty, one and several ordered sync/asy
     })), []);
   }
   const { value, list, declaration } = variableModule();
-  list.tsonic.disposal = [available({ kind: "await", subject: declaration.id, completion: 0 })];
+  list.tsonic.disposal = [available({ kind: "await", subject: declaration.id, completion: 0, route: { kind: "immediate" } })];
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), [
     violation("protocol-kind", nodeSite(list.id), "disposal list must contain disposal protocols"),
   ]);

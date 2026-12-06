@@ -18,7 +18,6 @@ import { readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-synta
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 import { accesses, interfaceSource } from "./fixtures/accessor-source.mjs";
 import { checkCallShapedComputedDeclarationName } from "./fixtures/computed-declaration-name.mjs";
-import { admitFixtureTable } from "./fixtures/types-construction.mjs";
 import { checkedIntegerLaw, nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import {
   available, bodyId, bodyScopeReader, checkerViews, checkedValue, completeScopes, emptyBindings, emptyCore, emptyModuleBody,
@@ -45,6 +44,7 @@ profiler.connect();
 await post("Debugger.enable");
 await post("Profiler.enable");
 await post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
+const { admitFixtureTable } = await import("./fixtures/types-construction.mjs");
 const { checkCompoundStaticAssignment, checkStaticUpdates, checkQualifiedStaticRead } = await import("./fixtures/typed-static-witnesses.mjs");
 const { checkCommaSequence, checkCoalescingAssignment, checkOptionalEmbedding, checkLabelledTransfers, checkVoidOperand,
   checkTirAdmissionCuts, checkTirBodyAdmissionCuts, checkTirVerifierAdmissionCuts, tirFixtureAdmission,
@@ -9509,7 +9509,7 @@ test("a typed protocol cannot replace a genuine authored nonprotocol expression"
   ]);
   checked.kind = "AwaitExpression";
   checked.tsonic = { core: emptyCore(), ...checkedValue(3),
-    protocol: available({ kind: "await", subject: operandId, completion: 3 }) };
+    protocol: available({ kind: "await", subject: operandId, completion: 3, route: { kind: "immediate" } }) };
   assertCompleteValue(verifyBody(input, body), []);
 });
 

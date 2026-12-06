@@ -14,7 +14,7 @@ import type {
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
-  RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
+  RawAwaitRoute, RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
@@ -7301,8 +7301,14 @@ function captureAsyncFunction(scope: CaptureScope, declaration: Node, occurrence
   if (outer === undefined) return { node: occurrence, fact: notProvided() };
   const group = retainInterfaceGroup(scope, outer);
   if (group === null || !admit(scope, "edges", 2)) return null;
-  const parameter = selected.parameter;
-  const completion = selected.completion;
+  const depth = promiseCompletionDepth(scope, outer, selected.parameter, () => selected.argument, selected.completion, "An async completion");
+  if (scope.meter.refusal !== null || !admit(scope, "facts", depth === null ? 2 : 3)) return null;
+  return { node: occurrence, fact: available({ kind: "async-function", declaration: occurrence, signature,
+    completion: depth === null ? notProvided() : available({ group, depth }) }) };
+}
+
+function promiseCompletionDepth(scope: CaptureScope, outer: TypeInterfaceApplication, parameter: Type,
+  firstArgument: () => Type, completion: Type, role: "An async completion" | "A native await"): number | null {
   let application = outer;
   let depth = 1;
   for (;;) {
@@ -7310,15 +7316,11 @@ function captureAsyncFunction(scope: CaptureScope, declaration: Node, occurrence
     const arguments_ = application.arguments;
     const slot = arguments_[0];
     if (arguments_.length !== 1 || slot === undefined || slot.scope !== "local" || slot.parameter !== parameter)
-      return throwInvariant(invariant("An async completion requires the selected Promise parameter of its actual handle."));
+      return throwInvariant(invariant(role + " requires the selected Promise parameter of its actual handle."));
     const argument = slot.argument;
-    if (depth === 1 && argument !== selected.argument)
-      return throwInvariant(invariant("An async completion requires the selected Promise argument of its actual handle."));
-    if (argument === completion) {
-      if (!admit(scope, "facts", 3)) return null;
-      return { node: occurrence, fact: available({ kind: "async-function", declaration: occurrence, signature,
-        completion: available({ group, depth }) }) };
-    }
+    if (depth === 1 && argument !== firstArgument())
+      return throwInvariant(invariant(role + " requires the selected Promise argument of its actual handle."));
+    if (argument === completion) return depth;
     if (!admit(scope, "edges")) return null;
     if (argument === application.source || scope.shape.getTypeReferenceTarget(argument) !== outer.target) break;
     const nested = readInterfaceApplication(scope, argument, outer.target);
@@ -7327,9 +7329,66 @@ function captureAsyncFunction(scope: CaptureScope, declaration: Node, occurrence
     application = nested;
     depth++;
   }
+  return null;
+}
+
+function captureAwait(scope: CaptureScope, node: Node, occurrence: RawNodeRef, read: RawTypeId, answer: ResolvedSourceTypeInfo): RawProtocolCapture | null {
+  const acquired = scope.checker.acquireResolvedAwait(node, nativeCaptureAdmission(scope));
+  if (acquired.kind === "refused") {
+    if (acquired.stop !== scope.meter.refusal) return throwInvariant(invariant("An await must retain its actual capture refusal."));
+    return null;
+  }
   if (!admit(scope, "facts", 2)) return null;
-  return { node: occurrence, fact: available({ kind: "async-function", declaration: occurrence, signature,
-    completion: notProvided() }) };
+  if (acquired.kind === "unavailable" || answer.causes.length !== 0) return { node: occurrence, fact: notProvided() };
+  const selected = acquired.value;
+  if (!admit(scope, "edges", 6)) return null;
+  const syntax = scope.syntaxOf(occurrence.node);
+  const expression = selected.expression;
+  const operand = scope.ownNodes.get(expression);
+  if (selected.occurrence !== node || syntax?.kind !== "AwaitExpression" || syntax.expression.id !== operand
+    || selected.completion !== answer.type)
+    return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
+  const source = sourceType(scope, { kind: "expression", node: expression });
+  if (scope.meter.refusal !== null) return null;
+  if (source === undefined || source.causes.length !== 0) return { node: occurrence, fact: notProvided() };
+  if (source.type !== selected.operandType)
+    return throwInvariant(invariant("An await must retain its own actual operand type."));
+  if (!admit(scope, "edges") || !admit(scope, "facts", 4)) return null;
+  let route: RawAwaitRoute;
+  switch (selected.kind) {
+    case "immediate": {
+      if (source.type !== answer.type) return throwInvariant(invariant("An immediate await must retain its operand carrier."));
+      route = { kind: "immediate" };
+      break;
+    }
+    case "native-promise": {
+      if (!admit(scope, "edges")) return null;
+      const outer = readInterfaceApplication(scope, source.type, selected.target);
+      if (outer === null) return null;
+      if (outer === undefined) return throwInvariant(invariant("A native await must retain its original Promise application."));
+      const group = retainInterfaceGroup(scope, outer);
+      if (group === null || !admit(scope, "edges")) return null;
+      const depth = promiseCompletionDepth(scope, outer, selected.parameter, () => selected.argument, answer.type, "A native await");
+      if (depth === null) return scope.meter.refusal === null ? { node: occurrence, fact: notProvided() } : null;
+      route = { kind: "native-promise", group, depth };
+      break;
+    }
+    case "thenable": {
+      if (!admit(scope, "edges", 3)) return null;
+      const member = scope.checker.getPrimarySymbolDeclaration(selected.member);
+      if (member === undefined) return { node: occurrence, fact: notProvided() };
+      const declaration = requiredCallReference(scope, member);
+      if (declaration === null) return null;
+      const method = rawSignature(scope, selected.method, occurrence, "call");
+      if (method === null) return null;
+      const callback = rawSignature(scope, selected.callback, occurrence, "call");
+      if (callback === null) return null;
+      route = { kind: "thenable", member: declaration, method, callback };
+      break;
+    }
+  }
+  return { node: occurrence, fact: available({ kind: "await", occurrence, operand: { module: occurrence.module, node: operand },
+    completion: available(read), route }) };
 }
 
 function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: RawNodeRef): RawProtocolCapture | null {
@@ -7986,13 +8045,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
       if (kind === "KindAwaitExpression") {
-        if (!admit(scope, "edges", 2)) break;
-        const expression = ast.as.AsAwaitExpression(node)?.Expression;
-        const operand = expression === undefined ? undefined : ownNodes.get(expression);
-        if (operand === undefined) return throwInvariant(invariant("An await must retain its actual numbered operand."));
-        if (!admit(scope, "facts", protocols === null ? 4 : 3)) break;
-        (protocols ??= []).push({ node: reference, fact: available({ kind: "await", occurrence: reference,
-          operand: { module, node: operand }, completion: available(read) }) });
+        const captured = captureAwait(scope, node, reference, read, answer);
+        if (captured === null || protocols === null && !admit(scope, "facts")) break;
+        (protocols ??= []).push(captured);
       }
       if (parent !== undefined && parentId !== undefined && parentId !== null && ast.kindName(parent) === "KindForOfStatement") {
         if (!admit(scope, "edges")) break;

@@ -271,6 +271,19 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     }));
   }
 
+  type AwaitRoute = Extract<HirProtocolFact, { readonly kind: "await" }>["route"];
+  function awaitRoute(route: AwaitRoute): SyntaxCopyResult<AwaitRoute, Stop> {
+    return admit<AwaitRoute>(1, 1, () => {
+      switch (route.kind) {
+        case "immediate": return copied({ kind: "immediate" });
+        case "native-promise": return admit(2, 0, () => following(project.type(route.handle), handle =>
+          copied({ kind: "native-promise", handle, depth: route.depth })));
+        case "thenable": return admit(3, 0, () => following(project.signature(route.method), method =>
+          following(project.signature(route.callback), callback => copied({ kind: "thenable", member: route.member, method, callback }))));
+      }
+    });
+  }
+
   function protocol(row: HirProtocolFact): SyntaxCopyResult<HirProtocolFact, Stop> {
     return admit<HirProtocolFact>(1, 0, () => {
       switch (row.kind) {
@@ -282,9 +295,8 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
                   kind: row.kind, asynchronous: row.asynchronous, subject: row.subject,
                   iterator, element, completion, sent, next, finish, fail,
                 })))))))));
-        case "await": return admit(2, 1, () => following(project.type(row.completion), completion => copied({
-          kind: "await", subject: row.subject, completion,
-        })));
+        case "await": return admit(3, 1, () => following(project.type(row.completion), completion =>
+          following(awaitRoute(row.route), route => copied({ kind: "await", subject: row.subject, completion, route }))));
         case "yield":
         case "delegate": return admit(5, 1, () => following(project.type(row.yielded), yielded =>
           following(project.type(row.sent), sent => following(project.type(row.completion), completion =>

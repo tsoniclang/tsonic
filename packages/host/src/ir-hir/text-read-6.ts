@@ -96,10 +96,26 @@ export function createReadGroup6(readers: () => HirTextReaders): HirReadGroup6 {
       const field_fail = read("fail", unionReader<Ids.SigId | null>(() => [readers().scalar_null, readers().identity_sig]));
       return { fields: [field_asynchronous, field_subject, field_iterator, field_element, field_completion, field_sent, field_next, field_finish, field_fail], value: () => ({ kind: "spread", asynchronous: field_asynchronous.value(), subject: field_subject.value(), iterator: field_iterator.value(), element: field_element.value(), completion: field_completion.value(), sent: field_sent.value(), next: field_next.value(), finish: field_finish.value(), fail: field_fail.value() }) };
     });
-  const record_188 = recordReader<{ readonly kind: "await"; readonly subject: Ids.NodeId; readonly completion: Ids.TyId; }>("await", read => {
+  const awaitRoute = unionReader<Hir.HirAwaitRoute>(() => [
+    recordReader<Extract<Hir.HirAwaitRoute, { readonly kind: "immediate" }>>("immediate", () => ({ fields: [], value: () => ({ kind: "immediate" }) })),
+    recordReader<Extract<Hir.HirAwaitRoute, { readonly kind: "native-promise" }>>("native-promise", read => {
+      const handle = read("handle", readers().identity_t);
+      const depth = read("depth", readers().scalar_number);
+      return { fields: [handle, depth], value: () => ({ kind: "native-promise", handle: handle.value(), depth: depth.value() }) };
+    }),
+    recordReader<Extract<Hir.HirAwaitRoute, { readonly kind: "thenable" }>>("thenable", read => {
+      const member = read("member", readers().record_8);
+      const method = read("method", readers().identity_sig);
+      const callback = read("callback", readers().identity_sig);
+      return { fields: [member, method, callback], value: () => ({ kind: "thenable", member: member.value(), method: method.value(), callback: callback.value() }) };
+    }),
+  ]);
+  const record_188 = recordReader<Extract<Hir.HirProtocolFact, { readonly kind: "await" }>>("await", read => {
       const field_subject = read("subject", readers().identity_n);
       const field_completion = read("completion", readers().identity_t);
-      return { fields: [field_subject, field_completion], value: () => ({ kind: "await", subject: field_subject.value(), completion: field_completion.value() }) };
+      const route = read("route", awaitRoute);
+      return { fields: [field_subject, field_completion, route], value: () => ({ kind: "await", subject: field_subject.value(),
+        completion: field_completion.value(), route: route.value() }) };
     });
   const record_189 = recordReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>("yield", read => {
       const field_subject = read("subject", unionReader<Ids.NodeId | null>(() => [readers().scalar_null, readers().identity_n]));

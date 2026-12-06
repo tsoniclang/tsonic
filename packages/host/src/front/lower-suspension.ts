@@ -1,11 +1,11 @@
 import { throwInvariant } from "../diag/index.js";
 import type { DefId, NodeId, RawSignatureId, RawTypeId, SigId } from "../ids/contract.js";
-import type { CapturedFact, HirExecutionChannel, HirProtocolFact, HirSuspension } from "../ir-hir/contract.js";
+import type { CapturedFact, HirAwaitRoute, HirExecutionChannel, HirProtocolFact, HirSuspension } from "../ir-hir/contract.js";
 import type { ComponentSelector } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
 import { sameSource } from "./bindings.js";
 import type { RawCallableAssociation, RawComponent, RawGeneratorChannelBinding, RawInterfaceGroup, RawNodeRef, RawProtocol, RawProtocolCapture, RawTypeArgument } from "./contract.js";
-import type { ConversionResult, TypeConversion } from "./type-conversion.js";
+import type { ConversionResult, ConversionStop, TypeConversion } from "./type-conversion.js";
 import { convertRawType, signatureOf } from "./type-conversion.js";
 
 type Channel = CapturedFact<HirExecutionChannel>;
@@ -38,6 +38,39 @@ function belongs(conversion: TypeConversion, rows: readonly RawNodeRef[], select
   return { kind: "complete", value: false };
 }
 
+function argumentAt(conversion: TypeConversion, id: RawTypeId, index: number, group: RawInterfaceGroup | null):
+  RawTypeId | Unavailable | ConversionStop {
+  const paid = admitTypePublicationStep(conversion.typeWork, 4);
+  if (paid !== null) return paid;
+  const form = conversion.raw.types.types[id]?.form;
+  if (form === undefined) return invalid();
+  if (form.kind === "unavailable") return form;
+  if (form.value.kind === "declared") {
+    const input = form.value.arguments[index];
+    if (input === undefined) return invalid();
+    if (group !== null) {
+      if (form.value.arguments.length !== 1 || group.evidence.slots.length !== 1) return invalid();
+      const owner = belongs(conversion, group.evidence.declarations, form.value.declaration);
+      if (owner.kind !== "complete") return owner;
+      if (!owner.value) return invalid();
+      const slot = group.evidence.slots[index];
+      if (slot === undefined || slot.scope !== "local" || input.scope !== slot.scope) return invalid();
+      const parameter = belongs(conversion, slot.parameters, input.parameter);
+      if (parameter.kind !== "complete") return parameter;
+      if (!parameter.value) return invalid();
+    }
+    const argument = input.argument;
+    return argument.kind === "unavailable" ? argument : argument.value;
+  } else if (form.value.kind === "merged-interface-dependency") {
+    if (group === null || form.value.group !== group || form.value.arguments.length !== 1) return invalid();
+    const argument = form.value.arguments[index];
+    if (argument === undefined) return invalid();
+    return argument;
+  }
+  const missing = unavailable(conversion);
+  return missing.kind === "complete" ? missing.value : missing;
+}
+
 function projected(conversion: TypeConversion, signature: SigId, root: RawComponent, result: RawTypeId, first: number,
   depth: number, group: RawInterfaceGroup | null): ConversionResult<Channel> {
   if (!Number.isSafeInteger(depth) || depth < 1 || !Number.isSafeInteger(first) || first < 0) return invalid();
@@ -47,35 +80,10 @@ function projected(conversion: TypeConversion, signature: SigId, root: RawCompon
   let parent = root;
   let id = result;
   for (let position = 0; position < depth; position++) {
-    const paid = admitTypePublicationStep(conversion.typeWork, 4);
-    if (paid !== null) return paid;
-    const form = conversion.raw.types.types[id]?.form;
-    if (form === undefined) return invalid();
-    if (form.kind === "unavailable") return { kind: "complete", value: form };
     const index = position === 0 ? first : 0;
-    if (form.value.kind === "declared") {
-      const input = form.value.arguments[index];
-      if (input === undefined) return invalid();
-      if (group !== null) {
-        if (form.value.arguments.length !== 1 || group.evidence.slots.length !== 1) return invalid();
-        const owner = belongs(conversion, group.evidence.declarations, form.value.declaration);
-        if (owner.kind !== "complete") return owner;
-        if (!owner.value) return invalid();
-        const slot = group.evidence.slots[index];
-        if (slot === undefined || slot.scope !== "local" || input.scope !== slot.scope) return invalid();
-        const parameter = belongs(conversion, slot.parameters, input.parameter);
-        if (parameter.kind !== "complete") return parameter;
-        if (!parameter.value) return invalid();
-      }
-      const argument = input.argument;
-      if (argument.kind === "unavailable") return { kind: "complete", value: argument };
-      id = argument.value;
-    } else if (form.value.kind === "merged-interface-dependency") {
-      if (group === null || form.value.group !== group || form.value.arguments.length !== 1) return invalid();
-      const argument = form.value.arguments[index];
-      if (argument === undefined) return invalid();
-      id = argument;
-    } else return unavailable(conversion);
+    const argument = argumentAt(conversion, id, index, group);
+    if (typeof argument !== "number") return argument.kind === "unavailable" ? { kind: "complete", value: argument } : argument;
+    id = argument;
     const childRead = admitTypePublicationStep(conversion.typeWork, 3, 1);
     if (childRead !== null) return childRead;
     const row = conversion.raw.types.types[id];
@@ -190,6 +198,43 @@ export function lowerSuspension(conversion: SuspensionConversion, node: NodeId, 
   if (selected.value.kind !== "unavailable") return { kind: "complete", value: selected.value };
   const retain = admitTypePublicationStep(conversion.typeWork, 1, 1);
   return retain ?? { kind: "complete", value: missingHeader(kind, selected.value) };
+}
+
+export function lowerAwaitRoute(conversion: TypeConversion, selection: Extract<RawProtocol, { readonly kind: "await" }>,
+  readSubject: () => Extract<RawProtocol, { readonly kind: "await" }>["completion"] | undefined): ConversionResult<HirAwaitRoute> | Unavailable {
+  const read = admitTypePublicationStep(conversion.typeWork, 2, 1);
+  if (read !== null) return read;
+  const route = selection.route;
+  switch (route.kind) {
+    case "immediate": return { kind: "complete", value: { kind: "immediate" } };
+    case "native-promise": {
+      const paid = admitTypePublicationStep(conversion.typeWork, 5);
+      if (paid !== null) return paid;
+      const { group, depth } = route;
+      if (conversion.raw.types.interfaceGroups[group.ordinal] !== group || !Number.isSafeInteger(depth) || depth < 1) return invalid();
+      const subject = readSubject();
+      if (subject === undefined) return invalid();
+      if (subject.kind === "unavailable") return subject;
+      let argument = subject.value;
+      for (let position = 0; position < depth; position++) {
+        const next = argumentAt(conversion, argument, 0, group);
+        if (typeof next !== "number") return next;
+        argument = next;
+      }
+      const handle = convertRawType(conversion, subject.value);
+      return handle.kind === "complete" ? { kind: "complete", value: { kind: "native-promise", handle: handle.value.type, depth } } : handle;
+    }
+    case "thenable": {
+      const paid = admitTypePublicationStep(conversion.typeWork, 5, 1);
+      if (paid !== null) return paid;
+      const selected = route.member;
+      const member = { owner: conversion.deps.definitionOf(selected), node: selected.node };
+      const method = signatureOf(conversion, route.method);
+      if (method.kind !== "complete") return method;
+      const callback = signatureOf(conversion, route.callback);
+      return callback.kind === "complete" ? { kind: "complete", value: { kind: "thenable", member, method: method.value, callback: callback.value } } : callback;
+    }
+  }
 }
 
 export function lowerDirectYield(conversion: SuspensionConversion, owner: DefId, node: NodeId, subject: NodeId | null): ConversionResult<CapturedFact<HirProtocolFact>> {

@@ -18,7 +18,7 @@ import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
 import { lowerForOfIteration } from "./lower-iteration.js";
 import type { SuspensionConversion } from "./lower-suspension.js";
-import { lowerDirectYield, lowerSuspension } from "./lower-suspension.js";
+import { lowerAwaitRoute, lowerDirectYield, lowerSuspension } from "./lower-suspension.js";
 import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
@@ -1357,7 +1357,13 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           if (read?.kind !== "available" || selected.value !== read.value)
             return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
           const result = value.value.views.read;
-          protocol = result.kind === "unavailable" ? result : { kind: "available", value: { kind: "await", subject: subject.id, completion: result.value } };
+          if (result.kind === "unavailable") protocol = result;
+          else {
+            const route = lowerAwaitRoute(lowering, fact.value, () => lowering.views.get(subject.id)?.read);
+            if (route.kind === "unavailable") protocol = route;
+            else if (route.kind !== "complete") return route;
+            else protocol = { kind: "available", value: { kind: "await", subject: subject.id, completion: result.value, route: route.value } };
+          }
         }
       } else
         return throwInvariant(invariant("An await must retain the completion of its actual checked occurrence."));

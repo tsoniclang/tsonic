@@ -35,6 +35,8 @@ let checkedModulesOf;
 let verifyChecked;
 let captureSyntaxOf;
 
+const topLevelCallableEndEdges = 1 + 2 + 1 + 2 + 2 + 1;
+
 function lowerWithReadyExports(deps, raw) {
   const exported = front.lowerModuleExports(deps, raw);
   assert.equal(exported.kind, "ok");
@@ -2543,7 +2545,7 @@ test("wrong-arity overload capture retains all actual declarations and the origi
   const signatureParameters = 3 * 2 + 2 * 2;
   const completedCallRead = 2;
   const annotationLookups = 5;
-  const exact = authoredEdges + signatureResults + annotations + expressionAndContext + signatureParameters + completedCallRead + annotationLookups;
+  const exact = authoredEdges + signatureResults + annotations + expressionAndContext + signatureParameters + completedCallRead + annotationLookups + topLevelCallableEndEdges;
   const diagnostic = source.raw.checkerDiagnostics[original.index];
   for (let maximum = 0; maximum < exact; maximum += 1) {
     const stop = resourceLimitDiagnostic({ owner: "front", limit: "front.maximumCapturedEdgesPerModule", maximum,
@@ -3024,7 +3026,9 @@ test("await completions belong to their own operands and callable bodies keep th
     assert.deepEqual(proof.occurrence, { module: snapshot.entryPoint, node: node.id });
     assert.deepEqual(proof.operand, { module: snapshot.entryPoint, node: node.expression.id });
     assert.deepEqual(proof.completion, raw.checkerViews.find(row => row.node.node === node.id).read);
-    assert.deepEqual(node.tsonic.protocol, { kind: "available", value: { kind: "await", subject: node.expression.id, completion: node.tsonic.views.read.value } });
+    const route = index < 2 ? { kind: "native-promise", handle: node.expression.tsonic.value.views.read.value, depth: 1 } : { kind: "immediate" };
+    assert.equal(proof.route.kind, route.kind);
+    assert.deepEqual(node.tsonic.protocol, { kind: "available", value: { kind: "await", subject: node.expression.id, completion: node.tsonic.views.read.value, route } });
   }
   const [first, sameType, second] = awaits;
   assert.equal(first.tsonic.views.read.value, sameType.tsonic.views.read.value);
@@ -3081,6 +3085,38 @@ async function observedProtocolCapture(opened, operation) {
     return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
   };
 }
+
+test("await routes keep independently checked native, immediate and structural sources with one completion", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    interface Via { then(accept:(item:string)=>void):void; }
+    interface Other { then(accept:(item:string)=>void):void; }
+    export async function read(handle:Promise<string>, immediate:string, via:Via, other:Other):Promise<string> {
+      await handle; await immediate; await via; return await other;
+    }` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + " interface Promise<T>{then(accept:(item:T)=>void):void;}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const lower = entry => lowerSingleCheckedModule(fixture.front, deps, entry.raw).value;
+  const library = lower(captured.find(entry => entry.module !== snapshot.entryPoint));
+  const source = lower(captured.find(entry => entry.module === snapshot.entryPoint));
+  const select = module => module.tree.statements.nodes.at(-1).body.statements.nodes.map(row => row.expression.tsonic.protocol.value);
+  const rows = select(source);
+  assert.deepEqual(rows.map(row => row.route.kind), ["native-promise", "immediate", "thenable", "thenable"]);
+  assert.equal(new Set(rows.map(row => row.completion)).size, 1);
+  assert.notDeepEqual(rows[2].route.member, rows[3].route.member);
+  const text = fixture.hir.printHir(source);
+  const parsed = fixture.hir.parseHir(text);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(fixture.hir.printHir(parsed.value), text);
+  const findings = () => fixture.verifyChecked(parsed.value, interner, [library], undefined, source).map(row => row.rule);
+  assert.deepEqual(findings(), []);
+  const candidate = select(parsed.value);
+  for (const [position, crossed] of [[0, candidate[1].route], [1, candidate[0].route], [2, candidate[3].route]]) {
+    const original = candidate[position].route;
+    candidate[position].route = crossed;
+    try { assert.deepEqual(findings(), ["protocol-kind"]); }
+    finally { candidate[position].route = original; }
+  }
+});
 
 test("async completion follows the actual Promise argument of its own signature", async () => {
   const opened = openedModule(`
@@ -4212,7 +4248,7 @@ test("a declared tuple field uses its own authored inventory slot for each reach
     ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule },
   }, program, module);
   const readonlyIntentRead = 1;
-  const exact = 330 + readonlyIntentRead;
+  const exact = 330 + readonlyIntentRead + topLevelCallableEndEdges;
   assert.deepEqual(capture(exact - 1), { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
     limit: "front.maximumCapturedEdgesPerModule", maximum: exact - 1, site: { kind: "file", path: "/project/src/main.ts" },
     unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } },
@@ -4274,14 +4310,15 @@ test("an object binding's contextual tuple retains the actual nested pattern, no
       ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule, maximumCapturedFactsPerModule },
     }, program, module);
     assert.equal(captureSingleModule(front, deps, program, module).kind, "ok", "prepare the real checker cache before exact warm cuts");
+    const exactEdges = 557 + topLevelCallableEndEdges;
     for (const [edges, facts, limit, maximum] of [
-      [556, 394, "front.maximumCapturedEdgesPerModule", 556],
-      [557, 393, "front.maximumCapturedFactsPerModule", 393],
+      [exactEdges - 1, 394, "front.maximumCapturedEdgesPerModule", exactEdges - 1],
+      [exactEdges, 393, "front.maximumCapturedFactsPerModule", 393],
     ]) assert.deepEqual(capture(edges, facts), { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
       limit, maximum, site: { kind: "file", path: "/project/src/main.ts" },
       unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } },
     })] });
-    const captured = capture(557, 394);
+    const captured = capture(exactEdges, 394);
     assert.equal(captured.kind, "ok");
     const raw = captured.value;
     const callable = raw.tree.statements.nodes[0];
@@ -5749,7 +5786,7 @@ test("capture limits: nodes, syntax depth, facts and edges are each refused at z
   const annotationFacts = authoredAnnotations + (1 + authoredAnnotations);
   for (const [name, limit, exact] of [["maximumCapturedNodesPerModule", "front.maximumCapturedNodesPerModule", 18], ["maximumSyntaxDepth", "front.maximumSyntaxDepth", 6],
     ["maximumCapturedFactsPerModule", "front.maximumCapturedFactsPerModule", 47 + nativeFacts + annotationFacts],
-    ["maximumCapturedEdgesPerModule", "front.maximumCapturedEdgesPerModule", 5 + nativeEdges + authoredAnnotations]]) {
+    ["maximumCapturedEdgesPerModule", "front.maximumCapturedEdgesPerModule", 5 + nativeEdges + authoredAnnotations + topLevelCallableEndEdges]]) {
     for (const value of [0, exact - 1]) assert.deepEqual(under(name, value), refusal(limit, value), `${name} = ${value}`);
     assert.equal(under(name, exact).kind, "ok", `${name} = ${exact}`);
   }

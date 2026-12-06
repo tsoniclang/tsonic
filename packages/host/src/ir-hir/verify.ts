@@ -553,6 +553,23 @@ function protocolSyntax(node: HirProtocolNode): HirProtocolSyntax {
   }
 }
 
+function verifyAwaitRoute(node: AwaitExpression<CheckedPhase>, original: HirNode | null): boolean {
+  const captured = node.tsonic.protocol;
+  const offered = original?.kind === "AwaitExpression" ? original.tsonic.protocol : null;
+  if (captured.kind !== "available") return offered?.kind !== "available";
+  if (offered?.kind !== "available" || captured.value.kind !== "await" || offered.value.kind !== "await"
+    || captured.value.subject !== offered.value.subject || captured.value.completion !== offered.value.completion) return false;
+  const route = captured.value.route;
+  const actual = offered.value.route;
+  switch (route.kind) {
+    case "immediate": return actual.kind === "immediate";
+    case "native-promise": return actual.kind === "native-promise" && actual.handle === route.handle
+      && actual.depth === route.depth && Number.isSafeInteger(route.depth) && route.depth > 0;
+    case "thenable": return actual.kind === "thenable" && sameItem(route.member, actual.member)
+      && route.method === actual.method && route.callback === actual.callback;
+  }
+}
+
 function verifyProtocol(node: HirProtocolNode, site: HirSite, report: HirReport): void {
   const captured = node.tsonic.protocol;
   if (captured.kind === "unavailable") return;
@@ -1258,6 +1275,12 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       if (faulted) report("candidate-endpoints", site, "callable endpoint roles must form one family: advertised rows only with an API endpoint, API bodies with their body");
     }
     if (node.kind === "AwaitExpression" || node.kind === "SpreadElement" || node.kind === "YieldExpression") verifyProtocol(node, site, report);
+    if (node.kind === "AwaitExpression" && (node.tsonic.protocol.kind === "unavailable" || node.tsonic.protocol.value.kind === "await")) {
+      const local = localSourceNode(entry.source, module, inventory, paths);
+      if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+      const original = local !== node ? null : originalModule === module ? node : context.nodeOf(entry.source);
+      if (!verifyAwaitRoute(node, original)) report("protocol-kind", site, "an await must retain the protocol selected for that original occurrence");
+    }
     if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
       const source = localSourceNode(entry.source, module, inventory, paths);
       if (originalModule === undefined) originalModule = context.moduleOf(module.module);
