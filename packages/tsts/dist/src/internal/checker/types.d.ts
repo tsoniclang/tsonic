@@ -15,7 +15,7 @@ import type { CacheHashKey, Checker, CheckMode } from "./checker/state.js";
 import type { TypeMapper } from "./mapper.js";
 import type { LiteralCreation, LiteralCreatorInput } from "./checker/literal-creation.js";
 import type { DeclaredIndexReadSource } from "./checker/source-type-answers.js";
-import type { CompletedForOfSource } from "./checker/iteration-evidence.js";
+import type { CompletedForOfSource, CompletedYieldSource } from "./checker/iteration-evidence.js";
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/types.go::type::ParseFlags","kind":"type","status":"implemented","sigHash":"351ebf721cd2754016dc44fcbdf16dc89d33b4fc6a92eed1f9db4696eed47fcd","bodyHash":"ec2c138c6126fd16db739ef0b467090e9d970a145b42a30cb3dfebf6b442776b"}
  *
@@ -725,7 +725,7 @@ export declare const NodeCheckFlagsInitializerIsUndefined: NodeCheckFlags;
 export declare const NodeCheckFlagsInitializerIsUndefinedComputed: NodeCheckFlags;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/types.go::type::NodeLinks","kind":"type","status":"implemented","sigHash":"bd590e6f5400ae09b28e5727ed6248a2d37e091372315daced254882f1bd9068","bodyHash":"856e653cb8e47d6489ff9bc700098ab09d3eff754541a4e19c74c630c6440bf2"}
- * @tsgo-override {"category":"runtime-correctness","allow":["signature"],"reason":"One added link of an import declaration or import call: the symbol cloneTypeAsModuleType made for it, so that Checker.resolveESModuleSymbol makes that symbol once. The Go body makes a new one on every call, and a ring of aliases that passes through such a symbol is then never closed by any walk that remembers symbols by identity, the seen set of Checker.getSymbolFlagsEx included. Retain only the actually emitted original failed external-module answer on its same native module-specifier link, without a diagnostic lookup or a second resolver. Retain the actual for-of RHS and element on their checked statement link, together with its completed paid receipt.","goSignature":"interface{declarationRequiresScopeChange:packages/tsts/src/internal/core/tristate.ts::Tristate;flags:packages/tsts/src/internal/checker/types.ts::NodeCheckFlags;hasReportedStatementInAmbientContext:packages/tsts/src/go/scalars.ts::bool}","tsSignature":"interface{completedForOf?:packages/tsts/src/internal/checker/checker/iteration-evidence.ts::CompletedForOfSource;declarationRequiresScopeChange:packages/tsts/src/internal/core/tristate.ts::Tristate;externalModuleFailure?:packages/tsts/src/internal/ast/diagnostic.ts::Diagnostic;flags:packages/tsts/src/internal/checker/types.ts::NodeCheckFlags;hasReportedStatementInAmbientContext:packages/tsts/src/go/scalars.ts::bool;moduleTypeSymbol?:packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>}"}
+ * @tsgo-override {"category":"runtime-correctness","allow":["signature"],"reason":"One added link of an import declaration or import call: the symbol cloneTypeAsModuleType made for it, so that Checker.resolveESModuleSymbol makes that symbol once. The Go body makes a new one on every call, and a ring of aliases that passes through such a symbol is then never closed by any walk that remembers symbols by identity, the seen set of Checker.getSymbolFlagsEx included. Retain only the actually emitted original failed external-module answer on its same native module-specifier link, without a diagnostic lookup or a second resolver. Retain the actual for-of RHS and element on their checked statement link, together with its completed paid receipt. The yield link borrows the enclosing generator, operand and channel answers earned by the original yield check.","goSignature":"interface{declarationRequiresScopeChange:packages/tsts/src/internal/core/tristate.ts::Tristate;flags:packages/tsts/src/internal/checker/types.ts::NodeCheckFlags;hasReportedStatementInAmbientContext:packages/tsts/src/go/scalars.ts::bool}","tsSignature":"interface{completedForOf?:packages/tsts/src/internal/checker/checker/iteration-evidence.ts::CompletedForOfSource;completedYield?:packages/tsts/src/internal/checker/checker/iteration-evidence.ts::CompletedYieldSource;declarationRequiresScopeChange:packages/tsts/src/internal/core/tristate.ts::Tristate;externalModuleFailure?:packages/tsts/src/internal/ast/diagnostic.ts::Diagnostic;flags:packages/tsts/src/internal/checker/types.ts::NodeCheckFlags;hasReportedStatementInAmbientContext:packages/tsts/src/go/scalars.ts::bool;moduleTypeSymbol?:packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>}"}
  *
  * Go source:
  * NodeLinks struct {
@@ -736,6 +736,7 @@ export declare const NodeCheckFlagsInitializerIsUndefinedComputed: NodeCheckFlag
  */
 export interface NodeLinks {
     completedForOf?: CompletedForOfSource;
+    completedYield?: CompletedYieldSource;
     flags: NodeCheckFlags;
     declarationRequiresScopeChange: Tristate;
     hasReportedStatementInAmbientContext: bool;

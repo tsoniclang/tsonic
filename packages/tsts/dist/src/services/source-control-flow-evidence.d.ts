@@ -1,9 +1,10 @@
 import type { GoPtr } from "../go/compat.js";
+import type { SourceFile } from "../internal/ast/ast.js";
 import type { Node } from "../internal/ast/spine.js";
 import type { Symbol } from "../internal/ast/symbol.js";
 import type { Checker } from "../internal/checker/checker/state.js";
 import type { ExtensionForAwaitOfIterationMechanism, ExtensionForOfIterationMechanism } from "../internal/checker/checker/iteration-evidence.js";
-import type { Type } from "../internal/checker/types.js";
+import type { Signature, Type } from "../internal/checker/types.js";
 export interface ResolvedSourceCallableCompletionInfo {
     readonly declaration: Node;
     readonly canFallThrough: boolean;
@@ -11,6 +12,8 @@ export interface ResolvedSourceCallableCompletionInfo {
 export declare function resolveSourceCallableCompletionInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceCallableCompletionInfo>;
 export interface ResolvedSourceGeneratorInfo {
     readonly declaration: Node;
+    readonly signature: Signature;
+    readonly resultDeclaration: GoPtr<Node>;
     readonly generatorKind: "sync" | "async";
     readonly sourceReturnType: Type;
     readonly iterationTypes: ResolvedSourceIterationTypes;
@@ -82,8 +85,8 @@ export interface ResolvedSourceResourceManagementInfo {
         readonly sourceType: Type;
     };
 }
-export declare function resolveSourceGeneratorInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceGeneratorInfo>;
-export declare function resolveSourceYieldInfo(checker: GoPtr<Checker>, yieldExpression: GoPtr<Node>, generator: GoPtr<ResolvedSourceGeneratorInfo>): GoPtr<ResolvedSourceYieldInfo>;
+export declare function resolveSourceGeneratorInfo(checker: Checker, sourceFile: SourceFile, declaration: Node): GoPtr<ResolvedSourceGeneratorInfo>;
+export declare function resolveSourceYieldInfo(checker: Checker, sourceFile: SourceFile, yieldExpression: Node, generatorOf: (declaration: Node) => GoPtr<ResolvedSourceGeneratorInfo>): GoPtr<ResolvedSourceYieldInfo>;
 export declare function resolveSourceWellKnownSymbolInfo(checker: GoPtr<Checker>, node: GoPtr<Node>): GoPtr<ResolvedSourceWellKnownSymbolInfo>;
 export declare function resolveSourceResourceManagementInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceResourceManagementInfo>;
 //# sourceMappingURL=source-control-flow-evidence.d.ts.map

@@ -178,13 +178,21 @@ export interface CompletedForOfSource {
     readonly sourceElementType: Type;
     selection?: ExtensionCheckedIterationSelection;
 }
+export interface CompletedYieldSource {
+    readonly declaration: Node;
+    readonly expression: GoPtr<Node>;
+    readonly delegatedWith: Type | null;
+    readonly operandType: Type;
+    readonly sourceYieldType: Type;
+    readonly sourceResumeType: Type;
+}
 export interface ExtensionCheckedYieldStarResult {
     readonly sourceIterableType: Type;
     readonly iterationTypes: ExtensionSelectedIterationTypes;
     readonly mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism;
 }
 export declare function freezeExtensionCheckedIterationSelection(checker: GoPtr<Checker>, selection: ExtensionCheckedIterationSelection): ExtensionCheckedIterationSelection;
-export declare function freezeExtensionCheckedYieldStarResult(result: ExtensionCheckedYieldStarResult, asynchronous: boolean): ExtensionCheckedYieldStarResult;
+export declare function freezeExtensionCheckedYieldStarResult(checker: GoPtr<Checker>, result: ExtensionCheckedYieldStarResult, asynchronous: boolean): ExtensionCheckedYieldStarResult;
 export interface ExtensionIterationSelectionBudget {
     remainingUnionAlternatives: number;
     exhausted: boolean;

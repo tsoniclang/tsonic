@@ -21,14 +21,13 @@ export function freezeExtensionCheckedIterationSelection(checker, selection) {
     Object.freeze(selection.subject);
     return Object.freeze(selection);
 }
-export function freezeExtensionCheckedYieldStarResult(result, asynchronous) {
-    return Object.freeze({
-        sourceIterableType: result.sourceIterableType,
-        iterationTypes: Object.freeze({ ...result.iterationTypes }),
-        mechanism: asynchronous
-            ? freezeForAwaitOfIterationMechanism(undefined, result.mechanism)
-            : freezeForOfIterationMechanism(undefined, result.mechanism),
-    });
+export function freezeExtensionCheckedYieldStarResult(checker, result, asynchronous) {
+    if (asynchronous)
+        freezeForAwaitOfIterationMechanism(checker, result.mechanism);
+    else
+        freezeForOfIterationMechanism(checker, result.mechanism);
+    Object.freeze(result.iterationTypes);
+    return Object.freeze(result);
 }
 function hasIterationTypes(iterationTypes) {
     return iterationTypes.yieldType !== undefined

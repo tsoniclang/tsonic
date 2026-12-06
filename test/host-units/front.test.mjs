@@ -2994,7 +2994,15 @@ test("await completions belong to their own operands and callable bodies keep th
     body[field] = !body[field];
   }
   const awaits = load.body.statements.nodes.map(statement => statement.expression);
-  assert.equal(raw.protocols.length, 3);
+  assert.equal(raw.protocols.length, 4);
+  const generator = raw.protocols[3];
+  const association = raw.callableAssociations.find(row => row.declaration.node === values.id);
+  assert.deepEqual(generator.node, association.declaration);
+  assert.equal(generator.fact.kind, "available");
+  assert.equal(generator.fact.value.kind, "generator");
+  assert.equal(generator.fact.value.form, "sync");
+  assert.deepEqual(generator.fact.value.declaration, association.declaration);
+  assert.deepEqual(association.advertised, [generator.fact.value.signature]);
   for (const [index, node] of awaits.entries()) {
     const proof = raw.protocols[index].fact.value;
     assert.deepEqual(proof.occurrence, { module: snapshot.entryPoint, node: node.id });
@@ -3039,7 +3047,7 @@ test("await completions belong to their own operands and callable bodies keep th
   }
 });
 
-async function observedIterationCapture(opened) {
+async function observedProtocolCapture(opened, operation) {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const checked = OpenedProgram.checked(opened.program);
   const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
@@ -3047,14 +3055,95 @@ async function observedIterationCapture(opened) {
   return (hook, navigation = opened.deps.navigationCapture) => {
     const borrowed = { ...checked, getSourceFileQueries: file => {
       const queries = checked.getSourceFileQueries(file);
-      return { ...queries, checker: { ...queries.checker, acquireResolvedIteration: (node, admit) =>
-        hook(queries.checker.acquireResolvedIteration, node, admit) } };
+      return { ...queries, checker: { ...queries.checker, [operation]: (node, admit) =>
+        hook(queries.checker[operation], node, admit) } };
     } };
     const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
       OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
     return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
   };
 }
+
+test("generator capture borrows its declared signature and stops before another header", async () => {
+  const opened = openedModule(`
+    export function* first(): Generator<boolean, string, boolean> { yield true; return "one"; }
+    export function* peer(): Generator<boolean, string, boolean> { yield false; return "two"; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedGenerator");
+  const receipts = [];
+  const result = run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    assert.equal(receipt.kind, "complete");
+    receipts.push(receipt.value);
+    return receipt;
+  });
+  assert.equal(result.kind, "ok");
+  assert.equal(receipts.length, 2);
+  const rows = result.value.protocols.filter(row => row.fact.value?.kind === "generator");
+  assert.equal(rows.length, 2);
+  const [first, peer] = rows.map(row => row.fact.value);
+  assert.notEqual(first.signature, peer.signature);
+  assert.deepEqual(first.resultDeclaration, peer.resultDeclaration);
+  assert.notEqual(first.resultDeclaration, null);
+  for (const row of [first, peer])
+    assert.deepEqual(result.value.types.signatures[row.signature].declaration, row.declaration);
+  assert.throws(() => run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    return receipt.kind !== "complete" || node === receipts[0].declaration ? receipt : { kind: "complete",
+      value: { ...receipt.value, signature: receipts[0].signature, get resultDeclaration() { throw new Error("later result"); } } };
+  }), /own previously captured callable signature/u);
+  for (const [axis, limit] of [["work", "maximumCapturedEdgesPerModule"], ["retained", "maximumCapturedFactsPerModule"]]) {
+    let original = null;
+    let starts = 0;
+    const stopped = run((acquire, node, admit) => {
+      starts++;
+      original = admit(axis, opened.deps.navigationCapture[limit] + 1);
+      return { kind: "refused", stop: original };
+    });
+    assert.equal(starts, 1);
+    assert.equal(original !== null && stopped.kind === "refused" && stopped.diagnostics.includes(original), true);
+  }
+});
+
+test("value yield capture keeps its own operand, including a genuinely absent operand", async () => {
+  const opened = openedModule(`
+    export function* pair(left: boolean, right: boolean): Generator<boolean,string,boolean> {
+      yield left; yield right; return "done";
+    }
+    export function* empty(): Generator<undefined,string,boolean> { yield; return "done"; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedYield");
+  const originals = [];
+  const result = run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    assert.equal(receipt.kind, "complete");
+    originals.push(receipt.value);
+    return receipt;
+  });
+  assert.equal(result.kind, "ok");
+  assert.deepEqual(result.value.checkerDiagnostics, []);
+  assert.equal(originals.length, 3);
+  const rows = result.value.protocols.filter(row => row.fact.value?.kind === "yield");
+  const [pair, empty] = result.value.tree.statements.nodes;
+  const reference = node => ({ module: opened.module, node: node.id });
+  const sites = [pair.body.statements.nodes[0].expression, pair.body.statements.nodes[1].expression, empty.body.statements.nodes[0].expression];
+  assert.deepEqual(rows.map(row => row.node), sites.map(reference));
+  assert.deepEqual(rows.map(row => row.fact.value), sites.map((site, index) => ({ kind: "yield", form: "value",
+    occurrence: reference(site), generator: reference(index === 2 ? empty : pair), operand: site.expression === null ? null : reference(site.expression),
+    mechanism: { kind: "available", value: null } })));
+  for (const field of ["yieldExpression", "operand"]) {
+    assert.throws(() => run((acquire, node, admit) => {
+      const receipt = acquire(node, admit);
+      return receipt.kind !== "complete" || node !== originals[1].yieldExpression ? receipt : { kind: "complete", value: {
+        ...receipt.value, [field]: originals[0][field], get generator() { throw new Error("later owner"); } } };
+    }), /own original occurrence and operand/u);
+  }
+  assert.throws(() => run((acquire, node, admit) => {
+    const receipt = acquire(node, admit);
+    return receipt.kind !== "complete" || node !== originals[0].yieldExpression ? receipt :
+      { kind: "complete", value: { ...receipt.value, generator: originals[2].generator } };
+  }), /own enclosing generator/u);
+});
 
 test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
   const opened = openedModule(`
@@ -3068,7 +3157,7 @@ test("Front retains the actual for-of subject, iterator transfers and result arm
       return false;
     }
   `);
-  const run = await observedIterationCapture(opened);
+  const run = await observedProtocolCapture(opened, "acquireResolvedIteration");
   const acquisitions = [];
   const captured = run((acquire, node, admit) => {
     acquisitions.push(node);
@@ -3177,7 +3266,7 @@ test("Front borrows the actual indexed tuple selection once for each distinct it
     ` },
     libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
   });
-  const run = await observedIterationCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint });
+  const run = await observedProtocolCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint }, "acquireResolvedIteration");
   const acquisitions = [];
   const captured = run((acquire, node, admit) => {
     acquisitions.push(node);
@@ -3226,7 +3315,7 @@ test("Front projects a nested named header binding from its actual native indexe
     ` },
     libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
   });
-  const run = await observedIterationCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint });
+  const run = await observedProtocolCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint }, "acquireResolvedIteration");
   const acquired = [];
   const result = run((acquire, node, admit) => {
     acquired.push(node);

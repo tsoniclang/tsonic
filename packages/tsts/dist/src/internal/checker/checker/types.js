@@ -722,23 +722,15 @@ export function Checker_checkYieldStarWithExtensionSelection(receiver, inputType
         return undefined;
     }
     if (IsTypeAny(inputType)) {
-        const mechanism = asynchronous
-            ? {
-                kind: "untyped-dynamic-iteration",
-                sourceIterableType: inputType,
-            }
-            : {
-                kind: "untyped-dynamic-iteration",
-                sourceIterableType: inputType,
-            };
-        return freezeExtensionCheckedYieldStarResult({
+        admitNativeChecker(receiver, "retained", 3);
+        return freezeExtensionCheckedYieldStarResult(receiver, {
             sourceIterableType: inputType,
             iterationTypes: {
                 yieldType: receiver.anyType,
                 returnType: receiver.anyType,
                 nextType: receiver.anyType,
             },
-            mechanism,
+            mechanism: { kind: "untyped-dynamic-iteration", sourceIterableType: inputType },
         }, asynchronous);
     }
     const use = asynchronous ? IterationUseAsyncYieldStar : IterationUseYieldStar;
@@ -757,7 +749,8 @@ export function Checker_checkYieldStarWithExtensionSelection(receiver, inputType
         return undefined;
     }
     const iterationTypes = Checker_getIterationTypesOfIterable(receiver, inputType, use, undefined);
-    return freezeExtensionCheckedYieldStarResult({
+    admitNativeChecker(receiver, "retained", 2);
+    return freezeExtensionCheckedYieldStarResult(receiver, {
         sourceIterableType: inputType,
         iterationTypes: {
             yieldType: yieldedType,

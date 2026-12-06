@@ -7236,6 +7236,78 @@ function iteratorDeclaration(scope: CaptureScope, declaration: Node): RawNodeRef
   return throwInvariant(invariant("A selected iterator member retains its actual checked declaration occurrence."));
 }
 
+function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: RawNodeRef): RawProtocolCapture | null {
+  const result = scope.checker.acquireResolvedGenerator(declaration, nativeCaptureAdmission(scope));
+  if (result.kind === "refused") {
+    if (result.stop !== scope.meter.refusal)
+      return throwInvariant(invariant("A generator acquisition must retain its first capture refusal."));
+    return null;
+  }
+  if (!admit(scope, "facts", 2)) return null;
+  if (result.kind === "unavailable") return { node: occurrence, fact: notProvided() };
+  if (!admit(scope, "edges")) return null;
+  const selected = result.value;
+  if (selected.declaration !== declaration)
+    return throwInvariant(invariant("A generator must retain its own previously captured callable signature."));
+  if (!admit(scope, "edges", 3)) return null;
+  const original = selected.signature;
+  const signature = scope.tables.signatureIds.get(original);
+  if (scope.checker.getSignatureDeclaration(original) !== declaration || signature === undefined)
+    return throwInvariant(invariant("A generator must retain its own previously captured callable signature."));
+  if (!admit(scope, "edges")) return null;
+  const owner = selected.resultDeclaration;
+  const resultDeclaration = owner === undefined ? null : requiredCallReference(scope, owner);
+  if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
+  const binding = selected.returnTypeBinding;
+  const returnTypeBinding = binding === undefined ? null : requiredCallReference(scope, binding.declaration);
+  if (scope.meter.refusal !== null || !admit(scope, "facts")) return null;
+  return { node: occurrence, fact: available({ kind: "generator", declaration: occurrence, form: selected.generatorKind,
+    signature, resultDeclaration, returnTypeBinding }) };
+}
+
+function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNodeRef, syntax: Hir.YieldExpression<Hir.SyntaxPhase>): RawProtocolCapture | null {
+  const result = scope.checker.acquireResolvedYield(node, nativeCaptureAdmission(scope));
+  if (result.kind === "refused") {
+    if (result.stop !== scope.meter.refusal)
+      return throwInvariant(invariant("A yield acquisition must retain its first capture refusal."));
+    return null;
+  }
+  if (!admit(scope, "facts", 2)) return null;
+  if (result.kind === "unavailable") return { node: occurrence, fact: notProvided() };
+  if (!admit(scope, "edges", 2)) return null;
+  const selected = result.value;
+  if (selected.yieldExpression !== node || selected.yieldKind !== "value")
+    return throwInvariant(invariant("A value yield must retain its own original occurrence and operand."));
+  if (!admit(scope, "edges")) return null;
+  const operand = syntax.expression?.id ?? null;
+  const offered = selected.operand;
+  if (offered !== undefined && !admit(scope, "edges", 2)) return null;
+  if ((offered === undefined ? null : scope.ownNodes.get(offered.expression)) !== operand)
+    return throwInvariant(invariant("A value yield must retain its own original occurrence and operand."));
+  if (!admit(scope, "edges", 3)) return null;
+  const declaration = selected.generator.declaration;
+  const owner = scope.ownNodes.get(declaration);
+  let parent = syntax.parent;
+  while (parent !== null) {
+    if (!admit(scope, "edges", 2)) return null;
+    const enclosing = scope.syntaxOf(parent);
+    if (enclosing === undefined)
+      return throwInvariant(invariant("A yield must belong to its own enclosing generator."));
+    if (enclosing.kind === "FunctionDeclaration" || enclosing.kind === "FunctionExpression" || enclosing.kind === "MethodDeclaration") {
+      if (parent === owner && enclosing.asteriskToken !== null) break;
+      return throwInvariant(invariant("A yield must belong to its own enclosing generator."));
+    }
+    if (enclosing.kind === "ArrowFunction" || enclosing.kind === "Constructor" || enclosing.kind === "GetAccessor" || enclosing.kind === "SetAccessor")
+      return throwInvariant(invariant("A yield must belong to its own enclosing generator."));
+    parent = enclosing.parent;
+  }
+  if (owner === undefined || parent !== owner)
+    return throwInvariant(invariant("A yield must belong to its own enclosing generator."));
+  if (!admit(scope, "facts", operand === null ? 3 : 4)) return null;
+  return { node: occurrence, fact: available({ kind: "yield", occurrence, generator: { module: scope.module, node: owner },
+    form: "value", operand: operand === null ? null : { module: scope.module, node: operand }, mechanism: available(null) }) };
+}
+
 function retainIteratorReceiver(scope: CaptureScope, receiver: Type): boolean {
   const application = readInterfaceApplication(scope, receiver);
   return application === undefined || application !== null && retainInterfaceDescription(scope, application) !== null;
@@ -7484,6 +7556,17 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const kind = ast.kindName(node);
     const parent = ast.parent(node);
     const parentId = own.numbering.parents.get(node);
+    if (kind === "KindAsteriskToken" && parent !== undefined && parentId !== undefined && parentId !== null) {
+      if (!admit(scope, "edges")) break;
+      const header = scope.syntaxOf(parentId);
+      if ((header?.kind === "FunctionDeclaration" || header?.kind === "FunctionExpression" || header?.kind === "MethodDeclaration")
+        && header.asteriskToken?.id === reference.node) {
+        if (!admit(scope, "facts")) break;
+        const generator = captureGenerator(scope, parent, { module, node: parentId });
+        if (generator === null || protocols === null && !admit(scope, "facts")) break;
+        (protocols ??= []).push(generator);
+      }
+    }
     if (parent !== undefined && (kind === "KindArrayBindingPattern" || kind === "KindObjectBindingPattern")) {
       if (!admit(scope, "edges")) break;
       const parentKind = ast.kindName(parent);
@@ -7760,7 +7843,18 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (!admit(scope, "facts")) break;
       views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
-      if (kind === "KindAwaitExpression") {
+      if (kind === "KindYieldExpression") {
+        if (!admit(scope, "edges", 2)) break;
+        const syntax = scope.syntaxOf(reference.node);
+        if (syntax?.kind !== "YieldExpression")
+          return throwInvariant(invariant("A yield capture must own its numbered syntax."));
+        if (syntax.asteriskToken === null) {
+          if (!admit(scope, "edges")) break;
+          const captured = captureDirectYield(scope, node, reference, syntax);
+          if (captured === null || protocols === null && !admit(scope, "facts")) break;
+          (protocols ??= []).push(captured);
+        }
+      } else if (kind === "KindAwaitExpression") {
         if (!admit(scope, "edges", 2)) break;
         const expression = ast.as.AsAwaitExpression(node)?.Expression;
         const operand = expression === undefined ? undefined : ownNodes.get(expression);
