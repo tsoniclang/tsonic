@@ -1,8 +1,8 @@
 import { throwInvariant } from "../diag/index.js";
-import type { DefId, NodeId, RawSignatureId, RawTypeId, SigId } from "../ids/contract.js";
+import type { DefId, NodeId, RawSignatureId, RawTypeId, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { CapturedFact, HirAwaitRoute, HirExecutionChannel, HirProtocolFact, HirSuspension } from "../ir-hir/contract.js";
 import type { ComponentSelector } from "../ir-types/contract.js";
-import { admitTypePublicationStep } from "../ir-types/index.js";
+import { admitTypePublicationStep, readSignature } from "../ir-types/index.js";
 import { sameSource } from "./bindings.js";
 import type { RawCallableAssociation, RawComponent, RawGeneratorChannelBinding, RawInterfaceGroup, RawNodeRef, RawProtocol, RawProtocolCapture, RawTypeArgument } from "./contract.js";
 import type { ConversionResult, ConversionStop, TypeConversion } from "./type-conversion.js";
@@ -71,7 +71,7 @@ function argumentAt(conversion: TypeConversion, id: RawTypeId, index: number, gr
   return missing.kind === "complete" ? missing.value : missing;
 }
 
-function projected(conversion: TypeConversion, signature: SigId, root: RawComponent, result: RawTypeId, first: number,
+function projected(conversion: TypeConversion, signature: SigId, owner: SourceNodeRef, root: RawComponent, result: RawTypeId, first: number,
   depth: number, group: RawInterfaceGroup | null): ConversionResult<Channel> {
   if (!Number.isSafeInteger(depth) || depth < 1 || !Number.isSafeInteger(first) || first < 0) return invalid();
   const setup = admitTypePublicationStep(conversion.typeWork, 2, 2);
@@ -99,11 +99,11 @@ function projected(conversion: TypeConversion, signature: SigId, root: RawCompon
   if (converted.kind !== "complete") return converted;
   const retained = admitTypePublicationStep(conversion.typeWork, 3, 3);
   return retained ?? { kind: "complete", value: { kind: "available", value: { type: converted.value.type,
-    component: { root: converted.value.evidence.component, path } } } };
+    component: { root: owner, path } } } };
 }
 
 function generatorChannel(conversion: TypeConversion, select: () => RawGeneratorChannelBinding | null,
-  signature: SigId, root: RawComponent, result: RawTypeId, inputs: readonly RawTypeArgument[]): ConversionResult<Channel> {
+  signature: SigId, owner: SourceNodeRef, root: RawComponent, result: RawTypeId, inputs: readonly RawTypeArgument[]): ConversionResult<Channel> {
   const paid = admitTypePublicationStep(conversion.typeWork, 2);
   if (paid !== null) return paid;
   const binding = select();
@@ -112,7 +112,7 @@ function generatorChannel(conversion: TypeConversion, select: () => RawGenerator
   if (position === null) return unavailable(conversion);
   const formal = binding.resultParameter;
   if (formal === null || !sameSource(inputs[position]?.parameter, formal)) return invalid();
-  return projected(conversion, signature, root, result, position, 1, null);
+  return projected(conversion, signature, owner, root, result, position, 1, null);
 }
 
 function missingHeader(kind: HirSuspension["kind"], missing: Extract<Channel, { kind: "unavailable" }>): HirSuspension {
@@ -132,10 +132,14 @@ function lowerHeader(conversion: TypeConversion, node: NodeId, original: RawSign
   if (result.kind === "unavailable") return { kind: "complete", value: missingHeader(kind, result) };
   const row = conversion.raw.types.types[result.value];
   const root = row === undefined ? undefined : conversion.raw.types.components[row.component];
-  if (row?.id !== result.value || root?.id !== row.component || !sameSource(root.root, header.declaration)
+  if (row?.id !== result.value || root?.id !== row.component || !sameSource(source.owner, root.root)
     || root.path?.prefix !== null || root.path.step.kind !== "result" || root.path.step.signature !== original) return invalid();
   const converted = signatureOf(conversion, original);
   if (converted.kind !== "complete") return converted;
+  const admitted = admitTypePublicationStep(conversion.typeWork, 2);
+  if (admitted !== null) return admitted;
+  const owner = readSignature(conversion.deps.types, converted.value).owner;
+  if (owner?.kind !== "item" || owner.value.node !== header.declaration.node) return invalid();
   const form = row.form;
   if (form.kind === "unavailable") return { kind: "complete", value: missingHeader(kind, form) };
   if (header.kind === "async-function") {
@@ -143,7 +147,7 @@ function lowerHeader(conversion: TypeConversion, node: NodeId, original: RawSign
     if (selected.kind === "unavailable") return { kind: "complete", value: { kind: "async", completion: selected } };
     const group = selected.value.group;
     if (conversion.raw.types.interfaceGroups[group.ordinal] !== group) return invalid();
-    const completion = projected(conversion, converted.value, root, result.value, 0, selected.value.depth, group);
+    const completion = projected(conversion, converted.value, owner, root, result.value, 0, selected.value.depth, group);
     return completion.kind !== "complete" ? completion : { kind: "complete", value: { kind: "async", completion: completion.value } };
   }
   if (kind === "async") return invalid();
@@ -155,7 +159,7 @@ function lowerHeader(conversion: TypeConversion, node: NodeId, original: RawSign
   if (!sameSource(form.value.declaration, declaration)) return invalid();
   const inputs = form.value.arguments;
   const select = (read: () => RawGeneratorChannelBinding | null) =>
-    generatorChannel(conversion, read, converted.value, root, result.value, inputs);
+    generatorChannel(conversion, read, converted.value, owner, root, result.value, inputs);
   const yielded = select(() => header.yieldTypeBinding);
   if (yielded.kind !== "complete") return yielded;
   const sent = select(() => header.nextTypeBinding);

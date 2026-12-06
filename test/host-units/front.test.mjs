@@ -2966,6 +2966,48 @@ test("the checker's boolean is scalar while a union retains its actual separate 
   assert.equal(forms.some(form => form.kind === "scalar" && form.scalar === "boolean"), true);
 });
 
+test("an async method's declaration and its signature's capture root independently qualify its result", async () => {
+  const fixture = await loadFrontFixture();
+  const text = "class Cell { value:boolean; constructor(v:boolean){this.value=v;} async read():Promise<boolean>{return this.value;} }"
+    + "export async function observe(v:boolean):Promise<boolean>{return await new Cell(v).read();}";
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: [{ name: "lib.es5.d.ts",
+    text: fixture.sdk.barebonesLibContent + "\ninterface Promise<T>{then(ready:(value:T)=>void):void;}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const { raw } = captured.find(entry => entry.module === snapshot.entryPoint);
+  const lower = value => lowerSingleCheckedModule(fixture.front, deps, value);
+  lower(captured.find(entry => entry.module !== snapshot.entryPoint).raw);
+  const [member, caller] = raw.protocols.filter(row => row.fact.value?.kind === "async-function").map(row => row.fact.value);
+  const signature = raw.types.signatures[member.signature];
+  const type = raw.types.types[signature.result.value], root = raw.types.components[type.component];
+  assert.deepEqual(signature.declaration, member.declaration);
+  assert.notDeepEqual(signature.owner, signature.declaration);
+  assert.deepEqual(root.root, signature.owner);
+  assert.deepEqual(root.path, { prefix: null, step: { kind: "result", signature: signature.id } });
+  const checked = lower(raw);
+  assert.equal(checked.kind, "ok");
+  const method = checked.value.tree.statements.nodes[0].members.nodes.find(row => row.kind === "MethodDeclaration");
+  const body = checked.value.bodies.find(row => row.root === method.body);
+  assert.equal(body.suspension.kind, "async");
+  assert.deepEqual(body.suspension.completion.value.component.path, [
+    { kind: "result", signature: method.tsonic.signatures[0].signature }, { kind: "argument-place", index: 0 },
+  ]);
+  const issued = fixture.types.readSignature(interner, method.tsonic.signatures[0].signature);
+  assert.equal(body.suspension.completion.value.component.root === issued.owner, true);
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const input = analysisInput(fixture, "sdk-minimal", text, ["observe"]);
+  assert.equal(captureSourceBarrier({ ...input, snapshot }).kind, "ok");
+  const wrongRoots = [
+    [{ ...root, root: member.declaration }, { name: "TypeError", message: "front: a type component requires its actual qualified source occurrence" }],
+    [{ ...root, path: { prefix: null, step: { kind: "result", signature: caller.signature } } },
+      { message: "A suspension must retain its own occurrence, operand and enclosing callable signature." }],
+  ];
+  for (const [replacement, error] of wrongRoots) {
+    const components = raw.types.components.map(row => row === root ? replacement : row);
+    assert.throws(() => lower({ ...raw, types: { ...raw.types, components } }), error);
+  }
+});
+
 test("await completions belong to their own operands and callable bodies keep their execution markers", async () => {
   const fixture = await loadFrontFixture();
   const text = `export async function load(first:Promise<boolean>, second:string):Promise<string> {
