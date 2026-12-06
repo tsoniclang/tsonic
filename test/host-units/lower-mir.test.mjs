@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test as declare } from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { ARRAY_STEP, EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, declareType, def, defaultMapping, direct, mapped, native, nativeIndex, omittedMapping, seal, selected, selection, signature, typedBody, typedOperation, value, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { ARRAY_STEP, EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, core, declareType, def, defaultMapping, direct, invoking, mapped, native, nativeIndex, omittedMapping, protocol, seal, selected, selection, signature, step as protocolStep, typedBody, typedOperation, value, verificationContext } from "./fixtures/lower-mir/typed.mjs";
 import {
   argumentConstantOf, argumentKindsOf, at, blocksWithStatementAt, calleeNameOf, capturedLocalsOf, capturedRootsOf, checkedPlace, checks,
   controlPoints, createsClosure, destinationBaseOf, destinationChainOf, destinationFieldOf, destinationRootOf, edgesOf, effects,
@@ -4886,8 +4886,9 @@ test("first producer: the frontier is one check that names what it met", () => {
   const a = b => b.id("a", 0, T.int32);
   const P = plus("int32", T.int32);
   // Bodies and parameter rows.
-  refused(returning("frontier.async", a, undefined, undefined, { extra: { asynchronous: true } }), "an asynchronous body or a generator");
-  refused(returning("frontier.generator", a, undefined, undefined, { extra: { generator: true } }), "an asynchronous body or a generator");
+  const activated = lower(returning("frontier.async", a, undefined, undefined, { extra: { asynchronous: true } }));
+  assert.deepEqual(activated.blocks.map(block => block.terminator.kind), ["return"]);
+  refused(returning("frontier.generator", a, undefined, undefined, { extra: { generator: true } }), "a generator body");
   refused(returning("frontier.rest", a, [["a", "rest", T.int32]]), "a parameter of role rest");
   // Statements and expressions.
   refused(shaped("frontier.statement", [["a", "required", T.int32]], T.int32,
@@ -5827,6 +5828,99 @@ test("S-6 using: disposal runs once on every exit, after the result is read and 
 });
 
 // ---- WT-9 -----------------------------------------------------------------------------------
+
+test("an activated async body awaits its own handle, delivering its value only on resume", () => {
+  const selection = { kind: "await", asynchronous: true, steps: [], value: T.int32,
+    completion: T.void, sent: null, thrown: T.unknown };
+  const name = "suspension.direct";
+  const builder = builders(name);
+  const program = typedBody(name, { signature: signature(name, [["handle", T.unknown]], T.unknown), completion: T.int32,
+    asynchronous: true, params: [[0, "required", T.unknown]], locals: [["handle", "parameter", T.unknown]],
+    root: builder.block(builder.returns({ $: "suspend", ...builder.awaits(builder.id("handle", 0, T.unknown), T.int32, selection) })) });
+  const outcome = produced(deps, program.tir, []);
+  assert.equal(outcome.kind, "ok");
+  const mir = outcome.value;
+  assert.deepEqual(verified(mir, program), []);
+  const [suspend] = at(mir, program.at("suspend"), "await");
+  assert.deepEqual(suspend.record.step, { protocol: 0, step: 0 });
+  assert.deepEqual(suspend.record.operand, { kind: "place", place: 0 });
+  assert.deepEqual(suspend.record.unwind, { kind: "escape" });
+  assert.deepEqual(mir.blocks[suspend.record.resume].terminator.value, { kind: "place", place: suspend.record.destination });
+  assert.equal(walk(mir, { decide: point => point.kind === "await" ? "unwind" : "normal" }).end, "unwind");
+  const count = mir.locals.length + mir.places.length + mir.constants.length + recordsOf(mir).length;
+  for (let maximumRecords = 0; maximumRecords <= count; maximumRecords++) {
+    const result = produced({ ...deps, limits: { maximumRecords } }, program.tir, []);
+    if (maximumRecords === count) assert.deepEqual(result, outcome);
+    else {
+      assert.equal(result.kind, "refused");
+      assert.equal("value" in result, false);
+      assert.equal(result.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    }
+  }
+  assert.throws(() => produced(deps, { ...program.tir, asynchronous: false }, []), error => defectOfLowerMir(error)
+    && error.message === "caller defect: an await requires its own selected protocol in an asynchronous body");
+});
+
+test("the selected await step resumes or unwinds through its enclosing cleanup exactly once", () => {
+  const selection = protocol("await", [protocolStep("await", core("await", [T.unknown], T.string, invoking("unwind", true)))],
+    T.string, T.void, { asynchronous: true });
+  const name = "suspension.protected";
+  const builder = builders(name);
+  const params = [[0, "required", T.unknown], [1, "required", T.int32]];
+  const root = builder.block(builder.tryStatement(builder.block(builder.returns({
+    $: "wait", ...builder.awaits(builder.id("handle", 0, T.unknown), T.string, selection),
+  })), null, builder.block(builder.expressionStatement({ $: "cleanup",
+    ...builder.assign(builder.target("count", 1, T.int32), "EqualsToken", builder.num("1", T.int32), T.int32, T.int32) }))));
+  const program = typedBody(name, { signature: signature(name, [["handle", T.unknown], ["count", T.int32]], T.unknown),
+    asynchronous: true, completion: T.string, params, locals: [["handle", "parameter", T.unknown], ["count", "parameter", T.int32]], root });
+  const mir = lower(program);
+  const [suspend] = at(mir, program.at("wait"), "await");
+  assert.deepEqual(suspend.record.step, { protocol: 0, step: 0 });
+  assert.equal(suspend.record.unwind.kind, "carry");
+  const cleanups = blocksWithStatementAt(mir, program.at("cleanup"));
+  assert.equal(cleanups.length, 1);
+  for (const [choice, expected] of [["resume", "return"], ["unwind", "unwind"]]) {
+    const path = walk(mir, { decide: point => point.kind === "await" ? choice : "normal" });
+    assert.equal(path.end, expected);
+    assert.equal(entriesInto(path, cleanups[0].id), 1);
+  }
+  const node = program.tir.root.statements.nodes[0].tryBlock.statements.nodes[0].expression;
+  const [step] = selection.steps;
+  const change = decision => { node.tsonic.protocol = { kind: "decided", decision }; };
+  change({ ...selection, value: T.int32 });
+  assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error) && error.message.endsWith("selected result carrier"));
+  change({ ...selection, steps: [{ ...step, operation: { ...step.operation, decision: { ...step.operation.decision, operands: [T.bool] } } }] });
+  assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error) && error.message.endsWith("operand, result and unwind"));
+  change({ ...selection, steps: [step, step] });
+  assert.throws(() => produced(deps, program.tir, []), notLoweredYet("an await protocol with separate selected calls or operations"));
+});
+
+test("an await cannot consume an equal-typed handle from another parameter or call result", () => {
+  const selection = { kind: "await", asynchronous: true, steps: [], value: T.int32,
+    completion: T.void, sent: null, thrown: T.unknown };
+  const getHandle = "suspension.create";
+  const make = signature(getHandle, [], T.unknown);
+  for (const fromCall of [false, true]) {
+    const name = `suspension.identity.${fromCall}`;
+    const builder = builders(name);
+    const input = fromCall ? builder.call(builder.global(getHandle, getHandle, T.unknown), [], T.unknown,
+      () => ({ callee: callee(getHandle, make, [], T.unknown), receiver: null, arguments: [] }))
+      : builder.id("handle", 0, T.unknown);
+    const program = typedBody(name, { signature: signature(name, [["handle", T.unknown], ["other", T.unknown]], T.unknown),
+      completion: T.int32, asynchronous: true, params: [[0, "required", T.unknown], [1, "required", T.unknown]],
+      locals: [["handle", "parameter", T.unknown], ["other", "parameter", T.unknown]],
+      root: builder.block(builder.expressionStatement(builder.awaits(builder.id("other", 1, T.unknown), T.int32, selection)),
+        builder.returns({ $: "wait", ...builder.awaits(builder.paren(input, T.unknown), T.int32, selection) })) });
+    const mir = lower(program);
+    const [suspend] = at(mir, program.at("wait"), "await");
+    const other = mir.places.find(place => place.base.kind === "local" && mir.locals[place.base.local].source?.local === 1);
+    assert.ok(other);
+    const crossed = { ...mir, blocks: mir.blocks.map(block => block.terminator !== suspend.record ? block : { ...block,
+      terminator: { ...block.terminator, operand: { kind: "place", place: other.id } } }) };
+    assert.deepEqual(verified(crossed, program).map(row => [row.rule, row.site.block, row.site.statement]),
+      [["operation-selected", suspend.block, null]]);
+  }
+});
 
 test("WT-9 all: handle creation and suspension are separate control points; finally runs once on resume and on unwind", () => {
   const program = wt9().all;

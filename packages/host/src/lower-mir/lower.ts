@@ -56,7 +56,7 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
   const root = body.root;
   if (body.bindings.kind !== "instantiated")
     return callerDefect("LowerMir requires the selected complete body instance, not its parametric template", root.origin);
-  if (body.asynchronous || body.generator) return notLoweredYet("an asynchronous body or a generator", root.origin);
+  if (body.generator) return notLoweredYet("a generator body", root.origin);
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
     signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
     exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
@@ -205,6 +205,7 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "index-receiver" ? indexReceiver(lowering, next)
         : next.kind === "index-key" ? indexKey(lowering, next)
         : next.kind === "void-result" ? pushLiteral(lowering, next.node, next.storage, { kind: "absence" })
+        : next.kind === "await" ? finishAwait(lowering, next)
         : next.kind === "operation" ? operation(lowering, next)
           : next.kind === "narrow" ? narrow(lowering, next.node, next.narrowing)
             : next.kind === "label-end" ? endLabel(lowering, next.node, next.scope)
@@ -665,6 +666,31 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "PostfixUnaryExpression": return update(lowering, node, node.operand, node.tsonic, true);
     case "TypeOfExpression":
     case "VoidExpression": return unary(lowering, node, node.expression, node.tsonic);
+    case "AwaitExpression": {
+      const phase = node.tsonic;
+      const outcome = phase.protocol;
+      if (!body.asynchronous || outcome.kind !== "decided" || outcome.decision.kind !== "await")
+        return callerDefect("an await requires its own selected protocol in an asynchronous body", node.origin);
+      const protocol = outcome.decision;
+      const result = rawType(phase);
+      if (result !== protocol.value)
+        return callerDefect("an await destination must retain its selected result carrier", node.origin);
+      let input: TyId | null = null;
+      if (protocol.steps.length !== 0) {
+        const step = protocol.steps[0];
+        if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
+          return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+        const operation = step.operation.decision;
+        if (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind")
+          return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+        if (operation.result !== result || operation.operands.length !== 1 || operation.operands[0] === undefined)
+          return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
+        input = operation.operands[0];
+      }
+      value(lowering, phase, node);
+      lowering.work.push({ kind: "await", node, result, input }, { kind: "expression", node: node.expression });
+      return true;
+    }
     case "NewExpression": {
       value(lowering, node.tsonic, node);
       return beginConstruction(lowering, node, node.tsonic.classConstruction);
@@ -687,6 +713,25 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     default:
       return notLoweredYet(`the expression ${node.kind}`, node.origin);
   }
+}
+
+function finishAwait(lowering: Lowering, { node, result, input }: Extract<Work, { readonly kind: "await" }>): boolean {
+  const handle = popOperand(lowering, failure("an await requires its evaluated operand", node.origin));
+  if (input !== null && input !== handle.storage)
+    return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const site = siteOf(lowering.body, node);
+  const destination = temporary(lowering, result, site);
+  if (destination === null) return false;
+  const consumer = requirePresent(lowering.work.at(-1), failure("an await requires its actual continuation", node.origin));
+  const resume = newBlock(lowering.state, siteOf(lowering.body, workNode(consumer)));
+  if (resume === null) return false;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(lowering.state, { ...site, kind: "await", operand: handle.operand, destination, resume, unwind, step: { protocol: 0, step: 0 } });
+  enterBlock(lowering.state, resume);
+  pushOperand(lowering, held(destination, result, site));
+  return true;
 }
 
 function tupleValue(lowering: Lowering, pending: Extract<Work, { readonly kind: "tuple-value" }>): boolean {

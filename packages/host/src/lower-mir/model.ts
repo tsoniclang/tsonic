@@ -155,6 +155,8 @@ export type Work =
   | (IndexWork & { readonly kind: "index-receiver" })
   | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })
   | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
+  | { readonly kind: "await"; readonly node: Extract<Expression<TypedPhase>, { readonly kind: "AwaitExpression" }>;
+      readonly result: TyId; readonly input: TyId | null }
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" }
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId }
   | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }

@@ -1843,10 +1843,34 @@ export function verifyValues(
       }
       case "await": case "yield": case "delegate": {
         if (terminator.kind === "delegate") operandType(terminator.iterator, site);
-        else if (terminator.operand !== null) operandType(terminator.operand, site);
-        const result = selectedType(sourceNode);
+        else if (terminator.operand !== null) {
+          const operand = terminator.operand;
+          const type = operandType(operand, site);
+          const source = terminator.kind === "await" ? sourceNode?.awaitOperand : undefined;
+          if (source !== undefined) {
+            if (!admitWork(meter, 2)) return result;
+            const payload = source.tsonic;
+            if (payload === null || !("convertedType" in payload)) report("operation-selected", site);
+            else {
+              match(type, payload.convertedType, "operation-selected", site);
+              if (payload.conversion.kind === "identity" && payload.narrowing === null) {
+                if (source.kind === "Identifier" && source.tsonic.role === "value" && source.tsonic.resolution.kind === "local") {
+                  if (!admitWork(meter, 2)) return result;
+                  const location = operand.kind === "place" ? places.get(operand.place) : undefined;
+                  if (!location?.direct || !sameSourceLocal(location.root?.source, source.tsonic.resolution.local)) report("operation-selected", site);
+                } else if (source.kind === "CallExpression") {
+                  if (!admitWork(meter, 2)) return result;
+                  const location = operand.kind === "place" ? places.get(operand.place) : undefined;
+                  if (!location?.direct || location.root?.role.kind !== "temporary") report("operation-selected", site);
+                  else if (!retainExpressionUse(location.root.id, source.id, null, site, terminator.tir.node)) return result;
+                }
+              }
+            }
+          }
+        }
+        const destinationType = selectedType(sourceNode);
         const actual = placeType(terminator.destination, site);
-        if (result !== null) match(actual, result, "call-destination-type", site);
+        if (destinationType !== null) match(actual, destinationType, "call-destination-type", site);
         if (terminator.kind !== "await") match(placeType(terminator.return.destination, site), context.source.completion, "call-destination-type", site);
         break;
       }
