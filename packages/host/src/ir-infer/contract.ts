@@ -1086,21 +1086,33 @@ export interface QualifiedIteratorCall {
   readonly unit: UnitRequest;
 }
 
-export type IteratorCallAnswer =
-  | { readonly kind: "iterator-call"; readonly value: "unavailable"; readonly selection: IteratorCallRequest }
-  | { readonly kind: "iterator-call"; readonly value: "applied"; readonly call: QualifiedIteratorCall;
-      readonly signature: Signature; readonly origin: UnitRef; readonly error: ErrorValue | null };
-
-export interface IteratorResultRequest {
+export interface AppliedIteratorCall {
+  readonly kind: "iterator-call";
+  readonly value: "applied";
   readonly call: QualifiedIteratorCall;
   readonly signature: Signature;
+  readonly origin: UnitRef;
+  readonly error: ErrorValue | null;
 }
+
+export type IteratorCallAnswer = AppliedIteratorCall
+  | { readonly kind: "iterator-call"; readonly value: "unavailable"; readonly selection: IteratorCallRequest };
 
 export interface IteratorResultAnswer {
   readonly kind: "iterator-result";
-  readonly request: IteratorResultRequest;
+  readonly request: AppliedIteratorCall;
   readonly signature: Signature;
 }
+
+export type ReadyIteratorCall = AppliedIteratorCall | IteratorResultAnswer;
+
+export interface ReadyIteratorCalls {
+  readonly acquire: ReadyIteratorCall;
+  readonly next: ReadyIteratorCall;
+  readonly close: ReadyIteratorCall | null;
+}
+
+export type IteratorCallsOf = (occurrence: NodeRef) => ReadyIteratorCalls | null;
 
 export interface IteratorCallDecision {
   readonly endpoint: HirCallableEndpoint;
@@ -1442,6 +1454,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
   readonly checkedIterationOf: (occurrence: NodeRef) => HirIteration | null;
+  readonly iteratorCallsOf: IteratorCallsOf;
   readonly checkedAwaitOf: (occurrence: NodeRef) => Extract<HirNode, { readonly kind: "AwaitExpression" }> | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
   readonly constructionOf: ConstructionOf;

@@ -32,7 +32,7 @@ export const projectIteratorResult: ProjectIteratorResult = (input, request, uni
   const deps = input.declarations;
   const { types, typeWork, typeExpansion } = deps;
   const admit: Admit = (work = 1, entries = 0) => admitTypePublicationStep(typeWork, work, entries);
-  const first = admit(4);
+  const first = admit(8);
   if (first !== null) {
     const prior = typePublicationRefusalOf(typeWork);
     return prior?.kind === "refused" ? prior : refuseTypeConstruction(typeWork, first, request.call.selection.origin, unit);
@@ -40,7 +40,9 @@ export const projectIteratorResult: ProjectIteratorResult = (input, request, uni
   const { call, signature } = request;
   const { origin } = call.selection;
   const stopped = (stop: TypePublicationStop): Refusal => refuseTypeConstruction(typeWork, stop, origin, unit);
-  if (call.request.bindings.kind !== "instantiated" || signature.kind !== "call"
+  if (request.kind !== "iterator-call" || request.value !== "applied" || request.error !== null
+    || request.origin.request !== call.unit || request.origin.position.kind !== "result"
+    || call.request.bindings.kind !== "instantiated" || signature.kind !== "call"
     || signature.declaration !== call.endpoint.declaration || readSignature(types, signature.id) !== signature)
     throw new TypeError("decls: iterator result projection requires its completed applied declaration signature");
   const observed = readSignature(types, call.original.signature);

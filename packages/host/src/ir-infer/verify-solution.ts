@@ -2,6 +2,7 @@ import type { Violation } from "../diag/contract.js";
 import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
 import type { HirCallableEndpoint, HirIteratorCall } from "../ir-hir/contract.js";
+import type { IteratorCallRequest } from "./contract.js";
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
   CallConstraint, ConstructConstraint, EqualityConstraint, ParameterMapping,
@@ -11,7 +12,7 @@ import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, checkedExecutionChannelsOf, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
-  nativeStringConcatenationOf, sameNativeCallableAbi } from "../ir-types/index.js";
+  nativeStringConcatenationOf, sameNativeCallableAbi, signatureRequestKey } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { integerArgumentFitOf, integerEmbeddingMatches, isIntegerArgumentFit } from "./embedding.js";
 import { printDocument } from "./print.js";
@@ -58,8 +59,26 @@ function iterationReferences(input: InferVerificationInput, constraint: Protocol
     return;
   }
   const { acquire, next, close } = iteration.mechanism.execution;
-  const call = (original: HirIteratorCall, selected: IteratorCallDecision, role: string) => {
+  const ready = input.iteratorCallsOf(constraint.occurrence);
+  const iterator = input.types.signatures[acquire.signature]?.result;
+  const call = (original: HirIteratorCall, selected: IteratorCallDecision, role: IteratorCallRequest["role"]) => {
     const { endpoint, signature } = selected;
+    const proof = ready?.[role];
+    const source = proof?.kind === "iterator-result" ? proof.request : proof;
+    const qualified = source?.call;
+    if (source == null || source.error !== null || qualified === undefined || qualified.original !== original
+      || qualified.selection.role !== role || qualified.selection.occurrence.body !== constraint.occurrence.body
+      || qualified.selection.occurrence.node !== constraint.occurrence.node
+      || qualified.receiver !== (role === "acquire" ? iteration.iterable : iterator)
+      || qualified.optional !== (role === "close" && close.kind === "optional")
+      || qualified.endpoint !== endpoint && callableEndpointKey(qualified.endpoint) !== callableEndpointKey(endpoint)
+      || source.origin.request !== qualified.unit || source.origin.position.kind !== "result"
+      || qualified.unit.query !== "declaredSignatureOf" || encodeKey(qualified.unit.key) !== signatureRequestKey(qualified.request)
+      || qualified.request.definition !== endpoint.declaration || qualified.request.endpoint !== endpoint.role
+      || qualified.request.bindings.kind !== "instantiated" || qualified.request.bindings.bindings !== selected.bindings
+        && bindingVectorKey(qualified.request.bindings.bindings) !== bindingVectorKey(selected.bindings)
+      || input.types.signatures[signature] !== proof?.signature || source.signature.declaration !== endpoint.declaration || input.types.signatures[source.signature.id] !== source.signature)
+      emit(output, "endpoint-agreement", site, role + " application");
     if (endpoint.role === "advertised" || endpoint.declaration !== original.declaration.owner || !actualEndpoint(input, endpoint, endpoints))
       emit(output, "endpoint-agreement", site, role);
     const row = ordinal(signature) ? input.types.signatures[signature] : undefined;
@@ -70,7 +89,7 @@ function iterationReferences(input: InferVerificationInput, constraint: Protocol
   call(acquire, decision.acquire, "acquire");
   call(next, decision.next, "next");
   if (close.kind === "none" || decision.close === null) {
-    if (close.kind !== "none" || decision.close !== null) emit(output, "endpoint-agreement", site, "close");
+    if (close.kind !== "none" || decision.close !== null || ready?.close != null) emit(output, "endpoint-agreement", site, "close");
   } else {
     if (decision.close.optional !== (close.kind === "optional")) emit(output, "endpoint-agreement", site, "close presence");
     call(close.call, decision.close.call, "close");

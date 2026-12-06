@@ -9,7 +9,7 @@ import type { DefId, GroupId, NodeRef, Origin, SourceNodeRef } from "../ids/cont
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
-import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest,
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall,
   MemberTypeAnswer, MemberTypeNeed, PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
@@ -488,7 +488,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       ({ kind: "iterator-call", value: "applied", call, signature, origin, error }), answer => answer.call);
   }
 
-  function iteratorResultRoute(request: IteratorResultRequest, paused: InferencePause):
+  function iteratorResultRoute(request: AppliedIteratorCall, paused: InferencePause):
     Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
     if (paused.kind !== "solve" || paused.state.kind !== "iteration" || paused.state.requests[0].kind !== "iterator-result"
       || paused.state.requests[0].request !== request)

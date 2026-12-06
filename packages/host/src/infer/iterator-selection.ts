@@ -1,19 +1,21 @@
 import type { Diagnostic, ErrorValue, Result, UnitRequest } from "../diag/contract.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { HirIteratorCall } from "../ir-hir/contract.js";
-import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, IteratorResultRequest, ProtocolConstraint } from "../ir-infer/contract.js";
+import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, ProtocolConstraint, ReadyIteratorCall } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
-import type { GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest, IteratorSolveContinuation } from "./contract.js";
+import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest, IteratorSolveContinuation } from "./contract.js";
+import type { SolveFrame } from "./solve-pause.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 import { issueIteratorSolve } from "./solve-pause.js";
 
 type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 type Refusal = Extract<Result<never>, { readonly kind: "refused" }>;
 
-export function selectIteration<State>(deps: InferDeps<State>, constraint: ProtocolConstraint, origin: Origin,
+export function selectIteration<State>(frame: SolveFrame<InferDeps<State>, GroupConstraints>, constraint: ProtocolConstraint, origin: Origin,
   unit: UnitRequest, hand: () => readonly Diagnostic[], finish: (answer: IteratorDecision | ErrorValue) => Step<State>,
   refuse: (failure: Refusal) => Step<State>): Step<State> {
   const { occurrence } = constraint;
+  const { deps } = frame;
   const { typeWork } = deps;
   const paid = admitTypePublicationStep(typeWork, 6);
   if (paid !== null) return refuse(refuseTypeConstruction(typeWork, paid, origin, unit));
@@ -30,7 +32,7 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
     return callerDefect("SolveGroup", "iteration can only open actual selected calls");
 
   function read(role: IteratorCallRequest["role"], callOf: () => HirIteratorCall, receiver: TyId, optional: boolean,
-    next: (answer: IteratorCallDecision) => Step<State>): Step<State> {
+    next: (decision: IteratorCallDecision, source: ReadyIteratorCall) => Step<State>): Step<State> {
     const requestWork = admitTypePublicationStep(typeWork, 2, 6);
     if (requestWork !== null) return refuse(refuseTypeConstruction(typeWork, requestWork, origin, unit));
     const original = callOf();
@@ -65,22 +67,21 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
       }
       const bindings = call.request.bindings.bindings;
       const expected = readSignature(deps.types, original.signature);
-      if (signature === expected) return next({ endpoint: call.endpoint, signature: signature.id, bindings });
+      if (signature === expected) return next({ endpoint: call.endpoint, signature: signature.id, bindings }, answer);
       if (signature.result === expected.result)
         return callerDefect("ResumeSolveGroup", "iteration requires its actual checked callable signature");
-      const project = admitTypePublicationStep(typeWork, 2, 6);
+      const project = admitTypePublicationStep(typeWork, 2, 5);
       if (project !== null) return refuse(refuseTypeConstruction(typeWork, project, origin, unit));
       if (readType(deps.types, signature.result).kind !== "alias-application")
         return callerDefect("ResumeSolveGroup", "iteration requires the actual applied result type");
-      const selection: IteratorResultRequest = { call, signature };
-      const projected: IteratorSolveContinuation<State> = { resume: answer => {
+      const projected: IteratorSolveContinuation<State> = { resume: result => {
         const before = admitTypePublicationStep(typeWork, 4);
         if (before !== null) return refuse(refuseTypeConstruction(typeWork, before, origin, unit));
-        if (answer.kind !== "iterator-result" || answer.request !== selection || answer.signature !== expected)
+        if (result.kind !== "iterator-result" || result.request !== answer || result.signature !== expected)
           return callerDefect("ResumeSolveGroup", "iteration requires the actual pending alias result projection");
-        return next({ endpoint: call.endpoint, signature: answer.signature.id, bindings });
+        return next({ endpoint: call.endpoint, signature: result.signature.id, bindings }, result);
       } };
-      const pending = issueIteratorSolve(deps, { kind: "iterator-result", request: selection }, projected);
+      const pending = issueIteratorSolve(deps, { kind: "iterator-result", request: answer }, projected);
       return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
     } };
     const pending = issueIteratorSolve(deps, { kind: "iterator-call", request }, continuation);
@@ -88,17 +89,30 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
   }
 
   const receiver = selected.value.iterable;
-  return read("acquire", () => execution.acquire, receiver, false, acquire => {
+  return read("acquire", () => execution.acquire, receiver, false, (acquire, acquireSource) => {
     const pairWork = admitTypePublicationStep(typeWork, 2);
     if (pairWork !== null) return refuse(refuseTypeConstruction(typeWork, pairWork, origin, unit));
     const iterator = readSignature(deps.types, acquire.signature).result;
-    return read("next", () => execution.next, iterator, false, next => {
+    return read("next", () => execution.next, iterator, false, (next, nextSource) => {
       const closeWork = admitTypePublicationStep(typeWork, 1, 2);
       if (closeWork !== null) return refuse(refuseTypeConstruction(typeWork, closeWork, origin, unit));
       const close = execution.close;
-      if (close.kind === "none") return finish({ receiver, acquire, next, close: null });
-      return read("close", () => close.call, iterator, close.kind === "optional", call =>
-        finish({ receiver, acquire, next, close: { optional: close.kind === "optional", call } }));
+      const complete = (selected: IteratorDecision["close"], closeSource: ReadyIteratorCall | null): Step<State> => {
+        const lookup = admitTypePublicationStep(typeWork, 1 + occurrence.body.length);
+        if (lookup !== null) return refuse(refuseTypeConstruction(typeWork, lookup, origin, unit));
+        let sites = frame.iteratorEvidence?.get(occurrence.body);
+        const retained = admitTypePublicationStep(typeWork, 2, 2 + (sites === undefined ? 2 : 0) + (frame.iteratorEvidence === null ? 1 : 0));
+        if (retained !== null) return refuse(refuseTypeConstruction(typeWork, retained, origin, unit));
+        if (sites === undefined) {
+          sites = new Map();
+          (frame.iteratorEvidence ??= new Map()).set(occurrence.body, sites);
+        }
+        sites.set(occurrence.node, { acquire: acquireSource, next: nextSource, close: closeSource });
+        return finish({ receiver, acquire, next, close: selected });
+      };
+      if (close.kind === "none") return complete(null, null);
+      return read("close", () => close.call, iterator, close.kind === "optional", (call, source) =>
+        complete({ optional: close.kind === "optional", call }, source));
     });
   });
 }

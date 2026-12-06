@@ -22,6 +22,7 @@ import { selectAuthoredCall } from "./authored-call.js";
 import { selectNativeMethod } from "./method-application.js";
 import { completeGroupArguments, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
+import type { IteratorCallsOf } from "../ir-infer/contract.js";
 import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
@@ -29,6 +30,7 @@ const PORT = "SolveGroup";
 const RESUME = "ResumeSolveGroup";
 const noConstruction: ConstructionOf = () => null;
 const noNativeMethod: NativeMethodOf = () => null;
+const noIteratorCalls: IteratorCallsOf = () => null;
 const noContextualFormals: readonly ContextualFormalSlot[] = [];
 
 export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
@@ -135,7 +137,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
     positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories,
-    constructionOf: paused.constructionOf, nativeMethodOf: paused.nativeMethodOf, completedPlacement }, diagnostics: [] } };
+    constructionOf: paused.constructionOf, nativeMethodOf: paused.nativeMethodOf, iteratorCallsOf: paused.iteratorCallsOf, completedPlacement }, diagnostics: [] } };
 };
 
 function isPlacementAnswer(answer: SolveAnswer): answer is PlacementAnswer {
@@ -237,7 +239,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
   const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
-    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, nativeMethods: null, closurePlacements: null };
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, nativeMethods: null, iteratorEvidence: null, closurePlacements: null };
   const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
@@ -520,7 +522,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
         }, answer), null) ?? continueSolve(frame, position + 1);
       const error = evidence.find(value => value.error !== null)?.error;
       if (error != null) return complete(error);
-      return selectIteration(frame.deps, constraint, origin, unit, () => {
+      return selectIteration(frame, constraint, origin, unit, () => {
         const earned = frame.diagnostics;
         frame.diagnostics = [];
         return earned;
@@ -850,11 +852,14 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
   const constructionOf: ConstructionOf = evidence === null ? noConstruction
     : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
   const methods = frame.nativeMethods;
+  const iterators = frame.iteratorEvidence;
+  const iteratorCallsOf: IteratorCallsOf = iterators === null ? noIteratorCalls
+    : occurrence => iterators.get(occurrence.body)?.get(occurrence.node) ?? null;
   const nativeMethodOf: NativeMethodOf = methods === null ? noNativeMethod
     : occurrence => methods.get(occurrence.body)?.get(occurrence.node)?.placement ?? null;
   const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
     contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, constructorCompletion, suspended, requests: pending,
-    memberInventories, constructionOf, nativeMethodOf, requestBodies: remaining ?? group.bodies,
+    memberInventories, constructionOf, nativeMethodOf, iteratorCallsOf, requestBodies: remaining ?? group.bodies,
     readyPlacementOf: early === null ? null : body => early.get(body) };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }

@@ -2,7 +2,7 @@ import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRe
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
-  ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, IteratorResultRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
+  AppliedIteratorCall, ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, ReadyIteratorCalls, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest, TypeEvidence } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 
@@ -91,6 +91,7 @@ export interface SolveFrame<Deps, Generated> {
   readonly checks: RecordedCheck[];
   readonly memberInventories: ReadyMemberInventory[];
   constructionEvidence: Map<BodyId, Map<NodeId, ConstructionEvidence>> | null;
+  iteratorEvidence: Map<BodyId, Map<NodeId, ReadyIteratorCalls>> | null;
   nativeMethods: Map<BodyId, Map<NodeId, { readonly member: MemberDecision; placement: PlacedSignature | null }>> | null;
   closurePlacements: Map<BodyId, { readonly request: ClosurePlacementRequest;
     readonly answer: { readonly kind: "placeSignature"; readonly value: PlacedSignature } }> | null;
@@ -141,7 +142,7 @@ export interface ClassSelectionSolvePause<Suspension> {
 
 export type IteratorSolveRequest =
   | { readonly kind: "iterator-call"; readonly request: IteratorCallRequest }
-  | { readonly kind: "iterator-result"; readonly request: IteratorResultRequest };
+  | { readonly kind: "iterator-result"; readonly request: AppliedIteratorCall };
 
 export interface IteratorSolvePause<Suspension> {
   readonly kind: "iteration";
