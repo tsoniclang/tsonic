@@ -296,7 +296,7 @@ function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read
     || formal.tsonic.declaration.local.body !== body.body || formal.tsonic.declaration.local.local !== local.id
     || formal.dotDotDotToken !== null || formal.tsonic.declaredType.kind !== "available" || formal.tsonic.declaredType.value !== type) return null;
   let first = 0;
-  let end = body.params.length;
+  let end = Math.min(body.params.length, local.id + 1);
   while (first < end) {
     if (!read.admit(1, 0)) return null;
     const middle = first + Math.floor((end - first) / 2);

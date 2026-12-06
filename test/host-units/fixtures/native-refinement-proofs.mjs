@@ -108,13 +108,14 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, recordsBeforeExecutionReuse, checkedCalls) {
+function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, recordsBeforeExecutionReuse, checkedCalls, objectFormalUses) {
   const readyCopiesPerCall = 2;
   const verificationPasses = 2;
   const checkedOperandPulls = 2;
   const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
   const bodySummaryReads = verificationPasses * program.index.summaries.filter(summary => summary.key.kind === "body").length;
-  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program);
+  const formalLookupWork = objectFormalUses * (readyCopiesPerCall * verificationPasses + 1);
+  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
@@ -177,7 +178,7 @@ export async function checkDocumentedRefinementWalkthrough() {
       kind: "invalidated", sites: [{ kind: "call", at: { body: body.tir.body, node: clear.expression.id } }],
     } },
   ]);
-  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 118157, 20124, 2);
+  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 118157, 20124, 2, 6);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -216,7 +217,7 @@ export async function checkNativeRefinementWalkthrough() {
       { kind: "unproven", node: fieldChecks[1].tir.node, guards: [guard.expression.id],
         reason: { kind: "invalidated", sites: [{ kind: "call", at: clear.tir }] } },
     ]);
-    checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, work, records, 2);
+    checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, work, records, 2, 5);
   }
 }
 

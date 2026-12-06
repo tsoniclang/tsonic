@@ -349,7 +349,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const bodySummaryReads = verificationPasses * result.value.index.summaries.filter(summary => summary.key.kind === "body").length;
   const externalWork = result.value.index.initialization.external.reduce((work, entry) =>
     work + 1 + entry.definitions[0].length, 0);
-  const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + checkedOperandWork + bodySummaryReads
+  const formalLookupWork = 2 * 9;
+  const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + checkedOperandWork + bodySummaryReads + formalLookupWork
     + sdkMinimalComputedNameWork(result.value) + externalWork;
   const exactRecords = result.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 16567);
@@ -3572,7 +3573,7 @@ test("an immutable ordinary object alias reads the field of the original referen
   const access = body.root.statements.nodes.at(-1).expression;
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
   const scalar = () => assert.fail("a scalar field has no object domain to open");
-  for (const [cap, reads, complete] of [[0, 0, false], [1, 1, false], [2, 2, false], [3, 3, false], [6, 3, true]]) {
+  for (const [cap, reads, complete] of [[0, 0, false], [1, 1, false], [2, 2, false], [3, 3, false], [6, 3, false], [7, 3, true]]) {
     let remaining = cap;
     let read = 0;
     const proof = checkedSourceObjectFieldsOf(body, {
@@ -3592,6 +3593,23 @@ test("an immutable ordinary object alias reads the field of the original referen
       assert.equal(proof.field, access.tsonic.origins.value[0].declaration);
     }
   }
+  const firstCapture = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", source.replace("const alias = value;", "const alias = other;")));
+  assert.equal(firstCapture.kind, "ok");
+  const firstChecked = firstCapture.value.checked;
+  const firstBody = firstChecked.bodies.get(caller.instance.body);
+  const firstAccess = firstBody.root.statements.nodes.at(-1).expression;
+  assert.equal(firstBody.params[0].local, 0);
+  const params = [...firstBody.params];
+  Object.defineProperty(params, 1, { get: () => assert.fail("a later ordered formal cannot own local zero") });
+  const selectedBody = { ...firstBody, params };
+  const readFirst = () => checkedSourceObjectFieldsOf(selectedBody, {
+    bodyOf: id => id === selectedBody.body ? selectedBody : firstChecked.bodies.get(id) ?? null,
+    nodeOf: firstChecked.nodeOf, bindingOf: firstCapture.value.bindingOf,
+    itemOf: definition => firstChecked.nodeOf(firstChecked.declarationSourceOf(definition)), typeOf: scalar, admit: () => true,
+  }).field(firstAccess);
+  assert.deepEqual(readFirst().local, firstAccess.expression.tsonic.resolution.local);
+  params[0] = { ...params[0], passing: "byref-readonly" };
+  assert.equal(readFirst(), null);
   const open = source.replace("const alias = value;", "let alias = value; alias = { flag: other.flag };");
   const openCapture = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", open));
   assert.equal(openCapture.kind, "ok");
