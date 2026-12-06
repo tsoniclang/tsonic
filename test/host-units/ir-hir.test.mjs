@@ -23,7 +23,7 @@ const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const runtimeNames = ["index","bindings","declaration-scopes","storage","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
 runtimeNames.push("copy-auxiliary", "copy-expressions", "copy-node", "copy-statements", "copy-syntax", "copy-types", "checked-phase-copy", "grouping-frontier");
 runtimeNames.push("child-slot-storage", "control-slots", "declaration-slots", "documentation-slots", "expression-slots", "header-slots", "jsx-slots", "module-slots", "type-slots");
-runtimeNames.push("static-storage", "storage-inputs", "class-source", "method-bindings", "layout");
+runtimeNames.push("static-storage", "storage-inputs", "class-source", "method-bindings", "promise-completion", "layout");
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-hir/${name}.js`));
 const ownedSources = ["contract", "capture-data", "binding-data", "text-read-model", ...runtimeNames].map(name => `packages/host/src/ir-hir/${name}.ts`);
 const inspector = new Session();
@@ -74,6 +74,58 @@ test("a decoded callable end belongs to its checked body, not a sibling or modul
       assert.equal(verify().some(issue => issue.rule === "body-owner" && issue.site.body === body.body), true);
     }
     body.reachesEnd = expected;
+  }
+});
+
+test("a checked promise selects its completion from the actual applied operand", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    interface Other<T> { unbox(): T; }
+    export async function load(handle: Promise<(Promise<Native>)>, crossed: Promise<Other<Native>>, value: Native): Promise<Native> {
+      await handle; return value;
+    }`, true, ["load"], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
+      + " interface Promise<T> { then(accept: (value:T) => void): void; }" }]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const callable = module.tree.statements.nodes.at(-1);
+  const site = callable.body.statements.nodes[0].expression;
+  const { route, completion } = site.tsonic.protocol.value;
+  assert.equal(route.kind, "native-promise");
+  assert.equal(route.depth, 2);
+  const table = fixture.types.viewTypes(source.value.types);
+  const signature = table.signatures[callable.tsonic.signatures[0].signature];
+  const [handle, crossed, scalar] = signature.parameters.map(row => row.type);
+  assert.deepEqual(table.terms[scalar], { kind: "primitive", primitive: "int32" });
+  assert.deepEqual(table.terms[completion], { kind: "primitive", primitive: "float64" });
+  assert.notEqual(route.handle, handle);
+  const project = (operand, cap) => {
+    const reads = [];
+    const stop = {};
+    let work = 0;
+    const terms = new Proxy(table.terms, { get(source, key) {
+      if (key !== "length") reads.push([key, work]);
+      return Reflect.get(source, key);
+    } });
+    const result = product.checkedPromiseCompletionOf(route, operand, { ...table, terms }, count => {
+      if (count > cap - work) return stop;
+      work += count;
+      return null;
+    });
+    if (result.kind === "resource-stop") assert.equal(result.stop === stop, true);
+    return { reads, work, result };
+  };
+  for (const [operand, expected] of [[handle, scalar], [route.handle, completion], [crossed, null], [scalar, null]]) {
+    const full = project(operand, Infinity);
+    assert.deepEqual(full.result, { kind: "complete", value: expected });
+    assert.deepEqual(project(operand, full.work).result, full.result);
+    for (let cap = 0; cap < full.work; cap++) {
+      const prefix = project(operand, cap);
+      assert.equal(prefix.result.kind, "resource-stop");
+      assert.deepEqual(prefix.reads, full.reads.filter(([, paid]) => paid <= cap));
+    }
   }
 });
 
@@ -2719,7 +2771,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeConstructorArgumentsOf", "nativeMethodArgumentsOf", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 test("a reached interface accessor earns the same neutral recipe from either access arm", async () => {
@@ -1014,7 +1014,7 @@ test("the exact callback evidence limits preserve the actual annotation reader s
       }
       return acquired;
   } };
-  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 320]]) {
+  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 320 + topLevelCallableEndEdges]]) {
     const run = cap => capture(observe, { ...limits, [limit]: cap });
     primeCaptureReader(run, limits[limit], stop);
     reads = 0;

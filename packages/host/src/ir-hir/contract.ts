@@ -4092,6 +4092,11 @@ export type HirAwaitRoute =
   | { readonly kind: "native-promise"; readonly handle: TyId; readonly depth: number }
   | { readonly kind: "thenable"; readonly member: ItemNodeRef; readonly method: SigId; readonly callback: SigId };
 
+export type CheckedPromiseCompletionOf = <Stop extends object>(
+  route: Extract<HirAwaitRoute, { readonly kind: "native-promise" }>, operand: TyId,
+  types: TypeTable, admit: (work: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: TyId | null } | { readonly kind: "resource-stop"; readonly stop: Stop };
+
 export type HirProtocolFact =
   | { readonly kind: "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
       readonly iterator: TyId; readonly element: TyId; readonly completion: TyId; readonly sent: TyId;

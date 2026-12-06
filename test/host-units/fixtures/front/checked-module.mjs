@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { nativeFactsFixture } from "../native-facts.mjs";
 
+export const topLevelCallableEndEdges = 1 + 2 + 1 + 2 + 2 + 1;
+
 export const navigationCapture = { maximumCallableExpressionDepth: 64, maximumCallableSelectionDepth: 64, maximumCallableAliasDeclarations: 64,
   maximumCallableReceiverDeclarations: 64, maximumCallableReceiverSteps: 64, maximumCallableMemberReferences: 64, maximumLexicalEnvironmentSteps: 64,
   maximumLexicalEvaluationSteps: 64, maximumSyntaxDepth: 256, maximumCapturedNodesPerModule: 100000, maximumCapturedFactsPerModule: 100000,

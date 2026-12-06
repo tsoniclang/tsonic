@@ -6,6 +6,7 @@ import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
 import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirApplication, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
+import { checkedPromiseCompletionOf } from "./promise-completion.js";
 import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./text-data.js";
 import { createHirIdentityPaths, hirLexicalBodyRanges, localSourceEntry, localSourceNode, sourceNodeExists, sourceNodeData, validHirIndex, verifyBindingVectors, verifyHirReferences } from "./verify-bindings.js";
 import type { HirBindingRequest, HirIdentityPaths } from "./verify-bindings.js";
@@ -553,7 +554,7 @@ function protocolSyntax(node: HirProtocolNode): HirProtocolSyntax {
   }
 }
 
-function verifyAwaitRoute(node: AwaitExpression<CheckedPhase>, original: HirNode | null): boolean {
+function verifyAwaitRoute(node: AwaitExpression<CheckedPhase>, original: HirNode | null, types: HirVerificationContext["types"]): boolean {
   const captured = node.tsonic.protocol;
   const offered = original?.kind === "AwaitExpression" ? original.tsonic.protocol : null;
   if (captured.kind !== "available") return offered?.kind !== "available";
@@ -563,8 +564,16 @@ function verifyAwaitRoute(node: AwaitExpression<CheckedPhase>, original: HirNode
   const actual = offered.value.route;
   switch (route.kind) {
     case "immediate": return actual.kind === "immediate";
-    case "native-promise": return actual.kind === "native-promise" && actual.handle === route.handle
-      && actual.depth === route.depth && Number.isSafeInteger(route.depth) && route.depth > 0;
+    case "native-promise": {
+      if (actual.kind !== "native-promise" || actual.handle !== route.handle || actual.depth !== route.depth) return false;
+      const payload = node.expression.tsonic;
+      const value = payload !== null && "value" in payload ? payload.value : payload;
+      const read = value !== null && "views" in value ? value.views.read : null;
+      if (read?.kind !== "available" || read.value !== route.handle) return false;
+      const result = checkedPromiseCompletionOf(route, read.value, types, () => null);
+      const completed = node.tsonic.views.read;
+      return result.kind === "complete" && completed.kind === "available" && result.value === completed.value;
+    }
     case "thenable": return actual.kind === "thenable" && sameItem(route.member, actual.member)
       && route.method === actual.method && route.callback === actual.callback;
   }
@@ -1279,7 +1288,7 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       const local = localSourceNode(entry.source, module, inventory, paths);
       if (originalModule === undefined) originalModule = context.moduleOf(module.module);
       const original = local !== node ? null : originalModule === module ? node : context.nodeOf(entry.source);
-      if (!verifyAwaitRoute(node, original)) report("protocol-kind", site, "an await must retain the protocol selected for that original occurrence");
+      if (!verifyAwaitRoute(node, original, context.types)) report("protocol-kind", site, "an await must retain the protocol selected for that original occurrence");
     }
     if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
       const source = localSourceNode(entry.source, module, inventory, paths);

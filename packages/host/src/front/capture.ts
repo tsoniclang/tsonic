@@ -5944,7 +5944,8 @@ function isMergedBinderArgument(scope: CaptureScope, node: Node, type: Type): bo
 function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: CheckerSymbol,
   inputs: readonly TypeReferenceArgumentInfo[], authorizes: () => boolean, direct: boolean): DeclaredArgumentsUse | null {
   const ast = scope.checked.ast;
-  const syntax = ast.kindName(annotation) === "KindTypeReference" ? ast.as.AsTypeReferenceNode(annotation) : undefined;
+  const owner = direct ? unparenthesizedType(scope, annotation) : annotation;
+  const syntax = ast.kindName(owner) === "KindTypeReference" ? ast.as.AsTypeReferenceNode(owner) : undefined;
   const arguments_ = syntax?.TypeArguments?.Nodes;
   if (syntax === undefined || arguments_ === undefined || arguments_.length === 0 || !admit(scope, "edges")) return null;
   if (syntax.TypeName === undefined || !bindsWrittenTypeTarget(scope, syntax.TypeName, target)) return null;
@@ -5959,12 +5960,16 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
     if (input.scope !== "local") continue;
     const authored = arguments_[local++];
     if (authored === undefined) return null;
-    const kind = ast.kindName(authored);
+    const operand = direct ? unparenthesizedType(scope, authored) : authored;
+    if (operand === undefined) return null;
+    const kind = ast.kindName(operand);
     const dependent = direct && ((input.argument.flags & TypeFlagsConditional) !== 0 && kind === "KindConditionalType" ||
       (input.argument.flags & TypeFlagsIndexedAccess) !== 0 && kind === "KindIndexedAccessType");
-    const marker = direct && scope.sourcePrimitiveFacts ? primitiveMarkerAt(scope, authored) : undefined;
+    const marker = direct && scope.sourcePrimitiveFacts ? primitiveMarkerAt(scope, operand) : undefined;
     if (scope.meter.refusal !== null) return null;
-    if (marker === undefined && !dependent && !isMergedBinderArgument(scope, authored, input.argument)) {
+    const nested = direct && (kind === "KindArrayType" || kind === "KindTypeReference"
+      && ast.as.AsTypeReferenceNode(operand)?.TypeArguments !== undefined);
+    if (marker === undefined && !dependent && !nested && !isMergedBinderArgument(scope, authored, input.argument)) {
       if (scope.meter.refusal !== null) return null;
       continue;
     }

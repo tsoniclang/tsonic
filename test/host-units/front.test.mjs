@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, navigationCapture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, navigationCapture, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index.js", "options.js", "checker.js", "handles.js", "lower-imports.js", "diagnostics.js"].map(name => resolve(repository, "packages/host/dist/front", name));
@@ -34,8 +34,6 @@ let checkedModuleOf;
 let checkedModulesOf;
 let verifyChecked;
 let captureSyntaxOf;
-
-const topLevelCallableEndEdges = 1 + 2 + 1 + 2 + 2 + 1;
 
 function lowerWithReadyExports(deps, raw) {
   const exported = front.lowerModuleExports(deps, raw);

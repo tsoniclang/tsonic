@@ -44,6 +44,8 @@ import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBas
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
   sameCheckedMemberTarget as memberTarget, writableRootStorageOf as writableStorage } from "./storage.js";
 import { checkedGroupingFrontierOf as groupingFrontier } from "./grouping-frontier.js";
+import type { CheckedPromiseCompletionOf } from "./contract.js";
+import { checkedPromiseCompletionOf as promiseCompletion } from "./promise-completion.js";
 import type { CollectInferredStorageSources } from "./contract.js";
 import { collectInferredStorageSources as storageSources } from "./storage-inputs.js";
 import type { CheckedLayoutConstructionOf, CheckedLayoutGeometryOperands, CheckedLayoutRoleOf, ReadLayoutDescriptor, ReadLayoutSelector, ResolveCheckedLayout, ResolveCheckedLayoutAlias } from "./contract.js";
@@ -103,6 +105,7 @@ export const checkedParameterHeadersOf: CheckedParameterHeadersOf = parameterHea
 export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = constructorArguments;
 export const nativeMethodArgumentsOf: NativeMethodArgumentsOf = methodArguments;
 export const checkedGroupingFrontierOf: CheckedGroupingFrontierOf = groupingFrontier;
+export const checkedPromiseCompletionOf: CheckedPromiseCompletionOf = promiseCompletion;
 
 export const childrenOfSyntax: ChildrenOfSyntax = children;
 export const iterateChildrenOfSyntax: IterateChildrenOfSyntax = iterateChildren;

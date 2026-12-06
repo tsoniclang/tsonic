@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath, topLevelCallableEndEdges } from "./fixtures/front/checked-module.mjs";
 import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 function traceFirstCaptureStop(run, maximum, stop, label) {
@@ -1090,7 +1090,7 @@ test("the callback formal proof stops at its actual original root without readin
       return checker.getRootSymbols(symbol);
     } }, { ...limits, [dimension]: cap });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 488]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 488 + topLevelCallableEndEdges]]) {
     for (let cap = 0; cap < exact; cap += 1) {
       const reads = [];
       const result = await run(dimension, cap, reads);
@@ -1449,8 +1449,8 @@ test("direct result and index value binders preserve the exact paid stops", asyn
   const callbackAnnotation = callback.ast.typeNode(callback.ast.parameters(callbackOwner)[0]);
   const indexDeclaration = index.receipt.declaration;
   const endpoints = [
-    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 454],
-    [callback, callbackAnnotation, undefined, 340, 528],
+    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 454 + topLevelCallableEndEdges],
+    [callback, callbackAnnotation, undefined, 340, 528 + topLevelCallableEndEdges],
     [index, indexDeclaration, index.syntax.IndexType, 7, 27],
   ];
   for (const [probe, declaration, key, facts, edges] of endpoints) {
@@ -1597,7 +1597,7 @@ test("a crossed changed target or acquired application cannot carry the earlier 
 
 test("the changed dependency application preserves the original stop before its target and completed vector", async () => {
   const { rest: [first], capture, limits, typeShape, checker, element } = await restDependencyProbe("K,V", true);
-  for (const [reader, facts, edges] of [["target", 325, 608], ["vector", 331, 635]]) {
+  for (const [reader, facts, edges] of [["target", 325, 608 + topLevelCallableEndEdges], ["vector", 331, 635 + topLevelCallableEndEdges]]) {
     const stop = new Error(`actual changed dependency ${reader} reader stopped`);
     const run = navigationCapture => {
       let stopped = false;
@@ -1769,7 +1769,7 @@ test("the original declared rest inner target stop is paid before selected slots
       },
     });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 308], ["maximumCapturedEdgesPerModule", 542]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 308], ["maximumCapturedEdgesPerModule", 542 + topLevelCallableEndEdges]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });
@@ -2007,7 +2007,7 @@ test("the joint rest and result declaration proof keeps its first paid reader st
       }),
     }, navigationCapture);
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 357], ["maximumCapturedEdgesPerModule", 659]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 357], ["maximumCapturedEdgesPerModule", 659 + topLevelCallableEndEdges]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });
