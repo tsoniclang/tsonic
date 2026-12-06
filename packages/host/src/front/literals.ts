@@ -1,7 +1,7 @@
 import type { Diagnostic } from "../diag/contract.js";
 import { resourceLimitDiagnostic } from "../diag/index.js";
 import type { ModuleId, Origin } from "../ids/contract.js";
-import type { LiteralTypeValue } from "../ir-types/contract.js";
+import type { FixedExtent, LiteralTypeValue } from "../ir-types/contract.js";
 import type { LiteralCaptureLimits, RawNumericLiteral } from "./contract.js";
 
 export interface LiteralStop {
@@ -13,6 +13,12 @@ export type LiteralResult<Value> = { readonly kind: "complete"; readonly value: 
 export type LiteralLoweringQuery = "captureModule" | "lowerModule" | "lowerModuleExports";
 type ParsedNumber = LiteralResult<Extract<LiteralTypeValue, { readonly kind: "number" }>>;
 type ParsedBigint = LiteralResult<Extract<LiteralTypeValue, { readonly kind: "bigint" }>>;
+
+export function fixedExtentOf(value: LiteralTypeValue): FixedExtent | null {
+  if (value.kind === "number" && value.value.denominator === 1n && value.value.numerator >= 0n &&
+    value.value.numerator <= 9_007_199_254_740_991n) return { length: value.value.numerator, runtimeBase: "number" };
+  return value.kind === "bigint" && value.value >= 0n ? { length: value.value, runtimeBase: "bigint" } : null;
+}
 
 type LiteralLimit = keyof LiteralCaptureLimits;
 

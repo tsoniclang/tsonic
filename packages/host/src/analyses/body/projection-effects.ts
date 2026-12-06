@@ -27,7 +27,7 @@ type IncomingRole = "parameter" | "capture" | "receiver";
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
-    ({ readonly value: "origin-free" | "absence" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
+    ({ readonly value: "origin-free" | "absence" | "inline-scalar" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
@@ -55,6 +55,7 @@ interface ReferenceCopy {
 }
 
 export interface HeldProjections {
+  readonly onlyInline: boolean;
   readonly references: ReadonlySet<LocalId>;
   readonly resultOf: ((local: LocalId) => NodeId | null) | null;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
@@ -294,6 +295,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   let includesAbsence = false;
   let hasWriteOnly = false;
   let heldTuple = false;
+  let inlineCount = 0;
   let hasResult = false;
   let fields: ((node: NodeId) => DataflowResult<SourceObjectField | null>) | null = null;
   for (let position = 0; position < projections.length; position += 1) {
@@ -346,6 +348,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const index = base.kind === "checked" && base.projection.kind === "index" ? base.projection.operand : null;
     let member: MemberSelection | null = null;
     let constant: bigint | null = null;
+    let inline = false;
     if (index === null) member = fieldSelection(place, node);
     else {
       const prepared = chargeWork(account, 3);
@@ -353,9 +356,10 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const payload = node?.kind === "ElementAccessExpression" ? node.tsonic : null;
       const iteration = node?.kind === "ForOfStatement" && node.tsonic.role === "indexed" ? node.tsonic : null;
       const selected = iteration?.index ?? (payload !== null && "index" in payload ? payload.index : null);
-      if (selected?.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
+      inline = selected?.holding === "in-place" && selected.carrier === "fixed-array";
+      if (selected == null || !inline && selected.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
         || mir.places[base.place]?.storage !== selected.receiver)
-        return bodyFrontier("A scalar element access requires its actual selected checked reference-held array.");
+        return bodyFrontier("An element access requires its actual selected storage, holding and checked array.");
       const value = index.kind === "constant" ? mir.constants[index.constant]?.value : undefined;
       const literal = value?.kind === "literal" ? value.value : undefined;
       if (literal?.kind === "bigint") constant = literal.value;
@@ -425,6 +429,28 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           && tir.classReceiver?.storage === receiver.tsonic.type ? receiver : null;
     const holderBase = mir.places[base.place]?.base;
     const holder = holderBase?.kind === "local" ? mir.locals[holderBase.local] : undefined;
+    if (inline) {
+      const admission = chargeWork(account, 4);
+      if (admission !== null) return admission;
+      if (kind !== "primitive" || resolution?.kind !== "local" || holder?.source?.body !== resolution.local.body ||
+        holder.source.local !== resolution.local.local || resolution.local.body !== tir.body ||
+        !(holder.role.kind === "parameter" && holder.mode === "by-value" || holder.role.kind === "user" && holder.mode === "local"))
+        return bodyFrontier("An inline element requires its actual local array storage and native element.");
+      const carrier = deps.typeOf(holder.storage);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (carrier.kind !== "fixed-array" || carrier.element !== place.storage)
+        return bodyFrontier("An inline element must match the actual fixed-array element type.");
+      const holding = deps.carrierHoldingOf(account, carrier.kind);
+      if (holding.kind !== "complete") return holding;
+      if (holding.value !== "in-place") return bodyFrontier("An inline array requires its selected in-place holding.");
+      const retained = chargeResultEntries(account, 2);
+      if (retained !== null) return retained;
+      places.set(place.id, constant === null ? { holder: holder.id, kind: "element", value: "inline-scalar" }
+        : { holder: holder.id, kind: "index", constant, value: "inline-scalar" });
+      inlineCount++;
+      continue;
+    }
     const previous = holder === undefined ? undefined : holders.get(holder.id);
     if (receiverSource === null || holder?.role.kind !== "temporary" || holder.mode !== "local"
       || previous !== undefined && !sameReceiver(previous, receiverSource))
@@ -449,6 +475,9 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     hasResult ||= typeof receiverSource === "number";
     references.add(holder.id);
   }
+  if (inlineCount !== 0 && inlineCount === projections.length && views === null)
+    return { kind: "complete", value: { onlyInline: true, references, resultOf: null, places, includesAbsence: false,
+      optionalValues: null, refined: null, saved: null, copies: null, caught: false } };
   if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
     const paid = chargeWork(account, 1);
     if (paid !== null) return paid;
@@ -712,7 +741,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   }
   const retained = hasResult ? chargeResultEntries(account, 1) : null;
   if (retained !== null) return retained;
-  return { kind: "complete", value: { references, resultOf: hasResult ? local => {
+  return { kind: "complete", value: { onlyInline: false, references, resultOf: hasResult ? local => {
     const actual = holders.get(local);
     return typeof actual === "number" ? actual : null;
   } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught } };

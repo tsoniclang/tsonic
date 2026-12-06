@@ -654,6 +654,32 @@ function nativeRequest(source, module, statement) {
   return { node, request };
 }
 
+test("a native array member uses the element of its actual receiver annotation despite checker erasure", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture,
+    "export function inspect(integers:Native[], floats:number[], named:Array<Native>) { integers.inspect; floats.inspect; named.inspect; }",
+    true, [], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent },
+      { name: "lib.es2023.array.d.ts", text: "interface Array<T> { readonly inspect:T; }" }]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const deps = { ...captured.value, typeExpansion: input.limits.instantiation.typeExpansion };
+  const [integers, floats, named] = [0, 1, 2].map(position => nativeRequest(deps, input.snapshot.entryPoint, position).request);
+  assert.equal(integers.member.declaration, floats.member.declaration);
+  assert.equal(integers.receiver, named.receiver);
+  for (const [request, primitive] of [[integers, "int32"], [floats, "float64"], [named, "int32"]]) {
+    const array = types.readType(deps.types, request.receiver);
+    assert.equal(array.kind, "array");
+    assert.deepEqual(types.readType(deps.types, array.element), { kind: "primitive", primitive });
+    const selected = declarations.memberTypeOf(deps, request).value;
+    assert.equal(selected.kind, "ok");
+    assert.equal(selected.value.read, array.element);
+  }
+  assert.throws(() => declarations.memberTypeOf(deps, { ...integers, receiver: floats.receiver }),
+    /crossed receiver, selection or role/u);
+});
+
 test("native member type demand follows both actual Checked occurrences and their independent declaration applications", async tester => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

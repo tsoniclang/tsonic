@@ -647,7 +647,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     || referenceReceiver && (projections !== null || hasReceiverCalls || hasFieldPlacements || hasIncomingFieldCalls);
   const ownedProjection = (projections !== null || appliedReceiverFields !== null || hasFieldPlacements || hasReceiverCalls)
     && (solved.value.classes !== null || objectValues !== null || projections?.caught === true);
-  if (projections !== null && !referenceInput && !ownedProjection)
+  if (projections !== null && !projections.onlyInline && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
   if (projectionSetup !== null) return projectionSetup;
@@ -1209,7 +1209,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       return null;
     }
     if (buildFacts) {
-      if (projection !== undefined && present && owned?.value !== "initialized") {
+      if (projection !== undefined && projection.value !== "inline-scalar" && present && owned?.value !== "initialized") {
         const effect = requirePresent(projectionEffects ?? undefined, { owner: "analyses/body", query: null, origin: witness.origin,
           message: "A held projection read requires its actual read effect inventory." });
         const held = requirePresent(arena.origins[requirePresent(currentOrigins[local], { owner: "analyses/body", query: null,
@@ -1474,7 +1474,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const projection = statement.kind === "assign" ? projections?.places.get(statement.place) : undefined;
       let storedValue: OriginsId | null = null;
       if (buildFacts && statement.kind === "assign" && projection !== undefined) {
-        if (statement.value.kind !== "use" || projectionEffects === null)
+        if (statement.value.kind !== "use")
           return bodyFrontier("A held projection write requires its actual assigned value and projection inventory.");
         const receiver = currentOrigins[projection.holder];
         const held = receiver === undefined ? undefined : arena.origins[receiver];
@@ -1494,7 +1494,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
         const owned = projection.kind === "field" ? localFields?.read(currentFields, projection) : undefined;
         if (owned !== undefined && owned.kind !== "complete") return owned;
-        if (owned === undefined || owned.value === "outside" || owned.value === "incoming" || owned.value === "initialized-relative") {
+        if (projection.value !== "inline-scalar" && (owned === undefined || owned.value === "outside" || owned.value === "incoming" || owned.value === "initialized-relative")) {
+          if (projectionEffects === null) return bodyFrontier("A shared projection requires its actual receiver effects.");
           const observed = projectionEffects.observe("write", projection, held, boundProducers, producers);
           if (observed !== null) return observed;
         }

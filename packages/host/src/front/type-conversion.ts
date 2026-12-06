@@ -1,12 +1,12 @@
 import type { NodeId, RawSignatureId, RawTypeId, SigId, TyId } from "../ids/contract.js";
 import { encodeBodyId, sigId, tyId } from "../ids/index.js";
 import type { LiteralTypeValue, SignatureInput, SignatureParameter, TypeEvidence, TypeGraphMapping, TypeGraphResult, TypePublicationStop, TypePublicationWork, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareIndexSignatures, internTypeGraph, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, compareIndexSignatures, internTypeGraph, readType, viewTypes } from "../ir-types/index.js";
 import type { ConvertedCheckedType, LowerDeps, ModuleSourceOccurrence, RawCheckedType, RawComponent, RawFact, RawModule, RawNodeRef, RawNumericLiteral, RawSignature, RawTypeForm } from "./contract.js";
 import { lowerMemberHeader, lowerMembers } from "./lower-members.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import type { MemberKeyLowering } from "./bindings.js";
-import { captureBigintLiteral, captureCheckerBigint, captureCheckerNumber, captureNumericLiteral } from "./literals.js";
+import { captureBigintLiteral, captureCheckerBigint, captureCheckerNumber, captureNumericLiteral, fixedExtentOf } from "./literals.js";
 import type { LiteralStop } from "./literals.js";
 
 export type ConversionStop = TypePublicationStop | LiteralStop;
@@ -57,7 +57,7 @@ interface TypeGraph {
   readonly types: Map<RawTypeId, TypeHandle>;
   readonly signatures: Map<RawSignatureId, SignatureHandle>;
   readonly preparedTypes: PreparedType[];
-  readonly pending: Dependency[];
+  readonly pending: (Dependency | { readonly kind: "fixed-array"; readonly position: number; readonly element: TyId; readonly extent: TyId })[];
   readonly terms: TypeTerm[];
   readonly signatureInputs: SignatureInput[];
   typeCount: number;
@@ -363,7 +363,7 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
   }
   const form = row.form.value;
   const native = row.primitive.kind === "available" ? row.primitive.value : null;
-  let term: TypeTerm;
+  let term: TypeTerm | null;
   const dependencies: Dependency[] = [];
   const reference = (id: RawTypeId): TyId => typeReference(graph, id, dependencies);
   if (native !== null) term = { kind: "primitive", primitive: native.primitive };
@@ -468,9 +468,28 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       if (argument?.kind !== "available") throw new TypeError("front: declared type conversion requires its actual selected checked argument");
       argumentsOf.push(reference(argument.value));
     }
-    if (form.extent.kind !== "available" || form.extent.value !== null)
+    if (form.extent.kind !== "available")
       throw new TypeError("front: declared type conversion requires its actual selected extent association");
-    term = form.nativeArrayReadonly !== null ? nativeArrayTerm(form.nativeArrayReadonly, argumentsOf)
+    if (form.extent.value !== null) {
+      const stop = admitTypePublicationStep(graph.conversion.typeWork, 3, 1);
+      if (stop !== null) { graph.failure = stop; return stop; }
+      const [element, extent] = argumentsOf;
+      const length = form.arguments[1]?.argument;
+      if (form.facet !== "instance" || form.nativeArrayReadonly !== null || literal !== null || element === undefined || extent === undefined ||
+        argumentsOf.length !== 2 || length?.kind !== "available" || length.value !== form.extent.value)
+        throw new TypeError("front: a fixed array requires its actual selected extent association");
+      for (const [index, argument] of form.arguments.entries()) {
+        const paid = admitTypePublicationStep(graph.conversion.typeWork);
+        if (paid !== null) { graph.failure = paid; return paid; }
+        const child = argument.argument.kind === "available" ? raw.types.types[argument.argument.value] : undefined;
+        const owned = isIndexedChild(component, child === undefined ? undefined : raw.types.components[child.component],
+          "argument-place", index, graph.conversion.typeWork);
+        if (typeof owned !== "boolean") { graph.failure = owned; return owned; }
+        if (!owned || argument.scope !== "local") throw new TypeError("front: a fixed array requires its own ordered arguments");
+      }
+      graph.pending.push({ kind: "fixed-array", position: handle.position, element, extent });
+      term = null;
+    } else term = form.nativeArrayReadonly !== null ? nativeArrayTerm(form.nativeArrayReadonly, argumentsOf)
       : { kind: "declared", definition: deps.definitionOf(form.declaration), facet: form.facet, extent: null, arguments: argumentsOf };
   } else if (form.kind === "enum") term = { kind: "enum", definition: deps.definitionOf(form.declaration) };
   else if (form.kind === "tuple") {
@@ -704,8 +723,8 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
     else if (scalar === "null" || scalar === "undefined") term = { kind: "intrinsic", intrinsic: "absence" };
     else term = { kind: "intrinsic", intrinsic: scalar };
   } else throw new TypeError("front: unexpected checked type form");
-  if (literal === null) graph.terms[handle.position] = term;
-  else {
+  if (term !== null && literal === null) graph.terms[handle.position] = term;
+  else if (term !== null && literal !== null) {
     const base = graph.typeCount;
     graph.typeCount += 1;
     graph.terms[base] = term;
@@ -716,7 +735,7 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
     : scalar === "null" || scalar === "undefined" ? "absence" : scalar === "object" ? "object" : scalar === "symbol" ? "symbol" : null;
   const prepared: PreparedType = { handle, evidence: { type: handle.reference, component: source.occurrence,
     category: category === null ? { kind: "dynamic" } : { kind: "known", category }, numeric: null, sum: null,
-    nominal: term.kind === "enum" ? term.definition : null, pointer: null } };
+    nominal: term?.kind === "enum" ? term.definition : null, pointer: null } };
   graph.preparedTypes.push(prepared);
   handle.prepared = true;
   scheduleDependencies(graph, dependencies);
@@ -741,6 +760,16 @@ function scheduleDependencies(graph: TypeGraph, dependencies: Dependency[]): voi
 
 function completeGraph(graph: TypeGraph): TypeGraphResult | CheckedFailure | LiteralStop {
   for (let next = graph.pending.pop(); next !== undefined; next = graph.pending.pop()) {
+    if (next.kind === "fixed-array") {
+      const paid = admitTypePublicationStep(graph.conversion.typeWork, 2, 2);
+      if (paid !== null) return paid;
+      const term = next.extent < graph.typeBase ? readType(graph.conversion.deps.types, next.extent)
+        : graph.terms[next.extent - graph.typeBase];
+      const extent = term?.kind === "literal" ? fixedExtentOf(term.value) : null;
+      if (extent === null) throw new TypeError("front: a fixed array requires a checked nonnegative integer extent");
+      graph.terms[next.position] = { kind: "fixed-array", element: next.element, extent };
+      continue;
+    }
     if (next.handle.prepared) continue;
     if (next.kind === "type") prepareType(graph, next.handle);
     else prepareSignature(graph, next.handle);

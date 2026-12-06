@@ -1,4 +1,5 @@
-export async function nativeInt32Input(fixture, sourceText, selected, entries = [], otherSources = {}) {
+export async function nativeInt32Input(fixture, sourceText, selected, entries = [], otherSources = {},
+  libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }]) {
   const { analysisInput } = await import("./front/analysis-input.mjs");
   const source = 'import type { int32 as Native } from "native-fixture";\n' + sourceText;
   const root = "/project/node_modules/native-fixture";
@@ -8,7 +9,7 @@ export async function nativeInt32Input(fixture, sourceText, selected, entries = 
   const prepared = analysisInput(fixture, "sdk-minimal", source, entries);
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source, ...otherSources },
     externalEntries: prepared.snapshot.contributions.externalEntries,
-    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    libraries,
     providerPackages: [{ root: "/semantics", name: "semantics" }], semanticModules: selected ? [reference] : [],
     otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration", "export type int32 = number;", true] } }],
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' } });

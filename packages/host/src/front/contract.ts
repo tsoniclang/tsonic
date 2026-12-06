@@ -247,7 +247,7 @@ export type RawTypeForm =
   | { readonly kind: "declared"; readonly declaration: RawNodeRef; readonly facet: DeclaredFacet;
       readonly parameters: readonly RawNodeRef[]; readonly arguments: readonly RawTypeArgument[];
       readonly inventory: RawMemberTableId | null; readonly nativeArrayReadonly: boolean | null;
-      readonly extent: RawFact<{ readonly length: bigint; readonly runtimeBase: "number" | "bigint" } | null> }
+      readonly extent: RawFact<RawTypeId | null> }
   | { readonly kind: "union"; readonly members: readonly RawTypeId[]; readonly numericOrigin?: RawNumericUnionOrigin }
   | { readonly kind: "intersection"; readonly members: readonly RawTypeId[] }
   | { readonly kind: "tuple"; readonly readonly: boolean; readonly elements: readonly RawParameter[] }

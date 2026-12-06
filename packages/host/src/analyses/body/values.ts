@@ -240,7 +240,10 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   }
   if (term.kind === "array" || term.kind === "fixed-array") {
     const holding = deps.carrierHoldingOf(deps.account, term.kind);
-    return holding.kind === "complete" && holding.value === "by-reference" ? "array-reference" : null;
+    if (holding.kind !== "complete") return null;
+    if (holding.value === "by-reference") return "array-reference";
+    return term.kind === "fixed-array" && holding.value === "in-place"
+      && nativeCarrierOf(deps.types, term.element, read).kind === "primitive" ? "scalar-product" : null;
   }
   if (term.kind === "tuple") return originFreeTuple(deps, selected.type, term, read);
   if (term.kind === "callable") return "callable";

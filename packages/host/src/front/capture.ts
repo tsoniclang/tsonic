@@ -425,6 +425,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly shape: Omit<TypeShapeQueries, "getTypeFromTypeNode" | "getReturnTypeOfSignature" | "getSignatureParameterInfos">;
   readonly ownNodes: ReadonlyMap<Node, NodeId>;
   readonly emptyCoreInventory: boolean;
+  readonly emptyApplicationProviders: boolean;
   readonly emptyObservationInventory: boolean;
   readonly closedOrdinaryPassing: boolean;
   readonly registeredFixedArrayTypes: boolean;
@@ -3734,6 +3735,13 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if ((application === null ? shape.getTypeReferenceTarget(type) : application.target) === bindingUse.nativeTarget) rest = bindingUse;
       }
       const readonly = application?.nativeArrayReadonly ?? null;
+      const marked = scope.closedOrdinaryPassing && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
+      if (scope.meter.refusal !== null) return null;
+      const fixedSyntax = marked && syntax !== undefined ? writtenApplication(scope, unparenthesizedType(scope, syntax)) : null;
+      const fixedAnswer = fixedSyntax?.name != null && fixedSyntax.arguments.length === 2 && infos.length === 2
+        && bindsWrittenTypeTarget(scope, fixedSyntax.name, symbol) ? sourceType(scope, { kind: "annotation", node: syntax }) : undefined;
+      const fixedArguments = fixedAnswer?.type === type && fixedAnswer.causes.length === 0 ? fixedSyntax?.arguments : undefined;
+      if (scope.meter.refusal !== null) return null;
       const nativeElement = readonly !== null && scope.sourcePrimitiveFacts && bindingUse === null
         ? authoredNativeArrayElement(scope, syntax, type, symbol, infos) : null;
       if (scope.meter.refusal !== null) return null;
@@ -3749,7 +3757,12 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         const receiverSlot = bindingUse?.kind === "receiver" && bindingUse.type === type && bindingUse.target === symbol
           ? bindingUse.slots.get(info.parameter) : undefined;
         const restArgument = restArgumentForSlot(rest, info);
+        const fixedArgument = fixedArguments?.[index];
+        const actual = fixedArgument === undefined ? undefined : sourceType(scope, { kind: "annotation", node: fixedArgument });
+        if (scope.meter.refusal !== null) return null;
         const sourceUse = capturedUse !== undefined && capturedUse.argument === info.argument ? capturedUse
+          : fixedArgument !== undefined && actual?.type === info.argument && actual.causes.length === 0
+            ? { authored: fixedArgument, selected: fixedArgument }
           : receiverSlot !== undefined && info.argument === receiverSlot.argument
             ? { authored: receiverSlot.source, selected: receiverSlot.source }
             : restArgument !== null && rest !== null ? { authored: rest.element, selected: null }
@@ -3783,17 +3796,19 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
             (classSlots ??= new Map()).set(info.parameter, classSlot);
           }
         }
-        const argument = rawType(scope, () => withoutTypeCause(info.argument), position,
+        const argument = rawType(scope, () => withoutTypeCause(info.argument,
+          actual?.type === info.argument && actual.causes.length === 0 ? fixedArgument : undefined), position,
           operand ?? (selected != null && "Kind" in selected ? selected : null),
           selected != null && !("Kind" in selected) ? selected : method?.tuple ?? restArgument ?? tupleArgument ?? classSlot);
         if (argument === null) return null;
         arguments_.push({ parameter, declaration: null, argument: available(argument), explicitTypeNode, defaultTypeNode: null, scope: info.scope });
       }
       if (arguments_.length !== parameters.length) return throwInvariant(invariant("Every selected type parameter requires its actual checked argument."));
-      let extent: RawFact<null> = notProvided();
-      const marked = scope.closedOrdinaryPassing && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
-      if (scope.meter.refusal !== null) return null;
-      if (scope.closedOrdinaryPassing && !marked) {
+      let extent: DeclaredType["extent"] = notProvided();
+      if (marked && arguments_.length === 2 && arguments_[0]?.scope === "local" && arguments_[1]?.scope === "local") {
+        if (!admit(scope, "facts")) return null;
+        extent = arguments_[1].argument;
+      } else if (scope.closedOrdinaryPassing && !marked) {
         if (snapshotDeclaration(scope.program, source)) extent = available(null);
         else {
           const provider = providerDeclaration(scope, declaration, source);
@@ -3934,6 +3949,36 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
 type CheckedMember = Extract<ResolvedSourcePropertyAccessInfo, { readonly kind: "member" }>;
 type CheckedMemberAccess = CheckedMember | ResolvedSourceElementAccessInfo;
 
+function declaredReceiverSource(scope: CaptureScope, receiver: CheckedMemberAccess["receiver"]): Node | null {
+  return scope.checked.ast.kindName(receiver.expression) === "KindIdentifier" && scope.shape.isTypeReference(receiver.type)
+    && admit(scope, "edges") ? declaredContainerRead(scope, receiver.type, receiver.valueDeclaration) : null;
+}
+
+function indexedElementSource(scope: CaptureScope, source: Node, info: ResolvedSourceElementAccessInfo, declaration: Node): DeclaredArgumentUse | null {
+  if (!admit(scope, "edges")) return null;
+  const { ast } = scope.checked;
+  const target = scope.shape.getTypeReferenceTarget(info.receiver.type);
+  const owner = ast.parent(declaration);
+  const indexed = ast.typeNode(declaration);
+  if (target === undefined || owner === undefined || indexed === undefined || scope.meter.refusal !== null) return null;
+  const symbol = scope.checker.getTypeSymbol(target);
+  if (symbol === undefined || scope.checker.getSymbolAtLocation(ast.name(owner)) !== symbol || !admit(scope, "edges")) return null;
+  const arguments_ = scope.shape.getTypeReferenceArgumentInfos(info.receiver.type);
+  const slot = arguments_?.[0];
+  if (slot?.scope !== "local" || arguments_ === undefined) return null;
+  const binder = sourceType(scope, { kind: "annotation", node: indexed });
+  if (binder?.type !== slot.parameter || binder.causes.length !== 0) return null;
+  if (info.nativeArray !== null) return info.nativeArray.element === slot.argument
+    ? authoredNativeArrayElement(scope, source, info.receiver.type, symbol, arguments_) : null;
+  if (!scope.registeredFixedArrayTypes || arguments_.length !== 2 || !hasFixedArrayMarker(scope, owner, symbol, source)) return null;
+  const written = writtenApplication(scope, unparenthesizedType(scope, source));
+  const element = written?.arguments[0];
+  if (written?.name == null || written.arguments.length !== 2 || element === undefined || !bindsWrittenTypeTarget(scope, written.name, symbol)) return null;
+  const checked = sourceType(scope, { kind: "annotation", node: element });
+  return checked?.type === slot.argument && checked.causes.length === 0 && admit(scope, "facts")
+    ? { authored: element, selected: element, argument: slot.argument } : null;
+}
+
 function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: ResolvedSourceElementAccessInfo,
   declaration: Node, viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null):
   Extract<RawMemberUse, { readonly kind: "property" }> | null {
@@ -3951,7 +3996,9 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   const receiverComponent = component(scope, receiver, null);
   if (receiverComponent === null) return null;
-  const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, null);
+  const source = scope.sourcePrimitiveFacts || scope.registeredFixedArrayTypes ? declaredReceiverSource(scope, info.receiver) : null;
+  if (scope.meter.refusal !== null) return null;
+  const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, source);
   if (receiverType === null) return null;
   const keyComponent = component(scope, key, null);
   if (keyComponent === null) return null;
@@ -3961,15 +4008,19 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   const readComponent = info.sourceReadType === undefined ? null : viewRead?.position ?? component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
+  const element = source === null ? null : indexedElementSource(scope, source, info, declaration);
+  if (scope.meter.refusal !== null) return null;
   const read = info.sourceReadType === undefined ? null
-    : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType), readComponent, null);
+    : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType), readComponent,
+      element !== null && element.argument === info.sourceReadType ? element.authored : null);
   if (scope.meter.refusal !== null) return null;
   const writeType = info.sourceWriteType;
   const writeComponent = writeType === undefined ? null : component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
   const write = writeType === undefined ? null
     : rawType(scope, () => info.writeFailure === undefined ? withoutTypeCause(writeType)
-      : { type: writeType, causes: [info.writeFailure] }, writeComponent, null);
+      : { type: writeType, causes: [info.writeFailure] }, writeComponent,
+        info.writeFailure === undefined && element !== null && element.argument === writeType ? element.authored : null);
   if (scope.meter.refusal !== null || !admit(scope, "facts") || !admit(scope, "edges")) return null;
 
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode,
@@ -4077,9 +4128,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (receiverComponent === null) return null;
   const methodResult = preparedMethodResult(methodCallRead(scope, info.receiver.expression, info.receiver.type), info.receiver.type);
   if (scope.meter.refusal !== null) return null;
-  const receiverSource = ast.kindName(info.receiver.expression) === "KindIdentifier" && scope.shape.isTypeReference(info.receiver.type)
-    && admit(scope, "edges")
-    ? declaredTupleRead(scope, info.receiver.type, info.receiver.valueDeclaration) : null;
+  const receiverSource = declaredReceiverSource(scope, info.receiver);
   const receiverUse = receiverSource === null ? null : receiverBindingUse(scope, info.receiver.type, receiverSource);
   if (scope.meter.refusal !== null) return null;
   const receiverType = rawType(scope, () => withoutTypeCause(info.receiver.type), receiverComponent, receiverSource, receiverUse ?? methodResult);
@@ -4186,7 +4235,7 @@ function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: Che
 }
 
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyObservationInventory" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
+  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
@@ -4194,16 +4243,18 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module" || entry.kind === "declaration-provider");
   const closedOrdinaryPassing = contributions.safetyProviders.length === 0 && closedCheckerExtensions;
   const semantics = ExtensionTable.semantics(table);
-  const emptyRuntimeSemantics = semantics.every(module => module.exports.every(entry => entry.kind === "source-primitive"));
-  const closedOrdinaryApplication = noRoles && closedOrdinaryPassing && emptyRuntimeSemantics;
+  const closedOrdinaryApplication = noRoles && closedOrdinaryPassing &&
+    semantics.every(module => module.exports.every(entry => entry.kind !== "call-marker"));
+  const emptyApplicationProviders = closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
+    ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module");
   return {
     closedOrdinaryPassing,
     closedOrdinaryApplication,
+    emptyApplicationProviders,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
     registeredFixedArrayTypes: semantics.some(module =>
       module.exports.some(entry => entry.kind === "type-marker" && entry.marker === "fixed-array")),
-    emptyCoreInventory: closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
-      ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module"),
+    emptyCoreInventory: emptyApplicationProviders && semantics.every(module => module.exports.every(entry => entry.kind === "source-primitive")),
     emptyObservationInventory: closedOrdinaryApplication && contributions.dataLayouts.length === 0,
   };
 }
@@ -4665,7 +4716,7 @@ function contextualNativeArrayAnnotation(scope: CaptureScope, node: Node, parent
   return array.kind === "complete" ? annotation : null;
 }
 
-function declaredTupleRead(scope: CaptureScope, type: Type, declaration: Node | undefined): Node | null {
+function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Node | undefined): Node | null {
   if (declaration === undefined) return null;
   const ast = scope.checked.ast;
   const kind = ast.kindName(declaration);
@@ -4674,19 +4725,34 @@ function declaredTupleRead(scope: CaptureScope, type: Type, declaration: Node | 
   const annotation = ast.typeNode(declaration);
   if (annotation === undefined) return null;
   let tuple = tupleSyntax(scope, annotation) !== undefined;
+  let arrayCandidate = false;
+  let fixedCandidate = false;
   if (!tuple) {
     const element = writtenBracketedElement(scope, annotation);
+    arrayCandidate = element !== undefined;
     tuple = element !== undefined && tupleSyntax(scope, element) !== undefined;
   }
   if (!tuple) {
     const written = writtenApplication(scope, unparenthesizedType(scope, annotation));
+    arrayCandidate ||= written?.arguments.length === 1;
+    if (scope.registeredFixedArrayTypes && written?.arguments.length === 2 && admit(scope, "edges")) {
+      const marker = scope.checked.sourceFacts.getFact(annotation, sourceMarkerFactKey);
+      fixedCandidate = marker?.kind === "type-marker" && marker.marker === "fixed-array";
+    }
     for (let index = 0; index < (written?.arguments.length ?? 0); ++index) {
       if (!admit(scope, "edges")) return null;
       const argument = written?.arguments[index];
       if (argument !== undefined && tupleSyntax(scope, argument) !== undefined) { tuple = true; break; }
     }
   }
-  if (!tuple || scope.meter.refusal !== null) return null;
+  if (scope.meter.refusal !== null) return null;
+  if (!tuple && !fixedCandidate) {
+    if (!scope.sourcePrimitiveFacts || !arrayCandidate) return null;
+    const array = scope.shape.acquireNativeArrayType(type, nativeCaptureAdmission(scope));
+    if (array.kind === "refused" && array.stop !== scope.meter.refusal)
+      return throwInvariant(invariant("An array declaration read must retain its actual first capture refusal."));
+    if (array.kind !== "complete") return null;
+  }
   const original = sourceType(scope, { kind: "annotation", node: annotation });
   return original?.type === type && original.causes.length === 0 ? annotation : null;
 }
@@ -4701,7 +4767,7 @@ function symbolTupleRead(scope: CaptureScope, type: Type, symbol: CheckerSymbol,
   if (binding !== null && binding !== owner) return null;
   const ast = scope.checked.ast;
   if (owner === undefined || ast.kindName(owner) !== "KindBindingElement" || !scope.shape.isTuple(type))
-    return binding === null ? declaredTupleRead(scope, type, owner) : null;
+    return binding === null ? declaredContainerRead(scope, type, owner) : null;
   if (!admit(scope, "edges")) return null;
   const pattern = ast.parent(owner);
   const name = ast.name(owner);
@@ -7818,7 +7884,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const empty = coreFacts(reference, scope.emptyCoreInventory, noObservation);
     const base = markers === undefined ? empty : { ...empty, markers: available(markers) };
     const row = provider !== undefined ? { ...base, provider: available(provider) }
-      : application === "ordinary" ? { ...base, provider: available(null) }
+      : application === "ordinary" || !scope.emptyCoreInventory && kind === "KindCallExpression" && scope.emptyApplicationProviders
+        ? { ...base, provider: available(null) }
         : application?.role === "provider" ? { ...base, provider: available(application.receipt) } : base;
     if (input.platformLayouts !== null && kind === "KindVariableDeclaration" && provider !== undefined &&
       provider.identity.memberId === null && provider.identity.signatureId === null) {
