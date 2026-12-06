@@ -2,8 +2,8 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
-import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalOwner, Summary } from "../../ir-facts/contract.js";
+import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
+import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -255,6 +255,89 @@ export interface FormedHandle {
   readonly bound: BoundProducerId;
   readonly origins: OriginsId;
   readonly context: ValueContextId;
+  exits: HandleExits | null;
+}
+
+type HandleExits = { readonly returned: ReadonlySet<number>; readonly unwound: ReadonlySet<number> };
+
+function boundHandleExits(deps: BodyRoundDeps, mir: MirBody, handle: FormedHandle,
+  statics: StaticCalleeCells | null): DataflowResult<HandleExits> {
+  const read = chargeWork(deps.account, 2);
+  if (read !== null) return read;
+  if (handle.exits !== null) return { kind: "complete", value: handle.exits };
+  const keep = chargeResultEntries(deps.account, 2);
+  if (keep !== null) return keep;
+  const empty = new Set<number>();
+  const summary = handle.summary;
+  const returned = summary?.returns === true ? callExitAssigned(deps, mir, handle.call, summary, empty, "return", statics) : null;
+  if (returned !== null && returned.kind !== "complete") return returned;
+  const unwound = summary?.unwinds === true ? callExitAssigned(deps, mir, handle.call, summary, empty, "unwind", statics) : null;
+  if (unwound !== null && unwound.kind !== "complete") return unwound;
+  handle.exits = { returned: returned?.value ?? empty, unwound: unwound?.value ?? empty };
+  return { kind: "complete", value: handle.exits };
+}
+
+export function awaitedExitAssigned(deps: BodyRoundDeps, mir: MirBody, arena: RelationalArena, value: OriginsId,
+  handles: ReadonlyMap<BlockId, FormedHandle>, exit: "return" | "unwind", before: ReadonlySet<number>,
+  statics: StaticCalleeCells): DataflowResult<ReadonlySet<number>> {
+  const entry = chargeWork(deps.account, 4);
+  if (entry !== null) return entry;
+  const origins = arena.origins[value];
+  if (origins?.id !== value) return bodyFrontier("An awaited operand retains its actual solved Origins.");
+  if (origins.kind !== "complete" || origins.includesAbsence) return { kind: "complete", value: before };
+  const alternatives = origins.producers;
+  let common: ReadonlySet<number> | null = null;
+  for (let index = 0; index < alternatives.length; index++) {
+    const read = chargeWork(deps.account, 6);
+    if (read !== null) return read;
+    const bound = alternatives[index];
+    const subject = bound === undefined ? undefined : arena.boundProducers[bound];
+    const producer = subject === undefined ? undefined : arena.producers[subject.producer];
+    if (bound === undefined || subject?.id !== bound || producer === undefined)
+      return bodyFrontier("Every awaited alternative retains its exact bound producer.");
+    if (producer.kind !== "handle-formation") return { kind: "complete", value: before };
+    const select = chargeWork(deps.account, 4);
+    if (select !== null) return select;
+    const handle = handles.get(producer.block);
+    if (handle?.bound !== bound || handle.context !== subject.context)
+      return bodyFrontier("A local awaited handle retains its original forming call and context.");
+    const pair = boundHandleExits(deps, mir, handle, statics);
+    if (pair.kind !== "complete") return pair;
+    const credited = exit === "return" ? pair.value.returned : pair.value.unwound;
+    if (credited.size === 0) return { kind: "complete", value: before };
+    if (common === null) common = credited;
+    else {
+      const keep = chargeResultEntries(deps.account, 1);
+      if (keep !== null) return keep;
+      const shared = new Set<number>();
+      for (const slot of common) {
+        const work = chargeWork(deps.account, 1);
+        if (work !== null) return work;
+        if (!credited.has(slot)) continue;
+        const store = chargeResultEntries(deps.account, 1);
+        if (store !== null) return store;
+        shared.add(slot);
+      }
+      if (shared.size === 0) return { kind: "complete", value: before };
+      common = shared;
+    }
+  }
+  if (common === null) return { kind: "complete", value: before };
+  let after: Set<number> | null = null;
+  for (const slot of common) {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    if (before.has(slot)) continue;
+    if (after === null) {
+      const copy = chargeWork(deps.account, before.size) ?? chargeResultEntries(deps.account, before.size + 1);
+      if (copy !== null) return copy;
+      after = new Set(before);
+    }
+    const grow = chargeResultEntries(deps.account, 1);
+    if (grow !== null) return grow;
+    after.add(slot);
+  }
+  return { kind: "complete", value: after ?? before };
 }
 
 export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summary: Summary, handles: Iterable<FormedHandle>,
@@ -294,10 +377,9 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
     }
   }
   if (escaping.size === 0) return null;
-  const setupExits = chargeResultEntries(deps.account, 2);
+  const setupExits = chargeResultEntries(deps.account, 1);
   if (setupExits !== null) return setupExits;
   const owner: RelationalOwner = { kind: "summary", key: summary.key };
-  const empty = new Set<number>();
   for (const handle of handles) {
     const work = chargeWork(deps.account, 2);
     if (work !== null) return work;
@@ -305,11 +387,11 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
     const keep = chargeResultEntries(deps.account, 1);
     if (keep !== null) return keep;
     const reference = { owner, producer: handle.bound };
+    const pair = boundHandleExits(deps, mir, handle, statics);
+    if (pair.kind !== "complete") return pair;
     for (const exit of handleExits) {
-      const state = handle.summary !== null && (exit === "return" ? handle.summary.returns : handle.summary.unwinds)
-        ? callExitAssigned(deps, mir, handle.call, handle.summary, empty, exit, statics) : null;
-      if (state !== null && state.kind !== "complete") return state;
-      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state?.value ?? empty);
+      const state = exit === "return" ? pair.value.returned : pair.value.unwound;
+      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state);
       if (stopped !== null) return stopped;
     }
   }

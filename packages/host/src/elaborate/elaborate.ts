@@ -2172,11 +2172,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         selections?.delete(position);
         const guard = values[nodePosition(node.condition.id)]?.convertedType;
         const control = guard === undefined ? null : readType(deps.types, guard);
-        const type = readType(deps.types, result);
-        const optional = optionalValueDomainOf(type, value => readType(deps.types, value));
         const booleanControl = control?.kind === "primitive" && control.primitive === "bool" || control?.kind === "literal" && control.value.kind === "boolean";
-        const selectedResult = type.kind === "primitive" || type.kind === "string" || type.kind === "tuple" || optional.kind === "optional-value";
-        if (!booleanControl || !selectedResult || values[nodePosition(node.whenTrue.id)]?.convertedType !== result
+        if (!booleanControl || values[nodePosition(node.whenTrue.id)]?.convertedType !== result
           || values[nodePosition(node.whenFalse.id)]?.convertedType !== result)
           return notElaboratedYet("a conditional expression without its Boolean control and same-carrier arms", node.origin);
         expressions[position] = { ...header(node), kind: "ConditionalExpression", condition: expressionOf(node.condition),

@@ -138,7 +138,11 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
 }
 
 type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation | YieldInput;
-export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
+interface CopiedInputs {
+  readonly kind: "copied-inputs";
+  readonly copies: ReferenceCopy["statement"][];
+}
+export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
 export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
   to: TyId): "interface-view" | "callable" | null {
@@ -171,7 +175,7 @@ export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, loca
 export function localReferenceProducers(body: MirBody, account: DataflowAccount): DataflowResult<LocalReferenceProducers> {
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (setup !== null) return setup;
-  const producers = new Map<LocalId, ReferenceProducer | null>();
+  const producers = new Map<LocalId, ReferenceProducer | CopiedInputs | null>();
   const stopped = visitReferenceDestinations(body, account, (id, destination, place, channel) => {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -189,6 +193,21 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
         return null;
       }
     }
+    if (previous !== undefined && typeof destination !== "string" && destination.kind === "assign"
+      && destination.value.kind === "use" && destination.value.operand.kind === "place") {
+      if (previous.kind === "copied-inputs") {
+        const grow = chargeResultEntries(account, 1);
+        if (grow !== null) return grow;
+        previous.copies.push(destination);
+        return null;
+      }
+      if (previous.kind === "assign" && previous.value.kind === "use" && previous.value.operand.kind === "place") {
+        const grow = chargeWork(account, 2) ?? chargeResultEntries(account, 4);
+        if (grow !== null) return grow;
+        producers.set(id, { kind: "copied-inputs", copies: [previous, destination] });
+        return null;
+      }
+    }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
       || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
         || interfaceReferenceOperand(destination.value, local.storage)?.kind === "place"))
@@ -199,7 +218,96 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
   return stopped ?? { kind: "complete", value: producers };
 }
 
+type LocalHolding = ReferenceCopy["value"] | "handle" | "opaque-input";
+
+function copySource(input: BodyRoundInput, copy: ReferenceCopy["statement"], local: MirLocal): MirLocal | null {
+  if (copy.tir.body !== input.tir.body || copy.value.kind !== "use" || copy.value.operand.kind !== "place") return null;
+  const sink = input.mir.places[copy.place];
+  const from = input.mir.places[copy.value.operand.place];
+  if (sink?.base.kind !== "local" || sink.base.local !== local.id || sink.storage !== local.storage
+    || from?.base.kind !== "local" || from.storage !== local.storage) return null;
+  const earlier = input.mir.locals[from.base.local];
+  return earlier?.id === from.base.local && earlier.storage === from.storage ? earlier : null;
+}
+
 export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
+  source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
+  statement: ReferenceProducer | CopiedInputs | null | undefined, local: MirLocal, inventory: LocalReferenceProducers): DataflowResult<LocalHolding | null> {
+  const { account } = deps;
+  const prior = accountFailure(account);
+  if (prior !== null) return prior;
+  let start = statement;
+  let destination = local;
+  if (start?.kind === "assign" && start.value.kind === "use") {
+    const read = chargeWork(account, 4);
+    if (read !== null) return read;
+    const earlier = copySource(input, start, local);
+    if (earlier === null) return { kind: "complete", value: null };
+    if (earlier.role.kind !== "temporary" || earlier.mode !== "local" || earlier.source !== null)
+      return sourceCopyHolding(deps, input, source, start, earlier);
+    const lookup = chargeWork(account, 1);
+    if (lookup !== null) return lookup;
+    destination = earlier;
+    start = inventory.get(earlier.id);
+  }
+  if (start?.kind !== "copied-inputs" && !(start?.kind === "assign" && start.value.kind === "use"))
+    return singleProducerKind(deps, input, source, start, destination);
+  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
+  if (setup !== null) return setup;
+  const active = new Set<LocalId>([destination.id]);
+  const done = new Set<LocalId>();
+  const pending: { local: MirLocal; inputs: CopiedInputs | ReferenceCopy["statement"]; next: number }[] =
+    [{ local: destination, inputs: start, next: 0 }];
+  let holding: LocalHolding | null = null;
+  while (pending.length !== 0) {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const frame = pending[pending.length - 1];
+    if (frame === undefined) return bodyFrontier("A storage copy retains its outstanding input.");
+    const choices = frame.inputs.kind === "copied-inputs" ? frame.inputs.copies : null;
+    if (frame.next >= (choices === null ? 1 : choices.length)) {
+      const keep = chargeResultEntries(account, 1);
+      if (keep !== null) return keep;
+      pending.pop();
+      active.delete(frame.local.id);
+      done.add(frame.local.id);
+      continue;
+    }
+    const take = chargeWork(account, 6);
+    if (take !== null) return take;
+    const copy = frame.inputs.kind === "assign" ? frame.inputs : choices?.[frame.next];
+    frame.next++;
+    if (copy === undefined) return { kind: "complete", value: null };
+    const earlier = copySource(input, copy, frame.local);
+    if (earlier === null) return { kind: "complete", value: null };
+    let selected: DataflowResult<LocalHolding | null>;
+    if (earlier.role.kind === "temporary" && earlier.mode === "local" && earlier.source === null) {
+      const edge = chargeWork(account, 3);
+      if (edge !== null) return edge;
+      if (active.has(earlier.id)) return { kind: "complete", value: null };
+      if (done.has(earlier.id)) continue;
+      const previous = inventory.get(earlier.id);
+      if (previous?.kind === "copied-inputs" || previous?.kind === "assign" && previous.value.kind === "use") {
+        const grow = chargeResultEntries(account, 3);
+        if (grow !== null) return grow;
+        active.add(earlier.id);
+        pending.push({ local: earlier, inputs: previous, next: 0 });
+        continue;
+      }
+      selected = singleProducerKind(deps, input, source, previous, earlier);
+      if (selected.kind !== "complete") return selected;
+      const keep = chargeResultEntries(account, 1);
+      if (keep !== null) return keep;
+      done.add(earlier.id);
+    } else selected = sourceCopyHolding(deps, input, source, copy, earlier);
+    if (selected.kind !== "complete") return selected;
+    if (selected.value === null || holding !== null && selected.value !== holding) return { kind: "complete", value: null };
+    holding = selected.value;
+  }
+  return { kind: "complete", value: holding };
+}
+
+function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
   source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
   statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | "handle" | "opaque-input" | null> {
   const { account } = deps;
@@ -271,16 +379,13 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
       return { kind: "complete", value: null };
     return { kind: "complete", value: "reference" };
   }
-  if (statement.value.kind !== "use"
-    || statement.value.operand.kind !== "place") return { kind: "complete", value: null };
-  const fields = chargeWork(account, 4);
-  if (fields !== null) return fields;
-  const place = input.mir.places[statement.place];
-  const operand = input.mir.places[statement.value.operand.place];
-  if (place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage
-    || operand?.base.kind !== "local" || operand.storage !== local.storage) return { kind: "complete", value: null };
-  const earlier = input.mir.locals[operand.base.local];
-  if (earlier?.id !== operand.base.local || earlier.storage !== local.storage || earlier.source === null
+  return { kind: "complete", value: null };
+}
+
+function sourceCopyHolding(deps: BodyRoundDeps, input: BodyRoundInput, source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
+  statement: ReferenceCopy["statement"], earlier: MirLocal): DataflowResult<LocalHolding | null> {
+  const { account } = deps;
+  if (earlier.source === null
     || !(earlier.role.kind === "parameter" && earlier.mode === "by-value" || earlier.role.kind === "user" && earlier.mode === "local"
       || earlier.role.kind === "capture" && (earlier.mode === "captured-value" || earlier.mode === "captured-location")
       || earlier.role.kind === "exception"))
@@ -288,13 +393,13 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   const ready = source();
   if (ready.kind !== "complete") return ready;
   const occurrence = ready.value.get(statement.tir.node);
-  if (occurrence?.kind !== "Identifier" || occurrence.tsonic.role !== "value" || occurrence.tsonic.type !== local.storage
+  if (occurrence?.kind !== "Identifier" || occurrence.tsonic.role !== "value" || occurrence.tsonic.type !== earlier.storage
     || occurrence.tsonic.narrowing !== null || occurrence.tsonic.resolution.kind !== "local") return { kind: "complete", value: null };
   const binding = occurrence.tsonic.resolution.local;
   const identity = chargeWork(account, 1 + binding.body.length + earlier.source.body.length);
   if (identity !== null) return identity;
   if (binding.body !== earlier.source.body || binding.local !== earlier.source.local) return { kind: "complete", value: null };
-  if (earlier.role.kind !== "exception") return deps.sourceObjectHolding(account, earlier.source, local.storage);
+  if (earlier.role.kind !== "exception") return deps.sourceObjectHolding(account, earlier.source, earlier.storage);
   const caught = caughtValueKind(deps, input, earlier);
   return caught !== null && typeof caught !== "string" ? caught : { kind: "complete", value: caught };
 }

@@ -7,7 +7,7 @@ import type { BoundProducer, CaptureLocation, LogicalCellLifetime, LogicalCellRo
 import type { TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import type { CallCaptureTransport } from "./calls.js";
-import type { Assigned, StorageLive } from "./storage.js";
+import type { StorageLive, StorageReach } from "./storage.js";
 import { localSlotLifetimes, solveStorageLive } from "./storage.js";
 import { bodyFrontier, readLocal } from "./places.js";
 
@@ -20,7 +20,7 @@ type AdmitCaptures = (limit: "maximumRelationalRecordsPerBody" | "maximumRelatio
   size: number, retained?: number) => DataflowStop | null;
 
 export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, arena: CaptureArena,
-  source: ReadonlyMap<NodeId, TirSyntaxOccurrence>, entry: readonly Assigned[], reachable: readonly boolean[],
+  source: ReadonlyMap<NodeId, TirSyntaxOccurrence>, entry: readonly StorageReach[], reachable: readonly boolean[],
   capturedLocals: ReadonlyMap<number, CaptureLocation>,
   cellLocals: number[], bounded: AdmitCaptures, contextReferences: number):
   DataflowResult<{ readonly calls: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>;

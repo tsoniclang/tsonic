@@ -6,7 +6,7 @@ import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
-import type { Assigned } from "./storage.js";
+import type { StorageReach } from "./storage.js";
 import { isOriginFreeProduct, valueKind } from "./values.js";
 
 type Event = Extract<MirTerminator, { readonly kind: "await" | "yield" | "delegate" }>;
@@ -20,7 +20,7 @@ export interface ReachedSuspension {
   readonly thrown: OriginsId | null;
 }
 
-export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, entries: readonly Assigned[], empty: OriginsId, absent: OriginsId,
+export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, entries: readonly StorageReach[], empty: OriginsId, absent: OriginsId,
   producers: LocalReferenceProducers | null,
   issue: (term: Event, block: BlockId, channel: Channel, includesAbsence: boolean) => OriginsId | DataflowStop
 ): DataflowResult<ReadonlyMap<BlockId, ReachedSuspension> | null> {

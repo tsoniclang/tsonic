@@ -514,7 +514,7 @@ before(async () => {
   const storage = await import("../../packages/host/dist/analyses/body/storage.js");
   ({ transferAssigned, statementOperands, terminatorOperands, assignedLattice, assignedEntry,
     localSlotLifetimes, solveStorageLive, storageLiveLattice, taintUnwritten, unwrittenCause } = storage);
-  solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication, null);
+  solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication, null, "immediate");
   ({ readLocal } = await import("../../packages/host/dist/analyses/body/places.js"));
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
   ({ bodyNodes } = await import("../../packages/host/dist/ir-facts/verify-body-nodes.js"));
@@ -6264,7 +6264,7 @@ test("ordinary reference call results retain their actual producer through direc
     sourceCallResultOf: (meter, callee) => {
       holdingReads += 1;
       return deps.sourceCallResultOf(meter, callee);
-    } }, round, () => source, operation, local);
+    } }, round, () => source, operation, local, rows.value);
   assert.equal(crossed.callee.resolution.decision.result, local.storage);
   assert.deepEqual(read(available, { ...selected, callee: crossed.callee }), { kind: "complete", value: null });
   assert.equal(holdingReads, 0);
@@ -6278,7 +6278,7 @@ test("ordinary reference call results retain their actual producer through direc
   assert.equal(stopped === accountFailure(under), true);
   const blocked = createAccount({ ...input.limits.dataflow, maximumWork: 3 });
   const untouched = localReferenceProducerKind({ ...deps, account: blocked }, round,
-    () => { assert.fail("the checked source must not be read before the paid destination"); }, selected, local);
+    () => { assert.fail("the checked source must not be read before the paid destination"); }, selected, local, rows.value);
   assert.equal(untouched === accountFailure(blocked), true);
   const noStorage = createAccount({ ...input.limits.dataflow, maximumResultEntries: 0 });
   const withheld = { ...round.mir, get blocks() { assert.fail("the block vector must not open before the producer inventory is retained"); } };

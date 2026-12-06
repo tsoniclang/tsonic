@@ -20,7 +20,7 @@ import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCapture
   hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
-import type { AssignedState } from "./storage.js";
+import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundaries, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
@@ -34,7 +34,7 @@ import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
 import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
-import { callExitAssigned, cellMustAtExit, initializationError, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
+import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, initializationError, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
@@ -263,7 +263,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const offered = referenceProducers.get(local.id);
-        const producer = localReferenceProducerKind(deps, input, readySource, offered, local);
+        const producer = localReferenceProducerKind(deps, input, readySource, offered, local, referenceProducers);
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
         if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "class-allocate"
@@ -530,7 +530,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     return null;
   };
-  const solved = solveAssigned(deps, input, callSource, rest, storageSlots, directStatics.length, (summary, call) => {
+  const order = input.suspensionEdges.length === 0 ? "immediate" : "after-origins";
+  const solved = solveAssigned(deps, input, callSource, rest, order, storageSlots, directStatics.length, (summary, call) => {
     if (summary.unwinds && !hasThrownReference) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -729,7 +730,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   const staged = solved.value.arrays;
-  const suspensionInputs = !buildFacts || input.suspensionEdges.length === 0 ? null
+  const suspensionInputs = !buildFacts || order === "immediate" ? null
     : prepareSuspensions(deps, input, solved.value.entry, empty, absent, referenceProducers, (term, block, channel, includesAbsence) => {
       const room = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 4);
       if (room !== null) return room;
@@ -780,7 +781,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       producers.push({ id: producer, path: null, kind: "handle-formation", at: call.tir, block: block.id });
       boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
       originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
-      formedHandles.set(block.id, { origins, context, call, bound, summary: isLeastCall(selected.computation) ? null : selected.computation });
+      formedHandles.set(block.id, { origins, context, call, bound, summary: isLeastCall(selected.computation) ? null : selected.computation, exits: null });
     }
   }
   let immutableOperations: Map<BlockId, OriginsId> | null = null;
@@ -1258,6 +1259,20 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       return openValueOrigins(deps, values.value, bound, boundary, includesAbsence, admitUnion);
     } : null) : null;
   if (flow !== null && flow.kind !== "complete") return flow;
+  const handles = formedHandles;
+  const awaited: AwaitAssignments | null = flow === null || handles === null ? null : (block, term, exit, before) => {
+    const read = chargeWork(account, 5);
+    if (read !== null) return read;
+    const state = flow.value.exit[block];
+    if (state == null || suspensions?.get(block)?.term !== term)
+      return bodyFrontier("An await uses the stable input at its own reached suspension.");
+    const value = operandOrigins(input, constantOrigins, state.origins, term.operand, storageSlots, projections, referenceRead, state.projected ?? null);
+    return typeof value === "number" ? awaitedExitAssigned(deps, mir, arena, value, handles, exit, before, calledSlot) : value;
+  };
+  const deferred = solved.value.kind === "reached" ? solved.value.assign(awaited) : null;
+  if (deferred !== null && deferred.kind !== "complete") return deferred;
+  const assignments = solved.value.kind === "assigned" ? solved.value.entry : requirePresent(deferred?.value, {
+    owner: "analyses/body", query: null, origin: tir.root.origin, message: "A suspension retains its completed assignment solution." });
   let causalNeed: CallError | null = null;
   let directFailures: Map<NodeId, UninitializedRead> | null = null;
   let placedFailure: PlacedInitializationRead | null = null;
@@ -1551,11 +1566,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const blockWork = chargeWork(account, 1);
     if (blockWork !== null) return blockWork;
     if (solved.value.reachable[block.id] !== true) continue;
-    if (solved.value.entry[block.id] === null) continue;
+    if (assignments[block.id] === null) continue;
     if (buildFacts) currentOrigins = flow === null ? localOrigins : requirePresent(flow.value.entry[block.id]?.origins, {
       owner: "analyses/body", query: null, origin: block.origin, message: "A reached block retains its actual solved value-flow entry." });
     currentFields = flow?.value.entry[block.id]?.projected ?? null;
-    let assigned = assignedEntry(solved.value.entry, block.id);
+    let assigned = assignedEntry(assignments, block.id);
     let position = 0;
     for (const row of block.statements) {
       const statementWork = chargeWork(account, 4) ?? chargeResultEntries(account, 3);
@@ -2415,7 +2430,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     } else if (escapesExecution) {
       const receiverExit = retainReceiverExit("unwind", currentFields);
       if (receiverExit !== null) return receiverExit;
-      const state = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
+      const unwound = terminator.kind === "await" && awaited !== null ? awaited(block.id, terminator, "unwind", assigned.written) : null;
+      if (unwound !== null && unwound.kind !== "complete") return unwound;
+      const state = cellMustAtExit(deps, boundarySlots, unwound?.value ?? assigned.written, unwindAssigned);
       if (state.kind !== "complete") return state;
       unwindAssigned = state.value;
       if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "array-start" || terminator.kind === "class-allocate") continue;

@@ -26,6 +26,14 @@ export interface AssignedState {
 
 export type Assigned = AssignedState | null;
 
+export type StorageReach = Assigned | true;
+export type AwaitAssignments = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "await" }>,
+  exit: "return" | "unwind", before: ReadonlySet<number>) => DataflowResult<ReadonlySet<number>>;
+
+type StorageAssignment = { readonly kind: "assigned"; readonly entry: readonly Assigned[] }
+  | { readonly kind: "reached"; readonly entry: readonly (true | null)[];
+      readonly assign: (awaited: AwaitAssignments | null) => DataflowResult<readonly Assigned[]> };
+
 export function arrayDestination(body: MirBody, start: BlockId): PlaceId {
   const terminator = body.blocks[start]?.terminator;
   if (terminator?.kind !== "array-start") return bodyFrontier("A completed array retains its actual verified start.");
@@ -38,7 +46,7 @@ function arrayLocal(body: MirBody, place: PlaceId): LocalId {
   return base.local;
 }
 
-export function localSlotLifetimes(input: BodyRoundInput, entries: readonly Assigned[],
+export function localSlotLifetimes(input: BodyRoundInput, entries: readonly StorageReach[],
   account: DataflowAccount): DataflowResult<ReadonlyMap<LocalId, readonly LogicalCellLifetime[]>> {
   const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (admitted !== null) return admitted;
@@ -103,7 +111,7 @@ export function storageLiveLattice(stateBound: number): Lattice<StorageLive> {
   };
 }
 
-export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir">, entries: readonly Assigned[],
+export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir">, entries: readonly StorageReach[],
   account: DataflowAccount): DataflowResult<readonly StorageLive[]> {
   const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (admitted !== null) return admitted;
@@ -441,10 +449,10 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
 }
 
 export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallSource,
-  rest: number | null, slots: StorageSlots = null,
+  rest: number | null, order: "immediate" | "after-origins", slots: StorageSlots = null,
   staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
   staticSlot: StaticCalleeCells | null = null):
-  DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
+  DataflowResult<StorageAssignment & { readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
     readonly immutableOperations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null;
@@ -477,7 +485,51 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   };
   let classes: Map<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null = null;
   let answers: Map<string, RoundCallRead> | null = null;
-  const problem: ForwardProblem<Assigned> = {
+  const select = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "call" }>): DataflowResult<SelectedCall> => {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    if (calls === null || answers === null) {
+      const setup = chargeResultEntries(account, 2);
+      if (setup !== null) return setup;
+      calls = new Map();
+      answers = new Map();
+    }
+    const known = calls.get(block);
+    if (known !== undefined) return { kind: "complete", value: known };
+    const keep = chargeResultEntries(account, 1);
+    if (keep !== null) return keep;
+    const answer = callSummary(deps, body, term, source, answers);
+    if (answer.kind !== "complete") return answer;
+    const selected = answer.value;
+    calls.set(block, selected);
+    if (isValueCall(selected)) hasValueCalls = true;
+    if (isHandleFormation(selected)) hasHandleCalls = true;
+    if (isCallError(selected)) error = selectError(error, selected, account);
+    else if (observeCall !== null) {
+      const computation = isHandleFormation(selected) ? selected.computation : selected;
+      if (!isLeastCall(computation) && !isValueCall(computation)) {
+        const stop = observeCall(computation, term);
+        if (stop !== null) return stop;
+      }
+    }
+    return answer;
+  };
+  const stage = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "array-start" }>): DataflowStop | null => {
+    if (arrays?.has(block)) return null;
+    const keep = chargeResultEntries(account, arrays === null ? 2 : 1);
+    if (keep !== null) return keep;
+    (arrays ??= new Map()).set(block, term);
+    return null;
+  };
+  const allocated = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "class-allocate" }>): DataflowStop | null => {
+    const read = chargeWork(account, 1);
+    if (read !== null || classes?.has(block)) return read;
+    const keep = chargeResultEntries(account, classes === null ? 2 : 1);
+    if (keep !== null) return keep;
+    (classes ??= new Map()).set(block, term);
+    return null;
+  };
+  const problem = (awaited: AwaitAssignments | null): ForwardProblem<Assigned> => ({
     direction: "forward", boundary: { written: boundary, taint: null },
     lattice: assignedLattice(body.locals.length + staticCellCount + 1),
     statement: (statement, state, borrowed) => transferAssigned(body, statement, state, borrowed, slots),
@@ -493,8 +545,18 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         if (state === null || chargeResultEntries(borrowed, 1) !== null) return [];
         const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
         const stop = visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),
-          visit: (_role, target, destination) => {
-            const assigned = destination === null ? state : assignDestination(body, destination, state, borrowed, slots, true);
+          visit: (role, target, destination) => {
+            let incoming = state;
+            if (terminator.kind === "await" && awaited !== null) {
+              const exit = awaited(block, terminator, role === "resume" ? "return" : "unwind", state.written);
+              if (exit.kind !== "complete") return exit;
+              if (exit.value !== state.written) {
+                const retain = chargeResultEntries(borrowed, 1);
+                if (retain !== null) return retain;
+                incoming = { written: exit.value, taint: state.taint };
+              }
+            }
+            const assigned = destination === null ? incoming : assignDestination(body, destination, incoming, borrowed, slots, true);
             const failure = accountFailure(borrowed);
             if (failure !== null) return failure;
             targets.push({ target, state: assigned });
@@ -504,11 +566,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
       }
       if (terminator.kind === "array-start") {
         if (state === null || chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 2) !== null) return [];
-        if (arrays?.has(block) !== true) {
-          if (chargeResultEntries(borrowed, arrays === null ? 2 : 1) !== null) return [];
-          arrays ??= new Map();
-          arrays.set(block, terminator);
-        }
+        if (order === "immediate" && stage(block, terminator) !== null) return [];
         const local = arrayLocal(body, terminator.place);
         const reset = state.written.has(local) ? resetAssigned(local, state, borrowed) : state;
         if (accountFailure(borrowed) !== null) return [];
@@ -527,43 +585,35 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         let failure: { readonly target: BlockId; readonly state: AssignedState } | null = null;
         if (terminator.kind !== "call") {
           if (terminator.kind === "class-allocate") {
-            if (chargeWork(borrowed, 1) !== null) return [];
-            if (classes?.has(block) !== true) {
-              if (chargeResultEntries(borrowed, classes === null ? 2 : 1) !== null) return [];
-              (classes ??= new Map()).set(block, terminator);
-            }
+            if (order === "immediate" && allocated(block, terminator) !== null) return [];
             next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
           }
           if (terminator.kind === "invoke") {
-            const destination = nativeValueDestination(deps, body, terminator, block, rememberImmutable);
-            if (destination.kind !== "complete") return [];
-            next = assignDestination(body, destination.value, state, borrowed, slots, false);
+            if (order === "immediate") {
+              const destination = nativeValueDestination(deps, body, terminator, block, rememberImmutable);
+              if (destination.kind !== "complete") return [];
+              next = assignDestination(body, destination.value, state, borrowed, slots, false);
+            } else {
+              const read = chargeWork(borrowed, 1);
+              if (read !== null) return [];
+              const destination = requirePresent(terminator.destination ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
+                message: "A reached native value operation retains its validated destination." });
+              next = assignDestination(body, destination, state, borrowed, slots, false);
+            }
           }
           if (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") {
             failure = assignedHandler(body, terminator.unwind, state, borrowed, slots);
             if (failure === null) return [];
           }
         } else {
-          if (chargeWork(borrowed, 1) !== null) return [];
-          if (calls === null || answers === null) {
-            if (chargeResultEntries(borrowed, 2) !== null) return [];
-            calls = new Map();
-            answers = new Map();
-          }
-          let selected = calls.get(block);
-          if (selected === undefined) {
-            if (chargeResultEntries(borrowed, 1) !== null) return [];
-            const answer = callSummary(deps, body, terminator, source, answers);
+          let selected: SelectedCall;
+          if (order === "immediate") {
+            const answer = select(block, terminator);
             if (answer.kind !== "complete") return [];
             selected = answer.value;
-            calls.set(block, selected);
-            if (isValueCall(selected)) hasValueCalls = true;
-            if (isHandleFormation(selected)) hasHandleCalls = true;
-            if (isCallError(selected)) error = selectError(error, selected, borrowed);
-            else if (observeCall !== null) {
-              const computation = isHandleFormation(selected) ? selected.computation : selected;
-              if (!isLeastCall(computation) && !isValueCall(computation) && observeCall(computation, terminator) !== null) return [];
-            }
+          } else {
+            if (chargeWork(borrowed, 1) !== null) return [];
+            selected = selectedCallAt(calls, block);
           }
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {
@@ -613,10 +663,59 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
       terminatorOperands(terminator);
       return [];
     },
-  };
-  const solved = solve(body, provided, problem, account);
+  });
+  if (order === "after-origins") {
+    const reach: ForwardProblem<true | null> = {
+      direction: "forward", boundary: true,
+      lattice: { bottom: null, overflow: null, stateBound: 2, isOverflow: () => false,
+        equals: (left, right) => left === right, join: (left, right) => left ?? right },
+      statement: (_statement, state) => state,
+      terminator: (term, state, borrowed, block, resumed) => {
+        if (state === null || chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 1) !== null) return [];
+        const out: { readonly target: BlockId; readonly state: true }[] = [];
+        let normal = true;
+        let failing = true;
+        if (term.kind === "call") {
+          const answer = select(block, term);
+          if (answer.kind !== "complete" || isLeastCall(answer.value)) return out;
+          const selected = answer.value;
+          if (isCallError(selected)) failing = false;
+          else if (!isValueCall(selected) && !isHandleFormation(selected)) {
+            normal = selected.returns;
+            failing = selected.unwinds;
+          }
+        } else if (term.kind === "array-start" && stage(block, term) !== null
+          || term.kind === "class-allocate" && allocated(block, term) !== null
+          || term.kind === "invoke" && nativeValueDestination(deps, body, term, block, rememberImmutable).kind !== "complete") return out;
+        const retain = (target: BlockId): DataflowStop | null => {
+          const keep = chargeResultEntries(borrowed, 1);
+          if (keep === null) out.push({ target, state });
+          return keep;
+        };
+        if (term.kind === "cleanup-resume") {
+          const target = cleanupTarget(term, resumed);
+          if (target !== null) retain(target);
+        } else visitMirControlEdges(term, { kind: "topology", admit: () => chargeWork(borrowed, 1),
+          visit: (role, target) => (role === "unwind" || role === "carry" ? failing : normal) ? retain(target) : null });
+        return out;
+      },
+    };
+    const reached = solve(body, provided, reach, account);
+    if (reached.kind !== "complete") return reached;
+    const keep = chargeResultEntries(account, 2);
+    if (keep !== null) return keep;
+    return { kind: "complete", value: { kind: "reached", entry: reached.value.entry, reachable: reached.value.reachable,
+      error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations,
+      assign: awaited => {
+        const original = accountFailure(account);
+        if (original !== null) return original;
+        const solved = solve(body, provided, problem(awaited), account);
+        return solved.kind === "complete" ? { kind: "complete", value: solved.value.entry } : solved;
+      } } };
+  }
+  const solved = solve(body, provided, problem(null), account);
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations } };
+  return { kind: "complete", value: { kind: "assigned", entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations } };
 }

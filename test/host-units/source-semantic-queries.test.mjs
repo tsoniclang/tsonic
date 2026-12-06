@@ -287,10 +287,10 @@ test("generator assignment credits only the actual incoming continuation destina
     }
     const run = (maximumWork, maximumResultEntries) => {
       const account = createAccount({ maximumWork, maximumResultEntries });
-      const result = solveAssigned({ ...deps, account }, row, () => assert.fail("this generator has no call"), null);
+      const result = solveAssigned({ ...deps, account }, row, () => assert.fail("this generator has no call"), null, "immediate");
       if (result.kind !== "complete") {
         assert.equal(result === accountFailure(account), true);
-        assert.equal(solveAssigned({ ...deps, account }, null, null, null) === result, true);
+        assert.equal(solveAssigned({ ...deps, account }, null, null, null, "immediate") === result, true);
       }
       return { result, meter: InvocationAccount.stateOf(account) };
     };
@@ -380,7 +380,7 @@ test("a generator returning its opaque sent value keeps resume and consumer retu
     assert.equal(receipt.site === actual, true);
     assert.equal(receipt.selected, null);
     const ready = () => source;
-    const classify = (local, read, meter = account) => localReferenceProducerKind({ ...deps, account: meter }, row, read, receipt, local);
+    const classify = (local, read, meter = account) => localReferenceProducerKind({ ...deps, account: meter }, row, read, receipt, local, writes.value);
     assert.equal(classify(returned, () => assert.fail("crossed place before source lookup")).value, null);
     assert.equal(classify(sent, () => ({ kind: "complete", value: new Map([[actual.tir.node, row.tir.root]]) })).value, null);
     assert.equal(receipt.selected, null);
@@ -7211,16 +7211,20 @@ test("forming a source handle returns its bound value independently of its compu
   }
 });
 
-test("a suspended static write belongs only to the escaping handle's normal completion", async () => {
+test("a suspended static write belongs only to the escaping handle's corresponding completion", async () => {
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
-  const creator = "let written:boolean; async function fill(value:boolean):Promise<boolean>{written=true;return value;}";
-  for (const keep of [true, false]) for (const handleActivation of ["at-creation", "when-first-driven"]) {
-    const source = creator + (keep ? "export function observe(v:boolean):Promise<boolean>{return fill(v);}"
+  for (const [body, exit, keep] of [
+    ["written=true;return value;", "return", true],
+    ["written=true;return value;", "return", false],
+    ["if(value){written=true;throw value;}return value;", "unwind", true],
+  ]) for (const handleActivation of ["at-creation", "when-first-driven"]) {
+    const source = `let written:boolean; async function fill(value:boolean):Promise<boolean>{${body}}` +
+      (keep ? "export function observe(v:boolean):Promise<boolean>{return fill(v);}"
       : "export function observe(v:boolean):boolean{fill(v);return v;}");
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
@@ -7238,11 +7242,44 @@ test("a suspended static write belongs only to the escaping handle's normal comp
     assert.deepEqual(cells.map(id => caller.arena.cells[id].role.declaration.definition.endsWith(";written]")), [true]);
     const written = points.flatMap((point, index) => rows.filter(row => row.point === index && row.cell !== null && row.condition === 1)
       .map(row => [point.kind, point.exit, row.cell]));
-    assert.deepEqual(written, keep ? [["completed", "return", 0]] : []);
+    assert.deepEqual(written, keep ? [["completed", exit, 0]] : []);
     assert.deepEqual(points.filter(point => point.kind === "completed").map(point => point.exit), keep ? ["return", "unwind"] : []);
     assert.equal(caller.arena.producers.some(producer => producer.kind === "handle-formation"), keep);
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("await credits only its actual bound completion on paths that reach the corresponding exit", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const creator = "let written:boolean; async function fill(value:boolean):Promise<boolean>{written=true;return value;}"
+    + "async function reset(value:boolean):Promise<boolean>{written=false;return value;}"
+    + "async function leave(value:boolean):Promise<boolean>{return value;}";
+  for (const [statements, succeeds] of [
+    ["await fill(v);", true],
+    ["await (v?fill(v):reset(v));", true],
+    ["await (v?leave(v):fill(v));", false],
+    ["await (v?fill(v):leave(v));", false],
+    ["if(v){await fill(v);}else{written=false;}", true],
+    ["if(v){await fill(v);}", false],
+    ["fill(v);", false],
+    ["try{await fill(v);}catch{return written;}", false],
+  ]) {
+    const source = creator + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return written;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const handleActivation of ["at-creation", "when-first-driven"]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const answer = analyzeHostProgram(input);
+      if (succeeds) assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
+      else {
+        assert.notEqual(answer.kind, "ok", statements);
+        assert.deepEqual(answer.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."], statements);
+      }
+      if (statements === "await (v?fill(v):reset(v));" && handleActivation === "when-first-driven")
+        await checkActualBodyRoundCuts(() => analyzeHostProgram(input), row => row.tir.owner.endsWith(";observe]"));
+    }
   }
 });
 
