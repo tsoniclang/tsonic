@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead } from "../ir-hir/contract.js";
 import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, ReachedSuspensionWitness, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
@@ -502,18 +502,38 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               && checkedInterfaceFormalOf(body, local, storage, read) ? "reference" : checkedSourceObjectHoldingOf(body, local, storage, read);
             return accountFailure(account) ?? { kind: "complete", value: holding };
           },
-          sourceResultHolding: (meter, callee) => {
+          sourceCallResultOf: (meter, callee) => {
             const setup = chargeWork(meter, 1);
             if (setup !== null) return setup;
             const { activation, decision } = callee;
             const { api, advertised, completion, result } = decision;
-            if (activation === null || api.role !== "api-body" || api.body !== activation.body
-              || selectedEndpointRoleFaults(false, advertised, api) !== 0
-              || completion.completion !== result || completion.yielded !== null || completion.sent !== null)
+            if (activation === null || api.role !== "api-body" || api.body !== activation.body)
+              return { kind: "complete", value: null };
+            const mode = decision.activation;
+            if (mode === null && (selectedEndpointRoleFaults(false, advertised, api) !== 0
+              || completion.completion !== result || completion.yielded !== null || completion.sent !== null))
               return { kind: "complete", value: null };
             const admission = chargeWork(meter, 2 + activation.body.length + api.declaration.length)
               ?? admitArtifactIdentity(activation.bindings, meter);
             if (admission !== null) return admission;
+            if (mode !== null) {
+              const fields = chargeWork(meter, 9);
+              if (fields !== null) return fields;
+              const split = advertised.declaration !== api.declaration;
+              if (selectedEndpointRoleFaults(split, advertised, api) !== 0) return { kind: "complete", value: null };
+              if (split) {
+                const family = chargeWork(meter, 2 + advertised.declaration.length + api.declaration.length);
+                if (family !== null) return family;
+                if (!isCallableFamilyPair(advertised, source.callableFamilyOf(advertised.declaration),
+                  api, source.callableFamilyOf(api.declaration))) return { kind: "complete", value: null };
+              }
+              const body = typed.bodies.get(instanceKey(activation));
+              if (mode !== inputs.snapshot.nativeFacts.handleActivation || body === undefined || body.owner !== api.declaration
+                || !body.asynchronous && !body.generator || body.signature !== completion.signature
+                || body.completion !== completion.completion || body.yielded !== completion.yielded || body.sent !== completion.sent)
+                return { kind: "complete", value: null };
+              return { kind: "complete", value: readSignature(source.types, body.signature).result === result ? "handle" : null };
+            }
             const placed = typed.placedSignatureOf(activation);
             if (placed?.request?.definition !== api.declaration || placed.request.endpoint !== api.role || placed.request.ordinal !== 0
               || placed.signature.id !== completion.signature || placed.signature.result !== result)

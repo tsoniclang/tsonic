@@ -22,7 +22,7 @@ export interface BodyRoundEnvironment {
   readonly initializerFieldKeyOf: (account: DataflowAccount, field: ItemNodeRef) => DataflowResult<MemberKey | null>;
   readonly carrierHoldingOf: (account: DataflowAccount, carrier: NativeHoldingCarrier) => DataflowResult<ReceiverAccess | null>;
   readonly sourceObjectHolding: (account: DataflowAccount, local: LocalRef, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>;
-  readonly sourceResultHolding: (account: DataflowAccount, callee: ResolvedCallee) => DataflowResult<"reference" | "reference-optional" | null>;
+  readonly sourceCallResultOf: (account: DataflowAccount, callee: ResolvedCallee) => DataflowResult<"reference" | "reference-optional" | "handle" | null>;
   readonly sourceObjectFields: (account: DataflowAccount, body: BodyId) => DataflowResult<(node: NodeId) => DataflowResult<SourceObjectField | null>>;
   readonly observationOf: (account: DataflowAccount, instance: BodyInstance, at: NodeRef) => DataflowResult<ObservationFact | null>;
   readonly enumValueOf: ReadyEnumValueOf;

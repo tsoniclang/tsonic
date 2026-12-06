@@ -1018,7 +1018,7 @@ test("a specialized class body lowers its physical receiver without an authored 
         nativeFacts: input.snapshot.nativeFacts, typeOf: lowering.typeOf, signatureOf: lowering.signatureOf,
         limits: input.limits.analyses, mirBody: () => mir, bindingScopeOf: definition => typed.value.declarationOf(definition)?.scope ?? null,
         staticModuleBindingsOf: unopened, staticTypeOf: unopened, carrierHoldingOf: unopened, sourceObjectHolding: unopened,
-        sourceResultHolding: unopened, sourceObjectFields: unopened, observationOf: unopened, enumValueOf: unopened,
+        sourceCallResultOf: unopened, sourceObjectFields: unopened, observationOf: unopened, enumValueOf: unopened,
         summaryOf: unopened, declaredAt: unopened,
       }, { execution, mir, tir: body, ...liveness.value });
       assert.equal(analyzed.kind, "complete");

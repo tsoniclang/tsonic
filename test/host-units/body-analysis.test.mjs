@@ -575,7 +575,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   assert.equal(storage.kind, "ok", "the actual MIR-only Liveness producer completes");
   const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, sourceObjectHolding: () => ({ kind: "complete", value: null }),
-    sourceResultHolding: () => ({ kind: "complete", value: null }),
+    sourceCallResultOf: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
     carrierHoldingOf: (meter, carrier) => accountFailure(meter) ?? { kind: "complete",
       value: nativeCarrierHoldingOf(canonical.selectedNativeFacts.carrierHolding, carrier) },
@@ -6139,6 +6139,52 @@ test("a direct reference throw carries its original value through cleanup unless
   }
 });
 
+test("the Origins input for a creating call is a handle, not the referent or the later completion", async tester => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture, `
+    function transport(value:Promise<Native>):Promise<Native> { return value; }
+    async function load(value:Promise<Native>):Promise<Native> { return await value; }
+    export async function observe(value:Promise<Native>):Promise<Native> {
+      await transport(value); return await load(value);
+    }`, true, ["observe"], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
+      + " interface Promise<T> { then(accept:(value:T)=>void):void; }" }]);
+  const sentinel = new Error("captured the original receiving BodyAnalysis boundary");
+  const owner = pipelineWiring.bodyAnalysis.analyzeBodyRound;
+  let specimen;
+  tester.mock.method(pipelineWiring.bodyAnalysis, "analyzeBodyRound", (deps, round) => {
+    if (!round.tir.owner.endsWith(";observe]")) return owner(deps, round);
+    specimen = { deps, round };
+    throw sentinel;
+  });
+  assert.throws(() => analyzeHostProgram(input), error => error === sentinel);
+  const { deps, round } = specimen;
+  const [transport, load] = round.mir.blocks.map(block => block.terminator)
+    .filter(term => term.kind === "call" && term.callee.kind === "direct").map(call => call.callee.resolution);
+  assert.equal(transport.decision.result, load.decision.result);
+  assert.notEqual(transport.decision.completion.completion, load.decision.completion.completion);
+  const read = (callee, account = createAccount(input.limits.dataflow)) => deps.sourceCallResultOf(account, callee);
+  assert.deepEqual(read(transport), { kind: "complete", value: "reference" });
+  const account = createAccount(input.limits.dataflow);
+  const before = remainingWork(account);
+  assert.deepEqual(read(load, account), { kind: "complete", value: "handle" });
+  const spent = before - remainingWork(account);
+  for (let cap = 0; cap < spent; cap++) {
+    const limited = createAccount({ ...input.limits.dataflow, maximumWork: cap });
+    const stop = read(load, limited);
+    assert.equal(stop.kind, "resource-limit");
+    assert.equal(stop === accountFailure(limited), true);
+    assert.equal(read({ get decision() { assert.fail("no reached call after refusal"); } }, limited) === stop, true);
+  }
+  assert.deepEqual(read({ ...load, activation: transport.activation }), { kind: "complete", value: null });
+  assert.deepEqual(read({ ...load, decision: { ...load.decision, advertised: transport.decision.advertised } }),
+    { kind: "complete", value: null });
+  assert.deepEqual(read({ ...load, decision: { ...load.decision, completion: transport.decision.completion } }),
+    { kind: "complete", value: null });
+});
+
 test("ordinary reference call results retain their actual producer through direct, placed and copied values", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -6209,9 +6255,9 @@ test("ordinary reference call results retain their actual producer through direc
   assert.equal(source.kind, "complete");
   let holdingReads = 0;
   const read = (account, operation) => localReferenceProducerKind({ ...deps, account,
-    sourceResultHolding: (meter, callee) => {
+    sourceCallResultOf: (meter, callee) => {
       holdingReads += 1;
-      return deps.sourceResultHolding(meter, callee);
+      return deps.sourceCallResultOf(meter, callee);
     } }, round, () => source, operation, local);
   assert.equal(crossed.callee.resolution.decision.result, local.storage);
   assert.deepEqual(read(available, { ...selected, callee: crossed.callee }), { kind: "complete", value: null });
@@ -6260,9 +6306,10 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const ample = bounded(140753, 18815);
   assert.equal(ample.kind, "ok");
   const selectedOperandWork = 2 * 2 * 2;
+  const activationWork = 2 * 2 * 3;
   const summarySourceWork = 2 * ample.value.index.summaries.filter(row => row.key.kind === "body").length;
   const formalLookupWork = 4 * 5 + 2 * 9;
-  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + summarySourceWork + formalLookupWork
+  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + activationWork + summarySourceWork + formalLookupWork
     + callableEndWork(ample.value, 10);
   const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18040);

@@ -266,7 +266,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const producer = localReferenceProducerKind(deps, input, readySource, offered, local);
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
-        if (kind !== null && kind !== "opaque-input" && (offered?.kind === "call" || offered?.kind === "class-allocate"
+        if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "class-allocate"
           || offered?.kind === "assign" && interfaceReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;

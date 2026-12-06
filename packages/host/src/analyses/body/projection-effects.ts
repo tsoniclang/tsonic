@@ -201,7 +201,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
 
 export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
   source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
-  statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | "opaque-input" | null> {
+  statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | "handle" | "opaque-input" | null> {
   const { account } = deps;
   const prior = accountFailure(account);
   if (prior !== null) return prior;
@@ -256,7 +256,7 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
     const callee = node?.kind === "CallExpression" ? selectedSourceApplication(node)?.callee : undefined;
     if (callee === undefined || callee !== statement.callee.resolution || callee.decision.result !== local.storage)
       return { kind: "complete", value: null };
-    return deps.sourceResultHolding(account, callee);
+    return deps.sourceCallResultOf(account, callee);
   }
   const converted = interfaceReferenceOperand(statement.value, local.storage);
   if (converted?.kind === "place") {
