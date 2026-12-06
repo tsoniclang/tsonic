@@ -7143,6 +7143,23 @@ test("native string addition and compound assignment retain their operands, resu
   }
 });
 
+test("native text and integer addition requires an explicit conversion in either operand position", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "declare function String(value:number):string;" }];
+  for (const expression of ['"id:"+id', 'id+":id"', '"id:"+String(id)', 'String(id)+":id"']) {
+    const source = `export function format(id:Native):string { return ${expression}; }`;
+    const input = await buildNativeInt32Input(fixture, source, true, ["format"], {}, libraries);
+    const result = analyzeHostProgram(input);
+    if (expression.includes("String(")) {
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    } else {
+      assert.equal(result.kind, "refused");
+      assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.source, row.site.kind, row.site.origin.length]),
+        [["TSONIC_NATIVE_STRING_OPERANDS", "rules", "source", expression.length]]);
+    }
+  }
+});
+
 test("indexed iteration passes the native element of the actual array, not the checker's erased number", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

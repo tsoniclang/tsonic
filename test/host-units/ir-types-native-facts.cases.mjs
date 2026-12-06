@@ -12,7 +12,8 @@ export async function nativeFactsCases(suite, product) {
     const check = operands => product.nativeStringConcatenationOf(table, operands, index => terms[index], () => true);
     assert.equal(check([2, 1]), 0);
     assert.equal(check([1, 1]), 0);
-    for (const operands of [[2, 3], [0, 4], [5, 0], [2, 6], [0], [0, 0, 0]]) assert.equal(check(operands), "unavailable");
+    for (const operands of [[2, 4], [4, 2]]) assert.equal(check(operands), "mixed-native-scalar");
+    for (const operands of [[2, 3], [4, 4], [5, 0], [5, 4], [2, 6], [0], [0, 0, 0]]) assert.equal(check(operands), "unavailable");
     const reached = cap => {
       const reads = [];
       let work = 0;

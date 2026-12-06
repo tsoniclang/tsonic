@@ -310,25 +310,29 @@ export const nativeCarrierOf: NativeCarrierOf = (table, type, typeOf) => {
 
 export const nativeStringConcatenationOf: NativeStringConcatenationOf = (table, operands, typeOf, admit) => {
   if (operands.length !== 2) return "unavailable";
-  const stringType = (type: TyId | undefined) => {
+  const operandCarrier = (type: TyId | undefined) => {
     if (type === undefined || !Number.isSafeInteger(type) || type < 0 || Object.is(type, -0) || type >= table.terms.length) return "unavailable";
     const term = typeOf(type);
     if (term === null) return "resource-stop";
     if (term?.kind === "string") return type;
+    if (term?.kind === "primitive") return "scalar";
     if (term?.kind !== "literal") return "unavailable";
     const value = term.value;
-    if (value.kind !== "string") return "unavailable";
     const base = readLiteralBase(table, term.base, typeOf, { value, admit });
-    return base.kind === "resource-stop" ? "resource-stop" : base.kind === "type" && base.term.kind === "string" ? base.type : "unavailable";
+    if (base.kind !== "type") return base.kind === "resource-stop" ? "resource-stop" : "unavailable";
+    if (value.kind === "string") return base.term.kind === "string" ? base.type : "unavailable";
+    return base.term.kind === "primitive" ? "scalar" : "unavailable";
   };
   if (!admit(1, 0)) return "resource-stop";
   const first = operands[0];
-  const result = stringType(first);
-  if (typeof result !== "number") return result;
+  const result = operandCarrier(first);
+  if (result === "resource-stop" || result === "unavailable") return result;
   if (!admit(1, 0)) return "resource-stop";
   const second = operands[1];
-  const right = second === first ? result : stringType(second);
-  return right === "resource-stop" ? right : right === result ? result : "unavailable";
+  const right = second === first ? result : operandCarrier(second);
+  if (right === "resource-stop" || right === "unavailable") return right;
+  if (result === "scalar" || right === "scalar") return result === right ? "unavailable" : "mixed-native-scalar";
+  return right === result ? result : "unavailable";
 };
 
 const booleanOrAbsence: CategoryEvidence = { kind: "choice",

@@ -14,13 +14,16 @@ function floatingCandidate(term: TypeTerm | undefined): boolean {
     || term?.kind === "literal" && term.value.kind === "number";
 }
 
-export function refuseFloatingWidening(origin: () => Origin, work: RuleWork): Result<never> {
+type OperatorFailure = "lossy-floating-widening" | "mixed-native-scalar";
+
+export function refuseOperator(reason: OperatorFailure, origin: () => Origin, work: RuleWork): Result<never> {
   const retained = admitTypePublicationStep(work.typeWork, 1, 8);
   if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);
-  const code = hostDiagnosticCode("TSONIC_LOSSY_NATIVE_FLOATING_OPERAND");
+  const code = hostDiagnosticCode(reason === "mixed-native-scalar" ? "TSONIC_NATIVE_STRING_OPERANDS" : "TSONIC_LOSSY_NATIVE_FLOATING_OPERAND");
   return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
     site: { kind: "source", origin: origin() }, source: "rules", evidence: [], arguments: [], related: [], fix: null,
-    message: "The whole native integer domain does not fit the selected floating arithmetic operand." }] };
+    message: reason === "mixed-native-scalar" ? "Native string addition requires two string operands. Convert the non-string operand explicitly."
+      : "The whole native integer domain does not fit the selected floating arithmetic operand." }] };
 }
 
 function forms(operator: HirUnaryOperator | HirBinaryOperator): { readonly unary: boolean; readonly binary: boolean } {
@@ -62,7 +65,7 @@ function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId
 
 export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | HirBinaryOperator, operands: readonly TypeEvidence[],
   occurrence: NodeRef, origin: Origin | null, qualification: OperatorQualification | null,
-  work: RuleWork): OperationDecision | TypePublicationStop | { readonly kind: "lossy-floating-widening" } {
+  work: RuleWork): OperationDecision | TypePublicationStop | { readonly kind: "operator-refusal"; readonly reason: OperatorFailure } {
   const prior = admitTypePublicationStep(work.typeWork, 0);
   if (prior !== null) return prior;
   if (qualification?.kind === "class-test" && operator !== "instanceof")
@@ -171,7 +174,8 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     }
   }
   const neighbor = terms[1];
-  if (operator === "+" && (carrier.kind === "string" || carrier.kind === "literal" && carrier.value.kind === "string")) {
+  if (operator === "+" && (carrier.kind === "string" || carrier.kind === "literal" && carrier.value.kind === "string"
+    || neighbor?.kind === "string" || neighbor?.kind === "literal" && neighbor.value.kind === "string")) {
     const table = viewTypes(deps.types);
     const retained = admitTypePublicationStep(work.typeWork, 1, 1);
     if (retained !== null) return retained;
@@ -181,6 +185,7 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     const result = nativeStringConcatenationOf(table, types, type => type === left.type ? carrier : type === right.type ? neighbor
       : admit(1, 0) ? table.terms[type] : null, admit);
     if (stopped !== null) return stopped;
+    if (result === "mixed-native-scalar") return { kind: "operator-refusal", reason: result };
     if (typeof result === "number") {
       const decision = admitTypePublicationStep(work.typeWork, 1, 3);
       if (decision !== null) return decision;
@@ -211,7 +216,7 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         return notDecidedYet(`the actual selected floating arithmetic law for ${operator} over ${named} at ${at(occurrence)}`, origin);
       if (selected.reason === "width")
         return notDecidedYet(`the actual selected native integer width for ${operator} over ${named} at ${at(occurrence)}`, origin);
-      if (selected.reason === "lossy") return { kind: "lossy-floating-widening" };
+      if (selected.reason === "lossy") return { kind: "operator-refusal", reason: "lossy-floating-widening" };
       if (selected.reason !== "not-floating")
         return notDecidedYet(`the selected native floating operand association for ${operator} over ${named} at ${at(occurrence)}`, origin);
     }

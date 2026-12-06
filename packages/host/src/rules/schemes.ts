@@ -14,7 +14,7 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys,
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
-import { decideOperator, refuseFloatingWidening } from "./operators.js";
+import { decideOperator, refuseOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { MemberSuspension } from "./member-pause.js";
 import type { MemberDestination, MemberOwner, MemberPhase, MemberStep, ReachedAccessorGetter } from "./member-pause.js";
@@ -378,7 +378,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);
       if (operation.kind === "refused") return operation;
-      if (operation.kind === "lossy-floating-widening") return refuseFloatingWidening(input.origin, work);
+      if (operation.kind === "operator-refusal") return refuseOperator(operation.reason, input.origin, work);
       if (operation.kind !== "selected") return refuseTypeConstruction(work.typeWork, operation, input.origin(), work.unit);
       if (variable === null && value.result !== operation.result)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);
