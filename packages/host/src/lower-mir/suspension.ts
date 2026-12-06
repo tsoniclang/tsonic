@@ -1,0 +1,89 @@
+import { requirePresent } from "../diag/index.js";
+import type { TyId } from "../ids/contract.js";
+import type { Expression, NodeHeader } from "../ir-hir/contract.js";
+import type { TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import { rawValueTypeOf } from "../ir-tir/index.js";
+import { unwindToHandler } from "./bindings.js";
+import { finishReturn } from "./control.js";
+import type { Lowering, Work } from "./model.js";
+import { callerDefect, failure, notLoweredYet, siteOf, workNode } from "./model.js";
+import { held, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { buildDetachedBlock, enterBlock, newBlock, terminate } from "./state.js";
+
+type Suspension = Extract<Expression<TypedPhase>, { readonly kind: "AwaitExpression" | "YieldExpression" }>;
+
+export function enterSuspension(lowering: Lowering, node: Suspension,
+  prepareValue: (lowering: Lowering, payload: TypedValue, node: NodeHeader) => void): boolean {
+  const phase = node.tsonic;
+  const outcome = phase.protocol;
+  const result = rawValueTypeOf(phase);
+  if (node.kind === "AwaitExpression") {
+    if (!lowering.body.asynchronous || outcome.kind !== "decided" || outcome.decision.kind !== "await")
+      return callerDefect("an await requires its own selected protocol in an asynchronous body", node.origin);
+    const protocol = outcome.decision;
+    if (result !== protocol.value) return callerDefect("an await destination must retain its selected result carrier", node.origin);
+    let input: TyId | null = null;
+    if (protocol.steps.length !== 0) {
+      const step = protocol.steps[0];
+      if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
+        return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+      const operation = step.operation.decision;
+      if (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind")
+        return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+      if (operation.result !== result || operation.operands.length !== 1 || operation.operands[0] === undefined)
+        return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
+      input = operation.operands[0];
+    }
+    prepareValue(lowering, phase, node);
+    lowering.work.push({ kind: "suspend", form: "await", node, result, input }, { kind: "expression", node: node.expression });
+    return true;
+  }
+  if (!lowering.body.generator || outcome.kind !== "decided") return callerDefect("a yield requires its selected generator protocol", node.origin);
+  const protocol = outcome.decision;
+  if (node.asteriskToken !== null) return notLoweredYet("the selected execution of a delegated iterator", node.origin);
+  if (protocol.kind !== "yield" || protocol.asynchronous !== lowering.body.asynchronous
+    || protocol.value !== lowering.body.yielded || protocol.completion !== lowering.body.completion || protocol.sent !== lowering.body.sent
+    || protocol.sent !== null && protocol.sent !== result)
+    return callerDefect("a yield must retain its generator's yielded, resumed and completion channels", node.origin);
+  if (protocol.steps.length !== 0) return notLoweredYet("a yield protocol with separate selected operations", node.origin);
+  prepareValue(lowering, phase, node);
+  if (protocol.sent === null && lowering.work.at(-1)?.kind !== "discard")
+    return callerDefect("a consumed yield result requires its selected sent channel", node.origin);
+  const operand = node.expression;
+  lowering.work.push({ kind: "suspend", form: operand === null ? "yield-empty" : "yield", node, result, input: protocol.value });
+  if (operand !== null) lowering.work.push({ kind: "expression", node: operand });
+  return true;
+}
+
+export function finishSuspension(lowering: Lowering, { node, form, result, input }: Extract<Work, { readonly kind: "suspend" }>): boolean {
+  const source = form === "yield-empty" ? null : popOperand(lowering, failure("a suspension requires its evaluated operand", node.origin));
+  if (source !== null && input !== null && input !== source.storage)
+    return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const site = siteOf(lowering.body, node);
+  const destination = temporary(lowering, result, site);
+  if (destination === null) return false;
+  const consumer = requirePresent(lowering.work.at(-1), failure("a suspension requires its actual continuation", node.origin));
+  const resume = newBlock(lowering.state, siteOf(lowering.body, workNode(consumer)));
+  if (resume === null) return false;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  const step = { protocol: 0, step: 0 };
+  if (form === "await") {
+    const handle = requirePresent(source ?? undefined, failure("an await requires its evaluated handle", node.origin));
+    terminate(lowering.state, { ...site, kind: "await", operand: handle.operand, destination, resume, unwind, step });
+  } else {
+    const completion = lowering.body.completion;
+    const returned = temporary(lowering, completion, site);
+    if (returned === null) return false;
+    const target = newBlock(lowering.state, site);
+    if (target === null) return false;
+    const type = lowering.typeOf(completion);
+    if (!buildDetachedBlock(lowering.state, target, () => finishReturn(lowering, node,
+      type.kind === "intrinsic" && type.intrinsic === "void" ? null : held(returned, completion, site)))) return false;
+    terminate(lowering.state, { ...site, kind: "yield", operand: source?.operand ?? null, destination, resume, return: { target, destination: returned }, unwind, step });
+  }
+  enterBlock(lowering.state, resume);
+  pushOperand(lowering, held(destination, result, site));
+  return true;
+}

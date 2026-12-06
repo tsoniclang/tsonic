@@ -86,7 +86,7 @@ const UNIT = { request: { query: "mirBody", key: ["unit"] }, position: { kind: "
 // The coverage gate: every runtime file of lower-mir at 100% of lines, branches and functions over this bank and the
 // case modules it loads; the type-only contract is not applicable.
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "accessors", "array-initialization", "class-construction"]
+const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "accessors", "array-initialization", "class-construction", "suspension"]
   .map(name => resolve(repository, `packages/host/dist/lower-mir/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
@@ -4888,7 +4888,8 @@ test("first producer: the frontier is one check that names what it met", () => {
   // Bodies and parameter rows.
   const activated = lower(returning("frontier.async", a, undefined, undefined, { extra: { asynchronous: true } }));
   assert.deepEqual(activated.blocks.map(block => block.terminator.kind), ["return"]);
-  refused(returning("frontier.generator", a, undefined, undefined, { extra: { generator: true } }), "a generator body");
+  const generator = lower(returning("frontier.generator", a, undefined, undefined, { extra: { generator: true, yielded: T.bool, sent: T.unknown } }));
+  assert.deepEqual(generator.blocks.map(block => block.terminator.kind), ["return"]);
   refused(returning("frontier.rest", a, [["a", "rest", T.int32]]), "a parameter of role rest");
   // Statements and expressions.
   refused(shaped("frontier.statement", [["a", "required", T.int32]], T.int32,
@@ -5973,6 +5974,38 @@ test("WT-9 take: a yield has the three exits resume, consumer finish and unwind"
   assert.equal(incremented(finished), 0);
   assert.deepEqual(labelled(program, nodesOn(finished)), ["yield i"]);
   assert.equal(exit("unwind").end, "unwind");
+});
+
+test("a direct yield keeps its sent value separate from a consumer's equal-typed return", () => {
+  const name = "suspension.sent";
+  const builder = builders(name);
+  const selection = protocol("yield", [], T.int32, T.bool, { sent: T.bool });
+  const program = typedBody(name, { signature: signature(name, [["value", T.int32]], T.unknown), completion: T.bool,
+    yielded: T.int32, sent: T.bool, generator: true, params: [[0, "required", T.int32]], locals: [["value", "parameter", T.int32]],
+    root: builder.block(builder.returns({ $: "yield", ...builder.yields(builder.id("value", 0, T.int32), T.bool, selection) })) });
+  const mir = lower(program);
+  const [point] = at(mir, program.at("yield"), "yield");
+  const term = point.record;
+  assert.deepEqual(term.step, { protocol: 0, step: 0 });
+  assert.deepEqual(term.operand, { kind: "place", place: 0 });
+  assert.notEqual(term.resume, term.return.target);
+  assert.notEqual(term.destination, term.return.destination);
+  for (const [kind, destination] of [["resume", term.destination], ["return", term.return.destination]]) {
+    const path = walk(mir, { decide: event => event.kind === "yield" ? kind : "normal" });
+    assert.equal(path.end, "return");
+    assert.deepEqual(path.events.at(-1).record.value, { kind: "place", place: destination });
+  }
+  assert.equal(walk(mir, { decide: event => event.kind === "yield" ? "unwind" : "normal" }).end, "unwind");
+  const count = mir.locals.length + mir.places.length + mir.constants.length + recordsOf(mir).length;
+  for (let maximumRecords = 0; maximumRecords < count; maximumRecords++) {
+    const refused = produced({ ...deps, limits: { maximumRecords } }, program.tir, []);
+    assert.equal(refused.kind, "refused");
+    assert.equal("value" in refused, false);
+  }
+  assert.deepEqual(produced({ ...deps, limits: { maximumRecords: count } }, program.tir, []).value, mir);
+  for (const crossed of [{ ...program.tir, generator: false }, { ...program.tir, completion: T.int32 },
+    { ...program.tir, sent: T.int32 }, { ...program.tir, yielded: T.bool }])
+    assert.throws(() => produced(deps, crossed, []), error => defectOfLowerMir(error) && error.cause.origin === point.record.origin);
 });
 
 test("WT-9 guarded: every exit of a suspension passes through the enclosing cleanup once", () => {

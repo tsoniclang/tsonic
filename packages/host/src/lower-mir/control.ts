@@ -12,6 +12,20 @@ import { beginLocalScope, bindIndexedTuple, cleanupEntry, declareCatchLocal, dec
 import type { ReadAnchor } from "./state.js";
 import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
 
+export function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
+  let cleanup = lowering.protection;
+  while (cleanup !== null && cleanup.cleanup === null) cleanup = cleanup.outer;
+  if (cleanup !== null) {
+    const heldResult = result?.pendingRead !== true ? result : result.kind === "plain"
+      ? readPlace(lowering, result.operand.place, result.storage, result.site) : saveRead(lowering, result);
+    if (result !== null && heldResult === null) return false;
+    if (!leaveProtectedScopes(lowering, null, null, node, "control")) return false;
+    result = heldResult;
+  }
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "return", value: result?.operand ?? null });
+  return true;
+}
+
 export function enterConditional(lowering: Lowering, node: ConditionalExpression<TypedPhase>): boolean {
   const condition = popOperand(lowering, failure("a conditional completed without its control", node.origin));
   const selected = node.tsonic.selection;

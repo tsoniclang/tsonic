@@ -14,11 +14,12 @@ import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
-import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIndexedForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
+import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIndexedForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
-import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
+import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
+import { enterSuspension, finishSuspension } from "./suspension.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
@@ -56,7 +57,6 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
   const root = body.root;
   if (body.bindings.kind !== "instantiated")
     return callerDefect("LowerMir requires the selected complete body instance, not its parametric template", root.origin);
-  if (body.generator) return notLoweredYet("a generator body", root.origin);
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
     signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
     exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
@@ -205,7 +205,7 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "index-receiver" ? indexReceiver(lowering, next)
         : next.kind === "index-key" ? indexKey(lowering, next)
         : next.kind === "void-result" ? pushLiteral(lowering, next.node, next.storage, { kind: "absence" })
-        : next.kind === "await" ? finishAwait(lowering, next)
+        : next.kind === "suspend" ? finishSuspension(lowering, next)
         : next.kind === "operation" ? operation(lowering, next)
           : next.kind === "narrow" ? narrow(lowering, next.node, next.narrowing)
             : next.kind === "label-end" ? endLabel(lowering, next.node, next.scope)
@@ -666,31 +666,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "PostfixUnaryExpression": return update(lowering, node, node.operand, node.tsonic, true);
     case "TypeOfExpression":
     case "VoidExpression": return unary(lowering, node, node.expression, node.tsonic);
-    case "AwaitExpression": {
-      const phase = node.tsonic;
-      const outcome = phase.protocol;
-      if (!body.asynchronous || outcome.kind !== "decided" || outcome.decision.kind !== "await")
-        return callerDefect("an await requires its own selected protocol in an asynchronous body", node.origin);
-      const protocol = outcome.decision;
-      const result = rawType(phase);
-      if (result !== protocol.value)
-        return callerDefect("an await destination must retain its selected result carrier", node.origin);
-      let input: TyId | null = null;
-      if (protocol.steps.length !== 0) {
-        const step = protocol.steps[0];
-        if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
-          return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
-        const operation = step.operation.decision;
-        if (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind")
-          return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
-        if (operation.result !== result || operation.operands.length !== 1 || operation.operands[0] === undefined)
-          return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
-        input = operation.operands[0];
-      }
-      value(lowering, phase, node);
-      lowering.work.push({ kind: "await", node, result, input }, { kind: "expression", node: node.expression });
-      return true;
-    }
+    case "AwaitExpression": case "YieldExpression": return enterSuspension(lowering, node, value);
     case "NewExpression": {
       value(lowering, node.tsonic, node);
       return beginConstruction(lowering, node, node.tsonic.classConstruction);
@@ -715,24 +691,6 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   }
 }
 
-function finishAwait(lowering: Lowering, { node, result, input }: Extract<Work, { readonly kind: "await" }>): boolean {
-  const handle = popOperand(lowering, failure("an await requires its evaluated operand", node.origin));
-  if (input !== null && input !== handle.storage)
-    return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
-  if (!saveBeforeControl(lowering, true, true)) return false;
-  const site = siteOf(lowering.body, node);
-  const destination = temporary(lowering, result, site);
-  if (destination === null) return false;
-  const consumer = requirePresent(lowering.work.at(-1), failure("an await requires its actual continuation", node.origin));
-  const resume = newBlock(lowering.state, siteOf(lowering.body, workNode(consumer)));
-  if (resume === null) return false;
-  const unwind = unwindToHandler(lowering, node);
-  if (unwind === null) return false;
-  terminate(lowering.state, { ...site, kind: "await", operand: handle.operand, destination, resume, unwind, step: { protocol: 0, step: 0 } });
-  enterBlock(lowering.state, resume);
-  pushOperand(lowering, held(destination, result, site));
-  return true;
-}
 
 function tupleValue(lowering: Lowering, pending: Extract<Work, { readonly kind: "tuple-value" }>): boolean {
   const { node, position } = pending;
@@ -1298,19 +1256,5 @@ function complete(lowering: Lowering, { node, result: transport }: Extract<Work,
     if (unwind === null) return false;
     terminate(lowering.state, { ...site, kind: "throw", operand: result.operand, unwind });
   } else return finishReturn(lowering, node, result);
-  return true;
-}
-
-function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
-  let cleanup = lowering.protection;
-  while (cleanup !== null && cleanup.cleanup === null) cleanup = cleanup.outer;
-  if (cleanup !== null) {
-    const heldResult = result?.pendingRead !== true ? result : result.kind === "plain"
-      ? readPlace(lowering, result.operand.place, result.storage, result.site) : saveRead(lowering, result);
-    if (result !== null && heldResult === null) return false;
-    if (!leaveProtectedScopes(lowering, null, null, node, "control")) return false;
-    result = heldResult;
-  }
-  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "return", value: result?.operand ?? null });
   return true;
 }
