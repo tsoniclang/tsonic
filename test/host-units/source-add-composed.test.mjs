@@ -379,10 +379,18 @@ test("a selected overload keeps its own header and separate actual implementatio
   `;
   const refusedInput = analysisInput(fixture, "sdk-minimal", refusedSource, ["run"]);
   const lower = wiring.lowerMir.lowerToMir;
+  const lowered = [];
   try {
-    wiring.lowerMir.lowerToMir = () => assert.fail("an unproved selected native result must not reach LowerMir");
+    wiring.lowerMir.lowerToMir = (deps, body, internal, entries) => {
+      assert.equal(body.root.kind, "SourceFile", "an unproved caller must not reach LowerMir");
+      assert.equal(body.root.origin.module, refusedInput.snapshot.entryPoint);
+      lowered.push(body.body);
+      return lower(deps, body, internal, entries);
+    };
     const refused = analyzeHostProgram(refusedInput);
     assert.equal(refused.kind, "refused");
+    assert.equal("value" in refused, false);
+    assert.equal(lowered.length, 1, "the independent module initialization still completes");
     assert.equal(refused.diagnostics.length, 1);
     const [diagnostic] = refused.diagnostics;
     assert.equal(diagnostic.source, "pipeline");
