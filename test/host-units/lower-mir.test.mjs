@@ -3426,7 +3426,7 @@ test("call frontiers and mismatched selected inputs never invent a callee, recei
     ["deferred", node => { node.tsonic.application = { kind: "deferred", deferred: { invocation: { rule: "embed", input: null }, result: T.int32 } }; }, true, "a deferred call application"],
     ["crossed-static-qualifier", node => {
       node.tsonic.application.decision.receiver = { node: node.expression.id, sequenceTerminal: null };
-    }, true, "a static method call must retain its selected qualifier, not an instance receiver"],
+    }, true, "a method call must retain its selected member and actual receiver occurrence"],
     ["direct-local", node => { node.expression.tsonic.resolution = { kind: "local", local: { body: bodyId("direct.local"), local: 0 } }; }, true,
       "a direct call needs its actual named declaration or class qualifier"],
     ["foreign-local", node => {

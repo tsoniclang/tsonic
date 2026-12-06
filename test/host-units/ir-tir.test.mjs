@@ -6388,11 +6388,11 @@ test("binding verification reads only the actual owning formal inventory, not un
   const findings = [];
   const emit = (rule, node, detail) => findings.push({ rule, node: node?.id ?? null, detail });
   const structure = structureOf(body);
-  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
   assert.deepEqual(findings, []);
   assert.equal(reads, 1, "the same ready owning parameter row inventory is indexed once");
   sources.delete(body.body);
-  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
   assert.equal(findings.some(value => value.rule === "parameter-order"), true,
     "a missing owning inventory is not silently accepted as a parameter match");
 });
@@ -6430,7 +6430,7 @@ test("capture binding verification indexes each demanded owner's formal local re
     const findings = [];
     const emit = (rule, node) => findings.push({ rule, node: node?.id ?? null });
     const sources = new Map(input.source.bodies.map(source => [source.body, source]));
-    verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+    verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
     assert.deepEqual(findings, []);
     assert.equal(inventoryReads, 1, "all captured formals borrow the same actual demanded-owner inventory");
     assert.equal(localReads, count * 2, "one formal index read and one exact local match per captured formal");
@@ -6438,14 +6438,14 @@ test("capture binding verification indexes each demanded owner's formal local re
       findings.length = 0;
       body.root.tsonic.closure = deferred(saved.map((capture, position) => position === index
         ? { ...capture, incoming: position === count ? { kind: "parameter", passing: "by-value" } : { kind: "binding" } } : capture));
-      verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+      verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
       assert.equal(findings.some(finding => finding.rule === "closure-capture-binding"), true,
         "a pattern-bound child remains its own binding and a real formal retains its exact passing evidence");
     }
     findings.length = 0;
     body.root.tsonic.closure = deferred(saved.map((capture, index) => index === 0
       ? { ...capture, local: { ...capture.local, local: -0 }, incoming: { kind: "parameter", passing: "move" } } : capture));
-    verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+    verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
     assert.equal(findings.some(finding => finding.rule === "capture-qualified"), true);
     assert.equal(findings.some(finding => finding.rule === "closure-capture-binding"), false,
       "a nonidentical local index cannot borrow another formal's passing evidence");
@@ -6539,7 +6539,7 @@ test("placed initializer modes use the actual authored creator and qualified inc
   const sources = new Map([[outer.body, outer]]);
   const verify = () => {
     const findings = [];
-    verifyBindingSlots(body, structureOf(body), originals, sources, input.module.bodies, input.bodyOf, input.nodeOf,
+    verifyBindingSlots(body, structureOf(body), originals, sources, input.module.bodies, input,
       (rule, node) => findings.push({ rule, node: node?.id ?? null }), admitFixtureRead());
     return findings;
   };
@@ -6555,8 +6555,8 @@ test("placed initializer modes use the actual authored creator and qualified inc
   const previous = outer.locals[0];
   outer.locals[0] = { ...previous, role: "capture", capturedFrom: { body: fixture.outer.body, local: 0 } };
   assert.deepEqual(checkTirAdmissionCuts(admitFixtureRead, (admit, read) =>
-    verifyBindingSlots(body, structureOf(body), originals, sources, input.module.bodies, input.bodyOf,
-      reference => { read("nodeOf"); return input.nodeOf(reference); },
+    verifyBindingSlots(body, structureOf(body), originals, sources, input.module.bodies,
+      { ...input, nodeOf: reference => { read("nodeOf"); return input.nodeOf(reference); } },
       (_rule, _node, detail) => assert.fail(detail), admit)), ["nodeOf"]);
   outer.locals[0] = previous;
   input.nodeOf = () => null;
@@ -9575,23 +9575,23 @@ test("header binding verification reads only its actual owning checked and publi
   const findings = [];
   const emit = (rule, node, detail) => findings.push({ rule, node: node?.id ?? null, detail });
   const structure = structureOf(body);
-  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
   assert.deepEqual(findings, []);
   assert.equal(reads, 1, "the actual owning formal inventory is indexed once");
   sources.delete(body.body);
-  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+  verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
   assert.equal(findings.some(value => value.rule === "parameter-order"), true,
     "a missing owning inventory is not silently accepted");
 });
 
 test("nested header ownership reads only the exact parametric callable publication", async () => {
   const { verifyBindingSlots } = await import("../../packages/host/dist/ir-tir/verify-instances.js");
-  const { walkSyntaxTree } = await import("../../packages/host/dist/ir-hir/index.js");
+  const { nativeFactsFixture } = await import("./fixtures/native-facts.mjs");
   for (const kind of ["FunctionExpression", "FunctionDeclaration"]) {
     const fixture = genericFunctionScenario();
     const body = fixture.outer;
     const nested = fixture.functionTemplate;
-    const input = fixture.inputFor(body);
+    const input = { ...fixture.inputFor(body), selectedNativeFacts: nativeFactsFixture({ captureFreeCallableCreation: "native-value" }) };
     const callable = kind === "FunctionExpression" ? nested.root
       : { ...nested.root, kind, tsonic: nested.root.tsonic.callable };
     body.root.statements.nodes[0] = kind === "FunctionDeclaration" ? { kind: "ready-callable", node: callable }
@@ -9601,18 +9601,20 @@ test("nested header ownership reads only the exact parametric callable publicati
     const findings = [];
     const emit = (rule, node) => findings.push({ rule, node: node?.id ?? null });
     const queries = [];
-    let publication = nested;
+    const child = { ...nested, root: callable.body };
+    let publication = child;
     const bodyOf = instance => { queries.push(instance); return publication; };
-    const verify = () => verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, bodyOf, input.nodeOf, emit, admitFixtureRead());
+    const verify = () => verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, { ...input, bodyOf }, emit, admitFixtureRead());
     verify();
     assert.deepEqual(findings, [], kind);
     assert.deepEqual(queries, [{ body: nested.body, bindings: { kind: "parametric" } }]);
     assert.deepEqual(checkTirAdmissionCuts(admitFixtureRead, (admit, read) =>
-      verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, instance => {
+      verifyBindingSlots(body, structure, fixture.functionNodes, sources, input.module.bodies, { ...input, bodyOf: instance => {
         read("bodyOf");
         return bodyOf(instance);
-      }, input.nodeOf, emit, admit)), ["bodyOf"]);
-    for (const wrong of [null, { ...nested, body: body.body }, { ...nested, owner: body.owner }, fixture.instances[0]]) {
+      } }, emit, admit)), ["bodyOf"]);
+    for (const wrong of [null, { ...child, body: body.body }, { ...child, owner: body.owner }, fixture.instances[0],
+      ...(kind === "FunctionExpression" ? [{ ...child, root: { ...child.root } }] : [])]) {
       publication = wrong;
       findings.length = 0;
       verify();
@@ -9628,7 +9630,7 @@ test("nested header ownership reads only the exact parametric callable publicati
     verify();
     assert.equal(queries.length, 0, "a genuinely bodyless callable demands no publication");
     selected.template = { ...template, body: body.body };
-    publication = nested;
+    publication = child;
     verify();
     assert.deepEqual(queries, [{ body: body.body, bindings: { kind: "parametric" } }],
       "a foreign occurrence cannot become the current root merely by claiming its body key");
@@ -9668,7 +9670,7 @@ test("capture binding verification indexes each demanded owner's formal local re
     const findings = [];
     const emit = (rule, node) => findings.push({ rule, node: node?.id ?? null });
     const sources = new Map(input.source.bodies.map(source => [source.body, source]));
-    const verify = () => verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input.bodyOf, input.nodeOf, emit, admitFixtureRead());
+    const verify = () => verifyBindingSlots(body, structureOf(body), fixture.functionNodes, sources, input.module.bodies, input, emit, admitFixtureRead());
     verify();
     assert.deepEqual(findings, []);
     assert.equal(inventoryReads, 1, "all captured formals borrow the same actual demanded-owner inventory");

@@ -1474,22 +1474,23 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     const reference = verifyOptionalReferenceConversion(input, inventory, node, original, fields, admit, emit);
     if (reference !== null) return { kind: "resource-stop", stop: reference };
     const conversion = typedValueOf(node)?.conversion;
-    if (conversion?.kind === "convert" && conversion.operation.decision.operation.embedding.kind === "native-sum") {
+    const decision = conversion?.kind === "convert" ? conversion.operation.decision : null;
+    const operation = decision?.operation;
+    if (conversion?.kind === "convert" && decision !== null && operation?.kind === "conversion" && operation.embedding.kind === "native-sum") {
       const entered = admit({ kind: "native-signature-proof", work: 11, records: 0 });
       if (entered !== null) return { kind: "resource-stop", stop: entered };
-      const decision = conversion.operation.decision;
-      const { from, to, embedding } = decision.operation;
+      const { from, to, embedding } = operation;
       const originalParent = original?.parent == null ? undefined : inventory.sourceNodes.get(original.parent);
       const typedParent = originalParent === undefined ? undefined : inventory.typedOfSource.get(originalParent);
-      const proof = embedding.kind === "native-sum" ? embedding.proof : null;
-      const step = proof?.steps[0];
+      const proof = embedding.proof;
+      const step = proof.steps[0];
       const completion = step?.to.root;
       const actualOwner = inventory.original?.owner;
-      if (embedding.kind !== "native-sum" || conversion.role !== "return" || original === undefined
+      if (conversion.role !== "return" || original === undefined
         || originalParent?.kind !== "ReturnStatement" || originalParent.expression !== original
         || typedParent?.kind !== "ReturnStatement" || typedParent.expression !== node || to !== body.completion
         || decision.kind !== "selected" || decision.execution.kind !== "pure" || conversion.operation.permissionScope !== null
-        || proof === null || proof.conclusion !== 0 || proof.steps.length !== 1 || step?.rule !== "union-injection"
+        || proof.conclusion !== 0 || proof.steps.length !== 1 || step?.rule !== "union-injection"
         || step.premises.length !== 0 || step.from.path.length !== 0 || step.to.path.length !== 0
         || !sameSourceReference(step.from.root, { kind: "body", value: { body: body.body, node: node.id } })
         || completion?.kind !== "item" || actualOwner === undefined || completion.value.owner !== actualOwner) {
