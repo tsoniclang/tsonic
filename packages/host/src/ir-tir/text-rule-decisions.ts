@@ -271,7 +271,7 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("from", "t", value => referenceWork("t", value.conversion.from), typeReader)
     .field("to", "t", value => referenceWork("t", value.conversion.to), typeReader)
     .field("fit", "ArgumentFit", value => scalarWork("ArgumentFit", value.conversion.kind),
-      literalReader<ArgumentConversion["kind"]>("ArgumentFit", ["integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]))
+      literalReader<ArgumentConversion["kind"]>("ArgumentFit", ["integer-widen","integer-check-abort","integer-check-unwind","integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]))
     .finish((parameter, argument, component, from, to, kind) => ({
       kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
     })));

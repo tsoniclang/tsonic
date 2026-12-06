@@ -4,7 +4,7 @@ import { requirePresent } from "../../diag/index.js";
 import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
-import { localOwnershipOfMir, visitMirControlEdges } from "../../ir-mir/index.js";
+import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
 import { callSummary, isCallError, isLeastCall, isValueCall } from "./calls.js";
@@ -281,11 +281,15 @@ function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
   const { account } = deps;
   const admitted = chargeWork(account, 1);
   if (admitted !== null) return admitted;
-  const { operation, execution, result } = invoke.operation.decision;
+  const selected = invoke.operation;
+  const { operation, execution, result } = selected.decision;
   const destination = invoke.destination;
-  if (operation.kind !== "native-operator" || execution.kind !== "invocation" || execution.failure === "none"
-    || (execution.failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
-    || execution.writesStorage || invoke.step !== null || destination === null)
+  const failure = mirInvocationFailureOf(selected);
+  const primitive = operation.kind === "native-operator" && execution.kind === "invocation" && !execution.writesStorage
+    || operation.kind === "conversion" && execution.kind === "pure";
+  if (!primitive || failure === null || failure === "none"
+    || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
+    || invoke.step !== null || destination === null)
     return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   const place = body.places[destination];
   if (place?.base.kind !== "local" || place.storage !== result)

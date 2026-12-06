@@ -20,7 +20,7 @@ const owner = "packages/host/src/ir-infer";
 const emitted = resolve(repository, "packages/host/dist/ir-infer");
 const runtimeNames = ["index", "print", "parse", "text-data", "text-decisions", "text-evidence", "text-capture-values", "text-pointers",
   "text-captures", "text-constraints", "text-contributions", "text-decision-values", "text-rule-inputs", "text-invocations", "text-operations",
-  "verify", "verify-contributions", "verify-solution", "inferred-parts", "capture-law", "text-errors"];
+  "verify", "verify-contributions", "verify-solution", "inferred-parts", "capture-law", "embedding", "text-errors"];
 const runtimeFiles = runtimeNames.map(name => resolve(emitted, `${name}.js`));
 const ownedSources = ["contract", ...runtimeNames].map(name => `${owner}/${name}.ts`).sort();
 const dependencies = ["ids", "diag", "ir-types", "ir-hir", "step"];
@@ -4202,9 +4202,22 @@ test("the public runtime index contains exactly its approved canonical own-contr
     constraints: [{ ...constraintSet(), evidence: [inferenceValue()] }], solution: null }), [],
     "Real type evidence without a binding vector contributes no invented binding owner.");
   exercisedPorts.add("inferenceBindingSites");
+  const from = { root: { kind: "body", value: { body, node: 0 } }, path: [] }, to = { ...from, path: [{ kind: "parameter", signature: 0, index: 0 }] };
+  for (const [flow, fit] of [[{ kind: "fits" }, "integer-widen"], [{ kind: "checked", failure: "unwind" }, "integer-check-unwind"],
+    [{ kind: "checked", failure: "abort" }, "integer-check-abort"]]) {
+    assert.equal(product.integerArgumentFitOf(flow), fit);
+    assert.equal(product.isIntegerArgumentFit(fit), true);
+    const selected = product.scalarEmbeddingOf(fit, from, to);
+    assert.equal(selected.conversion, "numeric");
+    assert.equal(product.integerEmbeddingMatches(flow, selected.check), true);
+    assert.equal(selected.proof.steps[0].from === from && selected.proof.steps[0].to === to, true);
+    assert.equal(product.integerEmbeddingMatches({ kind: "unavailable" }, selected.check), false);
+  }
+  for (const port of ["integerArgumentFitOf", "isIntegerArgumentFit", "integerEmbeddingMatches", "scalarEmbeddingOf"]) exercisedPorts.add(port);
   deepEqual(Object.keys(product).sort(), ["parseConstraints", "parseContributions", "parseInferenceGroup", "parseSolution",
     "printConstraints", "printContributions", "printInferenceGroup", "printSolution", "verifyInference", "inferredPartsOf", "inferredPartKey",
-    "compareContributionKeys", "captureRequiresLocation", "sameCaptureSource", "inferenceBindingSites"].sort(), "The exact current canonical public ports are exported.");
+    "compareContributionKeys", "captureRequiresLocation", "sameCaptureSource", "inferenceBindingSites", "integerArgumentFitOf",
+    "isIntegerArgumentFit", "integerEmbeddingMatches", "scalarEmbeddingOf"].sort(), "The exact current canonical public ports are exported.");
   deepEqual(readdirSync(resolve(repository, owner)).filter(name => name.endsWith(".ts")).sort(),
     ["contract.ts", ...runtimeNames.map(name => `${name}.ts`)].sort());
 });
@@ -4869,7 +4882,7 @@ test("semantic inference values retain every original cause and position through
 });
 
 test("the independent logic inventory includes every approved port and every named final-record rule", () => {
-  assert.equal(exercisedPorts.size, 15);
+  assert.equal(exercisedPorts.size, 19);
   deepEqual([...inputArms.constraints].sort(), ["eq", "flow", "literal", "op", "member", "index", "call", "construct",
     "construct-literal", "protocol", "refine", "discharge", "default", "closure"].sort());
   deepEqual([...inputArms.variables].sort(), ["signature", "local", "binder", "literal"].sort());

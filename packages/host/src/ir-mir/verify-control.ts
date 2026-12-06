@@ -10,7 +10,7 @@ import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexCh
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirControlProjection, MirExecutionEdge, MirExecutionPoint, MirFixedControlEdge, MirRule, MirSite, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite, VisitMirControlEdges } from "./contract.js";
-import type { MirOperand, MirStatement } from "./contract.js";
+import type { MirRvalue, MirStatement } from "./contract.js";
 import { hasUnwindKind, prepareExecutionGraph } from "./completion.js";
 import type { CleanupDeparture } from "./verify-departure.js";
 import { verifyRequiredDepartures } from "./verify-departure.js";
@@ -850,7 +850,8 @@ export function verifySelections(
     for (const selected of selection.decision.selectedDeclarations) definition(selected, site);
     if (selection.decision.primary !== null) definition(selection.decision.primary, site);
   };
-  const projectedConversion = (selected: TypedOperation, node: TirSyntaxOccurrence, operand: MirOperand, offered: string): boolean => {
+  type ConversionSite = Extract<MirRvalue, { kind: "convert" }> | Extract<MirTerminator, { kind: "invoke" }>;
+  const projectedConversion = (selected: TypedOperation, node: TirSyntaxOccurrence, producer: ConversionSite, offered: string): boolean => {
     if (node.kind !== "CallExpression" && node.kind !== "NewExpression") return false;
     if (node.kind === "CallExpression" && !("application" in node.tsonic) && !("classConstruction" in node.tsonic)) return false;
     if (!admitWork(meter, 1)) return false;
@@ -876,6 +877,9 @@ export function verifySelections(
     const syntax = (mapped?.kind === "converted-argument" || mapped?.kind === "sum-argument") && arguments_ !== null && !("kind" in arguments_)
       ? arguments_.nodes[mapped.argument] : undefined;
     if (mapped?.kind !== "converted-argument" && mapped?.kind !== "sum-argument" || syntax === undefined) return false;
+    if (producer.kind === "invoke" && !admitWork(meter, 2)) return false;
+    const operand = producer.kind === "invoke" ? producer.operands[0] : producer.operand;
+    if (operand === undefined) return false;
     const place = operand.kind === "place" ? body.places[operand.place] : undefined;
     if (mapped.component === null) {
       if (syntax.kind === "SpreadElement" || (operand.kind === "constant" ? body.constants[operand.constant]?.type : place?.storage) !== from) return false;
@@ -890,12 +894,12 @@ export function verifySelections(
     const required = callArgumentOperation(selectedArguments, { body: body.body, node: node.id }, parameter);
     return required !== null && offered === texts.operation(required);
   };
-  const operation = (selected: TypedOperation, source: SourceNode | undefined, site: MirViolationSite, operand: MirOperand | null = null): void => {
+  const operation = (selected: TypedOperation, source: SourceNode | undefined, site: MirViolationSite, producer: ConversionSite | null = null): void => {
     // One finding per operation occurrence: it differs from its source, or one of its call steps is not a valid selection.
     let selection = false;
     if (source !== undefined) {
       const offered = texts.operation(selected);
-      selection = !source.operations.has(offered) && (operand === null || !projectedConversion(selected, source.node, operand, offered));
+      selection = !source.operations.has(offered) && (producer === null || !projectedConversion(selected, source.node, producer, offered));
       if (meter.exhausted) return;
     }
     if (selected.decision.operation.kind === "native-sum-projection") selection = true;
@@ -969,7 +973,7 @@ export function verifySelections(
           row.projection = { assignment: statement, position };
         }
       } else if (value.kind === "unary" || value.kind === "binary" || value.kind === "convert")
-        operation(value.operation, source, site, value.kind === "convert" ? value.operand : null);
+        operation(value.operation, source, site, value.kind === "convert" ? value : null);
       if (meter.exhausted) return violations;
       if (value.kind === "aggregate" && (value.aggregate.kind === "object" || value.aggregate.kind === "record")) {
         const fields = value.aggregate.fields;
@@ -1022,7 +1026,7 @@ export function verifySelections(
       if (plan?.decision.execution.kind === "base-initialization" && plan.steps.length === 0
         && !parameterFieldPrefix(body.blocks[block.terminator.target], derivedFields, site)) return violations;
     }
-    if (block.terminator.kind === "invoke") operation(block.terminator.operation, source, site);
+    if (block.terminator.kind === "invoke") operation(block.terminator.operation, source, site, block.terminator);
     if (block.terminator.kind === "class-allocate" && source !== undefined) {
       if (!admitWork(meter, 1)) return violations;
       const plan = classConstructionOf(source.node);

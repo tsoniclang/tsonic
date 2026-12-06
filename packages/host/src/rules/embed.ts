@@ -1,9 +1,10 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerArgumentFit, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -69,12 +70,17 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
   if (from === to) return source.kind === "error" ? null : "identity";
   const target = readType(deps.types, to);
+  if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
+    const flow = nativeIntegerFlowOf(source, target, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
+    if (flow.kind === "resource-stop") return flow.stop;
+    return integerArgumentFitOf(flow);
+  }
   if (source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint")
     && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive))
     return nativeNumericLiteralFit(deps, source.value, to, work);
@@ -183,8 +189,7 @@ export function componentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to:
   if (form === "incompatible-domain" || form === "lossy-numeric") return ok({ kind: "refused", reason: form });
   if (form !== null) {
     if (typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
-    return ok({ kind: "conversion", conversion: form, check: { kind: "none" },
-      proof: { steps: [{ from: from.at, to: to.at, rule: form, premises: [] }], conclusion: 0 } });
+    return ok(scalarEmbeddingOf(form, from.at, to.at));
   }
   return null;
 }

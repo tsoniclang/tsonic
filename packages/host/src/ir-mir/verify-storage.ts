@@ -3,6 +3,9 @@ import type { DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, PlaceId, SigId,
 import { placeId } from "../ids/index.js";
 import type { Expression } from "../ir-hir/contract.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
+import { integerEmbeddingMatches } from "../ir-infer/index.js";
+import { nativeIntegerFlowOf } from "../ir-types/index.js";
+import type { TypedOperation } from "../ir-tir/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
@@ -906,6 +909,17 @@ export function verifyValues(
     const payload = node.node.tsonic;
     return payload !== null && "convertedType" in payload ? payload.type : null;
   };
+  const numeric = (decision: TypedOperation["decision"], identity: Extract<TypedOperation["decision"]["operation"], { kind: "conversion" }>,
+    site: MirViolationSite): void => {
+    if (!admitWork(meter, 2)) return;
+    const flow = nativeIntegerFlowOf(term(identity.from) ?? undefined, term(identity.to) ?? undefined, context.selectedNativeFacts,
+      work => admitWork(meter, work) ? null : meter);
+    if (flow.kind === "resource-stop") return;
+    const embedding = identity.embedding;
+    if (embedding.kind !== "conversion" || !integerEmbeddingMatches(flow, embedding.check) || decision.execution.kind !== "pure"
+      || decision.operands.length !== 1 || decision.operands[0] !== identity.from || decision.result !== identity.to
+      || embedding.proof.steps[embedding.proof.conclusion]?.rule !== "numeric") report("operation-selected", site);
+  };
   const operationResult = (value: MirRvalue & { readonly kind: "unary" | "binary" | "convert" }, source: SourceNode | undefined,
     site: MirViolationSite): TyId | null => {
     const decision = value.operation.decision;
@@ -945,6 +959,10 @@ export function verifyValues(
           || proof.carrier !== identity.carrier || proof.type !== decision.result || proof.widening !== identity.widening)
           report("operation-selected", site);
       }
+    } else if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "numeric") {
+      numeric(decision, identity, site);
+      if (meter.exhausted) return null;
+      if (value.kind !== "convert") report("operation-selected", site);
     } else if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "integer-to-float") {
       const from = term(identity.from);
       if (meter.exhausted) return null;
@@ -1825,6 +1843,10 @@ export function verifyValues(
         if (!admitWork(meter, 1)) return result;
         const decision = terminator.operation.decision;
         const selected = decision.operation;
+        if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "numeric") {
+          numeric(decision, selected, site);
+          if (meter.exhausted) return result;
+        }
         if (selected.kind === "floating-arithmetic" || selected.kind === "conversion" && selected.embedding.kind === "conversion"
           && (selected.embedding.conversion === "integer-to-float" || selected.embedding.conversion === "optional-integer-literal"))
           report("operation-selected", site);

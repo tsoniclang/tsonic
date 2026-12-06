@@ -12,6 +12,7 @@ import { exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, sa
 import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
+import { writeOperation } from "./operations.js";
 
 export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication): boolean {
   if (selected.operation !== null) return notLoweredYet("a call with a selected operation", node.origin);
@@ -236,11 +237,7 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
       const invocationSite = siteOf(lowering.body, invocation);
       const operation = callArgumentOperation(selected, invocationSite.tir, first + index);
       if (operation === null) return callerDefect("a tuple slot conversion requires its actual selected operation", node.origin);
-      const destination = temporary(lowering, conversion.to, invocationSite);
-      if (destination === null || !emitStatement(lowering.state, { ...invocationSite, kind: "assign", place: destination, step: null,
-        value: { kind: "convert", operation, operand: { kind: "place", place }, to: conversion.to } }))
-        return false;
-      pushOperand(lowering, held(destination, conversion.to, invocationSite));
+      if (!writeOperation(lowering, invocation, operation, { kind: "place", place }, null, conversion.to, index + 1 < count ? node : null)) return false;
     }
   }
   if (shared) pushOperand(lowering, source);

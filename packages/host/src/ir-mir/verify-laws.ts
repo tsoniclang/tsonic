@@ -1,6 +1,7 @@
 import type { ReceiverAccess } from "../ir-types/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { AccessLocation, CheckRequirement } from "../ir-infer/contract.js";
+import { mirInvocationFailureOf } from "./operation-failure.js";
 import type { BlockId, NodeId, PlaceId, TyId } from "../ids/contract.js";
 import type { BindingPattern } from "../ir-hir/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
@@ -920,7 +921,8 @@ export function verifyLaws(
         }
         // Law 2: a statement executes only an operation whose decision says it is pure.
         // An aggregate executes the construction its node selected.
-        if ((value.kind === "unary" || value.kind === "binary" || value.kind === "convert") && value.operation.decision.execution.kind !== "pure"
+        if ((value.kind === "unary" || value.kind === "binary" || value.kind === "convert") && (value.operation.decision.execution.kind !== "pure"
+          || value.kind === "convert" && mirInvocationFailureOf(value.operation) !== null)
           || value.kind === "aggregate" && source !== undefined && !pureConstruction(source)) reportAt("statement-pure", block.id, position);
         if (source === undefined || statement.step === null && source.steps.length === 0) continue;
         step(statement.step, source, null, value.kind === "unary" || value.kind === "binary" || value.kind === "convert"
@@ -971,9 +973,9 @@ export function verifyLaws(
       case "invoke": {
         // Laws 1 and 2: a control point executes an operation whose decision says it is an invocation, and fails as
         // that decision says: not at all, by unwinding, or by ending the process.
-        const execution = terminator.operation.decision.execution;
-        if (execution.kind !== "invocation") reportAt("statement-pure", block.id, null);
-        else if (execution.failure === "none" ? terminator.unwind.kind !== "none" : execution.failure === "abort" ? terminator.unwind.kind !== "abort"
+        const failure = mirInvocationFailureOf(terminator.operation);
+        if (failure === null) reportAt("statement-pure", block.id, null);
+        else if (failure === "none" ? terminator.unwind.kind !== "none" : failure === "abort" ? terminator.unwind.kind !== "abort"
           : terminator.unwind.kind !== "handler" && terminator.unwind.kind !== "escape" && terminator.unwind.kind !== "carry")
           reportAt("failure-kind-exact", block.id, null);
         break;

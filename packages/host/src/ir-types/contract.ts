@@ -52,11 +52,11 @@ export interface SelectedIntegerFlowFacts {
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
   readonly conversions: readonly NativeConversion[];
 }
-export type NativeIntegerFlow<Stop> =
+export type NativeIntegerTransfer =
   | { readonly kind: "fits" }
   | { readonly kind: "checked"; readonly failure: CheckFailure }
-  | { readonly kind: "lossy" | "unavailable" }
-  | { readonly kind: "resource-stop"; readonly stop: Stop };
+  | { readonly kind: "lossy" | "unavailable" };
+export type NativeIntegerFlow<Stop> = NativeIntegerTransfer | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type NativeIntegerFlowOf = <Stop extends object>(
   from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedIntegerFlowFacts, admit: (work: number) => Stop | null,
 ) => NativeIntegerFlow<Stop>;

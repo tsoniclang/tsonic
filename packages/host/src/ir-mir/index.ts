@@ -2,6 +2,8 @@ import type {
   ConstantKeyOfMir, HasMirValueReadAt, IsMirCompletionControl, LocalOwnershipOfMir, MirDispatchRoleOf, ParseMir, PrepareMirExecutionGraph, PrintMir, ProjectMirConstantKey, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VerifyMir, VisitMirControlEdges, VisitMirStorageExposures,
 } from "./contract.js";
 import type { CreateMirArrayPlanCodec } from "./contract.js";
+import type { MirInvocationFailureOf } from "./contract.js";
+import { mirInvocationFailureOf as invocationFailure } from "./operation-failure.js";
 import { ownershipOfMode } from "./local-ownership.js";
 import { parseBody, readAt } from "./parse.js";
 import { createNativeArrayPlanWire } from "./text-decisions.js";
@@ -14,6 +16,7 @@ import { isCompletionControl, visitControlEdges } from "./verify-control.js";
 import { prepareExecutionGraph, transferCompletion } from "./completion.js";
 import { hasValueReadAt, visitStorageExposures } from "./storage-exposures.js";
 
+export const mirInvocationFailureOf: MirInvocationFailureOf = invocationFailure;
 export const printMir: PrintMir = body => printBody(body);
 export const parseMir: ParseMir = text => parseBody(text);
 export const createMirArrayPlanCodec: CreateMirArrayPlanCodec = () => {

@@ -4,7 +4,8 @@ import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndp
 import { callableEndpointKey, isCallableFamilyPair, nativeMethodArgumentsOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable, TypeTransform } from "../ir-types/contract.js";
-import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import { integerArgumentFitOf, isIntegerArgumentFit } from "../ir-infer/index.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
@@ -495,6 +496,12 @@ export function verifySelectedArgumentTransport<Stop extends object>(
               if (typeof exact !== "boolean") return exact;
               scalarConversions &&= exact;
             }
+          } else if (isIntegerArgumentFit(conversion.kind)) {
+            const paid = admit({ kind: "row" });
+            if (paid !== null) return paid;
+            const flow = nativeIntegerFlowOf(term, types.terms[conversion.to], native, work => admit({ kind: "native-signature-proof", work, records: 0 }));
+            if (flow.kind === "resource-stop") return flow.stop;
+            scalarConversions &&= formal.passing === "by-value" && conversion.kind === integerArgumentFitOf(flow);
           } else if (conversion.kind === "integer-to-float") {
             const paid = admit({ kind: "row" });
             if (paid !== null) return paid;
@@ -757,7 +764,14 @@ function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgu
             if (paidConversion !== null) return paidConversion;
             if (conversion.from !== element.type || conversion.to !== formal.type || conversion.from === conversion.to)
               exact = false;
-            else if (conversion.kind === "integer-to-float") {
+            else if (isIntegerArgumentFit(conversion.kind)) {
+              const paid = admit({ kind: "native-signature-proof", work: 2, records: 0 });
+              if (paid !== null) return paid;
+              const flow = nativeIntegerFlowOf(types.terms[conversion.from], types.terms[conversion.to], native,
+                work => admit({ kind: "native-signature-proof", work, records: 0 }));
+              if (flow.kind === "resource-stop") return flow.stop;
+              exact &&= conversion.kind === integerArgumentFitOf(flow);
+            } else if (conversion.kind === "integer-to-float") {
               const paid = admit({ kind: "native-signature-proof", work: 2, records: 0 });
               if (paid !== null) return paid;
               const proof = nativeIntegerFloatingFlowOf(types.terms[conversion.from], types.terms[conversion.to], native,

@@ -6,33 +6,13 @@ import { isNativeBinaryFloatPrimitive, nativeCarrierOf, nativeIntegerGeometryOf 
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
-import { arithmetic, evaluationFault, limit } from "./budget.js";
+import { arithmetic, limit } from "./budget.js";
 import { compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
-import { enterUnwind } from "./execution.js";
+import { integerFault, integerValue } from "./integer-transfer.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 type NativeNumericSelection = Extract<OperationIdentity, { readonly kind: "native-operator" }>;
 const fail = (message: string, origin: Origin): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
-
-function integerValue(
-  machine: Machine, value: ConstValue, carrier: NativePrimitive,
-  geometry: Extract<NativeIntegerGeometryResult, { readonly kind: "integer" }>, site: MirSite,
-): bigint | null {
-  const selected = nativeCarrierOf(machine.deps.types, value.type, type => {
-    if (!arithmetic(machine, 1, site.origin)) return null;
-    return machine.deps.typeOf(type);
-  });
-  if (selected.kind === "resource-stop") return null;
-  if (selected.kind !== "primitive" || selected.primitive !== carrier)
-    return fail("A selected integer operation requires its actual operand carrier association.", site.origin);
-  const integer = value.kind === "bigint" ? value.value
-    : value.kind === "number" && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
-  if (integer === null) return fail("A selected integer operation requires its actual integral operand.", site.origin);
-  if (!arithmetic(machine, geometry.bits, site.origin) || !arithmetic(machine, geometry.bits, site.origin)) return null;
-  if (integer < geometry.minimum || integer > geometry.maximum)
-    return fail("A selected integer operation operand must fit its supplied native carrier.", site.origin);
-  return integer;
-}
 
 function comparisonOperand(values: readonly ConstValue[], position: 0 | 1, site: MirSite): ConstValue {
   return requirePresent(values[position], { owner: "evaluate", query: null, origin: site.origin,
@@ -68,18 +48,6 @@ function compareNumbers(
   const second = integerValue(machine, comparisonOperand(values, 1, site), secondCarrier, secondGeometry, site);
   if (second === null || !arithmetic(machine, Math.max(geometry.bits, secondGeometry.bits), site.origin)) return null;
   return { kind: "boolean", type: result, value: compareOrdered(operation.operator, first, second) };
-}
-
-function integerFault(machine: Machine, law: Exclude<NativeOverflowLaw, "wrap">, unwind: MirUnwind | null, site: MirSite,
-  reason: "overflow" | "division-by-zero" | "remainder-by-zero" | "invalid-shift-count"): null {
-  const fault = reason === "overflow" ? "integer overflow"
-    : reason === "division-by-zero" ? "integer division by zero"
-    : reason === "remainder-by-zero" ? "integer remainder by zero" : "invalid integer shift count";
-  if (unwind === null || unwind.kind === "none") return fail(`An ${fault} reached an operation marked unable to fail.`, site.origin);
-  if ((law === "abort") !== (unwind.kind === "abort")) return fail(`The ${fault} and its selected failure arm disagree.`, site.origin);
-  if (law === "abort") evaluationFault(machine, site.origin, `A process-ending ${fault} occurred during constant evaluation.`);
-  else enterUnwind(machine, unwind, { kind: "native", description: fault, site });
-  return null;
 }
 
 function carrierRow<Row extends { readonly carrier: NativePrimitive | "bigint" }>(machine: Machine, rows: readonly Row[],

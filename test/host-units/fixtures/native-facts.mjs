@@ -1,3 +1,7 @@
+export const checkedIntegerLaw = (from, to, failure) => ({ from, to, rounding: "toward-zero",
+  outOfRange: { kind: "fail", failure }, notANumber: { kind: "not-applicable" },
+  positiveInfinity: { kind: "not-applicable" }, negativeInfinity: { kind: "not-applicable" } });
+
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
   arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null, captureFreeCallableCreation = null, stringExtent = null } = {}) {
   return {

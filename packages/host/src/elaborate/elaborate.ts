@@ -84,7 +84,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
       operands: [from], result: to, execution: { kind: "pure" },
     } } };
   }
-  if (embedding.check.kind !== "none") return notElaboratedYet("a checked native conversion", origin);
+  if (embedding.check.kind !== "none" && embedding.conversion !== "numeric") return notElaboratedYet("a checked native conversion", origin);
   const destination = readType(types, to);
   const source = readType(types, from);
   const absence = embedding.conversion === "absence" && destination.kind === "optional"
@@ -95,7 +95,8 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
       || role === "return" && destination.kind === "optional" && destination.value === from
       && (source.kind === "declared" || source.kind === "shape"));
-  if (!absence && !injection && !optionalLiteral && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float")
+  if (!absence && !injection && !optionalLiteral && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+    && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
     kind: "selected", operation: { kind: "conversion", from, to, embedding },

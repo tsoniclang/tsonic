@@ -14,7 +14,7 @@ import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
-import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { checkedIntegerLaw, nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkNativeArrayVerification, nativeArrayInitialization } from "./fixtures/native-array-initialization.mjs";
@@ -241,7 +241,7 @@ const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8")).areas.map(area => area.directory);
 const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
-  "completion", "constant-projection", "project-values", "verify-accessor-results", "verify-accessors", "verify-array-initialization",
+  "completion", "constant-projection", "operation-failure", "project-values", "verify-accessor-results", "verify-accessors", "verify-array-initialization",
   "verify-departure", "storage-exposures"];
 const runtimeFiles = names.map(name => resolve(repository, `packages/host/dist/ir-mir/${name}.js`));
 const sourceFiles = [...names, "contract"].map(name => `packages/host/src/ir-mir/${name}.ts`);
@@ -674,7 +674,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
 }
 
 test("MIR public index has exactly the current wire, verification and projection ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "parseMir", "prepareMirExecutionGraph",
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "mirInvocationFailureOf", "parseMir", "prepareMirExecutionGraph",
     "printMir", "projectMirConstantKey", "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
     "visitMirStorageExposures"],
   "exact public value inventory");
@@ -3104,17 +3104,15 @@ test("MIR explicit int32-to-int64 conversion keeps original and converted TIR ca
     ...body.blocks[0].statements[1], value: { ...body.blocks[0].statements[1].value, to: identities.tyId(3) },
   }] }] };
   same(verified(wrong, input), [expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 })], "conversion result cannot be silently relabelled as its original carrier");
-  // A conversion that requires a check, in both arms of the conversion decision: `convert`, whose operation is the
-  // conversion identity, and `backed-convert`, whose operation is a library operation with the embedding beside it.
-  // In both the node selects the operation, its decision is an invocation that unwinds, and the record that executes
-  // it is held to the same three rules: it is an operation of its node, it is a control point, and it fails as its
-  // decision says.
   const checkedEmbedding = { ...embedding, check: { kind: "required", failure: "unwind" } };
-  const checking = { decision: { ...selected.decision, operation: { ...selected.decision.operation, embedding: checkedEmbedding }, execution: { kind: "invocation", writesStorage: false, failure: "unwind" } },
+  const checking = { decision: { ...selected.decision, operation: { ...selected.decision.operation, embedding: checkedEmbedding } },
     permissionScope: null };
   const backing = { decision: { kind: "selected", operation: { kind: "library", declaration: context.source.owner, bindings: bindingVector },
     operands: [identities.tyId(3)], result: identities.tyId(5), execution: { kind: "invocation", writesStorage: false, failure: "unwind" } }, permissionScope: null };
-  const converting = conversion => ({ ...input, source: { ...source, root: { ...source.root, statements: { ...source.root.statements, nodes: [
+  const checkedDomains = { ...types, terms: types.terms.map((term, index) => index === 3 ? types.terms[5] : index === 5 ? types.terms[3] : term) };
+  const converting = conversion => ({ ...input, types: checkedDomains,
+    selectedNativeFacts: { ...context.selectedNativeFacts, conversions: [checkedIntegerLaw("int64", "int32", "unwind")] },
+    source: { ...source, root: { ...source.root, statements: { ...source.root.statements, nodes: [
     { ...source.root.statements.nodes[0], expression: { ...numeric, tsonic: { ...numeric.tsonic, conversion } } }] } } } });
   const atControl = { kind: "instruction", block: 0, statement: null };
   for (const [arm, operation, given, other] of [
@@ -3126,6 +3124,8 @@ test("MIR explicit int32-to-int64 conversion keeps original and converted TIR ca
       operands: [{ kind: "constant", constant: constant.id }], destination: place.id, next: identities.blockId(1), unwind: { kind: unwind } } },
     { ...body.blocks[0], id: identities.blockId(1), statements: [] }] });
     same(verified(invoked(operation, "escape"), given), [], `${arm}: the checked conversion is a control point that unwinds`);
+    if (arm === "convert") same(verified(invoked(operation, "escape"), { ...given, types }),
+      [expectedViolation("operation-selected", atControl)], "widening does not earn a range failure");
     same(verified(invoked(operation, "none"), given), [expectedViolation("failure-kind-exact", atControl)],
       `${arm}: the control point of a conversion that can fail has its failure arm`);
     same(verified(invoked(other, "escape"), given), [expectedViolation("operation-selected", atControl)],
@@ -3142,7 +3142,8 @@ test("MIR explicit int32-to-int64 conversion keeps original and converted TIR ca
   same(verified(missingSelection, input), [
     expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 }),
     expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 }),
-  ], "a changed selected operation and its missing physical operand type retain both independent findings");
+    expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 }),
+  ], "changed source operation, missing physical operand type and missing numeric source domain are independently rejected");
   const foreignStatement = { ...body, blocks: [{ ...body.blocks[0], statements: [body.blocks[0].statements[0], {
     ...body.blocks[0].statements[1], tir: { ...body.blocks[0].statements[1].tir,
       body: identities.encodeBodyId({ owner: context.source.owner, role: "function", ordinal: 1 }) },
@@ -4755,7 +4756,7 @@ test("MIR JSON strings preserve every escape and reject complete lexical/type fa
 });
 
 const dependencyNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "step"];
-const interfaceSources = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index", "ir-infer/contract", "ir-tir/contract", "ir-tir/index"]
+const interfaceSources = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index", "ir-infer/contract", "ir-infer/index", "ir-tir/contract", "ir-tir/index"]
   .map(name => `packages/host/src/${name}.ts`);
 
 test("MIR complete module isolates against real original public dependency values and actual strict declaration closure", async () => {

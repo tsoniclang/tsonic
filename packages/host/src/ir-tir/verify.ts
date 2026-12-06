@@ -8,10 +8,11 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf,
-  nativeCoalescingResultOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
+  nativeCoalescingResultOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
+import { integerEmbeddingMatches } from "../ir-infer/index.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
@@ -2128,6 +2129,15 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         if (proof?.kind !== "complete" || proof.carrier !== selected.carrier || proof.type !== decision.result || proof.widening !== selected.widening)
           emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law, operand transport and result carrier.");
       }
+    } else if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "numeric") {
+      const paid = admit({ kind: "source-field-proof", work: 2, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const flow = nativeIntegerFlowOf(input.types.terms[selected.from], input.types.terms[selected.to], input.selectedNativeFacts,
+        work => admit({ kind: "source-field-proof", work, records: 0 }));
+      if (flow.kind === "resource-stop") return flow;
+      if (!integerEmbeddingMatches(flow, selected.embedding.check) || decision.execution.kind !== "pure"
+        || selected.embedding.proof.steps[selected.embedding.proof.conclusion]?.rule !== "numeric")
+        emit("operation-type", operation.node, "A numeric embedding requires its actual integer domains and selected range check.");
     } else if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "integer-to-float") {
       const paid = admit({ kind: "source-field-proof", work: 2, records: 0 });
       if (paid !== null) return { kind: "resource-stop", stop: paid };

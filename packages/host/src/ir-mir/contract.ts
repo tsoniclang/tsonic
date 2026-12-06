@@ -18,6 +18,9 @@ import type {
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { FailureKind } from "../ir-infer/contract.js";
+
+export type MirInvocationFailureOf = (selected: TypedOperation) => FailureKind | null;
 
 export interface MirSite {
   readonly origin: Origin;

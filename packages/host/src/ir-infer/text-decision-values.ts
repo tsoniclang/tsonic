@@ -311,7 +311,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
       const component = read("component", () => nullableSchema(numberSchema), value => value.component);
       const from = read("from", () => tSchema, value => value.conversion.from);
       const to = read("to", () => tSchema, value => value.conversion.to);
-      const fit = read("fit", () => enumSchema<ArgumentConversion["kind"]>("ArgumentFit", ["integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]), value => value.conversion.kind);
+      const fit = read("fit", () => enumSchema<ArgumentConversion["kind"]>("ArgumentFit", ["integer-widen","integer-check-abort","integer-check-unwind","integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]), value => value.conversion.kind);
       return { fields: [parameter, argument, component, from, to, fit], value: () => ({ kind: "converted-argument", passing: "by-value",
         parameter: parameter.value(), argument: argument.value(), component: component.value(),
         conversion: { from: from.value(), to: to.value(), kind: fit.value() } }) };

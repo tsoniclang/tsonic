@@ -20,6 +20,7 @@ import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, 
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
+import { writeOperation } from "./operations.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
@@ -924,41 +925,9 @@ function store(lowering: Lowering, pending: Extract<Work, { readonly kind: "stor
 
 function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonly kind: "operation" }>): boolean {
   const { node, operation: selected } = pendingOperation;
-  const { state, body } = lowering;
-  // An operation is pushed below its operands, so they are on the operand stack when it is reached.
   const right = popOperand(lowering, failure("an operation was reached without its final operand", node.origin));
   const left = pendingOperation.form === "binary" ? popOperand(lowering, failure("an operation was reached without its left operand", node.origin)) : null;
-  const site = siteOf(body, node);
-  if (selected.decision.operation.kind === "array-extent" && selected.decision.operation.holding === "in-place" && right.operand.kind !== "place")
-    return callerDefect("an in-place array extent must read its actual retained place", node.origin);
-  const execution = selected.decision.execution;
-  if (execution.kind === "pure") {
-    const result = temporary(lowering, selected.decision.result, site);
-    if (result === null) return false;
-    if (!emitStatement(state, { ...site, kind: "assign", place: result,
-      value: pendingOperation.form === "convert" ? { kind: "convert", operation: selected, operand: right.operand, to: pendingOperation.to }
-        : left === null ? { kind: "unary", operation: selected, operand: right.operand }
-        : { kind: "binary", operation: selected, left: left.operand, right: right.operand }, step: null })) return false;
-    pushOperand(lowering, held(result, selected.decision.result, site));
-    return true;
-  }
-  if (execution.kind !== "invocation") return callerDefect("array initialization cannot execute as an ordinary operation", node.origin);
-  if (!saveBeforeControl(lowering, execution.writesStorage, execution.failure !== "none")) return false;
-  const result = temporary(lowering, selected.decision.result, site);
-  if (result === null) return false;
-  // The block the control point continues to starts the evaluation of whatever is pending next.
-  // A value is always pushed above the work that consumes it, so that work is pending.
-  const pending = requirePresent(lowering.work.at(-1), failure("a value was evaluated with nothing to consume it", node.origin));
-  const next = newBlock(state, siteOf(body, workNode(pending)));
-  if (next === null) return false;
-  const unwind: MirUnwind | null = execution.failure === "none" ? { kind: "none" }
-    : execution.failure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
-  if (unwind === null) return false;
-  terminate(state, { ...site, kind: "invoke", operation: selected, operands: left === null ? [right.operand] : [left.operand, right.operand],
-    destination: result, next, unwind, step: null });
-  enterBlock(state, next);
-  pushOperand(lowering, held(result, selected.decision.result, site));
-  return true;
+  return writeOperation(lowering, node, selected, right.operand, left?.operand ?? null, pendingOperation.form === "convert" ? pendingOperation.to : null, null);
 }
 
 function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<Work, { readonly kind: "narrow" }>["narrowing"]): boolean {

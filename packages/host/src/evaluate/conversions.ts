@@ -1,7 +1,8 @@
 import { throwInvariant } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
-import type { MirSite } from "../ir-mir/contract.js";
+import type { MirSite, MirUnwind } from "../ir-mir/contract.js";
+import { integerTransfer } from "./integer-transfer.js";
 import type { ConstValue, ExactRational, LiteralCompatibilityReader, NativeFloatingFormat, NativeFloatingGeometry, NativeIntegerFloatingFit, TypeTerm } from "../ir-types/contract.js";
 import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, literalTypeValuesEqual, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain } from "./budget.js";
@@ -102,7 +103,7 @@ export function packFloat64Literal(machine: Machine, value: ExactRational, autho
 }
 
 export function selectedConversion(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "conversion" }>,
-  result: TyId, site: MirSite, operands: readonly ConstValue[]): ConstValue | null {
+  result: TyId, site: MirSite, operands: readonly ConstValue[], unwind: MirUnwind | null): ConstValue | null {
   if (!arithmetic(machine, 1, site.origin)) return null;
   const value = operands[0];
   if (operands.length !== 1 || value?.type !== operation.from || result !== operation.to)
@@ -112,6 +113,8 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
     if (operation.from !== operation.to) return fail("An identity embedding retains the same selected type.", site.origin);
     return value;
   }
+  if (embedding.kind === "conversion" && embedding.conversion === "numeric")
+    return integerTransfer(machine, value, result, embedding.check, site, unwind);
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none")
     return fail("Evaluate requires the actual selected conversion check and its failure execution.", site.origin);
   const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;

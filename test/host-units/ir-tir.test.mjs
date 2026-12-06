@@ -19,6 +19,7 @@ import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations
 import { accesses, interfaceSource } from "./fixtures/accessor-source.mjs";
 import { checkCallShapedComputedDeclarationName } from "./fixtures/computed-declaration-name.mjs";
 import { admitFixtureTable } from "./fixtures/types-construction.mjs";
+import { checkedIntegerLaw, nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import {
   available, bodyId, bodyScopeReader, checkerViews, checkedValue, completeScopes, emptyBindings, emptyCore, emptyModuleBody,
   emptyScope, emptyVerificationInput, header, memberScenario, moduleId, nodeList, origin, ownerId, selectedOperation, typedValue,
@@ -6896,10 +6897,18 @@ const carriedComponent = { root: { kind: "body", value: { body: bodyId, node: 2 
 const carriedEmbedding = { kind: "conversion", conversion: "numeric", check: { kind: "none" },
   proof: { steps: [{ from: carriedComponent, to: carriedComponent, rule: "numeric", premises: [] }], conclusion: 0 } };
 
-test("a conversion's structural source is checked without replaying the embedding rule", () => {
+function integerConversionScenario(destination = "int64", failure = null) {
   const fixture = operationScenario();
-  const operation = { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", embedding: carriedEmbedding, from: 1, to: 1 },
-    operands: [1], result: 1, execution: { kind: "pure" } } };
+  fixture.input.types.terms.push({ kind: "primitive", primitive: destination });
+  fixture.typed.tsonic.convertedType = 2;
+  if (failure !== null) fixture.input.selectedNativeFacts = { ...nativeFactsFixture(), conversions: [checkedIntegerLaw("int32", destination, failure)] };
+  return fixture;
+}
+
+test("a conversion's structural source is checked without replaying the embedding rule", () => {
+  const fixture = integerConversionScenario();
+  const operation = { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", embedding: carriedEmbedding, from: 1, to: 2 },
+    operands: [1], result: 2, execution: { kind: "pure" } } };
   fixture.typed.tsonic.conversion = { kind: "convert", role: "initialization", operation };
   assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
   operation.decision.operands = [0];
@@ -6919,9 +6928,9 @@ test("identity conversion preserves its actual source and destination without a 
 });
 
 test("a conversion's structural destination is checked without guessing a receiver or relation", () => {
-  const fixture = operationScenario();
-  const operation = { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", embedding: carriedEmbedding, from: 1, to: 1 },
-    operands: [1], result: 1, execution: { kind: "pure" } } };
+  const fixture = integerConversionScenario();
+  const operation = { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", embedding: carriedEmbedding, from: 1, to: 2 },
+    operands: [1], result: 2, execution: { kind: "pure" } } };
   fixture.typed.tsonic.conversion = { kind: "convert", role: "initialization", operation };
   fixture.typed.tsonic.convertedType = 0;
   assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("conversion-destination", 2,
@@ -8344,24 +8353,23 @@ test("a conversion states its embedding once; whether it requires a check and ho
   const pure = { kind: "pure" };
   const failing = failure => ({ kind: "invocation", writesStorage: false, failure });
   const identityConversion = (stated, execution) => ({ permissionScope: null, decision: { kind: "selected",
-    operation: { kind: "conversion", embedding: stated, from: 1, to: 1 }, operands: [1], result: 1, execution } });
+    operation: { kind: "conversion", embedding: stated, from: 1, to: 2 }, operands: [1], result: 2, execution } });
   const backing = (kind, execution) => ({ permissionScope: null, decision: { kind: "selected",
-    operation: { kind, declaration: ownerId, bindings: emptyBindings() }, operands: [1], result: 1, execution } });
+    operation: { kind, declaration: ownerId, bindings: emptyBindings() }, operands: [1], result: 2, execution } });
   const verified = (conversion, expected, label, scopes = 0) => {
-    const fixture = operationScenario();
+    const stated = conversion.kind === "backed-convert" ? conversion.embedding : conversion.operation.decision.operation.embedding;
+    const fixture = stated?.check?.kind === "required" ? integerConversionScenario("int16", stated.check.failure) : integerConversionScenario();
     fixture.typed.tsonic.conversion = conversion;
     for (let added = 0; added < scopes; added += 1) bodyScopes(fixture.input, fixture.body).push(emptyScope());
     assertCompleteValue(verifyBody(fixture.input, fixture.body), expected, label);
   };
   const convert = (check, execution) => ({ kind: "convert", role: "return", operation: identityConversion(embedding(check), execution) });
-  // const narrow: int8 = wide          under a recoverable overflow fact: the range test, then a pure truncation
   verified(convert(unwinding, pure), [], "an explicit precheck followed by a pure continuation");
-  // const boxed: int32 | string = n    with an allocating carrier: no test; the injection is one invocation that can end the process
-  verified(convert(none, failing("abort")), [], "one failing invocation with no check");
-  // const boxed: int8 | string = wide  both: the range test unwinds, then the allocating injection can end the process
-  verified(convert(unwinding, failing("abort")), [], "a precheck followed by a failing invocation");
-  verified(convert(unwinding, failing("unwind")), [], "a precheck and an invocation that fail the same way are still two events");
-  verified(convert({ kind: "required", failure: "abort" }, failing("none")), [], "a precheck followed by an invocation that cannot fail");
+  const nonNative = nodeViolation("operation-type", 2, "A numeric embedding requires its actual integer domains and selected range check.");
+  verified(convert(none, failing("abort")), [nonNative], "native widening is not a process-ending invocation");
+  verified(convert(unwinding, failing("abort")), [nonNative], "native narrowing cannot add a process-ending operation after its check");
+  verified(convert(unwinding, failing("unwind")), [nonNative], "the native range check is not a second unwinding operation");
+  verified(convert({ kind: "required", failure: "abort" }, failing("none")), [nonNative], "the numeric continuation is not an invocation");
   verified(convert(none, pure), [], "an unchecked pure conversion");
   // A conversion carried out by a core or library operation: the embedding stands beside the operation, once.
   for (const kind of ["core", "library"]) for (const check of [none, unwinding]) for (const execution of [pure, failing("unwind"), failing("abort")])
@@ -8374,7 +8382,7 @@ test("a conversion states its embedding once; whether it requires a check and ho
   verified({ kind: "convert", role: "return", operation: backing("library", pure) }, [refused], "a convert arm with a library operation", 1);
   verified({ kind: "backed-convert", role: "return", embedding: embedding(none), operation: identityConversion(embedding(none), pure) }, [refused],
     "a backed arm whose operation is the conversion identity states the embedding twice");
-  const discarding = { permissionScope: null, decision: { kind: "selected", operation: { kind: "discard" }, operands: [1], result: 1, execution: pure } };
+  const discarding = { permissionScope: null, decision: { kind: "selected", operation: { kind: "discard" }, operands: [1], result: 2, execution: pure } };
   verified({ kind: "convert", role: "return", operation: discarding }, [refused], "a convert arm with an operation that converts nothing");
   // A carried-out conversion embeds by a conversion: an identity embedding needs no operation, a refused one is not carried
   // out (R1 O-1, the structural part; whether the conversion is the right one is Validate's embedding-replay).
@@ -8392,9 +8400,9 @@ test("a conversion states its embedding once; whether it requires a check and ho
 
 for (const endpoint of ["from", "to"]) {
   test(`F4 explicit conversion ${endpoint} retains both endpoint and operation cofindings`, () => {
-    const fixture = operationScenario();
+    const fixture = integerConversionScenario();
     const operation = { permissionScope: null, decision: { kind: "selected", operation: {
-      kind: "conversion", embedding: carriedEmbedding, from: 1, to: 1 }, operands: [1], result: 1, execution: { kind: "pure" } } };
+      kind: "conversion", embedding: carriedEmbedding, from: 1, to: 2 }, operands: [1], result: 2, execution: { kind: "pure" } } };
     fixture.typed.tsonic.conversion = { kind: "convert", role: "return", operation };
     assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
     operation.decision.operation[endpoint] = 0;
@@ -8402,8 +8410,9 @@ for (const endpoint of ["from", "to"]) {
       nodeViolation(endpoint === "from" ? "conversion-source" : "conversion-destination", 2,
         endpoint === "from" ? "conversion does not retain its value source endpoint" : "conversion does not retain its destination endpoint"),
       nodeViolation("operation-type", 2, "conversion operation does not retain its explicit operand and result endpoints"),
+      nodeViolation("operation-type", 2, "A numeric embedding requires its actual integer domains and selected range check."),
     ]);
-    operation.decision.operation[endpoint] = 1;
+    operation.decision.operation[endpoint] = endpoint === "from" ? 1 : 2;
     assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
   });
 }

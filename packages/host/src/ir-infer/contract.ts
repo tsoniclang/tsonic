@@ -1,7 +1,7 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
-import type { NativeSumInjection, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
+import type { NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
@@ -691,10 +691,17 @@ export interface EmbeddingProof {
   readonly conclusion: number;
 }
 
+export interface ScalarEmbedding {
+  readonly kind: "conversion";
+  readonly conversion: ConversionKind;
+  readonly proof: EmbeddingProof;
+  readonly check: CheckRequirement;
+}
+
 export type SelectedEmbedding =
   | { readonly kind: "identity" }
   | { readonly kind: "native-sum"; readonly injection: NativeSumInjection; readonly proof: EmbeddingProof }
-  | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement };
+  | ScalarEmbedding;
 
 export type EmbeddingDecision = SelectedEmbedding
   | { readonly kind: "refused"; readonly reason: "incompatible-domain" | "lossy-numeric" | "missing-correspondence" | "passing-mode" | "rigid-parameter" };
@@ -722,10 +729,16 @@ export interface IndexDecision {
   readonly writeCheck: "before-value" | "after-value" | null;
 }
 
+export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
+export type ArgumentConversionKind = IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
+export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
+export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
+export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
+export type ScalarEmbeddingOf = (fit: ArgumentConversionKind, from: TypeComponent, to: TypeComponent) => ScalarEmbedding;
 export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
-  readonly kind: "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
+  readonly kind: ArgumentConversionKind;
 }
 
 export type ParameterMapping =
@@ -1380,7 +1393,7 @@ export interface InferenceBindingInput {
   readonly solution: Solution | null;
 }
 
-export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
+export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedIntegerFlowFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;

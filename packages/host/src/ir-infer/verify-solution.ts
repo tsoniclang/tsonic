@@ -10,12 +10,18 @@ import type {
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
-  nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
+  nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
+import { integerArgumentFitOf, integerEmbeddingMatches, isIntegerArgumentFit } from "./embedding.js";
 import { printDocument } from "./print.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
 import type { Inventory, OwnedConstraint } from "./verify-contributions.js";
+
+function integerFit(input: InferVerificationInput, from: TyId, to: TyId) {
+  const flow = nativeIntegerFlowOf(input.types.terms[from], input.types.terms[to], input.selectedNativeFacts, () => null);
+  return flow.kind !== "resource-stop" ? integerArgumentFitOf(flow) : null;
+}
 
 function proofReferences(proof: EmbeddingProof, constraint: ConstraintRef,
   output: Violation<InferRule, InferSite>[]): void {
@@ -215,7 +221,8 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const source = arguments_?.[parameter.argument]?.tuple?.[parameter.component];
       if (conversion === null ? source !== undefined && formal?.type !== finalizedType(source)
         : formal?.type !== conversion.to || source !== undefined && finalizedType(source) !== conversion.from
-          || conversion.from === conversion.to || conversion.kind === "integer-to-float" &&
+          || conversion.from === conversion.to || isIntegerArgumentFit(conversion.kind) && integerFit(input, conversion.from, conversion.to) !== conversion.kind
+          || conversion.kind === "integer-to-float" &&
             nativeIntegerFloatingFlowOf(input.types.terms[conversion.from], input.types.terms[conversion.to], input.selectedNativeFacts, () => null).kind !== "fits"
           || conversion.kind === "optional-integer-literal" && nativeOptionalIntegerLiteralFitOf(input.types, conversion.from, conversion.to,
             input.selectedNativeFacts, type => input.types.terms[type], () => true).kind !== "compatible")
@@ -226,7 +233,8 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const conversion = parameter.conversion;
       const term = input.types.terms[conversion.from];
       const target = input.types.terms[conversion.to];
-      const valid = conversion.kind === "literal-fit" ? term?.kind === "literal"
+      const valid = isIntegerArgumentFit(conversion.kind) ? integerFit(input, conversion.from, conversion.to) === conversion.kind
+        : conversion.kind === "literal-fit" ? term?.kind === "literal"
         : conversion.kind === "integer-to-float" ? nativeIntegerFloatingFlowOf(term, target, input.selectedNativeFacts, () => null).kind === "fits"
         : conversion.kind === "optional-integer-literal" ? nativeOptionalIntegerLiteralFitOf(input.types, conversion.from, conversion.to,
           input.selectedNativeFacts, type => input.types.terms[type], () => true).kind === "compatible"
@@ -527,6 +535,16 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
   switch (decision.kind) {
     case "flow": case "literal": {
       const { embedding } = decision;
+      if (embedding.kind === "conversion" && embedding.conversion === "numeric") {
+        const actual = constraint?.value;
+        const from = actual?.kind === "flow" ? context.finalizedType(actual.from) : undefined;
+        const to = actual?.kind === "flow" ? context.finalizedType(actual.to) : undefined;
+        const flow = nativeIntegerFlowOf(from === undefined ? undefined : input.types.terms[from],
+          to === undefined ? undefined : input.types.terms[to], input.selectedNativeFacts, () => null);
+        if (flow.kind === "resource-stop" || !integerEmbeddingMatches(flow, embedding.check)
+          || embedding.proof.steps[embedding.proof.conclusion]?.rule !== "numeric")
+          emit(output, "operation-types", site, "numeric");
+      }
       if (embedding.kind === "conversion" && embedding.conversion === "integer-to-float") {
         const actual = constraint?.value;
         const from = actual?.kind === "flow" ? context.finalizedType(actual.from) : undefined;

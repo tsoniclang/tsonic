@@ -335,7 +335,7 @@ export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: P
                 fieldText<TyId, Root>(cursor, fields, "from", (next, done) => atomicText(next, readTypeId, done), from =>
                   fieldText<TyId, Root>(cursor, fields, "to", (next, done) => atomicText(next, readTypeId, done), to =>
                     fieldText<ArgumentConversion["kind"], Root>(cursor, fields, "fit",
-                      (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]), done), kind =>
+                      (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["integer-widen","integer-check-abort","integer-check-unwind","integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","callable","interface-view"]), done), kind =>
                         atomicText(cursor, next => closeRecord(next, fields), () => acceptText({
                           kind: label, parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                         }, finish))))))));

@@ -13,7 +13,7 @@ import { shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index", "machine", "integer", "comparison", "conversions", "budget", "pause", "execution"].map(name => resolve(repository, `packages/host/dist/evaluate/${name}.js`));
+const runtimeFiles = ["index", "machine", "integer", "integer-transfer", "comparison", "conversions", "budget", "pause", "execution"].map(name => resolve(repository, `packages/host/dist/evaluate/${name}.js`));
 const limits = { maximumSteps: 100, maximumIntermediateBits: 256, maximumResultBits: 256, maximumArithmeticWork: 256 };
 const declareType = (name, term) => {
   const existing = TABLE.terms.findIndex(actual => isDeepStrictEqual(actual, term));

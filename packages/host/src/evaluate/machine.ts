@@ -443,7 +443,7 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     return;
   }
   if (operation.kind === "conversion") {
-    const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values);
+    const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values, unwind);
     if (value !== null) put(machine, value, site);
     return;
   }

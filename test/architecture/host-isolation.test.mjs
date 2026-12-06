@@ -519,11 +519,11 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "text-syntax-statements.ts", "text-syntax-types.ts", "text-syntax-jsx.ts", "text-syntax-docs.ts",
       "verify.ts", "verify-occurrences.ts", "verify-applications.ts", "verify-instances.ts", "verify-interface.ts", "verify-class.ts", "verify-iterator.ts", "chapter-syntax.ts", "selection-key.ts", "syntax-compare.ts",
       ...["common", "docs", "jsx", "statements", "types", "values"].map(name => `syntax-compare-${name}.ts`)].map(name => `${host}/ir-tir/${name}`),
-    ...["capture-law.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
+    ...["capture-law.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
       "text-constraints.ts", "text-contributions.ts", "text-data.ts", "text-decision-values.ts",
       "text-decisions.ts", "text-evidence.ts", "text-invocations.ts", "text-operations.ts", "text-pointers.ts",
       "text-rule-inputs.ts", "verify-contributions.ts", "verify-solution.ts", "verify.ts"].map(name => `${host}/ir-infer/${name}`),
-    ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "parse.ts", "print.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
+    ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "operation-failure.ts", "parse.ts", "print.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
       "verify-accessor-results.ts", "verify-accessors.ts", "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
     ...["canonical-facts.ts", "canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts",
       "canonical-tir.ts", "canonical-types.ts", "canonical.ts", "data.ts", "index.ts", "instantiate-facts.ts", "member-image.ts",
@@ -566,8 +566,8 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
     ...["checked-inputs.ts", "driver.ts", "external-entries.ts", "infer-deps-step.ts", "inference-step.ts", "lower-mir-step.ts", "module-initialization.ts", "semantic-queries.ts", "wiring.ts",
       "analysis-barrier.ts", "analysis-stop.ts", "index.ts", "layout-queries.ts", "publication.ts", "ready-executions.ts", "receiver-dispatch.ts", "required-executions.ts", "source-barrier.ts", "static-values.ts", "typed-barrier.ts"].map(name => `${host}/pipeline/${name}`),
     ...["index.ts", "production.ts"].map(name => `${host}/validate/${name}`),
-    ...["index.ts", "lower.ts", "state.ts", "model.ts", "operands.ts", "control.ts", "condition.ts", "calls.ts", "bindings.ts", "accessors.ts", "array-initialization.ts", "class-construction.ts", "suspension.ts"].map(name => `${host}/lower-mir/${name}`),
-    ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
+    ...["index.ts", "lower.ts", "state.ts", "model.ts", "operands.ts", "operations.ts", "control.ts", "condition.ts", "calls.ts", "bindings.ts", "accessors.ts", "array-initialization.ts", "class-construction.ts", "suspension.ts"].map(name => `${host}/lower-mir/${name}`),
+    ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "integer-transfer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
     ...["index.ts", "materialize.ts"].map(name => `${host}/metadata/${name}`)].sort();
   assert.equal(JSON.stringify(inventory), JSON.stringify(expectedInventory), "the complete actual current root equals the explicit reviewed inventory");
   for (const module of modules) await context.test(module.name, async () => {

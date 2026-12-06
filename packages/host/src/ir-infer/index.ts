@@ -1,5 +1,5 @@
 import type {
-  CaptureRequiresLocation, SameCaptureSource, InferenceBindingSites,
+  CaptureRequiresLocation, SameCaptureSource, InferenceBindingSites, IntegerArgumentFitOf, IntegerEmbeddingMatches, IsIntegerArgumentFit, ScalarEmbeddingOf,
   ParseConstraints, ParseContributions, ParseInferenceGroup, ParseSolution,
   PrintConstraints, PrintContributions, PrintInferenceGroup, PrintSolution, VerifyInference, InferredPartsOf, InferredPartKey, CompareContributionKeys,
 } from "./contract.js";
@@ -10,6 +10,12 @@ import { inferredPartsOf as partsOf, inferredPartKey as partKey } from "./inferr
 import { compareContribution } from "./verify-contributions.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { visitBindings } from "./verify-solution.js";
+import { integerArgumentFitOf as integerFit, integerEmbeddingMatches as matchesInteger, isIntegerArgumentFit as integerFitKind, scalarEmbeddingOf as scalarEmbedding } from "./embedding.js";
+
+export const scalarEmbeddingOf: ScalarEmbeddingOf = scalarEmbedding;
+export const integerArgumentFitOf: IntegerArgumentFitOf = integerFit;
+export const integerEmbeddingMatches: IntegerEmbeddingMatches = matchesInteger;
+export const isIntegerArgumentFit: IsIntegerArgumentFit = integerFitKind;
 
 export const printConstraints: PrintConstraints = constraints => printDocument({ kind: "ConstraintSet", value: constraints });
 export const parseConstraints: ParseConstraints = readConstraints;
