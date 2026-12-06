@@ -6,7 +6,7 @@ import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, encodePackageId }
 import { bindingTargetKey, declarationInstanceKey, libraryExportKey,
   relationalOwnerKey, sourceReferenceKey } from "./fixtures/verification-keys.mjs";
 
-import { artifactBindingsData, instanceKey, nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
+import { artifactBindingsData, executionKey, instanceKey, nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 const selectedNativeFacts = nativeFactsFixture();
 const selectedNativeFactsKey = nativeFactsKey(selectedNativeFacts);
@@ -20,6 +20,7 @@ export function encodeContextKey([name, key]) {
     case "tirBindingScopesOf": data = key.kind === "module" ? [key.kind, key.module]
       : [key.kind, instanceKey(key.instance)]; break;
     case "arenaOf": data = relationalOwnerKey(key); break;
+    case "suspensionsOf": data = executionKey(key); break;
     case "captureCount": data = summaryKey(key); break;
     case "metadataOf": data = declarationInstanceKey(key); break;
     case "callbackSignaturesOf": data = [summaryKey(key[0]), key[1]]; break;
@@ -75,6 +76,7 @@ function contextFor(input, lookup) {
       limits: input.context.analysisLimits, types: input.index.types, diagnostics: input.index.diagnostics,
       tirBody: instance => lookup("tirBody", instance),
       mirBody: instance => lookup("mirBody", instance),
+      suspensionsOf: execution => lookup("suspensionsOf", execution),
       dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
       entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
       bodyOwner: body => lookup("bodyOwner", body),

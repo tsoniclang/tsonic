@@ -38,6 +38,7 @@ export function publicationFixture(fixture = moduleFixture()) {
     ["sourceBindingScopesOf", { kind: "body", execution: { instance, provided: 0 } }, [fixture.scope]],
     ["sourceBindingScopesOf", { kind: "observations", instance }, [fixture.scope]],
     ["arenaOf", { kind: "body", execution: facts.execution }, facts.arena],
+    ["suspensionsOf", facts.execution, []],
     ["arenaOf", { kind: "summary", key: summary }, summaryArena],
     ["captureCount", summary, tir.captures.length],
     ["sourceBindingScopesOf", { kind: "summary", summary }, []],

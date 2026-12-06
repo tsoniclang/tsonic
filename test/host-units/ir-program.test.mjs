@@ -5060,7 +5060,7 @@ test("Instantiate consumes the actual TIR root and formal slots exactly once aft
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const limits = { ...input.limits.instantiation, maximumWork: 100000, maximumCreatedRecords: 100000 };
   const seed = paidSeedOf(index.types, limits);
-  const header = seed.maximumWork + 2 + 3 + 19 + 5 + 1 + 1 + template.locals.length * 9;
+  const header = seed.maximumWork + 2 + 3 + 20 + 5 + 1 + 1 + template.locals.length * 9;
   const invoke = maximumWork => product.instantiate(index, module, artifact, bindings, { ...limits, maximumWork });
   for (const [maximum, expected] of [
     [header - 1, []], [header, ["formal header"]], [header + 1, ["formal header", "formal 0"]],
