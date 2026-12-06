@@ -7192,7 +7192,8 @@ test("forming a source handle returns its bound value independently of its compu
     const [identity] = copied.arena.origins[copied.result].producers;
     const bound = copied.arena.boundProducers[identity];
     assert.deepEqual(copied.initialization.points.filter(point => point.kind === "completed").map(point =>
-      [point.handle.owner, point.handle.producer, point.exit]), ["return", "unwind"].map(exit => [{ kind: "summary", key: copied.key }, identity, exit]));
+      [point.handle.owner, point.handle.producer, point.computation, point.exit]), ["return", "unwind"].map(exit =>
+      [{ kind: "summary", key: copied.key }, identity, computation.key.execution, exit]));
     const producer = copied.arena.producers[bound.producer];
     assert.deepEqual([producer.kind, producer.at.node, producer.block], ["handle-formation", invocation.node, invocation.point.block]);
     const [argument] = copied.arena.contexts[bound.context].arguments;
@@ -7202,12 +7203,60 @@ test("forming a source handle returns its bound value independently of its compu
     const check = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),
       conditionRefusal: { kind: "refused", diagnostics: [] } });
     assert.deepEqual(check(copied), { kind: "complete", violations: [] });
+    for (const exit of ["return", "unwind"]) {
+      const crossed = { ...copied, initialization: { ...copied.initialization, points: copied.initialization.points.map(point =>
+        point.kind === "completed" && point.exit === exit ? { ...point, computation: { ...point.computation, provided: 0 } } : point) } };
+      assert.ok(check(crossed).violations.some(row => row.rule === "initialization-subjects-exact"));
+    }
     const forged = { ...copied, arena: { ...copied.arena, producers: copied.arena.producers.map(row =>
       row === producer ? { ...row, block: verification.mirBody(copied.key.execution.instance).blocks.length } : row) } };
     assert.ok(check(forged).violations.some(row => row.rule === "summary-finite" && row.detail[0]?.value ===
       "A handle requires its reached creating call, selected suspended execution and immediate destination."));
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("escaping handles of one suspended body retain their separate supplied and omitted computation entries", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { printSummary, parseSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "async function read(x:string,y:string=x):Promise<string>{return y;} "
+    + "export function make(x:string,flag:boolean):Promise<string>{if(flag){return read(x);}return read(x,x);}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["make"], {}, libraries);
+  for (const handleActivation of ["at-creation", "when-first-driven"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const account = createAccount(input.limits.dataflow);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok");
+    const { verification, summaries } = analyzed.value;
+    const actual = [...summaries.values()].map(answer => answer.value).filter(summary => summary.key.kind === "body");
+    const selected = name => actual.filter(summary => verification.tirBody(summary.key.execution.instance).owner.endsWith(";" + name + "]"));
+    const maker = parseSummary(printSummary(selected("make")[0]));
+    assert.equal(maker.kind, "parsed");
+    const read = selected("read").map(summary => summary.key.execution).sort((left, right) => left.provided - right.provided);
+    assert.deepEqual(read.map(entry => entry.provided), [1, 2]);
+    assert.deepEqual(read[0].instance, read[1].instance);
+    const summary = maker.value;
+    const completions = summary.initialization.points.filter(point => point.kind === "completed");
+    assert.deepEqual(completions.map(point => [point.exit, point.computation]), read.flatMap(entry => [["return", entry], ["unwind", entry]]));
+    assert.notEqual(completions[0].handle.producer, completions[2].handle.producer);
+    const check = points => verifySummary({ ...summary, initialization: { ...summary.initialization, points } }, verification,
+      { account: createAccount(input.limits.dataflow), conditionRefusal: { kind: "refused", diagnostics: [] } });
+    assert.deepEqual(check(summary.initialization.points), { kind: "complete", violations: [] });
+    for (const point of completions) {
+      const checked = check(summary.initialization.points.map(other => other === point
+        ? { ...point, computation: read[point.computation.provided === 1 ? 1 : 0] } : other));
+      assert.equal(checked.kind, "complete");
+      assert.ok(checked.violations.some(row => row.rule === "initialization-subjects-exact"));
+    }
   }
 });
 
@@ -7572,7 +7621,9 @@ test("a fresh ordinary call result cannot supply either exit of a suspended hand
     assert.equal(summary.arena.origins[summary.result].producers.includes(bound.id), true);
     const handle = { owner: { kind: "summary", key: summary.key }, producer: bound.id };
     const original = summary.initialization;
-    const points = ["return", "unwind"].map(exit => ({ kind: "completed", handle, exit }));
+    const built = [...summaries.values()].map(answer => answer.value).find(value =>
+      value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";build]"));
+    const points = ["return", "unwind"].map(exit => ({ kind: "completed", handle, computation: built.key.execution, exit }));
     const candidate = { ...summary, initialization: { ...original, points: [...original.points, ...points],
       rows: [...original.rows, ...points.map((_, index) => ({ point: original.points.length + index, cell: null, condition: 0 }))] } };
     const verify = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),

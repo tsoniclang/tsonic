@@ -173,7 +173,7 @@ export async function cellTransportCases(suite) {
     value.initialization = { cells: [0], conditions: [{ alternatives: [] }, { alternatives: [[]] }], rows: [],
       events: [{ kind: "callback", subject, exit: "return" }],
       points: [{ kind: "return" }, { kind: "unwind" }, { kind: "before", at: bodyAt, subject },
-        { kind: "before", at: declaredAt, subject }, { kind: "completed", handle: subject, exit: "return" },
+        { kind: "before", at: declaredAt, subject }, { kind: "completed", handle: subject, computation: execution, exit: "return" },
         { kind: "need", at: bodyAt, cell: 0, witness: { read: source, via: [{ key, row: 0 }, { key: declaredKey, row: 0 }] } }] };
     const rich = inventory(value, 10000, 10000);
     assert.equal(rich.stop, null);

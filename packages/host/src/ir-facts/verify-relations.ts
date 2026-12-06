@@ -1,16 +1,16 @@
-import { summaryKey } from "./summary-key.js";
+import { boundCallExecution, summaryKey } from "./summary-key.js";
 import type { InvariantFailure, Violation } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import { admitArtifactIdentity, admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import { admitArtifactIdentity, admitBindingIdentity, admitExecutionIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import type { BlockId, BodyId, KeyData, LibraryExportIdentity, NodeId, NodeRef, ProducerId, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import { memberSelectionKey } from "../ir-tir/index.js";
 import type {
-  ArtifactBindings, BodyInstance, MemberKey, MemberStorageSelection,
+  ArtifactBindings, BodyInstance, Execution, MemberKey, MemberStorageSelection,
 } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
@@ -48,7 +48,7 @@ export function producedValuePoint(account: DataflowAccount,
 }
 
 export function handleTargetAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
-  point: readonly [BodyId, NodeId, BlockId], use: "held-value" | "eager-call"): DataflowResult<BodyInstance | null> {
+  point: readonly [BodyId, NodeId, BlockId], use: "held-value" | "eager-call" | { readonly creator: Execution; readonly completion: { readonly computation: Execution } }): DataflowResult<BodyInstance | null> {
   const lookup = chargeWork(account, 2);
   if (lookup !== null) return lookup;
   const [body, node, block] = point;
@@ -63,7 +63,7 @@ export function handleTargetAt(account: DataflowAccount, context: FactsVerificat
   if (width !== null) return width;
   const destination = term.destination;
   const callee = term.callee;
-  if (source.node !== node || qualified !== body || graph.body !== body || destination === null && use === "held-value" || term.step !== null || callee.kind !== "direct")
+  if (source.node !== node || qualified !== body || graph.body !== body || destination === null && use !== "eager-call" || term.step !== null || callee.kind !== "direct")
     return { kind: "complete", value: null };
   const open = chargeWork(account, 8);
   if (open !== null) return open;
@@ -80,11 +80,24 @@ export function handleTargetAt(account: DataflowAccount, context: FactsVerificat
   const cost = accountFailure(account) ?? admitArtifactIdentity(target.bindings, account);
   if (cost !== null) return cost;
   const signature = target.signature;
-  return { kind: "complete", value: target.body === activation.body && artifactBindingsKey(target.bindings) === artifactBindingsKey(activation.bindings)
+  const matches = target.body === activation.body && artifactBindingsKey(target.bindings) === artifactBindingsKey(activation.bindings)
     && target.owner === decision.api.declaration && (target.asynchronous || target.generator)
     && signature !== null && signature === decision.completion.signature && target.completion === decision.completion.completion
     && target.sent === decision.completion.sent && target.yielded === decision.completion.yielded
-    && context.types.signatures[signature]?.result === decision.result ? activation : null };
+    && context.types.signatures[signature]?.result === decision.result;
+  if (!matches || typeof use === "string") return { kind: "complete", value: matches ? activation : null };
+  const selected = boundCallExecution(term, context, account, use.creator, activation, null);
+  if (selected.kind !== "complete") return selected;
+  if (selected.value === null) return { kind: "complete", value: null };
+  const offer = chargeWork(account, 1);
+  if (offer !== null) return offer;
+  const offered = use.completion.computation;
+  if (selected.value !== offered) {
+    const compare = admitExecutionIdentity(selected.value, account) ?? admitExecutionIdentity(offered, account);
+    if (compare !== null) return compare;
+    if (executionKey(selected.value) !== executionKey(offered)) return { kind: "complete", value: null };
+  }
+  return { kind: "complete", value: activation };
 }
 
 export function codeValueIdentity(account: DataflowAccount,

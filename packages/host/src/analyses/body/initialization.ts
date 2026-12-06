@@ -275,6 +275,7 @@ export type FormedInput = { readonly place: PlaceId; readonly subject: number | 
 export type FormedInputs = ReadonlyMap<FormedInput["subject"], FormedInput>;
 
 export interface FormedHandle {
+  readonly computation: Execution;
   readonly inputs: FormedInputs | null;
   readonly block: BlockId;
   readonly call: Extract<MirTerminator, { readonly kind: "call" }>;
@@ -432,7 +433,7 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
     const unwound: number[] = [];
     for (const exit of handleExits) {
       const state = exit === "return" ? pair.value.returned : pair.value.unwound;
-      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state,
+      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, computation: handle.computation, exit }, slots, state,
         exit === "return" ? returned : unwound);
       if (stopped !== null) return stopped;
     }

@@ -44,6 +44,18 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
 
 export function boundCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
   account: DataflowAccount, caller: Execution, instance: BodyInstance, virtual: ExecutionDispatchSelection | null): DataflowResult<Summary | null> {
+  const entered = boundCallExecution(call, context, account, caller, instance, virtual);
+  if (entered.kind !== "complete") return entered;
+  if (entered.value === null) return { kind: "complete", value: null };
+  const held = chargeResultEntries(account, 1);
+  if (held !== null) return held;
+  const summary = qualifiedBodySummary({ kind: "body", execution: entered.value }, context, account);
+  return virtual !== null && summary.kind === "complete" && summary.value?.signature !== virtual.signature
+    ? { kind: "complete", value: null } : summary;
+}
+
+export function boundCallExecution(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
+  account: DataflowAccount, caller: Execution, instance: BodyInstance, virtual: ExecutionDispatchSelection | null): DataflowResult<Execution | null> {
   const callee = call.callee;
   const arguments_ = call.arguments;
   const receiver = call.receiver;
@@ -66,28 +78,26 @@ export function boundCallSummary(call: Extract<MirTerminator, { readonly kind: "
     if (read !== null) return read;
     const argument = arguments_[index];
     if (argument?.kind === "omitted") continue;
-    if (callee.kind === "virtual" && callee.slot.decision.parameters[index]?.kind === "array-rest") {
-      if (argument?.kind !== "value" || argument.operand.kind !== "place" || argument.passing !== "by-value")
+    const mapping = callee.kind === "direct" ? callee.resolution.decision.parameters[index]
+      : callee.kind === "virtual" ? callee.slot.decision.parameters[index] : null;
+    if (mapping?.kind === "array-rest") {
+      if (mapping.parameter !== index || index !== arguments_.length - 1 || argument?.kind !== "value"
+        || argument.operand.kind !== "place" || argument.passing !== "by-value")
         return { kind: "complete", value: null };
       continue;
     }
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
-    if (callee.kind === "direct") {
-      const mapping = callee.resolution.decision.parameters[index];
-      contextual ||= mapping?.kind === "converted-argument"
-        && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
-    }
+    contextual ||= callee.kind === "direct" && mapping?.kind === "converted-argument"
+      && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
     provided += 1;
   }
-  if (virtual !== null && virtual.execution.provided !== provided) return { kind: "complete", value: null };
-  const held = chargeResultEntries(account, virtual === null ? 2 : 1);
+  if (virtual !== null) return { kind: "complete", value: virtual.execution.provided === provided ? virtual.execution : null };
+  const held = chargeResultEntries(account, 1);
   if (held !== null) return held;
   const entry = { instance, provided };
   const placement = contextual ? context.entryPlacementAt(account, caller, call.tir, entry) : null;
   if (placement !== null && placement.kind !== "complete") return placement;
-  const summary = qualifiedBodySummary({ kind: "body", execution: virtual?.execution ?? placement?.value ?? entry }, context, account);
-  return virtual !== null && summary.kind === "complete" && summary.value?.signature !== virtual.signature
-    ? { kind: "complete", value: null } : summary;
+  return { kind: "complete", value: placement?.value ?? entry };
 }
 
 export function selectedBodySummary(execution: Execution, context: FactsVerificationContext,

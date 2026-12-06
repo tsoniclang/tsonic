@@ -1039,8 +1039,9 @@ const initializationPoint: Decode<InitializationPoint> = (state, input) =>
         then(readField(state, values, "subject", boundReference), subject =>
         finishRecord<InitializationPoint>(state, values, { kind, at, subject })));
       case "completed": return then(readField(state, values, "handle", boundReference), handle =>
+        then(readField(state, values, "computation", execution), computation =>
         then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
-        finishRecord<InitializationPoint>(state, values, { kind, handle, exit })));
+        finishRecord<InitializationPoint>(state, values, { kind, handle, computation, exit }))));
     }
   }));
 const initializationRow: Decode<InitializationRow> = (state, input) => then(fields(state, input, "InitializationRow"), values =>

@@ -91,7 +91,7 @@ export async function applyInitializationCases(suite) {
       summary => { summary.initialization.cells = [1]; },
       summary => { summary.arena.cells[0].role = symbolicCell(0); },
       summary => { summary.initialization.points[2] = { kind: "before", at, subject: location(0) }; },
-      summary => { summary.initialization.points[2] = { kind: "completed", handle: location(0), exit: "return" }; },
+      summary => { summary.initialization.points[2] = { kind: "completed", handle: location(0), computation: execution, exit: "return" }; },
       summary => { summary.initialization.rows[4].condition = 1; },
       summary => { summary.returns = false; },
     ]) {
@@ -149,8 +149,8 @@ export async function applyInitializationCases(suite) {
       { kind: "before", at, subject: location(0) },
     ]);
     points.push({ kind: "return" }, { kind: "unwind" },
-      { kind: "completed", handle: { owner: { kind: "summary", key }, producer: 1 }, exit: "return" },
-      { kind: "completed", handle: location(0), exit: "unwind" });
+      { kind: "completed", handle: { owner: { kind: "summary", key }, producer: 1 }, computation: execution, exit: "return" },
+      { kind: "completed", handle: location(0), computation: execution, exit: "unwind" });
     const table = { cells: [2, 0, 1, 3, 4, 5],
       events: [{ kind: "callback", subject: location(0), exit: "return" },
         { kind: "handle", subject: { owner: { kind: "summary", key }, producer: 1 }, exit: "unwind" }],
@@ -175,7 +175,8 @@ export async function applyInitializationCases(suite) {
     selected.table.cells = [0, 1];
     selected.binding.cells = [{ kind: "cell", index: 1 }, { kind: "cell", index: 2 }];
     selected.table.points = [{ kind: "before", at, subject: location(0) }, { kind: "return" }, { kind: "unwind" },
-      { kind: "completed", handle: location(1), exit: "return" }, { kind: "completed", handle: location(1), exit: "unwind" }];
+      { kind: "completed", handle: location(1), computation: execution, exit: "return" },
+      { kind: "completed", handle: location(1), computation: execution, exit: "unwind" }];
     selected.table.rows = selected.table.points.map((_point, point) => ({ point, cell: null, condition: 0 }));
     const rows = complete(bindInitialization(input(selected), limits()));
     assert.deepEqual(rows, selected.table.points.flatMap((point, index) => [
@@ -240,7 +241,7 @@ export async function applyInitializationCases(suite) {
     importing.binding.events = [{ kind: "never" }];
     assert.deepEqual(complete(bindInitialization(input(importing), limits())),
       [{ point: { kind: "return" }, cell: null, condition: no() }]);
-    for (const point of [{ kind: "unwind" }, { kind: "completed", handle: location(0), exit: "unwind" }]) {
+    for (const point of [{ kind: "unwind" }, { kind: "completed", handle: location(0), computation: execution, exit: "unwind" }]) {
       const child = simple(); child.table.points = [point];
       complete(bindInitialization(input(wrapper([child])), limits()));
     }

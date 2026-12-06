@@ -2,6 +2,7 @@ import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { accountFailure, chargeWork } from "../dataflow/index.js";
 import type { SourceNodeRef } from "../ids/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
+import type { Execution } from "../ir-types/contract.js";
 import type { BoundProducerRef, FactsVerificationContext, RelationalArena, SummaryKey } from "./contract.js";
 import type { SummaryPosition } from "./initialization-data.js";
 import type { Producer } from "./arena-data.js";
@@ -42,7 +43,7 @@ export function sameSubject(left: BoundProducerRef, right: BoundProducerRef,
 }
 
 export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, arena: RelationalArena,
-  context: FactsVerificationContext, account: DataflowAccount): DataflowResult<Producer | null> {
+  context: FactsVerificationContext, account: DataflowAccount, completion: { readonly computation: Execution } | null): DataflowResult<Producer | null> {
   const stop = admitOwnerIdentity(reference.owner, account) ?? admitOwnerIdentity({ kind: "summary", key }, account);
   if (stop !== null) return stop;
   const supplied = ownerKey(reference.owner) === ownerKey({ kind: "summary", key }) ? arena : context.arenaOf(reference.owner);
@@ -59,7 +60,8 @@ export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, ar
   if (graph.kind !== "complete" || graph.value === null) return graph.kind === "complete" ? { kind: "complete", value: null } : graph;
   const point = producedValuePoint(account, producer);
   if (point.kind !== "complete") return point;
-  const target = handleTargetAt(account, context, graph.value, point.value, "held-value");
+  const target = handleTargetAt(account, context, graph.value, point.value, completion === null ? "held-value"
+    : { creator: execution, completion });
   if (target.kind !== "complete") return target;
   return accountFailure(account) ?? { kind: "complete", value: target.value === null ? null : producer };
 }

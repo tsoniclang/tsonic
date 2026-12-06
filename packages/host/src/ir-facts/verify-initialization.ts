@@ -233,7 +233,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
   for (const event of table.events) {
     const work = chargeWork(account, 1);
     if (work !== null) return work;
-    const selected = subjectProducer(event.subject, summary.key, summary.arena, context, account);
+    const selected = subjectProducer(event.subject, summary.key, summary.arena, context, account, null);
     if (selected.kind !== "complete") return selected;
     const producer = selected.value;
     const given = producer !== null && (producer.kind === "receiver" || producer.kind === "parameter"
@@ -346,7 +346,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
     if (point.kind === "completed") {
       if (firstCompleted < 0) firstCompleted = index;
       completed++;
-      const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account);
+      const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account, point);
       if (handle.kind !== "complete") return handle;
       if (handle.value?.kind !== "handle-formation" || handle.value.path !== null) {
         const stop = report("initialization-subjects-exact", "A completed point retains its actual qualified call-result handle, not an allocation or type-based guess.");

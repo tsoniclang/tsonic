@@ -366,12 +366,12 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
       })));
     }
     case "completed": {
-      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 3);
+      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 4);
       if (header !== null) return { kind: "refused", stop: header };
-      return after(prepareProducerRef(scan, () => point.handle), handle => {
+      return after(prepareProducerRef(scan, () => point.handle), handle => after(prepareExecution(scan, point.computation, null), computation => {
         const exit = point.exit;
-        return { kind: "copied", value: rewrite => ({ kind: "completed", handle: handle(rewrite), exit }) };
-      });
+        return { kind: "copied", value: rewrite => ({ kind: "completed", handle: handle(rewrite), computation: computation(rewrite), exit }) };
+      }));
     }
     case "need": case "field-need": {
       const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, point.kind === "need" ? 4 : 6);

@@ -820,7 +820,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         : formedInputs(deps, call, summary);
       if (inputs !== null && inputs.kind !== "complete") return inputs;
       capturesFields ||= inputs?.value != null;
-      formedHandles.set(block.id, { block: block.id, origins, context, call, bound, summary, inputs: inputs?.value ?? null, cells: null, exits: null });
+      formedHandles.set(block.id, { block: block.id, origins, context, call, bound, summary, computation: selected.execution,
+        inputs: inputs?.value ?? null, cells: null, exits: null });
     }
   }
   let immutableOperations: Map<BlockId, OriginsId> | null = null;

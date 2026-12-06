@@ -2578,6 +2578,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const subject = input.callbacks[0].subject;
     const handle = { owner: summaryOwner(input.key), producer: 1 };
     input.callbacks[0].handle = handle;
+    const computation = { instance, provided: call.arguments.length };
     supplied.context.suspensionEvidenceOf = selected => isDeepStrictEqual(selected, input.key.execution) ? {
       execution: input.key.execution, events: [], handles: [{ producer: 1, context: 0, node: call.tir.node, block: 0, returned: [], unwound: [] }],
     } : null;
@@ -2589,7 +2590,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       points: [{ kind: "before", at: input.callbacks[0].at, subject }, { kind: "before", at: input.callbacks[1].at, subject },
         { kind: "need", at: input.callbacks[0].at, cell: 0, witness: { read: { kind: "body", value: nodeRef(1) }, via: [] } },
         { kind: "need", at: input.callbacks[1].at, cell: 1, witness: { read: { kind: "body", value: nodeRef(1) }, via: [{ key: input.key, row: 2 }] } },
-        { kind: "return" }, { kind: "unwind" }, { kind: "completed", handle, exit: "return" }, { kind: "completed", handle, exit: "unwind" }],
+        { kind: "return" }, { kind: "unwind" }, { kind: "completed", handle, computation, exit: "return" },
+        { kind: "completed", handle, computation, exit: "unwind" }],
       rows: [] };
     input.initialization.rows = input.initialization.points.flatMap((_point, point) => [
       { point, cell: null, condition: 0 }, ...(point === 4 ? [{ point, cell: 0, condition: 2 }] : [])]);

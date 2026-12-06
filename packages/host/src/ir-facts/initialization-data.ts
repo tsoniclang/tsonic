@@ -27,7 +27,7 @@ export type InitializationPoint =
       readonly place: PlaceId | null; readonly witness: InitializationWitness }
   | { readonly kind: "before"; readonly at: SummaryPosition; readonly subject: BoundProducerRef }
   | { readonly kind: "return" | "unwind" }
-  | { readonly kind: "completed"; readonly handle: BoundProducerRef; readonly exit: "return" | "unwind" };
+  | { readonly kind: "completed"; readonly handle: BoundProducerRef; readonly computation: Execution; readonly exit: "return" | "unwind" };
 
 export interface InitializationRow {
   readonly point: number;

@@ -753,7 +753,8 @@ const initializationPoint = (writer: Writer, value: InitializationPoint): void =
       ["at", () => summaryPosition(writer, value.at)], ["subject", () => boundReference(writer, value.subject)],
     ]); break;
     case "completed": record(writer, value.kind, [
-      ["handle", () => boundReference(writer, value.handle)], ["exit", () => scalar(writer, value.exit)],
+      ["handle", () => boundReference(writer, value.handle)], ["computation", () => execution(writer, value.computation)],
+      ["exit", () => scalar(writer, value.exit)],
     ]); break;
   }
 };
