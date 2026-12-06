@@ -16,7 +16,7 @@ import { callerDefect, checkDemand, executingValue, failure, localFromSource, no
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIndexedForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
-import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, holdCallable } from "./calls.js";
+import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
@@ -193,7 +193,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
         : next.kind === "call" ? finishCall(lowering, next)
-        : next.kind === "hold-callable" ? holdCallable(lowering, next.node)
+        : next.kind === "hold-call-operand" ? holdCallOperand(lowering, next.node)
         : next.kind === "accessor-receiver" ? finishAccessorReceiver(lowering, next)
         : next.kind === "accessor-apply" ? applyAccessor(lowering, next.node, next.member, next.write, next.receiver)
         : next.kind === "accessor-set" ? finishAccessorSet(lowering, next)

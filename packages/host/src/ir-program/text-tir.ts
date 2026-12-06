@@ -147,7 +147,9 @@ export function textTirApplication(value: TirApplication): TextWork {
     ]);
     return record("TirApplication", [
       field("callee", textResolvedCallee(value.callee)),
-      field("receiver", value.receiver === null ? token("null") : record("ClassCallQualifier", [
+      field("receiver", value.receiver === null ? token("null") : "kind" in value.receiver ? record("BoundCallReceiver", [
+        field("node", numericIdentity("n", value.receiver.node)), field("carrier", numericIdentity("t", value.receiver.carrier)),
+      ]) : record("ClassCallQualifier", [
         field("node", numericIdentity("n", value.receiver.node)),
         field("sequenceTerminal", value.receiver.sequenceTerminal === null ? token("null") : numericIdentity("n", value.receiver.sequenceTerminal)),
       ])),

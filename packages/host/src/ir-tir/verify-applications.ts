@@ -5,7 +5,7 @@ import { callableEndpointKey, isCallableFamilyPair, nativeMethodArgumentsOf, sel
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TirVirtualCallee, TypedOperation, TypedPhase } from "./contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
@@ -166,42 +166,43 @@ export function checkedAppliedSignature(decision: ApplicationDecision, candidate
     ? candidate.appliedSignature.value : null;
 }
 
-export function verifyNativeVirtualSignature<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody,
-  node: CallExpression<TypedPhase>, original: HirNode | undefined, callee: TirVirtualCallee, candidate: HirCandidate,
+export function verifyNativeMethodSignature<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody,
+  node: CallExpression<TypedPhase>, original: HirNode | undefined, decision: ApplicationDecision, receiver: NodeId, carrier: TyId, candidate: HirCandidate,
   admit: TirReadyReadAdmission<Stop>): SigId | Stop | null {
   const pay = (work: number, records = 0) => admit({ kind: "native-signature-proof", work, records });
   const entered = pay(3);
   if (entered !== null) return entered;
-  const { decision, receiver, carrier } = callee;
   const checked = original?.kind === "CallExpression" && original.id === node.id ? original.tsonic.application : null;
   const selected = input.types.terms[carrier];
   if (checked?.kind !== "available" || checked.value.kind !== "call" || checked.value.receiver !== receiver
     || checked.value.resolvedSignature.kind !== "available" || candidate.appliedSignature.kind !== "available"
     || candidate.appliedSignature.value !== checked.value.resolvedSignature.value || candidate.bindings.kind !== "available"
-    || selected?.kind !== "declared" || selected.facet !== "instance" || selected.extent !== null) return null;
+    || selected?.kind !== "array" && (selected?.kind !== "declared" || selected.facet !== "instance" || selected.extent !== null)) return null;
   const definition = decision.api.declaration;
-  const declarationRead = admit({ kind: "source-declaration", definition }) ?? pay(2 + selected.definition.length);
+  const declarationRead = admit({ kind: "source-declaration", definition }) ?? pay(2 + (selected.kind === "array" ? 0 : selected.definition.length));
   if (declarationRead !== null) return declarationRead;
   const reference = input.declarationSourceOf(definition);
   const declaration = reference?.kind === "item" ? input.nodeOf(reference) : null;
   const scope = input.declarationOf(definition)?.scope;
-  if (reference?.kind !== "item" || reference.value.owner !== definition || declaration?.kind !== "MethodDeclaration"
-    || declaration.id !== reference.value.node || declaration.tsonic.definition !== definition
-    || declaration.tsonic.parent !== selected.definition || scope === undefined) return null;
+  if (reference?.kind !== "item" || reference.value.owner !== definition || declaration?.kind !== "MethodDeclaration" && declaration?.kind !== "MethodSignature"
+    || declaration.id !== reference.value.node || declaration.tsonic.definition !== definition || scope === undefined
+    || (selected.kind === "array" ? declaration.kind !== "MethodSignature" || decision.api.body !== null
+      : declaration.kind !== "MethodDeclaration" || declaration.tsonic.parent !== selected.definition)) return null;
   const bound = decision.implementationBindings;
   const erased = candidate.bindings.value;
   const roots = pay(5);
   if (roots !== null) return roots;
   const self = bound.selfBindings.at(-1);
   const checkedSelf = erased.selfBindings.at(-1);
-  if (bound.classBindings.length !== selected.arguments.length || scope.classParameters.length !== selected.arguments.length
-    || self?.kind !== "bound" || self.owner !== selected.definition || self.type !== carrier
+  const count = selected.kind === "array" ? 1 : selected.arguments.length;
+  if (bound.classBindings.length !== count || scope.classParameters.length !== count
+    || self?.kind !== "bound" || self.owner !== declaration.tsonic.parent || self.type !== carrier
     || checkedSelf?.kind !== "bound" || checkedSelf.owner !== self.owner) return null;
-  for (let position = 0; position < selected.arguments.length; position += 1) {
+  for (let position = 0; position < count; position += 1) {
     const row = pay(3);
     if (row !== null) return row;
     const binding = bound.classBindings[position];
-    if (binding?.kind !== "bound" || binding.type !== selected.arguments[position]
+    if (binding?.kind !== "bound" || binding.type !== (selected.kind === "array" ? selected.element : selected.arguments[position])
       || binding.parameter !== scope.classParameters[position]) return null;
   }
   const projection = input.bindingProjection;

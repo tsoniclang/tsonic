@@ -762,6 +762,22 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
       const completion = context.types.signatures[decision.completion.signature];
       const selected = Object.is(completion?.id, decision.completion.signature) ? completion : undefined;
       const receiver = facts.arena.contexts[alternative.context];
+      const bound = application !== null && !("kind" in application) && application.receiver !== null && "kind" in application.receiver
+        ? application.receiver : null;
+      if (bound !== null) {
+        const read = chargeWork(account, 4);
+        if (read !== null) return read;
+        const operand = operation?.kind === "call" && operation.callee.kind === "direct" && operation.callee.resolution.activation === null
+          ? operation.receiver : null;
+        const actual = operand?.kind === "place" && mir.places[operand.place]?.storage === bound.carrier
+          ? readOriginsAt(invocation.node, operand.place) : null;
+        if (actual !== null && typeof actual !== "number") return actual;
+        if (alternative.summary.kind !== "declared" || actual === null || receiver?.receiver !== actual
+          || alternative.summary.execution.request.definition !== application?.callee.decision.api.declaration) {
+          const stop = report("context-arguments-total", site, "A bound method context retains the actual receiver read at its declared invocation.");
+          if (stop !== null) return stop;
+        }
+      }
       if (operation?.kind === "call" && operation.callee.kind === "direct" && alternative.summary.kind === "body") {
         const code = suppliedCode(alternative.summary.execution, operation, application, receiver, site);
         if (code !== null) return code;
@@ -863,7 +879,7 @@ if (!consumed.get(index)?.has(component)) {
       }
   }
       if (selected !== undefined && receiver !== undefined && (receiver.arguments.length !== selected.parameters.length ||
-        (receiver.receiver === null) !== (selected.receiver === null))) { const stop = report("context-arguments-total", site,
+        (receiver.receiver === null) !== (selected.receiver === null && bound === null))) { const stop = report("context-arguments-total", site,
         "Each invocation context retains every actual selected parameter and receiver slot."); if (stop !== null) return stop; }
       let previousAuthored: number | null = null;
       const supplied = new Map<number, number>();

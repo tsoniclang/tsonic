@@ -58,6 +58,16 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
       if (carrier.arguments.length !== 0 || carrier.extent !== null
         || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
         return callerDefect("a class-value qualifier supplies neither instance arguments nor a Self binding", origin);
+    } else if (carrier.kind === "array") {
+      const paid = admitTypePublicationStep(work.typeWork, 5);
+      if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+      const element = candidate.bindings.classBindings[0];
+      const self = candidate.bindings.selfBindings[0];
+      if (candidate.api.role !== "api-signature" || candidate.api.body !== null || candidate.api.declaration !== candidate.declaration
+        || candidate.bindings.classBindings.length !== 1 || element?.kind !== "bound" || element.type !== carrier.element
+        || candidate.bindings.selfBindings.length !== 1 || self?.kind !== "bound" || self.type !== receiver.type)
+        return callerDefect("a native array method requires its own placed endpoint, element and receiver", origin);
+      instance = true;
     } else if (carrier.kind === "self" || carrier.kind === "declared" && carrier.facet === "instance" && carrier.extent === null
       || carrier.kind === "merged-interface") instance = true;
     else return notDecidedYet("the actual closed receiver carrier of a selected member", origin);

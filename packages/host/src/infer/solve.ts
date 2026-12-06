@@ -19,7 +19,7 @@ import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
 import { selectNativeMethod } from "./method-application.js";
-import { completeGroupArguments, reachedClassMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
+import { completeGroupArguments, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
@@ -926,7 +926,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         if (receiver === undefined || reads.some(value => value.error !== null))
           return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
             { typeWork: deps.typeWork, unit });
-        const lexical = reachedClassMethodScope(deps, method, receiver, constraint.bindings,
+        const lexical = reachedMethodScope(deps, method, receiver, constraint.bindings,
           (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
         if (lexical.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, lexical.stop, origin, unit);
         if (lexical.kind === "native") {

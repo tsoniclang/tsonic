@@ -318,9 +318,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     entryPlacementAt: typed.required.entryPlacementAt,
     entryPlacementCoverage: typed.required.entryPlacementCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
-    declaredAccessorOf: definition => {
+    declaredReceiverOf: definition => {
       const source = sources.declarationSourceOf(definition);
       const node = source === null ? null : sources.nodeOf(source);
+      if (node?.kind === "MethodSignature" && node.tsonic.definition === definition) return "method";
       if (node?.kind !== "GetAccessor" && node?.kind !== "SetAccessor" || node.tsonic.definition !== definition
         || node.body !== null) return null;
       return node.kind === "GetAccessor" ? "getter" : "setter";
@@ -629,7 +630,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (formal === undefined) return fail("A selected declared setter retains its actual assigned-value formal.");
         const stop = given(formal.type, 0);
         if (stop !== null) return analysisStop(stop, unit);
-      } else if (selected.kind === "ordinary") for (let index = 0; index < selected.parameters.length; index += 1) {
+      } else if ("parameters" in selected) for (let index = 0; index < selected.parameters.length; index += 1) {
         const read = chargeWork(account, 1);
         if (read !== null) return analysisStop(read, unit);
         const mapping = selected.parameters[index];

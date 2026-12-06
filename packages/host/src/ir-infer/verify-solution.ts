@@ -122,12 +122,15 @@ function nativeMethodBindings(context: SolutionContext, call: CallConstraint, re
   const term = input.types.terms[receiver];
   const { bindings } = request.bindings;
   const scope = input.declarationOf(request.definition)?.scope;
-  if (scope === undefined || term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null
-    || scope.selfOwners.at(-1) !== term.definition || term.arguments.length !== scope.classParameters.length
-    || bindings.classBindings.length !== term.arguments.length) return null;
+  if (scope === undefined || term?.kind !== "array" && (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null)) return null;
+  const owner = scope.selfOwners.at(-1);
+  const count = term.kind === "array" ? 1 : term.arguments.length;
+  if ((term.kind === "array" ? request.endpoint !== "api-signature" || scope.selfOwners.length !== 1
+    : owner !== term.definition) || count !== scope.classParameters.length || bindings.classBindings.length !== count) return null;
   const self = bindings.selfBindings.at(-1);
-  if (self?.kind !== "bound" || self.owner !== term.definition || self.type !== receiver) return null;
-  for (const [position, argument] of term.arguments.entries()) {
+  if (self?.kind !== "bound" || self.owner !== owner || self.type !== receiver) return null;
+  for (let position = 0; position < count; ++position) {
+    const argument = term.kind === "array" ? term.element : term.arguments[position];
     const binding = bindings.classBindings[position];
     if (binding?.kind !== "bound" || binding.parameter !== scope.classParameters[position] || binding.type !== argument) return null;
   }

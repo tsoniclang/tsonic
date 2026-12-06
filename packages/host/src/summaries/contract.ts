@@ -20,7 +20,7 @@ export interface SummaryLimits {
 }
 
 export type DeclaredParameterTransport =
-  | { readonly kind: "ordinary"; readonly parameters: readonly ParameterMapping[] }
+  | { readonly kind: "ordinary" | "bound-method"; readonly parameters: readonly ParameterMapping[] }
   | { readonly kind: "getter" }
   | { readonly kind: "setter" };
 

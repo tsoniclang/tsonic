@@ -103,14 +103,27 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     return null;
   };
-  let declaredAccessor = null;
+  let declaredReceiver = false;
   if (summary.key.kind === "declared" && definition !== null && summary.key.execution.request.bindings.kind === "instantiated"
     && summary.key.execution.request.bindings.bindings.selfBindings.length !== 0) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    declaredAccessor = context.declaredAccessorOf(definition);
+    const role = context.declaredReceiverOf(definition);
+    if (role === "method") {
+      const check = chargeWork(account, 7);
+      if (check !== null) return check;
+      const { bindings } = summary.key.execution.request.bindings;
+      const self = bindings.selfBindings[0];
+      const element = bindings.classBindings[0];
+      const scope = context.bindingScopeOf(definition);
+      const carrier = self?.kind === "bound" ? context.types.terms[self.type] : undefined;
+      declaredReceiver = summary.key.execution.request.endpoint === "api-signature" && carrier?.kind === "array"
+        && scope?.selfOwners.length === 1 && scope.selfOwners[0] === self?.owner && bindings.selfBindings.length === 1
+        && scope.classParameters.length === 1 && bindings.classBindings.length === 1 && element?.kind === "bound"
+        && element.parameter === scope.classParameters[0] && element.type === carrier.element;
+    } else declaredReceiver = role === "getter" || role === "setter";
   }
-  const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declaredAccessor !== null;
+  const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declaredReceiver;
   const formalExists = (index: number): boolean => signature !== undefined &&
     validIndex(index, signature.parameters.length) && signature.parameters[index] !== undefined;
   for (const producer of summary.arena.producers) {

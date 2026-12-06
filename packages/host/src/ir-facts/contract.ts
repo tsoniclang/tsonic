@@ -693,7 +693,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly entryPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
-  readonly declaredAccessorOf: (definition: DefId) => "getter" | "setter" | null;
+  readonly declaredReceiverOf: (definition: DefId) => "getter" | "setter" | "method" | null;
   readonly diagnostics: readonly Diagnostic[];
   readonly bindingDependentOf: (definition: DefId) => boolean | null;
   readonly captureCount: (key: SummaryKey) => number | null;

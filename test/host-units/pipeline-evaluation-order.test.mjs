@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { parseMir, printMir } from "../../packages/host/dist/ir-mir/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
+import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
@@ -10,6 +10,7 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { checkedMir } from "./fixtures/verified-source-mir.mjs";
 import { checks, readsField, readsPlace, storedRootOf, storesField, walk, writesOf } from "./fixtures/lower-mir/observe.mjs";
 
 const order = `
@@ -22,7 +23,7 @@ const order = `
   }
 `;
 
-function fixedInput(fixture, text, entries) {
+function fixedInput(fixture, text, entries, library = fixture.sdk.barebonesLibContent) {
   const source = 'import type { int32, FixedArray } from "native-fixture";\n' + text;
   const base = analysisInput(fixture, "sdk-minimal", source, entries);
   const root = "/project/node_modules/native-fixture";
@@ -31,13 +32,88 @@ function fixedInput(fixture, text, entries) {
     capabilities: ["primitive", "type-marker"], exports: [fixture.sdk.sourcePrimitive("int32", "int32", "number", true, 32),
       { kind: "type-marker", exportName: "FixedArray", marker: "fixed-array" }] };
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
-    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    libraries: [{ name: "lib.es5.d.ts", text: library }],
     externalEntries: base.snapshot.contributions.externalEntries, providerPackages: [{ root: "/semantics", name: "semantics" }],
     semanticModules: [reference], otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration",
       "export type int32=number; export interface FixedArray<T,N extends number|bigint> {readonly length:N; [index:number]:T;}", true] } }],
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' } });
   return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) };
 }
+
+function mutableMethodInput(fixture, text, entries, failure) {
+  const library = fixture.sdk.barebonesLibContent.replace("length: number;", "length: number; push(...items:T[]):number;");
+  const input = fixedInput(fixture, text, entries, library);
+  const native = input.snapshot.nativeFacts;
+  return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...native, arrayIndexFailure: failure,
+    fixedArrayIndexFailure: failure, absentAccessFailure: failure,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" }, ...native.integerOverflow] } } };
+}
+
+for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque mutation survive complete publication under ${failure}`, async () => {
+  const fixture = await loadFrontFixture();
+  const input = mutableMethodInput(fixture, `
+    function grow(a:int32[]):int32 { a.push(0); return 1; }
+    export function orderGrow(a:int32[],i:()=>int32):int32 { a[i()] += grow(a); return a[0]; }
+    export function orderFixed(a:FixedArray<int32,4>,i:()=>int32):int32 { a[i()] += f(); return a[0]; }
+    ${order.replaceAll("Native", "int32")}`, ["orderGrow", "orderFixed", "order"], failure);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+  const grow = body("grow");
+  const caller = body("orderGrow");
+  const fixed = body("orderFixed");
+  assert.ok(body("order"));
+  const syntax = parseTir(printTir(grow.tir));
+  assert.equal(syntax.kind, "parsed");
+  const call = syntax.value.root.statements.nodes[0].expression;
+  const applied = call.tsonic.application.decision;
+  const carrier = result.value.index.types.terms[applied.receiver.carrier];
+  assert.equal(carrier.kind, "array");
+  assert.deepEqual(result.value.index.types.terms[carrier.element], { kind: "primitive", primitive: "int32" });
+  assert.deepEqual(applied.receiver, { kind: "bound", node: call.expression.expression.id, carrier: applied.receiver.carrier });
+  assert.equal(applied.callee.activation, null);
+  const mir = parseMir(printMir(grow.mir));
+  assert.equal(mir.kind, "parsed");
+  const operation = mir.value.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.tir.node === call.id);
+  assert.equal(operation.callee.kind, "direct");
+  assert.equal(operation.receiver.kind, "place");
+  assert.equal(mir.value.places[operation.receiver.place].storage, applied.receiver.carrier);
+  assert.equal(operation.arguments.length, 1);
+  assert.notEqual(operation.arguments[0].operand.place, operation.receiver.place);
+  const summaries = result.value.index.summaries;
+  const declared = summaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === applied.callee.decision.api.declaration);
+  assert.deepEqual(declared.parameters.map(row => row.slot), [{ kind: "receiver" }, { kind: "parameter", index: 0 }]);
+  assert.equal(declared.key.execution.request.bindings.bindings.selfBindings[0].type, applied.receiver.carrier);
+  for (const selected of [grow, caller]) {
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
+    const effect = summary.parameters.find(row => row.slot.kind === "parameter" && row.slot.index === 0);
+    assert.equal(effect.reads.kind, "open");
+    assert.equal(effect.writes.kind, "open");
+    assert.ok(effect.writes.boundaries.some(id => summary.arena.boundaries[id].kind === "opaque-invocation"));
+  }
+  for (const [selected, expected] of [[caller, 2], [fixed, 1]]) {
+    const access = selected.tir.root.statements.nodes[0].expression.left;
+    const retained = checks(selected.mir, access.id);
+    assert.equal(retained.length, expected);
+    assert.ok(retained.every(row => row.record.place === retained[0].record.place));
+  }
+});
+
+test("a bound native call rejects swapping its evaluated receiver for its equal-carrier rest array", async () => {
+  const fixture = await loadFrontFixture();
+  const input = mutableMethodInput(fixture, "export function change(a:int32[]):int32 { a.push(0); return 1; }", ["change"], "abort");
+  const { decoded, verify } = checkedMir(input, "change", 1);
+  const changed = structuredClone(decoded.value);
+  const operation = changed.blocks.map(block => block.terminator).find(row => row.kind === "call");
+  const replacement = operation.arguments[0].operand;
+  assert.equal(replacement.kind, "place");
+  assert.notEqual(operation.receiver.place, replacement.place);
+  assert.equal(changed.places[operation.receiver.place].storage, changed.places[replacement.place].storage);
+  operation.receiver = replacement;
+  assert.ok(verify(changed).violations.some(row => row.rule === "operation-selected" || row.rule === "call-receiver-exact"));
+});
 
 test("a fixed index retains the original native element and each actual extent slot", async () => {
   const fixture = await loadFrontFixture();

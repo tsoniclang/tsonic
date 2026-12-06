@@ -124,6 +124,7 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 
 export function hasPhysicalReceiver(operation: Call): boolean {
   return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "accessor"
+    || operation.callee.kind === "direct" && operation.callee.resolution.activation === null && operation.receiver !== null
     || operation.callee.kind === "body" && operation.receiver !== null;
 }
 
@@ -191,6 +192,20 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       || declared.execution.request.endpoint !== "api-signature"
       || declared.execution.request.definition !== declaredEndpoint.declaration)
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+    if (callee.kind === "direct" && operation.receiver !== null) {
+      const paid = chargeWork(deps.account, 4);
+      if (paid !== null) return paid;
+      const applied = selectedSourceApplication(source(operation.tir));
+      const stopped = accountFailure(deps.account);
+      if (stopped !== null) return stopped;
+      const bindings = declared.execution.request.bindings;
+      const self = bindings.kind === "instantiated" ? bindings.bindings.selfBindings[0] : undefined;
+      if (applied === null || "kind" in applied || applied.receiver === null || !("kind" in applied.receiver)
+        || self?.kind !== "bound" || self.type !== applied.receiver.carrier
+        || applied.callee.decision.api.declaration !== declaredEndpoint.declaration
+        || applied.callee.decision.completion.signature !== callee.resolution.decision.completion.signature)
+        return frontier(operation, "A declared receiver call must retain its actual bound method and selected receiver.");
+    }
   }
   if (operation.callee.kind === "body") for (let index = 0; index < operation.callee.captures.length; index += 1) {
     const work = chargeWork(deps.account, 1);
@@ -543,7 +558,8 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       if (typeof accepted !== "boolean") return accepted;
       if (accepted) continue;
     }
-    if (retained.into.kind !== "return" && retained.into.kind !== "throw" && retained.into.kind !== "external"
+    if (retained.into.kind === "external") continue;
+    if (retained.into.kind !== "return" && retained.into.kind !== "throw"
       && (retained.into.kind !== "capture" || retained.into.path !== null || operation.callee.kind !== "body")
       || retained.value.kind !== "caller")
       return frontier(operation, "BodyAnalysis requires the actual external retention transport for these applied effects.");

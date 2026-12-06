@@ -978,11 +978,20 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
       value: image => ({ kind: "indirect", callee: callee(image), arguments: args(image, null) }) }));
     if ("kind" in value) return withPlan(prepareVirtualCallee(scan, value.callee), callee => ({ kind: "copied",
       value: image => ({ kind: "virtual", callee: callee(image), arguments: args(image, null) }) }));
-    return withPlan(prepareCallee(scan, value.callee, execution), callee => {
+    return withPlan<ResolvedCallee, TirApplication>(prepareCallee(scan, value.callee, execution), callee => {
       const receiver = value.receiver;
       if (receiver !== null) {
         const stop = inventoryRecord(scan, 2);
         if (stop !== null) return { kind: "refused", stop };
+        if ("kind" in receiver) {
+          const read = inventoryFields(scan, 1);
+          if (read !== null) return { kind: "refused", stop: read };
+          const node = receiver.node;
+          return withPlan(typePhase(scan, receiver.carrier), carrier => ({ kind: "copied", value: image => {
+            const selected = callee(image);
+            return { receiver: { kind: "bound", node, carrier: carrier(image) }, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
+          } }));
+        }
       }
       const qualifier = receiver === null ? null : { node: receiver.node, sequenceTerminal: receiver.sequenceTerminal };
       return { kind: "copied", value: image => {

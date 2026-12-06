@@ -42,7 +42,15 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
   if (!validOrdinal(provided) || provided < minimum || provided > fixed) {
     throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   }
-  if (transport.kind !== "ordinary") {
+  if (transport.kind === "bound-method") {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const bindings = input.execution.request.bindings;
+    if (signature.kind !== "call" || signature.receiver !== null || input.execution.request.endpoint !== "api-signature"
+      || bindings.kind !== "instantiated" || bindings.bindings.selfBindings.length !== 1 || bindings.bindings.selfBindings[0]?.kind !== "bound")
+      throw new TypeError("A bound method requires its actual declared endpoint and lexical receiver.");
+  }
+  if (transport.kind === "getter" || transport.kind === "setter") {
     const role = transport.kind;
     if (signature.kind !== "call" || input.execution.request.endpoint !== "api-signature"
       || provided !== (role === "getter" ? 0 : 1) || signature.parameters.length !== provided)

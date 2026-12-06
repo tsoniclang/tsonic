@@ -109,12 +109,35 @@ function missingDeclaringClass(): never {
   return callerDefect(PORT, "the selected declaring class was not reached by its checked heritage");
 }
 
-export function reachedClassMethodScope<State>(deps: InferDeps<State>, method: BoundMethodCallee, receiver: TyId, caller: BindingVector,
+export function reachedMethodScope<State>(deps: InferDeps<State>, method: BoundMethodCallee, receiver: TyId, caller: BindingVector,
   admit: (work: number, records: number) => TypePublicationStop | null):
   { readonly kind: "checked" } | { readonly kind: "native"; readonly bindings: BindingVector } | { readonly kind: "resource-stop"; readonly stop: TypePublicationStop } {
   const reached = admit(2 + method.declaration.length, 0);
   if (reached !== null) return { kind: "resource-stop", stop: reached };
   const actual = readType(deps.types, receiver);
+  if (actual.kind === "array" && !deps.structuralCuts.declaration(method.declaration)) {
+    const read = admit(6, 0);
+    if (read !== null) return { kind: "resource-stop", stop: read };
+    const declaration = deps.itemOf(method.declaration);
+    const checked = method.bindings;
+    const element = checked.classBindings[0];
+    const self = checked.selfBindings[0];
+    if (declaration.kind !== "MethodSignature" || declaration.tsonic.definition !== method.declaration ||
+      self?.kind !== "bound" || self.owner !== declaration.tsonic.parent || self.type !== receiver ||
+      checked.selfBindings.length !== 1 || checked.classBindings.length !== 1 || element?.kind !== "bound")
+      return { kind: "checked" };
+    const qualify = admit(4 + self.owner.length + element.parameter.length, 0);
+    if (qualify !== null) return { kind: "resource-stop", stop: qualify };
+    const scope = deps.bindingScopeOf(method.declaration);
+    if (scope.classParameters.length !== 1 || scope.classParameters[0] !== element.parameter ||
+      scope.selfOwners.length !== 1 || scope.selfOwners[0] !== self.owner)
+      return callerDefect(PORT, "a native array method must retain its selected fragment and element binder");
+    if (element.type === actual.element) return { kind: "checked" };
+    const retain = admit(3 + scope.methodParameters.length, 4 + scope.methodParameters.length);
+    if (retain !== null) return { kind: "resource-stop", stop: retain };
+    return { kind: "native", bindings: { ...checked, classBindings: [{ kind: "bound", parameter: element.parameter, type: actual.element }],
+      methodBindings: scope.methodParameters.map((parameter): TypeBinding => ({ kind: "rigid", parameter })) } };
+  }
   if (actual.kind !== "declared" || actual.facet !== "instance" || actual.extent !== null || deps.structuralCuts.declaration(method.declaration))
     return { kind: "checked" };
   const declaration = deps.itemOf(method.declaration);

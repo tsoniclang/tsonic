@@ -137,8 +137,8 @@ export type Work =
       readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
-      readonly callee: TirApplication["callee"] }
-  | { readonly kind: "hold-callable"; readonly node: Expression<TypedPhase> }
+      readonly callee: TirApplication["callee"]; readonly boundReceiver?: TyId }
+  | { readonly kind: "hold-call-operand"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
   | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
       readonly receiver: PlaceId }

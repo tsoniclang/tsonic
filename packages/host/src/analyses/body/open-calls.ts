@@ -51,7 +51,7 @@ interface ReachedValueCall {
 }
 
 export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, producers: Producer[], boundaries: OpenBoundary[],
-  admit: (records: number, references: number) => DataflowStop | null) {
+  admit: (records: number, references: number) => DataflowStop | null, firstScalarArray: number, endScalarArrays: number) {
   const { account } = deps;
   let calls: Map<Call, CallBoundaryRows | ValueBoundaryRows> | null = null;
   let effects: Map<string, Set<OpenBoundaryId>> | null = null;
@@ -236,6 +236,11 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const reference = origin.producers[alternative];
           const bound = reference === undefined ? undefined : arena.boundProducers[reference];
           const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+          if (subject?.kind === "allocation" && subject.id >= firstScalarArray && subject.id < endScalarArrays) {
+            const local = chargeWork(account, 2);
+            if (local !== null) return local;
+            if (subject === producers[subject.id] && subject.path === null && bound?.context === 0) continue;
+          }
           if (subject?.kind !== "receiver" && subject?.kind !== "parameter" && subject?.kind !== "capture")
             return bodyFrontier("An open call effect requires the actual caller-owned formal or captured object.");
           const retained = affected(access, subject, boundary);

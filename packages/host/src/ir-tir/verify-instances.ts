@@ -122,7 +122,7 @@ export const verifyDeclarationNames = <Stop extends object>(
           if (member.location.kind === "method" && member.location.call.node === node.id) {
             if (application.kind === "decided") {
               const qualifier = "kind" in application.decision ? null : application.decision.receiver;
-              if (qualifier !== null) {
+              if (qualifier !== null && !("kind" in qualifier)) {
                 const stopped = markQualifier(callee.expression, qualifier);
                 if (stopped !== null) return stopped;
               }

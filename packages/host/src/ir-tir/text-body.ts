@@ -331,15 +331,23 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("expression", "n", value => referenceWork("n", value.expression), nodeReader)
     .field("tuple", "?[t]", value => nullableWork(value.tuple, actual => sequenceWork("[t]", actual, actual => referenceWork("t", actual))), nullableReader(sequenceReader("[t]", typeReader)))
     .finish((field_expression, field_tuple) => ({ kind: "spread", expression: field_expression, tuple: field_tuple })));
-  const classQualifier = defineRecord<NonNullable<TirOrdinaryApplication["receiver"]>>("ClassCallQualifier", "ClassCallQualifier", null,
+  type DirectReceiver = NonNullable<TirOrdinaryApplication["receiver"]>;
+  const classQualifier = defineRecord<Exclude<DirectReceiver, { readonly kind: "bound" }>>("ClassCallQualifier", "ClassCallQualifier", null,
     "ClassCallQualifier", null, null, fields => fields
       .field("node", "n", value => referenceWork("n", value.node), nodeReader)
       .field("sequenceTerminal", "?n", value => nullableWork(value.sequenceTerminal, node => referenceWork("n", node)), nullableReader(nodeReader))
       .finish((node, sequenceTerminal) => ({ node, sequenceTerminal })));
+  const boundReceiver = defineRecord<Extract<DirectReceiver, { readonly kind: "bound" }>>("BoundCallReceiver", "BoundCallReceiver", null,
+    "BoundCallReceiver", null, null, fields => fields
+      .field("node", "n", value => referenceWork("n", value.node), nodeReader)
+      .field("carrier", "t", value => referenceWork("t", value.carrier), typeReader)
+      .finish((node, carrier) => ({ kind: "bound", node, carrier })));
+  const directReceiver = unionRecord<DirectReceiver>("DirectCallReceiver",
+    value => "kind" in value ? boundReceiver.write(value) : classQualifier.write(value), () => [classQualifier.reader, boundReceiver.reader]);
   const ordinaryApplication = defineRecord<TirOrdinaryApplication>("TirApplication", "TirApplication", null, "TirApplication", null, null, fields => fields
     .field("callee", "ResolvedCallee", value => work_ResolvedCallee.write(value.callee), lazyReader(() => work_ResolvedCallee.reader))
-    .field("receiver", "?ClassCallQualifier", value => nullableWork(value.receiver, qualifier => classQualifier.write(qualifier)),
-      nullableReader(lazyReader(() => classQualifier.reader)))
+    .field("receiver", "?DirectCallReceiver", value => nullableWork(value.receiver, receiver => directReceiver.write(receiver)),
+      nullableReader(lazyReader(() => directReceiver.reader)))
     .field("arguments", "[TirArgument]", value => sequenceWork("[TirArgument]", value.arguments, actual => work_TirArgument.write(actual)), sequenceReader("[TirArgument]", lazyReader(() => work_TirArgument.reader)))
     .finish((field_callee, field_receiver, field_arguments) => ({ callee: field_callee, receiver: field_receiver, arguments: field_arguments })));
   const virtualCallee = defineRecord<TirVirtualCallee>("TirVirtualCallee", "TirVirtualCallee", null, "TirVirtualCallee", null, null, fields => fields

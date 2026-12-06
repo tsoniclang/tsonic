@@ -90,6 +90,7 @@ export interface SelectedCallOperands {
 export type SelectedCallTarget =
   | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null; readonly forwarding?: ForwardedFormalResult }
   | { readonly kind: "indirect"; readonly operand: NodeId }
+  | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId }
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,

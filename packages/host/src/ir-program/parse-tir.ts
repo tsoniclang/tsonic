@@ -141,12 +141,17 @@ export function readTargetAccessText<Root>(cursor: Cursor, finish: (value: Targe
     }));
 }
 
-function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirOrdinaryApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "ClassCallQualifier"), fields =>
-    fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
-      fieldText<NodeId | null, Root>(cursor, fields, "sequenceTerminal",
+function readDirectReceiver<Root>(cursor: Cursor, finish: (value: NonNullable<TirOrdinaryApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => choice(next, ["ClassCallQualifier", "BoundCallReceiver"]), label =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set<string>() };
+      return fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
+        label === "BoundCallReceiver" ? fieldText<TyId, Root>(cursor, fields, "carrier", (next, done) => atomicText(next, readTypeId, done),
+          carrier => atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: "bound", node, carrier }, finish)))
+        : fieldText<NodeId | null, Root>(cursor, fields, "sequenceTerminal",
         (next, done) => nullableText(next, (next, done) => atomicText(next, readNodeId, done), done), sequenceTerminal =>
-        atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node, sequenceTerminal }, finish)))));
+        atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node, sequenceTerminal }, finish))));
+    }));
 }
 
 export function readVirtualCalleeText<Root>(cursor: Cursor, finish: (value: TirVirtualCallee) => TextStep<Root>): TextStep<Root> {
@@ -178,7 +183,7 @@ export function readTirApplicationText<Root>(cursor: Cursor, finish: (value: Tir
           arguments_(arguments_ => acceptText({ kind: "virtual", callee, arguments: arguments_ }, finish)))
         : fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, callee =>
           fieldText<TirOrdinaryApplication["receiver"], Root>(cursor, fields, "receiver",
-            (next, done) => nullableText(next, readClassCallQualifier, done), receiver =>
+            (next, done) => nullableText(next, readDirectReceiver, done), receiver =>
               arguments_(arguments_ => acceptText({ callee, receiver, arguments: arguments_ }, finish))));
     }));
 }

@@ -54,7 +54,7 @@ function prepared(name) {
       ? selected.value.body === program.tir.body && nodes.has(selected.value.node)
       : program.tir.params.some(header => header.tsonic.declaration === selected.value.owner && nodes.has(selected.value.node)),
     localExists: local => local.body === program.tir.body && program.tir.locals[local.local]?.id === local.local,
-    signatureIdOf: () => null, declaredAccessorOf: () => null, bindingDependentOf: definition => definition === program.tir.owner ? false : null,
+    signatureIdOf: () => null, declaredReceiverOf: () => null, bindingDependentOf: definition => definition === program.tir.owner ? false : null,
     captureCount: key => key.kind === "body" && key.execution.instance.body === program.tir.body ? 0 : null,
     callbackSignaturesOf: () => null, metadataOf: () => null, libraryExportExists: () => false,
     declaredSiteCount: () => null, arenaOf: () => null, summaryOf: () => null };

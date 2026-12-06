@@ -154,11 +154,11 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         if (stopped !== null) return stopped;
         if (qualifier === null) return fail("A replayed static call must retain its actual class qualifier.");
         target = { kind: "ordinary", qualifier };
-      } else if (term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
+      } else if (term.kind === "array" || term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
         const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
         if (operand === null || operand.kind === "SuperKeyword")
           return fail("A replayed virtual call requires the actual non-super receiver.");
-        target = { kind: "virtual", node: authored.receiver, carrier: savedReceiver.type };
+        target = { kind: term.kind === "array" ? "bound" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
     } else {
       let stopped: DataflowStop | null = null;

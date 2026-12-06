@@ -30,7 +30,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       return callerDefect("an indirect call requires its actual typed callable operand and no receiver", node.origin);
     lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee });
     if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
-    lowering.work.push({ kind: "hold-callable", node: node.expression }, { kind: "expression", node: node.expression });
+    lowering.work.push({ kind: "hold-call-operand", node: node.expression }, { kind: "expression", node: node.expression });
     return true;
   }
   if ("kind" in application) {
@@ -56,7 +56,16 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== qualifier.node || signature.receiver !== null
       || member?.location.kind !== "method" || member.location.call.body !== lowering.body.body || member.location.call.node !== node.id
       || member.primary !== application.callee.decision.api.declaration)
-      return callerDefect("a static method call must retain its selected qualifier, not an instance receiver", node.origin);
+      return callerDefect("a method call must retain its selected member and actual receiver occurrence", node.origin);
+    if ("kind" in qualifier) {
+      if (application.callee.activation !== null || application.callee.decision.api.role !== "api-signature"
+        || lowering.typeOf(qualifier.carrier).kind !== "array")
+        return callerDefect("a bound native method call needs its actual declared endpoint and carrier", node.origin);
+      lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: qualifier.carrier });
+      if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+      lowering.work.push({ kind: "hold-call-operand", node: callee.expression }, { kind: "expression", node: callee.expression });
+      return true;
+    }
     if (qualifier.sequenceTerminal !== null) {
       effects = [];
       const sequence = effects;
@@ -83,8 +92,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   return true;
 }
 
-export function holdCallable(lowering: Lowering, node: Expression<TypedPhase>): boolean {
-  const value = popOperand(lowering, failure("An indirect call requires its actual evaluated callable value", node.origin));
+export function holdCallOperand(lowering: Lowering, node: Expression<TypedPhase>): boolean {
+  const value = popOperand(lowering, failure("A call requires its actual evaluated target operand", node.origin));
   const slot = holdReceiver(lowering, value);
   if (slot === null) return false;
   pushOperand(lowering, held(slot, value.storage, value.site));
@@ -306,11 +315,11 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const { node, selected, callee } = pending;
   const decision = callee.decision;
   const arguments_ = collectCallArguments(lowering, node, selected);
-  const target = "activation" in callee ? null : popOperand(lowering, failure("an evaluated call completed without its actual operand", node.origin));
+  const target = "activation" in callee && pending.boundReceiver === undefined ? null : popOperand(lowering, failure("an evaluated call completed without its actual operand", node.origin));
   let receiver: Extract<MirOperand, { readonly kind: "place" }> | null = null;
-  if ("receiver" in callee) {
-    if (target?.operand.kind !== "place" || target.storage !== callee.carrier)
-      return callerDefect("a virtual method must retain its actual evaluated receiver place", node.origin);
+  if ("receiver" in callee || pending.boundReceiver !== undefined) {
+    if (target?.operand.kind !== "place" || target.storage !== ("receiver" in callee ? callee.carrier : pending.boundReceiver))
+      return callerDefect("a method must retain its actual evaluated receiver place", node.origin);
     receiver = target.operand;
   }
   if (!saveBeforeControl(lowering, true, true)) return false;

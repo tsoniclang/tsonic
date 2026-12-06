@@ -295,11 +295,22 @@ function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read
     || formal.tsonic.declaration.kind !== "local"
     || formal.tsonic.declaration.local.body !== body.body || formal.tsonic.declaration.local.local !== local.id
     || formal.dotDotDotToken !== null || formal.tsonic.declaredType.kind !== "available" || formal.tsonic.declaredType.value !== type) return null;
-  const passing = formal.tsonic.core.argumentPassing;
-  if (passing.kind !== "available" || passing.value !== null &&
-    (passing.value.role !== "declaration" || passing.value.mode !== "by-value")) return null;
-  const annotation = formal.type;
-  return annotation?.parent === formal.id ? annotation : null;
+  let first = 0;
+  let end = body.params.length;
+  while (first < end) {
+    if (!read.admit(1, 0)) return null;
+    const middle = first + Math.floor((end - first) / 2);
+    const parameter = body.params[middle];
+    if (parameter === undefined) return null;
+    if (parameter.local < local.id) first = middle + 1;
+    else if (parameter.local > local.id) end = middle;
+    else {
+      if (parameter.passing !== "by-value" || parameter.declaration !== local.declaration.value.owner) return null;
+      const annotation = formal.type;
+      return annotation?.parent === formal.id ? annotation : null;
+    }
+  }
+  return null;
 }
 
 export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = (body, local, storage, read) => {

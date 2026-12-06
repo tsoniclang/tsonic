@@ -101,7 +101,7 @@ export type TirRestPart =
 
 export interface TirOrdinaryApplication {
   readonly callee: ResolvedCallee;
-  readonly receiver: CheckedClassCallQualifier | null;
+  readonly receiver: CheckedClassCallQualifier | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId } | null;
   readonly arguments: readonly TirArgument[];
 }
 

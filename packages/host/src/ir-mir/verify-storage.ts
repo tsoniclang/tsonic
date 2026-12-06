@@ -1749,7 +1749,29 @@ export function verifyValues(
           }
         }
         if (signature !== undefined) {
-          if (terminator.callee.kind === "virtual") {
+          const node = sourceNode?.node;
+          const applied = terminator.callee.kind === "direct" && node?.kind === "CallExpression" && "application" in node.tsonic
+            && node.tsonic.application.kind === "decided" ? node.tsonic.application.decision : null;
+          const bound = applied !== null && !("kind" in applied) && applied.receiver !== null && "kind" in applied.receiver ? applied.receiver : null;
+          if (bound !== null) {
+            if (!admitWork(meter, 3)) return result;
+            const receiver = terminator.receiver;
+            if (receiver?.kind !== "place") report("call-receiver-exact", site);
+            else {
+              match(operandType(receiver, site), bound.carrier, "call-receiver-exact", site);
+              const location = places.get(receiver.place);
+              const target = node?.kind === "CallExpression" ? extentReceiver(node.expression, meter) : null;
+              if (node?.kind === "CallExpression" && target === null) return result;
+              const expression = target?.kind === "PropertyAccessExpression" ? target.expression : null;
+              const source = expression?.id === bound.node ? extentReceiver(expression, meter) : undefined;
+              if (source === null) return result;
+              const local = source?.kind === "Identifier" && source.tsonic.role === "value" && source.tsonic.resolution.kind === "local"
+                ? source.tsonic.resolution.local : null;
+              if (!location?.direct || location.root?.role.kind !== "temporary" || source === undefined || local === null && source.kind !== "CallExpression")
+                report("call-receiver-exact", site);
+              else if (!retainExpressionUse(location.root.id, source.id, local, site, terminator.tir.node)) return result;
+            }
+          } else if (terminator.callee.kind === "virtual") {
             if (terminator.receiver?.kind !== "place") report("call-receiver-exact", site);
             else {
               const slot = terminator.callee.slot;

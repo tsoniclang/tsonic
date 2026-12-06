@@ -71,12 +71,25 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
     const read = chargeWork(deps.account, 3);
     if (read !== null) return read;
     if (row.into.kind === "external") {
-      if (row.value.kind !== "caller" || row.value.value.owner.kind !== "body" || row.value.value.owner.execution !== input.execution)
+      if (row.value.kind === "callee") {
+        const qualify = chargeWork(deps.account, 6);
+        if (qualify !== null) return qualify;
+        const value = row.value.value;
+        const key = applied.source.key;
+        const bound = applied.source.arena.boundProducers[value.producer.producer];
+        const original = bound === undefined ? undefined : applied.source.arena.producers[bound.producer];
+        if (key.kind !== "body" || value.producer.owner.kind !== "summary" || value.producer.owner.key !== key
+          || value.at.execution !== input.execution || value.at.point.block !== point.block || value.at.point.statement !== point.statement
+          || row.source.source !== bound?.id || original?.kind !== "allocation" || original.path !== null || original.at.kind !== "node"
+          || original.at.node.kind !== "body" || original.at.node.value.body !== key.execution.instance.body)
+          return bodyFrontier("An externally retained callee allocation belongs to its actual applied summary and call point.");
+      } else if (row.value.value.owner.kind !== "body" || row.value.value.owner.execution !== input.execution)
         return bodyFrontier("An external retain requires the actual caller value it transports.");
       const reserve = chargeResultEntries(deps.account, 3);
       if (reserve !== null) return reserve;
       const boundary = readBoundary({ owner: { kind: "summary", key: applied.source.key }, boundary: row.into.boundary });
       if (typeof boundary !== "number") return boundary;
+      if (row.value.kind === "callee") continue;
       const retained = retainValue(deps, input.execution, operation, point, { kind: "external", boundary }, row.value.value.origins,
         arena, escapes, retention, copiedEntries);
       if (retained !== null) return retained;

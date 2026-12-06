@@ -606,12 +606,19 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
           if (!retainArgumentTransfers(node.id, { arguments: selected.arguments, parameters, signature: completion.signature })) return null;
         }
         if (!("kind" in selected)) callees.add(texts.callee(selected.callee));
-        else if (selected.kind === "indirect" && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")) {
+        const bound = !("kind" in selected) && selected.receiver !== null && "kind" in selected.receiver;
+        if ((bound || "kind" in selected && selected.kind === "indirect") && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")) {
           if (!admitWork(meter, 1)) return null;
           let operand = node.kind === "CallExpression" ? node.expression : node.tag;
           while (operand.kind === "ParenthesizedExpression") {
             if (!admitWork(meter, 1)) return null;
             operand = operand.expression;
+          }
+          if (bound && operand.kind === "PropertyAccessExpression") {
+            if (!admitWork(meter, 1)) return null;
+            const receiver = extentReceiver(operand.expression, meter);
+            if (receiver === null) return null;
+            operand = receiver;
           }
           if (operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "local") {
             if (!admitWork(meter, callableReads === null ? 2 : 1)) return null;
@@ -1114,9 +1121,12 @@ export function verifySelections(
       } else if (block.terminator.callee.kind !== "body") {
         const syntax = source?.node;
         if (syntax?.kind === "CallExpression" && "application" in syntax.tsonic && syntax.tsonic.application.kind === "decided"
-          && ("kind" in syntax.tsonic.application.decision || syntax.tsonic.application.decision.receiver !== null)) {
+          && ("kind" in syntax.tsonic.application.decision || syntax.tsonic.application.decision.receiver !== null || block.terminator.receiver !== null)) {
           if (!admitWork(meter, 1)) return violations;
-          if ("kind" in syntax.tsonic.application.decision || block.terminator.receiver !== null)
+          const applied = syntax.tsonic.application.decision;
+          if ("kind" in applied || (applied.receiver !== null && "kind" in applied.receiver
+            ? block.terminator.callee.kind !== "direct" || block.terminator.callee.resolution.activation !== null || block.terminator.receiver?.kind !== "place"
+            : block.terminator.receiver !== null))
             report("call-receiver-exact", site);
         }
         callee(block.terminator.callee.resolution, source, site);

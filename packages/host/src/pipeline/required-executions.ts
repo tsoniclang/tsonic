@@ -205,7 +205,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
   const discardDeclared = (identity: string): void => { declared?.delete(identity); };
   const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
-    scope: BindingScope, checked: HirCoreCarrier | null, transport: readonly ParameterMapping[] | "getter" | "setter"): SummaryKey | null => {
+    scope: BindingScope, checked: HirCoreCarrier | null, kind: DeclaredParameterTransport["kind"], parameters: readonly ParameterMapping[] | null): SummaryKey | null => {
     const execution: DeclaredExecution = { request, provided };
     const key: SummaryKey = { kind: "declared", execution };
     const stop = admitSummaryIdentity(key, account);
@@ -213,7 +213,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const actual = readDeclared(request);
     if (actual !== signature) return fail("A declared execution must borrow its actual completed Decls signature.");
     const identity = summaryKey(key);
-    const kind = typeof transport === "string" ? transport : "ordinary";
     const previous = declaredOf(identity);
     if (previous !== undefined) {
       if (previous.kind !== kind) return fail("A declared entry cannot borrow another invocation transport.");
@@ -237,9 +236,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const placement = previousPlacement ?? { request, signature: actual };
     if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
     const ready: DeclaredExecution = { request: placement.request, provided };
-    declared.set(identity, typeof transport === "string"
-      ? { kind: transport, execution: ready, placement, source: site, scope, guarantee }
-      : { kind: "ordinary", execution: ready, placement, source: site, scope, parameters: transport, guarantee });
+    declared.set(identity, kind === "getter" || kind === "setter"
+      ? { kind, execution: ready, placement, source: site, scope, guarantee }
+      : { kind, execution: ready, placement, source: site, scope, parameters: parameters ?? fail("A selected declared call retains its actual parameters."), guarantee });
     return { kind: "declared", execution: ready };
   };
 
@@ -492,7 +491,34 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const activation = callee.activation;
       if (captured.kind !== "call"
         || (activation === null ? decision.api.body !== null : activation.body !== decision.api.body)) return null;
-      if (captured.receiver !== null && checkedClassCallQualifierOf(at, decision.api.declaration, {
+      let callKind: "ordinary" | "bound-method" = "ordinary";
+      if (captured.receiver !== null && typedCall !== null && "application" in typedCall.tsonic && typedCall.tsonic.application.kind === "decided") {
+        const selected = typedCall.tsonic.application.decision;
+        if (!("kind" in selected) && selected.receiver !== null && "kind" in selected.receiver) {
+          const enter = chargeWork(account, 9 + at.body.length);
+          if (enter !== null) return null;
+          const applied = selected.receiver;
+          let access = original.expression;
+          while (access.kind === "ParenthesizedExpression") {
+            if (chargeWork(account, 1) !== null) return null;
+            access = access.expression;
+          }
+          if (typedCall.id !== at.node || selected.callee !== callee || selected.callee.activation !== null
+            || access.kind !== "PropertyAccessExpression" || access.expression.id !== captured.receiver || applied.node !== captured.receiver
+            || decision.api.role !== "api-signature" || decision.api.body !== null) return null;
+          const instance = operation.execution.instance;
+          if (admitArtifactIdentity(instance.bindings, account) !== null) return null;
+          const ready = memberSelection(instance, body, access.id);
+          const carrier = readType(source.types, applied.carrier);
+          const element = decision.implementationBindings.classBindings[0];
+          const self = decision.implementationBindings.selfBindings[0];
+          if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory.receiver !== applied.carrier
+            || carrier.kind !== "array" || element?.kind !== "bound" || element.type !== carrier.element
+            || self?.kind !== "bound" || self.type !== applied.carrier) return null;
+          callKind = "bound-method";
+        }
+      }
+      if (captured.receiver !== null && callKind === "ordinary" && checkedClassCallQualifierOf(at, decision.api.declaration, {
         nodeOf: sources.nodeOf, bindingOf: source.bindingOf, typeOf: type => readType(source.types, type),
         itemOf: definition => {
           const item = sources.declarationSourceOf(definition);
@@ -540,7 +566,21 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (selected.declaration === decision.api.declaration && selected.body === null && selected.signature === decision.api.signature) {
             const request: SignatureRequest = { definition: selected.declaration, endpoint: selected.role, ordinal,
               bindings: { kind: "instantiated", bindings: decision.implementationBindings } };
-            return retainDeclared(request, provided, signature, site, scope, "core" in endpoint ? endpoint : null, decision.parameters);
+            if (callKind === "bound-method") {
+              if (chargeWork(account, 4 + at.body.length) !== null) return null;
+              const placement = dispatchQueries.nativeMethodOf(at);
+              const captured = list.candidates[decision.candidate];
+              if (captured?.declaration !== selected.declaration || captured.bindings.kind !== "available") return null;
+              if (placement !== null && (placement.signature !== signature || placement.request?.definition !== selected.declaration
+                || placement.request.ordinal !== ordinal || placement.request.endpoint !== selected.role || placement.request.bindings.kind !== "instantiated")) return null;
+              const supplied = placement?.request?.bindings;
+              const actual = supplied?.kind === "instantiated" ? supplied.bindings : captured.bindings.value;
+              if (actual !== decision.implementationBindings) {
+                if ((admitBindingIdentity(actual, account) ?? admitBindingIdentity(decision.implementationBindings, account)) !== null) return null;
+                if (bindingVectorKey(actual) !== bindingVectorKey(decision.implementationBindings)) return null;
+              }
+            }
+            return retainDeclared(request, provided, signature, site, scope, "core" in endpoint ? endpoint : null, callKind, decision.parameters);
           }
           ordinal += 1;
         }
@@ -636,7 +676,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           return absent();
       }
       if (endpoint.body === null) {
-        const target = retainDeclared(request, provided, signature, site, scope, item.tsonic, role);
+        const target = retainDeclared(request, provided, signature, site, scope, item.tsonic, role, null);
         if (target === null) return accountFailure(account) ?? absent();
         return { kind: "complete", value: target };
       }

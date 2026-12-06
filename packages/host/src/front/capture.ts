@@ -4266,12 +4266,14 @@ function declarationPassing(scope: CaptureScope, node: Node | undefined): Extrac
   return fact;
 }
 
-function coreFacts(node: RawNodeRef, empty: boolean, noLayoutQuery: boolean): RawCoreCapture {
-  const proven = <Value>(value: Value): RawFact<Value> => empty ? available(value) : notProvided();
+function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean): RawCoreCapture {
+  const proven = <Value>(value: Value): RawFact<Value> => scope.emptyCoreInventory ? available(value) : notProvided();
   return {
-    node, provider: proven(null), markers: proven({ struct: null, field: null, defaultValue: null, jsString: false, application: available(null) }), pointerType: proven(null),
+    node, provider: scope.emptyApplicationProviders ? available(null) : notProvided(),
+    markers: scope.emptyApplicationProviders ? available({ struct: null, field: null, defaultValue: null, jsString: false, application: available(null) }) : notProvided(), pointerType: proven(null),
     pointerOperation: proven(null), metadata: proven(null), layout: proven(null), field: proven(null), fieldBinding: proven(null),
-    recordBinding: proven(null), layoutQuery: noLayoutQuery ? available(null) : notProvided(), attribute: proven(null), safety: proven(null), argumentPassing: proven(null), flowState: proven(null),
+    recordBinding: proven(null), layoutQuery: noLayoutQuery ? available(null) : notProvided(), attribute: proven(null), safety: proven(null),
+    argumentPassing: proven(null), flowState: proven(null),
   };
 }
 
@@ -7881,10 +7883,10 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const application = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
     const noObservation = kind !== "KindCallExpression" || application !== "ordinary" && application?.role === "layout-construction"
       || scope.emptyObservationInventory;
-    const empty = coreFacts(reference, scope.emptyCoreInventory, noObservation);
+    const empty = coreFacts(reference, scope, noObservation);
     const base = markers === undefined ? empty : { ...empty, markers: available(markers) };
     const row = provider !== undefined ? { ...base, provider: available(provider) }
-      : application === "ordinary" || !scope.emptyCoreInventory && kind === "KindCallExpression" && scope.emptyApplicationProviders
+      : application === "ordinary"
         ? { ...base, provider: available(null) }
         : application?.role === "provider" ? { ...base, provider: available(application.receipt) } : base;
     if (input.platformLayouts !== null && kind === "KindVariableDeclaration" && provider !== undefined &&

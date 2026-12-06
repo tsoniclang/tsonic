@@ -704,6 +704,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   let arrays: Map<BlockId, OriginsId> | null = null;
   let restParts: Map<NodeId, OriginsId[]> | null = null;
+  const firstScalarArray = producers.length;
   if (staged !== null && buildFacts) {
     const setup = chargeResultEntries(account, 1);
     if (setup !== null) return setup;
@@ -739,6 +740,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
     }
   }
+  const endScalarArrays = producers.length;
   const completedClasses = solved.value.classes;
   let classAllocations: Map<BlockId, OriginsId> | null = null;
   if (completedClasses !== null && buildFacts) {
@@ -905,7 +907,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (receiverFields !== null && receiverFields.kind !== "complete") return receiverFields;
   const boundarySetup = hasOpenCalls ? chargeResultEntries(account, 3) : null;
   if (boundarySetup !== null) return boundarySetup;
-  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, admitRelations) : null;
+  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, admitRelations, firstScalarArray, endScalarArrays) : null;
   const values = valueOrigins(deps, originRows);
   if (values.kind !== "complete") return values;
   const firstLocalProducer = producers.length;

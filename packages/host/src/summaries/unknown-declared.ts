@@ -57,7 +57,7 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
   if (transport.kind === "setter") {
     const stop = provide(0);
     if (stop !== null) return stop;
-  } else if (transport.kind === "ordinary") for (let index = 0; index < transport.parameters.length; index += 1) {
+  } else if ("parameters" in transport) for (let index = 0; index < transport.parameters.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const mapping = transport.parameters[index];

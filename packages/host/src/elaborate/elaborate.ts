@@ -196,12 +196,14 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  const forwarding = target.forwarding;
+  if (target.kind === "bound" && (activation !== null || application.api.role !== "api-signature"))
+    return callerDefect("a bound native method retains its actual declared endpoint", origin);
+  const forwarding = target.kind === "bound" ? undefined : target.forwarding;
   if (forwarding !== undefined && activation === null)
     return callerDefect("a forwarding result requires its selected implementation activation", origin);
   return { kind: "ok", diagnostics: [], value: {
     callee: forwarding === undefined || activation === null ? { decision: application, activation } : { decision: application, activation, forwarding },
-    receiver: target.qualifier, arguments: prepared.value } };
+    receiver: target.kind === "bound" ? target : target.qualifier, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
@@ -460,8 +462,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: ((RuleOutcome<ApplicationDecision> & { readonly forwarding?: ForwardedFormalResult }) | undefined)[] = [];
-  let classQualifiers: Map<number, NonNullable<TirOrdinaryApplication["receiver"]>> | null = null;
-  let virtualCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
+  let classQualifiers: Map<number, Exclude<NonNullable<TirOrdinaryApplication["receiver"]>, { readonly kind: "bound" }>> | null = null;
+  let receiverCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }
+    | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
   let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   let iterations: Map<number, IteratorDecision> | null = null;
@@ -749,15 +752,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const receiver = constraint.application.receiver;
         const carrier = finalType(receiver.type, origin);
         const term = deps.typeOf(carrier);
-        if (term.kind === "self" || term.kind === "merged-interface"
+        if (term.kind === "array" || term.kind === "self" || term.kind === "merged-interface"
           || term.kind === "declared" && term.facet === "instance" && term.extent === null) {
-          const read = admitTypePublicationStep(deps.typeWork, 1, virtualCalls === null ? 3 : 2);
+          const read = admitTypePublicationStep(deps.typeWork, 1, receiverCalls === null ? 3 : 2);
           if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
           const operand = nodes[nodePosition(receiver.occurrence.node)];
           if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
             return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
           if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
-          (virtualCalls ??= new Map()).set(position, { kind: "virtual", node: operand.id, carrier });
+          (receiverCalls ??= new Map()).set(position, { kind: term.kind === "array" ? "bound" : "virtual", node: operand.id, carrier });
           calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
           continue;
         }
@@ -2373,16 +2376,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           }
           else {
             const qualifier = classQualifiers?.get(position) ?? null;
-            const virtual = virtualCalls?.get(position);
+            const receiverCall = receiverCalls?.get(position);
             let stopped: TypePublicationStop | null = null;
-            const operand = qualifier !== null || virtual !== undefined ? null
+            const operand = qualifier !== null || receiverCall !== undefined ? null
               : checkedValueCallOperandOf(node, work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
             if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, executionUnit);
             const forwarding = application.forwarding;
-            if (forwarding !== undefined && (virtual !== undefined || qualifier !== null || operand !== null))
+            if (forwarding !== undefined && (receiverCall !== undefined || qualifier !== null || operand !== null))
               return callerDefect("the selected forwarding result requires its actual direct ordinary invocation", node.origin);
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { target: virtual ?? (operand === null ? { kind: "ordinary", qualifier, ...(forwarding === undefined ? {} : { forwarding }) } : { kind: "indirect", operand }),
+              { target: receiverCall ?? (operand === null ? { kind: "ordinary", qualifier, ...(forwarding === undefined ? {} : { forwarding }) } : { kind: "indirect", operand }),
                 argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };

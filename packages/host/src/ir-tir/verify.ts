@@ -15,7 +15,7 @@ import type { IndexDecision } from "../ir-infer/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
-import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyNativeVirtualSignature, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
+import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyNativeMethodSignature, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
@@ -1826,13 +1826,16 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         const operand = source?.kind !== "CallExpression" && source?.kind !== "TaggedTemplateExpression" || original?.receiver != null ? null
           : checkedValueCallOperandOf(source, () => (operandStop ??= admit({ kind: "row" })) === null);
         if (operandStop !== null) return { kind: "resource-stop", stop: operandStop };
+        const directReceiver = "kind" in call ? null : call.receiver;
+        const physical = "kind" in call ? call.kind === "virtual" ? call.callee : null
+          : directReceiver !== null && "kind" in directReceiver ? directReceiver : null;
         if ("kind" in call && call.kind === "indirect") {
           const typedOperand = node.kind === "CallExpression" ? node.expression : node.kind === "TaggedTemplateExpression" ? node.tag : null;
           if (typedOperand === null || operand !== call.callee.operand || typedOperand.id !== operand || signature.receiver !== null)
             emit("call-endpoints", node, "an indirect call requires its actual checked callable value operand and no receiver");
         } else if (operand !== null) {
           emit("call-endpoints", node, "a callable value operand is not a direct or virtual target");
-        } else if ("kind" in call) {
+        } else if (physical !== null) {
           const paid = admit({ kind: "row" });
           if (paid !== null) return { kind: "resource-stop", stop: paid };
           let callee = node.kind === "CallExpression" ? node.expression : null;
@@ -1844,22 +1847,37 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           const member = callee?.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
             && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
           const receiver = callee?.kind === "PropertyAccessExpression" ? callee.expression : null;
-          const term = input.types.terms[call.callee.carrier];
-          if (receiver === null || receiver.kind === "SuperKeyword" || receiver.id !== original?.receiver
-            || receiver.id !== call.callee.receiver || typedValueOf(receiver)?.convertedType !== call.callee.carrier
-            || term?.kind !== "self" && term?.kind !== "merged-interface"
-              && (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null)
-            || member?.location.kind !== "method" || member.location.call.body !== body.body
-            || member.location.call.node !== node.id || member.primary !== call.callee.decision.api.declaration)
-            emit("call-endpoints", node, "a virtual call requires its actual physical receiver and checked method slot");
-        } else if (call.receiver !== null || original?.receiver != null) {
+          const sourceMatches = receiver !== null && receiver.kind !== "SuperKeyword" && receiver.id === original?.receiver
+            && member?.location.kind === "method" && member.location.call.body === body.body
+            && member.location.call.node === node.id && member.primary === call.callee.decision.api.declaration;
+          if ("receiver" in physical) {
+            const term = input.types.terms[physical.carrier];
+            if (!sourceMatches || receiver.id !== physical.receiver || typedValueOf(receiver)?.convertedType !== physical.carrier
+              || term?.kind !== "self" && term?.kind !== "merged-interface"
+                && (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null))
+              emit("call-endpoints", node, "a virtual call requires its actual physical receiver and checked method slot");
+          } else {
+            const inspect = admit({ kind: "native-signature-proof", work: 8, records: 0 });
+            if (inspect !== null) return { kind: "resource-stop", stop: inspect };
+            const applied = physical;
+            const term = input.types.terms[applied.carrier];
+            const bindings = call.callee.decision.implementationBindings;
+            const self = bindings.selfBindings[0];
+            const element = bindings.classBindings[0];
+            if (!sourceMatches || receiver.id !== applied.node || typedValueOf(receiver)?.convertedType !== applied.carrier
+              || term?.kind !== "array" || self?.kind !== "bound" || self.type !== applied.carrier || bindings.selfBindings.length !== 1
+              || element?.kind !== "bound" || element.type !== term.element || bindings.classBindings.length !== 1
+              || !("activation" in call.callee) || call.callee.activation !== null || call.callee.decision.api.role !== "api-signature")
+              emit("call-endpoints", node, "a bound method requires its actual receiver, selected member and placed endpoint");
+          }
+        } else if (directReceiver !== null && !("kind" in directReceiver) || original?.receiver != null) {
           const actual = classQualifier.read({ body: body.body, node: node.id }, call.callee.decision.api.declaration);
           const stopped = classQualifier.stop();
           if (stopped !== null) return { kind: "resource-stop", stop: stopped };
           const callee = node.kind === "CallExpression" ? unparenthesizedExpression<TypedPhase>(node.expression) : null;
           const member = callee?.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
             && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
-          if (actual === null || actual.node !== call.receiver?.node || actual.sequenceTerminal !== call.receiver.sequenceTerminal
+          if (actual === null || directReceiver === null || "kind" in directReceiver || actual.node !== directReceiver.node || actual.sequenceTerminal !== directReceiver.sequenceTerminal
             || signature.receiver !== null || member?.location.kind !== "method" || member.location.call.body !== body.body
             || member.location.call.node !== node.id || member.primary !== call.callee.decision.api.declaration)
             emit("call-endpoints", node, "a static call requires its actual checked qualifier and no physical receiver");
@@ -1982,17 +2000,22 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     let verifiedAppliedSignature: SigId | null = null;
     const candidate = actualCandidates?.[decision.candidate];
     if (candidate?.appliedSignature.kind === "available" && candidate.appliedSignature.value !== decision.completion.signature
-      && application.kind === "application" && application.node.kind === "CallExpression") {
+      && (application.kind === "application" || application.value.activation === null && original?.receiver != null)
+      && application.node.kind === "CallExpression") {
       const read = admit({ kind: "row" });
       if (read !== null) return { kind: "resource-stop", stop: read };
       const call = applicationOf(application.node);
-      if (call?.kind === "decided" && "kind" in call.decision) {
-        if (call.decision.kind === "virtual") {
-          const proved = verifyNativeVirtualSignature(input, body, application.node, inventory.sourceNodes.get(application.node.id),
-            call.decision.callee, candidate, admit);
+      if (call?.kind === "decided" && call.decision.callee.decision === decision) {
+        const applicationDecision = call.decision;
+        const receiver = "kind" in applicationDecision
+          ? applicationDecision.kind === "virtual" ? applicationDecision.callee : null
+          : applicationDecision.receiver !== null && "kind" in applicationDecision.receiver ? applicationDecision.receiver : null;
+        if (receiver !== null) {
+          const proved = verifyNativeMethodSignature(input, body, application.node, inventory.sourceNodes.get(application.node.id),
+            decision, "receiver" in receiver ? receiver.receiver : receiver.node, receiver.carrier, candidate, admit);
           if (proved !== null && typeof proved !== "number") return { kind: "resource-stop", stop: proved };
           verifiedAppliedSignature = proved;
-        } else if (body.bindings.kind === "instantiated") {
+        } else if ("kind" in applicationDecision && applicationDecision.kind === "indirect" && body.bindings.kind === "instantiated") {
           const operand = application.node.expression;
           const paid = admit({ kind: "native-signature-proof", work: 3, records: 0 });
           if (paid !== null) return { kind: "resource-stop", stop: paid };
@@ -2000,7 +2023,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           const carrier = value === null ? null : input.types.terms[value.convertedType];
           const signature = decision.completion.signature;
           const checked = checkedAppliedSignature(decision, candidate);
-          if (operand.id === call.decision.callee.operand && carrier?.kind === "callable" && carrier.calls.length === 1
+          if (operand.id === applicationDecision.callee.operand && carrier?.kind === "callable" && carrier.calls.length === 1
             && carrier.calls[0] === signature && checked !== null) {
             const setup = admit({ kind: "native-signature-proof", work: 1, records: 6 });
             if (setup !== null) return { kind: "resource-stop", stop: setup };
