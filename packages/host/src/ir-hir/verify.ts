@@ -561,6 +561,11 @@ function verifyProtocol(node: HirProtocolNode, site: HirSite, report: HirReport)
   if (protocol.kind !== expected.kind) report("protocol-kind", site, "protocol must match its syntactic operation");
   if (!Object.is(protocol.subject, expected.subject))
     report("protocol-kind", site, "protocol subject must be the actual syntactic operand");
+  if (node.kind === "AwaitExpression" && protocol.kind === "await") {
+    const read = node.tsonic.views.read;
+    if (read.kind === "available" && protocol.completion !== read.value)
+      report("protocol-kind", site, "await completion must match the checked result at the await expression");
+  }
 }
 
 function sameItem(left: ItemNodeRef, right: ItemNodeRef): boolean {
@@ -1035,6 +1040,10 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       const root = node.kind === "SourceFile" ? node : "body" in node ? node.body : null;
       if (body === undefined || body.root !== root || "definition" in metadata && body.owner !== metadata.definition)
         report("body-owner", site, "body metadata must retain its exact owner and syntax root");
+      else if ("signatures" in metadata && "modifiers" in node && "asteriskToken" in node
+        && (body.asynchronous !== (node.modifiers?.nodes.some(modifier => modifier.kind === "AsyncKeyword") === true)
+          || body.generator !== (node.asteriskToken !== null)))
+        report("body-owner", site, "a callable body must retain its own async and generator markers");
     }
     const closure = node.kind === "FunctionExpression" ? node.tsonic
       : node.kind === "ArrowFunction" && !("role" in node.tsonic) ? node.tsonic : null;

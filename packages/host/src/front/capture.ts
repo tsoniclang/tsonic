@@ -7760,6 +7760,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (!admit(scope, "facts")) break;
       views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
+      if (kind === "KindAwaitExpression") {
+        if (!admit(scope, "edges", 2)) break;
+        const expression = ast.as.AsAwaitExpression(node)?.Expression;
+        const operand = expression === undefined ? undefined : ownNodes.get(expression);
+        if (operand === undefined) return throwInvariant(invariant("An await must retain its actual numbered operand."));
+        if (!admit(scope, "facts", protocols === null ? 4 : 3)) break;
+        (protocols ??= []).push({ node: reference, fact: available({ kind: "await", occurrence: reference,
+          operand: { module, node: operand }, completion: available(read) }) });
+      }
       if (parent !== undefined && parentId !== undefined && parentId !== null && ast.kindName(parent) === "KindForOfStatement") {
         if (!admit(scope, "edges")) break;
         const loop = ast.as.AsForInOrOfStatement(parent);

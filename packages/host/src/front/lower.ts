@@ -50,7 +50,7 @@ const invariant = (message: string): InvariantFailure => ({ owner: "front", quer
  * one check below with a compiler-defect TypeError; no partial HIR is returned.
  */
 const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration",
-  "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter",
+  "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter", "AsyncKeyword", "AwaitExpression",
   "Identifier", "NumberKeyword", "StringKeyword", "BooleanKeyword", "BigIntKeyword", "AnyKeyword", "UnknownKeyword", "NeverKeyword", "ObjectKeyword", "UndefinedKeyword", "VoidKeyword",
   "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
@@ -84,7 +84,7 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
       return node.body === null ? advertised.has(node.id) || node.flags.includes("Ambient") || node.modifiers?.nodes.some(modifier => modifier.kind === "DeclareKeyword") === true
         ? null : "FunctionDeclaration without a body or explicit declaration" : null;
     case "ArrowFunction": case "FunctionExpression":
-      return node.body === null || node.asteriskToken !== null ? `${node.kind} without an ordinary body` : null;
+      return node.body === null || node.kind === "ArrowFunction" && node.asteriskToken !== null ? `${node.kind} without an ordinary body` : null;
     case "ModuleDeclaration":
       return node.flags.includes("Ambient") && node.name.kind === "Identifier" && node.asteriskToken === null
         && node.keyword !== "GlobalKeyword" && (node.body?.kind === "ModuleBlock" || node.body?.kind === "ModuleDeclaration")
@@ -92,7 +92,7 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
     case "Parameter": return node.dotDotDotToken !== null ? "rest Parameter" : null;
     case "GetAccessor": case "SetAccessor": return node.asteriskToken !== null ? `${node.kind} with a generator marker` : null;
     case "Constructor": case "MethodDeclaration":
-      return node.body?.kind !== "Block" || node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
+      return node.body?.kind !== "Block" || node.kind === "Constructor" && node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
     case "LiteralType":
       return node.literal.kind === "NullKeyword" || node.literal.kind === "TrueKeyword" || node.literal.kind === "FalseKeyword"
         || node.literal.kind === "StringLiteral" || node.literal.kind === "NoSubstitutionTemplateLiteral" || numericTypeSpelling(node.literal) !== null
@@ -1325,6 +1325,35 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     case "ParenthesizedExpression": case "NonNullExpression": case "VoidExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
         tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
+    case "AwaitExpression": {
+      const reached = admitTypePublicationStep(lowering.typeWork, 2);
+      if (reached !== null) return reached;
+      const fact = lowering.protocols?.get(node.id)?.fact;
+      const subject = node.expression;
+      let protocol: Hir.CheckedProtocol["protocol"];
+      if (fact?.kind === "unavailable") protocol = fact;
+      else if (fact?.value?.kind === "await") {
+        const identity = admitTypePublicationStep(lowering.typeWork, 4);
+        if (identity !== null) return identity;
+        const { occurrence, operand } = fact.value;
+        if (occurrence.module !== lowering.raw.module || occurrence.node !== node.id || operand.module !== occurrence.module || operand.node !== subject.id)
+          return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
+        const selected = fact.value.completion;
+        if (selected.kind === "unavailable") protocol = selected;
+        else {
+          const retained = admitTypePublicationStep(lowering.typeWork, 1, 2);
+          if (retained !== null) return retained;
+          const read = lowering.views.get(node.id)?.read;
+          if (read?.kind !== "available" || selected.value !== read.value)
+            return throwInvariant(invariant("An await must retain its own checked result and authored operand."));
+          const result = value.value.views.read;
+          protocol = result.kind === "unavailable" ? result : { kind: "available", value: { kind: "await", subject: subject.id, completion: result.value } };
+        }
+      } else
+        return throwInvariant(invariant("An await must retain the completion of its actual checked occurrence."));
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, subject),
+        tsonic: { ...value.value, core: coreOf(lowering, node.id), protocol } } };
+    }
     case "SpreadElement":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
         tsonic: { core: coreOf(lowering, node.id), ...value.value, protocol: { kind: "unavailable", reason: "not-provided", causes: [] } } } };
@@ -1470,8 +1499,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           const parent = nestedCallableParent(lowering, identity);
           if (typeof parent !== "string") return parent;
           const prepared = namedCallableFields(lowering, declarationLowering(lowering), method, identity, parent);
-          return prepared.kind === "complete" ? { ...headerOf(method), kind: method.kind,
-            modifiers: lowerCheckedModifiers(method.modifiers), ...prepared.value } : prepared;
+          return prepared.kind === "complete" ? { ...headerOf(method), kind: method.kind, ...prepared.value } : prepared;
         });
       if ("kind" in properties) return properties;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine, properties, tsonic: aggregate } };
@@ -1931,7 +1959,7 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       continue;
     }
     const identity = definitionOf(lowering, member.id);
-    const common = { ...headerOf(member), modifiers: lowerCheckedModifiers(member.modifiers) };
+    const common = headerOf(member);
     const facts = { core: coreOf(lowering, member.id), parent: definition, attributes: [], memory: memoryOf(lowering, member.id) };
     if (member.kind === "PropertyDeclaration") {
       const name = propertyName(context, member.name, identity);
@@ -1940,7 +1968,7 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       if (annotation !== null && annotation.kind !== "complete") return annotation;
       const initializer = member.initializer === null ? null : expression(lowering, member.initializer);
       const body = initializer === null ? null : completeBody(identity, initializer);
-      members.push({ ...common, kind: member.kind, name: name.value,
+      members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), name: name.value,
         postfixToken: member.postfixToken === null ? null : token(member.postfixToken),
         type: annotation?.value.node ?? null, initializer,
         tsonic: { ...facts, declaration: { kind: "definition", definition: identity },
@@ -1948,11 +1976,11 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
     } else if (member.kind === "ClassStaticBlockDeclaration") {
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);
-      members.push({ ...common, kind: member.kind, body: root, tsonic: { ...facts, definition: identity, body } });
+      members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), body: root, tsonic: { ...facts, definition: identity, body } });
     } else if (member.kind === "Constructor") {
       const callable = declaredCallableBody(lowering, member, definition);
       if (callable.kind !== "complete") return callable;
-      members.push({ ...common, ...callable.value, fullSignature: null, asteriskToken: null, kind: member.kind });
+      members.push({ ...common, ...callable.value, fullSignature: null, kind: member.kind });
     } else if (isClassCallable(member)) {
       const prepared = namedCallableFields(lowering, context, member, identity, definition);
       if (prepared.kind !== "complete") return prepared;
@@ -1975,12 +2003,12 @@ type CheckedWork =
   | { readonly kind: "statement"; readonly node: Hir.Statement<Syntax>; readonly owner: DefId };
 
 function namedCallableFields(lowering: Lowering, context: DeclarationLowering, member: Exclude<WrittenClassCallable, Hir.ConstructorDeclaration<Syntax>>,
-  identity: DefId, parent: DefId): ConversionResult<Omit<Hir.MethodDeclaration<Checked>, keyof Hir.NodeHeader | "kind" | "modifiers">> {
+  identity: DefId, parent: DefId): ConversionResult<Omit<Hir.MethodDeclaration<Checked>, keyof Hir.NodeHeader | "kind">> {
   const callable = declaredCallableBody(lowering, member, parent);
   if (callable.kind !== "complete") return callable;
   const name = propertyName(context, member.name, identity);
   if (name.kind !== "complete") return name;
-  return { kind: "complete", value: { ...callable.value, fullSignature: null, asteriskToken: null, name: name.value,
+  return { kind: "complete", value: { ...callable.value, fullSignature: null, name: name.value,
     postfixToken: member.postfixToken === null ? null : token(member.postfixToken) } };
 }
 
@@ -2140,14 +2168,13 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
   const callable = declaredCallableBody(lowering, node, owner);
   if (callable.kind !== "complete") return callable;
   const name = node.name;
-  return { kind: "complete", value: { ...headerOf(node), ...callable.value, kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers),
-    fullSignature: null, asteriskToken: null,
+  return { kind: "complete", value: { ...headerOf(node), ...callable.value, kind: node.kind, fullSignature: null,
     name: name === null ? null : { ...headerOf(name), kind: "Identifier", text: name.text,
       tsonic: { core: coreOf(lowering, name.id), role: "declaration-name", declaration: targetOf(lowering, node.id) } } } };
 }
 
 type CallableRoot<Phase extends Hir.Phase> = Hir.Block<Phase> | Hir.Expression<Phase>;
-type CheckedCallableBody<Root extends CallableRoot<Checked>, Annotation> = Pick<Hir.FunctionDeclaration<Checked>, "typeParameters" | "parameters" | "type"> & {
+type CheckedCallableBody<Root extends CallableRoot<Checked>, Annotation> = Pick<Hir.FunctionDeclaration<Checked>, "modifiers" | "asteriskToken" | "typeParameters" | "parameters" | "type"> & {
   readonly body: Root;
   readonly tsonic: Annotation;
 };
@@ -2213,8 +2240,7 @@ function buildClosure(lowering: Lowering, node: ClosureSyntax, value: Hir.Checke
     });
   if (prepared.kind !== "complete") return prepared;
   const { body, ...parts } = prepared.value;
-  const closure = { ...headerOf(node), ...parts, fullSignature: null,
-    modifiers: lowerCheckedModifiers(node.modifiers), asteriskToken: null };
+  const closure = { ...headerOf(node), ...parts, fullSignature: null };
   if (node.kind === "ArrowFunction")
     return { kind: "complete", value: { ...closure, kind: node.kind, body, equalsGreaterThanToken: token(node.equalsGreaterThanToken) } };
   if (body.kind !== "Block") return throwInvariant(invariant("A function expression must retain its actual block body."));
@@ -2304,6 +2330,9 @@ function callableBody<Root extends CallableRoot<Checked>, Annotation>(lowering: 
   const metadata = annotate(definition, body, rawSignature.id, own.value);
   if (metadata.kind !== "complete") return metadata;
   const loweredBody = lowerRoot(lowering, bodyNode);
+  const modifiers = lowerCheckedModifiers(node.modifiers);
+  const marker = node.asteriskToken;
+  const asteriskToken = marker === null ? null : token(marker);
   lowering.bodies.push({
     body, owner: definition,
     params: parameters.map((parameter, index) => ({ local: localId(index), declaration: parameter.definition,
@@ -2312,9 +2341,10 @@ function callableBody<Root extends CallableRoot<Checked>, Annotation>(lowering: 
       name: parameter.lowered.name.kind === "Identifier" ? parameter.lowered.name.text : "", role: "parameter",
       checkerSlot: { kind: "available", value: parameter.checkedType }, capturedFrom: null, mutable: true })),
       ...lowering.variableLocals.get(body) ?? []],
-    root: loweredBody, captures: [], scopes: [], asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
+    root: loweredBody, captures: [], scopes: [], asynchronous: modifiers?.nodes.some(modifier => modifier.kind === "AsyncKeyword") === true,
+    generator: asteriskToken !== null, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
   });
-  return { kind: "complete", value: { typeParameters: own.value,
+  return { kind: "complete", value: { modifiers, asteriskToken, typeParameters: own.value,
     parameters: { loc: node.parameters.loc, nodes: parameters.map(parameter => parameter.lowered) },
     type: returnType === null ? null : returnType.value.node, body: loweredBody,
     tsonic: metadata.value } };

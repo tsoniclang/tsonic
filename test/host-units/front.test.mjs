@@ -2966,6 +2966,79 @@ test("the checker's boolean is scalar while a union retains its actual separate 
   assert.equal(forms.some(form => form.kind === "scalar" && form.scalar === "boolean"), true);
 });
 
+test("await completions belong to their own operands and callable bodies keep their execution markers", async () => {
+  const fixture = await loadFrontFixture();
+  const text = `export async function load(first:Promise<boolean>, second:string):Promise<string> {
+    await first; await first; return await second;
+  }
+  export function plain():boolean { return true; }
+  export function* values():Generator<boolean,boolean,boolean> { return true; }`;
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: [{ name: "lib.es5.d.ts",
+    text: fixture.sdk.barebonesLibContent + "\ninterface Promise<T> { then(ready:(value:T)=>void):void; } interface Generator<T,TReturn,TNext> { next(value:TNext):{value:TReturn|T} } interface IterableIterator<T> {}" }] });
+  const { captured, deps, interner } = fixture.captureModulesOf(snapshot);
+  const lower = (raw, context = deps) => lowerSingleCheckedModule(fixture.front, context, raw);
+  const { raw } = captured.find(entry => entry.module === snapshot.entryPoint);
+  assert.deepEqual(raw.checkerDiagnostics, []);
+  const library = lower(captured.find(entry => entry.module !== snapshot.entryPoint).raw).value;
+  const checked = lower(raw).value;
+  const verify = () => fixture.verifyChecked(checked, interner, [library]);
+  assert.deepEqual(verify(), []);
+  const [load, plain, values] = checked.tree.statements.nodes;
+  const owners = [load, plain, values].map(node => checked.bodies.find(body => body.root === node.body));
+  assert.deepEqual(owners.map(body => [body.asynchronous, body.generator]), [[true, false], [false, false], [false, true]]);
+  assert.equal(values.asteriskToken.kind, "AsteriskToken");
+  for (const [position, field] of [[0, "asynchronous"], [1, "asynchronous"], [2, "generator"]]) {
+    const body = owners[position];
+    body[field] = !body[field];
+    assert.deepEqual(verify().map(row => row.rule), ["body-owner"]);
+    body[field] = !body[field];
+  }
+  const awaits = load.body.statements.nodes.map(statement => statement.expression);
+  assert.equal(raw.protocols.length, 3);
+  for (const [index, node] of awaits.entries()) {
+    const proof = raw.protocols[index].fact.value;
+    assert.deepEqual(proof.occurrence, { module: snapshot.entryPoint, node: node.id });
+    assert.deepEqual(proof.operand, { module: snapshot.entryPoint, node: node.expression.id });
+    assert.deepEqual(proof.completion, raw.checkerViews.find(row => row.node.node === node.id).read);
+    assert.deepEqual(node.tsonic.protocol, { kind: "available", value: { kind: "await", subject: node.expression.id, completion: node.tsonic.views.read.value } });
+  }
+  const [first, sameType, second] = awaits;
+  assert.equal(first.tsonic.views.read.value, sameType.tsonic.views.read.value);
+  assert.notEqual(first.tsonic.views.read.value, first.expression.tsonic.value.views.read.value);
+  assert.notEqual(first.tsonic.views.read.value, second.tsonic.views.read.value);
+  const selected = first.tsonic.protocol;
+  first.tsonic.protocol = { kind: "available", value: { ...selected.value, completion: second.tsonic.views.read.value } };
+  assert.deepEqual(verify().map(row => row.rule), ["protocol-kind"]);
+  first.tsonic.protocol = selected;
+  const [original, peer] = raw.protocols;
+  const crossed = changes => ({ ...raw, protocols: [{ ...original, fact: { kind: "available", value: { ...original.fact.value, ...changes } } }, ...raw.protocols.slice(1)] });
+  for (const field of ["occurrence", "operand", "completion"])
+    assert.throws(() => lower(crossed({ [field]: peer.fact.value[field] })), /own checked result and authored operand/u);
+  const cut = (dimension, maximum) => {
+    const reads = [];
+    const protocols = raw.protocols.map((row, index) => ({ ...row, fact: { kind: "available", value: { ...row.fact.value,
+      get completion() { reads.push(index); return row.fact.value.completion; } } } }));
+    const result = lower({ ...raw, protocols }, { ...deps, types: fixture.types.createTypeInterner(),
+      typeWork: fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 100000, [dimension]: maximum }) });
+    return { reads, result };
+  };
+  for (const dimension of ["maximumWork", "maximumCreatedRecords"]) {
+    let before = 0;
+    let after = 100000;
+    assert.deepEqual(cut(dimension, after).reads, [0, 1, 2]);
+    while (after - before > 1) {
+      const middle = Math.floor((before + after) / 2);
+      if (cut(dimension, middle).reads.includes(1)) after = middle;
+      else before = middle;
+    }
+    const stopped = cut(dimension, before);
+    assert.deepEqual(stopped.reads, [0]);
+    assert.equal(stopped.result.kind, "refused");
+    assert.equal(stopped.result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    assert.deepEqual(cut(dimension, after).reads, [0, 1]);
+  }
+});
+
 async function observedIterationCapture(opened) {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const checked = OpenedProgram.checked(opened.program);
