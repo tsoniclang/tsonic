@@ -7028,6 +7028,45 @@ test("an iterator cannot borrow a merged receiver binding from an equal-signatur
   }
 });
 
+test("indexed iteration passes the native element of the actual array, not the checker's erased number", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const source = `
+    function load(id:Native):Native { return id; }
+    function ordinary(id:number):number { return id; }
+    export function marked(ids:Native[]):Native { for (const id of ids) return load(id); return 0; }
+    export function unmarked(ids:Array<number>):number { for (const id of ids) return ordinary(id); return 0; }`;
+  const input = await buildNativeInt32Input(fixture, source, true, ["marked", "unmarked"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { nodes } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const loops = nodes.filter(node => node.kind === "ForOfStatement");
+  assert.equal(loops.length, 2);
+  for (const [position, primitive] of ["int32", "float64"].entries()) {
+    const { subject, iterable, element, mechanism } = loops[position].tsonic.iteration.value;
+    assert.equal(subject, loops[position].expression.id);
+    assert.equal(mechanism.kind, "array-like-index");
+    const receiver = fixture.types.readType(captured.value.types, iterable);
+    assert.equal(receiver.kind, "array");
+    assert.equal(mechanism.source, iterable);
+    assert.equal(mechanism.indexedElement, receiver.element);
+    assert.equal(element, receiver.element);
+    assert.deepEqual(fixture.types.readType(captured.value.types, element), { kind: "primitive", primitive });
+  }
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [name, primitive] of [["marked", "int32"], ["unmarked", "float64"]]) {
+    const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    const [loop] = tir.root.statements.nodes;
+    const binding = loop.initializer.declarations.nodes[0];
+    const selected = mir.blocks.map(block => block.terminator).find(term => term.kind === "call");
+    assert.equal(loop.tsonic.index.read, binding.tsonic.storage);
+    assert.equal(program.value.index.types.terms[binding.tsonic.storage].primitive, primitive);
+    assert.equal(selected.callee.resolution.decision.result, binding.tsonic.storage);
+  }
+});
+
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

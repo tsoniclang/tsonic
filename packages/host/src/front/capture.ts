@@ -7587,12 +7587,12 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
   return call === null ? null : { kind: "selected", acquire, next, resultArms, close: { kind: close.kind, call } };
 }
 
-function captureIterationElement(scope: CaptureScope, original: RawNodeRef, type: Type): RawTypeId | null {
+function captureIterationElement(scope: CaptureScope, original: RawNodeRef, type: Type, source: Node | null): RawTypeId | null {
   const position = component(scope, original, { kind: "element" });
   if (!admit(scope, "edges")) return null;
   const tuple = scope.shape.isTuple(type);
   if (tuple && !admit(scope, "facts")) return null;
-  return rawType(scope, () => withoutTypeCause(type), position, null,
+  return rawType(scope, () => withoutTypeCause(type), position, source,
     tuple ? { kind: "projected-operand", role: "iteration-element", occurrence: original, type } : null);
 }
 
@@ -7607,7 +7607,7 @@ function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, sourc
     }
     case "array-like-index": {
       const selected = mechanism.selectedIndexType;
-      const indexedElement = selected === selectedElement ? element : captureIterationElement(scope, occurrence, selected);
+      const indexedElement = selected === selectedElement ? element : captureIterationElement(scope, occurrence, selected, null);
       return indexedElement === null ? null : { kind: mechanism.kind, source, indexedElement };
     }
     case "string-code-unit-index":
@@ -7651,7 +7651,7 @@ function readSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Nod
 }
 
 function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
-  iterable: RawTypeId, checked: Type): RawProtocolCapture | null {
+  iterable: RawTypeId, checked: Type, source: Node | null): RawProtocolCapture | null {
   if (!admit(scope, "facts", 2) || scope.tables.iterations !== null && !admit(scope, "edges")) return null;
   const selected = scope.tables.iterations?.get(statement) ?? readSynchronousIteration(scope, statement, rhs);
   if (scope.meter.refusal !== null) return null;
@@ -7662,9 +7662,27 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
     return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
       selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
   const selectedElement = selected.sourceElementType;
-  const element = captureIterationElement(scope, operand, selectedElement);
-  if (element === null || !admit(scope, "edges")) return null;
-  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, selected.mechanism, selectedElement, element);
+  if (!admit(scope, "edges")) return null;
+  const route = selected.mechanism;
+  let elementSource: Node | null = null;
+  if (source !== null && scope.sourcePrimitiveFacts && route.kind === "array-like-index") {
+    if (!admit(scope, "edges")) return null;
+    if (route.sourceIterableType === checked) {
+      const application = readInterfaceApplication(scope, checked);
+      if (scope.meter.refusal !== null) return null;
+      if (application != null && application.nativeArrayReadonly !== null) {
+        if (!admit(scope, "edges", 3)) return null;
+        const slots = application.arguments;
+        const symbol = scope.checker.getTypeSymbol(application.target);
+        if (slots.length === 1 && slots[0]?.argument === selectedElement && symbol !== undefined)
+          elementSource = authoredNativeArrayElement(scope, source, checked, symbol, slots)?.authored ?? null;
+        if (scope.meter.refusal !== null) return null;
+      }
+    }
+  }
+  const element = captureIterationElement(scope, operand, selectedElement, elementSource);
+  if (element === null) return null;
+  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, route, selectedElement, element);
   if (mechanism === null || !admit(scope, "facts", 2)) return null;
   return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
     selection: available({ iterable, element, mechanism }) }) };
@@ -8059,7 +8077,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (!admit(scope, "edges")) break;
         const loop = ast.as.AsForInOrOfStatement(parent);
         if (loop?.Expression === node && loop.AwaitModifier === undefined) {
-          const captured = captureSynchronousIteration(scope, parent, node, { module, node: parentId }, reference, read, answer.type);
+          const captured = captureSynchronousIteration(scope, parent, node, { module, node: parentId }, reference, read, answer.type, authoredRead);
           if (captured === null || protocols === null && !admit(scope, "facts")) break;
           (protocols ??= []).push(captured);
         }
