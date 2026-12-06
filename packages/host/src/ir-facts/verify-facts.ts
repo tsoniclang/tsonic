@@ -1167,10 +1167,11 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const role = call.callee.kind === "indirect" ? "code" : mirDispatchRoleOf(call.callee);
       const dispatch = role === null ? null : context.dispatchAt(account, facts.execution, call.tir, role);
       if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
+      const dispatched = dispatch?.value?.target;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance
         : call.callee.kind === "virtual" || call.callee.kind === "accessor" || call.callee.kind === "indirect"
-          ? dispatch?.value?.execution.instance ?? null
+          ? dispatched?.kind === "body" ? dispatched.execution.instance : null
         : call.callee.kind === "direct" ? call.callee.resolution.activation : null;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
@@ -1226,14 +1227,13 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
           if (stop !== null) return stop;
         }
         if (call.callee.kind === "virtual") {
-          const reached = dispatch?.value;
-          if (reached !== null && reached !== undefined && reached.execution.environment !== undefined) {
+          if (dispatched?.kind === "body" && dispatched.execution.environment !== undefined) {
             const read = chargeWork(account, 1);
             if (read !== null) return read;
             const original = nodes.get(call.tir.node);
             const actual = original?.kind === "CallExpression" && "application" in original.tsonic
               && original.tsonic.application.kind === "decided" ? original.tsonic.application.decision : null;
-            const code = suppliedCode(reached.execution, call, actual, contextOfCall, site);
+            const code = suppliedCode(dispatched.execution, call, actual, contextOfCall, site);
             if (code !== null) return code;
           }
           const arguments_ = contextOfCall?.arguments;

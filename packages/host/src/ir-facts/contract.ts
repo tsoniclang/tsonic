@@ -754,7 +754,7 @@ export interface ObservationVerificationContext extends BindingVerificationConte
 }
 
 export interface ExecutionDispatchSelection {
-  readonly execution: Execution;
+  readonly target: SummaryKey;
   readonly signature: SigId;
 }
 export type ExecutionDispatchAt = (account: DataflowAccount, execution: Execution, at: NodeRef,

@@ -14,7 +14,7 @@ type RoundLeast = Extract<RoundCallRead, { readonly kind: "least" }>;
 type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
 type DeclaredAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["declaredAt"];
 type DeclaredRole = Parameters<DeclaredAt>[1];
-type DeclaredOccurrence = NodeId | `${"getter" | "setter"}:${number}`;
+type DeclaredOccurrence = NodeId | `${Exclude<DeclaredRole, "call">}:${number}`;
 const declaredRoleKeyWork = 24;
 const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrence => role === "call" ? node : `${role}:${node}`;
 const noDeclaredCall = () => null;
@@ -88,7 +88,8 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     const dependent = members.get(summaryKey(source));
     if (dependent === undefined) throw new TypeError("Every component row is dependent on one of its members.");
     if (dependency.target.kind === "declared"
-      && (dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter")) {
+      && (dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter"
+        || dependency.reason === "acquire" || dependency.reason === "next" || dependency.reason === "close")) {
       if (dependency.at.body !== dependency.dependent.instance.body)
         throw new TypeError("A declared call retains its actual dependent occurrence.");
       if (dependency.reason !== "call") {

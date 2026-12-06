@@ -57,22 +57,23 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
   if (transport.kind === "setter") {
     const stop = provide(0);
     if (stop !== null) return stop;
-  } else if ("parameters" in transport) for (let index = 0; index < transport.parameters.length; index += 1) {
+  } else if (transport.kind !== "getter") for (let index = 0;
+    index < (transport.kind === "iterator" ? deps.signature.parameters.length : transport.parameters.length); index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    const mapping = transport.parameters[index];
-    if (mapping === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
-    if (mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument"
-      || mapping.kind === "rest" || mapping.kind === "array-rest") {
-      const stop = provide(mapping.parameter);
+    const parameter = transport.kind === "iterator" ? deps.signature.parameters[index] : transport.parameters[index];
+    if (parameter === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
+    if (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument" || parameter.kind === "sum-argument"
+      || parameter.kind === "rest" || parameter.kind === "array-rest") {
+      const stop = provide(index);
       if (stop !== null) return stop;
       continue;
     }
     const keep = chargeResultEntries(account, 10);
     if (keep !== null) return keep;
     const effects: EffectPaths = { kind: "complete", paths: [] };
-    producers.push({ id: producerId(producers.length), kind: "parameter", index: mapping.parameter, path: null });
-    parameters.push({ slot: { kind: "parameter", index: mapping.parameter }, reads: effects, writes: effects });
+    producers.push({ id: producerId(producers.length), kind: "parameter", index, path: null });
+    parameters.push({ slot: { kind: "parameter", index }, reads: effects, writes: effects });
     argumentsOrigins.push({ kind: "omitted" });
   }
   const callbacks: CallbackExchange[] = [];

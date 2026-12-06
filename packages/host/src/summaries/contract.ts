@@ -4,11 +4,11 @@ import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import type { BodyId, DefId, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, ReachedClass, ReachedCode, Signature, SignatureOf } from "../ir-types/contract.js";
-import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { CallExpression, ElementAccessExpression, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectApplication, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { AdmittedNativeGuarantee, NativeExportAssociation } from "../libraries/contract.js";
-import type { ParameterMapping } from "../ir-infer/contract.js";
+import type { AppliedIteratorCall, IteratorCallDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type {
   DeclaredCellInventory, ParameterSlot, Summary, SummaryRelations,
   DependencyInventory, RequiredOperations, SummaryKey, SummaryAnswer, FactsVerificationContext, SummaryVerificationResources,
@@ -21,6 +21,7 @@ export interface SummaryLimits {
 
 export type DeclaredParameterTransport =
   | { readonly kind: "ordinary" | "bound-method"; readonly parameters: readonly ParameterMapping[] }
+  | { readonly kind: "iterator"; readonly application: AppliedIteratorCall }
   | { readonly kind: "getter" }
   | { readonly kind: "setter" };
 
@@ -55,6 +56,10 @@ export interface DependencyDeps {
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee, call: CallExpression<TypedPhase> | null) => SummaryKey | null;
   readonly capturesOf: (body: BodyId) => readonly LocalRef[] | null;
+  readonly iteratorAt: (at: NodeRef, loop: ForOfStatement<TypedPhase>, acquire: IteratorCallDecision) => DataflowResult<{
+    readonly acquisition: SummaryKey;
+    readonly onIterator: (role: "next" | "close", application: IteratorCallDecision) => DataflowResult<SummaryKey>;
+  }>;
   readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>, role: "getter" | "setter",
     application: TirAccessorApplication) => DataflowResult<SummaryKey>;
   readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication,

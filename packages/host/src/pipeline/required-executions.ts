@@ -6,7 +6,7 @@ import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "..
 import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedClosedClosureTemplateOf } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
-import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
@@ -19,6 +19,7 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
+import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
 import { readyOperationCut } from "./ready-executions.js";
 
@@ -205,7 +206,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
   const discardDeclared = (identity: string): void => { declared?.delete(identity); };
   const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
-    scope: BindingScope, checked: HirCoreCarrier | null, kind: DeclaredParameterTransport["kind"], parameters: readonly ParameterMapping[] | null): SummaryKey | null => {
+    scope: BindingScope, checked: HirCoreCarrier | null, kind: DeclaredParameterTransport["kind"],
+    transport: readonly ParameterMapping[] | AppliedIteratorCall | null): SummaryKey | null => {
     const execution: DeclaredExecution = { request, provided };
     const key: SummaryKey = { kind: "declared", execution };
     const stop = admitSummaryIdentity(key, account);
@@ -215,7 +217,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const identity = summaryKey(key);
     const previous = declaredOf(identity);
     if (previous !== undefined) {
-      if (previous.kind !== kind) return fail("A declared entry cannot borrow another invocation transport.");
+      if (previous.kind !== kind && !(previous.kind === "bound-method" && kind === "iterator"
+        || previous.kind === "iterator" && kind === "bound-method")) return fail("A declared entry cannot borrow another invocation transport.");
       return { kind: "declared", execution: previous.execution };
     }
     const claim = chargeWork(account, 2 * request.definition.length) ?? admitArtifactIdentity(request.bindings, account);
@@ -238,7 +241,10 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const ready: DeclaredExecution = { request: placement.request, provided };
     declared.set(identity, kind === "getter" || kind === "setter"
       ? { kind, execution: ready, placement, source: site, scope, guarantee }
-      : { kind, execution: ready, placement, source: site, scope, parameters: parameters ?? fail("A selected declared call retains its actual parameters."), guarantee });
+      : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee,
+        application: transport !== null && "call" in transport ? transport : fail("An iterator retains its applied declared method.") }
+      : { kind, execution: ready, placement, source: site, scope, guarantee,
+        parameters: transport !== null && !("call" in transport) ? transport : fail("A selected declared call retains its actual parameters.") });
     return { kind: "declared", execution: ready };
   };
 
@@ -596,6 +602,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (stop !== null) return null;
       return { kind: "body", execution };
     };
+    const recordDispatch = <Target extends SummaryKey>(at: NodeRef, role: ExecutionDispatchRole, target: Target, signature: Signature): DataflowResult<Target> => {
+      const retained = retainDispatch(account, dispatch, operation.execution, at, role, target, signature.id);
+      if (retained.kind !== "complete") return retained;
+      dispatch = retained.value;
+      firstDispatch ??= at;
+      ++dispatchCount;
+      return { kind: "complete", value: target };
+    };
     const reachedDispatch = (at: NodeRef, role: ExecutionDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
       reachedClass: ReachedClass | undefined, formals: readonly ReachedFormal[] | null): DataflowResult<BodyOperation> => {
       const contextual = reachedClass !== undefined || formals !== null;
@@ -603,12 +617,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (allocate !== null) return allocate;
       const execution: Execution = contextual ? { instance, provided, environment: { receiver: reachedClass ?? null, formals: formals ?? [] } }
         : { instance, provided };
-      const retained = retainDispatch(account, dispatch, operation.execution, at, role, execution, signature.id);
-      if (retained.kind !== "complete") return retained;
-      dispatch = retained.value;
-      firstDispatch ??= at;
-      ++dispatchCount;
-      return { kind: "complete", value: { kind: "body", execution } };
+      return recordDispatch(at, role, { kind: "body", execution }, signature);
     };
     const accessorAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["accessorAt"] = (at, node, role, application) => {
       const absent = () => fail("A selected accessor requires its actual complete qualified role and endpoint.");
@@ -716,6 +725,19 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       signatureOf: signature => readSignature(source.types, signature),
       capturesOf: bodyId => sources.bodies.get(bodyId)?.captures ?? null,
       calleeAt: (at, callee, call) => selectCallee(at, callee, "occurrence", call), accessorAt, initializerAt,
+      iteratorAt: (at, loop, acquire) => {
+        const setup = chargeResultEntries(account, 5);
+        if (setup !== null) return setup;
+        return prepareIteratorEntries({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,
+          receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
+          memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
+        operation.execution, body, at, loop, acquire, (role, request, signature, site, scope, method, application) => {
+          const target = retainDeclared(request, 0, signature, site, scope, method, "iterator", application);
+          return target === null ? accountFailure(account) ?? fail("A declared iterator requires its selected entry.")
+            : recordDispatch(at, role, target, signature);
+        },
+        (role, instance, signature, reached) => reachedDispatch(at, role, instance, 0, signature, reached, null));
+      },
       virtualAt: (at, call, application, formalClassOf) => {
         const setup = chargeResultEntries(account, 2);
         if (setup !== null) return setup;
@@ -841,22 +863,23 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const edge = relation[position];
       if (edge === undefined) return fail("A ready relation cut needs its original dense dependency row.");
       dependencies.push(edge);
-      if (edge.target.kind !== "body") continue;
-      const reached = edge.target.execution;
-      if ((edge.reason === "constructor" || edge.reason === "initializer" || edge.reason === "call") && reached.environment !== undefined) {
+      if (edge.target.kind === "body" && (edge.reason === "constructor" || edge.reason === "initializer" || edge.reason === "call")
+        && edge.target.execution.environment !== undefined) {
+        const reached = edge.target.execution;
         const retained = retainEntryPlacement(account, entryPlacements, edge.dependent, edge.at, reached);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
         entryPlacements = retained.value;
         firstEntryPlacement ??= edge.at;
         ++entryPlacementCount;
       }
-      const role = edge.reason === "dispatch" ? "method" : edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter" ? edge.reason : null;
+      const role = edge.reason === "dispatch" ? "method" : edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter"
+        || edge.reason === "acquire" || edge.reason === "next" || edge.reason === "close" ? edge.reason : null;
       if (role === null) continue;
       const read = discoveredDispatch(account, edge.dependent, edge.at, role);
       if (read.kind !== "complete") return analysisStop(read, unit);
       if (read.value === null) continue;
-      if (read.value.execution !== reached) return fail("A surviving dispatch retains its original reached execution.");
-      const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, reached, read.value.signature);
+      if (read.value.target !== edge.target) return fail("A surviving dispatch retains its original reached execution.");
+      const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, edge.target, read.value.signature);
       if (retained.kind !== "complete") return analysisStop(retained, unit);
       dispatch = retained.value;
       firstDispatch ??= edge.at;

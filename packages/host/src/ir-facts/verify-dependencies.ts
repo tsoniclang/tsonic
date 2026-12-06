@@ -215,20 +215,23 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       const stop = report("dependency-unique", site, "A complete dependent, occurrence, target and reason identify one dependency.");
       if (stop !== null) return stop;
     } else {
-      const role = dependency.reason === "code" ? "code" : dependency.reason === "dispatch" ? "method" : dependency.target.kind === "body"
-        && (dependency.reason === "getter" || dependency.reason === "setter") ? dependency.reason : null;
+      const iterator = dependency.reason === "acquire" || dependency.reason === "next" || dependency.reason === "close";
+      const role = dependency.reason === "code" ? "code" : dependency.reason === "dispatch" ? "method" : iterator
+        || dependency.target.kind === "body" && (dependency.reason === "getter" || dependency.reason === "setter") ? dependency.reason : null;
       if (role !== null) {
         const expected = context.dispatchAt(account, dependency.dependent, dependency.at, role);
         if (expected.kind !== "complete") return expected;
-        const chosen = expected.value === null ? null : { kind: "body", execution: expected.value.execution } satisfies SummaryKey;
+        const chosen = expected.value?.target ?? null;
         const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);
         if (paid !== null) return paid;
         let exact = false;
         if (chosen !== null && expected.value !== null && summaryKey(chosen) === summaryKey(dependency.target)) {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
-          const body = context.tirBody(chosen.execution.instance);
-          exact = body.signature === expected.value.signature && (role !== "code" || body.captures.length === 0);
+          if (chosen.kind === "body") {
+            const body = context.tirBody(chosen.execution.instance);
+            exact = body.signature === expected.value.signature && (role !== "code" || body.captures.length === 0);
+          } else exact = iterator && chosen.execution.provided === 0 && context.signatureIdOf(chosen.execution.request) === expected.value.signature;
         }
         if (!exact) {
           const stop = report("dependency-resolves", site, "A dispatch edge retains the independently reached implementation and entry of its actual call.");

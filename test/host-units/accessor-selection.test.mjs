@@ -321,7 +321,7 @@ test("actual class accessor occurrences demand their own reached execution and p
       assert.equal(target.execution.provided, reason === "getter" ? 0 : 1);
       const actual = required.dispatchAt(account, dependent, at, reason);
       assert.equal(actual.kind, "complete");
-      assert.equal(actual.value.execution === target.execution, true);
+      assert.equal(actual.value.target === target, true);
       const ordinary = required.dispatchAt(account, dependent, at, "method");
       assert.equal(ordinary.value, null);
     }

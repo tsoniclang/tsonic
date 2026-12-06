@@ -330,6 +330,29 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       case "ForInStatement": case "ForOfStatement": {
         const plan = node.tsonic;
         if (plan.role === "protocol") return protocol(at, selected(plan.protocol));
+        if (plan.role === "iterator") {
+          if (node.kind !== "ForOfStatement") throw new TypeError("A selected iterator belongs to its actual for-of loop.");
+          const first = chargeWork(account, 2);
+          if (first !== null) return first;
+          const calls = plan.calls;
+          const acquire = deps.iteratorAt(at, node, calls.acquire);
+          if (acquire.kind !== "complete") return acquire;
+          const acquired = add(at, "acquire", acquire.value.acquisition) ?? chargeWork(account, 1);
+          if (acquired !== null) return acquired;
+          const next = acquire.value.onIterator("next", calls.next);
+          if (next.kind !== "complete") return next;
+          const advanced = add(at, "next", next.value) ?? chargeWork(account, 1);
+          if (advanced !== null) return advanced;
+          const close = calls.close;
+          if (close !== null) {
+            const read = chargeWork(account, 1);
+            if (read !== null) return read;
+            const closed = acquire.value.onIterator("close", close.call);
+            if (closed.kind !== "complete") return closed;
+            const kept = add(at, "close", closed.value);
+            if (kept !== null) return kept;
+          }
+        }
         return plan.conversion.kind === "convert" || plan.conversion.kind === "backed-convert"
           ? operation(at, plan.conversion.operation) : null;
       }

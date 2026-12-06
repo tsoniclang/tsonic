@@ -883,6 +883,11 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const dispatchQueries: DispatchQueries = {
     typeExpansion: inputs.limits.instantiation.typeExpansion,
+    iteratorCallsOf: at => {
+      const completed = groupOf.get(at.body)?.result;
+      return completed === undefined || "kind" in completed ? null : completed.iteratorCallsOf(at);
+    },
+    readyBodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
     nativeMethodOf: at => {
       const completed = groupOf.get(at.body)?.result;
       return completed === undefined || "kind" in completed ? null : completed.nativeMethodOf(at);

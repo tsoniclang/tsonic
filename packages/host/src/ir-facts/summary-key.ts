@@ -36,7 +36,9 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const dispatched = role === null ? null : context.dispatchAt(account, caller, call.tir, role);
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
-  const instance = virtual?.execution.instance ?? (callee.kind === "body" ? callee.instance
+  const reached = virtual?.target;
+  if (reached !== undefined && reached.kind !== "body") return { kind: "complete", value: null };
+  const instance = reached?.execution.instance ?? (callee.kind === "body" ? callee.instance
     : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };
   return boundCallSummary(call, context, account, caller, instance, virtual);
@@ -91,7 +93,8 @@ export function boundCallExecution(call: Extract<MirTerminator, { readonly kind:
       && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
     provided += 1;
   }
-  if (virtual !== null) return { kind: "complete", value: virtual.execution.provided === provided ? virtual.execution : null };
+  if (virtual !== null) return { kind: "complete", value: virtual.target.kind === "body" && virtual.target.execution.provided === provided
+    ? virtual.target.execution : null };
   const held = chargeResultEntries(account, 1);
   if (held !== null) return held;
   const entry = { instance, provided };

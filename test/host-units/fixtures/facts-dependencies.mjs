@@ -207,6 +207,7 @@ await suite.test("dependency inventory verification retains all qualified closur
     ["dependency-unique", value => value.dependencies.push(value.dependencies[0])],
     ["dependency-resolves", value => { value.dependencies[0].target = body("unlisted"); }],
     ["dependency-resolves", value => { value.dependencies[0].dependent = body("unlisted").execution; }],
+    ...["acquire", "next", "close"].map(role => ["dependency-resolves", value => { value.dependencies[1].reason = role; }]),
     ["cross-owner-qualified", value => { value.dependencies[0].at.body = second.execution.instance.body; }],
     ["call-site-resolves", value => { value.dependencies[0].at.node = 2; }],
     ["execution-resolves", value => { value.operations[2].execution.request.ordinal = 9; }],

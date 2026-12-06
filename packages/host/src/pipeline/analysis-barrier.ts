@@ -660,13 +660,14 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (formal === undefined) return fail("A selected declared setter retains its actual assigned-value formal.");
         const stop = given(formal.type, 0);
         if (stop !== null) return analysisStop(stop, unit);
-      } else if ("parameters" in selected) for (let index = 0; index < selected.parameters.length; index += 1) {
+      } else if (selected.kind !== "getter") for (let index = 0;
+        index < (selected.kind === "iterator" ? signature.parameters.length : selected.parameters.length); index += 1) {
         const read = chargeWork(account, 1);
         if (read !== null) return analysisStop(read, unit);
-        const mapping = selected.parameters[index];
+        const mapping = selected.kind === "iterator" ? signature.parameters[index] : selected.parameters[index];
         if (mapping === undefined) return fail("A selected declared call retains ordered actual parameter mappings.");
         if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument" && mapping.kind !== "rest") continue;
-        const formal = signature.parameters[index];
+        const formal = "type" in mapping ? mapping : signature.parameters[index];
         if (formal === undefined) return fail("A selected declared call requires its corresponding formal.");
         const stop = given(formal.type, index);
         if (stop !== null) return analysisStop(stop, unit);

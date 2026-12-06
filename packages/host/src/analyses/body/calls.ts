@@ -195,12 +195,13 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const dispatch = role === null ? null : deps.dispatchAt(operation.tir, role);
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
-  if (classRole !== null && virtual === null)
+  const reached = virtual?.target;
+  if (classRole !== null && virtual === null || reached !== undefined && reached.kind !== "body")
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
     : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint : null;
-  const instance = declaredEndpoint === null && callee.kind !== "indirect" ? virtual?.execution.instance ?? callInstance(operation) : null;
+  const instance = declaredEndpoint === null && callee.kind !== "indirect" ? reached?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
@@ -302,7 +303,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
     return frontier(operation, "A construction call retains the actual constructor entry and provided count.");
-  if (virtual !== null && virtual.execution.provided !== provided)
+  if (reached !== undefined && reached.execution.provided !== provided)
     return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
   if (callee.kind === "accessor" && provided !== (callee.role === "getter" ? 0 : 1))
     return frontier(operation, "An accessor retains its actual role and provided value count.");
@@ -339,7 +340,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   let key: SummaryKey;
   if (declared !== null) key = declared;
-  else if (virtual !== null) key = { kind: "body", execution: virtual.execution };
+  else if (reached !== undefined) key = reached;
   else if (callee.kind === "construction") {
     const placed = deps.entryPlacementAt(operation.tir, callee.execution);
     if (placed.kind !== "complete") return placed;

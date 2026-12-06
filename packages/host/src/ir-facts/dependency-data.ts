@@ -2,7 +2,7 @@ import type { NodeRef } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type { SummaryKey } from "./relations-data.js";
 
-export type DeclaredExecutionRole = "call" | "getter" | "setter";
+export type DeclaredExecutionRole = "call" | "getter" | "setter" | "acquire" | "next" | "close";
 
 export interface ExecutionDependency {
   readonly dependent: Execution;

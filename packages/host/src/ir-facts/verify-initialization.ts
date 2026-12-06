@@ -170,8 +170,8 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
     if (role !== null) {
       const selected = context.dispatchAt(account, at.execution, call.tir, role);
       if (selected.kind !== "complete") return selected;
-      if (selected.value !== null) {
-        const resolved = selectedBodySummary(selected.value.execution, context, account);
+      if (selected.value?.target.kind === "body") {
+        const resolved = selectedBodySummary(selected.value.target.execution, context, account);
         if (resolved.kind !== "complete") return resolved;
         if (resolved.value?.signature === selected.value.signature) original = resolved.value;
       }

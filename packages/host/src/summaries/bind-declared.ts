@@ -42,6 +42,26 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
   if (!validOrdinal(provided) || provided < minimum || provided > fixed) {
     throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   }
+  if (transport.kind === "iterator") {
+    const read = chargeWork(account, 9);
+    if (read !== null) return read;
+    const applied = transport.application;
+    const { call } = applied;
+    const request = input.execution.request;
+    const site = deps.source;
+    const original = call.original.declaration;
+    const identity = chargeWork(account, 2 + original.owner.length + request.definition.length);
+    if (identity !== null) return identity;
+    if (signature.kind !== "call" || request.endpoint !== "api-signature" || request.bindings.kind !== "instantiated" || provided !== 0
+      || applied.kind !== "iterator-call" || applied.value !== "applied" || applied.error !== null
+      || applied.origin.request !== call.unit || applied.origin.position.kind !== "result"
+      || site.kind !== "item" || site.value.owner !== original.owner || site.value.node !== original.node
+      || original.owner !== request.definition || call.endpoint.body !== null || call.endpoint.role !== request.endpoint
+      || call.request.endpoint !== request.endpoint || call.request.definition !== request.definition || call.request.ordinal !== request.ordinal
+      || signature.declaration !== request.definition || applied.signature.declaration !== request.definition)
+      throw new TypeError("A declared iterator method uses its applied zero-operand entry.");
+    return null;
+  }
   if (transport.kind === "bound-method") {
     const read = chargeWork(account, 3);
     if (read !== null) return read;

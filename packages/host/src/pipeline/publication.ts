@@ -416,17 +416,16 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (read !== null) return read;
     return { kind: "complete", value: pairedCallers?.get(summaryKey(key)) ?? null };
   };
-  const finalExecution = (meter: DataflowAccount, reached: Execution, signature: SigId | null):
+  const finalExecution = (meter: DataflowAccount, key: SummaryKey, signature: SigId | null):
     DataflowResult<ExecutionDispatchSelection> => {
-    const key = { kind: "body", execution: reached } satisfies SummaryKey;
     const lookup = admitSummaryIdentity(key, meter);
     if (lookup !== null) return lookup;
     const original = analysis.verification.summaryOf(key);
     const final = original === null ? null : image.summaryOf(original);
-    if (final?.key.kind !== "body" || original === null || signature !== null && original.signature !== signature)
+    if (final === null || final.key.kind !== key.kind || original === null || signature !== null && original.signature !== signature)
       return fail("A reached execution retains its actual final Summary image.");
     const retain = chargeResultEntries(meter, 1);
-    return retain ?? { kind: "complete", value: { execution: final.key.execution, signature: final.signature } };
+    return retain ?? { kind: "complete", value: { target: final.key, signature: final.signature } };
   };
   const dispatchAt: ExecutionDispatchAt = typed.required.dispatchCoverage === null ? analysis.verification.dispatchAt : (meter, execution, at, role) => {
     const caller = originalExecution(meter, execution);
@@ -434,7 +433,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (caller.value === null) return { kind: "complete", value: null };
     const reached = typed.required.dispatchAt(meter, caller.value, at, role);
     if (reached.kind !== "complete" || reached.value === null) return reached;
-    return finalExecution(meter, reached.value.execution, reached.value.signature);
+    return finalExecution(meter, reached.value.target, reached.value.signature);
   };
   const entryPlacementAt: ExecutionEntryPlacementAt = pairedEntries === null ? analysis.verification.entryPlacementAt : (meter, execution, at, entry) => {
     const caller = originalExecution(meter, execution);
@@ -447,8 +446,10 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (retained !== null) return retained;
     const reached = typed.required.entryPlacementAt(meter, caller.value, at, { instance, provided: entry.provided });
     if (reached.kind !== "complete" || reached.value === null) return reached;
-    const final = finalExecution(meter, reached.value, null);
-    return final.kind === "complete" ? { kind: "complete", value: final.value.execution } : final;
+    const final = finalExecution(meter, { kind: "body", execution: reached.value }, null);
+    if (final.kind !== "complete") return final;
+    return final.value.target.kind === "body" ? { kind: "complete", value: final.value.target.execution }
+      : fail("A body placement retains its actual final body execution.");
   };
   return { kind: "complete", value: {
     initialization, nativeFactsKey: selectedNativeFactsKey, selectedNativeFacts: inputs.snapshot.nativeFacts, resources,

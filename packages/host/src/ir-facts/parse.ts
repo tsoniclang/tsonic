@@ -1143,7 +1143,7 @@ const executionDependency: Decode<ExecutionDependency> = (state, input) => then(
   then(readField(state, values, "dependent", execution), dependent =>
   then(readField(state, values, "at", nodeRef), at =>
   then(readField(state, values, "reason", (state, input) => literal(state, input,
-    ["call", "getter", "setter", "constructor", "initializer", "activation", "dispatch", "code", "protocol"])), reason =>
+    ["call", "getter", "setter", "acquire", "next", "close", "constructor", "initializer", "activation", "dispatch", "code", "protocol"])), reason =>
   then(readField(state, values, "target", summaryKey), target =>
     finishRecord<ExecutionDependency>(state, values, { dependent, at, reason, target }))))));
 const dependencyInventory: Decode<DependencyInventory> = (state, input) => then(fields(state, input, "DependencyInventory"), values =>
