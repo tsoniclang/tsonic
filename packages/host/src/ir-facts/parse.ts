@@ -1253,7 +1253,7 @@ const projection: Decode<Projection> = (state, input) => then(label(input, ["fie
       finishRecord<Projection>(state, values, { kind: "deref" }));
   }
 });
-const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","code-value","immutable-string","immutable-operation-result","parameter","receiver","capture","local","shared","cell-content","suspension-input","created-call-result","immutable-call-result","open-call-result"]), kind => {
+const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","code-value","immutable-string","immutable-operation-result","handle-formation","parameter","receiver","capture","local","shared","cell-content","suspension-input","created-call-result","immutable-call-result","open-call-result"]), kind => {
   switch (kind) {
     case "allocation": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
@@ -1268,7 +1268,7 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "statement", scalarNumber), statement =>
       then(readField(state, values, "creator", body), creator =>
         finishRecord<Producer>(state, values, { kind, id, path, at, block: blockValue, statement, creator }))))))));
-    case "immutable-operation-result": return then(fields(state, input, kind), values =>
+    case "immutable-operation-result": case "handle-formation": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
       then(readField(state, values, "at", nodeRef), at =>

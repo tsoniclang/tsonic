@@ -1,4 +1,5 @@
 import { analyzeProjectedCellInput, projectedCellInput, verificationAccount, completeVerification, conditionRefusal, verificationStops } from "./fixtures/facts-verification.mjs";
+import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -2547,7 +2548,31 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const initializedSummary = () => {
     const input = summary(); const supplied = setup(); knownCallbacks(input, supplied);
     input.arena.cells = [cell(0), cell(1)];
-    input.arena.producers.push({ id: 1, path: null, kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } });
+    const call = supplied.mir.blocks[0].terminator;
+    const created = ids.encodeBodyId({ owner: definitions.callee, role: "function", ordinal: 0 });
+    const instance = { body: created, bindings: { kind: "instantiated", bindings: emptyBindings() } };
+    const signature = supplied.types.signatures[1];
+    signature.result = supplied.types.terms.length;
+    supplied.types.terms.push({ kind: "declared", facet: "instance", definition: definitions.other, arguments: [1] });
+    const target = { ...tir(), body: created, owner: definitions.callee, bindings: instance.bindings,
+      signature: signature.id, asynchronous: true, completion: 1, yielded: null, sent: null };
+    target.params = signature.parameters.map((formal, local) => parameterSyntax(target, local, formal));
+    target.locals = target.params.map(formal => ({ id: formal.tsonic.local.local, declaration: itemRef(formal.tsonic.declaration),
+      name: formal.name.text, role: "parameter", capturedFrom: null, mutable: true, storage: formal.tsonic.storage }));
+    supplied.bodyRows.set(created, target);
+    supplied.bodyOwners.set(created, definitions.callee);
+    supplied.context.nativeFacts = nativeFactsFixture();
+    const endpoint = { declaration: definitions.callee, role: "api-body", signature: signature.id, body: created };
+    call.callee = { kind: "direct", resolution: { activation: instance, decision: { candidate: 0,
+      api: endpoint, advertised: endpoint, bindings: emptyBindings(), implementationBindings: emptyBindings(),
+      parameters: [{ kind: "argument", argument: 0, parameter: 0, component: null, passing: "by-value" }],
+      result: signature.result, completion: { signature: signature.id, completion: target.completion, yielded: null, sent: null },
+      activation: supplied.context.nativeFacts.handleActivation } } };
+    call.destination = supplied.mir.places.length;
+    const local = supplied.mir.locals.length;
+    supplied.mir.locals.push({ id: local, role: { kind: "temporary" }, storage: signature.result, mode: "local", source: null, origin: call.origin });
+    supplied.mir.places.push({ id: call.destination, base: { kind: "local", local }, storage: signature.result, origin: call.origin });
+    input.arena.producers.push({ id: 1, path: null, kind: "handle-formation", at: call.tir, block: 0 });
     input.arena.boundProducers.push({ id: 1, producer: 1, bindings: emptyBindings(), context: 0 });
     supplied.scopeRows.summary.push(emptyScope());
     const subject = input.callbacks[0].subject;

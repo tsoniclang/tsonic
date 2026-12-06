@@ -8,7 +8,7 @@ import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { callValueEffects, isCallError, isLeastCall, isValueCall } from "./calls.js";
+import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall } from "./calls.js";
 import type { SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
@@ -37,6 +37,7 @@ export type ReadCodeValue = (statement: Extract<MirStatement, { readonly kind: "
 
 export interface PreparedReferenceOrigins {
   readonly arrayStages: ArrayOrigins;
+  readonly formedHandles: ReadonlyMap<BlockId, { readonly origins: OriginsId }> | null;
   readonly immutableOperations: ReadonlyMap<BlockId, OriginsId> | null;
   readonly returns: CreatedReturns | null;
   readonly receiverCalls?: ReadonlyMap<BlockId, ProjectedReceiverCall>;
@@ -698,6 +699,24 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const selected = selectedCallAt(calls, block);
         if (isLeastCall(selected)) return outgoing;
         if (isCallError(selected)) return bodyFrontier("A solved value call retains its already-completed semantic answer.");
+        const writeImmediate = (result: OriginsId): CurrentValues | null => {
+          if (terminator.destination === null) return state;
+          if (chargeWork(account, state.origins.length + 1) !== null
+            || chargeResultEntries(account, state.origins.length + 2) !== null) return null;
+          const local = rootSlot(input.mir, terminator.destination, slots);
+          const written = [...state.origins];
+          written[local] = result;
+          return withValues(state, written, state.contents);
+        };
+        if (isHandleFormation(selected)) {
+          if (chargeWork(account, 1) !== null) return outgoing;
+          const held = prepared?.formedHandles?.get(block);
+          if (held === undefined && terminator.destination !== null || selected.call !== terminator)
+            return bodyFrontier("A reached creator requires its actual bound handle origin.");
+          const next = held === undefined ? state : writeImmediate(held.origins);
+          if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => originsId(0));
+          return outgoing;
+        }
         if (isValueCall(selected)) {
           if (transport === null || openResult === null)
             return bodyFrontier("A callable-value invocation retains its actual open boundary producer.");
@@ -714,16 +733,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             return bodyFrontier("An open call result needs its selected native holding and absence behavior.");
           }, originsId(0), openResult);
           if (result.kind !== "value") return outgoing;
-          let next = state;
-          if (terminator.destination !== null) {
-            if (chargeWork(account, state.origins.length + 1) !== null
-              || chargeResultEntries(account, state.origins.length + 2) !== null) return outgoing;
-            const local = rootSlot(input.mir, terminator.destination, slots);
-            const written = [...state.origins];
-            written[local] = result.returned;
-            next = withValues(state, written, state.contents);
-          }
-          if (edge(terminator.next, next)) failure(terminator.unwind, state, () => result.thrown);
+          const next = writeImmediate(result.returned);
+          if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => result.thrown);
           return outgoing;
         }
         const unwind = selected.unwinds && (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") ? terminator.unwind : null;

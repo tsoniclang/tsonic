@@ -17,7 +17,7 @@ import type { CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } fro
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
 import { admitCreatedCompletion, createdCompletionSource, isCalleeValueProducer } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
-  hasPhysicalReceiver, isCallError, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
+  hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState } from "./storage.js";
@@ -34,14 +34,14 @@ import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
 import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
-import { callExitAssigned, cellMustAtExit, initializationError, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
-import type { PlacedInitializationRead, UninitializedRead } from "./initialization.js";
+import { callExitAssigned, cellMustAtExit, initializationError, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
+import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
 import { prepareSuspensions, suspensionSurvivors } from "./suspension.js";
 import type { EscapeTarget, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionFact } from "../../ir-facts/contract.js";
-import { projectCallbackContexts, projectSummarySubjects } from "./summary-subjects.js";
+import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
 const noReachedSuspensions: readonly ReachedSuspensionWitness[] = [];
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
@@ -298,6 +298,31 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           }
         }
         kind = formal.value;
+      } else if (local.role.kind === "user") {
+        const read = chargeWork(account, 3);
+        if (read !== null) return read;
+        const slot = tir.locals[local.source.local];
+        if (slot?.id === local.source.local && slot.storage === local.storage && slot.role === "binding") {
+          const ready = readySource();
+          if (ready.kind !== "complete") return ready;
+          const row = chargeWork(account, 6);
+          if (row !== null) return row;
+          const declaration = ready.value.get(slot.declaration.value.node);
+          if (declaration?.kind === "VariableDeclaration" && "declaration" in declaration.tsonic) {
+            const binding = declaration.tsonic.declaration;
+            if (binding.kind === "local" && binding.local.body === local.source.body && binding.local.local === local.source.local
+              && declaration.tsonic.storage === local.storage && declaration.initializer?.kind === "CallExpression") {
+              const app = chargeWork(account, 4);
+              if (app !== null) return app;
+              const callee = selectedSourceApplication(declaration.initializer)?.callee;
+              if (callee !== undefined && "activation" in callee && callee.decision.activation !== null && callee.decision.result === local.storage) {
+                const selected = deps.sourceCallResultOf(account, callee);
+                if (selected.kind !== "complete") return selected;
+                if (selected.value === "handle") kind = selected.value;
+              }
+            }
+          }
+        }
       }
     }
     if (kind === "array-reference" && local.role.kind === "parameter" && local.mode === "by-value") {
@@ -730,6 +755,34 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return origins;
   };
   const reachedOperations = solved.value.immutableOperations;
+  let formedHandles: Map<BlockId, FormedHandle> | null = null;
+  if (buildFacts && solved.value.hasHandleCalls && solved.value.calls !== null) {
+    const setup = chargeResultEntries(account, 1);
+    if (setup !== null) return setup;
+    formedHandles = new Map();
+    for (let index = 0; index < mir.blocks.length; index += 1) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const block = mir.blocks[index];
+      if (block === undefined) return bodyFrontier("A handle creator retains its actual MIR block.");
+      const selected = solved.value.calls.get(block.id);
+      if (selected === undefined || !isHandleFormation(selected)) continue;
+      const call = selected.call;
+      if (block.terminator !== call) return bodyFrontier("A handle creator retains its reached MIR call.");
+      if (call.destination === null) continue;
+      const growth = bounded("maximumOriginAlternatives", 1) ?? admitRelations(4, 4) ?? chargeWork(account, 3) ?? chargeResultEntries(account, 7);
+      if (growth !== null) return growth;
+      const context = valueContextId(contexts.length);
+      contexts.length += 1;
+      const producer = producerId(producers.length);
+      const bound = boundProducerId(boundProducers.length);
+      const origins = originsId(originRows.length);
+      producers.push({ id: producer, path: null, kind: "handle-formation", at: call.tir, block: block.id });
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
+      originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
+      formedHandles.set(block.id, { origins, context, call, bound, summary: isLeastCall(selected.computation) ? null : selected.computation });
+    }
+  }
   let immutableOperations: Map<BlockId, OriginsId> | null = null;
   if (buildFacts && reachedOperations !== null) {
     const setup = chargeResultEntries(account, 1);
@@ -866,7 +919,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, selected] of solved.value.calls) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
-      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected)) continue;
+      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || isHandleFormation(selected)) continue;
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call") continue;
       if (hasThrownReference && selected.unwinds) {
@@ -979,7 +1032,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, selected] of solved.value.calls) {
       const entered = chargeWork(account, 1);
       if (entered !== null) return entered;
-      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || selected.arena.cells.length === 0) continue;
+      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || isHandleFormation(selected) || selected.arena.cells.length === 0) continue;
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call" || !hasPhysicalReceiver(call)) continue;
       if (call.callee.kind !== "construction") {
@@ -1053,11 +1106,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   const hasPreparedOrigins = arrays !== null || createdReturns !== null || receiverCalls !== null || createdUnwinds !== null
-    || suspensions !== null || immutableOperations !== null;
+    || suspensions !== null || immutableOperations !== null || formedHandles !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
-    : { arrayStages: arrays, returns: createdReturns, immutableOperations, ...(receiverCalls === null ? {} : { receiverCalls }),
+    : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(receiverCalls === null ? {} : { receiverCalls }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
@@ -1629,8 +1682,23 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (terminator.kind === "call") {
       const callRead = chargeWork(account, 1);
       if (callRead !== null) return callRead;
-      const selected = selectedCallAt(solved.value.calls, block.id);
+      const reached = selectedCallAt(solved.value.calls, block.id);
+      const formed = isHandleFormation(reached) ? reached : null;
+      const selected = isHandleFormation(reached) ? reached.computation : reached;
       const point = { block: block.id, statement: null };
+      if (formed !== null && terminator.unwind.kind === "escape" && buildFacts) {
+        const initialized = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
+        if (initialized.kind !== "complete") return initialized;
+        unwindAssigned = initialized.value;
+        const receiver = retainReceiverExit("unwind", currentFields);
+        if (receiver !== null) return receiver;
+        if (flow !== null) {
+          const state = requirePresent(flow.value.exit[block.id] ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
+            message: "The escaping edge of handle formation retains its entering storage contents." });
+          const contents = collectExitContents(deps, state.origins, localOrigins, state.contents, cellLocals, unwindContents, values.value, admitUnion);
+          if (contents !== null) return contents;
+        }
+      }
       if (isValueCall(selected)) {
         if (terminator.callee.kind !== "indirect")
           return bodyFrontier("A callable-value obligation retains the actual MIR callee and operand.");
@@ -1745,7 +1813,33 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (stopped !== null) return stopped;
         }
       }
-      if (summary === null) continue;
+      if (summary === null) {
+        if (buildFacts && formed !== null && least && terminator.destination !== null) {
+          const reserve = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
+          if (reserve !== null) return reserve;
+          const ready = formedHandles?.get(block.id);
+          if (ready === undefined) return bodyFrontier("The least computation has a distinct reached handle-creation context.");
+          const arguments_: ValueArgument[] = [];
+          for (let index = 0; index < terminator.arguments.length; index += 1) {
+            const take = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+            if (take !== null) return take;
+            const argument = terminator.arguments[index];
+            if (argument?.kind === "omitted") arguments_.push({ kind: "omitted" });
+            else {
+              if (argument?.kind !== "value") return bodyFrontier("A private handle creation requires its evaluated argument.");
+              const actual = originsOf(argument.operand);
+              if (typeof actual !== "number") return actual;
+              arguments_.push({ kind: "provided", origins: actual });
+            }
+          }
+          const receiver = callReceiverOrigins(deps, terminator, originsOf);
+          if (receiver !== null && typeof receiver !== "number") return receiver;
+          const captures = callCaptureBindings(deps, terminator, callCaptures, originsOf);
+          if (captures.kind !== "complete") return captures;
+          contexts[ready.context] = { id: ready.context, receiver, arguments: arguments_, captures: captures.value };
+        }
+        continue;
+      }
       const createdReturn = createdReturns?.get(block.id) ?? null;
       const createdUnwind = createdUnwinds?.get(block.id) ?? null;
       const receiverApplication = receiverCalls?.get(block.id) ?? null;
@@ -1936,10 +2030,29 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (unmet !== null) return unmet;
         continue;
       }
-      const context = valueContextId(contexts.length);
+      const held = formed === null ? null : formedHandles?.get(block.id);
+      if (held === undefined && terminator.destination !== null) return bodyFrontier("A handle formation retains its own bound context.");
+      const context = held?.context ?? valueContextId(contexts.length);
       const environment = callCaptureBindings(deps, terminator, callCaptures, originsOf);
       if (environment.kind !== "complete") return environment;
-      contexts.push({ id: context, receiver, arguments: arguments_, captures: environment.value });
+      contexts[context] = { id: context, receiver, arguments: arguments_, captures: environment.value };
+      if (formed !== null) {
+        if (terminator.callee.kind !== "direct") return bodyFrontier("A qualified handle retains its actual source application.");
+        const keep = chargeWork(account, 2) ?? chargeResultEntries(account, 5);
+        if (keep !== null) return keep;
+        invocations.push({ node: terminator.tir.node, point, kind: "call", alternatives: [{ resolution: terminator.callee.resolution,
+          context, arguments: transports, result: held?.origins ?? empty, thrown: empty, summary: summary.key }], boundaries: noCallBoundaries });
+        if (terminator.callee.resolution.decision.activation === "at-creation") {
+          const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point);
+          if (unmet !== null) return unmet;
+          const growth = chargeResultEntries(account, 2);
+          if (growth !== null) return growth;
+          const activation = terminator.callee.resolution.activation;
+          if (activation === null) return bodyFrontier("An activated handle retains its selected body.");
+          activations.push({ node: terminator.tir.node, point, activation, context, caller: valueContextId(0), entry: null });
+        }
+        continue;
+      }
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
         (access, parameter) => {
           if (hasPhysicalReceiver(terminator) && terminator.receiver?.kind === "place"
@@ -2365,7 +2478,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const sourceOf = (node: NodeId) => source.value.get(node);
   const summaryAt = (block: BlockId): DataflowResult<Summary | null> => {
     const selected = solved.value.calls?.get(block);
-    return { kind: "complete", value: selected === undefined || isCallError(selected) || isLeastCall(selected) || isValueCall(selected) ? null : selected };
+    return { kind: "complete", value: selected === undefined || isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || isHandleFormation(selected) ? null : selected };
   };
   const counted = hasFor ? countedLoopsOf(account, mir, execution.provided, { sourceOf, summaryAt, mirBody: deps.mirBody, nativeFacts: deps.nativeFacts })
     : noCountedProofs;
@@ -2487,7 +2600,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (growth !== null) return growth;
     summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
   }
-  const callbackImage = callbacks.length === 0 ? null : projectCallbackContexts(deps, contexts, callbacks);
+  const callbackImage = callbacks.length === 0 && formedHandles === null ? null : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks);
   if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
   const frontierRows = frontiers.length === 0 ? null : orderedRows(frontiers,
     (left, right) => left.node - right.node || left.subject - right.subject || left.context - right.context, account);
@@ -2509,6 +2622,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
     completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
+  if (formedHandles !== null) {
+    const completed = recordHandleCompletions(deps, mir, summary, formedHandles.values(), initializationPoints, initializationState, boundarySlots, calledSlot);
+    if (completed !== null) return completed;
+  }
   const effects: Summary["parameters"][number][] = [];
   const captureEffects: Summary["captures"][number][] = [];
   if (hasReceiver) {

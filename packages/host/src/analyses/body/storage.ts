@@ -7,7 +7,7 @@ import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
-import { callSummary, isCallError, isLeastCall, isValueCall } from "./calls.js";
+import { callSummary, isCallError, isHandleFormation, isLeastCall, isValueCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, rootSlot } from "./places.js";
@@ -445,7 +445,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
   staticSlot: StaticCalleeCells | null = null):
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
-    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean;
+    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
     readonly immutableOperations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null;
     readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
@@ -464,6 +464,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
   let hasValueCalls = false;
+  let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
   let immutableOperations: Map<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null = null;
   const rememberImmutable = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>): DataflowStop | null => {
@@ -557,13 +558,17 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             selected = answer.value;
             calls.set(block, selected);
             if (isValueCall(selected)) hasValueCalls = true;
+            if (isHandleFormation(selected)) hasHandleCalls = true;
             if (isCallError(selected)) error = selectError(error, selected, borrowed);
-            else if (!isLeastCall(selected) && !isValueCall(selected) && observeCall !== null && observeCall(selected, terminator) !== null) return [];
+            else if (observeCall !== null) {
+              const computation = isHandleFormation(selected) ? selected.computation : selected;
+              if (!isLeastCall(computation) && !isValueCall(computation) && observeCall(computation, terminator) !== null) return [];
+            }
           }
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {
             next = taintUnwritten(state, selected, borrowed);
-          } else if (isValueCall(selected)) {
+          } else if (isValueCall(selected) || isHandleFormation(selected)) {
             const unwind = terminator.unwind;
             if (unwind.kind === "handler" || unwind.kind === "carry") {
               failure = assignedHandler(body, unwind, state, borrowed, slots);
@@ -613,5 +618,5 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, arrays, classes, immutableOperations } };
+  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations } };
 }

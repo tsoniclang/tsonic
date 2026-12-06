@@ -1078,6 +1078,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     encodeKey([pointKey(point), numberKey(node), numberKey(valueContextId), instanceKey(selected)]);
   const invocationPoints = new Set<string>();
   const selectedActivations = new Set<string>();
+  let immediateHandles: Set<string> | null = null;
   for (const invocation of facts.origins.invocations) {
     const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (work !== null) return work;
@@ -1092,7 +1093,13 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const identity = chargeWork(account, selected.body.length) ?? admitArtifactIdentity(selected.bindings, account)
         ?? chargeResultEntries(account, 1);
       if (identity !== null) return identity;
-      selectedActivations.add(selectedActivationKey(invocation.point, invocation.node, alternative.context, selected));
+      const key = selectedActivationKey(invocation.point, invocation.node, alternative.context, selected);
+      selectedActivations.add(key);
+      if (alternative.resolution.decision.activation === "at-creation") {
+        const reserve = chargeResultEntries(account, immediateHandles === null ? 2 : 1);
+        if (reserve !== null) return reserve;
+        (immediateHandles ??= new Set()).add(key);
+      }
     }
   }
   let previousActivation: BoundActivation | null = null;
@@ -1237,11 +1244,23 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
             if (stop !== null) return stop;
           }
         }
-      } else if (call.callee.kind !== "body" && !selectedActivations.has(selectedActivationKey(activation.point, activation.node, activation.context, activated))) {
-        const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");
-        if (stop !== null) return stop;
+      } else if (call.callee.kind !== "body") {
+        const key = selectedActivationKey(activation.point, activation.node, activation.context, activated);
+        if (!selectedActivations.has(key)) {
+          const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");
+          if (stop !== null) return stop;
+        } else if (call.callee.kind === "direct" && call.callee.resolution.decision.activation !== null) {
+          if (call.callee.resolution.decision.activation !== "at-creation" || activation.caller !== 0 || immediateHandles?.delete(key) !== true) {
+            const stop = report("cross-owner-qualified", site, "A handle enters at its creating call only under the selected at-creation policy.");
+            if (stop !== null) return stop;
+          }
+        }
       }
     }
+  }
+  if (immediateHandles !== null && immediateHandles.size !== 0) {
+    const stop = report("cross-owner-qualified", bodySite, "Every reached at-creation handle retains its immediate bound activation.");
+    if (stop !== null) return stop;
   }
   { const stop = ordered(facts.origins.frontiers, "frontiers-order", (left, right) => compareNumbers(left.node, right.node) || compareText(left.kind, right.kind) ||
     compareNumbers(left.subject, right.subject) || compareNumbers(left.context, right.context), row => at(row.node)); if (stop !== null) return stop; }

@@ -2,8 +2,8 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
-import type { NodeId, NodeRef, Origin, PlaceId } from "../../ids/contract.js";
-import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, Summary } from "../../ir-facts/contract.js";
+import type { BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
+import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalOwner, Summary } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -248,6 +248,75 @@ export function recordInitializationPoint(deps: BodyRoundDeps, points: Initializ
   }
   return null;
 }
+
+export interface FormedHandle {
+  readonly call: Extract<MirTerminator, { readonly kind: "call" }>;
+  readonly summary: Summary | null;
+  readonly bound: BoundProducerId;
+  readonly origins: OriginsId;
+  readonly context: ValueContextId;
+}
+
+export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summary: Summary, handles: Iterable<FormedHandle>,
+  points: InitializationPoint[], rows: InitializationRow[], slots: readonly number[], statics: StaticCalleeCells | null): DataflowStop | null {
+  const setup = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
+  if (setup !== null) return setup;
+  const escaping = new Set<BoundProducerId>();
+  const remember = (value: OriginsId): DataflowStop | null => {
+    const work = chargeWork(deps.account, 1);
+    if (work !== null) return work;
+    const origins = summary.arena.origins[value];
+    if (origins?.id !== value) return bodyFrontier("An escaping handle retains the actual boundary value.");
+    const producers = origins.producers;
+    for (let index = 0; index < producers.length; index++) {
+      const read = chargeWork(deps.account, 3);
+      if (read !== null) return read;
+      const bound = producers[index];
+      if (bound === undefined) return bodyFrontier("An escaping value retains each bound producer.");
+      const subject = summary.arena.boundProducers[bound];
+      if (subject?.id !== bound || summary.arena.producers[subject.producer]?.kind !== "handle-formation" || escaping.has(bound)) continue;
+      const keep = chargeResultEntries(deps.account, 1);
+      if (keep !== null) return keep;
+      escaping.add(bound);
+    }
+    return null;
+  };
+  const value = remember(summary.result) ?? remember(summary.thrown);
+  if (value !== null) return value;
+  for (const writes of [summary.writes, summary.concurrentWrites, summary.contentsOnReturn, summary.contentsOnUnwind]) {
+    for (let index = 0; index < writes.length; index++) {
+      const read = chargeWork(deps.account, 1);
+      if (read !== null) return read;
+      const write = writes[index];
+      if (write === undefined) return bodyFrontier("A handle written out of its creator retains the selected write.");
+      const stop = remember(write.value);
+      if (stop !== null) return stop;
+    }
+  }
+  if (escaping.size === 0) return null;
+  const setupExits = chargeResultEntries(deps.account, 2);
+  if (setupExits !== null) return setupExits;
+  const owner: RelationalOwner = { kind: "summary", key: summary.key };
+  const empty = new Set<number>();
+  for (const handle of handles) {
+    const work = chargeWork(deps.account, 2);
+    if (work !== null) return work;
+    if (!escaping.has(handle.bound)) continue;
+    const keep = chargeResultEntries(deps.account, 1);
+    if (keep !== null) return keep;
+    const reference = { owner, producer: handle.bound };
+    for (const exit of handleExits) {
+      const state = handle.summary !== null && (exit === "return" ? handle.summary.returns : handle.summary.unwinds)
+        ? callExitAssigned(deps, mir, handle.call, handle.summary, empty, exit, statics) : null;
+      if (state !== null && state.kind !== "complete") return state;
+      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state?.value ?? empty);
+      if (stopped !== null) return stopped;
+    }
+  }
+  return null;
+}
+
+const handleExits: readonly ("return" | "unwind")[] = ["return", "unwind"];
 
 export function cellMustAtExit(deps: BodyRoundDeps, captures: readonly number[], assigned: ReadonlySet<number>,
   previous: ReadonlySet<number> | null): DataflowResult<ReadonlySet<number>> {

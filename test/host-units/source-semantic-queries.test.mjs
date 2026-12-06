@@ -7143,6 +7143,145 @@ test("native string addition and compound assignment retain their operands, resu
   }
 });
 
+test("forming a source handle returns its bound value independently of its computation's finite exit", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseSummary, printSummary, verifyFacts, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(value:T)=>void):void;}" }];
+  for (const finite of [true, false]) for (const policy of ["when-first-driven", "at-creation"]) {
+    const source = 'async function build(x:string):Promise<string>{' + (finite ? "return x;" : "for(;;){}") +
+      '} export function observe(x:string):Promise<string>{return build(x);}';
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: policy,
+      allocationFailure: finite ? "observable" : "abort" } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const analysis = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+    const { summaries, verification, facts } = analysis.value;
+    const selected = name => [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
+      && verification.tirBody(value.key.execution.instance).owner.endsWith(`;${name}]`));
+    const computation = selected("build");
+    assert.equal(computation.returns, finite);
+    const caller = selected("observe");
+    assert.equal(caller.returns, true);
+    assert.equal(verification.mirBody(caller.key.execution.instance).blocks[0].terminator.unwind.kind, "escape");
+    assert.equal(caller.unwinds, true);
+    const actual = [...facts.values()].find(value => value.execution.instance.body === caller.key.execution.instance.body);
+    const [invocation] = actual.origins.invocations;
+    assert.deepEqual(actual.origins.activations.map(row => [row.point, row.context]),
+      policy === "at-creation" ? [[invocation.point, invocation.alternatives[0].context]] : []);
+    const alternative = invocation.alternatives[0];
+    const crossedActivations = policy === "at-creation" ? [] : [{ point: invocation.point, node: invocation.node, context: alternative.context,
+      activation: alternative.resolution.activation, caller: 0, entry: null }];
+    const altered = { ...actual, origins: { ...actual.origins, activations: crossedActivations } };
+    const checked = verifyFacts(altered, verification.mirBody(actual.execution.instance), verification, createAccount(input.limits.dataflow));
+    assert.equal(checked.kind, "complete");
+    assert.ok(checked.violations.some(row => row.rule === "cross-owner-qualified" && row.detail[0]?.value === (policy === "at-creation"
+      ? "Every reached at-creation handle retains its immediate bound activation."
+      : "A handle enters at its creating call only under the selected at-creation policy.")));
+    const parsed = parseSummary(printSummary(caller));
+    assert.equal(parsed.kind, "parsed");
+    const copied = parsed.value;
+    const [identity] = copied.arena.origins[copied.result].producers;
+    const bound = copied.arena.boundProducers[identity];
+    assert.deepEqual(copied.initialization.points.filter(point => point.kind === "completed").map(point =>
+      [point.handle.owner, point.handle.producer, point.exit]), ["return", "unwind"].map(exit => [{ kind: "summary", key: copied.key }, identity, exit]));
+    const producer = copied.arena.producers[bound.producer];
+    assert.deepEqual([producer.kind, producer.at.node, producer.block], ["handle-formation", invocation.node, invocation.point.block]);
+    const [argument] = copied.arena.contexts[bound.context].arguments;
+    assert.equal(argument.kind, "provided");
+    assert.deepEqual(copied.arena.origins[argument.origins].producers.map(id =>
+      copied.arena.producers[copied.arena.boundProducers[id].producer].kind), ["parameter"]);
+    const check = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),
+      conditionRefusal: { kind: "refused", diagnostics: [] } });
+    assert.deepEqual(check(copied), { kind: "complete", violations: [] });
+    const forged = { ...copied, arena: { ...copied.arena, producers: copied.arena.producers.map(row =>
+      row === producer ? { ...row, block: verification.mirBody(copied.key.execution.instance).blocks.length } : row) } };
+    assert.ok(check(forged).violations.some(row => row.rule === "summary-finite" && row.detail[0]?.value ===
+      "A handle requires its reached creating call, selected suspended execution and immediate destination."));
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("a suspended static write belongs only to the escaping handle's normal completion", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const creator = "let written:boolean; async function fill(value:boolean):Promise<boolean>{written=true;return value;}";
+  for (const keep of [true, false]) for (const handleActivation of ["at-creation", "when-first-driven"]) {
+    const source = creator + (keep ? "export function observe(v:boolean):Promise<boolean>{return fill(v);}"
+      : "export function observe(v:boolean):boolean{fill(v);return v;}");
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const account = createAccount(input.limits.dataflow);
+    const capture = captureSourceBarrier(input);
+    assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
+    const typed = typeSourceBarrier(input, capture.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const { verification, summaries } = analyzed.value;
+    const caller = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
+      && verification.tirBody(value.key.execution.instance).owner.endsWith(";observe]"));
+    const { cells, points, rows } = caller.initialization;
+    assert.deepEqual(cells.map(id => caller.arena.cells[id].role.declaration.definition.endsWith(";written]")), [true]);
+    const written = points.flatMap((point, index) => rows.filter(row => row.point === index && row.cell !== null && row.condition === 1)
+      .map(row => [point.kind, point.exit, row.cell]));
+    assert.deepEqual(written, keep ? [["completed", "return", 0]] : []);
+    assert.deepEqual(points.filter(point => point.kind === "completed").map(point => point.exit), keep ? ["return", "unwind"] : []);
+    assert.equal(caller.arena.producers.some(producer => producer.kind === "handle-formation"), keep);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("a fresh ordinary call result cannot supply either exit of a suspended handle", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const base = await buildNativeInt32Input(fixture,
+    "function build():boolean[]{return [true];} export function observe():boolean[]{return build();}", true, ["observe"]);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation,
+      arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const { summaries, verification } = analyzed.value;
+    const summary = [...summaries.values()].map(answer => answer.value).find(value =>
+      value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";observe]"));
+    const producer = summary.arena.producers.find(row => row.kind === "created-call-result");
+    const bound = summary.arena.boundProducers.find(row => row.producer === producer.id);
+    assert.equal(summary.arena.origins[summary.result].producers.includes(bound.id), true);
+    const handle = { owner: { kind: "summary", key: summary.key }, producer: bound.id };
+    const original = summary.initialization;
+    const points = ["return", "unwind"].map(exit => ({ kind: "completed", handle, exit }));
+    const candidate = { ...summary, initialization: { ...original, points: [...original.points, ...points],
+      rows: [...original.rows, ...points.map((_, index) => ({ point: original.points.length + index, cell: null, condition: 0 }))] } };
+    const verify = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),
+      conditionRefusal: { kind: "refused", diagnostics: [] } });
+    assert.deepEqual(verify(summary), { kind: "complete", violations: [] });
+    assert.deepEqual(verify(candidate).violations.map(row => row.rule), ["initialization-subjects-exact", "initialization-subjects-exact"]);
+  }
+});
+
 test("native text and integer addition requires an explicit conversion in either operand position", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "declare function String(value:number):string;" }];

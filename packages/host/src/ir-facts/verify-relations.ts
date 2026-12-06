@@ -3,14 +3,14 @@ import type { InvariantFailure, Violation } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import { admitArtifactIdentity, admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import type { BlockId, BodyId, KeyData, LibraryExportIdentity, NodeId, NodeRef, ProducerId, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import { memberSelectionKey } from "../ir-tir/index.js";
 import type {
-  ArtifactBindings, MemberKey, MemberStorageSelection,
+  ArtifactBindings, BodyInstance, MemberKey, MemberStorageSelection,
 } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
@@ -39,12 +39,51 @@ export function completionIdentity(at: NodeRef, exit: CallResultOrigin["exit"], 
 }
 
 type CodeValueIdentity = readonly [BodyId, NodeId, BlockId, number, BodyId];
-export function immutableOperationIdentity(account: DataflowAccount,
-  producer: Extract<Producer, { readonly kind: "immutable-operation-result" }>): DataflowResult<readonly [BodyId, NodeId, BlockId]> {
+export function producedValuePoint(account: DataflowAccount,
+  producer: Extract<Producer, { readonly kind: "immutable-operation-result" | "handle-formation" }>): DataflowResult<readonly [BodyId, NodeId, BlockId]> {
   const read = chargeWork(account, 4) ?? chargeResultEntries(account, 1);
   if (read !== null) return read;
   const { at, block } = producer;
   return { kind: "complete", value: [at.body, at.node, block] };
+}
+
+export function handleTargetAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
+  point: readonly [BodyId, NodeId, BlockId]): DataflowResult<BodyInstance | null> {
+  const lookup = chargeWork(account, 2);
+  if (lookup !== null) return lookup;
+  const [body, node, block] = point;
+  const row = validIndex(block, graph.blocks.length) ? graph.blocks[block] : undefined;
+  const term = row?.id === block ? row.terminator : undefined;
+  if (term?.kind !== "call") return { kind: "complete", value: null };
+  const read = chargeWork(account, 7);
+  if (read !== null) return read;
+  const source = term.tir;
+  const qualified = source.body;
+  const width = chargeWork(account, qualified.length + body.length);
+  if (width !== null) return width;
+  const destination = term.destination;
+  const callee = term.callee;
+  if (source.node !== node || qualified !== body || graph.body !== body || destination === null || term.step !== null || callee.kind !== "direct")
+    return { kind: "complete", value: null };
+  const open = chargeWork(account, 8);
+  if (open !== null) return open;
+  const { decision, activation } = callee.resolution;
+  if (activation === null || decision.activation === null || decision.activation !== context.nativeFacts.handleActivation
+    || decision.api.role !== "api-body" || graph.places[destination]?.storage !== decision.result) return { kind: "complete", value: null };
+  const identity = chargeWork(account, activation.body.length + decision.api.declaration.length) ?? admitArtifactIdentity(activation.bindings, account);
+  if (identity !== null) return identity;
+  if (decision.api.body !== activation.body) return { kind: "complete", value: null };
+  const fields = chargeWork(account, 12);
+  if (fields !== null) return fields;
+  const target = context.tirBody(activation);
+  const cost = accountFailure(account) ?? admitArtifactIdentity(target.bindings, account);
+  if (cost !== null) return cost;
+  const signature = target.signature;
+  return { kind: "complete", value: target.body === activation.body && artifactBindingsKey(target.bindings) === artifactBindingsKey(activation.bindings)
+    && target.owner === decision.api.declaration && (target.asynchronous || target.generator)
+    && signature !== null && signature === decision.completion.signature && target.completion === decision.completion.completion
+    && target.sent === decision.completion.sent && target.yielded === decision.completion.yielded
+    && context.types.signatures[signature]?.result === decision.result ? activation : null };
 }
 
 export function codeValueIdentity(account: DataflowAccount,
@@ -470,8 +509,8 @@ export const verifyRelationalArena = (
         }
         break;
       }
-      case "immutable-operation-result": {
-        const offered = immutableOperationIdentity(account, producer);
+      case "immutable-operation-result": case "handle-formation": {
+        const offered = producedValuePoint(account, producer);
         if (offered.kind !== "complete") return offered;
         const [body, node, block] = offered.value;
         const width = chargeWork(account, body.length) ?? chargeResultEntries(account, 3);
@@ -483,9 +522,9 @@ export const verifyRelationalArena = (
         const lookup = readCanonical() ?? chargeWork(account, 1);
         if (lookup !== null) return lookup;
         const expected = canonical?.producers[index];
-        let same = producer.path === null && expected?.kind === "immutable-operation-result" && expected.id === index && expected.path === null;
-        if (same && expected !== producer && expected?.kind === "immutable-operation-result") {
-          const earned = immutableOperationIdentity(account, expected);
+        let same = producer.path === null && expected?.kind === producer.kind && expected.id === index && expected.path === null;
+        if (same && expected !== producer && expected?.kind === producer.kind) {
+          const earned = producedValuePoint(account, expected);
           if (earned.kind !== "complete") return earned;
           const [expectedBody, expectedNode, expectedBlock] = earned.value;
           const compare = chargeWork(account, expectedBody.length);
@@ -493,29 +532,39 @@ export const verifyRelationalArena = (
           same = expectedBody === body && expectedNode === node && expectedBlock === block;
         }
         if (same) {
-          const graph = readGraph() ?? chargeWork(account, 2);
+          const graph = readGraph();
           if (graph !== null) return graph;
-          const row = selectedGraph != null && validIndex(block, selectedGraph.blocks.length) ? selectedGraph.blocks[block] : undefined;
-          const term = row !== undefined && row.id === block ? row.terminator : undefined;
           same = false;
-          if (term?.kind === "invoke" && selectedGraph != null) {
-            const read = chargeWork(account, 8);
-            if (read !== null) return read;
-            const decision = term.operation.decision;
-            const point = term.tir;
-            const qualified = point.body;
-            const cost = chargeWork(account, qualified.length);
-            if (cost !== null) return cost;
-            const destination = term.destination;
-            const operation = decision.operation;
-            same = point.node === node && qualified === body && term.step === null && operation.kind === "string-operator" && operation.operator === "+"
-              && destination !== null && selectedGraph.places[destination]?.storage === decision.result && context.types.terms[decision.result]?.kind === "string"
-              && decision.execution.kind === "invocation" && !decision.execution.writesStorage
-              && decision.execution.failure === (context.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind");
+          if (producer.kind === "handle-formation" && selectedGraph != null) {
+            const target = handleTargetAt(account, context, selectedGraph, offered.value);
+            if (target.kind !== "complete") return target;
+            same = target.value !== null;
+          } else if (producer.kind === "immutable-operation-result" && selectedGraph != null) {
+            const lookup = chargeWork(account, 2);
+            if (lookup !== null) return lookup;
+            const row = validIndex(block, selectedGraph.blocks.length) ? selectedGraph.blocks[block] : undefined;
+            const term = row?.id === block ? row.terminator : undefined;
+            if (term?.kind === "invoke") {
+              const read = chargeWork(account, 8);
+              if (read !== null) return read;
+              const decision = term.operation.decision;
+              const point = term.tir;
+              const qualified = point.body;
+              const cost = chargeWork(account, qualified.length);
+              if (cost !== null) return cost;
+              const destination = term.destination;
+              const operation = decision.operation;
+              same = point.node === node && qualified === body && term.step === null && operation.kind === "string-operator" && operation.operator === "+"
+                && destination !== null && selectedGraph.places[destination]?.storage === decision.result && context.types.terms[decision.result]?.kind === "string"
+                && decision.execution.kind === "invocation" && !decision.execution.writesStorage
+                && decision.execution.failure === (context.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind");
+            }
           }
         }
         if (!same) {
-          const finding = report("producer-resolves", site, "An immutable operation result requires its reached producing operation and normal destination in this execution.");
+          const finding = report("producer-resolves", site, producer.kind === "handle-formation"
+            ? "A handle requires its reached creating call, selected suspended execution and immediate destination."
+            : "An immutable operation result requires its reached producing operation and normal destination in this execution.");
           if (finding !== null) return finding;
         }
         break;

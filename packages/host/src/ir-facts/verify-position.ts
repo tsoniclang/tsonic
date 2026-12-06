@@ -1,12 +1,12 @@
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
-import { chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeWork } from "../dataflow/index.js";
 import type { SourceNodeRef } from "../ids/contract.js";
 import type { BoundProducerRef, FactsVerificationContext, RelationalArena, SummaryKey } from "./contract.js";
 import type { SummaryPosition } from "./initialization-data.js";
 import type { Producer } from "./arena-data.js";
 import { hasStoreEdge } from "./mir-point.js";
 import { summaryKey } from "./summary-key.js";
-import { ownerKey, validIndex } from "./verify-relations.js";
+import { handleTargetAt, ownerKey, producedValuePoint, validIndex } from "./verify-relations.js";
 import { admitOwnerIdentity, selectedMirBody } from "./verification.js";
 
 export function sameSource(left: SourceNodeRef, right: SourceNodeRef,
@@ -42,8 +42,18 @@ export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, ar
     ? supplied.boundProducers[reference.producer] : undefined;
   const producer = bound !== undefined && supplied !== null && validIndex(bound.producer, supplied.producers.length)
     ? supplied.producers[bound.producer] : undefined;
-  return { kind: "complete", value: bound !== undefined && Object.is(bound.id, reference.producer)
-    && producer !== undefined && Object.is(producer.id, bound.producer) ? producer : null };
+  if (bound === undefined || !Object.is(bound.id, reference.producer) || producer === undefined || !Object.is(producer.id, bound.producer))
+    return { kind: "complete", value: null };
+  if (producer.kind !== "handle-formation") return { kind: "complete", value: producer };
+  const execution = reference.owner.kind === "body" ? reference.owner.execution : reference.owner.key.kind === "body" ? reference.owner.key.execution : null;
+  if (execution === null || producer.path !== null) return { kind: "complete", value: null };
+  const graph = selectedMirBody(execution, context, account);
+  if (graph.kind !== "complete" || graph.value === null) return graph.kind === "complete" ? { kind: "complete", value: null } : graph;
+  const point = producedValuePoint(account, producer);
+  if (point.kind !== "complete") return point;
+  const target = handleTargetAt(account, context, graph.value, point.value);
+  if (target.kind !== "complete") return target;
+  return accountFailure(account) ?? { kind: "complete", value: target.value === null ? null : producer };
 }
 
 export function summaryPositionExists(at: SummaryPosition, key: SummaryKey,

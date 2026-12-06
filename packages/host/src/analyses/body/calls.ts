@@ -68,7 +68,14 @@ export interface ValueCall {
   readonly provided: number;
 }
 
-export type SelectedCall = Summary | CallError | RoundLeast | ValueCall;
+export interface HandleFormation {
+  readonly kind: "handle-formation";
+  readonly computation: Summary | RoundLeast;
+  readonly execution: Extract<SummaryKey, { readonly kind: "body" }>["execution"];
+  readonly call: Call;
+}
+
+export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | HandleFormation;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
@@ -91,13 +98,16 @@ export function isValueCall(value: SelectedCall): value is ValueCall {
   return "kind" in value && value.kind === "value-call";
 }
 
+export function isHandleFormation(value: SelectedCall): value is HandleFormation {
+  return "kind" in value && value.kind === "handle-formation";
+}
+
 function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" }>): BodyInstance {
   if (operation.callee.kind === "body") {
     return operation.callee.instance;
   } else if (operation.callee.kind === "construction") {
     return operation.callee.execution.instance;
-  } else if (operation.callee.kind === "direct" && operation.callee.resolution.activation !== null
-    && operation.callee.resolution.decision.activation === null) return operation.callee.resolution.activation;
+  } else if (operation.callee.kind === "direct" && operation.callee.resolution.activation !== null) return operation.callee.resolution.activation;
   return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
 }
 
@@ -413,6 +423,21 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null) {
     const invalid = checkFixedCallTransport(deps, operation, ordinary, signature, provided, source);
     if (invalid !== null) return invalid;
+  }
+  if (callee.kind === "direct" && callee.resolution.decision.activation !== null) {
+    const read = chargeWork(deps.account, 3);
+    if (read !== null) return read;
+    const site = source(operation.tir);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    if (key.kind !== "body" || selectedSourceApplication(site)?.callee !== callee.resolution || operation.step !== null
+      || operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)
+      return frontier(operation, "A created handle requires its selected source application and immediate result storage.");
+    const proved = deps.sourceCallResultOf(deps.account, callee.resolution);
+    if (proved.kind !== "complete") return proved;
+    if (proved.value !== "handle") return frontier(operation, "A created handle requires its actual suspended execution and activation policy.");
+    const retained = chargeResultEntries(deps.account, 1);
+    return retained ?? { kind: "complete", value: { kind: "handle-formation", computation: selected, execution: key.execution, call: operation } };
   }
   if (least) return { kind: "complete", value: selected };
   if (operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)

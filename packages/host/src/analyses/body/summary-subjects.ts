@@ -10,7 +10,7 @@ import { bodyFrontier } from "./places.js";
 type Subjects = Pick<RelationalArena, "producers" | "boundProducers" | "origins" | "boundaries">;
 type SelectedCallback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
-export function projectCallbackContexts(deps: BodyRoundDeps, source: readonly ValueContext[], callbacks: readonly SelectedCallback[]):
+export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly ValueContext[], handles: number, callbacks: readonly SelectedCallback[]):
   DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[] }> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
@@ -18,6 +18,13 @@ export function projectCallbackContexts(deps: BodyRoundDeps, source: readonly Va
   const entry = source[0];
   if (entry === undefined || entry.id !== 0) return bodyFrontier("A callback summary retains its actual incoming value context.");
   const contexts: ValueContext[] = [entry];
+  for (let ordinal = 1; ordinal <= handles; ordinal += 1) {
+    const paid = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+    if (paid !== null) return paid;
+    const context = source[ordinal];
+    if (context?.id !== ordinal) return bodyFrontier("A returned handle retains its actual evaluated creation context.");
+    contexts.push(context);
+  }
   const selected: SelectedCallback[] = [];
   const image = new Map<ValueContextId, ValueContextId>();
   for (let position = 0; position < callbacks.length; position += 1) {

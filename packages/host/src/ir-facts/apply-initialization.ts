@@ -339,12 +339,15 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
   if (table.cells.length === 0) {
     const observationalBefore = summary.key.kind === "body" && summary.callbacks.length !== 0;
     if (summary.callbacks.length !== 0 && !observationalBefore) return unbound;
+    let returned = false;
     for (let index = 0; index < table.points.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const point = table.points[index];
-      if (point?.kind !== "return" && point?.kind !== "unwind" && !(observationalBefore && point?.kind === "before")) return unbound;
+      if (point?.kind === "return") returned = true;
+      else if (point?.kind !== "unwind" && point?.kind !== "completed" && !(observationalBefore && point?.kind === "before")) return unbound;
     }
+    if (returned !== summary.returns) return unbound;
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
   }
   if (summary.callbacks.length !== 0) return unbound;
@@ -369,12 +372,14 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
   const writes: string[] = [];
   const unmet: UnmetStaticNeed[] = [];
   const unmetKeys = new Set<string>();
+  let returned = false;
   for (let index = 0; index < bound.value.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const row = required(bound.value[index]);
-    if (row.point.kind === "before" || row.point.kind === "completed" || row.point.kind === "field-need") return unbound;
-    if (row.point.kind === "unwind") continue;
+    if (row.point.kind === "before" || row.point.kind === "field-need") return unbound;
+    if (row.point.kind === "unwind" || row.point.kind === "completed") continue;
+    if (row.point.kind === "return" && row.cell === null) returned = true;
     const proved = row.condition.alternatives.length !== 0;
     if (row.cell?.kind !== "cell") {
       if (proved) return unbound;
@@ -399,5 +404,5 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       writes.push(source.key);
     }
   }
-  return { kind: "complete", value: { kind: "bound", writes, unmet } };
+  return returned === summary.returns ? { kind: "complete", value: { kind: "bound", writes, unmet } } : unbound;
 };

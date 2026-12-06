@@ -1810,7 +1810,13 @@ test("a real selected zero-argument direct call retains its surface invocation a
   for (const activation of ["at-creation", "when-first-driven"]) {
     const altered = { ...operation, callee: { ...operation.callee, resolution: { ...selected,
       decision: { ...selected.decision, activation } } } };
-    assert.throws(() => callSummary(current.deps, current.input.mir, altered), /actual selected argument, receiver and capture transport/);
+    const callSite = program.tir.root.statements.nodes[0].expression;
+    assert.equal(selectedSourceApplication(callSite).callee, selected);
+    assert.throws(() => callSummary(current.deps, current.input.mir, altered, at => {
+      assert.equal(at, operation.tir);
+      assert.equal(at.node, callSite.id);
+      return callSite;
+    }), /requires its selected source application and immediate result storage/);
   }
   for (const completion of [{ ...selected.decision.completion, signature: CALLER_SIGNATURE }]) {
     assert.throws(() => callSummary(current.deps, current.input.mir, { ...operation, callee: { ...operation.callee,
