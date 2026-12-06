@@ -427,10 +427,9 @@ interface CaptureScope extends CaptureAdmission {
   readonly emptyCoreInventory: boolean;
   readonly emptyApplicationProviders: boolean;
   readonly emptyObservationInventory: boolean;
-  readonly closedObservationRoles: boolean;
+  readonly closedApplicationRoles: boolean;
   readonly closedOrdinaryPassing: boolean;
   readonly registeredFixedArrayTypes: boolean;
-  readonly closedOrdinaryApplication: boolean;
   readonly sourcePrimitiveFacts: boolean;
   readonly diagnosticRoots: Map<CheckerDiagnostic, CheckerDiagnosticRef>;
   readonly callCore: Map<NodeId, CallCore>;
@@ -4239,7 +4238,7 @@ function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: Che
 }
 
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedObservationRoles" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
+  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedApplicationRoles" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
@@ -4247,15 +4246,14 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module" || entry.kind === "declaration-provider");
   const closedOrdinaryPassing = contributions.safetyProviders.length === 0 && closedCheckerExtensions;
   const semantics = ExtensionTable.semantics(table);
-  const closedObservationRoles = noRoles && closedOrdinaryPassing;
-  const closedOrdinaryApplication = closedObservationRoles &&
+  const closedApplicationRoles = noRoles && closedOrdinaryPassing;
+  const closedOrdinaryApplication = closedApplicationRoles &&
     semantics.every(module => module.exports.every(entry => entry.kind !== "call-marker"));
   const emptyApplicationProviders = closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module");
   return {
     closedOrdinaryPassing,
-    closedObservationRoles,
-    closedOrdinaryApplication,
+    closedApplicationRoles,
     emptyApplicationProviders,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
     registeredFixedArrayTypes: semantics.some(module =>
@@ -7150,7 +7148,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
       if (declaration !== undefined && declaration !== null) {
         const source = OpenedProgram.file(scope.program, declaration.module)?.origin;
         const native = source?.kind === "session-document" && source.document.artifact === "canonical-export-owner";
-        const ordinary = scope.closedOrdinaryApplication && source?.kind === "snapshot";
+        const ordinary = scope.closedApplicationRoles && source?.kind === "snapshot";
         if (native || ordinary) {
           if (!admit(scope, "edges")) return null;
           const callable = admittedTypeUse(scope, declaration);
@@ -7899,7 +7897,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (markers === null) break;
     const application = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
     const noObservation = kind !== "KindCallExpression" || application !== "ordinary" && application?.role === "layout-construction"
-      || scope.closedObservationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
+      || scope.closedApplicationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
     const empty = coreFacts(reference, scope, noObservation);
     const base = markers === undefined ? empty : { ...empty, markers: available(markers) };

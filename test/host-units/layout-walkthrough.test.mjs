@@ -134,8 +134,8 @@ test("WT-7 default construction returns the requested fixed array, not a differe
 
 test("the exact source-package target default publishes without a virtual declaration receipt", async () => {
   const fixture = await loadFrontFixture();
-  const source = 'import { defaultvalue as construct, type uint32 } from "native-fixture"; export function value(): uint32 { return construct<uint32>(); }';
-  const base = analysisInput(fixture, "sdk-minimal", source, ["value"]);
+  const source = 'import { defaultvalue as construct, type uint32 } from "native-fixture"; export function value(): uint32 { return construct<uint32>(); } export function forward(): uint32 { return value(); }';
+  const base = analysisInput(fixture, "sdk-minimal", source, ["forward"]);
   const root = "/project/node_modules/native-fixture";
   const reference = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "semantics" };
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
@@ -154,6 +154,10 @@ test("the exact source-package target default publishes without a virtual declar
   const marker = occurrence.tsonic.core.markers.value.application.value;
   assert.equal(marker.role, "default-value");
   assert.equal(marker.occurrence.node, occurrence.id);
+  const direct = tree.statements.nodes[2].body.statements.nodes[0].expression;
+  assert.deepEqual(direct.tsonic.core.provider, { kind: "available", value: null });
+  assert.deepEqual(direct.tsonic.observation, { kind: "available", value: null });
+  assert.notEqual(fixture.types.readSignature(capture.value.types, direct.tsonic.application.value.resolvedSignature.value).declaration, marker.declaration);
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const body = result.value.modules.find(row => row.module === snapshot.entryPoint).bodies.find(row => row.kind === "selected" && nameOf(row.tir.owner) === "value");
