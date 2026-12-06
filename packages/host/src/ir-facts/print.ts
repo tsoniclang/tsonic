@@ -343,6 +343,7 @@ const producer = (writer: Writer, value: Producer): void => {
     case "code-value": fields.push(["at", () => nodeRef(writer, value.at)], ["block", () => identity(writer, "b", value.block)],
       ["statement", () => scalar(writer, value.statement)], ["creator", () => identity(writer, "body", value.creator)]); break;
     case "immutable-string": fields.push(["text", () => scalar(writer, value.text)]); break;
+    case "immutable-operation-result": fields.push(["at", () => nodeRef(writer, value.at)], ["block", () => identity(writer, "b", value.block)]); break;
     case "parameter": case "capture": fields.push(["index", () => scalar(writer, value.index)]); break;
     case "receiver": break;
     case "local": fields.push(["local", () => localRef(writer, value.local)]); break;

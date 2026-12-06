@@ -588,7 +588,8 @@ test("selected exact string equality preserves payloads and charges both operand
 test("selected string concatenation admits represented output and actual operand work before creating the value", () => {
   for (const [index, [left, right, expected]] of [["", "", ""], ["λ", "\u0000\n", "λ\u0000\n"],
     ["e", "\u0301", "e\u0301"]].entries()) {
-    const decision = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string);
+    const decision = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string,
+      { kind: "invocation", writesStorage: false, failure: "unwind" });
     const value = fixture(`evaluate-string-concat-${index}`, T.string, builder => {
       const text = value => ({ kind: "StringLiteral", text: value, tokenFlags: [],
         tsonic: { type: T.string, convertedType: T.string, conversion: { kind: "identity" }, narrowing: null,

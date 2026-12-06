@@ -9,7 +9,7 @@ import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js
 import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   Producer, ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
-import { codeValueIdentity, collectStorageChecks, completionIdentity, fieldProjectionIdentityData, nodeOwnedBy, relationalSiteData, validIndex } from "./verify-relations.js";
+import { codeValueIdentity, collectStorageChecks, completionIdentity, fieldProjectionIdentityData, immutableOperationIdentity, nodeOwnedBy, relationalSiteData, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
 import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
@@ -496,6 +496,7 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
       return read ?? { kind: "complete", value: producer.definition };
     }
     case "code-value": return codeValueIdentity(account, producer);
+    case "immutable-operation-result": return immutableOperationIdentity(account, producer);
     case "allocation": case "cell-content": case "local": case "created-call-result": case "immutable-call-result":
     case "open-call-result": case "suspension-input": {
       const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);

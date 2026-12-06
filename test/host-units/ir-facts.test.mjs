@@ -1251,6 +1251,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     [{ kind: "capture", index: 0 }, "capture(id=producer:0, path=null, index=0)"],
     [{ kind: "receiver" }, "receiver(id=producer:0, path=null)"],
     [{ kind: "shared", definition: definitions.f, path: 0 }, `shared(id=producer:0, path=path:0, definition=def:"${definitions.f}")`],
+    [{ kind: "immutable-operation-result", at: nodeRef(1), block: 0 }, `immutable-operation-result(id=producer:0, path=null, at=${nodeText(1)}, block=b:0)`],
     ...["awaited", "sent", "return", "thrown"].map(channel => [{ kind: "suspension-input", at: nodeRef(1), block: 0, channel }, `suspension-input(id=producer:0, path=null, at=${nodeText(1)}, block=b:0, channel="${channel}")`]),
     [{ kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } }, `created-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=direct(definition=def:"${definitions.callee}"))`],
     [{ kind: "open-call-result", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } }, `open-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=indirect())`],

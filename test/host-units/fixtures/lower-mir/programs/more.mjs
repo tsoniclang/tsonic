@@ -4,7 +4,7 @@ import { EMPTY_BINDINGS, PURE, T, arrayIteration, bodyId, builders, callee, chec
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 const LESS = native("<", "int32", [T.int32, T.int32], T.bool);
-const CONCAT = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string);
+const CONCAT = selected({ kind: "string-operator", operator: "+" }, [T.string, T.string], T.string, invoking("unwind", false));
 const NOT_ABSENT = selected({ kind: "absence-test", negated: true }, [T.unknown], T.bool);
 const direct0 = (b, name, signatureId, result, label, args = [], mappings = [], argumentsOf = () => []) => ({ $: label,
   ...b.call(b.global(name, name, T.unknown), args, result, at => ({ callee: callee(name, signatureId, mappings, result), receiver: null, arguments: argumentsOf(at) })) });

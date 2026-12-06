@@ -157,6 +157,9 @@ function resultCategory(operands: readonly TypeEvidence[]): CategoryEvidence {
 
 function resultEvidence(deps: RulesDeps, type: TyId, occurrence: NodeRef, operands: readonly TypeEvidence[]): TypeEvidence {
   const selected = readType(deps.types, type);
+  if (selected.kind === "string")
+    return { type, component: { kind: "body", value: occurrence }, category: { kind: "known", category: "string" },
+      numeric: null, sum: null, nominal: null, pointer: null };
   const category: CategoryEvidence = selected.kind === "primitive" && selected.primitive === "bool"
     ? { kind: "known", category: "boolean" } : resultCategory(operands);
   return {

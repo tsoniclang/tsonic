@@ -276,8 +276,9 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
   return { written, taint };
 }
 
-function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
-  invoke: Extract<MirTerminator, { readonly kind: "invoke" }>): DataflowResult<PlaceId> {
+function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
+  invoke: Extract<MirTerminator, { readonly kind: "invoke" }>, block: BlockId,
+  immutable: (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>) => DataflowStop | null): DataflowResult<PlaceId> {
   const { account } = deps;
   const admitted = chargeWork(account, 1);
   if (admitted !== null) return admitted;
@@ -287,7 +288,8 @@ function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
   const failure = mirInvocationFailureOf(selected);
   const primitive = operation.kind === "native-operator" && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
-  if (!primitive || failure === null || failure === "none"
+  const text = operation.kind === "string-operator" && operation.operator === "+" && execution.kind === "invocation" && !execution.writesStorage;
+  if (!primitive && !text || failure === null || failure === "none"
     || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
     || invoke.step !== null || destination === null)
     return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
@@ -299,6 +301,16 @@ function nativePrimitiveDestination(deps: BodyRoundDeps, body: MirBody,
   const local = body.locals[place.base.local];
   if (local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== result)
     return bodyFrontier("A native value operation needs its own temporary result.");
+  if (text) {
+    const work = chargeWork(account, 2);
+    if (work !== null) return work;
+    const type = deps.typeOf(result);
+    const cut = accountFailure(account);
+    if (cut !== null) return cut;
+    if (type.kind !== "string" || failure !== (deps.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+      return bodyFrontier("A string operation requires its native string result and selected allocation failure.");
+    return immutable(block, invoke) ?? { kind: "complete", value: destination };
+  }
   const kind = valueKind(deps, result);
   const stop = accountFailure(account);
   if (stop !== null) return stop;
@@ -435,6 +447,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
+    readonly immutableOperations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null;
     readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
   const { account } = deps;
   const entry = chargeWork(account, 1);
@@ -452,6 +465,15 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let calls: Map<BlockId, SelectedCall> | null = null;
   let hasValueCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
+  let immutableOperations: Map<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null = null;
+  const rememberImmutable = (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>): DataflowStop | null => {
+    const read = chargeWork(account, 1);
+    if (read !== null || immutableOperations?.has(block)) return read;
+    const retain = chargeResultEntries(account, immutableOperations === null ? 2 : 1);
+    if (retain !== null) return retain;
+    (immutableOperations ??= new Map()).set(block, term);
+    return null;
+  };
   let classes: Map<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null = null;
   let answers: Map<string, RoundCallRead> | null = null;
   const problem: ForwardProblem<Assigned> = {
@@ -512,7 +534,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
           }
           if (terminator.kind === "invoke") {
-            const destination = nativePrimitiveDestination(deps, body, terminator);
+            const destination = nativeValueDestination(deps, body, terminator, block, rememberImmutable);
             if (destination.kind !== "complete") return [];
             next = assignDestination(body, destination.value, state, borrowed, slots, false);
           }
@@ -591,5 +613,5 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, arrays, classes } };
+  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, arrays, classes, immutableOperations } };
 }

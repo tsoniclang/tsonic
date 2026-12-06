@@ -82,6 +82,8 @@ export type NativeCarrierResult =
   | { readonly kind: "resource-stop" };
 export type NativeCarrierOf = (table: TypeTable, type: TyId,
   typeOf: (type: TyId) => TypeTerm | null | undefined) => NativeCarrierResult;
+export type NativeStringConcatenationOf = (table: TypeTable, operands: readonly TyId[],
+  typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | "unavailable" | "resource-stop";
 export type OptionalValueDomain =
   | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | NativeIntegerPrimitive; readonly present: TyId;
       readonly category: CategoryEvidence }

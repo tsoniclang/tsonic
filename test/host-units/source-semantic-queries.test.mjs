@@ -7028,6 +7028,121 @@ test("an iterator cannot borrow a merged receiver binding from an equal-signatur
   }
 });
 
+test("native string addition and compound assignment retain their operands, result and allocation failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { parseFacts, printFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const source = 'export function combine(left:string,right:string):string { return left+right; }' +
+    'export function accumulate(id:string):string { let out=""; try { out+=id; } finally { out+="."; } return out; }' +
+    'export function recover(left:string,right:string):string { try { left+=right; } catch { return left; } return left; }' +
+    'export function forward(left:string,right:string):string { return combine(left,right); }';
+  for (const allocationFailure of ["abort", "observable"]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["combine", "accumulate", "recover", "forward"]);
+    input.snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, allocationFailure } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const ready = typeSourceBarrier(input, captured.value, account);
+    assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+    const authority = ready.value.verifierOf(input.snapshot.entryPoint);
+    const bodies = [...ready.value.bodies.values()];
+    const combine = bodies.find(row => row.owner.endsWith(";combine]"));
+    const accumulate = bodies.find(row => row.owner.endsWith(";accumulate]"));
+    const expression = combine.root.statements.nodes[0].expression;
+    const [, protectedStatement] = accumulate.root.statements.nodes;
+    const selections = [expression.tsonic.operation.decision.decision,
+      ...[protectedStatement.tryBlock, protectedStatement.finallyBlock].map(block =>
+        block.statements.nodes[0].expression.tsonic.calculation.decision.decision)];
+    const result = selections[0].result;
+    assert.deepEqual(fixture.types.readType(captured.value.types, result), { kind: "string" });
+    for (const selection of selections) {
+      assert.deepEqual(selection.operation, { kind: "string-operator", operator: "+" });
+      assert.equal(selection.result, result);
+      assert.deepEqual(selection.execution, { kind: "invocation", writesStorage: false,
+        failure: allocationFailure === "abort" ? "abort" : "unwind" });
+    }
+    assert.deepEqual(selections[0].operands, [expression.left.tsonic.convertedType, expression.right.tsonic.convertedType]);
+    assert.deepEqual(verify(authority, combine), []);
+    assert.deepEqual(verify(authority, accumulate), []);
+    const calculation = selections[2];
+    const actual = calculation.execution;
+    try {
+      for (const crossed of [{ kind: "pure" }, { ...actual, failure: actual.failure === "abort" ? "unwind" : "abort" },
+        { ...actual, writesStorage: true }]) {
+        calculation.execution = crossed;
+        assert.equal(verify(authority, accumulate).some(issue => issue.rule === "operation-type"), true);
+      }
+    } finally { calculation.execution = actual; }
+    const analysis = analyzeTypedSource(input, ready.value, account);
+    assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+    const { verification, facts, summaries } = analysis.value;
+    const factsRow = [...facts.values()].find(row => row.execution.instance.body === accumulate.body);
+    const graph = verification.mirBody(factsRow.execution.instance);
+    const decoded = parseFacts(printFacts(factsRow));
+    assert.equal(decoded.kind, "parsed");
+    const candidate = decoded.value;
+    const check = value => verifyFacts(value, graph, verification, createAccount(input.limits.dataflow));
+    assert.deepEqual(check(candidate), { kind: "complete", violations: [] });
+    const computed = candidate.arena.producers.filter(row => row.kind === "immutable-operation-result");
+    assert.equal(computed.length, 2);
+    assert.notEqual(computed[0].at.node, computed[1].at.node);
+    for (const row of computed) {
+      const term = graph.blocks[row.block].terminator;
+      assert.equal(term.kind, "invoke");
+      assert.deepEqual(term.tir, row.at);
+      assert.equal(term.operation.decision.operation.operator, "+");
+      assert.equal(graph.places[term.destination].storage, term.operation.decision.result);
+      assert.equal(term.unwind.kind === "abort", allocationFailure === "abort");
+      assert.equal(row.path, null);
+    }
+    const [first, second] = computed;
+    const observed = limits => {
+      const account = createAccount(limits);
+      const reads = [];
+      const producer = { ...first, get block() {
+        const { work, entries } = InvocationAccount.stateOf(account);
+        reads.push({ maximumWork: work, maximumResultEntries: entries });
+        return first.block;
+      } };
+      const value = { ...candidate, arena: { ...candidate.arena, producers: candidate.arena.producers.map(row => row === first ? producer : row) } };
+      return { account, value, reads, result: verifyFacts(value, graph, verification, account) };
+    };
+    const priced = observed(input.limits.dataflow);
+    assert.deepEqual(priced.result, { kind: "complete", violations: [] });
+    assert.equal(priced.reads.length, 1);
+    for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+      const limited = observed({ ...input.limits.dataflow, [dimension]: priced.reads[0][dimension] - 1 });
+      assert.equal(limited.result, accountFailure(limited.account));
+      assert.equal(verifyFacts(limited.value, graph, verification, limited.account), limited.result);
+      assert.deepEqual(limited.reads, []);
+    }
+    for (const changed of [{ ...first, at: second.at }, { ...first, block: second.block }, { ...first, at: second.at, block: second.block }]) {
+      const wrong = { ...candidate, arena: { ...candidate.arena, producers: candidate.arena.producers.map(row => row === first ? changed : row) } };
+      assert.equal(check(wrong).violations.some(issue => issue.rule === "producer-resolves"), true);
+    }
+    const summary = [...summaries.values()].map(answer => answer.value)
+      .find(row => row.key.kind === "body" && row.key.execution.instance.body === accumulate.body);
+    const returned = summary.arena.origins[summary.result].producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(returned.map(row => [row.kind, row.at?.node]), [["immutable-operation-result", protectedStatement.finallyBlock.statements.nodes[0].expression.id]]);
+    const resultKinds = name => {
+      const body = bodies.find(row => row.owner.endsWith(`;${name}]`));
+      const answer = [...summaries.values()].map(row => row.value).find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
+      return answer.arena.origins[answer.result].producers.map(bound => answer.arena.producers[answer.arena.boundProducers[bound].producer].kind).sort();
+    };
+    assert.deepEqual(resultKinds("forward"), ["immutable-call-result"]);
+    assert.deepEqual(resultKinds("recover"), allocationFailure === "abort" ? ["immutable-operation-result"] : ["immutable-operation-result", "parameter"]);
+    const program = analyzeHostProgram(input);
+    assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  }
+});
+
 test("indexed iteration passes the native element of the actual array, not the checker's erased number", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

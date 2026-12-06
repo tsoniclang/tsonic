@@ -44,6 +44,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "allocation"; readonly at: RelationalSite }
   | { readonly kind: "code-value"; readonly at: NodeRef; readonly block: BlockId; readonly statement: number; readonly creator: BodyId }
   | { readonly kind: "immutable-string"; readonly text: string }
+  | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }

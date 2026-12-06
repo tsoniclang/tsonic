@@ -4,7 +4,7 @@ import { placeId } from "../ids/index.js";
 import type { Expression } from "../ir-hir/contract.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
 import { integerEmbeddingMatches } from "../ir-infer/index.js";
-import { nativeIntegerFlowOf } from "../ir-types/index.js";
+import { nativeIntegerFlowOf, nativeStringConcatenationOf } from "../ir-types/index.js";
 import type { TypedOperation } from "../ir-tir/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
@@ -938,6 +938,7 @@ export function verifyValues(
     }
     if (!reference(decision.result, site)) return null;
     const identity = decision.operation;
+    if (identity.kind === "string-operator" && identity.operator === "+") report("operation-selected", site);
     if (identity.kind === "floating-arithmetic" || identity.kind === "mixed-integer-comparison") {
       const first = decision.operands[0], second = decision.operands[1];
       const left = first === undefined || !densePosition(first, context.types.terms.length) ? null : nativeCarrierOf(context.types, first, term);
@@ -1860,6 +1861,14 @@ export function verifyValues(
         if (!admitWork(meter, 1)) return result;
         const decision = terminator.operation.decision;
         const selected = decision.operation;
+        if (selected.kind === "string-operator" && selected.operator === "+") {
+          const text = nativeStringConcatenationOf(context.types, decision.operands,
+            type => admitWork(meter, 1) ? context.types.terms[type] : null, work => admitWork(meter, work));
+          if (meter.exhausted || !admitWork(meter, 4)) return result;
+          if (text !== decision.result || decision.execution.kind !== "invocation" || decision.execution.writesStorage
+            || decision.execution.failure !== (context.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+            report("operation-selected", site);
+        }
         if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "numeric") {
           numeric(decision, selected, site);
           if (meter.exhausted) return result;

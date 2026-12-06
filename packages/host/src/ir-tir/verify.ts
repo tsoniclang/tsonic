@@ -8,7 +8,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf,
-  nativeCoalescingResultOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
+  nativeCoalescingResultOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeStringConcatenationOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
@@ -2101,6 +2101,20 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     const selected = decision.operation;
     const homogeneousOrder = selected.kind === "native-operator" && (selected.operator === "<" || selected.operator === "<="
       || selected.operator === ">" || selected.operator === ">=");
+    if (selected.kind === "string-operator" && selected.operator === "+") {
+      let stopped: Stop | null = null;
+      const pay = (work: number, records: number) => (stopped ??= admit({ kind: "source-field-proof", work, records })) === null;
+      const text = nativeStringConcatenationOf(input.types, decision.operands, type => pay(1, 0) ? input.types.terms[type] : null, pay);
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      const paid = admit({ kind: "source-field-proof", work: 4, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const node = operation.node;
+      if (node.kind !== "BinaryExpression" || !(node.tsonic.role === "arithmetic" && node.operatorToken.kind === "PlusToken"
+        || node.tsonic.role === "assignment" && node.operatorToken.kind === "PlusEqualsToken")
+        || operation.value.permissionScope !== null || decision.result !== text || decision.execution.kind !== "invocation" || decision.execution.writesStorage
+        || decision.execution.failure !== (input.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+        emit("operation-type", node, "Native string concatenation retains both text operands and the selected allocation failure.");
+    }
     if (selected.kind === "floating-arithmetic" || selected.kind === "mixed-integer-comparison" || homogeneousOrder) {
       let stopped: Stop | null = null;
       const term = (type: TyId) => (stopped ??= admit({ kind: "row" })) === null ? input.types.terms[type] : null;

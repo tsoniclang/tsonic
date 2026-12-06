@@ -37,6 +37,7 @@ export type ReadCodeValue = (statement: Extract<MirStatement, { readonly kind: "
 
 export interface PreparedReferenceOrigins {
   readonly arrayStages: ArrayOrigins;
+  readonly immutableOperations: ReadonlyMap<BlockId, OriginsId> | null;
   readonly returns: CreatedReturns | null;
   readonly receiverCalls?: ReadonlyMap<BlockId, ProjectedReceiverCall>;
   readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
@@ -553,6 +554,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
       if (work !== null) return [];
       const outgoing: { readonly target: typeof block; readonly state: ValueState }[] = [];
+      const operations = terminator.kind === "invoke" ? prepared?.immutableOperations : null;
+      if (operations != null && chargeWork(account, 1) !== null) return outgoing;
+      const immutableOrigin = operations?.get(block);
       const retainEdge = (target: typeof block, values: CurrentValues): boolean => {
         if (!reachable[target]) return true;
         if (chargeResultEntries(account, 1) !== null) return false;
@@ -619,17 +623,19 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (bound.kind === "complete") edge(moved.target, withCompletion(bound.value, moved.state));
         }
       } else if (terminator.kind === "goto") edge(terminator.target, state);
-      else if (terminator.kind === "class-allocate") {
+      else if (terminator.kind === "class-allocate" || terminator.kind === "invoke" && immutableOrigin !== undefined) {
         if (chargeWork(account, state.origins.length + 1) !== null || chargeResultEntries(account, state.origins.length + 2) !== null)
           return outgoing;
-        const local = rootSlot(input.mir, terminator.destination, slots);
-        const origins = requirePresent(classAllocations?.get(block), { owner: "analyses/body", query: null, origin: terminator.origin,
-          message: "A completed class allocation retains its actual fresh reference producer." });
+        const destination = terminator.destination;
+        if (destination === null) return bodyFrontier("A reference-producing operation must retain its actual normal destination.");
+        const local = rootSlot(input.mir, destination, slots);
+        const origins = requirePresent(terminator.kind === "invoke" ? immutableOrigin : classAllocations?.get(block),
+          { owner: "analyses/body", query: null, origin: terminator.origin, message: "A normal value edge retains its qualified producing operation." });
         const written = [...state.origins];
         written[local] = origins;
         const contents = tracked.has(local) ? currentContent(deps, state.contents, local, true) : null;
         if (contents !== null && contents.kind !== "complete") return outgoing;
-        const projection = projected?.rebind(state.projected ?? null, terminator.destination, "empty");
+        const projection = projected?.rebind(state.projected ?? null, destination, terminator.kind === "class-allocate" ? "empty" : null);
         if (projection !== undefined && projection.kind !== "complete") return outgoing;
         if (edge(terminator.next, withValues(state, written, contents?.value ?? state.contents, projection?.value)))
           failure(terminator.unwind, state, () => originsId(0));

@@ -4,6 +4,37 @@ import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 const issue = (rule, field, index) => ({ rule, site: { field, index }, detail: [{ kind: "text", value: field }] });
 
 export async function nativeFactsCases(suite, product) {
+  await suite.test("concatenation proves both selected native string carriers before admitting the result", () => {
+    const literal = (base, value) => ({ kind: "literal", base, value: { kind: "string", value } });
+    const terms = [{ kind: "string" }, literal(0, "λ"), literal(1, "λ"), literal(1, "."),
+      { kind: "primitive", primitive: "int32" }, literal(4, "λ")];
+    const table = { terms, signatures: [] };
+    const check = operands => product.nativeStringConcatenationOf(table, operands, index => terms[index], () => true);
+    assert.equal(check([2, 1]), 0);
+    assert.equal(check([1, 1]), 0);
+    for (const operands of [[2, 3], [0, 4], [5, 0], [2, 6], [0], [0, 0, 0]]) assert.equal(check(operands), "unavailable");
+    const reached = cap => {
+      const reads = [];
+      let work = 0;
+      const admit = units => (work += units) <= cap;
+      const pair = [2, 0];
+      Object.defineProperty(pair, 1, { get() { reads.push("second"); return 0; } });
+      const result = product.nativeStringConcatenationOf(table, pair, index => {
+        if (!admit(1)) return null;
+        reads.push(index);
+        return terms[index];
+      }, admit);
+      return { reads, result, work };
+    };
+    const exact = reached(Infinity);
+    assert.deepEqual(exact.reads, [2, 1, 0, "second", 0]);
+    assert.equal(reached(exact.work).result, 0);
+    for (let cap = 0; cap < exact.work; cap += 1) {
+      const limited = reached(cap);
+      assert.equal(limited.result, "resource-stop");
+      assert.deepEqual(limited.reads, exact.reads.slice(0, limited.reads.length));
+    }
+  });
   await suite.test("integer flow proves whole-domain containment or uses only the selected out-of-range check", () => {
     const term = primitive => ({ kind: "primitive", primitive });
     const stop = {};

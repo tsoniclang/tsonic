@@ -1185,9 +1185,24 @@ test("selected operation and narrowed-proof traversal verifies every actual clos
     : kind === "library" ? { kind: "invocation", writesStorage: true, failure: "unwind" } : { kind: "pure" };
   const solved = operation => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 }, decision: { kind: "op",
     operation: { kind: "selected", operation, operands: [0], result: 0, execution: execution(operation.kind) } } }] });
-  for (const [operation, bindingScopes] of rows)
+  for (const [operation, bindingScopes] of rows) {
+    if (operation.kind === "string-operator") {
+      const solution = solved(operation);
+      const decision = solution.constraints[0].decision.operation;
+      decision.operands = [0, 0];
+      const input = verificationInput({ types: { terms: [{ kind: "string" }], signatures: [signature] },
+        constraints: [constraintSet([{ ...raw, operands: [0, 0] }])], bindingScopes, solution });
+      const rejected = [violation("operation-types", constraintSite(0), "string-concatenation")];
+      fullEqual(product.verifyInference(input), rejected, "a potentially allocating concat is not pure");
+      decision.execution = { kind: "invocation", writesStorage: false, failure: "unwind" };
+      fullEqual(product.verifyInference(input), [], "two strings return a string using the selected materialization failure");
+      decision.execution.writesStorage = true;
+      fullEqual(product.verifyInference(input), rejected, "concat cannot mutate either input");
+      continue;
+    }
     fullEqual(product.verifyInference(verificationInput({ constraints: [constraintSet([raw])], bindingScopes, solution: solved(operation) })), [],
       `complete selected ${operation.kind} final record, without replaying semantic selection`);
+  }
   assert.equal(rows.length, 17);
   const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "string" }], signatures: [signature] };
   const base = { constraints: [constraintSet([raw])], bindingScopes: [emptyScope, emptyScope, emptyScope], types, solution: solved(protocol) };

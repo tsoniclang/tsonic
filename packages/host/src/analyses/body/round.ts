@@ -729,6 +729,25 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
     return origins;
   };
+  const reachedOperations = solved.value.immutableOperations;
+  let immutableOperations: Map<BlockId, OriginsId> | null = null;
+  if (buildFacts && reachedOperations !== null) {
+    const setup = chargeResultEntries(account, 1);
+    if (setup !== null) return setup;
+    immutableOperations = new Map();
+    for (const [block, term] of reachedOperations) {
+      const retained = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3)
+        ?? chargeWork(account, 2) ?? chargeResultEntries(account, 5);
+      if (retained !== null) return retained;
+      const producer = producerId(producers.length);
+      const bound = boundProducerId(boundProducers.length);
+      const origins = originsId(originRows.length);
+      producers.push({ id: producer, path: null, kind: "immutable-operation-result", at: term.tir, block });
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+      originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
+      immutableOperations.set(block, origins);
+    }
+  }
   let arrays: Map<BlockId, OriginsId> | null = null;
   let restParts: Map<NodeId, OriginsId[]> | null = null;
   const firstScalarArray = producers.length;
@@ -1033,11 +1052,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       (receiverCalls ??= new Map()).set(block, bound.value.binding);
     }
   }
-  const referenceProof = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null && suspensions === null
-    ? null : chargeResultEntries(account, 1);
+  const hasPreparedOrigins = arrays !== null || createdReturns !== null || receiverCalls !== null || createdUnwinds !== null
+    || suspensions !== null || immutableOperations !== null;
+  const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
-  const preparedReferenceOrigins = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null && suspensions === null ? null
-    : { arrayStages: arrays, returns: createdReturns, ...(receiverCalls === null ? {} : { receiverCalls }),
+  const preparedReferenceOrigins = !hasPreparedOrigins ? null
+    : { arrayStages: arrays, returns: createdReturns, immutableOperations, ...(receiverCalls === null ? {} : { receiverCalls }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
@@ -2208,11 +2228,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     if (!buildFacts) continue;
     if (terminator.kind === "invoke") {
-      const storeWork = chargeResultEntries(account, 3);
+      const storeWork = (immutableOperations === null ? null : chargeWork(account, 1)) ?? chargeResultEntries(account, 3);
       if (storeWork !== null) return storeWork;
       writes.push({ point: { block: block.id, statement: null }, node: terminator.tir.node,
         operation: "initialization", destination: "binding", targets: [], owner: null,
-        values: [{ source: terminator.tir, origins: empty, reason: null }], boundaries: [] });
+        values: [{ source: terminator.tir, origins: immutableOperations?.get(block.id) ?? empty, reason: null }], boundaries: [] });
     }
     const event = terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate";
     if (event) {

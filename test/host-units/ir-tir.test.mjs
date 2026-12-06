@@ -7813,6 +7813,8 @@ function attachActualGetter(fixture) {
 
 function assignmentMemberScenario(access) {
   const fixture = memberScenario("property-access");
+  fixture.input.types.terms[0] = { kind: "string" };
+  fixture.input.selectedNativeFacts = nativeFactsFixture();
   const member = fixture.body.root.statements.nodes[0].node.expression;
   const sourceMember = fixture.input.source.tree.statements.nodes[0].expression;
   member.parent = 10;
@@ -7831,7 +7833,8 @@ function assignmentMemberScenario(access) {
   const sourceOperator = { ...header(11, 10), kind: operatorKind, tsonic: null };
   const calculation = access === "write" ? null : { kind: "decided", decision: { permissionScope: null,
     decision: { kind: "selected", operation: { kind: "string-operator", operator: "+" }, operands: [0, 0],
-      result: 0, execution: { kind: "pure" } } } };
+      result: 0, execution: { kind: "invocation", writesStorage: false,
+        failure: fixture.input.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" } } } };
   const typed = { ...header(10, 1), kind: "BinaryExpression", modifiers: null, left: member, type: null,
     operatorToken: operator, right: value, tsonic: { ...typedValue(), role: "assignment", storage: 0, calculation, selection: null } };
   const original = { ...header(10, 1), kind: "BinaryExpression", modifiers: null, left: sourceMember, type: null,

@@ -5959,8 +5959,10 @@ test("WT-9 all: handle creation and suspension are separate control points; fina
   // R4: the suspension names the await step of its node's protocol.
   assert.equal(namesStep(suspension[0], 0), true);
   // Graph law 9: the cleanup's code is emitted in one block, not once per exit.
-  assert.equal(blocksWithStatementAt(mir, program.at("out+=.")).length, 1);
-  const cleanup = blocksWithStatementAt(mir, program.at("out+=."))[0].id;
+  const cleanupOperations = at(mir, program.at("out+=."), "invoke");
+  assert.equal(cleanupOperations.length, 1);
+  const cleanup = cleanupOperations[0].block;
+  assert.deepEqual(cleanupOperations[0].record.operation.decision.operation, { kind: "string-operator", operator: "+" });
   // One element, then the iteration is complete.
   let asked = 0;
   const once = point => point.kind === "switch" && isCompletionBranch(point) ? (asked++ > 0) : "normal";

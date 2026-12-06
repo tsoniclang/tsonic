@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -171,6 +171,23 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
     }
   }
   const neighbor = terms[1];
+  if (operator === "+" && (carrier.kind === "string" || carrier.kind === "literal" && carrier.value.kind === "string")) {
+    const table = viewTypes(deps.types);
+    const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+    if (retained !== null) return retained;
+    const types = [left.type, right.type];
+    let stopped: TypePublicationStop | null = null;
+    const admit = (workUnits: number, entries: number) => (stopped ??= admitTypePublicationStep(work.typeWork, workUnits, entries)) === null;
+    const result = nativeStringConcatenationOf(table, types, type => type === left.type ? carrier : type === right.type ? neighbor
+      : admit(1, 0) ? table.terms[type] : null, admit);
+    if (stopped !== null) return stopped;
+    if (typeof result === "number") {
+      const decision = admitTypePublicationStep(work.typeWork, 1, 3);
+      if (decision !== null) return decision;
+      return { kind: "selected", operation: { kind: "string-operator", operator }, operands: types, result,
+        execution: { kind: "invocation", writesStorage: false, failure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" } };
+    }
+  }
   if ((operator === "+" || operator === "-" || operator === "*") && (floatingCandidate(carrier) || floatingCandidate(neighbor))) {
     const table = viewTypes(deps.types);
     let stopped: TypePublicationStop | null = null;

@@ -1,5 +1,5 @@
 import type { DefId, TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, OptionalValueDomainOf,
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeStringConcatenationOf, OptionalValueDomainOf,
   SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
@@ -306,6 +306,29 @@ export const nativeCarrierOf: NativeCarrierOf = (table, type, typeOf) => {
     case "malformed-type": throw new TypeError(result.reason === "domain"
       ? "A native carrier requires its actual ready type domain" : "A native carrier requires a complete ready type row");
   }
+};
+
+export const nativeStringConcatenationOf: NativeStringConcatenationOf = (table, operands, typeOf, admit) => {
+  if (operands.length !== 2) return "unavailable";
+  const stringType = (type: TyId | undefined) => {
+    if (type === undefined || !Number.isSafeInteger(type) || type < 0 || Object.is(type, -0) || type >= table.terms.length) return "unavailable";
+    const term = typeOf(type);
+    if (term === null) return "resource-stop";
+    if (term?.kind === "string") return type;
+    if (term?.kind !== "literal") return "unavailable";
+    const value = term.value;
+    if (value.kind !== "string") return "unavailable";
+    const base = readLiteralBase(table, term.base, typeOf, { value, admit });
+    return base.kind === "resource-stop" ? "resource-stop" : base.kind === "type" && base.term.kind === "string" ? base.type : "unavailable";
+  };
+  if (!admit(1, 0)) return "resource-stop";
+  const first = operands[0];
+  const result = stringType(first);
+  if (typeof result !== "number") return result;
+  if (!admit(1, 0)) return "resource-stop";
+  const second = operands[1];
+  const right = second === first ? result : stringType(second);
+  return right === "resource-stop" ? right : right === result ? result : "unavailable";
 };
 
 const booleanOrAbsence: CategoryEvidence = { kind: "choice",

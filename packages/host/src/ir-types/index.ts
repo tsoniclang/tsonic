@@ -24,10 +24,10 @@ import { prepareClassBindings as prepareClass, projectBindingScope as projectSco
 import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
 import { sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
-import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeOptionalIntegerLiteralFitOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
+import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier,
-  nativeCoalescingResultOf as coalescingResult, optionalValueDomainOf as optionalValueDomain,
+  nativeCoalescingResultOf as coalescingResult, nativeStringConcatenationOf as stringConcatenation, optionalValueDomainOf as optionalValueDomain,
   sameNativeCallableAbi as callableAbi, sameNativeSignatureAbi as signatureAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility,
   nativeOptionalIntegerLiteralFitOf as optionalIntegerLiteralFit } from "./literal-compatibility.js";
@@ -61,6 +61,7 @@ export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = integerFlo
 export const nativeIntegerFloatingFlowOf: NativeIntegerFloatingFlowOf = integerFloatingFlow;
 export const nativeIntegerFlowOf: NativeIntegerFlowOf = integerFlow;
 export const nativeCarrierOf: NativeCarrierOf = carrier;
+export const nativeStringConcatenationOf: NativeStringConcatenationOf = stringConcatenation;
 export const optionalValueDomainOf: OptionalValueDomainOf = optionalValueDomain;
 export const nativeCoalescingResultOf: NativeCoalescingResultOf = coalescingResult;
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = absenceComparison;

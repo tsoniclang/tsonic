@@ -57,7 +57,7 @@ export function isCreatedAt(body: BodyId, producer: Producer | undefined): boole
 
 function isImmutableAt(body: BodyId, producer: Producer | undefined): boolean {
   return producer?.path === null && (producer.kind === "immutable-string"
-    || producer.kind === "immutable-call-result" && producer.at.body === body);
+    || (producer.kind === "immutable-call-result" || producer.kind === "immutable-operation-result") && producer.at.body === body);
 }
 
 export function isCalleeValueProducer(summary: Summary, producer: Producer | undefined): boolean {

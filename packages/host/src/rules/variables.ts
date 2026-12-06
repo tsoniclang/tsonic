@@ -77,11 +77,12 @@ export function signatureVariableRule(deps: RulesDeps): VariableRule {
       if (term.kind === "literal" && term.value.kind === "number")
         return notDecidedYet("the selected native default for an inferred numeric literal", null);
       if (input.variable.kind === "signature" && input.variable.signature.part.kind === "variable") {
-        if (term.kind === "literal" && term.value.kind === "boolean") {
+        if (term.kind === "literal" && (term.value.kind === "boolean" || term.value.kind === "string")) {
           const bound = input.inferredTypeBound;
-          if (bound?.kind !== "available") return notDecidedYet("the actual checker bound for an inferred Boolean initializer", null);
+          const family = term.value.kind === "boolean" ? "Boolean" : "string";
+          if (bound?.kind !== "available") return notDecidedYet(`the actual checker bound for an inferred ${family} initializer`, null);
           if (bound.value === term.base) finalized = { ...producer, type: term.base };
-          else if (bound.value !== producer.type) return notDecidedYet("the native Boolean initializer inside its actual checker bound", null);
+          else if (bound.value !== producer.type) return notDecidedYet(`the native ${family} initializer inside its actual checker bound`, null);
         }
       }
       const value = { value: finalized, error: null };

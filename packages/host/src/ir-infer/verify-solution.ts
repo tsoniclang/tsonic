@@ -11,7 +11,7 @@ import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, checkedExecutionChannelsOf, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
-  sameNativeCallableAbi } from "../ir-types/index.js";
+  nativeStringConcatenationOf, sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { integerArgumentFitOf, integerEmbeddingMatches, isIntegerArgumentFit } from "./embedding.js";
 import { printDocument } from "./print.js";
@@ -843,6 +843,12 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
 function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: OperatorConstraint,
   operation: OperationDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
   const floating = operation.operation;
+  if (floating.kind === "string-operator" && floating.operator === "+") {
+    const text = nativeStringConcatenationOf(input.types, operation.operands, type => input.types.terms[type], () => true);
+    if (constraint.operator !== "+" || text !== operation.result || operation.execution.kind !== "invocation" || operation.execution.writesStorage
+      || operation.execution.failure !== (input.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+      emit(output, "operation-types", site, "string-concatenation");
+  }
   const ordered = constraint.operator === "<" || constraint.operator === "<=" || constraint.operator === ">" || constraint.operator === ">=";
   if (floating.kind === "mixed-integer-comparison" || floating.kind === "native-operator" && ordered) {
     const [first, second] = operation.operands;

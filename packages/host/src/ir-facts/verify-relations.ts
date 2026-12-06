@@ -39,6 +39,14 @@ export function completionIdentity(at: NodeRef, exit: CallResultOrigin["exit"], 
 }
 
 type CodeValueIdentity = readonly [BodyId, NodeId, BlockId, number, BodyId];
+export function immutableOperationIdentity(account: DataflowAccount,
+  producer: Extract<Producer, { readonly kind: "immutable-operation-result" }>): DataflowResult<readonly [BodyId, NodeId, BlockId]> {
+  const read = chargeWork(account, 4) ?? chargeResultEntries(account, 1);
+  if (read !== null) return read;
+  const { at, block } = producer;
+  return { kind: "complete", value: [at.body, at.node, block] };
+}
+
 export function codeValueIdentity(account: DataflowAccount,
   producer: Extract<Producer, { readonly kind: "code-value" }>): DataflowResult<CodeValueIdentity> {
   const read = chargeWork(account, 6) ?? chargeResultEntries(account, 1);
@@ -459,6 +467,56 @@ export const verifyRelationalArena = (
           const retained = chargeResultEntries(account, codeValues === null ? 2 : 1);
           if (retained !== null) return retained;
           (codeValues ??= new Map()).set(producer.id, offered.value);
+        }
+        break;
+      }
+      case "immutable-operation-result": {
+        const offered = immutableOperationIdentity(account, producer);
+        if (offered.kind !== "complete") return offered;
+        const [body, node, block] = offered.value;
+        const width = chargeWork(account, body.length) ?? chargeResultEntries(account, 3);
+        if (width !== null) return width;
+        identity = offered.value;
+        const checked = checkSite({ kind: "node", at: { kind: "body", value: { body, node } } });
+        if (checked !== null) return checked;
+        if (violations.length !== previousFindings) break;
+        const lookup = readCanonical() ?? chargeWork(account, 1);
+        if (lookup !== null) return lookup;
+        const expected = canonical?.producers[index];
+        let same = producer.path === null && expected?.kind === "immutable-operation-result" && expected.id === index && expected.path === null;
+        if (same && expected !== producer && expected?.kind === "immutable-operation-result") {
+          const earned = immutableOperationIdentity(account, expected);
+          if (earned.kind !== "complete") return earned;
+          const [expectedBody, expectedNode, expectedBlock] = earned.value;
+          const compare = chargeWork(account, expectedBody.length);
+          if (compare !== null) return compare;
+          same = expectedBody === body && expectedNode === node && expectedBlock === block;
+        }
+        if (same) {
+          const graph = readGraph() ?? chargeWork(account, 2);
+          if (graph !== null) return graph;
+          const row = selectedGraph != null && validIndex(block, selectedGraph.blocks.length) ? selectedGraph.blocks[block] : undefined;
+          const term = row !== undefined && row.id === block ? row.terminator : undefined;
+          same = false;
+          if (term?.kind === "invoke" && selectedGraph != null) {
+            const read = chargeWork(account, 8);
+            if (read !== null) return read;
+            const decision = term.operation.decision;
+            const point = term.tir;
+            const qualified = point.body;
+            const cost = chargeWork(account, qualified.length);
+            if (cost !== null) return cost;
+            const destination = term.destination;
+            const operation = decision.operation;
+            same = point.node === node && qualified === body && term.step === null && operation.kind === "string-operator" && operation.operator === "+"
+              && destination !== null && selectedGraph.places[destination]?.storage === decision.result && context.types.terms[decision.result]?.kind === "string"
+              && decision.execution.kind === "invocation" && !decision.execution.writesStorage
+              && decision.execution.failure === (context.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind");
+          }
+        }
+        if (!same) {
+          const finding = report("producer-resolves", site, "An immutable operation result requires its reached producing operation and normal destination in this execution.");
+          if (finding !== null) return finding;
         }
         break;
       }
