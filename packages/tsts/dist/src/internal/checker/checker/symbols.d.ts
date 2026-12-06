@@ -10849,6 +10849,7 @@ export declare function Checker_getAwaitedTypeNoAlias(receiver: GoPtr<Checker>, 
  * }
  */
 export declare function Checker_getAwaitedTypeNoAliasEx(receiver: GoPtr<Checker>, t: GoPtr<Type>, errorNode: GoPtr<Node>, diagnosticMessage: GoPtr<Message>, ...args: Array<unknown>): GoPtr<Type>;
+export declare function Checker_getCompletedAwaitedTypeNoAlias(checker: Checker, type: Type): GoPtr<Type>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.isSomeSymbolAssigned","kind":"method","status":"implemented","sigHash":"7abf1804e9a60103cd96133da50bc7289dd901ff9eb3efb31a193b3cdbeca549","bodyHash":"e3ddbf1d040517b8ec6c7ff49ce8ffafec6c5503b6a6954ef77a1f07b92f820b"}
  *

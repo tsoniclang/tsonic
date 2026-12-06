@@ -31,7 +31,7 @@ import { Checker_GetConstantValue, Checker_GetRootSymbols, Checker_GetSignatureF
 import { Checker_TypeToString } from "../internal/checker/printer.js";
 import { ContextFlagsNone, SignatureKindCall, SignatureKindConstruct, TypeFlagsNumberLiteral, TypeFlagsStringLiteral, TypeFlagsUniqueESSymbol } from "../internal/checker/types.js";
 import { Number_String } from "../internal/jsnum/string.js";
-import { resolveSourceCallableCompletionInfo, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
+import { resolveSourceAsyncFunctionInfo, resolveSourceCallableCompletionInfo, resolveSourceGeneratorInfo, resolveSourceResourceManagementInfo, resolveSourceWellKnownSymbolInfo, resolveSourceYieldInfo, } from "./source-control-flow-evidence.js";
 import { resolveSourceFlowConditionInfo } from "./source-flow-conditions.js";
 export function createTypeCheckerQueries(program, defaultOptions) {
     if (program === undefined || defaultOptions.sourceFile === undefined) {
@@ -399,6 +399,7 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         getResolvedCallableCompletionInfo: (node) => memoizeResolvedNodeQuery(callableCompletionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceCallableCompletionInfo(checker, node))),
         getResolvedFlowConditionInfo: (node) => memoizeResolvedNodeQuery(flowConditionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceFlowConditionInfo(checker, node))),
         acquireResolvedGenerator: (node, admit) => readOccurrence(node, admit, readGenerator),
+        acquireResolvedAsyncFunction: (node, admit) => readOccurrence(node, admit, resolveSourceAsyncFunctionInfo),
         acquireResolvedYield: (node, admit) => readOccurrence(node, admit, (checker, sourceFile, occurrence, kind) => {
             if (kind !== KindYieldExpression)
                 return undefined;

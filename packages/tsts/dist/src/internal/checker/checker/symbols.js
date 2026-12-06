@@ -19792,13 +19792,9 @@ export function Checker_getAwaitedTypeNoAlias(receiver, t) {
  * }
  */
 export function Checker_getAwaitedTypeNoAliasEx(receiver, t, errorNode, diagnosticMessage, ...args) {
-    if (IsTypeAny(t)) {
+    const key = awaitedTypeCacheKey(receiver, t);
+    if (key === undefined)
         return t;
-    }
-    if (Checker_isAwaitedTypeInstantiation(receiver, t)) {
-        return t;
-    }
-    const key = { kind: CachedTypeKindAwaitedType, typeId: t.id };
     const cachedAwaitedType = receiver.cachedTypes.get(key);
     if (cachedAwaitedType !== undefined) {
         return cachedAwaitedType;
@@ -19851,6 +19847,18 @@ export function Checker_getAwaitedTypeNoAliasEx(receiver, t, errorNode, diagnost
     }
     receiver.cachedTypes.set(key, t);
     return t;
+}
+function awaitedTypeCacheKey(checker, type) {
+    return IsTypeAny(type) || Checker_isAwaitedTypeInstantiation(checker, type) ? undefined
+        : { kind: CachedTypeKindAwaitedType, typeId: type.id };
+}
+export function Checker_getCompletedAwaitedTypeNoAlias(checker, type) {
+    admitNativeChecker(checker, "work");
+    const key = awaitedTypeCacheKey(checker, type);
+    if (key === undefined)
+        return type;
+    admitNativeChecker(checker, "work");
+    return checker.cachedTypes.get(key);
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.isSomeSymbolAssigned","kind":"method","status":"implemented","sigHash":"7abf1804e9a60103cd96133da50bc7289dd901ff9eb3efb31a193b3cdbeca549","bodyHash":"e3ddbf1d040517b8ec6c7ff49ce8ffafec6c5503b6a6954ef77a1f07b92f820b"}

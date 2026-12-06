@@ -683,6 +683,8 @@ export type RawProtocol =
   | { readonly kind: "iteration"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
       readonly form: "for-in" | "for-of" | "for-await-of" | "spread";
       readonly selection: RawFact<RawIterationSelection> }
+  | { readonly kind: "async-function"; readonly declaration: RawNodeRef; readonly signature: RawSignatureId;
+      readonly completion: RawFact<{ readonly group: RawInterfaceGroup; readonly depth: number }> }
   | { readonly kind: "generator"; readonly declaration: RawNodeRef; readonly form: "sync" | "async";
       readonly signature: RawSignatureId; readonly resultDeclaration: RawNodeRef | null;
       readonly yieldTypeBinding: RawGeneratorChannelBinding | null; readonly returnTypeBinding: RawGeneratorChannelBinding | null;

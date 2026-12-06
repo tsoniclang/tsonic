@@ -16,6 +16,15 @@ interface GeneratorChannelBinding {
     readonly parameterType: Type;
     readonly argumentType: Type;
 }
+export interface ResolvedSourceAsyncFunctionInfo {
+    readonly declaration: Node;
+    readonly signature: Signature;
+    readonly handle: Type;
+    readonly parameter: Type;
+    readonly argument: Type;
+    readonly completion: Type;
+}
+export declare function resolveSourceAsyncFunctionInfo(checker: Checker, sourceFile: SourceFile, declaration: Node): GoPtr<ResolvedSourceAsyncFunctionInfo>;
 export interface ResolvedSourceGeneratorInfo {
     readonly declaration: Node;
     readonly signature: Signature;

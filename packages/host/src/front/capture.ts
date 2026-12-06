@@ -7273,6 +7273,65 @@ function captureGeneratorChannel(scope: CaptureScope, source: () => ResolvedSour
   return admit(scope, "facts") ? { protocolParameter, resultParameter, directArgument } : null;
 }
 
+function captureAsyncFunction(scope: CaptureScope, declaration: Node, occurrence: RawNodeRef): RawProtocolCapture | null {
+  const result = scope.checker.acquireResolvedAsyncFunction(declaration, nativeCaptureAdmission(scope));
+  if (result.kind === "refused") {
+    if (result.stop !== scope.meter.refusal)
+      return throwInvariant(invariant("An async function acquisition must retain its first capture refusal."));
+    return null;
+  }
+  if (!admit(scope, "facts", 2)) return null;
+  if (result.kind === "unavailable") return { node: occurrence, fact: notProvided() };
+  const selected = result.value;
+  if (!admit(scope, "edges", 3)) return null;
+  if (selected.declaration !== declaration)
+    return throwInvariant(invariant("An async function must retain its own previously captured callable signature."));
+  const original = selected.signature;
+  const signature = scope.tables.signatureIds.get(original);
+  if (signature === undefined || scope.checker.getSignatureDeclaration(original) !== declaration)
+    return throwInvariant(invariant("An async function must retain its own previously captured callable signature."));
+  const answer = sourceType(scope, { kind: "signature-return", signature: original });
+  if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
+  if (answer === undefined || answer.causes.length !== 0) return { node: occurrence, fact: notProvided() };
+  const handle = selected.handle;
+  if (answer.type !== handle)
+    return throwInvariant(invariant("An async completion must project its own actual signature result."));
+  const outer = readInterfaceApplication(scope, handle);
+  if (outer === null) return null;
+  if (outer === undefined) return { node: occurrence, fact: notProvided() };
+  const group = retainInterfaceGroup(scope, outer);
+  if (group === null || !admit(scope, "edges", 2)) return null;
+  const parameter = selected.parameter;
+  const completion = selected.completion;
+  let application = outer;
+  let depth = 1;
+  for (;;) {
+    if (!admit(scope, "edges", 3)) return null;
+    const arguments_ = application.arguments;
+    const slot = arguments_[0];
+    if (arguments_.length !== 1 || slot === undefined || slot.scope !== "local" || slot.parameter !== parameter)
+      return throwInvariant(invariant("An async completion requires the selected Promise parameter of its actual handle."));
+    const argument = slot.argument;
+    if (depth === 1 && argument !== selected.argument)
+      return throwInvariant(invariant("An async completion requires the selected Promise argument of its actual handle."));
+    if (argument === completion) {
+      if (!admit(scope, "facts", 3)) return null;
+      return { node: occurrence, fact: available({ kind: "async-function", declaration: occurrence, signature,
+        completion: available({ group, depth }) }) };
+    }
+    if (!admit(scope, "edges")) return null;
+    if (argument === application.source || scope.shape.getTypeReferenceTarget(argument) !== outer.target) break;
+    const nested = readInterfaceApplication(scope, argument, outer.target);
+    if (nested === null) return null;
+    if (nested === undefined) break;
+    application = nested;
+    depth++;
+  }
+  if (!admit(scope, "facts", 2)) return null;
+  return { node: occurrence, fact: available({ kind: "async-function", declaration: occurrence, signature,
+    completion: notProvided() }) };
+}
+
 function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: RawNodeRef): RawProtocolCapture | null {
   const result = scope.checker.acquireResolvedGenerator(declaration, nativeCaptureAdmission(scope));
   if (result.kind === "refused") {
@@ -7615,6 +7674,17 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const kind = ast.kindName(node);
     const parent = ast.parent(node);
     const parentId = own.numbering.parents.get(node);
+    if (kind === "KindAsyncKeyword" && parent !== undefined && parentId !== undefined && parentId !== null) {
+      if (!admit(scope, "edges")) break;
+      const header = scope.syntaxOf(parentId);
+      if ((header?.kind === "FunctionDeclaration" || header?.kind === "FunctionExpression" || header?.kind === "MethodDeclaration"
+        || header?.kind === "ArrowFunction") && header.body !== null && header.asteriskToken === null) {
+        if (!admit(scope, "facts")) break;
+        const callable = captureAsyncFunction(scope, parent, { module, node: parentId });
+        if (callable === null || protocols === null && !admit(scope, "facts")) break;
+        (protocols ??= []).push(callable);
+      }
+    }
     if (kind === "KindAsteriskToken" && parent !== undefined && parentId !== undefined && parentId !== null) {
       if (!admit(scope, "edges")) break;
       const header = scope.syntaxOf(parentId);

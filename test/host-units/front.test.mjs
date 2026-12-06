@@ -2994,8 +2994,14 @@ test("await completions belong to their own operands and callable bodies keep th
     body[field] = !body[field];
   }
   const awaits = load.body.statements.nodes.map(statement => statement.expression);
-  assert.equal(raw.protocols.length, 4);
-  const generator = raw.protocols[3];
+  const [asyncHeader, ...sites] = raw.protocols;
+  assert.deepEqual(asyncHeader.node, { module: snapshot.entryPoint, node: load.id });
+  assert.equal(asyncHeader.fact.value.kind, "async-function");
+  assert.deepEqual(raw.types.signatures[asyncHeader.fact.value.signature].declaration, asyncHeader.node);
+  assert.equal(asyncHeader.fact.value.completion.value.depth, 1);
+  const generator = sites.at(-1);
+  const awaitSites = sites.slice(0, -1);
+  assert.equal(awaitSites.length, awaits.length);
   const association = raw.callableAssociations.find(row => row.declaration.node === values.id);
   assert.deepEqual(generator.node, association.declaration);
   assert.equal(generator.fact.kind, "available");
@@ -3004,7 +3010,7 @@ test("await completions belong to their own operands and callable bodies keep th
   assert.deepEqual(generator.fact.value.declaration, association.declaration);
   assert.deepEqual(association.advertised, [generator.fact.value.signature]);
   for (const [index, node] of awaits.entries()) {
-    const proof = raw.protocols[index].fact.value;
+    const proof = awaitSites[index].fact.value;
     assert.deepEqual(proof.occurrence, { module: snapshot.entryPoint, node: node.id });
     assert.deepEqual(proof.operand, { module: snapshot.entryPoint, node: node.expression.id });
     assert.deepEqual(proof.completion, raw.checkerViews.find(row => row.node.node === node.id).read);
@@ -3018,14 +3024,16 @@ test("await completions belong to their own operands and callable bodies keep th
   first.tsonic.protocol = { kind: "available", value: { ...selected.value, completion: second.tsonic.views.read.value } };
   assert.deepEqual(verify().map(row => row.rule), ["protocol-kind"]);
   first.tsonic.protocol = selected;
-  const [original, peer] = raw.protocols;
-  const crossed = changes => ({ ...raw, protocols: [{ ...original, fact: { kind: "available", value: { ...original.fact.value, ...changes } } }, ...raw.protocols.slice(1)] });
+  const [original, peer] = awaitSites;
+  const crossed = changes => ({ ...raw, protocols: raw.protocols.map(row => row !== original ? row
+    : { ...row, fact: { kind: "available", value: { ...row.fact.value, ...changes } } }) });
   for (const field of ["occurrence", "operand", "completion"])
     assert.throws(() => lower(crossed({ [field]: peer.fact.value[field] })), /own checked result and authored operand/u);
   const cut = (dimension, maximum) => {
     const reads = [];
-    const protocols = raw.protocols.map((row, index) => ({ ...row, fact: { kind: "available", value: { ...row.fact.value,
-      get completion() { reads.push(index); return row.fact.value.completion; } } } }));
+    const protocols = raw.protocols.map(row => row.fact.value.kind !== "await" ? row
+      : { ...row, fact: { kind: "available", value: { ...row.fact.value,
+        get completion() { reads.push(awaitSites.indexOf(row)); return row.fact.value.completion; } } } });
     const result = lower({ ...raw, protocols }, { ...deps, types: fixture.types.createTypeInterner(),
       typeWork: fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 100000, [dimension]: maximum }) });
     return { reads, result };
@@ -3063,6 +3071,50 @@ async function observedProtocolCapture(opened, operation) {
     return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
   };
 }
+
+test("async completion follows the actual Promise argument of its own signature", async () => {
+  const opened = openedModule(`
+    export async function direct(value:string):Promise<string> { return value; }
+    export async function nested(value:string):Promise<Promise<string>> { return value; }
+    export function plain(value:Promise<string>):Promise<string> { return value; }
+  `);
+  const run = await observedProtocolCapture(opened, "acquireResolvedAsyncFunction");
+  const receipts = [];
+  const captured = run((acquire, node, admit) => {
+    const result = acquire(node, admit);
+    assert.equal(result.kind, "complete");
+    receipts.push(result.value);
+    return result;
+  });
+  assert.equal(captured.kind, "ok");
+  assert.equal(receipts.length, 2);
+  const headers = captured.value.protocols.map(row => row.fact.value);
+  assert.deepEqual(headers.map(row => [row.kind, row.completion.value.depth]), [["async-function", 1], ["async-function", 2]]);
+  const [direct, nested] = headers;
+  const group = direct.completion.value.group;
+  assert.equal(group === nested.completion.value.group && group === captured.value.types.interfaceGroups[group.ordinal], true);
+  assert.notEqual(direct.signature, nested.signature);
+  for (const row of headers) assert.deepEqual(captured.value.types.signatures[row.signature].declaration, row.declaration);
+  for (const [field, pattern] of [["signature", /own previously captured callable signature/u], ["handle", /own actual signature result/u],
+    ["argument", /argument of its actual handle/u]]) {
+    assert.throws(() => run((acquire, node, admit) => {
+      const result = acquire(node, admit);
+      if (result.kind !== "complete" || node !== receipts[1].declaration) return result;
+      return { kind: "complete", value: { ...result.value, [field]: receipts[0][field] } };
+    }), pattern);
+  }
+  for (const [axis, limit] of [["work", "maximumCapturedEdgesPerModule"], ["retained", "maximumCapturedFactsPerModule"]]) {
+    let calls = 0;
+    let original;
+    const stopped = run((_acquire, _node, admit) => {
+      calls++;
+      original = admit(axis, opened.deps.navigationCapture[limit] + 1);
+      return { kind: "refused", stop: original };
+    });
+    assert.equal(calls, 1);
+    assert.equal(original != null && stopped.kind === "refused" && stopped.diagnostics.includes(original), true);
+  }
+});
 
 test("generator capture borrows its declared signature and stops before another header", async () => {
   const opened = openedModule(`

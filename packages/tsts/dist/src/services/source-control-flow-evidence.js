@@ -9,8 +9,8 @@ import { admitNativeChecker } from "../internal/checker/resource-admission.js";
 import { Checker_getIterationTypesOfGeneratorFunctionReturnType, Checker_getSignaturesOfType, } from "../internal/checker/checker/signatures.js";
 import { Checker_checkExpressionCached, Checker_getCombinedNodeFlagsCached, Checker_getCompletedForOfSource, Checker_getCompletedYieldSource, Checker_functionHasImplicitReturn, } from "../internal/checker/checker/syntax-checking.js";
 import { Checker_checkYieldStarWithExtensionSelection, Checker_GetTypeAtLocation, Checker_getTypeWithFacts, getKnownIteratorMethodTypeParameterBindings, } from "../internal/checker/checker/types.js";
-import { Checker_getPropertyOfType, Checker_getResolvedSymbolOrNil, Checker_getTypeOfSymbol, Checker_widenTypeForVariableLikeDeclaration, } from "../internal/checker/checker/symbols.js";
-import { ObjectFlagsClassOrInterface, ObjectFlagsReference, SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsObject, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_Target, Type_Types, } from "../internal/checker/types.js";
+import { Checker_getCompletedAwaitedTypeNoAlias, Checker_getPropertyOfType, Checker_getResolvedSymbolOrNil, Checker_getTypeOfSymbol, Checker_widenTypeForVariableLikeDeclaration, } from "../internal/checker/checker/symbols.js";
+import { ObjectFlagsClassOrInterface, ObjectFlagsReference, SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsObject, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_AsInterfaceType, Type_Target, Type_Types, } from "../internal/checker/types.js";
 import { getPropertyNameFromType } from "../internal/checker/utilities.js";
 import { TypeFactsNEUndefinedOrNull } from "../internal/checker/checker/state.js";
 import { TypeMapper_Map } from "../internal/checker/mapper.js";
@@ -23,6 +23,44 @@ export function resolveSourceCallableCompletionInfo(checker, declaration) {
         declaration,
         canFallThrough: IsBlock(Node_Body(declaration)) && Checker_functionHasImplicitReturn(checker, declaration),
     });
+}
+export function resolveSourceAsyncFunctionInfo(checker, sourceFile, declaration) {
+    admitNativeChecker(checker, "work");
+    if (LinkStore_TryGet(checker.sourceFileLinks, sourceFile)?.typeChecked !== true || !IsFunctionLikeDeclaration(declaration))
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const signature = LinkStore_TryGet(checker.signatureLinks, declaration)?.resolvedSignature;
+    if (signature === undefined || signature.declaration !== declaration)
+        return undefined;
+    admitNativeChecker(checker, "work", 2);
+    if ((GetFunctionFlags(declaration) & (FunctionFlagsAsync | FunctionFlagsGenerator)) !== FunctionFlagsAsync ||
+        Node_Body(declaration) === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const handle = signature.resolvedReturnType;
+    if (handle === undefined)
+        return undefined;
+    const target = callableResultTarget(checker, handle);
+    if (target === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work", 2);
+    if (target !== checker.getGlobalPromiseType())
+        return undefined;
+    const definition = Type_AsInterfaceType(target);
+    if (definition === undefined || definition.outerTypeParameterCount !== 0 || definition.allTypeParameters.length !== 2)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const parameter = definition.allTypeParameters[0];
+    if (parameter === undefined)
+        return undefined;
+    const argument = completedTypeArgument(checker, handle, parameter);
+    if (argument === undefined)
+        return undefined;
+    const completion = Checker_getCompletedAwaitedTypeNoAlias(checker, argument);
+    if (completion === undefined || completion === checker.errorType)
+        return undefined;
+    admitNativeChecker(checker, "retained");
+    return Object.freeze({ declaration, signature, handle, parameter, argument, completion });
 }
 export function resolveSourceGeneratorInfo(checker, sourceFile, declaration) {
     admitNativeChecker(checker, "work");
@@ -52,7 +90,7 @@ export function resolveSourceGeneratorInfo(checker, sourceFile, declaration) {
         return undefined;
     }
     const resolver = asynchronous ? checker.asyncIterationTypesResolver : checker.syncIterationTypesResolver;
-    const target = generatorResultTarget(checker, sourceReturnType);
+    const target = callableResultTarget(checker, sourceReturnType);
     const returned = generatorMethod(checker, sourceReturnType, resolver, "return");
     const originalReturn = returned === undefined ? undefined : generatorMethod(checker, target, resolver, "return");
     const returnTypeBinding = generatorChannelBinding(checker, sourceReturnType, returned, originalReturn, "returnParameter", returnType, resolver);
@@ -106,7 +144,7 @@ function generatorMethod(checker, receiver, resolver, name) {
         return undefined;
     return getKnownIteratorMethodTypeParameterBindings(methodType, resolver, name, Checker_getSignaturesOfType(checker, methodType, SignatureKindCall));
 }
-function generatorResultTarget(checker, receiver) {
+function callableResultTarget(checker, receiver) {
     admitNativeChecker(checker, "work");
     if ((receiver.flags & TypeFlagsObject) === 0 || (receiver.objectFlags & ObjectFlagsReference) === 0)
         return undefined;
