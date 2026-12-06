@@ -381,20 +381,26 @@ test("a mutable reference holds only its actual closed source declarations and s
     const access = bodySource(place.id, body.body);
     const first = body.locals[sources[0]].declaration;
     const second = body.locals[sources[1]].declaration;
-    for (const [cap, expected] of [[0, []], [1, [access]], [2, [access, slot.declaration]], [4, [access, slot.declaration]],
-      [5, [access, slot.declaration, second]], [6, [access, slot.declaration, second, first]],
-      [8, [access, slot.declaration, second, first]], [9, [access, slot.declaration, second, first]]]) {
-      let remaining = cap;
+    const readsAt = [[access, 1, 0], [slot.declaration, 2, 1], [second, 5, 3], [first, 7, 3]];
+    for (const [maximumWork, maximumCreated] of [
+      ...Array.from({ length: 12 }, (_, work) => [work, 8]), ...Array.from({ length: 8 }, (_, created) => [11, created]),
+    ]) {
+      let spent = 0, created = 0, stopped = false;
       const reads = [];
       const proof = product.checkedSourceObjectFieldsOf(body, {
-        ...storage, nodeOf: reference => { reads.push(reference); return checked.nodeOf(reference); }, admit: work => {
-          if (work > remaining) return false;
-          remaining -= work;
+        ...storage, nodeOf: reference => { assert.equal(stopped, false); reads.push(reference); return checked.nodeOf(reference); },
+        admit: (work, entries) => {
+          if (stopped || spent + work > maximumWork || created + entries > maximumCreated) { stopped = true; return false; }
+          spent += work; created += entries;
           return true;
         },
       }).field(place);
-      assert.deepEqual(reads, expected, `prefix at ${cap}`);
-      assert.deepEqual(proof, cap === 9 ? expectedField : null);
+      assert.deepEqual(reads, readsAt.filter(([, work, entries]) => work <= maximumWork && entries <= maximumCreated)
+        .map(([reference]) => reference), `prefix at ${maximumWork}/${maximumCreated}`);
+      const complete = maximumWork === 11 && maximumCreated === 8;
+      assert.equal(stopped, !complete);
+      assert.deepEqual(proof, complete ? expectedField : null);
+      if (complete) assert.deepEqual([spent, created], [11, 8]);
     }
     assert.deepEqual(product.checkedSourceObjectFieldsOf(body, storage).field(read),
       { ...expectedField, occurrence: { body: body.body, node: read.id } });
