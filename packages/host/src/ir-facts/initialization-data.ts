@@ -28,6 +28,7 @@ export type InitializationPoint =
   | { readonly kind: "before"; readonly at: SummaryPosition; readonly subject: BoundProducerRef }
   | { readonly kind: "drive-field-need"; readonly handle: BoundProducerRef; readonly row: number; readonly input: FieldInputSubject;
       readonly path: ProjectionPathId; readonly read: SourceNodeRef }
+  | { readonly kind: "drive-cell-need"; readonly handle: BoundProducerRef; readonly row: number; readonly cell: number; readonly read: SourceNodeRef }
   | { readonly kind: "return" | "unwind" }
   | { readonly kind: "completed"; readonly handle: BoundProducerRef; readonly computation: Execution; readonly exit: "return" | "unwind" };
 

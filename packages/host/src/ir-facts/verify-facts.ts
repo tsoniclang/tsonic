@@ -1442,7 +1442,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   let witnessMismatch = false;
   let stable: SuspensionEvidence["events"] | null = null;
   if (suspensionNodes.size !== 0) {
-    const evidence = readSuspensionEvidence(account, context, facts.execution);
+    const evidence = readSuspensionEvidence(account, context, facts.execution, null);
     if (evidence.kind !== "complete") return evidence;
     stable = evidence.value?.events ?? null;
     witnessMismatch = stable === null || stable.length !== facts.suspension.suspensions.length;

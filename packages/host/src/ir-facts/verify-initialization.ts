@@ -6,9 +6,9 @@ import type { MirBody, MirTerminator } from "../ir-mir/contract.js";
 import { hasMirValueReadAt, mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { ConditionLimits, ExecutionValues, FactsSite, FactsVerification, FactsVerificationContext, HandleDriveWitness,
   Condition, Summary, SummaryRule, SummaryVerificationResources } from "./contract.js";
-import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
+import type { InitializationPoint, SummaryPosition } from "./initialization-data.js";
 import { compareAlternatives, validateCondition } from "./conditions.js";
-import { executionInput, matchesAppliedField, matchesDeferredField, matchesDirectInput, matchesReceivedField } from "./verify-field-input.js";
+import { executionInput, matchesAppliedField, matchesDeferredNeed, matchesDirectInput, matchesReceivedCell, matchesReceivedField } from "./verify-field-input.js";
 import type { ReadFieldValues } from "./verify-field-input.js";
 import { boundCallSummary, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
 import { handleTargetAt, nodeOwnedBy, ownerKey, receivedComputation, sameFieldProjection, validIndex } from "./verify-relations.js";
@@ -31,9 +31,10 @@ function compareConditions(first: Condition, second: Condition,
   return { kind: "complete", value: first.alternatives.length - second.alternatives.length };
 }
 
-function witnessExists(witness: InitializationWitness, kind: "need" | "field-need", summary: Summary,
-  context: FactsVerificationContext, resources: SummaryVerificationResources): DataflowResult<boolean> {
+function witnessExists(requirement: Extract<InitializationPoint, { kind: "need" | "field-need" }>, summary: Summary,
+  context: FactsVerificationContext, resources: SummaryVerificationResources, mir: MirBody | null, readValues: ReadFieldValues): DataflowResult<boolean> {
   const { account } = resources;
+  const { witness, kind } = requirement;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (start !== null) return start;
   if (!context.nodeExists(witness.read)) return { kind: "complete", value: false };
@@ -42,6 +43,8 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "field-nee
     return stop === null ? { kind: "complete", value: nodeOwnedBy({ kind: "summary", key: summary.key }, witness.read, context) } : stop;
   }
   const visited = new Map<string, Set<number>>();
+  let direct: Summary | null = null;
+  let directRow = -1;
   for (let index = 0; index < witness.via.length; index += 1) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -62,19 +65,23 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "field-nee
     if (source === null) return { kind: "complete", value: false };
     const exact = sameSummary(source.key, selected.key, account);
     if (exact.kind !== "complete" || !exact.value) return exact;
+    if (index === 0) { direct = source; directRow = selected.row; }
     const lookup = chargeWork(account, 1);
     if (lookup !== null) return lookup;
     const row = validIndex(selected.row, source.initialization.rows.length) ? source.initialization.rows[selected.row] : undefined;
     const point = row !== undefined && validIndex(row.point, source.initialization.points.length)
       ? source.initialization.points[row.point] : undefined;
-    if (kind === "field-need" && point?.kind === "drive-field-need") {
+    if (kind === "field-need" && point?.kind === "drive-field-need" || kind === "need" && point?.kind === "drive-cell-need") {
       if (index !== witness.via.length - 1 || row?.cell !== null || row.condition !== 0 || source.key.kind !== "body"
         || point.handle.owner.kind !== "summary") return { kind: "complete", value: false };
       const same = sameSource(witness.read, point.read, account);
       if (same.kind !== "complete" || !same.value) return same;
       const owner = sameSummary(point.handle.owner.key, source.key, account);
       if (owner.kind !== "complete" || !owner.value) return owner;
-      const earned = readSuspensionEvidence(account, context, source.key.execution);
+      const retain = index === 0 ? null : chargeResultEntries(account, 1);
+      if (retain !== null) return retain;
+      const earned = readSuspensionEvidence(account, context, source.key.execution, index === 0 || direct === null ? null
+        : { summary: direct, row: directRow, terminal: selected.row });
       if (earned.kind !== "complete") return earned;
       const debit = chargeWork(account, 4);
       if (debit !== null) return debit;
@@ -85,9 +92,22 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "field-nee
         const admit = chargeWork(account, 5);
         if (admit !== null) return admit;
         const held = handles[ordinal];
-        if (held === undefined || !validIndex(held.deferredFields, end - 1)) return { kind: "complete", value: false };
-        const start = end - 2 - held.deferredFields;
-        if (row.point >= start) return { kind: "complete", value: row.point < end - 2 && held.producer === point.handle.producer };
+        if (held === undefined || !validIndex(held.deferred.length, end - 1)) return { kind: "complete", value: false };
+        const start = end - 2 - held.deferred.length;
+        if (row.point >= start) {
+          const selected = held.deferred[row.point - start];
+          if (row.point >= end - 2 || held.producer !== point.handle.producer || selected?.row !== point.row)
+            return { kind: "complete", value: false };
+          if (point.kind === "drive-field-need") return { kind: "complete", value: selected.kind === "field" };
+          if (selected.kind !== "cell" || selected.cell !== point.cell) return { kind: "complete", value: false };
+          if (index !== 0) return { kind: "complete", value: true };
+          const at = requirement.at;
+          if (mir === null || requirement.kind !== "need" || at.kind !== "body" || at.edge !== null || at.point.statement !== null)
+            return { kind: "complete", value: false };
+          const term = mir.blocks[at.point.block]?.terminator;
+          return term === undefined ? { kind: "complete", value: false } : atFirstDrive(context, account, at, term, mir,
+            (_call, drive) => matchesReceivedCell(account, context, summary, at, requirement.cell, source, point, drive, readValues, mir));
+        }
         end = start;
       }
       return { kind: "complete", value: false };
@@ -201,8 +221,14 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
       term.tir.node, drive, readValues, mir, lexical ?? null);
   };
   if (term.kind === "call") return applied(term, at.point.block, null);
+  return atFirstDrive(context, account, at, term, mir, (call, drive) => applied(call, drive.block, drive));
+}
+
+function atFirstDrive(context: FactsVerificationContext, account: SummaryVerificationResources["account"],
+  at: Extract<SummaryPosition, { kind: "body" }>, term: MirTerminator, mir: MirBody,
+  visit: (call: Extract<MirTerminator, { kind: "call" }>, drive: HandleDriveWitness) => DataflowResult<boolean>): DataflowResult<boolean> {
   if (term.kind !== "await" && term.kind !== "delegate" || context.nativeFacts.handleActivation !== "when-first-driven") return { kind: "complete", value: false };
-  const evidence = readSuspensionEvidence(account, context, at.execution);
+  const evidence = readSuspensionEvidence(account, context, at.execution, null);
   if (evidence.kind !== "complete") return evidence;
   const events = evidence.value?.events;
   if (events !== undefined) for (let index = 0; index < events.length; index++) {
@@ -218,7 +244,7 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
       if (drive === undefined) return { kind: "complete", value: false };
       const call = mir.blocks[drive.block]?.terminator;
       if (call?.kind !== "call" || call.callee.kind !== "direct" || call.tir.node !== drive.node) continue;
-      const answer = applied(call, drive.block, drive);
+      const answer = visit(call, drive);
       if (answer.kind !== "complete" || answer.value) return answer;
     }
   }
@@ -373,9 +399,9 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       if (point.kind === "return") returns += 1; else unwinds += 1;
       continue;
     }
-    if (point.kind === "drive-field-need") {
+    if (point.kind === "drive-field-need" || point.kind === "drive-cell-need") {
       if (firstHandlePoint < 0) firstHandlePoint = index;
-      const exact = matchesDeferredField(account, context, summary, point);
+      const exact = matchesDeferredNeed(account, context, summary, point);
       if (exact.kind !== "complete") return exact;
       if (!exact.value || defaults.get(index) !== 0) {
         const stop = report("initialization-subjects-exact", "A deferred read belongs to the escaping handle's selected computation, saved input and projected field.");
@@ -416,7 +442,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
           if (stop !== null) return stop;
         }
       }
-      const witness = witnessExists(point.witness, point.kind, summary, context, resources);
+      const witness = witnessExists(point, summary, context, resources, typeof position.value === "object" ? position.value : null, readFieldValues);
       if (witness.kind !== "complete") return witness;
       if (!witness.value) {
         const stop = report("initialization-witness", "A requirement retains a finite decreasing chain of actual complete-key need rows ending at its original qualified read.");

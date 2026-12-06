@@ -38,17 +38,28 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
       || formed.at.node !== source.node || formed.block !== source.block) return false;
     const receipt = chargeWork(account, 1);
     if (receipt !== null) return receipt;
-    const fields = source.deferredFields;
-    if (!Number.isSafeInteger(fields) || fields < 0 || fields > table.points.length - ordinal - 2) return false;
+    const deferred = source.deferred;
+    if (deferred.length > table.points.length - ordinal - 2) return false;
     let previous = -1;
-    for (let field = 0; field < fields; field++, ordinal++) {
+    for (let need = 0; need < deferred.length; need++, ordinal++) {
       const step = chargeWork(account, 6);
       if (step !== null) return step;
       const point = table.points[ordinal];
-      if (point?.kind !== "drive-field-need" || point.handle.producer !== subject || point.row <= previous) return false;
+      const earned = deferred[need];
+      if (earned === undefined || point?.kind !== "drive-field-need" && point?.kind !== "drive-cell-need"
+        || point.handle.producer !== subject || point.row <= previous || point.row !== earned.row) return false;
       previous = point.row;
       const row = rows[position++];
       if (row?.point !== ordinal || row.cell !== null || row.condition !== 0) return false;
+      if (earned.kind === "cell") {
+        if (point.kind !== "drive-cell-need" || point.cell !== earned.cell) return false;
+        for (let index = 0; index < earned.credited.length; index++) {
+          const check = chargeWork(account, 4);
+          if (check !== null) return check;
+          const credit = rows[position++];
+          if (credit?.point !== ordinal || credit.cell !== earned.credited[index] || credit.condition !== 1) return false;
+        }
+      } else if (point.kind !== "drive-field-need") return false;
     }
     for (let arm = 0; arm < 2; arm++, ordinal++) {
       const step = chargeWork(account, 8);

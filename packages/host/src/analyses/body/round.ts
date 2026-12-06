@@ -41,7 +41,7 @@ import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins,
 import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./values.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
-import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, initializationError, orderFieldSamples, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
+import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, creditAssigned, initializationError, orderFieldSamples, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
@@ -1725,8 +1725,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const witness = row.point.witness;
       const state = sourceNeedAssigned(deps, summary, source.value, cell => {
         const bound = bindings[cell];
-        return bound?.kind === "cell" ? bound.index : undefined;
-      }, cellLocals, assigned.written);
+        const local = bound?.kind === "cell" ? cellLocals[bound.index] : undefined;
+        return local === undefined ? bodyFrontier("A read point retains its actual bound sibling cell.") : { kind: "complete", value: local };
+      }, assigned.written);
       if (state.kind !== "complete") return state;
       const growth = chargeWork(account, witness.via.length + 1) ?? chargeResultEntries(account, witness.via.length + 2);
       if (growth !== null) return growth;
@@ -2578,30 +2579,57 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }, handle => {
           const inspect = chargeWork(account, 2);
           if (inspect !== null) return inspect;
-          const fields = handle.effects?.fields;
-          if (fields === undefined) return bodyFrontier("A received handle retains its selected deferred effects.");
-          for (let index = 0; index < fields.length; index++) {
+          const obligations = handle.effects?.needs;
+          if (obligations === undefined) return bodyFrontier("A received handle retains its selected deferred effects.");
+          const factory = handle.factory;
+          const sourceRow = (selected: InitializationPoint): DataflowResult<number> => {
+            const table = factory.initialization;
+            for (let ordinal = 0; ordinal < table.rows.length; ordinal++) {
+              const read = chargeWork(account, 4);
+              if (read !== null) return read;
+              const row = table.rows[ordinal];
+              if (row?.cell === null && row.condition === 0 && table.points[row.point] === selected) return { kind: "complete", value: ordinal };
+            }
+            return bodyFrontier("A received read retains its independently applied factory row.");
+          };
+          for (let index = 0; index < obligations.length; index++) {
             const check = chargeWork(account, 5);
             if (check !== null) return check;
-            const field = fields[index];
-            if (field === undefined || source.kind !== "place" || localEffects === null) return bodyFrontier("A delayed field requires its actual held object and source.");
+            const field = obligations[index];
+            if (field === undefined) return bodyFrontier("A driven requirement has its actual held obligation.");
+            if (field.kind === "cell") {
+              const local = field.slot;
+              if (assigned.written.has(local) || field.credited.has(local) || absorbTaint(assigned, local)) continue;
+              const incoming = capturedLocals.get(local)?.cell ?? staticCell(local);
+              if (incoming === null) {
+                const origin = deps.sourceOriginOf(account, field.point.read);
+                if (origin.kind !== "complete") return origin;
+                if (origin.value === null) return bodyFrontier("An unmet driven cell retains its original qualified read.");
+                const keep = chargeResultEntries(account, 1);
+                if (keep !== null) return keep;
+                placedFailure ??= { node: terminator.tir, point, origin: origin.value };
+                buildFacts = false;
+                break;
+              }
+              const row = sourceRow(field.point);
+              if (row.kind !== "complete") return row;
+              const before = creditAssigned(deps, assigned.written, field.credited);
+              if (before.kind !== "complete") return before;
+              const keep = chargeResultEntries(account, 3);
+              if (keep !== null) return keep;
+              const recorded = need(incoming, point, { read: field.point.read, via: [{ key: factory.key, row: row.value }] }, before.value);
+              if (recorded !== null) return recorded;
+              continue;
+            }
+            if (source.kind !== "place" || localEffects === null) return bodyFrontier("A delayed field requires its actual held object and source.");
             const input = field.input;
             const capture = handle.inputs?.get(input.kind === "receiver" ? "receiver" : input.kind === "capture" ? `capture:${input.index}` : input.index);
-            const factory = handle.factory;
             const value = visitSavedFieldInputs(deps, factory, handle, input, subject => {
               const view = localEffects.callFieldView(handle.call, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
               const keep = chargeResultEntries(account, 2);
               if (keep !== null) return keep;
-              return consumeField(factory, field.path, view, source, capture, true, false, { read: field.read, via: [] }, () => {
-                const table = factory.initialization;
-                for (let ordinal = 0; ordinal < table.rows.length; ordinal++) {
-                  const read = chargeWork(account, 4);
-                  if (read !== null) return read;
-                  const row = table.rows[ordinal];
-                  if (row?.cell === null && row.condition === 0 && table.points[row.point] === field) return { kind: "complete", value: ordinal };
-                }
-                return bodyFrontier("A received field need retains the independently applied factory row.");
-              }, assigned, point, terminator);
+              return consumeField(factory, field.path, view, source, capture, true, false, { read: field.read, via: [] },
+                () => sourceRow(field), assigned, point, terminator);
             });
             if (value !== null) return value;
             if (!buildFacts) break;
@@ -2887,6 +2915,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
   const completed = formedHandles === null && receivedHandles === null ? null
     : recordHandleCompletions(deps, mir, summary, formedHandles, receivedHandles, localSubjects, initializationPoints, initializationState, boundarySlots, calledSlot,
+      local => capturedLocals.get(local)?.cell ?? staticCell(local),
       (call, computation, path, input) => {
         if (projectionEffects === null) {
           const setup = chargeResultEntries(account, 2);

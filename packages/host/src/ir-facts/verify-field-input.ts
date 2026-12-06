@@ -11,6 +11,7 @@ import { handleTargetAt, receivedValuePoint, returnedHandleAt, sameFieldProjecti
 import { admitArtifactIdentity, admitExecutionIdentity, selectedMirBody } from "./verification.js";
 import { sameSource, sameSummary } from "./verify-position.js";
 import { boundCallSummary } from "./summary-key.js";
+import { staticInitializationCellOf } from "./apply-initialization.js";
 
 type Need = Extract<InitializationPoint, { readonly kind: "field-need" }>;
 type BodyNeed = Extract<Need["at"], { readonly kind: "body" }>;
@@ -274,8 +275,69 @@ export function matchesReceivedField(account: DataflowAccount, context: FactsVer
     matchesAppliedField(account, context, submitted, at, point, selected, factory, need.input, need.path, source, view, node, drive, readValues, mir, null));
 }
 
-export function matchesDeferredField(account: DataflowAccount, context: FactsVerificationContext, summary: Summary,
-  point: Extract<InitializationPoint, { readonly kind: "drive-field-need" }>): DataflowResult<boolean> {
+function matchesDeferredCell(account: DataflowAccount, source: Summary, formal: number, summary: Summary, selected: number,
+  held: ValueContext | undefined, factoryHeld: ValueContext | null): DataflowResult<boolean> {
+  const read = chargeWork(account, 6);
+  if (read !== null) return read;
+  const original = source.initialization.cells[formal];
+  const mapped = summary.initialization.cells[selected];
+  if (original === undefined || mapped === undefined) return { kind: "complete", value: false };
+  const role = source.arena.cells[original]?.role;
+  if (role?.kind === "capture") {
+    if (factoryHeld !== null) {
+      for (let index = 0; index < factoryHeld.captures.length; index++) {
+        const step = chargeWork(account, 5);
+        if (step !== null) return step;
+        const previous = factoryHeld.captures[index], received = held?.captures[index];
+        if (previous?.index === index && "cell" in previous && previous.cell === original && received?.index === index
+          && "cell" in received && received.cell === mapped) return { kind: "complete", value: true };
+      }
+      return { kind: "complete", value: false };
+    }
+    const capture = held?.captures[role.index];
+    return { kind: "complete", value: capture?.index === role.index && "cell" in capture && capture.cell === mapped };
+  }
+  const left = staticInitializationCellOf(source, original, account);
+  if (left.kind !== "complete") return left;
+  if (left.value === null) return { kind: "complete", value: false };
+  const right = staticInitializationCellOf(summary, mapped, account);
+  if (right.kind !== "complete") return right;
+  if (right.value === null) return { kind: "complete", value: false };
+  const compare = chargeWork(account, left.value.key.length + right.value.key.length);
+  if (compare !== null) return compare;
+  return left.value.key === right.value.key ? sameSource(left.value.source, right.value.source, account) : { kind: "complete", value: false };
+}
+
+export function matchesReceivedCell(account: DataflowAccount, context: FactsVerificationContext, summary: Summary, at: BodyNeed,
+  cell: number, factory: Summary, need: Extract<InitializationPoint, { kind: "drive-cell-need" }>, drive: HandleDriveWitness,
+  readValues: ReadFieldValues, mir: MirBody): DataflowResult<boolean> {
+  const values = readValues();
+  if (values.kind !== "complete") return values;
+  const check = chargeWork(account, 9);
+  if (check !== null) return check;
+  const arena = values.value?.arena;
+  const held = arena?.boundProducers[drive.producer];
+  const producer = held === undefined ? undefined : arena?.producers[held.producer];
+  if (held?.id !== drive.producer || held.context !== drive.context || producer?.kind !== "returned-handle" || producer.source !== need.handle.producer
+    || producer.id !== held.producer || producer.block !== drive.block || producer.at.node !== drive.node || producer.at.body !== at.execution.instance.body)
+    return { kind: "complete", value: false };
+  const point = receivedValuePoint(account, producer);
+  if (point.kind !== "complete") return point;
+  const selected = returnedHandleAt(account, context, mir, at.execution, point.value);
+  if (selected.kind !== "complete") return selected;
+  if (selected.value === null) return { kind: "complete", value: false };
+  const same = sameSummary(selected.value.key, factory.key, account);
+  if (same.kind !== "complete" || !same.value) return same;
+  const paid = chargeWork(account, 4);
+  if (paid !== null) return paid;
+  const binding = factory.arena.boundProducers[producer.source];
+  const saved = binding === undefined ? undefined : factory.arena.contexts[binding.context];
+  if (binding?.id !== producer.source || saved?.id !== binding.context) return { kind: "complete", value: false };
+  return matchesDeferredCell(account, factory, need.cell, summary, cell, arena?.contexts[drive.context], saved);
+}
+
+export function matchesDeferredNeed(account: DataflowAccount, context: FactsVerificationContext, summary: Summary,
+  point: Extract<InitializationPoint, { readonly kind: "drive-field-need" | "drive-cell-need" }>): DataflowResult<boolean> {
   const header = chargeWork(account, 5);
   if (header !== null) return header;
   const handle = point.handle;
@@ -314,9 +376,21 @@ export function matchesDeferredField(account: DataflowAccount, context: FactsVer
       const row = rows[index];
       if (row?.cell !== null || row.condition !== 0) continue;
       const field = factory.initialization.points[row.point];
-      if (field?.kind !== "drive-field-need" || field.handle.producer !== source || field.row !== point.row) continue;
+      if (field?.kind !== "drive-field-need" && field?.kind !== "drive-cell-need" || field.handle.producer !== source || field.row !== point.row) continue;
       const qualify = chargeWork(account, 6);
       if (qualify !== null) return qualify;
+      if (point.kind === "drive-cell-need") {
+        if (field.kind !== "drive-cell-need" || field.handle.owner.kind !== "summary") return { kind: "complete", value: false };
+        const owner = sameSummary(field.handle.owner.key, factory.key, account);
+        if (owner.kind !== "complete" || !owner.value) return owner;
+        const same = sameSource(point.read, field.read, account);
+        if (same.kind !== "complete" || !same.value) return same;
+        const binding = factory.arena.boundProducers[source];
+        const saved = binding === undefined ? undefined : factory.arena.contexts[binding.context];
+        if (binding?.id !== source || saved?.id !== binding.context) return { kind: "complete", value: false };
+        return matchesDeferredCell(account, factory, field.cell, summary, point.cell, arena.contexts[bound.context], saved);
+      }
+      if (field.kind !== "drive-field-need") return { kind: "complete", value: false };
       const slot = field.input;
       const binding = factory.arena.boundProducers[source];
       const held = binding === undefined ? undefined : factory.arena.contexts[binding.context];
@@ -348,6 +422,12 @@ export function matchesDeferredField(account: DataflowAccount, context: FactsVer
   const ordinal = point.row;
   const row = validIndex(ordinal, table.rows.length) ? table.rows[ordinal] : undefined;
   const need = row === undefined ? undefined : table.points[row.point];
+  if (point.kind === "drive-cell-need") {
+    if (row?.cell !== null || row.condition !== 0 || need?.kind !== "need") return { kind: "complete", value: false };
+    const same = sameSource(point.read, need.witness.read, account);
+    if (same.kind !== "complete" || !same.value) return same;
+    return matchesDeferredCell(account, source.value, need.cell, summary, point.cell, arena.contexts[bound.context], null);
+  }
   if (row?.cell !== null || row.condition !== 0 || need?.kind !== "field-need") return { kind: "complete", value: false };
   const slot = need.subject;
   const input = point.input;

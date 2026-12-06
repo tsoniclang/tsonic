@@ -1639,13 +1639,27 @@ test("awaiting a relayed handle on an incoming object exports the original field
     assert.ok(crossed.violations.some(row => row.rule === "initialization-cells-resolve"));
   }
   const owner = required.witness.via[0].key.execution;
-  const missing = verify(required, { ...verification, suspensionEvidenceOf(execution) {
-    return execution.instance.body === owner.instance.body ? null : verification.suspensionEvidenceOf(execution);
+  const missing = verify(required, { ...verification, suspensionEvidenceOf(execution, via) {
+    return execution.instance.body === owner.instance.body ? null : verification.suspensionEvidenceOf(execution, via);
   } });
   assert.equal(missing.kind, "complete");
   assert.ok(missing.violations.some(row => row.rule === "initialization-witness"));
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     assert.notEqual(verify(required, verification, { ...input.limits.dataflow, [dimension]: 0 }).kind, "complete");
+  }
+});
+
+test("first drive of a returned factory choice keeps both distinct possible saved field inputs", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(first:Box,second:Box,flag:boolean):Promise<number>{if(flag){return read(first);}return read(second);} "
+    + "export async function observe(flag:boolean):Promise<number>{let left:Box;let right:Box;left=new Box();right=new Box();"
+    + "let held:Promise<number>;held=make(left,right,flag);";
+  for (const [writes, succeeds] of [["left.side=1.25;", false], ["right.side=1.25;", false], ["left.side=1.25;right.side=1.25;", true]]) {
+    const base = await nativeInt32Input(fixture, source + writes + "await held;return await held;}", true, ["observe"], {}, libraries);
+    const program = checkReturnedHandle(base, "when-first-driven", succeeds, writes);
+    if (program !== undefined) assert.deepEqual(drivesAtSuspensions(program, base, 1), [2, 0]);
   }
 });
 

@@ -93,7 +93,7 @@ export function returnedHandleAt(account: DataflowAccount, context: FactsVerific
     const next = chargeWork(account, 1);
     if (next !== null) return next;
     if (alternatives[index] !== source) continue;
-    const stable = readSuspensionEvidence(account, context, target.key.execution);
+    const stable = readSuspensionEvidence(account, context, target.key.execution, null);
     if (stable.kind !== "complete") return stable;
     const open = chargeWork(account, 1);
     if (open !== null) return open;
@@ -122,7 +122,7 @@ export function receivedComputation(account: DataflowAccount, factory: Summary, 
     const check = chargeWork(account, 4);
     if (check !== null) return check;
     const actual = points[ordinal];
-    if (actual?.kind === "drive-field-need") continue;
+    if (actual?.kind === "drive-field-need" || actual?.kind === "drive-cell-need") continue;
     if (actual?.kind !== "completed") break;
     if (actual.exit !== exit) continue;
     const handle = actual.handle;

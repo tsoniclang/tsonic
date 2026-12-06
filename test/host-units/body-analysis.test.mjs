@@ -4735,7 +4735,7 @@ test("constant call-point state uses original bindings and rejects unprovided ev
       at === index ? { ...row, condition: 2 } : row) })),
     { ...summary.initialization, rows: [{ ...summary.initialization.rows[0], cell: 0 }, ...summary.initialization.rows.slice(1)] }])
     assert.throws(() => sourceNeedAssigned({ ...caller.deps, account: createAccount(limits) }, { ...summary, initialization: table },
-      0, [{ kind: "cell", index: 0 }], [local], new Set()), /actual (completion-event substitution|constant point-state condition and default)/);
+      0, () => ({ kind: "complete", value: local }), new Set()), /actual (completion-event substitution|constant point-state condition and default)/);
   assert.throws(() => run({ ...summary, initialization: { ...summary.initialization, points: [], rows: [] } }), /actual finite-return point state/);
   for (const changed of [{ ...summary, arena: { ...summary.arena, cells: [] } },
     { ...summary, arena: { ...summary.arena, cells: [{ ...summary.arena.cells[0], role: { kind: "local", local } }] } }])
@@ -4746,7 +4746,7 @@ test("constant call-point state uses original bindings and rejects unprovided ev
   const original = refuseAccount(failed, { kind: "refused", diagnostics: [] });
   const unread = new Proxy({}, { get() { assert.fail("No point-state input after original refusal."); } });
   assert.equal(callExitAssigned({ ...caller.deps, account: failed }, unread, unread, unread, unread, "return"), original);
-  assert.equal(sourceNeedAssigned({ ...caller.deps, account: failed }, unread, 0, unread, unread, unread), original);
+  assert.equal(sourceNeedAssigned({ ...caller.deps, account: failed }, unread, 0, unread, unread), original);
 });
 
 test("an applied child read retains the whole genuine sibling point state in the enclosing capture obligation", () => {
@@ -4793,7 +4793,7 @@ test("an applied child read retains the whole genuine sibling point state in the
   const locals = call.callee.captures.map(capture => caller.input.mir.places[capture.place].base.local);
   const alreadyWritten = new Set([locals[0]]);
   assert.equal(sourceNeedAssigned({ ...caller.deps, account: createAccount(limits) }, summary, 0,
-    source => locals[source] === undefined ? undefined : source, locals, alreadyWritten).value, alreadyWritten,
+    source => ({ kind: "complete", value: locals[source] }), alreadyWritten).value, alreadyWritten,
     "an actual earlier caller write is retained without redundant copied state");
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let completed = false;

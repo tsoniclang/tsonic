@@ -487,8 +487,8 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     const check = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) =>
       verifyFacts(candidate, graph, context, meter);
     assert.deepEqual(check(value), { kind: "complete", violations: [] });
-    const proof = verification.suspensionEvidenceOf(execution);
-    assert.equal(verification.suspensionEvidenceOf({ ...execution, provided: execution.provided - 1 }), null);
+    const proof = verification.suspensionEvidenceOf(execution, null);
+    assert.equal(verification.suspensionEvidenceOf({ ...execution, provided: execution.provided - 1 }, null), null);
     const summary = verification.summaryOf({ kind: "body", execution });
     const decodedSummary = parseSummary(printSummary(summary));
     assert.equal(decodedSummary.kind, "parsed");
@@ -530,14 +530,14 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     const crossed = { ...verification, suspensionEvidenceOf: () => null };
     assert.ok(check(value, crossed).violations.some(row => row.rule === "suspension-stable-execution"));
     const other = selected.find(row => verification.tirBody(row.execution.instance).owner.endsWith(";empty]"));
-    const peer = verification.suspensionEvidenceOf(other.execution);
+    const peer = verification.suspensionEvidenceOf(other.execution, null);
     assert.equal(peer.events.length, 1);
     assert.ok(check(value, { ...verification, suspensionEvidenceOf: () => peer }).violations.some(row => row.rule === "suspension-stable-execution"));
     const observed = createAccount(input.limits.dataflow);
     let before;
-    const watched = { ...verification, suspensionEvidenceOf: requested => {
+    const watched = { ...verification, suspensionEvidenceOf: (requested, via) => {
       before = InvocationAccount.stateOf(observed).work;
-      return verification.suspensionEvidenceOf(requested);
+      return verification.suspensionEvidenceOf(requested, via);
     } };
     assert.equal(check(value, watched, observed).kind, "complete");
     assert.ok(before > 0);
@@ -554,8 +554,8 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     } };
     assert.equal(check(value, failedReader, refused) === first, true);
     let firstRowWork = null;
-    const watchRow = (meter, onRead) => ({ ...verification, suspensionEvidenceOf: requested =>
-      ({ execution: requested, handles: [], events: new Proxy(verification.suspensionEvidenceOf(requested).events, { get(rows, property) {
+    const watchRow = (meter, onRead) => ({ ...verification, suspensionEvidenceOf: (requested, via) =>
+      ({ execution: requested, handles: [], events: new Proxy(verification.suspensionEvidenceOf(requested, via).events, { get(rows, property) {
         if (property === "0") onRead(InvocationAccount.stateOf(meter).work);
         return Reflect.get(rows, property);
       } }) }) });
@@ -7309,7 +7309,7 @@ test("a suspended static write belongs only to the escaping handle's correspondi
         account: createAccount(input.limits.dataflow), conditionRefusal: { kind: "refused", diagnostics: [] },
       });
       assert.deepEqual(validate(actual), { kind: "complete", violations: [] });
-      const original = verification.suspensionEvidenceOf(caller.key.execution);
+      const original = verification.suspensionEvidenceOf(caller.key.execution, null);
       const foreign = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
         && verification.tirBody(value.key.execution.instance).owner.endsWith(";fill]"));
       assert.ok(validate(actual, () => ({ ...original, execution: foreign.key.execution })).violations.some(row => row.rule === "initialization-rows-exact"));
@@ -7434,7 +7434,7 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
       assert.equal(activations.length, 2);
       assert.ok(drives.every(row => row.node === suspension.node && row.point.statement === null && row.entry === null && row.caller === 0));
       assert.deepEqual(drives.map(row => instanceKey(row.activation)), drives.map(row => instanceKey(row.activation)).sort());
-      const held = verification.suspensionEvidenceOf(facts.execution);
+      const held = verification.suspensionEvidenceOf(facts.execution, null);
       const [event] = held.events;
       assert.equal(event.drives.length, 2);
       for (const witness of event.drives) {
@@ -7592,6 +7592,138 @@ test("a lazy computation checks its original static read on entry to the drive, 
         else assert.equal(entered, "read()");
       }
     }
+  }
+});
+
+test("a forwarded factory handle keeps its own deferred static read and its exit-specific write", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let written:boolean; async function read():Promise<boolean>{return written;} "
+    + "async function fill():Promise<boolean>{written=true;return true;} "
+    + "function make():Promise<boolean>{return read();} function relay():Promise<boolean>{return make();} "
+    + "function writer():Promise<boolean>{return fill();} ";
+  for (const [statements, lazy, eager] of [
+    ["let held:Promise<boolean>;held=relay();written=v;await held;", true, false],
+    ["let held:Promise<boolean>;held=relay();await held;written=v;", false, false],
+    ["relay();written=v;", true, false],
+    ["written=v;await relay();", true, true],
+    ["await writer();await relay();", true, true],
+    ["writer();await relay();written=v;", false, false],
+  ]) {
+    const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, succeeds ? "ok" : "refused", handleActivation + ": " + statements + " " + JSON.stringify(result.diagnostics));
+      if (succeeds) continue;
+      assert.deepEqual(result.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+      const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+      assert.equal(result.diagnostics[0].site.origin.start, file.text.indexOf("return written") + "return ".length);
+    }
+  }
+});
+
+test("escaped cell needs keep the sibling write at the original read and the actual first drive", async () => {
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { parseSummary, printSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "let earlier:boolean;let required:boolean;async function read():Promise<boolean>{earlier=true;return required;}"
+    + "function make():Promise<boolean>{return read();}function relay():Promise<boolean>{return make();}"
+    + "async function observe():Promise<boolean>{return await relay();}"
+    + "export async function entry():Promise<boolean>{required=true;return await observe();}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["entry"], {}, libraries);
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+  const account = createAccount(input.limits.dataflow);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const { verification, summaries } = analysis.value;
+  const selected = name => [...summaries.values()].map(answer => answer.value).find(value =>
+    value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";" + name + "]"));
+  const checked = (summary, context = verification, limits = input.limits.dataflow) => {
+    const meter = createAccount(limits);
+    const resources = { account: meter, conditionRefusal: { kind: "refused", diagnostics: [] } };
+    const result = verifySummary(summary, context, resources);
+    if (result.kind !== "complete") {
+      assert.equal(result === accountFailure(meter), true);
+      assert.equal(verifySummary(null, null, resources) === result, true);
+    }
+    return result;
+  };
+  for (const [name, kind] of [["make", "drive-cell-need"], ["relay", "drive-cell-need"], ["observe", "need"]]) {
+    const parsed = parseSummary(printSummary(selected(name)));
+    assert.equal(parsed.kind, "parsed", name);
+    const summary = parsed.value;
+    const table = summary.initialization;
+    const position = table.points.findIndex(point => point.kind === kind);
+    assert.notEqual(position, -1, name);
+    const need = table.points[position];
+    const credits = table.rows.filter(row => row.point === position && row.cell !== null);
+    assert.deepEqual(credits.map(row => [summary.arena.cells[table.cells[row.cell]].role.declaration.definition.endsWith(";earlier]"), row.condition]), [[true, 1]], name);
+    assert.equal(summary.arena.cells[table.cells[need.cell]].role.declaration.definition.endsWith(";required]"), true, name);
+    assert.deepEqual(checked(summary).violations, [], name);
+    const change = patch => ({ ...summary, initialization: { ...table, points: table.points.map((point, index) =>
+      index === position ? { ...point, ...patch } : point) } });
+    assert.ok(checked(change({ cell: credits[0].cell })).violations.length > 0, name + " crossed cell");
+    if (kind === "drive-cell-need") {
+      assert.ok(checked({ ...summary, initialization: { ...table, rows: table.rows.filter(row => row !== credits[0]) } }).violations.length > 0, name + " missing credit");
+      assert.ok(checked(change({ row: need.row + 1 })).violations.length > 0, name + " crossed original read");
+    } else {
+      const absent = { ...verification, suspensionEvidenceOf(execution, via) {
+        return execution.instance.body === summary.key.execution.instance.body ? null : verification.suspensionEvidenceOf(execution, via);
+      } };
+      assert.ok(checked(summary, absent).violations.length > 0, "no original drive");
+      for (const dimension of ["maximumWork", "maximumResultEntries"])
+        assert.notEqual(checked(summary, verification, { ...input.limits.dataflow, [dimension]: 0 }).kind, "complete");
+    }
+  }
+});
+
+test("two enclosing lazy drives preserve a still-required static read without demanding the transitive factory again", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let original:boolean;async function reading():Promise<boolean>{return original;}"
+    + "function create():Promise<boolean>{return reading();}function forward():Promise<boolean>{return create();}"
+    + "async function observe(value:boolean):Promise<boolean>{await forward();return value;}";
+  for (const [before, after, ok] of [["original=true;", "", true], ["", "original=true;", false]]) {
+    const source = prefix + "export async function outer(value:boolean):Promise<boolean>{" + before + "await observe(value);" + after + "return value;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["outer"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+    let reached = 0;
+    const converge = pipelineWiring.summaries.convergeComponent;
+    pipelineWiring.summaries.convergeComponent = (deps, component) => converge({ ...deps, verification: { ...deps.verification,
+      suspensionEvidenceOf(execution, via) {
+        if (via != null) {
+          assert.equal(component.outside.some(row => row.answer.value === via.summary), true, "actual already enrolled predecessor");
+          const table = via.summary.initialization;
+          const need = table.points[table.rows[via.row].point];
+          assert.equal(need.kind, "need");
+          const tail = need.witness.via.at(-1);
+          assert.equal(tail.row, via.terminal);
+          assert.equal(summaryKey(tail.key), summaryKey({ kind: "body", execution }));
+          assert.equal(component.outside.some(row => summaryKey(row.key) === summaryKey(tail.key)), false, "no new activation dependency");
+          reached++;
+        }
+        return deps.verification.suspensionEvidenceOf(execution, via);
+      },
+    } }, component);
+    let result;
+    try { result = analyzeHostProgram(input); } finally { pipelineWiring.summaries.convergeComponent = converge; }
+    assert.equal(result.kind, ok ? "ok" : "refused", JSON.stringify(result.diagnostics));
+    if (ok) continue;
+    assert.ok(reached > 0);
+    assert.deepEqual(result.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+    const file = input.snapshot.source.input.packages.files.find(row => row.text.endsWith(source));
+    assert.equal(result.diagnostics[0].site.origin.start, file.text.indexOf("return original") + "return ".length);
   }
 });
 

@@ -2580,7 +2580,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.callbacks[0].handle = handle;
     const computation = { instance, provided: call.arguments.length };
     supplied.context.suspensionEvidenceOf = selected => isDeepStrictEqual(selected, input.key.execution) ? {
-      execution: input.key.execution, events: [], handles: [{ producer: 1, context: 0, node: call.tir.node, block: 0, deferredFields: 0, returned: [], unwound: [] }],
+      execution: input.key.execution, events: [], handles: [{ producer: 1, context: 0, node: call.tir.node, block: 0, deferred: [], returned: [], unwound: [] }],
     } : null;
     input.unwinds = true;
     input.initialization = { cells: [1, 0],

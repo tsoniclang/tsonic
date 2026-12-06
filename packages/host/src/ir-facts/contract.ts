@@ -415,8 +415,15 @@ export interface HandleDriveWitness {
   readonly node: NodeId;
 }
 
+export interface InitializationWitnessSource {
+  readonly summary: Summary;
+  readonly row: number;
+  readonly terminal: number;
+}
+
 export interface HandleCompletionWitness {
-  readonly deferredFields: number;
+  readonly deferred: readonly ({ readonly kind: "field"; readonly row: number } |
+    { readonly kind: "cell"; readonly row: number; readonly cell: number; readonly credited: readonly number[] })[];
   readonly producer: BoundProducerId;
   readonly context: ValueContextId;
   readonly node: NodeId;
@@ -777,7 +784,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
   readonly executionValuesOf: (execution: Execution) => ExecutionValues | null;
-  readonly suspensionEvidenceOf: (execution: Execution) => SuspensionEvidence | null;
+  readonly suspensionEvidenceOf: (execution: Execution, via: InitializationWitnessSource | null) => SuspensionEvidence | null;
   readonly projectedExitOf?: (owner: RelationalOwner) => readonly ProjectedCellProof[] | null;
   readonly summaryOf: (key: SummaryKey) => Summary | null;
   readonly libraryExportExists: (identity: LibraryExportIdentity) => boolean;

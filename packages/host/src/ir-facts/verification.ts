@@ -5,13 +5,14 @@ import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStora
 import { admitMemberKeyEncoding, artifactBindingsKey, executionKey } from "../ir-types/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
-import type { EscapeTarget, FactsSite, FactsVerificationContext, RelationalOwner, SuspensionEvidence } from "./contract.js";
+import type { EscapeTarget, FactsSite, FactsVerificationContext, InitializationWitnessSource, RelationalOwner, SuspensionEvidence } from "./contract.js";
 
-export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution):
+export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution,
+  via: InitializationWitnessSource | null):
   DataflowResult<SuspensionEvidence | null> {
   const key = admitExecutionIdentity(execution, account) ?? chargeWork(account, 1);
   if (key !== null) return key;
-  const value = context.suspensionEvidenceOf(execution);
+  const value = context.suspensionEvidenceOf(execution, via);
   const stop = accountFailure(account) ?? chargeWork(account, 1);
   if (stop !== null) return stop;
   if (value === null) return { kind: "complete", value: null };

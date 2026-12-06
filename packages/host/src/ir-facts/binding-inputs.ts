@@ -166,7 +166,7 @@ export function* summaryBindingInputs(summary: Summary, context: FactsVerificati
     yield null;
     if (point.kind === "need" || point.kind === "field-need" || point.kind === "before") yield* positionBindingInputs(point.at, root, context);
     if (point.kind === "before") yield* appendOwnerBindings(point.subject.owner, root, context);
-    if (point.kind === "completed" || point.kind === "drive-field-need") yield* appendOwnerBindings(point.handle.owner, root, context);
+    if (point.kind === "completed" || point.kind === "drive-field-need" || point.kind === "drive-cell-need") yield* appendOwnerBindings(point.handle.owner, root, context);
     if (point.kind === "completed") yield* appendOwnerBindings({ kind: "body", execution: point.computation }, root, context);
     if (point.kind === "need" || point.kind === "field-need") for (const via of point.witness.via) {
       yield null;

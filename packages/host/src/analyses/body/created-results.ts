@@ -57,10 +57,12 @@ export interface ReceivedHandle {
   inputs: FormedInputs | null;
 }
 
-export type DeferredField = Extract<InitializationPoint, { readonly kind: "drive-field-need" }>;
+export type ReceivedNeed = Extract<InitializationPoint, { readonly kind: "drive-field-need" }> |
+  { readonly kind: "cell"; readonly point: Extract<InitializationPoint, { readonly kind: "drive-cell-need" }>;
+    readonly slot: number; readonly credited: Set<number> };
 
 interface ReceivedEffects {
-  readonly fields: DeferredField[];
+  readonly needs: ReceivedNeed[];
   computation: Execution | null;
   returned: Set<number> | null;
   unwound: Set<number> | null;
@@ -123,7 +125,7 @@ export function receiveHandleSubjects(deps: BodyRoundDeps, summary: Summary,
 }
 
 export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandles, applied: AppliedSummary,
-  locals: readonly number[], inputsOf: ((handle: ReceivedHandle, fields: readonly DeferredField[]) => DataflowResult<FormedInputs | null>) | null): DataflowStop | null {
+  locals: readonly number[], inputsOf: ((handle: ReceivedHandle, needs: readonly ReceivedNeed[]) => DataflowResult<FormedInputs | null>) | null): DataflowStop | null {
   const setup = chargeWork(deps.account, 2);
   if (setup !== null) return setup;
   if (received.summary !== applied.source) return bodyFrontier("Returned suspension effects require the same selected factory.");
@@ -131,7 +133,7 @@ export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandl
   for (const handle of received.subjects.values()) {
     const keep = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
     if (keep !== null) return keep;
-    handle.effects = { fields: [], computation: null, returned: null, unwound: null };
+    handle.effects = { needs: [], computation: null, returned: null, unwound: null };
   }
   const rows = applied.initialization;
   for (let ordinal = 0; ordinal < rows.length; ordinal++) {
@@ -140,7 +142,7 @@ export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandl
     const row = rows[ordinal];
     if (row === undefined) return bodyFrontier("Applied initialization retains each actual row of the selected factory.");
     const point = row.point;
-    if (point.kind !== "completed" && point.kind !== "drive-field-need") continue;
+    if (point.kind !== "completed" && point.kind !== "drive-field-need" && point.kind !== "drive-cell-need") continue;
     const select = chargeWork(deps.account, 4);
     if (select !== null) return select;
     const reference = point.handle;
@@ -154,7 +156,30 @@ export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandl
       if (cell !== null || condition.length !== 0) return bodyFrontier("A deferred field is an actual default need of its handle.");
       const append = chargeResultEntries(deps.account, 1);
       if (append !== null) return append;
-      effects.fields.push(point);
+      effects.needs.push(point);
+      continue;
+    }
+    if (point.kind === "drive-cell-need") {
+      const admission = chargeWork(deps.account, 6);
+      if (admission !== null) return admission;
+      if (cell === null) {
+        const original = received.summary.initialization.cells[point.cell];
+        const binding = original === undefined ? undefined : applied.cells[original];
+        const actual = binding?.kind === "located" ? binding.same : null;
+        const slot = actual == null ? undefined : locals[actual.cell];
+        if (condition.length !== 0 || slot === undefined) return bodyFrontier("A deferred cell read requires its actual bound location.");
+        const retain = chargeResultEntries(deps.account, 3);
+        if (retain !== null) return retain;
+        effects.needs.push({ kind: "cell", point, slot, credited: new Set() });
+      } else {
+        const need = effects.needs[effects.needs.length - 1];
+        const local = cell.kind === "cell" ? locals[cell.index] : undefined;
+        if (need?.kind !== "cell" || need.point !== point || local === undefined || condition.length !== 1 || condition[0]?.length !== 0)
+          return bodyFrontier("A deferred read credit belongs to that same read and an actual caller cell.");
+        const keep = chargeResultEntries(deps.account, 1);
+        if (keep !== null) return keep;
+        need.credited.add(local);
+      }
       continue;
     }
     const returned = point.exit === "return";
@@ -194,8 +219,8 @@ export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandl
     const actual = handle.effects;
     if (actual == null || actual.computation === null || actual.returned === null || actual.unwound === null)
       return bodyFrontier("A received handle has both earned completion relations from the selected factory.");
-    if (inputsOf !== null && actual.fields.length !== 0) {
-      const inputs = inputsOf(handle, actual.fields);
+    if (inputsOf !== null && actual.needs.length !== 0) {
+      const inputs = inputsOf(handle, actual.needs);
       if (inputs.kind !== "complete") return inputs;
       handle.inputs = inputs.value;
     }
@@ -319,7 +344,7 @@ export function calleeValueRole(summary: Summary, producer: Producer | undefined
       return node?.kind === "body" && node.value.body === body ? "value" : null;
     }
     case "immutable-string": return "value";
-    case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "code-value":
+    case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "code-value": case "suspension-input":
       return producer.at.body === body ? "value" : null;
     case "handle-formation": case "returned-handle": return producer.at.body === body ? "handle" : null;
     default: return null;

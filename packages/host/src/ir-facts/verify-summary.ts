@@ -537,7 +537,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     const suspending = readyBody !== null && (readyBody.generator || readyBody.asynchronous);
     if (suspending || needsHandles) {
-      const evidence = readSuspensionEvidence(account, context, summary.key.execution);
+      const evidence = readSuspensionEvidence(account, context, summary.key.execution, null);
       if (evidence.kind !== "complete") return evidence;
       const reached = evidence.value;
       if (suspending && (reached === null || summary.suspends !== (reached.events.length !== 0))) {

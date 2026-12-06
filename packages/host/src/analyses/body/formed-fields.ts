@@ -5,7 +5,7 @@ import type { Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { capturedFieldInput, scalarArgument } from "./calls.js";
-import type { DeferredField, FormedInput, FormedInputs, ReceivedHandle } from "./created-results.js";
+import type { ReceivedNeed, FormedInput, FormedInputs, ReceivedHandle } from "./created-results.js";
 import { visitSavedFieldInputs } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
 
@@ -20,7 +20,7 @@ function hasInput(inputs: FormedInputs | null, subject: FormedInput["subject"]):
 }
 
 export function receivedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>, factory: Summary,
-  handle: ReceivedHandle, fields: readonly DeferredField[]): DataflowResult<FormedInputs | null> {
+  handle: ReceivedHandle, fields: readonly ReceivedNeed[]): DataflowResult<FormedInputs | null> {
   const keep = chargeResultEntries(deps.account, 1);
   if (keep !== null) return keep;
   const inputs = new Map<FormedInput["subject"], FormedInput>();
@@ -29,6 +29,7 @@ export function receivedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator,
     if (paid !== null) return paid;
     const field = fields[index];
     if (field === undefined) return bodyFrontier("A received field requirement retains its saved input slot.");
+    if (field.kind === "cell") continue;
     const slot: FormedInput["subject"] = field.input.kind === "receiver" ? "receiver" : field.input.kind === "capture" ? `capture:${field.input.index}` : field.input.index;
     const stopped = visitSavedFieldInputs(deps, factory, handle, field.input, source => {
       const operand = source.kind === "parameter" ? scalarArgument(deps, call, source.index) : null;

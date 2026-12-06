@@ -365,6 +365,12 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
         kind: "copied", value: rewrite => ({ kind: "before", at: at(rewrite), subject: subject(rewrite) }),
       })));
     }
+    case "drive-cell-need": {
+      return record(scan, 5, () => after(prepareProducerRef(scan, () => point.handle), handle => {
+        const { row, cell, read } = point;
+        return { kind: "copied", value: rewrite => ({ kind: "drive-cell-need", handle: handle(rewrite), row, cell, read }) };
+      }));
+    }
     case "drive-field-need": {
       return record(scan, 6, () => after(prepareProducerRef(scan, () => point.handle), handle => {
         const { row, input, path, read } = point;

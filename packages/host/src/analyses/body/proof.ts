@@ -56,6 +56,7 @@ function unmetStaticNeeds(deps: InitializationProofDeps, unmet: readonly UnmetSt
       if (lookupStop !== null) return lookupStop;
       const row = "kind" in summary ? undefined : summary.initialization.rows[link.row];
       const point = row === undefined || "kind" in summary ? undefined : summary.initialization.points[row.point];
+      if (point?.kind === "drive-cell-need" && row?.cell === null && row.condition === 0 && index + 1 === need.witness.via.length) continue;
       if (point?.kind !== "need") return bodyFrontier("The initialization witness requires its actual propagated need.");
       if (index + 1 < need.witness.via.length) {
         const stopped = appendPropagation(deps, point.at, code, related);

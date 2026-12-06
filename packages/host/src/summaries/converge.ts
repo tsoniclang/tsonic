@@ -3,7 +3,7 @@ import type { Cause, ErrorValue, UnitAnswerPosition, UnitRef } from "../diag/con
 import { unitPositionData } from "../diag/index.js";
 import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { ExecutionStorageUse, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
+import type { ExecutionStorageUse, InitializationWitnessSource, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
 import type { Execution } from "../ir-types/contract.js";
@@ -401,7 +401,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (projection !== null) return projection;
       const context = { ...deps.verification,
         executionValuesOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.facts : null,
-        suspensionEvidenceOf: (execution: Execution) => {
+        suspensionEvidenceOf: (execution: Execution, via: InitializationWitnessSource | null) => {
           if (executionKey(execution) === stable.key) return pair.suspensionEvidence;
           const retain = chargeResultEntries(account, 1);
           if (retain !== null) return null;
@@ -410,7 +410,25 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
           if (paid !== null) return null;
           const requested = summaryKey(key);
           const peer = members.get(requested);
-          if (peer === undefined) return summaries.has(requested) ? deps.verification.suspensionEvidenceOf(execution) : null;
+          if (peer === undefined) {
+            if (!summaries.has(requested)) {
+              if (via === null) return null;
+              const source = via.summary;
+              const qualify = chargeWork(account, 3) ?? admitSummaryIdentity(source.key, account);
+              if (qualify !== null || summaryAt(summaryKey(source.key)) !== source) return null;
+              const read = chargeWork(account, 6);
+              if (read !== null) return null;
+              const row = source.initialization.rows[via.row];
+              const need = row === undefined ? undefined : source.initialization.points[row.point];
+              if (row?.cell !== null || need?.kind !== "need" && need?.kind !== "field-need") return null;
+              const chain = need.witness.via;
+              const terminal = chain[chain.length - 1];
+              if (terminal?.row !== via.terminal || terminal.key.kind !== "body") return null;
+              const identity = admitSummaryIdentity(terminal.key, account);
+              if (identity !== null || summaryKey(terminal.key) !== requested) return null;
+            }
+            return deps.verification.suspensionEvidenceOf(execution, via);
+          }
           const answer = output[peer]?.result;
           return answer?.kind === "ok" && "facts" in answer.value ? answer.value.suspensionEvidence : null;
         },

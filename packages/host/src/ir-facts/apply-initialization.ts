@@ -137,7 +137,7 @@ function prepare(application: InitializationApplication, input: InitializationAp
     if (rows.default < 0)
       throw new TypeError("Every initialization point retains its actual rows and default");
     const selected = required(point);
-    if (selected.kind === "need" && !validIndex(selected.cell, table.cells.length))
+    if ((selected.kind === "need" || selected.kind === "drive-cell-need") && !validIndex(selected.cell, table.cells.length))
       throw new TypeError("A read point selects its actual required source-cell formal");
   }
   return { kind: "complete", value: { application, groups, formals, children, targets, cells: [], referenced, values: new Map(), points: new Map() } };
@@ -355,7 +355,7 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
         const relative = externalRequirement(point);
         if (relative !== true) return relative === false ? unbound : relative;
       }
-      else if (point?.kind !== "unwind" && point?.kind !== "completed" && point?.kind !== "drive-field-need" && !(observationalBefore && point?.kind === "before")) return unbound;
+      else if (point?.kind !== "unwind" && point?.kind !== "completed" && point?.kind !== "drive-field-need" && point?.kind !== "drive-cell-need" && !(observationalBefore && point?.kind === "before")) return unbound;
     }
     if (returned !== summary.returns) return unbound;
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
@@ -393,7 +393,7 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       continue;
     }
     if (row.point.kind === "before") return unbound;
-    if (row.point.kind === "unwind" || row.point.kind === "completed" || row.point.kind === "drive-field-need") continue;
+    if (row.point.kind === "unwind" || row.point.kind === "completed" || row.point.kind === "drive-field-need" || row.point.kind === "drive-cell-need") continue;
     if (row.point.kind === "return" && row.cell === null) returned = true;
     const proved = row.condition.alternatives.length !== 0;
     if (row.cell?.kind !== "cell") {
