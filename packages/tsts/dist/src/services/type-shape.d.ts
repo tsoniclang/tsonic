@@ -196,4 +196,5 @@ export interface TypeShapeQueries {
     readonly getNonNullableType: (type: GoPtr<Type>) => GoPtr<Type>;
 }
 export declare function createTypeShapeQueries(program: GoPtr<Program>, defaultOptions: CreateTypeShapeQueriesOptions): TypeShapeQueries;
+export declare function completedTypeArgument(checker: Checker, type: Type, parameter: Type): GoPtr<Type>;
 //# sourceMappingURL=type-shape.d.ts.map

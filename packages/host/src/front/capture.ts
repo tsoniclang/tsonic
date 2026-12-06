@@ -14,7 +14,7 @@ import type {
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
-  RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
+  RawNumericLiteral, RawProtocol, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
@@ -7259,8 +7259,18 @@ function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: Ra
   const resultDeclaration = owner === undefined ? null : requiredCallReference(scope, owner);
   if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
   const binding = selected.returnTypeBinding;
-  const returnTypeBinding = binding === undefined ? null : requiredCallReference(scope, binding.declaration);
-  if (scope.meter.refusal !== null || !admit(scope, "facts")) return null;
+  let returnTypeBinding: Extract<RawProtocol, { readonly kind: "generator" }>["returnTypeBinding"] = null;
+  if (binding !== undefined) {
+    if (!admit(scope, "edges")) return null;
+    const declaration = binding.declaration;
+    const protocolParameter = requiredCallReference(scope, declaration);
+    if (protocolParameter === null || !admit(scope, "edges")) return null;
+    const formal = binding.resultParameter;
+    const resultParameter = formal === undefined ? null : formal === declaration ? protocolParameter : requiredCallReference(scope, formal);
+    if (scope.meter.refusal !== null || !admit(scope, "facts")) return null;
+    returnTypeBinding = { protocolParameter, resultParameter };
+  }
+  if (!admit(scope, "facts")) return null;
   return { node: occurrence, fact: available({ kind: "generator", declaration: occurrence, form: selected.generatorKind,
     signature, resultDeclaration, returnTypeBinding }) };
 }

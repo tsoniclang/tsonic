@@ -4,12 +4,13 @@ import { NodeFlagsAwaitUsing, NodeFlagsBlockScoped, NodeFlagsUsing, } from "../i
 import { IsBlock, IsClassDeclaration, IsComputedPropertyName, IsForOfStatement, IsIdentifier, IsInterfaceDeclaration, IsPropertyAccessExpression, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, } from "../internal/ast/generated/predicates.js";
 import { GetSourceFileOfNode, IsFunctionLikeDeclaration, } from "../internal/ast/utilities.js";
 import { LinkStore_TryGet } from "../internal/core/linkstore.js";
+import { completedTypeArgument } from "./type-shape.js";
 import { admitNativeChecker } from "../internal/checker/resource-admission.js";
 import { Checker_getIterationTypesOfGeneratorFunctionReturnType, Checker_getSignaturesOfType, } from "../internal/checker/checker/signatures.js";
 import { Checker_checkExpressionCached, Checker_getCombinedNodeFlagsCached, Checker_getCompletedForOfSource, Checker_getCompletedYieldSource, Checker_functionHasImplicitReturn, } from "../internal/checker/checker/syntax-checking.js";
 import { Checker_checkYieldStarWithExtensionSelection, Checker_GetTypeAtLocation, Checker_getTypeWithFacts, getKnownIteratorMethodTypeParameterBindings, } from "../internal/checker/checker/types.js";
 import { Checker_getPropertyOfType, Checker_getResolvedSymbolOrNil, Checker_getTypeOfSymbol, Checker_widenTypeForVariableLikeDeclaration, } from "../internal/checker/checker/symbols.js";
-import { SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_Types, } from "../internal/checker/types.js";
+import { ObjectFlagsClassOrInterface, ObjectFlagsReference, SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsObject, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_Target, Type_Types, } from "../internal/checker/types.js";
 import { getPropertyNameFromType } from "../internal/checker/utilities.js";
 import { TypeFactsNEUndefinedOrNull } from "../internal/checker/checker/state.js";
 import { TypeMapper_Map } from "../internal/checker/mapper.js";
@@ -65,26 +66,56 @@ export function resolveSourceGeneratorInfo(checker, sourceFile, declaration) {
     });
 }
 function resolveGeneratorReturnTypeBinding(checker, sourceReturnType, asynchronous, returnType) {
+    const resolver = asynchronous ? checker.asyncIterationTypesResolver : checker.syncIterationTypesResolver;
+    if (resolver === undefined)
+        return undefined;
+    const bindings = generatorReturnMethod(checker, sourceReturnType, resolver);
+    const parameterType = bindings?.returnParameter;
+    if (parameterType === undefined || (parameterType.flags & TypeFlagsTypeParameter) === 0)
+        return undefined;
+    const argumentType = bindings?.mapper === undefined ? parameterType : TypeMapper_Map(bindings.mapper, parameterType);
+    if (argumentType === undefined || (resolver.resolveIterationType(argumentType, undefined) ?? argumentType) !== returnType)
+        return undefined;
+    const declaration = singleParameterDeclaration(checker, parameterType);
+    if (declaration === undefined)
+        return undefined;
+    const resultParameter = generatorResultParameter(checker, sourceReturnType, resolver, parameterType, declaration, argumentType);
+    admitNativeChecker(checker, "retained");
+    return Object.freeze({ declaration, resultParameter, parameterType, argumentType });
+}
+function generatorReturnMethod(checker, receiver, resolver) {
     admitNativeChecker(checker, "work");
-    const method = Checker_getPropertyOfType(checker, sourceReturnType, "return");
+    const method = Checker_getPropertyOfType(checker, receiver, "return");
     if (method === undefined)
         return undefined;
     const methodType = Checker_getTypeWithFacts(checker, Checker_getTypeOfSymbol(checker, method), TypeFactsNEUndefinedOrNull);
     if (methodType === undefined)
         return undefined;
-    const resolver = asynchronous ? checker.asyncIterationTypesResolver : checker.syncIterationTypesResolver;
-    if (resolver === undefined)
+    return getKnownIteratorMethodTypeParameterBindings(methodType, resolver, "return", Checker_getSignaturesOfType(checker, methodType, SignatureKindCall));
+}
+function generatorResultParameter(checker, receiver, resolver, protocolParameter, protocolDeclaration, actual) {
+    admitNativeChecker(checker, "work");
+    if ((receiver.flags & TypeFlagsObject) === 0 || (receiver.objectFlags & ObjectFlagsReference) === 0)
         return undefined;
-    const bindings = getKnownIteratorMethodTypeParameterBindings(methodType, resolver, "return", Checker_getSignaturesOfType(checker, methodType, SignatureKindCall));
-    const parameterType = bindings?.returnParameter;
-    if (parameterType === undefined || (parameterType.flags & TypeFlagsTypeParameter) === 0)
+    const target = Type_Target(receiver);
+    if (target === undefined || (target.objectFlags & ObjectFlagsClassOrInterface) === 0)
         return undefined;
-    const argumentType = TypeMapper_Map(bindings.mapper, parameterType);
-    if (argumentType === undefined || (resolver.resolveIterationType(argumentType, undefined) ?? argumentType) !== returnType)
+    const symbolic = generatorReturnMethod(checker, target, resolver);
+    if (symbolic === undefined || symbolic.returnParameter !== protocolParameter)
         return undefined;
+    const forwarded = symbolic.mapper === undefined ? protocolParameter : TypeMapper_Map(symbolic.mapper, protocolParameter);
+    if (forwarded === undefined || (forwarded.flags & TypeFlagsTypeParameter) === 0)
+        return undefined;
+    if (completedTypeArgument(checker, receiver, forwarded) !== actual)
+        return undefined;
+    return forwarded === protocolParameter ? protocolDeclaration : singleParameterDeclaration(checker, forwarded);
+}
+function singleParameterDeclaration(checker, parameterType) {
     const declarations = parameterType.symbol?.Declarations;
+    if (declarations === undefined)
+        return undefined;
     let declaration;
-    for (let index = 0; index < (declarations?.length ?? 0); index++) {
+    for (let index = 0; index < declarations.length; index++) {
         admitNativeChecker(checker, "work");
         const candidate = declarations[index];
         if (!IsTypeParameterDeclaration(candidate))
@@ -93,10 +124,7 @@ function resolveGeneratorReturnTypeBinding(checker, sourceReturnType, asynchrono
             return undefined;
         declaration = candidate;
     }
-    if (declaration === undefined)
-        return undefined;
-    admitNativeChecker(checker, "retained");
-    return Object.freeze({ declaration, parameterType, argumentType });
+    return declaration;
 }
 export function resolveSourceYieldInfo(checker, sourceFile, yieldExpression, generatorOf) {
     const completed = Checker_getCompletedYieldSource(checker, sourceFile, yieldExpression);

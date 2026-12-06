@@ -19,6 +19,7 @@ export interface ResolvedSourceGeneratorInfo {
     readonly iterationTypes: ResolvedSourceIterationTypes;
     readonly returnTypeBinding?: {
         readonly declaration: Node;
+        readonly resultParameter: GoPtr<Node>;
         readonly parameterType: Type;
         readonly argumentType: Type;
     };

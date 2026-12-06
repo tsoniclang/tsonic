@@ -3105,6 +3105,43 @@ test("generator capture borrows its declared signature and stops before another 
   }
 });
 
+test("generator capture binds completion to the declared result parameter, not an equal argument or fixed ordinal", () => {
+  const opened = openedModule(`
+    type Left = number;
+    type Right = number;
+    type Alias = Generator<Left,Right,boolean>;
+    interface Reordered<Result,Yield> extends Generator<Yield,Result,boolean> {}
+    interface Closed<Unused> extends Generator<Left,Right,boolean> {}
+    export function* direct(): Generator<Left,Right,boolean> { yield 1; return 2; }
+    export function* aliased(): Alias { yield 3; return 4; }
+    export function* reordered(): Reordered<Right,Left> { yield 5; return 6; }
+    export function* closed(): Closed<Right> { yield 7; return 8; }
+  `);
+  const result = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(result.kind, "ok");
+  const raw = result.value;
+  const headers = raw.protocols.map(row => row.fact.value).filter(value => value?.kind === "generator");
+  assert.equal(headers.length, 4);
+  const protocolParameter = headers[0].returnTypeBinding.protocolParameter;
+  for (const [index, header] of headers.entries()) {
+    const signature = raw.types.signatures[header.signature];
+    assert.deepEqual(signature.declaration, header.declaration);
+    const form = raw.types.types[signature.result.value].form.value;
+    assert.equal(form.kind, "declared");
+    assert.deepEqual(form.declaration, header.resultDeclaration);
+    assert.deepEqual(header.returnTypeBinding.protocolParameter, protocolParameter);
+    const formal = header.returnTypeBinding.resultParameter;
+    if (index === 3) {
+      assert.equal(form.arguments.length, 1);
+      assert.equal(formal, null);
+    } else {
+      const slot = index === 2 ? 0 : 1;
+      assert.deepEqual(formal, form.arguments[slot].parameter);
+      assert.notDeepEqual(formal, form.arguments[1 - slot].parameter);
+    }
+  }
+});
+
 test("value yield capture keeps its own operand, including a genuinely absent operand", async () => {
   const opened = openedModule(`
     export function* pair(left: boolean, right: boolean): Generator<boolean,string,boolean> {

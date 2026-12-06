@@ -298,7 +298,7 @@ function interfaceDeclarations(checker, target) {
     }
     return fragments === undefined ? undefined : Object.freeze(fragments);
 }
-function completedTypeArgument(checker, type, parameter) {
+export function completedTypeArgument(checker, type, parameter) {
     admitNativeChecker(checker, "work");
     if (!hasFlags(type, TypeFlagsObject) || (type.objectFlags & ObjectFlagsReference) === 0)
         return undefined;
