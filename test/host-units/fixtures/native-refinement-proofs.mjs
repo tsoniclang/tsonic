@@ -192,14 +192,14 @@ export async function checkDocumentedRefinementWalkthrough() {
     } },
   ]);
   checkFormalFieldRequirements(answer.value, 4, 0);
-  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 121249, 20658, 2, 6);
+  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 121249, 20648, 2, 6);
 }
 
 export async function checkNativeRefinementWalkthrough() {
   const { loadFrontFixture } = await import("./front/checked-module.mjs");
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  for (const [replace, work, records] of [[false, 118026, 20454], [true, 119212, 20796]]) {
+  for (const [replace, work, records] of [[false, 118026, 20444], [true, 119212, 20786]]) {
     const prepared = await nativeRefinementInput(fixture, replace);
     const result = analyzeHostProgram(prepared);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));

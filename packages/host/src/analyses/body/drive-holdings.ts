@@ -11,6 +11,11 @@ import { bodyFrontier } from "./places.js";
 type Dormant = ReadonlySet<BoundProducerId>;
 export type DriveHoldings = HeldAliases<number, Dormant>;
 
+export interface ReturnedInput {
+  readonly place: PlaceId | null;
+  readonly origins: OriginsId;
+}
+
 function ownedSlot(body: MirBody, place: PlaceId, exposed: ReadonlySet<LocalId> | null): LocalId | undefined {
   const base = body.places[place]?.base;
   if (base?.kind !== "local" || exposed?.has(base.local)) return undefined;
@@ -19,8 +24,12 @@ function ownedSlot(body: MirBody, place: PlaceId, exposed: ReadonlySet<LocalId> 
 }
 
 export function heldAt(body: MirBody, state: DriveHoldings, operand: MirOperand): Dormant | undefined {
-  if (state === null || operand.kind !== "place") return undefined;
-  const base = body.places[operand.place]?.base;
+  return heldPlace(body, state, operand.kind === "place" ? operand.place : null);
+}
+
+function heldPlace(body: MirBody, state: DriveHoldings, place: PlaceId | null): Dormant | undefined {
+  if (state === null || place === null) return undefined;
+  const base = body.places[place]?.base;
   return base?.kind === "local" ? state.get(base.local) : undefined;
 }
 
@@ -45,6 +54,28 @@ export function assignHeld(account: DataflowAccount, body: MirBody, exposed: Rea
   const slot = ownedSlot(body, destination, exposed);
   if (slot === undefined) return { kind: "complete", value: state };
   return replaceHolding(account, state, slot, operand === null ? undefined : heldAt(body, state, operand));
+}
+
+export function returnHeld(account: DataflowAccount, body: MirBody, exposed: ReadonlySet<LocalId> | null,
+  after: DriveHoldings, destination: PlaceId, before: DriveHoldings, source: ReturnedInput | null,
+  arena: RelationalArena, created: BoundProducerId | null): DataflowResult<DriveHoldings> {
+  const read = chargeWork(account, 3);
+  if (read !== null) return read;
+  const slot = ownedSlot(body, destination, exposed);
+  if (slot === undefined) return { kind: "complete", value: after };
+  const known = heldPlace(body, before, source?.place ?? null);
+  if (known !== undefined) return replaceHolding(account, after, slot, known);
+  const lookup = chargeWork(account, 1);
+  if (lookup !== null) return lookup;
+  const value = source === null ? null : arena.origins[source.origins];
+  if (source !== null && value?.id !== source.origins)
+    return bodyFrontier("A returned input retains its own caller Origins before alternatives are joined.");
+  const count = value?.producers.length ?? (created === null ? 0 : 1);
+  const keep = chargeWork(account, count) ?? chargeResultEntries(account, count + 1);
+  if (keep !== null) return keep;
+  const possible = new Set(value?.producers);
+  if (source === null && created !== null) possible.add(created);
+  return replaceHolding(account, after, slot, possible);
 }
 
 export function forgetHeld(account: DataflowAccount, state: DriveHoldings, slot: number): DataflowResult<DriveHoldings> {

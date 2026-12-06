@@ -16,6 +16,7 @@ import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from ".
 import { hasValueOrigins, valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
+import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
 import { admitCreatedCompletion, isCalleeValueProducer } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
@@ -625,7 +626,72 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
 
 export type CallValueEffects =
   | { readonly kind: "primitive"; readonly contents: readonly number[]; readonly unwound: readonly number[] | null }
-  | { readonly kind: "applied"; readonly value: AppliedSummary };
+  | { readonly kind: "applied"; readonly value: AppliedSummary; readonly returnedInputs: readonly (ReturnedInput | null)[] | null };
+
+function returnedInputPlaces(deps: BodyRoundDeps, arena: RelationalArena, applied: AppliedSummary, args: readonly HeldArgument[],
+  captures: readonly CallCaptureTransport[], receiver: PlaceId | null): DataflowResult<readonly (ReturnedInput | null)[] | null> {
+  const account = deps.account;
+  const start = chargeWork(account, 1);
+  if (start !== null) return start;
+  const caller = applied.result.caller;
+  let hasHandle = false;
+  for (let index = 0; index < caller.length; index++) {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const source = caller[index];
+    const bound = source === undefined ? undefined : arena.boundProducers[source.producer];
+    if (bound !== undefined && arena.producers[bound.producer]?.kind === "handle-formation") {
+      hasHandle = true;
+      break;
+    }
+  }
+  if (!hasHandle) return { kind: "complete", value: null };
+  const header = chargeWork(account, 3);
+  if (header !== null) return header;
+  const summary = applied.source;
+  const origins = summary.arena.origins[summary.result];
+  if (origins?.id !== summary.result) return throwInvariant({ owner: "analyses/body", query: null, origin: null,
+    message: "A normal return retains its selected Summary result Origins." });
+  let places: (ReturnedInput | null)[] | null = null;
+  let other = origins.kind === "open" || origins.includesAbsence;
+  for (let position = 0; position < origins.producers.length; position++) {
+    const read = chargeWork(account, 4);
+    if (read !== null) return read;
+    const bound = origins.producers[position];
+    const subject = bound === undefined ? undefined : applied.subjects[bound];
+    const binding = bound === undefined ? undefined : summary.arena.boundProducers[bound];
+    if (subject === undefined || binding === undefined || binding.id !== bound)
+      return throwInvariant({ owner: "analyses/body", query: null, origin: null, message: "A returned value names its actual applied subject." });
+    if (subject.kind === "callee") {
+      other = true;
+      continue;
+    }
+    const source = summary.arena.producers[binding.producer];
+    let place: PlaceId | null = null;
+    let saved: ReturnedInput | null = null;
+    if (source?.path === null) {
+      if (source.kind === "parameter") {
+        const take = chargeWork(account, 1);
+        if (take !== null) return take;
+        const argument = args[source.index];
+        if (argument?.kind === "provided") saved = argument;
+      } else if (source.kind === "capture") {
+        const take = chargeWork(account, 1);
+        if (take !== null) return take;
+        place = captures[source.index]?.place ?? null;
+      } else if (source.kind === "receiver") place = receiver;
+    }
+    const keep = chargeResultEntries(account, (places === null ? 2 : 1) + (saved === null ? 1 : 0));
+    if (keep !== null) return keep;
+    (places ??= []).push(saved ?? { place, origins: subject.value.origins });
+  }
+  if (other && places !== null) {
+    const keep = chargeResultEntries(account, 1);
+    if (keep !== null) return keep;
+    places.push(null);
+  }
+  return { kind: "complete", value: places };
+}
 
 const boundCell = (index: number | undefined): SummaryApplicationInput["cells"][number] | undefined =>
   index === undefined ? undefined : { kind: "cell", index };
@@ -691,7 +757,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
   receiverFields: ProjectedReceiverCall | null, createdUnwind: CreatedCompletion<"unwind"> | null,
-  immutable: ReadImmutableCompletion): DataflowResult<CallValueEffects> {
+  immutable: ReadImmutableCompletion, heldInputs: DriveHoldings): DataflowResult<CallValueEffects> {
   let usePrimitiveContents = receiverFields === null && createdUnwind === null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
@@ -781,7 +847,10 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver, arguments: arguments_, captures: environment.value }] };
   const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind, immutable);
   if (applied.kind !== "complete") return applied;
+  const inputs = heldInputs !== null && operation.destination !== null && summary.returns
+    ? returnedInputPlaces(deps, arena, applied.value, arguments_, captures, receiverPlace) : null;
+  if (inputs !== null && inputs.kind !== "complete") return inputs;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;
-  return { kind: "complete", value: { kind: "applied", value: applied.value } };
+  return { kind: "complete", value: { kind: "applied", value: applied.value, returnedInputs: inputs?.value ?? null } };
 }

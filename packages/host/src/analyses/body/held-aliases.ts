@@ -76,10 +76,14 @@ export function joinHoldings<Slot, Value extends object>(account: DataflowAccoun
       continue;
     }
     paired += 1;
-    let matches = partitions.get(left);
-    let group = matches?.get(right);
     const row = chargeResultEntries(account, 1);
     if (row !== null) return row;
+    if (left === right) {
+      rows.set(slot, left);
+      continue;
+    }
+    let matches = partitions.get(left);
+    let group = matches?.get(right);
     if (group === undefined) {
       const retained = chargeResultEntries(account, matches === undefined ? 4 : 2);
       if (retained !== null) return retained;

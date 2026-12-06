@@ -949,6 +949,75 @@ test("a delayed field read follows the handle's original object, including inter
   }
 });
 
+function checkReturnedHandle(base, handleActivation, succeeds, label) {
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, succeeds ? "ok" : "refused", label + ": " + handleActivation + " " + JSON.stringify(result.diagnostics));
+  if (succeeds) return result.value;
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const read = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "read");
+  assert.equal("value" in result, false);
+  assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
+    [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.body.statements.nodes[0].expression.origin }]]);
+}
+
+function drivesAtSuspensions(program, base, provided) {
+  const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const facts = caller.facts.find(row => row.execution.provided === provided);
+  return facts.suspension.suspensions.map(site => facts.origins.activations.filter(row =>
+    row.point.block === site.block && row.node === site.node).length);
+}
+
+test("returning an incoming handle preserves the selected formation and its late field writes", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const declared = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} ";
+  const select = "function pass(first:Promise<number>,second:Promise<number>,flag:boolean):Promise<number>{";
+  const form = "export async function observe(flag:boolean):Promise<number>{let left:Box;let right:Box;"
+    + "left=new Box();right=new Box();let first:Promise<number>;let second:Promise<number>;"
+    + "first=read(left);second=read(right);let copy:Promise<number>;copy=pass(first,second,flag);";
+  for (const [label, decision, after, succeeds] of [
+    ["wrong object", "return second;", "left.side=1.25;return await copy;", false],
+    ["right object", "return second;", "right.side=1.25;return await copy;", true],
+    ["other alias", "return second;", "right.side=1.25;await copy;return await second;", true],
+    ["already driven", "return second;", "right.side=1.25;await second;copy=pass(first,second,flag);return await copy;", true],
+    ["earlier argument", "return first;", "left.side=1.25;return await copy;", true],
+    ["choice missing a write", "if(flag){return first;}return second;", "right.side=1.25;return await copy;", false],
+    ["both choices ready", "if(flag){return first;}return second;", "left.side=1.25;right.side=2.25;return await copy;", true],
+  ]) {
+    const base = await nativeInt32Input(fixture, declared + select + decision + "}" + form + after + "}", true, ["observe"], {}, libraries);
+    const program = checkReturnedHandle(base, "when-first-driven", succeeds, label);
+    if (!succeeds) continue;
+    const starts = drivesAtSuspensions(program, base, 1);
+    assert.deepEqual(starts, label === "other alias" || label === "already driven" ? [1, 0]
+      : label === "both choices ready" ? [2] : [1], label);
+  }
+});
+
+test("a returned incoming alternative cannot restart another handle in the result", async () => {
+  const fixture = await loadFrontFixture();
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  for (const [choices, prior, expected] of [
+    ["held,foreign", "await held;", [1, 0]], ["foreign,held", "await held;", [1, 0]],
+    ["held,held", "await held;", [1, 0]], ["foreign,held", "", [1]], ["foreign,foreign", "", [0]],
+  ]) {
+    const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+      + "function choose(first:Promise<number>,second:Promise<number>,flag:boolean):Promise<number>{if(flag){return first;}return second;} "
+      + "export async function observe(foreign:Promise<number>,flag:boolean):Promise<number>{let box:Box;box=new Box();box.side=1.25;"
+      + "let held:Promise<number>;held=read(box);" + prior + "let copy:Promise<number>;copy=choose(" + choices + ",flag);return await copy;}";
+    const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const check = () => assert.deepEqual(drivesAtSuspensions(checkReturnedHandle(base, "when-first-driven", true, choices), base, 2), expected);
+    if (choices === "held,foreign") {
+      const reached = await checkActualBodyRoundCuts(check, input => input.tir.owner.endsWith(";observe]") && input.execution.provided === 2);
+      assert.deepEqual(reached, [["Block", 2]]);
+    } else check();
+  }
+});
+
 test("an external formal field precondition remains in the actual summary, not the module's static credits", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", "class Box{side:number;} export function read(box:Box):number{return box.side;}", ["read"]);
