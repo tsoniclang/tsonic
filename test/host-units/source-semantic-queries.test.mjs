@@ -180,6 +180,30 @@ test("generator assignment credits only the actual incoming continuation destina
   assert.throws(() => analyzeHostProgram(input), error => error === reached);
 });
 
+test("a defaulted generator preserves any completion separately from unknown input at its actual yield", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  for (const args of ["Native", "Native,any,unknown"]) {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* stream(n:Native, done:any):Generator<${args}> { yield n; return done; }
+    `, true, ["stream"], {}, suspensionLibrary());
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const body = [...typed.value.bodies.values()].find(candidate => candidate.generator);
+    const protocol = body.root.statements.nodes[0].expression.tsonic.protocol.decision;
+    assert.equal(protocol.kind, "yield");
+    assert.deepEqual([protocol.value, protocol.sent, protocol.completion].map(type => readType(captured.value.types, type)),
+      [{ kind: "primitive", primitive: "int32" }, { kind: "intrinsic", intrinsic: "unknown" }, { kind: "intrinsic", intrinsic: "any" }]);
+    const verify = await tirFixtureBodyVerifier(verifyTir);
+    assert.deepEqual(verify(typed.value.verifierOf(input.snapshot.entryPoint), body), []);
+  }
+});
+
 test("a selected generator publishes a direct yield with its actual operand, resume value and consumer return", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = await directGeneratorInput();
