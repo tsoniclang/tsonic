@@ -427,6 +427,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly emptyCoreInventory: boolean;
   readonly emptyApplicationProviders: boolean;
   readonly emptyObservationInventory: boolean;
+  readonly closedObservationRoles: boolean;
   readonly closedOrdinaryPassing: boolean;
   readonly registeredFixedArrayTypes: boolean;
   readonly closedOrdinaryApplication: boolean;
@@ -450,7 +451,10 @@ interface TupleAnnotation {
   readonly annotation: Node;
 }
 
-type CallCore = NonNullable<Extract<RawMarkers["application"], { readonly kind: "available" }>["value"]>
+type MarkerApplication = NonNullable<Extract<RawMarkers["application"], { readonly kind: "available" }>["value"]>;
+
+type CallCore = MarkerApplication
+  | { readonly role: "target-default"; readonly application: MarkerApplication; readonly provider: RawProviderDeclaration | null }
   | { readonly role: "provider"; readonly receipt: RawProviderDeclaration }
   | { readonly role: "layout-construction"; readonly capture: RawLayoutConstruction; readonly provider: RawProviderDeclaration | undefined }
   | { readonly role: "layout-query"; readonly capture: RawLayoutQuery; readonly provider: RawProviderDeclaration | undefined }
@@ -4235,7 +4239,7 @@ function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: Che
 }
 
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
+  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedObservationRoles" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
@@ -4243,12 +4247,14 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module" || entry.kind === "declaration-provider");
   const closedOrdinaryPassing = contributions.safetyProviders.length === 0 && closedCheckerExtensions;
   const semantics = ExtensionTable.semantics(table);
-  const closedOrdinaryApplication = noRoles && closedOrdinaryPassing &&
+  const closedObservationRoles = noRoles && closedOrdinaryPassing;
+  const closedOrdinaryApplication = closedObservationRoles &&
     semantics.every(module => module.exports.every(entry => entry.kind !== "call-marker"));
   const emptyApplicationProviders = closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module");
   return {
     closedOrdinaryPassing,
+    closedObservationRoles,
     closedOrdinaryApplication,
     emptyApplicationProviders,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
@@ -4329,9 +4335,10 @@ function capturedMarkers(scope: CaptureScope, node: Node, occurrence: NodeId): R
   let application: RawMarkers["application"] = available(null);
   if ((structure !== undefined || field !== undefined || defaultValue !== undefined) && scope.checked.ast.kindName(node) === "KindCallExpression") {
     const selected = scope.callCore.get(occurrence);
-    application = selected !== undefined && selected !== "ordinary" && (selected.role === "struct" && structure !== undefined
-      || selected.role === "field" && field !== undefined || selected.role === "default-value" && defaultValue !== undefined)
-      ? available(selected) : { kind: "unavailable", reason: "incomplete-association", causes: [] };
+    const marker = selected !== "ordinary" && selected?.role === "target-default" ? selected.application : selected;
+    application = marker !== undefined && marker !== "ordinary" && (marker.role === "struct" && structure !== undefined
+      || marker.role === "field" && field !== undefined || marker.role === "default-value" && defaultValue !== undefined)
+      ? available(marker) : { kind: "unavailable", reason: "incomplete-association", causes: [] };
   }
   return { struct: capturedStruct, field: capturedField, defaultValue: capturedDefault, jsString, application };
 }
@@ -7122,10 +7129,20 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
     } else if (marker?.kind === "call-marker" && (marker.marker === "struct" || marker.marker === "field" || marker.marker === "default-value")) {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
-      if (declaration !== undefined && declaration !== null && scope.checked.ast.as.AsCallExpression(node)?.Expression === application.callee.expression
-        && admittedTypeUse(scope, declaration) === application.signatureShape.declaration) {
-        if (!admit(scope, "facts")) return null;
-        scope.callCore.set(invocation.node, { role: marker.marker, declaration });
+      if (declaration !== undefined && declaration !== null && scope.checked.ast.as.AsCallExpression(node)?.Expression === application.callee.expression) {
+        const callable = admittedTypeUse(scope, declaration);
+        if (callable !== undefined && callable === application.signatureShape.declaration) {
+          const provider = marker.marker === "default-value" ? providerDeclaration(scope, callable, declaration) : undefined;
+          if (provider === null) return null;
+          if (provider !== undefined && provider.identity.signatureId === null)
+            return throwInvariant(invariant("A target default provider must retain its selected signature receipt."));
+          if (marker.marker === "default-value" && provider === undefined && !admit(scope, "edges")) return null;
+          const sourceDefault = marker.marker === "default-value" && (provider !== undefined || snapshotDeclaration(scope.program, declaration));
+          if (!admit(scope, "facts", sourceDefault ? 2 : 1)) return null;
+          const selectedMarker = { role: marker.marker, declaration } satisfies MarkerApplication;
+          scope.callCore.set(invocation.node, sourceDefault
+            ? { role: "target-default", application: selectedMarker, provider: provider ?? null } : selectedMarker);
+        }
       }
     } else if (marker === undefined && rawApplication.kind === "call") {
       if (!admit(scope, "edges")) return null;
@@ -7882,13 +7899,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (markers === null) break;
     const application = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
     const noObservation = kind !== "KindCallExpression" || application !== "ordinary" && application?.role === "layout-construction"
+      || scope.closedObservationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
     const empty = coreFacts(reference, scope, noObservation);
     const base = markers === undefined ? empty : { ...empty, markers: available(markers) };
     const row = provider !== undefined ? { ...base, provider: available(provider) }
       : application === "ordinary"
         ? { ...base, provider: available(null) }
-        : application?.role === "provider" ? { ...base, provider: available(application.receipt) } : base;
+        : application?.role === "provider" ? { ...base, provider: available(application.receipt) }
+        : application?.role === "target-default" ? { ...base, provider: available(application.provider) } : base;
     if (input.platformLayouts !== null && kind === "KindVariableDeclaration" && provider !== undefined &&
       provider.identity.memberId === null && provider.identity.signatureId === null) {
       if (!admit(scope, "edges")) break;
