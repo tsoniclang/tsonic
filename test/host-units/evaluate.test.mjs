@@ -896,6 +896,43 @@ test("selected integer comparisons retain exact native values beyond double prec
   }
 });
 
+test("mixed native integer comparisons retain each range, source operator and exact operand order", () => {
+  const signed = comparisonTypes.find(([name]) => name === "int64");
+  const unsigned = comparisonTypes.find(([name]) => name === "uint64");
+  const next = (1n << 53n) + 1n;
+  for (const [left, right] of [[signed, unsigned], [unsigned, signed]]) {
+    for (const [operator, token, compare] of [
+      ["<", "LessThanToken", (first, second) => first < second], ["<=", "LessThanEqualsToken", (first, second) => first <= second],
+      [">", "GreaterThanToken", (first, second) => first > second], [">=", "GreaterThanEqualsToken", (first, second) => first >= second],
+    ]) {
+      const identity = { kind: "mixed-integer-comparison", operator, left: left[0], right: right[0] };
+      const decision = selected(identity, [left[1], right[1]], T.bool);
+      const owner = fixture(`evaluate.mixedOrder.${left[0]}.${token}`, T.bool, builder => builder.block(builder.returns(
+        builder.comparison(builder.id("left", 0, left[1]), token, builder.id("right", 1, right[1]), decision))),
+      [["left", "required", left[1]], ["right", "required", right[1]]]);
+      const number = (type, numerator) => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } });
+      const args = [left[0] === "int64" ? -(1n << 63n) : (1n << 64n) - 1n, right[0] === "int64" ? -1n : (1n << 64n) - 1n];
+      const run = (first, second, maximumArithmeticWork) => product.evaluate(
+        { ...owner.deps, limits: { ...limits, maximumArithmeticWork } }, owner.entry, owner.body,
+        [number(left[1], first), number(right[1], second)], "compile-time", owner.unit);
+      for (const [first, second] of [args, [next, next - 1n], [next - 1n, next], [next, next]]) {
+        const answer = run(first, second, 4096);
+        assert.deepEqual(answer.value.value, { kind: "value", value: { kind: "boolean", type: T.bool, value: compare(first, second) } });
+      }
+      for (const changed of [{ ...identity, left: right[0], right: left[0] }, { ...identity, operator: operator === "<" ? ">" : "<" },
+        { kind: "native-operator", operator, carrier: left[0] }]) {
+        const forged = { ...owner.body, blocks: owner.body.blocks.map(block => ({ ...block, statements: block.statements.map(row =>
+          row.kind !== "assign" || row.value.kind !== "binary" ? row : { ...row, value: { ...row.value, operation: { ...row.value.operation,
+            decision: { ...row.value.operation.decision, operation: changed } } } }) })) };
+        const parsed = mir.parseMir(mir.printMir(forged));
+        assert.equal(parsed.kind, "parsed");
+        assert.equal(owner.verify(parsed.value, owner.deps.selectedNativeFacts).violations.some(row => row.rule === "operation-selected"),
+          true, `crossed ${changed.kind} ${changed.operator} ${changed.left ?? changed.carrier}`);
+      }
+    }
+  }
+});
+
 test("integer comparison geometry, row reads and comparisons share one exact precharged arithmetic allowance", () => {
   const [carrier, type] = comparisonTypes[0];
   const decision = selected({ kind: "native-operator", operator: "<", carrier }, [type, type], T.bool);

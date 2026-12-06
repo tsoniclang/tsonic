@@ -12,6 +12,28 @@ export async function nativeFactsCases(suite, product) {
       assert.equal(product.isNativeBinaryFloatPrimitive(carrier), false, carrier);
   });
 
+  await suite.test("mixed integer order pays each reached platform width before the actual row", () => {
+    const source = { kind: "primitive", type: 0, primitive: "native-int" };
+    const target = { kind: "primitive", type: 1, primitive: "native-uint" };
+    for (let limit = 0; limit <= 5; limit += 1) {
+      const reads = [];
+      const nativeIntegerWidths = new Proxy([{ carrier: "native-int", bits: 41 }, { carrier: "native-uint", bits: 79 }], {
+        get(rows, name, receiver) {
+          if (name === "0" || name === "1") reads.push(name);
+          return Reflect.get(rows, name, receiver);
+        },
+      });
+      let used = 0;
+      const result = product.nativeMixedIntegerOrderOf(source, target, { nativeIntegerWidths }, work => (used += work) <= limit);
+      assert.deepEqual(result, limit === 5 ? { kind: "selected", left: "native-int", right: "native-uint" } : { kind: "resource-stop" });
+      assert.deepEqual(reads, ["0", "0", "1"].filter((_, index) => [2, 4, 5][index] <= limit));
+    }
+    const noWidth = { nativeIntegerWidths: [] };
+    assert.deepEqual(product.nativeMixedIntegerOrderOf(source, target, noWidth, () => true), { kind: "unavailable" });
+    for (const other of [source, { ...target, primitive: "float64" }, { kind: "needs-selected-association", type: 1 }])
+      assert.deepEqual(product.nativeMixedIntegerOrderOf(source, other, noWidth, () => assert.fail("no integer pair")), { kind: "unavailable" });
+  });
+
   await suite.test("selected integer geometry owns exact fixed and supplied native widths without a target-geometry guess", () => {
     const facts = nativeFactsFixture();
     facts.nativeIntegerWidths = [{ carrier: "native-int", bits: 41 }, { carrier: "native-uint", bits: 97 }];

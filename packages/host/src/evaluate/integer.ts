@@ -34,28 +34,39 @@ function integerValue(
   return integer;
 }
 
+function comparisonOperand(values: readonly ConstValue[], position: 0 | 1, site: MirSite): ConstValue {
+  return requirePresent(values[position], { owner: "evaluate", query: null, origin: site.origin,
+    message: position === 0 ? "The comparison has its actual left operand." : "The comparison has its actual right operand." });
+}
+
 function compareNumbers(
-  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" }>,
+  machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "native-operator" | "mixed-integer-comparison" }>,
   result: ConstValue["type"], site: MirSite, values: readonly ConstValue[],
 ): ConstValue | null {
   if (!isNumericComparison(operation.operator))
     return fail("Evaluate needs the actual selected native operation law.", site.origin);
   if (values.length !== 2)
     return fail("A selected integer comparison requires its two actual operands.", site.origin);
-  const left = requirePresent(values[0], { owner: "evaluate", query: null, origin: site.origin, message: "The comparison has its actual left operand." });
-  const right = requirePresent(values[1], { owner: "evaluate", query: null, origin: site.origin, message: "The comparison has its actual right operand." });
-  if (isNativeBinaryFloatPrimitive(operation.carrier))
-    return compareFloating(machine, operation.operator, operation.carrier, result, site, left, right);
-  const geometry = nativeIntegerGeometryOf(operation.carrier, machine.deps.selectedNativeFacts, (work, bits) => {
+  const left = comparisonOperand(values, 0, site);
+  if (operation.kind === "native-operator" && isNativeBinaryFloatPrimitive(operation.carrier))
+    return compareFloating(machine, operation.operator, operation.carrier, result, site, left, comparisonOperand(values, 1, site));
+  const geometryOf = (carrier: NativePrimitive) => nativeIntegerGeometryOf(carrier, machine.deps.selectedNativeFacts, (work, bits) => {
     if (!arithmetic(machine, work, site.origin)) return false;
     return bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin);
   });
+  const firstCarrier = operation.kind === "native-operator" ? operation.carrier : operation.left;
+  const geometry = geometryOf(firstCarrier);
   if (geometry.kind === "resource-stop") return null;
   if (geometry.kind !== "integer") return fail("Evaluate requires the actual selected integer comparison geometry.", site.origin);
-  const first = integerValue(machine, left, operation.carrier, geometry, site);
+  const first = integerValue(machine, left, firstCarrier, geometry, site);
   if (first === null) return null;
-  const second = integerValue(machine, right, operation.carrier, geometry, site);
-  if (second === null || !arithmetic(machine, geometry.bits, site.origin)) return null;
+  const secondCarrier = operation.kind === "native-operator" ? operation.carrier : operation.right;
+  const secondGeometry = operation.kind === "native-operator" ? geometry : geometryOf(secondCarrier);
+  if (secondGeometry.kind === "resource-stop") return null;
+  if (secondGeometry.kind !== "integer" || operation.kind === "mixed-integer-comparison" && firstCarrier === secondCarrier)
+    return fail("Evaluate requires the two selected native integer comparison domains.", site.origin);
+  const second = integerValue(machine, comparisonOperand(values, 1, site), secondCarrier, secondGeometry, site);
+  if (second === null || !arithmetic(machine, Math.max(geometry.bits, secondGeometry.bits), site.origin)) return null;
   return { kind: "boolean", type: result, value: compareOrdered(operation.operator, first, second) };
 }
 
@@ -555,8 +566,9 @@ function binaryIntegers(
   return { kind: "number", type: result, value: { numerator: integer, denominator: 1n, negativeZero: false } };
 }
 
-export function nativeNumericOperation(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"],
+export function nativeNumericOperation(machine: Machine, operation: NativeNumericSelection | Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" }>, result: ConstValue["type"],
   site: MirSite, unwind: MirUnwind | null, values: readonly ConstValue[]): ConstValue | null {
+  if (operation.kind === "mixed-integer-comparison") return compareNumbers(machine, operation, result, site, values);
   if (operation.operator === "++" || operation.operator === "--") {
     const operand = values.length === 1 ? values[0] : undefined;
     if (operand === undefined) return fail("A selected integer update requires its one actual operand.", site.origin);

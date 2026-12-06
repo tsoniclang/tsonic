@@ -7,7 +7,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf,
+import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf,
   nativeCoalescingResultOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
@@ -2094,7 +2094,9 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     verifyProtocolOperation(operation.value, operation.node, input.types, emit);
     const decision = operation.value.decision;
     const selected = decision.operation;
-    if (selected.kind === "floating-arithmetic") {
+    const homogeneousOrder = selected.kind === "native-operator" && (selected.operator === "<" || selected.operator === "<="
+      || selected.operator === ">" || selected.operator === ">=");
+    if (selected.kind === "floating-arithmetic" || selected.kind === "mixed-integer-comparison" || homogeneousOrder) {
       let stopped: Stop | null = null;
       const term = (type: TyId) => (stopped ??= admit({ kind: "row" })) === null ? input.types.terms[type] : null;
       const first = decision.operands[0], second = decision.operands[1];
@@ -2102,13 +2104,30 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         && type >= 0 && !Object.is(type, -0) && type < input.types.terms.length;
       const left = ready(first) ? nativeCarrierOf(input.types, first, term) : null;
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-      const right = ready(second) ? nativeCarrierOf(input.types, second, term) : null;
+      const right = homogeneousOrder && second === first ? left : ready(second) ? nativeCarrierOf(input.types, second, term) : null;
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-      const proof = left === null || right === null ? null : nativeFloatingOperandsOf(left, right, selected.operator,
-        input.selectedNativeFacts, work => admit({ kind: "source-field-proof", work, records: 0 }));
-      if (proof?.kind === "resource-stop") return proof;
-      if (proof?.kind !== "complete" || proof.carrier !== selected.carrier || proof.type !== decision.result || proof.widening !== selected.widening)
-        emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law, operand transport and result carrier.");
+      if (selected.kind === "native-operator") {
+        const result = term(decision.result);
+        if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+        if (decision.operands.length !== 2 || decision.execution.kind !== "pure" || result?.kind !== "primitive" || result.primitive !== "bool"
+          || !(isNativeIntegerPrimitive(selected.carrier) || isNativeBinaryFloatPrimitive(selected.carrier))
+          || left?.kind !== "primitive" || right?.kind !== "primitive" || selected.carrier !== left.primitive || selected.carrier !== right.primitive)
+          emit("operation-type", operation.node, "A one-carrier ordering requires that carrier on both original operands.");
+      } else if (selected.kind === "mixed-integer-comparison") {
+        const pair = left === null || right === null ? null : nativeMixedIntegerOrderOf(left, right, input.selectedNativeFacts,
+          work => (stopped = admit({ kind: "source-field-proof", work, records: 0 })) === null);
+        if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+        const result = term(decision.result);
+        if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+        if (pair?.kind !== "selected" || selected.left !== pair.left || selected.right !== pair.right || result?.kind !== "primitive" || result.primitive !== "bool")
+          emit("operation-type", operation.node, "Integer order requires both original native carriers in operand order and a Boolean result.");
+      } else {
+        const proof = left === null || right === null ? null : nativeFloatingOperandsOf(left, right, selected.operator,
+          input.selectedNativeFacts, work => admit({ kind: "source-field-proof", work, records: 0 }));
+        if (proof?.kind === "resource-stop") return proof;
+        if (proof?.kind !== "complete" || proof.carrier !== selected.carrier || proof.type !== decision.result || proof.widening !== selected.widening)
+          emit("operation-type", operation.node, "Floating arithmetic requires the actual selected law, operand transport and result carrier.");
+      }
     } else if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "integer-to-float") {
       const paid = admit({ kind: "source-field-proof", work: 2, records: 0 });
       if (paid !== null) return { kind: "resource-stop", stop: paid };

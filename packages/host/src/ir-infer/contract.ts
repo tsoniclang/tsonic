@@ -813,6 +813,8 @@ export type ProtocolStepOperation =
   | { readonly kind: "completion" };
 
 export type OperationIdentity =
+  | { readonly kind: "mixed-integer-comparison"; readonly operator: "<" | "<=" | ">" | ">=";
+      readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
   | { readonly kind: "floating-arithmetic"; readonly operator: NativeFloatingOperation; readonly carrier: NativeBinaryFloatPrimitive;
       readonly widening: NativeFloatingWidening | null }
   | { readonly kind: "native-operator"; readonly operator: HirUnaryOperator | HirBinaryOperator; readonly carrier: NativePrimitive }

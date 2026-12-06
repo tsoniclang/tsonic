@@ -457,7 +457,7 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     return;
   }
   const nativeBoolean = operation.kind === "native-operator" && operation.carrier === "bool" && operation.operator === "!";
-  if (operation.kind === "native-operator" && !nativeBoolean) {
+  if (operation.kind === "mixed-integer-comparison" || operation.kind === "native-operator" && !nativeBoolean) {
     const value = nativeNumericOperation(machine, operation, selected.decision.result, site, unwind, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;

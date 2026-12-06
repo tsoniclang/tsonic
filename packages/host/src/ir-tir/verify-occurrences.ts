@@ -900,7 +900,11 @@ export function nativeArrayPolicy<Stop extends object>(native: InferenceNativeFa
 export const verifyOperationShape = (operation: TypedOperation, node: TirNode, emit: TirOccurrenceEmit): void => {
   const decision = operation.decision;
   const identity = decision.operation;
-  if (identity.kind === "floating-arithmetic") {
+  if (identity.kind === "mixed-integer-comparison") {
+    if (node.kind !== "BinaryExpression" || node.tsonic.role !== "comparison" || binaryOperatorOf(node.operatorToken.kind) !== identity.operator
+      || operation.permissionScope !== null || decision.operands.length !== 2 || decision.execution.kind !== "pure")
+      emit("operation-type", node, "mixed integer ordering requires its actual authored comparison");
+  } else if (identity.kind === "floating-arithmetic") {
     const authored = node.kind !== "BinaryExpression" ? null : node.tsonic.role === "assignment"
       ? compoundAssignmentOperatorOf(node.operatorToken.kind) : node.tsonic.role === "arithmetic"
         ? binaryOperatorOf(node.operatorToken.kind) : null;

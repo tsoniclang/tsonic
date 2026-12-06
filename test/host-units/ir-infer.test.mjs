@@ -1296,6 +1296,26 @@ test("floating inference keeps the actual widening position and rejects a lossy 
     "binary floating arithmetic no longer has an ordinary native-operator representation");
 });
 
+test("ordered native integers require exactly the selected source domains, including the platform width", () => {
+  const types = { terms: ["int64", "native-uint", "bool"].map(primitive => ({ kind: "primitive", primitive })), signatures: [signature] };
+  const pair = { kind: "mixed-integer-comparison", operator: "<", left: "int64", right: "native-uint" };
+  const single = { kind: "native-operator", operator: "<", carrier: "int64" };
+  const widths = [{ carrier: "native-uint", bits: 32 }];
+  const run = (operation, operands, nativeIntegerWidths = widths) => {
+    const constraint = { kind: "op", occurrence, operator: "<", operands, result: 2, permissionScope: null };
+    const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
+      decision: { kind: "op", operation: { kind: "selected", operation, operands, result: 2, execution: { kind: "pure" } } } }] };
+    return product.verifyInference(verificationInput({ constraints: [constraintSet([constraint])], types, solution,
+      selectedNativeFacts: { ...verificationInput().selectedNativeFacts, nativeIntegerWidths } })).filter(row => row.rule === "operation-types");
+  };
+  assert.equal(run(pair, [0, 1]).length, 0);
+  assert.equal(run(single, [0, 0]).length, 0);
+  for (const [operation, operands, selectedWidths] of [[single, [0, 1], widths], [pair, [1, 0], widths],
+    [pair, [0, 1], []], [{ ...pair, right: "int64" }, [0, 0], widths], [{ ...pair, operator: ">" }, [0, 1], widths]]) {
+    assert.equal(run(operation, operands, selectedWidths).length, 1, JSON.stringify([operation, operands, selectedWidths]));
+  }
+});
+
 test("every bound of every contribution has its recorded check, and a flow's check states the flow's solved embedding", () => {
   const types = { terms: [{ kind: "primitive", primitive: "float64" }, { kind: "open", group, variable: 0 }], signatures: [signature] };
   const flow = { kind: "flow", occurrence, from: 0, to: 1, role: "initialization", bindings: emptyBindings };

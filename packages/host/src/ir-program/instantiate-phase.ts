@@ -361,6 +361,10 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const { owner, node } = value.declaration;
       return { kind: "copied", value: () => ({ kind: "string-extent", declaration: { owner, node } }) };
     });
+    case "mixed-integer-comparison": return paidPhase(scan, 4, () => {
+      const { operator, left, right } = value;
+      return { kind: "copied", value: () => ({ kind: "mixed-integer-comparison", operator, left, right }) };
+    });
     case "floating-arithmetic": return paidPhase(scan, 4, () => {
       const { operator, carrier, widening } = value;
       return { kind: "copied", value: () => ({ kind: "floating-arithmetic", operator, carrier, widening }) };

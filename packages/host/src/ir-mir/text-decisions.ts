@@ -685,6 +685,12 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         field("widening", () => nullable(() => literals(["left", "right"])), value => value.widening, widening =>
           finish(() => ({ kind: "floating-arithmetic", operator, carrier, widening }))))));
 
+  type IntegerComparison = Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" }>;
+  const integerCarrier: Wire<IntegerComparison["left"]> = literals(["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]);
+  const integerComparison = record<IntegerComparison>("mixed-integer-comparison", () =>
+    field("operator", () => literals(["<", "<=", ">", ">="]), value => value.operator, operator =>
+      field("left", () => integerCarrier, value => value.left, left =>
+        field("right", () => integerCarrier, value => value.right, right => finish(() => ({ kind: "mixed-integer-comparison", operator, left, right }))))));
   const bigintOperation = record<OperationIdentity & { readonly kind: "bigint-operator" }>("bigint-operator", () =>
     field("operator", () => operatorWire, value => value.operator, operator => finish(() => ({ kind: "bigint-operator", operator }))));
 
@@ -724,7 +730,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const nativePart: Wire<NativeArrayConstructionPart> = variants([choice("element", () => nativeElement), choice("spread", () => nativeSpread)],
     (value, path, next) => value.kind === "element" ? nativeElement.write(value, path, next) : nativeSpread.write(value, path, next));
   const exactArrayConstruction = record<NativeArrayConstructionOperation>("exact-array-construction", () =>
-    field("extent", () => literals(["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]), value => value.extent, extent =>
+    field("extent", () => integerCarrier, value => value.extent, extent =>
       field("holding", () => literals(["in-place", "by-reference"]), value => value.holding, holding =>
         field("extentFailure", () => literals(["unwind", "abort"]), value => value.extentFailure, extentFailure =>
           field("allocationFailure", () => literals(["unwind", "abort"]), value => value.allocationFailure, allocationFailure =>
@@ -780,7 +786,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const discard = record<MarkerOperation>("discard", () => finish<MarkerOperation>(() => ({ kind: "discard" })));
 
   const operationIdentity: Wire<OperationIdentity> = variants([
-    choice("native-operator", () => nativeOperation), choice("floating-arithmetic", () => floatingArithmetic), choice("bigint-operator", () => bigintOperation),
+    choice("native-operator", () => nativeOperation), choice("mixed-integer-comparison", () => integerComparison), choice("floating-arithmetic", () => floatingArithmetic), choice("bigint-operator", () => bigintOperation),
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
     choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation),
     choice("string-extent", () => stringExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
@@ -793,6 +799,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     switch (value.kind) {
       case "native-operator": return nativeOperation.write(value, path, next);
       case "floating-arithmetic": return floatingArithmetic.write(value, path, next);
+      case "mixed-integer-comparison": return integerComparison.write(value, path, next);
       case "bigint-operator": return bigintOperation.write(value, path, next);
       case "string-operator": return stringOperation.write(value, path, next);
       case "boolean-operator": return booleanOperation.write(value, path, next);

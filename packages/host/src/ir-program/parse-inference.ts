@@ -1,5 +1,5 @@
 import type { DefId, BodyId, ItemNodeRef, TyId, SigId, LocalRef, NodeRef, Origin } from "../ids/contract.js";
-import type { Diagnostic } from "../diag/contract.js";
+import type { Diagnostic, TextParseResult } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
 import type { NativePrimitive, BindingVector, LiteralValue, MemberKey, MemberOrigin, PassingMode, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { NativeIntegerPrimitive, NativeSumFit, NativeSumInjection } from "../ir-types/contract.js";
@@ -445,7 +445,7 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
 }
 
 export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: OperationIdentity) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["native-operator","floating-arithmetic","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","string-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
+  return atomicText(cursor, next => choice(next, ["native-operator","floating-arithmetic","mixed-integer-comparison","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","string-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","native-sum-projection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -482,6 +482,12 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
         case "string-extent":
           return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
             atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration }, finish)));
+        case "mixed-integer-comparison":
+          return fieldText<"<" | "<=" | ">" | ">=", Root>(cursor, fields, "operator",
+            (next, done) => atomicText(next, current => readStringChoice(current, ["<", "<=", ">", ">="]), done), operator =>
+            fieldText<NativeIntegerPrimitive, Root>(cursor, fields, "left", (next, done) => atomicText(next, readIntegerCarrier, done), left =>
+              fieldText<NativeIntegerPrimitive, Root>(cursor, fields, "right", (next, done) => atomicText(next, readIntegerCarrier, done), right =>
+                atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, operator, left, right }, finish)))));
         case "floating-arithmetic":
           return fieldText<"+" | "-" | "*", Root>(cursor, fields, "operator",
             (next, done) => atomicText(next, current => readStringChoice(current, ["+", "-", "*"]), done), operator =>
@@ -531,9 +537,13 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
     }));
 }
 
+function readIntegerCarrier(cursor: Cursor): TextParseResult<NativeIntegerPrimitive> {
+  return readStringChoice(cursor, ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]);
+}
+
 function nativeArrayFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: NativeArrayConstructionOperation) => TextStep<Root>): TextStep<Root> {
   return fieldText<NativeIntegerPrimitive, Root>(cursor, fields, "extent", (next, done) =>
-    atomicText(next, value => readStringChoice(value, ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]), done), extent =>
+    atomicText(next, readIntegerCarrier, done), extent =>
     fieldText<ReceiverAccess, Root>(cursor, fields, "holding", (next, done) =>
       atomicText(next, value => readStringChoice(value, ["in-place", "by-reference"]), done), holding =>
       fieldText<CheckFailure, Root>(cursor, fields, "extentFailure", (next, done) =>

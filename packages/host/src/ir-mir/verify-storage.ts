@@ -6,7 +6,7 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
-import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, extentReceiver, findSourceNode, read, reversePostorder, selectedStaticField, selectedStaticRead } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
@@ -924,18 +924,27 @@ export function verifyValues(
     }
     if (!reference(decision.result, site)) return null;
     const identity = decision.operation;
-    if (identity.kind === "floating-arithmetic") {
+    if (identity.kind === "floating-arithmetic" || identity.kind === "mixed-integer-comparison") {
       const first = decision.operands[0], second = decision.operands[1];
       const left = first === undefined || !densePosition(first, context.types.terms.length) ? null : nativeCarrierOf(context.types, first, term);
       if (meter.exhausted) return null;
       const right = second === undefined || !densePosition(second, context.types.terms.length) ? null : nativeCarrierOf(context.types, second, term);
       if (meter.exhausted) return null;
-      const proof = left === null || right === null ? null : nativeFloatingOperandsOf(left, right, identity.operator,
-        context.selectedNativeFacts, work => admitWork(meter, work) ? null : meter);
-      if (proof?.kind === "resource-stop") return null;
-      if (value.kind !== "binary" || decision.execution.kind !== "pure" || proof?.kind !== "complete"
-        || proof.carrier !== identity.carrier || proof.type !== decision.result || proof.widening !== identity.widening)
-        report("operation-selected", site);
+      if (identity.kind === "mixed-integer-comparison") {
+        const pair = left === null || right === null ? null : nativeMixedIntegerOrderOf(left, right, context.selectedNativeFacts, work => admitWork(meter, work));
+        if (meter.exhausted) return null;
+        const result = term(decision.result);
+        if (meter.exhausted) return null;
+        if (value.kind !== "binary" || decision.execution.kind !== "pure" || pair?.kind !== "selected" || pair.left !== identity.left
+          || pair.right !== identity.right || result?.kind !== "primitive" || result.primitive !== "bool") report("operation-selected", site);
+      } else {
+        const proof = left === null || right === null ? null : nativeFloatingOperandsOf(left, right, identity.operator,
+          context.selectedNativeFacts, work => admitWork(meter, work) ? null : meter);
+        if (proof?.kind === "resource-stop") return null;
+        if (value.kind !== "binary" || decision.execution.kind !== "pure" || proof?.kind !== "complete"
+          || proof.carrier !== identity.carrier || proof.type !== decision.result || proof.widening !== identity.widening)
+          report("operation-selected", site);
+      }
     } else if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "integer-to-float") {
       const from = term(identity.from);
       if (meter.exhausted) return null;

@@ -48,6 +48,12 @@ export type NativeIntegerFloatingFlowOf = <Stop extends object>(
   from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedLiteralGeometryFacts, admit: (work: number) => Stop | null,
 ) => NativeIntegerFloatingFlow<Stop>;
 export type NativeFloatingWidening = "left" | "right";
+export type NativeMixedIntegerOrder =
+  | { readonly kind: "selected"; readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "resource-stop" };
+export type NativeMixedIntegerOrderOf = (left: NativeCarrierResult, right: NativeCarrierResult,
+  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeMixedIntegerOrder;
 export interface NativeFloatingSelectionFacts extends SelectedFloatingArithmeticFacts, SelectedLiteralGeometryFacts {}
 export type NativeFloatingOperandSelection<Stop> =
   | { readonly kind: "complete"; readonly carrier: NativeBinaryFloatPrimitive; readonly type: TyId;

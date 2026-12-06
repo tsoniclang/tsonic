@@ -115,7 +115,18 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
   const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
   const bodySummaryReads = verificationPasses * program.index.summaries.filter(summary => summary.key.kind === "body").length;
   const formalLookupWork = objectFormalUses * (readyCopiesPerCall * verificationPasses + 1);
-  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
+  const orderingBodies = program.modules.flatMap(module => module.bodies).filter(body =>
+    body.tir?.root.kind === "Block" && body.tir.root.statements.nodes.some(statement => statement.kind === "ForStatement"));
+  assert.equal(orderingBodies.length, 2);
+  for (const { tir } of orderingBodies) {
+    const loop = tir.root.statements.nodes.find(statement => statement.kind === "ForStatement");
+    const { operands, result, operation } = loop.condition.tsonic.operation.decision.decision;
+    assert.equal(operation.kind === "native-operator" && operation.operator === "<" && operands.length === 2 && operands[0] === operands[1], true);
+    assert.equal(program.index.types.terms[operands[0]].primitive, operation.carrier);
+    assert.equal(program.index.types.terms[result].primitive, "bool");
+  }
+  const workBeforeOrderingProof = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
+  const work = workBeforeOrderingProof + orderingBodies.length * verificationPasses * 2;
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
@@ -123,6 +134,7 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
   } });
   assert.equal(bounded(work, records).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
+    ["work", workBeforeOrderingProof, records, workBeforeOrderingProof],
     ["work", work - 1, records, work - 1],
     ["result-entries", work, records - 1, records - 1],
   ]) {

@@ -3,7 +3,7 @@ import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf,
   NativeFloatingArithmeticOf, NativeFloatingFormatSelection, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeFloatingWidth,
-  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission,
+  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerOrderOf,
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
@@ -128,6 +128,17 @@ function integerWidthOf(primitive: NativePrimitive, facts: SelectedLiteralGeomet
   }
   return { kind: "width", bits, signed };
 }
+
+export const nativeMixedIntegerOrderOf: NativeMixedIntegerOrderOf = (left, right, facts, admit) => {
+  if (left.kind !== "primitive" || right.kind !== "primitive" || left.primitive === right.primitive
+    || !isNativeIntegerPrimitive(left.primitive) || !isNativeIntegerPrimitive(right.primitive)) return { kind: "unavailable" };
+  const first = integerWidthOf(left.primitive, facts, admit);
+  if (first.kind === "resource-stop") return first;
+  if (first.kind !== "width") return { kind: "unavailable" };
+  const second = integerWidthOf(right.primitive, facts, admit);
+  if (second.kind === "resource-stop") return second;
+  return second.kind === "width" ? { kind: "selected", left: left.primitive, right: right.primitive } : { kind: "unavailable" };
+};
 
 export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = (primitive, facts, admit) => {
   const shape = integerWidthOf(primitive, facts, admit);

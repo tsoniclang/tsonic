@@ -253,10 +253,11 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, floatingArithmeticSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, stringExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, floatingArithmeticSchema, integerComparisonSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, classTestSchema, arrayExtentOperationSchema, stringExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, sumInjectionSchema, sumProjectionSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
       case "floating-arithmetic": return floatingArithmeticSchema.stage(value);
+      case "mixed-integer-comparison": return integerComparisonSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
       case "string-operator": return stringOperatorSchema.stage(value);
       case "boolean-operator": return booleanOperatorSchema.stage(value);
@@ -288,6 +289,13 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     return { fields: [operator, carrier], value: () => ({ kind: "native-operator", operator: operator.value(), carrier: carrier.value() }) };
   });
   type FloatingArithmetic = Extract<OperationIdentity, { readonly kind: "floating-arithmetic" }>;
+  type IntegerComparison = Extract<OperationIdentity, { readonly kind: "mixed-integer-comparison" }>;
+  const integerComparisonSchema = recordSchema<IntegerComparison>("MixedIntegerComparison", "mixed-integer-comparison", read => {
+    const operator = read("operator", () => enumSchema<IntegerComparison["operator"]>("IntegerOrder", ["<", "<=", ">", ">="]), value => value.operator);
+    const left = read("left", () => nativeIntegerSchema, value => value.left);
+    const right = read("right", () => nativeIntegerSchema, value => value.right);
+    return { fields: [operator, left, right], value: () => ({ kind: "mixed-integer-comparison", operator: operator.value(), left: left.value(), right: right.value() }) };
+  });
   const floatingArithmeticSchema = recordSchema<FloatingArithmetic>(
     "FloatingArithmetic", "floating-arithmetic", read => {
       const operator = read("operator", () => enumSchema<FloatingArithmetic["operator"]>("FloatingArithmeticOperator", ["+", "-", "*"]), value => value.operator);
@@ -360,10 +368,10 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
   const nativeArrayPartSchema = unionSchema<NativeArrayConstructionPart>("NativeArrayConstructionPart", () => [arrayElementSchema, arraySpreadSchema],
     value => value.kind === "element" ? arrayElementSchema.stage(value) : arraySpreadSchema.stage(value));
-  const nativeExtentSchema = enumSchema("NativeArrayExtentCarrier", ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]);
+  const nativeIntegerSchema = enumSchema("NativeIntegerPrimitive", ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]);
   const arrayFailureSchema = enumSchema("ArrayConstructionFailure", ["unwind", "abort"]);
   const exactArrayConstructionSchema = recordSchema<NativeArrayConstructionOperation>("ExactArrayConstruction", "exact-array-construction", read => {
-    const extent = read("extent", () => nativeExtentSchema, value => value.extent);
+    const extent = read("extent", () => nativeIntegerSchema, value => value.extent);
     const holding = read("holding", () => holdingSchema, value => value.holding);
     const extentFailure = read("extentFailure", () => arrayFailureSchema, value => value.extentFailure);
     const allocationFailure = read("allocationFailure", () => arrayFailureSchema, value => value.allocationFailure);
