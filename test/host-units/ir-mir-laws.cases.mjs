@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { selectedMirOwner } from "./fixtures/front/selected-mir.mjs";
 import { EMPTY_BINDINGS, PARAMETRIC, SELECTED_BINDINGS, T, TABLE, bodyId, builders, def, narrowed, signature, typedBody, value } from "./fixtures/lower-mir/typed.mjs";
 
 const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, exhausted: false });
@@ -40,7 +41,11 @@ const ITERATE = { kind: "iterate", asynchronous: false, value: T.int32, completi
   steps: [{ role: "acquire", operation: ACQUIRE, callee: null }, { role: "next", operation: NEXT, callee: null },
     { role: "done", operation: DONE, callee: null }, { role: "value", operation: VALUE, callee: null }] };
 const AWAIT_BARE = { kind: "await", asynchronous: true, value: T.optInt32, completion: T.void, sent: null, thrown: T.unknown, steps: [] };
-const AWAIT_STEP = { ...AWAIT_BARE, steps: [{ role: "await", operation: coreOperation("laws.await", [T.unknown], T.unknown, true), callee: null }] };
+const AWAIT_STEP = { ...AWAIT_BARE, completion: T.optInt32, steps: [{ role: "await", callee: null, operation: { permissionScope: null,
+  decision: { kind: "selected", operands: [T.optInt32], result: T.optInt32, execution: { kind: "suspension" },
+    operation: { kind: "protocol", protocol: "await", asynchronous: true, value: T.optInt32, completion: T.optInt32,
+      yielded: null, sent: null, thrown: T.unknown, steps: [{ role: "await", operation: { kind: "await", route: "immediate" },
+        operands: [T.optInt32], result: T.optInt32 }] } } } }] };
 const YIELD = { kind: "yield", asynchronous: false, value: T.int32, completion: T.void, sent: null, thrown: T.unknown, steps: [] };
 const DELEGATE = { ...YIELD, kind: "delegate", steps: [{ role: "next", operation: NEXT, callee: null }] };
 const INDEX = { decision: { key: { kind: "text", value: "index" }, origins: [], selectedDeclarations: [], primary: null, read: T.int32, write: T.int32,
@@ -89,6 +94,15 @@ function additionalParameter(header, selection) {
 const place = (id, base, storage) => ({ id, base, storage, origin: site("for").origin });
 const p = id => ({ kind: "place", place: id });
 const step = index => ({ protocol: 0, step: index });
+const awaitOptional = (body, resume) => {
+  const at = site("await#step");
+  const localId = body.locals.length;
+  const destination = body.places.length;
+  body.locals.push(local(localId, T.optInt32, { kind: "temporary" }));
+  body.places.push(place(destination, { kind: "local", local: localId }, T.optInt32));
+  body.blocks[0].statements.push({ ...at, kind: "storage-live", local: localId });
+  return { ...at, kind: "await", operand: p(2), destination, resume, unwind: { kind: "escape" }, step: step(0) };
+};
 const selectedModes = (body, given) => ({ ...body, locals: body.locals.map(local => {
   if (local.role.kind === "capture") {
     const row = given.source.captures[local.role.index];
@@ -428,7 +442,7 @@ test("law 3: mutable availability ends at a call, a store, and a write or marker
 test("law 3: a suspension between the check and the use ends mutable availability (point 3)", () => {
   // a[i] is read, the body suspends at an await, and a[i] is read again after resumption.
   const suspended = (body, rechecked) => {
-    body.blocks[7].terminator = { ...site("return"), kind: "await", operand: p(4), destination: 5, resume: 10, unwind: { kind: "escape" }, step: null };
+    body.blocks[7].terminator = awaitOptional(body, 10);
     if (rechecked) {
       body.blocks.push({ ...site("a[i]"), id: 10, statements: [], terminator: { ...site("a[i]"), kind: "check", place: 10, next: 11, unwind: { kind: "escape" } } },
         { ...site("return"), id: 11, statements: [READ()], terminator: returns(p(9)) });
@@ -784,8 +798,8 @@ test("law 3: a value delivered on a suspension's return edge into the local a st
     body.blocks[0].statements.push({ ...site("for"), kind: "storage-live", local: 13 });
     if (destination !== 16) body.blocks[7].statements.push({ ...site("o"), kind: "assign", place: 16, value: { kind: "use", operand: p(2) }, step: null });
     body.blocks[7].terminator = checkOf(17, "o!#3", 10);
-    body.blocks.push(blockOf(10, [readView(17)], { ...site("return"), kind: "yield", operand: p(4), destination: 5, resume: 11,
-      return: { destination, target: 12 }, unwind: { kind: "escape" }, step: null }),
+    body.blocks.push(blockOf(10, [readView(17)], { ...site("yield"), kind: "yield", operand: p(1), destination: 5, resume: 11,
+      return: { destination, target: 12 }, unwind: { kind: "escape" }, step: step(0) }),
     blockOf(11, [readView(17)], returns(p(9))), blockOf(12, [readView(17)], returns(p(9))));
   });
   const lawRules = body => found(body, generator).filter(violation => LAW_RULES.has(violation.rule)).map(violation => violation.rule);
@@ -1327,7 +1341,7 @@ test("a call of an internal body stands at the node that names the body, or is t
 test("law 3: a stable place stays available across a suspension; a mutable one does not", () => {
   const suspendedThen = statement => staged(body => {
     body.blocks[7].terminator = checkOf(12, "o!", 10);
-    body.blocks.push(blockOf(10, [], { ...site("return"), kind: "await", operand: p(4), destination: 5, resume: 11, unwind: { kind: "escape" }, step: null }),
+    body.blocks.push(blockOf(10, [], awaitOptional(body, 11)),
       blockOf(11, [statement], returns(p(9))));
   });
   assert.deepEqual(allAsync(suspendedThen(readView())), []);
@@ -1441,14 +1455,33 @@ const suspendAt = (body, node, kind, named) => {
   body.blocks.push({ ...site("return"), id: 10, statements: [], terminator: { ...site("return"), kind: "return", value: p(9) } });
 };
 
+test("a suspension cannot move to an ordinary return by dropping its selected protocol", async () => {
+  const { lower } = await selectedMirOwner(`
+    export async function hold(flag:boolean):Promise<boolean> {await flag; return flag;}
+    export function* send(flag:boolean):Generator<boolean,boolean,undefined> {yield flag; return flag;}
+  `, ["hold", "send"]);
+  for (const [name, kind] of [["hold", "await"], ["send", "yield"]]) {
+    const { body, context } = lower(name);
+    const block = body.blocks.find(row => row.terminator.kind === kind);
+    const returned = context.source.root.statements.nodes.find(row => row.kind === "ReturnStatement");
+    for (const step of [null, block.terminator.step]) {
+      const crossed = { ...body, blocks: body.blocks.map(row => row === block ? { ...row, terminator: { ...row.terminator,
+        origin: returned.origin, tir: { body: body.body, node: returned.id }, step } } : row) };
+      const result = verifyMir(crossed, context);
+      assert.equal(result.kind, "complete");
+      assert.equal(result.violations.some(row => row.rule === "protocol-step-exact" && row.site.block === block.id),
+        true, `${kind}: ${step === null ? "no step" : "foreign step"}; findings: ${result.violations.map(row => row.rule)}`);
+    }
+  }
+});
+
 test("law 6: a suspension names its protocol, and the step it performs where one is listed", () => {
   const asynchronous = { ...context, source: { ...context.source, asynchronous: true } };
   const generator = { ...context, source: { ...context.source, generator: true } };
   const rules = (given, node, kind, named) => found(changed(body => { suspendAt(body, node, kind, named); }), given)
     .filter(violation => LAW_RULES.has(violation.rule)).map(violation => violation.rule);
   const first = { protocol: 0, step: 0 };
-  // An await whose protocol lists no step names the protocol.
-  assert.deepEqual(rules(asynchronous, "await#bare", "await", first), []);
+  assert.deepEqual(rules(asynchronous, "await#bare", "await", first), ["protocol-step-exact"]);
   assert.deepEqual(rules(asynchronous, "await#bare", "await", null), ["protocol-step-exact"]);
   assert.deepEqual(rules(asynchronous, "await#bare", "await", { protocol: 0, step: 1 }), ["protocol-step-exact"]);
   assert.deepEqual(rules(asynchronous, "await#bare", "await", { protocol: 1, step: 0 }), ["protocol-step-exact"]);
@@ -1457,8 +1490,7 @@ test("law 6: a suspension names its protocol, and the step it performs where one
   assert.deepEqual(rules(asynchronous, "await#step", "await", null), ["protocol-step-exact"]);
   // A step of another role is not an await: the iteration's `next`.
   assert.deepEqual(rules(asynchronous, "for", "await", step(1)), ["protocol-step-exact"]);
-  // At a node that has no await protocol an await names nothing.
-  assert.deepEqual(rules(asynchronous, "return", "await", null), []);
+  assert.deepEqual(rules(asynchronous, "return", "await", null), ["protocol-step-exact"]);
   // A yield and a delegation name their protocol.
   assert.deepEqual(rules(generator, "yield", "yield", first), []);
   assert.deepEqual(rules(generator, "yield", "yield", null), ["protocol-step-exact"]);
@@ -1466,7 +1498,7 @@ test("law 6: a suspension names its protocol, and the step it performs where one
   assert.deepEqual(rules(generator, "yield", "yield", { protocol: 0, step: 3 }), ["protocol-step-exact"]);
   assert.deepEqual(rules(generator, "yield*", "delegate", first), []);
   assert.deepEqual(rules(generator, "yield*", "yield", first), ["protocol-step-exact"]);
-  assert.deepEqual(rules(generator, "return", "yield", null), []);
+  assert.deepEqual(rules(generator, "return", "yield", null), ["protocol-step-exact"]);
   // A suspension at a node the body does not have is reported by the rule of law 10, and by no law rule here.
   const nowhere = { origin: site("return").origin, tir: { body: BODY, node: 9999 } };
   assert.deepEqual(rules(asynchronous, nowhere, "await", null), []);

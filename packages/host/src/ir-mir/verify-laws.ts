@@ -897,7 +897,6 @@ export function verifyLaws(
     const own = place !== undefined && place.base.kind === "local" && densePosition(place.base.local, writes.length) ? place.base.local : -1;
     if (own < 0 || writes[own] !== completionWrites[own]) reportAt("protocol-step-exact", block, statement);
   };
-  const hasRole = (source: SourceNode, role: SourceStep["role"]): boolean => source.steps.some(row => row.some(candidate => candidate.role === role));
   /** The completion test whose result an operand reads, if it reads one. */
   const completionOf = (operand: MirOperand): CompletionResult | undefined =>
     operand.kind === "place" ? completions.get(read(cellOf, operand.place, -1)) : undefined;
@@ -1009,8 +1008,7 @@ export function verifyLaws(
         if (source === undefined) break;
         const reference = terminator.step;
         if (reference === null) {
-          if (source.node.kind === "AwaitExpression" || hasRole(source, "await") || source.protocols.some(protocol => protocol.kind === "await"))
-            reportAt("protocol-step-exact", block.id, null);
+          reportAt("protocol-step-exact", block.id, null);
           break;
         }
         const selected = named(reference, source);
@@ -1036,7 +1034,7 @@ export function verifyLaws(
         // performs if one is listed.
         const reference = terminator.step;
         if (reference === null) {
-          if (source.protocols.some(protocol => protocol.kind === terminator.kind)) reportAt("protocol-step-exact", block.id, null);
+          reportAt("protocol-step-exact", block.id, null);
           break;
         }
         const protocol = densePosition(reference.protocol, source.protocols.length) ? source.protocols[reference.protocol] : undefined;
