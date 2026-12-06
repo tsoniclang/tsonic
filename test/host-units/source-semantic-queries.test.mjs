@@ -7418,6 +7418,94 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
   }
 });
 
+test("lazy handles start only on a possible first drive of that actual held value", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseFacts, printFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  for (const [statements, starts] of [
+    ["await held;await held;", [[0], []]],
+    ["other=held;await other;await held;", [[0], []]],
+    ["await held;other=held;await other;", [[0], []]],
+    ["await held;held=read(v);await held;", [[0], [1]]],
+    ["if(v){await held;}await held;", [[0], [0]]],
+    ["if(v){await held;}else{await held;}await held;", [[0], [0], []]],
+    ["while(v){await held;held=read(v);}await held;", [[0, 1], [0, 1]]],
+    ["other=read(!v);await other;await held;", [[1], [0]]],
+    ["if(v){await held;}else{held=read(!v);}await held;", [[0], [1]]],
+    ["other=held;if(v){other=read(!v);}await other;await held;", [[0, 1], [0]]],
+    ["if(v){await held;}else{held=incoming;}await held;", [[0], []]],
+    ["while(v){other=held;held=read(!v);await other;}await held;", [[0, 1], [0, 1]]],
+  ]) {
+    const source = "async function read(v:boolean):Promise<boolean>{return v;}"
+      + "export async function observe(v:boolean,incoming:Promise<boolean>):Promise<boolean>{let held:Promise<boolean>;let other:Promise<boolean>;held=read(v);"
+      + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+    const account = createAccount(input.limits.dataflow);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", statements);
+    const { facts, verification } = analyzed.value;
+    const actual = [...facts.values()].find(row => verification.tirBody(row.execution.instance).owner.endsWith(";observe]"));
+    const decoded = parseFacts(printFacts(actual));
+    assert.equal(decoded.kind, "parsed");
+    const value = decoded.value, graph = verification.mirBody(value.execution.instance);
+    const check = activations => verifyFacts({ ...value, origins: { ...value.origins, activations } },
+      graph, verification, createAccount(input.limits.dataflow));
+    const { activations, invocations } = value.origins;
+    const contexts = invocations.map(row => row.alternatives[0].context);
+    const events = value.suspension.suspensions;
+    assert.deepEqual(events.map(event => activations.filter(row => row.point.block === event.block).map(row => contexts.indexOf(row.context))), starts, statements);
+    assert.deepEqual(check(activations), { kind: "complete", violations: [] });
+    const notStarted = starts.findIndex(indices => indices.length === 0);
+    if (notStarted >= 0) {
+      const event = events[notStarted];
+      const extra = { ...activations[0], node: event.node, point: { block: event.block, statement: null } };
+      assert.ok(check([...activations, extra]).violations.some(row => row.rule === "suspension-stable-execution"), statements);
+    }
+    if (statements === "other=held;await other;await held;") {
+      const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
+      const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
+      const { verificationStops } = await import("./fixtures/facts-verification.mjs");
+      const formed = graph.blocks[invocations[0].point.block].terminator;
+      const bound = value.arena.origins[invocations[0].alternatives[0].result].producers[0];
+      const first = graph.blocks[events[0].block], second = graph.blocks[events[1].block];
+      const assignments = first.statements.filter(statement => statement.kind === "assign");
+      assert.equal(assignments.length, 2);
+      const unread = new Proxy(graph, { get() { assert.fail("A refused formation cannot reopen the source body."); } });
+      verificationStops(meter => {
+        const checkStop = stop => {
+          assert.equal(formHeld(meter, unread, null, null, formed.destination, bound), stop);
+          return stop;
+        };
+        const exposed = exposedLocals(graph, meter);
+        if (exposed.kind !== "complete") return checkStop(exposed);
+        let state = formHeld(meter, graph, exposed.value, null, formed.destination, bound);
+        if (state.kind !== "complete") return checkStop(state);
+        for (const transfer of assignments) {
+          assert.equal(transfer.value.kind, "use");
+          state = assignHeld(meter, graph, exposed.value, state.value, transfer.place, transfer.value.operand);
+          if (state.kind !== "complete") return checkStop(state);
+        }
+        const before = heldAt(graph, state.value, first.terminator.operand);
+        assert.equal(before.has(bound), true);
+        assert.equal(heldAt(graph, state.value, second.terminator.operand) === before, true);
+        const after = driveHeld(meter, graph, state.value, first.terminator.operand);
+        if (after.kind !== "complete") return checkStop(after);
+        assert.equal(heldAt(graph, after.value, second.terminator.operand).size, 0);
+        assert.equal(before.has(bound), true);
+        return after;
+      });
+    }
+  }
+});
+
 test("a lazy computation checks its original static read on entry to the drive, before either exit", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];

@@ -437,7 +437,7 @@ const analysisLimits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 
 const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "round", "storage", "source", "proof", "calls", "open-calls", "values", "value-flow", "places",
-  "projected-fields", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects", "suspension"]
+  "projected-fields", "held-aliases", "drive-holdings", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects", "suspension"]
   .map(name => resolve(repository, `packages/host/dist/analyses/body/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) =>

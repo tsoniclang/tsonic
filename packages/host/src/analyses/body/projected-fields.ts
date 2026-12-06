@@ -5,13 +5,14 @@ import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, Pro
   RelationalArena, Summary, SummaryCompletionCell, SummaryWrite } from "../../ir-facts/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import type { MemberSelection } from "../../ir-tir/contract.js";
-import { visitMirStorageExposures } from "../../ir-mir/index.js";
+import { exposedLocals } from "./held-aliases.js";
 import type { HeldProjections } from "./projection-effects.js";
 import { interfaceReferenceOperand } from "./projection-effects.js";
 import type { CreatedCompletion, ProjectedBinding, ProjectedReceiverCall } from "./created-results.js";
 import { isCreatedAt } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
 import { orderedRows } from "./source.js";
+import { equalHoldings, joinHoldings, replaceHolding } from "./held-aliases.js";
 import type { BindingVector, Execution } from "../../ir-types/contract.js";
 
 export interface ProjectedStore {
@@ -266,6 +267,7 @@ type FieldRead = "initialized" | "initialized-relative" | FieldUnavailable;
 type FieldContent = OriginsId | FieldUnavailable;
 
 export interface ProjectedFields {
+  readonly exposed: ReadonlySet<LocalId> | null;
   readonly join: (account: DataflowAccount, before: ProjectedState, after: ProjectedState,
     joinContents: JoinContents) => DataflowResult<ProjectedState>;
   readonly equal: typeof equal;
@@ -294,17 +296,6 @@ function complete(value: ProjectedState): DataflowResult<ProjectedState> {
   return { kind: "complete", value };
 }
 
-function replace(account: DataflowAccount, state: ProjectedState, slot: HeldSlot, held: HeldReference | undefined): DataflowResult<ProjectedState> {
-  if (state?.get(slot) === held) return complete(state);
-  if (held === undefined && state?.size === 1) return complete(null);
-  const size = state?.size ?? 0;
-  const stopped = chargeWork(account, size) ?? chargeResultEntries(account, size + (held === undefined ? 1 : 2));
-  if (stopped !== null) return stopped;
-  const next = new Map(state);
-  if (held === undefined) next.delete(slot);
-  else next.set(slot, held);
-  return complete(next);
-}
 
 function store(account: DataflowAccount, state: ReadonlyMap<HeldSlot, HeldReference>,
   held: HeldReference, path: ProjectionPathId, witness: ProjectedStore, weak: WeakStore | null): DataflowResult<ProjectedState> {
@@ -425,100 +416,42 @@ function joinFields(account: DataflowAccount, left: InitializedFields, right: In
 
 function join(account: DataflowAccount, first: ProjectedState, second: ProjectedState, joinContents: JoinContents,
   retainEntry: RetainEntry): DataflowResult<ProjectedState> {
-  if (first === second) return complete(first);
-  if (first === null || second === null) return complete(null);
-  const setup = chargeResultEntries(account, 2);
-  if (setup !== null) return setup;
-  const rows = new Map<HeldSlot, HeldReference>();
-  const partitions = new Map<HeldReference, Map<HeldReference, HeldReference>>();
-  for (const [slot, left] of first) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const right = second.get(slot);
-    if (right === undefined) continue;
-    let matches = partitions.get(left);
-    let group = matches?.get(right);
-    const row = chargeResultEntries(account, 1);
-    if (row !== null) return row;
-    if (group === undefined) {
-      const retained = chargeResultEntries(account, matches === undefined ? 4 : 2);
-      if (retained !== null) return retained;
-      const initialized = joinFields(account, left.initialized, right.initialized, joinContents,
-        left.initialContents === "incoming" && right.initialContents === "incoming" ? retainEntry : null);
-      if (initialized.kind !== "complete") return initialized;
-      group = { initialized: initialized.value, initialContents: left.initialContents === right.initialContents ? left.initialContents : "unknown",
-        relative: left.relative || right.relative };
-      if (matches === undefined) {
-        matches = new Map();
-        partitions.set(left, matches);
-      }
-      matches.set(right, group);
-    }
-    rows.set(slot, group);
-  }
-  return complete(rows.size === 0 ? null : rows);
+  return joinHoldings(account, first, second, (left, right) => {
+    const initialized = joinFields(account, left.initialized, right.initialized, joinContents,
+      left.initialContents === "incoming" && right.initialContents === "incoming" ? retainEntry : null);
+    if (initialized.kind !== "complete") return initialized;
+    return { kind: "complete", value: { initialized: initialized.value, initialContents: left.initialContents === right.initialContents ? left.initialContents : "unknown",
+      relative: left.relative || right.relative } };
+  }, null);
 }
 
 function equal(account: DataflowAccount, first: ProjectedState, second: ProjectedState): boolean {
-  if (first === second) return true;
-  if (first === null || second === null || first.size !== second.size) return false;
-  if (chargeResultEntries(account, 2) !== null) return true;
-  const matches = new Map<HeldReference, HeldReference>();
-  const inverse = new Map<HeldReference, HeldReference>();
-  for (const [slot, left] of first) {
-    if (chargeWork(account, 1) !== null) return true;
-    const right = second.get(slot);
-    if (right === undefined || left.initialContents !== right.initialContents || left.relative !== right.relative
-      || left.initialized.size !== right.initialized.size) return false;
-    const known = matches.get(left);
-    if (known !== undefined) {
-      if (known !== right) return false;
-      continue;
-    }
-    if (inverse.has(right)) return false;
+  return equalHoldings(account, first, second, (left, right) => {
+    if (left.initialContents !== right.initialContents || left.relative !== right.relative || left.initialized.size !== right.initialized.size)
+      return false;
     for (const [field, witness] of left.initialized) {
       if (chargeWork(account, 1) !== null) return true;
       const other = right.initialized.get(field);
       if (other === undefined || witness.value !== other.value || witness.relativeWrite !== other.relativeWrite
         || compareStores(witness, other) !== 0) return false;
     }
-    if (chargeResultEntries(account, 2) !== null) return true;
-    matches.set(left, right);
-    inverse.set(right, left);
-  }
-  return true;
+    return true;
+  });
 }
 
 export function projectedFields(body: MirBody, account: DataflowAccount, projections: HeldProjections | null, scalar: OriginsId,
   fieldOf: (field: ItemNodeRef, bindings: BindingVector, storage: TyId) => DataflowResult<MemberSelection | null>,
   identify: (member: MemberSelection) => ProjectionPathId | DataflowStop, retainEntry: RetainEntry,
   referenceStorage: (storage: TyId) => boolean | DataflowStop): DataflowResult<ProjectedFields> {
-  let exposed: Set<LocalId> | null = null;
+  const escaped = exposedLocals(body, account);
+  if (escaped.kind !== "complete") return escaped;
+  const exposed = escaped.value;
   const local = (place: PlaceId): LocalId | undefined => {
     const base = body.places[place]?.base;
     return base?.kind === "local" ? base.local : undefined;
   };
   const location = (place: HeldLocation | null): HeldSlot | undefined => place === null ? undefined
     : typeof place === "string" ? place : projections?.refined?.get(place) ?? local(place);
-  const expose = (place: PlaceId): DataflowStop | null => {
-    let base = body.places[place]?.base;
-    while (base?.kind === "checked" && base.projection.kind === "refined" && base.place < place) {
-      const step = chargeWork(account, 1);
-      if (step !== null) return step;
-      place = base.place;
-      base = body.places[place]?.base;
-    }
-    const slot = base?.kind === "local" ? base.local : undefined;
-    if (slot === undefined || exposed?.has(slot) === true) return null;
-    const kept = chargeResultEntries(account, exposed === null ? 2 : 1);
-    if (kept !== null) return kept;
-    exposed ??= new Set();
-    exposed.add(slot);
-    return null;
-  };
-  const cut = visitMirStorageExposures(body, { admit: () => chargeWork(account, 1),
-    address: expose, capture: value => value.capture === "captured-value" ? null : expose(value.place) });
-  if (cut !== null) return cut;
   const setup = chargeResultEntries(account, 1);
   if (setup !== null) return setup;
   let paths: Map<MemberSelection, ProjectionPathId> | null = null;
@@ -592,9 +525,9 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
   };
   const hold = (state: ProjectedState, slot: HeldSlot, contents: HeldReference["initialContents"] | null): DataflowResult<ProjectedState> => {
     if (typeof slot === "number" && exposed?.has(slot) === true) return complete(state);
-    if (contents === null) return replace(account, state, slot, undefined);
+    if (contents === null) return replaceHolding(account, state, slot, undefined);
     const group = chargeResultEntries(account, 2);
-    return group ?? replace(account, state, slot, { initialized: new Map(), initialContents: contents, relative: contents === "incoming" });
+    return group ?? replaceHolding(account, state, slot, { initialized: new Map(), initialContents: contents, relative: contents === "incoming" });
   };
   const initialized = (state: ProjectedState, slot: LocalId): DataflowResult<InitializedFields | null> => {
     if (state === null) return { kind: "complete", value: null };
@@ -641,6 +574,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       source: { kind: "initializer", place: call.destination, summary: summary.key }, value }, null);
   };
   return { kind: "complete", value: {
+    exposed,
     join: (account, before, after, joinContents) => join(account, before, after, joinContents, retainEntry), equal, initialize,
     apply(state, place, binding, application, arena, exit, resolve) {
       if (binding.projected === null || state === null) return complete(state);
@@ -698,10 +632,10 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       if (from === to) return complete(state);
       const held = from === undefined ? undefined : state.get(from);
       const remove = consume && from !== undefined && held !== undefined ? from : undefined;
-      if (to === undefined) return remove === undefined ? complete(state) : replace(account, state, remove, undefined);
+      if (to === undefined) return remove === undefined ? complete(state) : replaceHolding(account, state, remove, undefined);
       const incoming = typeof to === "number" && exposed?.has(to) === true ? undefined : held;
-      if (remove === undefined) return replace(account, state, to, incoming);
-      if (incoming === undefined && !state.has(to)) return replace(account, state, remove, undefined);
+      if (remove === undefined) return replaceHolding(account, state, to, incoming);
+      if (incoming === undefined && !state.has(to)) return replaceHolding(account, state, remove, undefined);
       const kept = chargeWork(account, state.size) ?? chargeResultEntries(account, state.size + 1);
       if (kept !== null) return kept;
       const next = new Map(state);
@@ -727,7 +661,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       if (statement.kind === "storage-live" || statement.kind === "storage-dead")
-        return replace(account, state, statement.local, undefined);
+        return replaceHolding(account, state, statement.local, undefined);
       if (statement.kind !== "assign") return complete(state);
       const field = projections?.places.get(statement.place);
       if (field?.kind === "field" && (tracks(field) || field.value === "write-only")) {
@@ -761,7 +695,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         operand = interfaceReferenceOperand(value, target.storage);
       }
       const source = operand?.kind === "place" ? location(operand.place) : undefined;
-      return replace(account, state, slot, source === undefined ? undefined : state.get(source));
+      return replaceHolding(account, state, slot, source === undefined ? undefined : state.get(source));
     },
     completed(state, place) {
       if (state === null) return { kind: "complete", value: null };

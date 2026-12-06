@@ -1,6 +1,6 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, NodeId, OriginsId, PlaceId, ProducerId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, NodeId, OriginsId, PlaceId, ProducerId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
 import type { BoundActivation, HandleDriveWitness, MirPoint, Producer, RelationalArena, Summary, SurvivingLocalWitness, SuspensionValue } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, compareBoundActivations } from "../../ir-facts/index.js";
@@ -16,7 +16,7 @@ import { formedHandleOf } from "./initialization.js";
 import { orderedRows } from "./source.js";
 
 export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle>,
-  operand: OriginsId, node: NodeId, point: MirPoint, activations: BoundActivation[],
+  operand: OriginsId, dormant: ReadonlySet<BoundProducerId> | undefined, node: NodeId, point: MirPoint, activations: BoundActivation[],
   enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null): DataflowResult<readonly HandleDriveWitness[]> {
   const { account } = deps;
   const header = chargeWork(account, 3) ?? chargeResultEntries(account, 1);
@@ -29,7 +29,9 @@ export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, 
   for (let index = 0; index < alternatives.length; index++) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    const selected = formedHandleOf(deps, arena, handles, alternatives[index]);
+    const producer = alternatives[index];
+    if (dormant !== undefined && producer !== undefined && !dormant.has(producer)) continue;
+    const selected = formedHandleOf(deps, arena, handles, producer);
     if (selected.kind !== "complete") return selected;
     const formed = selected.value;
     if (formed === null || formed.summary === null) continue;

@@ -28,6 +28,8 @@ import { caughtValueKind, projectionEffects as createProjectionEffects, heldProj
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, bindReceiverProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./projected-fields.js";
+import { exposedLocals } from "./held-aliases.js";
+import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
@@ -1111,9 +1113,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     || suspensions !== null || immutableOperations !== null || formedHandles !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
+  const tracksDrives = formedHandles !== null && formedHandles.size !== 0 && suspensions !== null
+    && deps.nativeFacts.handleActivation === "when-first-driven";
+  const escaped = tracksDrives && localFields === null ? exposedLocals(mir, account) : null;
+  if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(receiverCalls === null ? {} : { receiverCalls }),
-      ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }) };
+      ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
+      ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
   const readIndices = new Map<NodeId, Map<PlaceId, number>>();
@@ -2394,9 +2401,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (handles !== null && terminator.kind !== "yield" && deps.nativeFacts.handleActivation === "when-first-driven") {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
-        const operand = originsOf(terminator.kind === "await" ? terminator.operand : terminator.iterator);
+        const source = terminator.kind === "await" ? terminator.operand : terminator.iterator;
+        const operand = originsOf(source);
         if (typeof operand !== "number") return operand;
-        const driven = recordHandleDrives(deps, arena, handles, operand, terminator.tir.node, point, activations, (formed, summary) => {
+        const groups = flow?.value.exit[block.id]?.drives;
+        const lookup = groups === undefined ? null : chargeWork(account, 2);
+        if (lookup !== null) return lookup;
+        const dormant = groups === undefined ? undefined : heldAt(mir, groups, source);
+        const driven = recordHandleDrives(deps, arena, handles, operand, dormant, terminator.tir.node, point, activations, (formed, summary) => {
           const pull = chargeWork(account, 1);
           if (pull !== null) return pull;
           const cells = formed.cells ?? callCells(formed.call, summary, [], createdReturns?.get(formed.block) ?? null,
