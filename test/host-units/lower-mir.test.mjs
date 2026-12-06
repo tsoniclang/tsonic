@@ -5958,7 +5958,11 @@ test("WT-11 write: pointer operations are the selected operations at their posit
 
 test("WT-8 runEither: the two closures are created once each, in authored order, before the call", () => {
   const program = wt8().program;
-  const mir = lower(program);
+  const unavailable = verificationContext(program);
+  assert.equal(unavailable.selectedNativeFacts.captureFreeCallableCreation, null);
+  const selected = { ...unavailable, selectedNativeFacts: { ...unavailable.selectedNativeFacts,
+    captureFreeCallableCreation: "native-value" } };
+  const mir = lower(program, [], null, selected);
   // Section 7 part 8, WT-8: "each … callback registration an explicit execution at its declared position". R5.
   const path = walk(mir);
   const first = label => indexOfEvent(path, item => item.node === program.at(label));
@@ -5967,6 +5971,12 @@ test("WT-8 runEither: the two closures are created once each, in authored order,
   const created = label => path.events.filter(item => item.node === program.at(label) && createsClosure(item)).length;
   assert.equal(created("a-closure"), 1);
   assert.equal(created("b-closure"), 1);
+  const unavailableSites = verified(mir, program, unavailable).map(({ rule, site }) => {
+    assert.equal(rule, "operation-selected");
+    assert.equal(site.kind, "instruction");
+    return mir.blocks[site.block].statements[site.statement].tir.node;
+  });
+  assert.deepEqual(unavailableSites, [program.at("a-closure"), program.at("b-closure")]);
 });
 
 // ---- WT-5 -----------------------------------------------------------------------------------
