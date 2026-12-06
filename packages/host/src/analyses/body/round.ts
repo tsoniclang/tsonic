@@ -254,7 +254,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (projections.optionalValues?.has(local.id) === true) kind = "reference-optional";
       }
       if (kind === null && (storage.kind === "shape" || storage.kind === "optional" || storage.kind === "merged-interface"
-        || storage.kind === "declared" && storage.facet === "instance" || storage.kind === "intrinsic" && storage.intrinsic === "unknown")) {
+        || storage.kind === "declared" && storage.facet === "instance" || storage.kind === "intrinsic" && (storage.intrinsic === "unknown" || storage.intrinsic === "any"))) {
         if (referenceProducers === null) {
           const prepared = localReferenceProducers(mir, account);
           if (prepared.kind !== "complete") return prepared;
@@ -266,7 +266,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const producer = localReferenceProducerKind(deps, input, readySource, offered, local);
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
-        if (kind !== null && (offered?.kind === "call" || offered?.kind === "class-allocate"
+        if (kind !== null && kind !== "opaque-input" && (offered?.kind === "call" || offered?.kind === "class-allocate"
           || offered?.kind === "assign" && interfaceReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
@@ -695,7 +695,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const staged = solved.value.arrays;
   const suspensionInputs = !buildFacts || input.suspensionEdges.length === 0 ? null
-    : prepareSuspensions(deps, input, solved.value.entry, empty, absent, (term, block, channel, includesAbsence) => {
+    : prepareSuspensions(deps, input, solved.value.entry, empty, absent, referenceProducers, (term, block, channel, includesAbsence) => {
       const room = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 4);
       if (room !== null) return room;
       const producer = producerId(producers.length);

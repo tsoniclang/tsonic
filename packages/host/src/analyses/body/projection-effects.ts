@@ -20,6 +20,14 @@ import { isOriginFreeProduct, projectOrigins, valueKind } from "./values.js";
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 type ClassAllocation = Extract<MirTerminator, { readonly kind: "class-allocate" }>;
+type Yield = Extract<MirTerminator, { readonly kind: "yield" }>;
+interface YieldInput {
+  readonly kind: "yield-input";
+  readonly site: Yield;
+  readonly place: PlaceId;
+  readonly channel: "sent" | "return";
+  selected: TyId | null;
+}
 type Access = "read" | "write";
 type IncomingFamily = "field" | "array";
 type IncomingRole = "parameter" | "capture" | "receiver";
@@ -67,15 +75,15 @@ export interface HeldProjections {
   readonly caught: boolean;
 }
 
-type ReferenceDestination = MirStatement | Call | ClassAllocation | "control" | "exposure";
+type ReferenceDestination = MirStatement | Call | ClassAllocation | Yield | "control" | "exposure";
 
 function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
-  visit: (local: LocalId, destination: ReferenceDestination) => DataflowStop | null): DataflowStop | null {
-  const observe = (initial: PlaceId, destination: ReferenceDestination): DataflowStop | null => {
+  visit: (local: LocalId, destination: ReferenceDestination, place: PlaceId, channel: YieldInput["channel"] | null) => DataflowStop | null): DataflowStop | null {
+  const observe = (initial: PlaceId, destination: ReferenceDestination, channel: YieldInput["channel"] | null = null): DataflowStop | null => {
     let place = initial;
     for (;;) {
       const base = body.places[place]?.base;
-      if (base?.kind === "local") return visit(base.local, destination);
+      if (base?.kind === "local") return visit(base.local, destination, initial, channel);
       if (base?.kind !== "checked" || base.projection.kind !== "refined" || base.place >= place)
         return null;
       const read = chargeWork(account, 1);
@@ -102,8 +110,13 @@ function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
     const terminator = block.terminator;
     const edges = visitMirControlEdges(terminator, {
       kind: "edges", admit: () => chargeWork(account, 1),
-      visit: (role, _target, destination) => destination === null ? null : observe(destination, role === "normal"
-        && (terminator.kind === "call" || terminator.kind === "class-allocate") && terminator.destination === destination ? terminator : "control"),
+      visit: (role, _target, destination) => {
+        if (destination === null) return null;
+        if (terminator.kind === "yield" && (role === "resume" || role === "suspension-return"))
+          return observe(destination, terminator, role === "resume" ? "sent" : "return");
+        return observe(destination, role === "normal" && (terminator.kind === "call" || terminator.kind === "class-allocate")
+          && terminator.destination === destination ? terminator : "control");
+      },
     });
     if (edges !== null) return edges;
   }
@@ -118,13 +131,13 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
     const copy = copies.get(local);
     if (copy === undefined || destination === copy.statement) return null;
     if (destination === "exposure") return bodyFrontier("A saved projected value cannot lend its temporary storage.");
-    if (destination === "control" || destination.kind === "call" || destination.kind === "class-allocate")
+    if (destination === "control" || destination.kind === "call" || destination.kind === "class-allocate" || destination.kind === "yield")
       return bodyFrontier("A control result cannot replace a saved projected value.");
     return bodyFrontier("A saved projected value has only its actual copy as producer.");
   });
 }
 
-type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation;
+type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation | YieldInput;
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
 export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
@@ -159,7 +172,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (setup !== null) return setup;
   const producers = new Map<LocalId, ReferenceProducer | null>();
-  const stopped = visitReferenceDestinations(body, account, (id, destination) => {
+  const stopped = visitReferenceDestinations(body, account, (id, destination, place, channel) => {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const local = body.locals[id];
@@ -169,6 +182,12 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
     if (previous === undefined) {
       const growth = chargeResultEntries(account, 1);
       if (growth !== null) return growth;
+      if (typeof destination !== "string" && destination.kind === "yield" && channel !== null) {
+        const retain = chargeWork(account, 5) ?? chargeResultEntries(account, 1);
+        if (retain !== null) return retain;
+        producers.set(id, { kind: "yield-input", site: destination, place, channel, selected: null });
+        return null;
+      }
     }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
       || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
@@ -182,8 +201,34 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
 
 export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
   source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
-  statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | null> {
+  statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | "opaque-input" | null> {
   const { account } = deps;
+  const prior = accountFailure(account);
+  if (prior !== null) return prior;
+  if (statement?.kind === "yield-input") {
+    const fields = chargeWork(account, 5);
+    if (fields !== null) return fields;
+    const at = statement.site.tir;
+    const place = input.mir.places[statement.place];
+    if (at.body !== input.tir.body || !input.tir.generator || place?.base.kind !== "local" || place.base.local !== local.id
+      || place.storage !== local.storage) return { kind: "complete", value: null };
+    const storage = deps.typeOf(local.storage);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+    if (storage.kind !== "intrinsic" || storage.intrinsic !== "unknown" && storage.intrinsic !== "any")
+      return { kind: "complete", value: null };
+    const ready = source();
+    if (ready.kind !== "complete") return ready;
+    const qualified = chargeWork(account, 4);
+    if (qualified !== null) return qualified;
+    const node = ready.value.get(at.node);
+    const outcome = node?.kind === "YieldExpression" && node.asteriskToken === null ? node.tsonic.protocol : null;
+    const protocol = outcome?.kind === "decided" && outcome.decision.kind === "yield" ? outcome.decision : null;
+    if (protocol === null || protocol.sent !== input.tir.sent || protocol.completion !== input.tir.completion
+      || (statement.channel === "sent" ? protocol.sent : protocol.completion) !== local.storage) return { kind: "complete", value: null };
+    statement.selected = local.storage;
+    return { kind: "complete", value: "opaque-input" };
+  }
   if (statement == null || statement.tir.body !== input.tir.body) return { kind: "complete", value: null };
   if (statement.kind === "class-allocate") {
     const fields = chargeWork(account, 4);

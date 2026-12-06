@@ -162,11 +162,11 @@ type InlineProduct = Extract<TypeTerm, { readonly kind: "tuple" | "fixed-array" 
 type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
 
 type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
-  | "primitive-sum" | "reference-sum" | OriginFreeProduct | null;
+  | "primitive-sum" | "reference-sum" | "opaque-input" | OriginFreeProduct | null;
 
 export function hasValueOrigins(kind: ValueKind): boolean {
   return kind === "reference" || kind === "array-reference" || kind === "reference-optional"
-    || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum";
+    || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum" || kind === "opaque-input";
 }
 
 export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {

@@ -204,6 +204,65 @@ test("a defaulted generator preserves any completion separately from unknown inp
   }
 });
 
+test("a generator returning its opaque sent value keeps resume and consumer return distinct", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { localReferenceProducerKind, localReferenceProducers } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
+  const { sourceOccurrences } = await import("../../packages/host/dist/analyses/body/source.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const normal = wiring.bodyAnalysis.analyzeBodyRound;
+  let specimen;
+  tester.mock.method(wiring.bodyAnalysis, "analyzeBodyRound", (deps, row) => {
+    if (row.tir.generator) specimen = { deps, row };
+    return normal(deps, row);
+  });
+  for (const channel of ["unknown", "any"]) {
+    const input = await buildNativeInt32Input(fixture, `export function* stream(output:Native):Generator<Native,${channel},${channel}> {return yield output;}`,
+      true, ["stream"], {}, suspensionLibrary());
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
+    const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    const term = block.terminator;
+    for (const [target, place] of [[term.resume, term.destination], [term.return.target, term.return.destination]]) {
+      assert.equal(body.mir.places[place].storage, body.tir.completion);
+      assert.deepEqual(body.mir.blocks[target].terminator.value, { kind: "place", place });
+    }
+    assert.notEqual(term.destination, term.return.destination);
+    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const origins = summary.arena.origins[summary.result];
+    assert.equal(origins.includesAbsence, true);
+    const sources = origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
+    assert.deepEqual(sources.map(row => [row.kind, row.channel, row.block, row.at.node]),
+      [["suspension-input", "sent", block.id, term.tir.node], ["suspension-input", "return", block.id, term.tir.node]]);
+    const { deps, row } = specimen;
+    const account = createAccount(input.limits.dataflow);
+    const source = sourceOccurrences(row.tir, account);
+    const writes = localReferenceProducers(row.mir, account);
+    assert.equal(source.kind, "complete");
+    assert.equal(writes.kind, "complete");
+    const actual = row.mir.blocks.find(block => block.terminator.kind === "yield").terminator;
+    const sent = row.mir.locals[row.mir.places[actual.destination].base.local];
+    const returned = row.mir.locals[row.mir.places[actual.return.destination].base.local];
+    const receipt = writes.value.get(sent.id);
+    assert.equal(receipt.site === actual, true);
+    assert.equal(receipt.selected, null);
+    const ready = () => source;
+    const classify = (local, read, meter = account) => localReferenceProducerKind({ ...deps, account: meter }, row, read, receipt, local);
+    assert.equal(classify(returned, () => assert.fail("crossed place before source lookup")).value, null);
+    assert.equal(classify(sent, () => ({ kind: "complete", value: new Map([[actual.tir.node, row.tir.root]]) })).value, null);
+    assert.equal(receipt.selected, null);
+    const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 100 });
+    assert.equal(classify(sent, () => assert.fail("unpaid source"), stopped) === accountFailure(stopped), true);
+    assert.equal(classify(sent, ready).value, "opaque-input");
+    assert.equal(receipt.selected, sent.storage);
+    if (channel === "unknown") await checkActualBodyRoundCuts(() => {
+      assert.equal(analyzeHostProgram(input).kind, "ok");
+    }, candidate => candidate.tir.generator);
+  }
+});
+
 test("a selected generator publishes a direct yield with its actual operand, resume value and consumer return", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = await directGeneratorInput();

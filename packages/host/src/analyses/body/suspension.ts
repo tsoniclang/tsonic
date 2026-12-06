@@ -5,6 +5,7 @@ import type { Producer, SurvivingLocalWitness, SuspensionValue } from "../../ir-
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
+import type { LocalReferenceProducers } from "./projection-effects.js";
 import type { Assigned } from "./storage.js";
 import { isOriginFreeProduct, valueKind } from "./values.js";
 
@@ -20,6 +21,7 @@ export interface ReachedSuspension {
 }
 
 export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, entries: readonly Assigned[], empty: OriginsId, absent: OriginsId,
+  producers: LocalReferenceProducers | null,
   issue: (term: Event, block: BlockId, channel: Channel, includesAbsence: boolean) => OriginsId | DataflowStop
 ): DataflowResult<ReadonlyMap<BlockId, ReachedSuspension> | null> {
   const account = deps.account;
@@ -52,6 +54,15 @@ export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, e
       if (kind === "absence" || kind === "primitive-optional") return absent;
       if (kind === "reference" || kind === "array-reference" || kind === "callable" || kind === "reference-optional")
         return issue(term, block, channel, kind === "reference-optional");
+      if (kind === null && producers !== null && (channel === "sent" || channel === "return")) {
+        const read = chargeWork(account, 5);
+        if (read !== null) return read;
+        const base = destination.base;
+        const receipt = base.kind === "local" ? producers.get(base.local) : null;
+        if (receipt?.kind === "yield-input" && receipt.site === term && receipt.place === place && receipt.channel === channel
+          && receipt.selected === destination.storage)
+          return issue(term, block, channel, true);
+      }
       return bodyFrontier("A suspension input requires its selected carrier and reference-holding law.");
     };
     const resumeRead = chargeWork(account, 1);
