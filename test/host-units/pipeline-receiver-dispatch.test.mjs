@@ -839,6 +839,42 @@ test("a held reference field without a store still reports the original virtual 
     [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
 });
 
+test("a callee's formal field requirement uses the constructed argument at entry or first drive", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const declarations = "interface Shape {area():number;} class Ready implements Shape {constructor(readonly side:number){} area():number{return this.side;}} "
+    + "class Empty implements Shape {side:number;area():number{return this.side;}} ";
+  for (const [operation, argument, discard] of [
+    ["plain", "new Empty()", false], ["async", "new Empty()", false],
+    ["async", "new Empty()", true], ["async", "new Ready(2)", false],
+  ]) {
+    const plain = operation === "plain";
+    const call = "through(" + argument + ")";
+    const source = declarations + (plain ? "function through(shape:Shape):number" : "async function through(shape:Shape):Promise<number>")
+      + "{return shape.area();} " + (plain ? "export function observe():number" : "export async function observe():Promise<number>")
+      + "{" + (discard ? call + ";return 1.25;" : "return " + (plain ? "" : "await ") + call + ";") + "}";
+    const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const handleActivation of ["when-first-driven", "at-creation"]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts,
+        interfaceReferenceView: "preserve-reference", handleActivation } } };
+      const result = analyzeHostProgram(input);
+      if (argument === "new Ready(2)" || discard && handleActivation === "when-first-driven") {
+        assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+        continue;
+      }
+      const captured = captureSourceBarrier(input);
+      assert.equal(captured.kind, "ok");
+      const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+      const empty = checked.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name.text === "Empty");
+      const read = empty.members.nodes[1].body.statements.nodes[0].expression;
+      assert.equal(result.kind, "refused");
+      assert.equal("value" in result, false);
+      assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
+        [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
+    }
+  }
+});
+
 test("S-7 selects the native constructor and static initialization orders on the same authored program", async () => {
   const fixture = await loadFrontFixture();
   const source = `

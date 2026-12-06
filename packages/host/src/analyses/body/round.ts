@@ -514,6 +514,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let hasReceiverCalls = false;
   let hasIncomingFieldCalls = false;
   let hasFieldPlacements = false;
+  let hasArgumentFieldNeeds = false;
   let hasThrownReference = false;
   let appliedReceiverFields: Set<MemberSelection> | null = null;
   const rememberReceiverFields = (summary: Summary, paths: readonly ProjectionPathId[], access: "read" | "write"): DataflowStop | null => {
@@ -557,6 +558,25 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (paid !== null) return paid;
         const base = mir.places[call.receiver.place]?.base;
         hasIncomingFieldCalls = base?.kind === "local" && base.local === receiverLocal;
+      }
+    }
+    if (objectValues !== null && !hasArgumentFieldNeeds && projections === null && appliedReceiverFields === null
+      && !hasFieldPlacements && !hasReceiverCalls) {
+      const header = chargeWork(account, 2);
+      if (header !== null) return header;
+      if (call.arguments.length !== 0 && summary.arena.projections.length !== 0) {
+        const table = chargeWork(account, 1);
+        if (table !== null) return table;
+        const points = summary.initialization.points;
+        for (let index = 0; index < points.length; index += 1) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const point = points[index];
+          if (point?.kind !== "field-need" || point.subject.kind !== "parameter") continue;
+          const operand = scalarArgument(deps, call, point.subject.index);
+          if (operand.kind !== "complete") return operand;
+          if (operand.value.kind === "place") { hasArgumentFieldNeeds = true; break; }
+        }
       }
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
@@ -687,7 +707,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null
     || referenceReceiver && (projections !== null || hasReceiverCalls || hasFieldPlacements || hasIncomingFieldCalls);
-  const ownedProjection = (projections !== null || appliedReceiverFields !== null || hasFieldPlacements || hasReceiverCalls)
+  const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds;
+  const ownedProjection = (projections !== null || tracksAppliedFields || hasFieldPlacements || hasReceiverCalls)
     && (solved.value.classes !== null || objectValues !== null || projections?.caught === true);
   if (projections !== null && !projections.onlyInline && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
@@ -981,7 +1002,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const entry = localEffects.fieldAtEntry(path, receiverOrigins, values.value, boundProducers, producers, admitUnion);
     return typeof entry === "number" ? joinContents(entry, written) : entry;
   };
-  const fieldFlow = localEffects === null || incomingReceiver === null && !appliesCompletionFields && !hasFieldPlacements && (projections === null && appliedReceiverFields === null && !hasReceiverCalls
+  const fieldFlow = localEffects === null || incomingReceiver === null && !appliesCompletionFields && !hasFieldPlacements && (projections === null && !tracksAppliedFields && !hasReceiverCalls
     || classAllocations === null && (createdReturns === null || objectValues === null) && projections?.caught !== true) ? null
     : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
       const kind = valueKind(deps, storage);
@@ -2155,7 +2176,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return projectionEffects.call(terminator, access, parameter, summary, arena,
             localFields === null || held === null || place === null ? null : identify => {
               const load = localFields.readPathAt(held, place, identify);
-              return load.kind === "complete" ? load.value === "initialized" : load;
+              return load.kind === "complete" ? load.value === "initialized" || load.value === "uninitialized" : load;
             });
         }, createdReturn, createdUnwind, immutable);
       if (applied.kind !== "complete") return applied;
