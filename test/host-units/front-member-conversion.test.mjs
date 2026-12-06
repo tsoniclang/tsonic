@@ -481,8 +481,15 @@ test("object property lowering selects by the full checked occurrence, not shape
     [property.id, property.tsonic.core], [property.name.id, property.name.tsonic.core],
   ]));
   const read = node => [...bodies.values()].find(property => property.initializer.id === node.id).initializer;
-  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read);
+  const noMethod = () => assert.fail("a data property has no method declaration");
+  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, deps.typeWork, noMethod, noMethod);
   assert.deepEqual(lower(sourceShape.members), body.root.properties);
+  const limited = types.createTypePublicationWork({ maximumWork: 10000, maximumCreatedRecords: 3 });
+  const first = sourceShape.members[0];
+  const beforeIdentity = { ...first.origins[0], occurrence: { body: body.body, get node() { assert.fail("the first retained data-property entry was not admitted"); } } };
+  const stopped = lowerObjectProperties(literal, body.body, [{ ...first, origins: [beforeIdentity] }],
+    noMethod, noMethod, limited, noMethod, noMethod);
+  assert.equal(stopped.kind, "resource-limit");
   assert.throws(() => lower([...sourceShape.members, sourceShape.members[0]]), /cannot select two checked members/u);
   const expected = sourceShape.members[0];
   const otherBody = fixture.ids.encodeBodyId({ owner: body.owner, role: "initializer", ordinal: 1 });
@@ -500,6 +507,66 @@ test("object property lowering selects by the full checked occurrence, not shape
   ];
   for (const first of malformed) assert.throws(() => lower(sourceShape.members, { ...literal,
     properties: { loc: literal.properties.loc, nodes: [first, literal.properties.nodes[1]] } }), /plain data-property assignment/u);
+});
+
+test("factory method bodies retain their shared captured slot and their own implementation origins", async () => {
+  const fixture = await loadFrontFixture();
+  const built = fixture.checkedModuleOf("export function make(): { set(): void; get(): boolean } { let slot: boolean; return { set(){slot=true;}, get(){return slot;} }; }");
+  const original = built.raw.tree.statements.nodes[0].body.statements.nodes[1].expression;
+  const owner = built.checked.tree.statements.nodes[0];
+  const literal = owner.body.statements.nodes[1].expression;
+  const slot = owner.body.statements.nodes[0].declarationList.declarations.nodes[0].tsonic.declaration.local;
+  const own = types.readType(built.interner, literal.tsonic.value.views.read.value);
+  const contextual = types.readType(built.interner, literal.tsonic.value.views.contextual.value);
+  const bodies = literal.properties.nodes;
+  assert.deepEqual(bodies.map(method => method.name.text), ["set", "get"]);
+  for (const method of bodies) {
+    assert.equal(method.tsonic.parent, owner.tsonic.definition);
+    const body = built.checked.bodies.find(body => body.body === method.tsonic.body);
+    assert.equal(body.root === method.body, true);
+    assert.equal(body.owner, method.tsonic.definition);
+    assert.deepEqual(body.captures, [slot]);
+    assert.equal(own.members.some(row => row.origins.some(origin => origin.declaration === body.owner)), true);
+    assert.equal(contextual.members.some(row => row.origins.some(origin => origin.declaration === body.owner)), false);
+  }
+  const project = (work, members = own.members, complete = node => bodies.find(method => method.id === node.id), steps = [], syntax = original) => {
+    const notData = () => assert.fail("a method is not an initialized data property");
+    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, work, id => {
+      steps.push(id);
+      return bodies.find(method => method.id === id).tsonic.definition;
+    }, complete);
+  };
+  const limits = (maximumWork, maximumCreatedRecords) => types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+  assert.deepEqual(project(limits(10000, 100)), literal.properties);
+  assert.throws(() => project(limits(10000, 100), contextual.members), /own declared member/u);
+  assert.throws(() => project(limits(10000, 100), [...own.members, own.members[0]]), /cannot select two/u);
+  assert.throws(() => project(limits(10000, 100), [{ ...own.members[0], origins: Array(1) }]), /origin cannot be absent/u);
+  assert.throws(() => project(limits(10000, 100), Array(1)), /member cannot be absent/u);
+  assert.throws(() => project(limits(10000, 100), own.members, undefined, [], {
+    ...original, properties: { ...original.properties, nodes: Array(1) },
+  }), /property cannot be absent/u);
+  for (const dimension of ["work", "created"]) {
+    const width = bodies.reduce((count, method) => count + method.tsonic.definition.length, 0);
+    const maximum = dimension === "work" ? 1 + 2 * width + 7 * bodies.length : 3 + 2 * bodies.length;
+    for (let cap = 0; cap <= maximum; ++cap) {
+      const work = limits(dimension === "work" ? cap : 10000, dimension === "created" ? cap : 100);
+      const steps = [];
+      const result = project(work, own.members, undefined, steps);
+      if (cap === maximum) { assert.deepEqual(result, literal.properties); continue; }
+      assert.equal(result.kind, "resource-limit");
+      const prefix = [...steps];
+      assert.equal(project(work, own.members, undefined, steps) === result, true);
+      assert.deepEqual(steps, prefix);
+    }
+  }
+  const limited = limits(0, 0);
+  const originalStop = types.admitTypePublicationStep(limited, 1);
+  assert.equal(project(limits(10000, 100), own.members, () => originalStop) === originalStop, true);
+  const beforeSyntax = 1 + own.members.reduce((sum, member) => sum + 3 + member.origins[0].declaration.length, 0);
+  const unread = [...original.properties.nodes];
+  Object.defineProperty(unread, 0, { get: () => assert.fail("the first syntax slot was not admitted") });
+  const waiting = project(limits(beforeSyntax, 100), own.members, undefined, [], { ...original, properties: { ...original.properties, nodes: unread } });
+  assert.equal(waiting.kind, "resource-limit");
 });
 
 test("an imported data property's source occurrence stays in its own module even when another node has the same ID", async () => {

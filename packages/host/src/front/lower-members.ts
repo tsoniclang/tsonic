@@ -1,4 +1,4 @@
-import type { BodyId, NodeId, RawComponentId, RawTypeId, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, RawComponentId, RawTypeId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { Member, MemberInventoryEntry, MemberOrigin, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
@@ -71,16 +71,62 @@ export function lowerMemberHeader(context: MemberKeyLowering, member: RawMemberH
 }
 
 export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.SyntaxPhase>, body: BodyId, members: readonly Member[],
-  coreOf: (node: NodeId) => Hir.HirCoreCapture, valueOf: (node: Hir.Expression<Hir.SyntaxPhase>) => Hir.Expression<Hir.CheckedPhase>):
-  Hir.NodeList<Hir.ObjectLiteralElementLike<Hir.CheckedPhase>> {
-  const selections = new Map<NodeId, Member>();
-  for (const member of members) for (const origin of member.origins) {
-    if (origin.kind !== "source-member" || origin.occurrence.body !== body) continue;
-    if (selections.has(origin.occurrence.node))
-      throw new TypeError("front: a data-property occurrence cannot select two checked members");
-    selections.set(origin.occurrence.node, member);
+  coreOf: (node: NodeId) => Hir.HirCoreCapture, valueOf: (node: Hir.Expression<Hir.SyntaxPhase>) => Hir.Expression<Hir.CheckedPhase>,
+  work: TypePublicationWork, definitionOf: (node: NodeId) => DefId,
+  methodOf: (node: Hir.MethodDeclaration<Hir.SyntaxPhase>, definition: DefId) =>
+    Hir.MethodDeclaration<Hir.CheckedPhase> | TypePublicationStop | LiteralStop):
+  Hir.NodeList<Hir.ObjectLiteralElementLike<Hir.CheckedPhase>> | TypePublicationStop | LiteralStop {
+  const stopped = admitTypePublicationStep(work, 1, 3);
+  if (stopped !== null) return stopped;
+  const selections = new Map<NodeId | DefId, Member>();
+  for (let position = 0; position < members.length; ++position) {
+    const read = admitTypePublicationStep(work);
+    if (read !== null) return read;
+    const member = members[position];
+    if (member === undefined) throw new TypeError("front: a checked object member cannot be absent");
+    const origins = member.origins;
+    const method = member.kind === "method";
+    for (let index = 0; index < origins.length; index += 1) {
+      const slot = admitTypePublicationStep(work);
+      if (slot !== null) return slot;
+      const origin = origins[index];
+      if (origin === undefined) throw new TypeError("front: a checked member origin cannot be absent");
+      if (method && origin.kind === "declared") {
+        const declaration = origin.declaration;
+        const retain = admitTypePublicationStep(work, 1 + declaration.length, 1);
+        if (retain !== null) return retain;
+        if (selections.has(declaration)) throw new TypeError("front: a method declaration cannot select two checked members");
+        selections.set(declaration, member);
+      } else if (origin.kind === "source-member" && origin.occurrence.body === body) {
+        const retain = admitTypePublicationStep(work, 1, 1);
+        if (retain !== null) return retain;
+        const id = origin.occurrence.node;
+        if (selections.has(id)) throw new TypeError("front: a data-property occurrence cannot select two checked members");
+        selections.set(id, member);
+      }
+    }
   }
-  return { loc: node.properties.loc, nodes: node.properties.nodes.map(property => {
+  const nodes: Hir.ObjectLiteralElementLike<Hir.CheckedPhase>[] = [];
+  const list = node.properties;
+  const source = list.nodes;
+  for (let index = 0; index < source.length; ++index) {
+    const read = admitTypePublicationStep(work, 1, 1);
+    if (read !== null) return read;
+    const property = source[index];
+    if (property === undefined) throw new TypeError("front: an object property cannot be absent");
+    if (property.kind === "MethodDeclaration") {
+      const slot = admitTypePublicationStep(work, 2);
+      if (slot !== null) return slot;
+      const definition = definitionOf(property.id);
+      const key = admitTypePublicationStep(work, 1 + definition.length);
+      if (key !== null) return key;
+      if (selections.get(definition)?.kind !== "method")
+        throw new TypeError("front: an object method requires its own declared member, not its contextual signature");
+      const method = methodOf(property, definition);
+      if (method.kind !== "MethodDeclaration") return method;
+      nodes.push(method);
+      continue;
+    }
     if (property.kind !== "PropertyAssignment" || property.name.kind !== "Identifier" ||
       property.modifiers !== null || property.postfixToken !== null || property.type !== null)
       throw new TypeError("front: checked object property must be a plain data-property assignment");
@@ -89,8 +135,9 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
       throw new TypeError("front: object data-property requires its actual checked member occurrence");
     const key: Hir.CapturedFact<Member["key"]> = { kind: "available", value: selected.key };
     const origins: Hir.CapturedFact<Member["origins"]> = { kind: "available", value: selected.origins };
-    return { ...property, modifiers: null, postfixToken: null, type: null, initializer: valueOf(property.initializer),
+    nodes.push({ ...property, modifiers: null, postfixToken: null, type: null, initializer: valueOf(property.initializer),
       name: { ...property.name, tsonic: { core: coreOf(property.name.id), role: "property-name", key, origins } },
-      tsonic: { core: coreOf(property.id), key, origins } };
-  }) };
+      tsonic: { core: coreOf(property.id), key, origins } });
+  }
+  return { loc: list.loc, nodes };
 }

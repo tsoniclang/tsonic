@@ -186,7 +186,7 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
     const classMember = next.kind !== "PropertyDeclaration" && next.kind !== "ClassStaticBlockDeclaration" && next.kind !== "SemicolonClassElement"
       && (!isClassCallable(next) || (next.kind === "GetAccessor" || next.kind === "SetAccessor") && next.body === null)
-      || parent?.kind === "ClassDeclaration";
+      || parent?.kind === "ClassDeclaration" || next.kind === "MethodDeclaration" && parent?.kind === "ObjectLiteralExpression";
     if ((next.kind === "GetAccessor" || next.kind === "SetAccessor") && parent?.kind === "ClassDeclaration" && next.body?.kind !== "Block")
       throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
     if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias && !indexedPattern)
@@ -1465,9 +1465,16 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const shape = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
       if (body === undefined || shape?.kind !== "shape")
         throw new TypeError("front: an object literal requires its actual checked member shape and source body");
-      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine,
-        properties: lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property), child => expression(lowering, child)),
-        tsonic: aggregate } };
+      const properties = lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property),
+        child => expression(lowering, child), lowering.typeWork, id => definitionOf(lowering, id), (method, identity) => {
+          const parent = nestedCallableParent(lowering, identity);
+          if (typeof parent !== "string") return parent;
+          const prepared = namedCallableFields(lowering, declarationLowering(lowering), method, identity, parent);
+          return prepared.kind === "complete" ? { ...headerOf(method), kind: method.kind,
+            modifiers: lowerCheckedModifiers(method.modifiers), ...prepared.value } : prepared;
+        });
+      if ("kind" in properties) return properties;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine, properties, tsonic: aggregate } };
     }
     case "ElementAccessExpression": {
       const use = lowering.memberUses.get(node.id);
@@ -1942,17 +1949,14 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);
       members.push({ ...common, kind: member.kind, body: root, tsonic: { ...facts, definition: identity, body } });
-    } else if (isClassCallable(member)) {
+    } else if (member.kind === "Constructor") {
       const callable = declaredCallableBody(lowering, member, definition);
       if (callable.kind !== "complete") return callable;
-      const shape = { ...common, ...callable.value, fullSignature: null, asteriskToken: null };
-      if (member.kind === "Constructor") members.push({ ...shape, kind: member.kind });
-      else {
-        const name = propertyName(context, member.name, identity);
-        if (name.kind !== "complete") return name;
-        const postfixToken = member.postfixToken === null ? null : token(member.postfixToken);
-        members.push({ ...shape, kind: member.kind, name: name.value, postfixToken });
-      }
+      members.push({ ...common, ...callable.value, fullSignature: null, asteriskToken: null, kind: member.kind });
+    } else if (isClassCallable(member)) {
+      const prepared = namedCallableFields(lowering, context, member, identity, definition);
+      if (prepared.kind !== "complete") return prepared;
+      members.push({ ...common, kind: member.kind, ...prepared.value });
     } else {
       return throwInvariant(invariant("A class member of an unwritten kind passed the written-kinds check."));
     }
@@ -1969,6 +1973,16 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
 type CheckedWork =
   | { readonly kind: "expression"; readonly node: Hir.Expression<Syntax>; readonly owner: DefId }
   | { readonly kind: "statement"; readonly node: Hir.Statement<Syntax>; readonly owner: DefId };
+
+function namedCallableFields(lowering: Lowering, context: DeclarationLowering, member: Exclude<WrittenClassCallable, Hir.ConstructorDeclaration<Syntax>>,
+  identity: DefId, parent: DefId): ConversionResult<Omit<Hir.MethodDeclaration<Checked>, keyof Hir.NodeHeader | "kind" | "modifiers">> {
+  const callable = declaredCallableBody(lowering, member, parent);
+  if (callable.kind !== "complete") return callable;
+  const name = propertyName(context, member.name, identity);
+  if (name.kind !== "complete") return name;
+  return { kind: "complete", value: { ...callable.value, fullSignature: null, asteriskToken: null, name: name.value,
+    postfixToken: member.postfixToken === null ? null : token(member.postfixToken) } };
+}
 
 function isExpression(node: Hir.SyntaxNode<Syntax>): node is Hir.Expression<Syntax> {
   return expressionKinds.includes(node.kind);
@@ -2014,6 +2028,11 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
     if (work.kind === "expression") {
       if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
         yield { kind: "expression", node: child.initializer, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "MethodDeclaration") {
+        const methodOwner = ownerOf(child.id);
+        if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
+        yield* callableChildren(child, methodOwner);
+      }
       else if (isExpression(child) && !(node.kind === "PropertyAccessExpression" && child === node.name))
         yield { kind: "expression", node: child, owner };
     } else if (node.kind === "Block" || node.kind === "ModuleBlock") {
@@ -2160,6 +2179,15 @@ function callableAnnotation(core: Hir.HirCoreCapture, memory: Hir.CheckedCallabl
     signatures: [{ declaration: definition, role: "api-body", signature, body }] };
 }
 
+function nestedCallableParent(lowering: Lowering, definition: DefId): DefId | TypePublicationStop {
+  const owner = admitTypePublicationStep(lowering.typeWork, 1 + definition.length, 5);
+  if (owner !== null) return owner;
+  const path = decodeDefId(definition);
+  if (path.kind !== "decoded" || path.value.segments.length === 0)
+    return throwInvariant(invariant("A nested callable must retain its own declaration path."));
+  return encodeDefId({ module: path.value.module, segments: path.value.segments.slice(0, -1) });
+}
+
 function buildClosure(lowering: Lowering, node: ClosureSyntax, value: Hir.CheckedValue):
   ConversionResult<Hir.ArrowFunction<Checked> | Hir.FunctionExpression<Checked>> {
   const stop = admitTypePublicationStep(lowering.typeWork, 2, 2);
@@ -2168,12 +2196,8 @@ function buildClosure(lowering: Lowering, node: ClosureSyntax, value: Hir.Checke
     (definition, body, original, parameters) => {
       const signature = signatureOf(lowering, original);
       if (signature.kind !== "complete") return signature;
-      const owner = admitTypePublicationStep(lowering.typeWork, 1 + definition.length, 5);
-      if (owner !== null) return owner;
-      const path = decodeDefId(definition);
-      if (path.kind !== "decoded" || path.value.segments.length === 0)
-        return throwInvariant(invariant("A closure must retain its own nested declaration path."));
-      const parent = encodeDefId({ module: path.value.module, segments: path.value.segments.slice(0, -1) });
+      const parent = nestedCallableParent(lowering, definition);
+      if (typeof parent !== "string") return parent;
       if (value.views.read.kind === "available") {
         const paid = admitTypePublicationStep(lowering.typeWork, 3);
         if (paid !== null) return paid;
