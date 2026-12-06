@@ -2,10 +2,28 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, TypeBinding } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, artifactBindingsKey } from "../ir-types/index.js";
+import { admitMemberKeyEncoding, artifactBindingsKey, executionKey } from "../ir-types/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
-import type { EscapeTarget, FactsSite, FactsVerificationContext, RelationalOwner } from "./contract.js";
+import type { EscapeTarget, FactsSite, FactsVerificationContext, RelationalOwner, SuspensionEvidence } from "./contract.js";
+
+export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution):
+  DataflowResult<SuspensionEvidence | null> {
+  const key = admitExecutionIdentity(execution, account) ?? chargeWork(account, 1);
+  if (key !== null) return key;
+  const value = context.suspensionEvidenceOf(execution);
+  const stop = accountFailure(account) ?? chargeWork(account, 1);
+  if (stop !== null) return stop;
+  if (value === null) return { kind: "complete", value: null };
+  const owner = value.execution;
+  if (owner === null) {
+    const read = chargeWork(account, 2);
+    return read ?? { kind: "complete", value: value.events.length === 0 && value.handles.length === 0 ? value : null };
+  }
+  if (owner === execution) return { kind: "complete", value };
+  const identity = admitExecutionIdentity(owner, account);
+  return identity ?? { kind: "complete", value: executionKey(owner) === executionKey(execution) ? value : null };
+}
 
 export function admitEscapeIdentity(target: EscapeTarget, account: DataflowAccount): DataflowStop | null {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 4);

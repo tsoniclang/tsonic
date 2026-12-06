@@ -18,7 +18,7 @@ import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
-import { admitCreatedCompletion, isCalleeValueProducer } from "./created-results.js";
+import { admitCreatedCompletion, calleeValueRole } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
 
 export type CallCaptureTransport = { readonly place: PlaceId } & (
@@ -555,7 +555,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const bound = requirePresent(summary.arena.boundProducers[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "Canonical application retains every actual source bound subject." });
     const producer = summary.arena.producers[bound.producer];
-    if (isCalleeValueProducer(summary, producer) && value.subjects[index]?.kind === "callee") continue;
+    if (calleeValueRole(summary, producer) !== null && value.subjects[index]?.kind === "callee") continue;
     if (producer === undefined || producer.kind !== "parameter" && producer.kind !== "capture"
       && !(producer.kind === "receiver" && hasPhysicalReceiver(operation)
         && operation.receiver !== null)
@@ -828,7 +828,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     const work = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
     if (work !== null) return work;
     const producer = summary.arena.producers[bound.producer];
-    if (isCalleeValueProducer(summary, producer)) continue;
+    if (calleeValueRole(summary, producer) !== null) continue;
     const actual = bindIncomingValue(project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins, receiver, receiverPlace);
     if (typeof actual !== "number") return actual;
     entries.push({ formal: bound.id, actual });

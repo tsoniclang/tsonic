@@ -1,12 +1,12 @@
 import { summaryDefinition, summaryPositionKey } from "./summary-key.js";
 import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import { admitOwnerIdentity, recordFinding } from "./verification.js";
+import { admitOwnerIdentity, readSuspensionEvidence, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
 import { resolveSummaryPosition, sameSummary } from "./verify-position.js";
 import { initializationEquals, summaryEquals } from "./summary-equals.js";
 import { verifyInitialization } from "./verify-initialization.js";
-import { matchesHandleCompletions, readSuspensionEvidence } from "./verify-suspension.js";
+import { matchesHandleCompletions } from "./verify-suspension.js";
 import type { Violation } from "../diag/contract.js";
 import type { SigId, TyId } from "../ids/contract.js";
 import type { Signature } from "../ir-types/contract.js";

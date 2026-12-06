@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirApplication, TirArgument } from "../ir-tir/contract.js";
 import { sameForwardedFormalResult } from "../ir-tir/index.js";
-import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
+import { admitArtifactIdentity, admitOwnerIdentity, readSuspensionEvidence, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
 import { admitSummaryIdentity, plainCallSummary, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { Violation } from "../diag/contract.js";
@@ -29,7 +29,7 @@ import { countedLoops, countedSyntax } from "./counted-loops.js";
 import { boundsRechecks } from "./bounds-rechecks.js";
 import { fieldRefinements } from "./field-refinements.js";
 import { sameSummary } from "./verify-position.js";
-import { matchesSuspensionWitness, readSuspensionEvidence } from "./verify-suspension.js";
+import { matchesSuspensionWitness } from "./verify-suspension.js";
 
 function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
   const paid = chargeWork(account, 1 + actual.guards.length);

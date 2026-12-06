@@ -1,16 +1,18 @@
 import type { DataflowResult } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, ProducerId, ValueContextId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, ProducerId, ValueContextId } from "../../ids/contract.js";
 import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
 import type { BoundProducer, CallbackExchange, OpenBoundary, Origins, Producer, RelationalArena, SummaryRetention, ValueContext } from "../../ir-facts/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
+import type { ReceivedHandles } from "./created-results.js";
 
 type Subjects = Pick<RelationalArena, "producers" | "boundProducers" | "origins" | "boundaries">;
 type SelectedCallback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
-export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly ValueContext[], handles: number, callbacks: readonly SelectedCallback[]):
+export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly ValueContext[], handles: number, callbacks: readonly SelectedCallback[],
+  received: ReadonlyMap<BlockId, ReceivedHandles> | null, bindings: BoundProducer[], removedLocals: number):
   DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[] }> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
@@ -27,6 +29,25 @@ export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly Val
   }
   const selected: SelectedCallback[] = [];
   const image = new Map<ValueContextId, ValueContextId>();
+  if (received !== null) for (const factory of received.values()) {
+    for (const handle of factory.subjects.values()) {
+      const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 1);
+      if (paid !== null) return paid;
+      const original = source[handle.context];
+      const position = handle.producer - removedLocals;
+      const row = bindings[position];
+      if (original?.id !== handle.context || row?.id !== position || row.context !== handle.context)
+        return bodyFrontier("A summary retains the bound result and the applied formation context of that particular call.");
+      const id = valueContextId(contexts.length);
+      if (id === original.id) contexts.push(original);
+      else {
+        const replace = chargeResultEntries(account, 2);
+        if (replace !== null) return replace;
+        bindings[position] = { ...row, context: id };
+        contexts.push({ ...original, id });
+      }
+    }
+  }
   for (let position = 0; position < callbacks.length; position += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -60,7 +81,7 @@ interface LocalInterval {
 }
 
 export function projectSummarySubjects(deps: BodyRoundDeps, arena: Subjects, local: LocalInterval,
-  retention: readonly SummaryRetention[]): DataflowResult<Subjects & { readonly retention: readonly SummaryRetention[] }> {
+  retention: readonly SummaryRetention[]): DataflowResult<Subjects & { readonly boundProducers: BoundProducer[]; readonly retention: readonly SummaryRetention[] }> {
   const { account } = deps;
   const { firstProducer, firstBound, length } = local;
   const pastProducer = firstProducer + length;

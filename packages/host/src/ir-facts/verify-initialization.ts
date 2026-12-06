@@ -12,8 +12,7 @@ import { executionInput, matchesAppliedField, matchesDeferredField, matchesDirec
 import type { ReadFieldValues } from "./verify-field-input.js";
 import { boundCallSummary, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
 import { handleTargetAt, nodeOwnedBy, ownerKey, sameFieldProjection, validIndex } from "./verify-relations.js";
-import { readSuspensionEvidence } from "./verify-suspension.js";
-import { admitOwnerIdentity, recordFinding } from "./verification.js";
+import { admitOwnerIdentity, readSuspensionEvidence, recordFinding } from "./verification.js";
 import { resolveSummaryPosition, sameSource, sameSubject, sameSummary, subjectProducer } from "./verify-position.js";
 
 function compareConditions(first: Condition, second: Condition,

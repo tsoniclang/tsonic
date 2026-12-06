@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedProducerValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
@@ -324,8 +324,10 @@ export function presentOrigins(deps: BodyRoundDeps, values: ValueOrigins, id: Or
   return internValue(deps, values, source.producers, false, source.kind === "open" ? source.boundaries : noBoundaries, admit);
 }
 
+export type CompletionImage = BoundProducerId | ((value: AppliedProducerValue) => BoundProducerId | DataflowStop) | null;
+
 export function appliedOrigins(deps: BodyRoundDeps, values: ValueOrigins, value: AppliedOriginsValue,
-  admit: AdmitOrigins, readBoundary: ReadCallBoundary, createdReturn: BoundProducerId | null): OriginsId | DataflowStop {
+  admit: AdmitOrigins, readBoundary: ReadCallBoundary, createdReturn: CompletionImage): OriginsId | DataflowStop {
   const read = chargeWork(deps.account, 1);
   if (read !== null) return read;
   const created = value.callee.length === 0 ? null : createdReturn;
@@ -341,7 +343,24 @@ export function appliedOrigins(deps: BodyRoundDeps, values: ValueOrigins, value:
     producers.push(reference.producer);
     includesCreated ||= reference.producer === created;
   }
-  if (created !== null && !includesCreated) {
+  if (typeof created === "function") {
+    const setup = chargeResultEntries(deps.account, 1 + producers.length) ?? chargeWork(deps.account, producers.length);
+    if (setup !== null) return setup;
+    const seen = new Set(producers);
+    for (let index = 0; index < value.callee.length; index++) {
+      const pull = chargeWork(deps.account, 1);
+      if (pull !== null) return pull;
+      const reference = value.callee[index];
+      if (reference === undefined) return bodyFrontier("A selected result retains each applied producer alternative.");
+      const mapped = created(reference);
+      if (typeof mapped !== "number") return mapped;
+      if (seen.has(mapped)) continue;
+      const keep = admit(producers.length + 1, false) ?? chargeResultEntries(deps.account, 2);
+      if (keep !== null) return keep;
+      seen.add(mapped);
+      producers.push(mapped);
+    }
+  } else if (created !== null && !includesCreated) {
     const retained = admit(producers.length + 1, false) ?? chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
     if (retained !== null) return retained;
     producers.push(created);

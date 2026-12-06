@@ -24,7 +24,7 @@ import type { ReachedSuspension } from "./suspension.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
 import type { OpenCallTransport, ReadCallBoundary, ResultOrigins } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
-import type { AdmitOrigins, ValueOrigins } from "./values.js";
+import type { AdmitOrigins, CompletionImage, ValueOrigins } from "./values.js";
 import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
 
 export interface CurrentValues {
@@ -161,7 +161,7 @@ export function applyExitContents(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, application: AppliedSummary, cellSlots: readonly number[],
   kind: "return" | "unwind", state: ValueState | undefined, values: ValueOrigins, admit: AdmitOrigins,
   destination: { readonly local: number; readonly tracked: boolean } | null, readBoundary: ReadCallBoundary,
-  created: BoundProducerId | null, caller: RelationalArena | null = null,
+  created: CompletionImage, caller: RelationalArena | null = null,
   receiverFields: ProjectedReceiverCall | null = null): DataflowResult<CurrentValues> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (setup !== null) return setup;

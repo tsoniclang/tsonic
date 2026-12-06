@@ -401,7 +401,19 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (projection !== null) return projection;
       const context = { ...deps.verification,
         executionValuesOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.facts : null,
-        suspensionEvidenceOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.suspensionEvidence : null,
+        suspensionEvidenceOf: (execution: Execution) => {
+          if (executionKey(execution) === stable.key) return pair.suspensionEvidence;
+          const retain = chargeResultEntries(account, 1);
+          if (retain !== null) return null;
+          const key: SummaryKey = { kind: "body", execution };
+          const paid = admitSummaryIdentity(key, account);
+          if (paid !== null) return null;
+          const requested = summaryKey(key);
+          const peer = members.get(requested);
+          if (peer === undefined) return summaries.has(requested) ? deps.verification.suspensionEvidenceOf(execution) : null;
+          const answer = output[peer]?.result;
+          return answer?.kind === "ok" && "facts" in answer.value ? answer.value.suspensionEvidence : null;
+        },
         arenaOf: (owner: RelationalOwner) => {
           const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);
           if (owner.kind === "summary") return summaryAt(requested)?.arena ?? deps.verification.arenaOf(owner);

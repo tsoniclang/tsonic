@@ -1,31 +1,10 @@
-import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { accountFailure, chargeWork } from "../dataflow/index.js";
+import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
+import { chargeWork } from "../dataflow/index.js";
 import type { BodyId } from "../ids/contract.js";
-import type { FactsVerificationContext, HandleCompletionWitness, ReachedSuspensionWitness, Summary, SuspensionEvidence, SuspensionFact } from "./contract.js";
-import type { Execution } from "../ir-types/contract.js";
-import { executionKey } from "../ir-types/index.js";
-import { admitExecutionIdentity } from "./verification.js";
+import type { HandleCompletionWitness, ReachedSuspensionWitness, Summary, SuspensionFact } from "./contract.js";
 import { sameSummary } from "./verify-position.js";
 
 const continuationRoles: readonly ("resume" | "return" | "unwind")[] = ["resume", "return", "unwind"];
-
-export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution):
-  DataflowResult<SuspensionEvidence | null> {
-  const key = admitExecutionIdentity(execution, account) ?? chargeWork(account, 1);
-  if (key !== null) return key;
-  const value = context.suspensionEvidenceOf(execution);
-  const stop = accountFailure(account) ?? chargeWork(account, 1);
-  if (stop !== null) return stop;
-  if (value === null) return { kind: "complete", value: null };
-  const owner = value.execution;
-  if (owner === null) {
-    const read = chargeWork(account, 2);
-    return read ?? { kind: "complete", value: value.events.length === 0 && value.handles.length === 0 ? value : null };
-  }
-  if (owner === execution) return { kind: "complete", value };
-  const identity = admitExecutionIdentity(owner, account);
-  return identity ?? { kind: "complete", value: executionKey(owner) === executionKey(execution) ? value : null };
-}
 
 export function matchesHandleCompletions(account: DataflowAccount, summary: Summary, witnesses: readonly HandleCompletionWitness[],
   first: number, count: number): boolean | DataflowStop {

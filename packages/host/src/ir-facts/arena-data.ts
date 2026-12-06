@@ -46,6 +46,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "immutable-string"; readonly text: string }
   | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
+  | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }

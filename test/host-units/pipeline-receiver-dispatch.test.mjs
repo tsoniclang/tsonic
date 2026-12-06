@@ -7,6 +7,7 @@ import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { parseSummary, printSummary, staticInitializationOf, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
+import { verifyRelationalArena } from "../../packages/host/dist/ir-facts/verify-relations.js";
 import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
@@ -1451,4 +1452,106 @@ test("an authored receiver parameter is not a constructed implementation proof",
   assert.deepEqual(typed.diagnostics.map(diagnostic => [diagnostic.source, diagnostic.message]),
     [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
   assert.equal(typed.diagnostics[0].site.origin.start, call.origin.start);
+});
+
+test("discarding a factory return does not spend its escaping handle's first drive", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(box:Box):Promise<number>{return read(box);} export function observe():number{let box:Box;box=new Box();";
+  for (const initialized of [false, true]) {
+    const base = await nativeInt32Input(fixture, source + (initialized ? "box.side=1.25;" : "") + "make(box);return 1.25;}", true, ["observe"], {}, libraries);
+    for (const timing of ["when-first-driven", "at-creation"]) {
+      const program = checkReturnedHandle(base, timing, timing === "when-first-driven" || initialized, "discarded factory return");
+      if (!program) continue;
+      const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
+      const observer = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+      const read = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";read]"));
+      assert.ok(observer.facts.every(fact => fact.origins.activations.every(row => row.activation.body !== read.instance.body)));
+      const fact = observer.facts.find(row => row.execution.provided === 0);
+      const result = fact.arena.producers.find(row => row.kind === "returned-handle");
+      assert.ok(result);
+      const binding = fact.arena.boundProducers.find(row => row.producer === result.id);
+      const received = fact.origins.invocations.find(row => row.point.block === result.block && row.node === result.at.node);
+      assert.deepEqual(fact.arena.origins[received.alternatives[0].result].producers, [binding.id]);
+      assert.equal(observer.mir.blocks[result.block].terminator.destination, null);
+    }
+  }
+});
+
+test("discarded factory choices retain each actual selected source and its separately applied argument", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const base = await nativeInt32Input(fixture, "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(left:Box,right:Box,flag:boolean):Promise<number>{if(flag){return read(right);}return read(left);} "
+    + "export function observe(left:Box,right:Box,flag:boolean):number{make(right,left,flag);return 1.25;}", true, ["observe"], {}, libraries);
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const meter = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, meter);
+  assert.equal(typed.kind, "ok");
+  const analyzed = analyzeTypedSource(input, typed.value, meter);
+  assert.equal(analyzed.kind, "ok");
+  const { verification, summaries } = analyzed.value;
+  const summaryOf = name => [...summaries.values()].map(row => row.value).find(row =>
+    row.key.kind === "body" && verification.tirBody(row.key.execution.instance).owner.endsWith(";" + name + "]"));
+  const observer = summaryOf("observe");
+  const factory = summaryOf("make");
+  const decoded = parseSummary(printSummary(observer));
+  assert.equal(decoded.kind, "parsed");
+  const arena = decoded.value.arena;
+  const received = arena.producers.filter(row => row.kind === "returned-handle");
+  assert.equal(received.length, 2);
+  assert.deepEqual(received.map(row => row.source), factory.arena.origins[factory.result].producers);
+  for (const row of received) {
+    const saved = arena.boundProducers.find(bound => bound.producer === row.id);
+    const original = factory.arena.boundProducers[row.source];
+    assert.equal(factory.arena.producers[original.producer].kind, "handle-formation");
+    const [formal] = actualFormals(factory, factory.arena.contexts[original.context].arguments[0].origins);
+    assert.deepEqual(actualFormals(decoded.value, arena.contexts[saved.context].arguments[0].origins), [1 - formal]);
+  }
+  assert.equal(observer.initialization.points.some(row => row.kind === "completed" || row.kind === "drive-field-need"), false);
+  const verify = (rows, resources = input.limits.dataflow, context = verification) => {
+    const account = createAccount(resources);
+    const result = verifyRelationalArena({ ...arena, producers: rows }, { kind: "summary", key: observer.key }, context, account);
+    if (result.kind !== "complete") {
+      assert.equal(result === accountFailure(account), true);
+      assert.equal(verifyRelationalArena(null, null, null, account) === result, true);
+    }
+    return result;
+  };
+  assert.deepEqual(verify(arena.producers).violations, []);
+  for (const change of [{ source: received[1].source }, { source: factory.arena.boundProducers.length }, { block: -1 }]) {
+    const result = verify(arena.producers.map(row => row === received[0] ? { ...row, ...change } : row));
+    assert.equal(result.kind, "complete");
+    assert.ok(result.violations.some(finding => finding.rule === "producer-resolves"));
+  }
+  const missingWitness = verify(arena.producers, input.limits.dataflow, { ...verification, suspensionEvidenceOf: () => null });
+  assert.equal(missingWitness.kind, "complete");
+  assert.ok(missingWitness.violations.some(finding => finding.rule === "producer-resolves"));
+  const prefix = limits => {
+    const account = createAccount(limits);
+    const reads = [];
+    const rows = arena.producers.map(row => row !== received[0] ? row : { ...row, get source() {
+      const state = InvocationAccount.stateOf(account);
+      reads.push([state.work, state.entries]);
+      return row.source;
+    } });
+    const result = verifyRelationalArena({ ...arena, producers: rows }, { kind: "summary", key: observer.key }, verification, account);
+    if (result.kind !== "complete") {
+      assert.equal(result === accountFailure(account), true);
+      assert.equal(verifyRelationalArena(null, null, null, account) === result, true);
+    }
+    return { result, reads };
+  };
+  const full = prefix(input.limits.dataflow);
+  assert.deepEqual(full.result.violations, []);
+  assert.equal(full.reads.length, 1);
+  const [[work, entries]] = full.reads;
+  for (const cap of [{ maximumWork: work - 1 }, { maximumResultEntries: entries - 1 }]) {
+    const stopped = prefix({ ...input.limits.dataflow, ...cap });
+    assert.notEqual(stopped.result.kind, "complete");
+    assert.deepEqual(stopped.reads, []);
+  }
 });

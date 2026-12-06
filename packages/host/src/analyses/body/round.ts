@@ -14,8 +14,8 @@ import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallCaptureTransport, CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
-import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
-import { admitCreatedCompletion, createdCompletionSource, isCalleeValueProducer } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
+import { admitCreatedCompletion, calleeValueRole, createdCompletionSource, receiveHandleContexts, receiveHandleSubjects } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
@@ -36,6 +36,7 @@ import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
 import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
+import type { CompletionImage } from "./values.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, initializationError, orderFieldSamples, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
@@ -825,6 +826,35 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   let immutableOperations: Map<BlockId, OriginsId> | null = null;
+  let receivedHandles: Map<BlockId, ReceivedHandles> | null = null;
+  const prepareReceived = (block: BlockId, factory: Summary): DataflowResult<ReceivedHandles | null> => {
+    const paid = chargeWork(account, 2);
+    if (paid !== null) return paid;
+    const known = receivedHandles?.get(block);
+    if (known !== undefined) return known.summary === factory ? { kind: "complete", value: known }
+      : bodyFrontier("A received handle retains the same actual selected factory at its physical call.");
+    const call = mir.blocks[block]?.terminator;
+    if (call?.kind !== "call") return bodyFrontier("A received handle retains its reached caller block.");
+    const received = receiveHandleSubjects(deps, factory, source => {
+      const keep = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3)
+        ?? chargeWork(account, 4) ?? chargeResultEntries(account, 5);
+      if (keep !== null) return keep;
+      const context = valueContextId(contexts.length);
+      contexts.length++;
+      const producer = producerId(producers.length);
+      const bound = boundProducerId(boundProducers.length);
+      producers.push({ id: producer, path: null, kind: "returned-handle", at: call.tir, block, source: source.id });
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
+      return { producer: bound, context, saved: source.context };
+    });
+    if (received.kind !== "complete") return received;
+    if (received.value !== null) {
+      const keep = chargeResultEntries(account, receivedHandles === null ? 2 : 1);
+      if (keep !== null) return keep;
+      (receivedHandles ??= new Map()).set(block, received.value);
+    }
+    return received;
+  };
   if (buildFacts && reachedOperations !== null) {
     const setup = chargeResultEntries(account, 1);
     if (setup !== null) return setup;
@@ -2029,11 +2059,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const operand = argument.value;
         return resolve(originsOf(operand), operand.kind === "place" ? operand.place : null);
       };
+      let hasFactorySubject = false;
       for (const bound of summary.arena.boundProducers) {
         const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (work !== null) return work;
         const producer = summary.arena.producers[bound.producer];
-        if (isCalleeValueProducer(summary, producer)) continue;
+        const role = calleeValueRole(summary, producer);
+        if (role !== null) {
+          hasFactorySubject ||= role === "handle";
+          continue;
+        }
         const actual = bindIncomingValue(projectAppliedValue, currentFields, terminator, summary, producer, callCaptures, captureOrigins,
           parameterOrigins, receiver, receiverPlace);
         if (typeof actual !== "number") return actual;
@@ -2330,8 +2365,23 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         cellWrites.set(target.cell, joined);
       }
       let callResult = empty;
-      let returnedProducer = createdReturn?.producer ?? immutableOf(terminator, "return")?.producer ?? null;
-      if (terminator.destination === null && applied.value.result.callee.length !== 0) {
+      let returnedProducer: CompletionImage = createdReturn?.producer ?? immutableOf(terminator, "return")?.producer ?? null;
+      const receivedProof = !hasFactorySubject || applied.value.result.callee.length === 0 ? null : prepareReceived(block.id, summary);
+      if (receivedProof !== null && receivedProof.kind !== "complete") return receivedProof;
+      const received = receivedProof?.value ?? null;
+      if (received !== null) {
+        const saved = receiveHandleContexts(deps, received, applied.value, arena, contexts, count => admitRelations(0, count),
+          value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
+        if (saved !== null) return saved;
+        returnedProducer = alternative => {
+          const checked = chargeWork(account, 5);
+          if (checked !== null) return checked;
+          const subject = alternative.producer;
+          const image = subject.owner.kind === "summary" && subject.owner.key === received.summary.key
+            && alternative.at === applied.value.at && alternative.context === applied.value.context ? received.subjects.get(subject.producer) : undefined;
+          return image?.producer ?? bodyFrontier("A received handle retains its exact selected result and caller application.");
+        };
+      } else if (terminator.destination === null && applied.value.result.callee.length !== 0) {
         const ready = createdCompletionSource(deps, terminator, summary, "return", "discarded");
         if (ready.kind !== "complete") return ready;
         if (ready.value === null) return bodyFrontier("A discarded reference result retains its actual completed value producer.");
@@ -2767,7 +2817,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (growth !== null) return growth;
     summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
   }
-  const callbackImage = callbacks.length === 0 && formedHandles === null ? null : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks);
+  const summaryBindings = summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount));
+  const callbackImage = callbacks.length === 0 && formedHandles === null && receivedHandles === null ? null
+    : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects);
   if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
   const frontierRows = frontiers.length === 0 ? null : orderedRows(frontiers,
     (left, right) => left.node - right.node || left.subject - right.subject || left.context - right.context, account);
@@ -2775,7 +2827,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const summaryArena = contexts.length === 1 && projectedCells === null ? arena : { ...arena,
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),
     producers: summarySubjects?.producers ?? (contexts.length === 1 ? producers : producers.slice(0, producers.length - localSubjects)),
-    boundProducers: summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount)),
+    boundProducers: summaryBindings,
     origins: summarySubjects?.origins ?? arena.origins, boundaries: summarySubjects?.boundaries ?? boundaries,
     contexts: callbackImage?.value.contexts ?? [requirePresent(contexts[0],
       { owner: "analyses/body", query: null, origin: null, message: "A scalar boundary projection retains its actual entry context." })] };
