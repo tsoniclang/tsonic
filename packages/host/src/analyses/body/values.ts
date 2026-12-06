@@ -4,7 +4,7 @@ import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
 import type { AppliedOriginsValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
-import type { TypeTerm } from "../../ir-types/contract.js";
+import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { orderedRows } from "./source.js";
@@ -157,7 +157,7 @@ function mergeReferences<Reference extends number>(left: readonly Reference[], r
   return output;
 }
 
-type Tuple = Extract<TypeTerm, { readonly kind: "tuple" }>;
+type InlineProduct = Extract<TypeTerm, { readonly kind: "tuple" | "fixed-array" }>;
 
 type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
 
@@ -173,24 +173,38 @@ export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct 
   return kind === "scalar-product" || kind !== null && typeof kind === "object";
 }
 
-function originFreeTuple(deps: BodyRoundDeps, type: TyId, tuple: Tuple, read: (type: TyId) => TypeTerm | null): OriginFreeProduct | null {
+function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProduct, read: (type: TyId) => TypeTerm | null): OriginFreeProduct | null {
   const { account } = deps;
-  const holding = deps.carrierHoldingOf(account, "tuple");
-  if (holding.kind !== "complete" || holding.value !== "in-place") return null;
+  const firstElement = product.kind === "fixed-array" ? product.element : null;
+  let firstCarrier: NativeCarrierResult | null = null;
+  if (firstElement !== null) {
+    firstCarrier = nativeCarrierOf(deps.types, firstElement, read);
+    if (firstCarrier.kind === "primitive") return "scalar-product";
+    if (firstCarrier.kind === "resource-stop") return null;
+  }
   if (chargeWork(account, 1) !== null || chargeResultEntries(account, 4) !== null) return null;
   const seen = new Map<TyId, "open" | "closed">([[type, "open"]]);
-  const stack = [{ type, tuple, slot: 0 }];
+  const stack = [{ type, product, slot: 0 }];
+  let bothInPlace = false;
   let absentSlots: Set<TyId> | null = null;
   for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
     if (chargeWork(account, 1) !== null) return null;
-    if (frame.slot === frame.tuple.elements.length) {
+    if (frame.slot === (frame.product.kind === "tuple" ? frame.product.elements.length : 1)) {
       seen.set(frame.type, "closed");
       stack.pop();
       continue;
     }
-    const element = frame.tuple.elements[frame.slot++];
-    if (element?.kind !== "required") return null;
-    const selected = nativeCarrierOf(deps.types, element.type, read);
+    const position = frame.slot++;
+    let element: TyId;
+    if (frame.product.kind === "tuple") {
+      const slot = frame.product.elements[position];
+      if (slot?.kind !== "required") return null;
+      element = slot.type;
+    } else {
+      element = firstCarrier !== null && firstElement !== null ? firstElement : frame.product.element;
+    }
+    const selected: NativeCarrierResult = firstCarrier ?? nativeCarrierOf(deps.types, element, read);
+    firstCarrier = null;
     if (selected.kind === "resource-stop") return null;
     if (selected.kind === "primitive") continue;
     const prior = seen.get(selected.type);
@@ -201,19 +215,25 @@ function originFreeTuple(deps: BodyRoundDeps, type: TyId, tuple: Tuple, read: (t
       if (absentSlots === null) {
         if (chargeResultEntries(account, 3) !== null) return null;
         absentSlots = new Set<TyId>();
-        absentSlots.add(element.type);
+        absentSlots.add(element);
       } else {
         if (chargeWork(account, 1) !== null) return null;
-        if (!absentSlots.has(element.type)) {
+        if (!absentSlots.has(element)) {
           if (chargeResultEntries(account, 1) !== null) return null;
-          absentSlots.add(element.type);
+          absentSlots.add(element);
         }
       }
       continue;
     }
-    if (child?.kind !== "tuple" || chargeResultEntries(account, 2) !== null) return null;
+    if (child?.kind !== "tuple" && child?.kind !== "fixed-array") return null;
+    if (child.kind !== product.kind && !bothInPlace) {
+      const holding = deps.carrierHoldingOf(account, child.kind);
+      if (holding.kind !== "complete" || holding.value !== "in-place") return null;
+      bothInPlace = true;
+    }
+    if (chargeResultEntries(account, 2) !== null) return null;
     seen.set(selected.type, "open");
-    stack.push({ type: selected.type, tuple: child, slot: 0 });
+    stack.push({ type: selected.type, product: child, slot: 0 });
   }
   return absentSlots === null ? "scalar-product" : { absentSlots };
 }
@@ -238,14 +258,12 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
       (chargeWork(deps.account, work) ?? chargeResultEntries(deps.account, records)) === null);
     return carrier === "primitive-sum" || carrier === "reference-sum" ? carrier : null;
   }
-  if (term.kind === "array" || term.kind === "fixed-array") {
+  if (term.kind === "array" || term.kind === "fixed-array" || term.kind === "tuple") {
     const holding = deps.carrierHoldingOf(deps.account, term.kind);
     if (holding.kind !== "complete") return null;
-    if (holding.value === "by-reference") return "array-reference";
-    return term.kind === "fixed-array" && holding.value === "in-place"
-      && nativeCarrierOf(deps.types, term.element, read).kind === "primitive" ? "scalar-product" : null;
+    if (holding.value === "by-reference" && term.kind !== "tuple") return "array-reference";
+    return term.kind !== "array" && holding.value === "in-place" ? originFreeProduct(deps, selected.type, term, read) : null;
   }
-  if (term.kind === "tuple") return originFreeTuple(deps, selected.type, term, read);
   if (term.kind === "callable") return "callable";
   return term.kind === "string" ? "reference"
     : term.kind === "intrinsic" && term.intrinsic === "absence" ? "absence" : null;

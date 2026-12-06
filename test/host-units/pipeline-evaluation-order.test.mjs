@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { accountFailure, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { boundsRechecksOf, parseFacts, printFacts, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
 import { sourceOccurrences } from "../../packages/host/dist/analyses/body/source.js";
+import { valueKind } from "../../packages/host/dist/analyses/body/values.js";
+import { nativeCarrierHoldingOf } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { parseMir, printMir } from "../../packages/host/dist/ir-mir/index.js";
 import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
@@ -53,7 +55,13 @@ test("a placed generic fixed array preserves its native binding, full extent and
     export function four(value: FixedArray<int32,4>): FixedArray<int32,4> { return echo<FixedArray<int32,4>>(value); }
     export function five(value: FixedArray<int32,5>): FixedArray<int32,5> { return echo<FixedArray<int32,5>>(value); }
     export function big(value: FixedArray<int32,4n>): FixedArray<int32,4n> { return echo<FixedArray<int32,4n>>(value); }
-  `, ["four", "five", "big"]);
+    export function wide(value: FixedArray<int32,9007199254740993n>): FixedArray<int32,9007199254740993n> {
+      return echo<FixedArray<int32,9007199254740993n>>(value);
+    }
+    export function nested(value: FixedArray<FixedArray<int32,4>,5>): FixedArray<FixedArray<int32,4>,5> {
+      return echo<FixedArray<FixedArray<int32,4>,5>>(value);
+    }
+  `, ["four", "five", "big", "wide", "nested"]);
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
   const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
@@ -63,7 +71,7 @@ test("a placed generic fixed array preserves its native binding, full extent and
   const original = table.signatures[bodies.find(body => body.bindings.kind === "parametric").signature];
   const scope = source.value.descriptions.get(original.declaration).generics;
   const checkedModule = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const rows = ["four", "five", "big"].map(name => {
+  const rows = ["four", "five", "big", "wide", "nested"].map(name => {
     const caller = checkedModule.bodies.find(body => body.owner.endsWith(";" + name + "]"));
     const [candidate] = caller.candidateLists[0].candidates;
     const bindings = candidate.bindings.value;
@@ -74,26 +82,64 @@ test("a placed generic fixed array preserves its native binding, full extent and
     const erased = table.terms[checked.result];
     assert.equal(native.kind, "fixed-array");
     assert.equal(erased.kind, "fixed-array");
-    assert.deepEqual(native.extent, { length: name === "five" ? 5n : 4n, runtimeBase: name === "big" ? "bigint" : "number" });
+    assert.deepEqual(native.extent, { length: name === "wide" ? 9007199254740993n : name === "five" || name === "nested" ? 5n : 4n,
+      runtimeBase: name === "big" || name === "wide" ? "bigint" : "number" });
     assert.deepEqual(native.extent, erased.extent);
-    assert.deepEqual(table.terms[native.element], { kind: "primitive", primitive: "int32" });
-    assert.deepEqual(table.terms[erased.element], { kind: "primitive", primitive: "float64" });
+    for (const [element, primitive] of [[native.element, "int32"], [erased.element, "float64"]]) {
+      const term = table.terms[element];
+      if (name === "nested") {
+        assert.equal(term.kind, "fixed-array");
+        assert.deepEqual(term.extent, { length: 4n, runtimeBase: "number" });
+        assert.deepEqual(table.terms[term.element], { kind: "primitive", primitive });
+      } else assert.deepEqual(term, { kind: "primitive", primitive });
+    }
     return { bindings, checked, selected: table.signatures[selected.signature] };
   });
-  const [four, five, big] = rows;
+  const [four, five, big, wide, nested] = rows;
   for (const row of rows)
     assert.equal(fixture.types.verifyDirectNativeSignature(table, original, row.checked, row.selected, scope, row.bindings, () => null), true);
-  for (const other of [five, big]) {
+  for (const other of [five, big, wide, nested]) {
     assert.equal(fixture.types.verifyDirectNativeSignature(table, original, other.checked, four.selected, scope, four.bindings, () => null), false);
     assert.equal(fixture.types.verifyDirectNativeSignature(table, original, four.checked, four.selected, scope, other.bindings, () => null), false);
   }
-  checkReachedProofCuts(InvocationAccount.stateOf, account => {
-    const result = fixture.types.verifyDirectNativeSignature(table, original, four.checked, four.selected, scope, four.bindings,
+  for (const row of [four, wide, nested]) checkReachedProofCuts(InvocationAccount.stateOf, account => {
+    const result = fixture.types.verifyDirectNativeSignature(table, original, row.checked, row.selected, scope, row.bindings,
       (work, records) => chargeWork(account, work) ?? chargeResultEntries(account, records));
     return typeof result === "boolean" ? { kind: "complete", value: result } : result;
   }, true, "fixed-array signature");
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+});
+
+test("a nested inline array borrows only the selected product holdings and never drops a reference element", async () => {
+  const fixture = await loadFrontFixture();
+  const input = fixedInput(fixture, `
+    export function mixed(value: FixedArray<[int32, FixedArray<int32, 4>], 5>): void {}
+    export function textual(value: FixedArray<[int32, string], 5>): void {}
+  `, ["mixed", "textual"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const types = fixture.types.viewTypes(captured.value.types);
+  const clauses = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const holdings = [...input.snapshot.nativeFacts.carrierHolding.filter(row => row.carrier !== "tuple"), { carrier: "tuple", holding: "in-place" }]
+    .sort((left, right) => left.carrier < right.carrier ? -1 : 1);
+  for (const [name, expected] of [["mixed", "scalar-product"], ["textual", null]]) {
+    const parameter = clauses.find(node => node.kind === "FunctionDeclaration" && node.name.text === name).parameters.nodes[0];
+    const type = parameter.type.tsonic.type.value;
+    const run = (rows, account) => {
+      const roles = [];
+      const kind = valueKind({ types, account, typeOf: id => types.terms[id], carrierHoldingOf: (meter, role) => {
+        const stop = chargeWork(meter, 1 + rows.length);
+        if (stop !== null) return stop;
+        roles.push(role);
+        return { kind: "complete", value: nativeCarrierHoldingOf(rows, role) };
+      } }, type);
+      return accountFailure(account) ?? { kind: "complete", value: [kind, roles] };
+    };
+    checkReachedProofCuts(InvocationAccount.stateOf, account => run(holdings, account), [expected, ["fixed-array", "tuple"]], name);
+    const noTuple = holdings.filter(row => row.carrier !== "tuple");
+    checkReachedProofCuts(InvocationAccount.stateOf, account => run(noTuple, account), [null, ["fixed-array", "tuple"]], name + " missing holding");
+  }
 });
 
 function mutableMethodInput(fixture, text, entries, failure) {
