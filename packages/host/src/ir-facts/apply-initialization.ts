@@ -283,7 +283,7 @@ export function applyInitialization(input: InitializationApplicationInput, limit
         : cell.kind === "unproven" ? required(required(root.values.get(null)).get(rows.cells.get(point.cell) ?? rows.default))
           : required(required(root.points.get(pointIndex)).get(cell.index));
       result.push({ point, cell, condition });
-    } else if (point.kind === "field-need") {
+    } else if (point.kind === "field-need" || point.kind === "drive-field-need") {
       const rowStop = grow(limits);
       if (rowStop !== null) return rowStop;
       const condition = required(required(root.values.get(null)).get(rows.default));
@@ -355,7 +355,7 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
         const relative = externalRequirement(point);
         if (relative !== true) return relative === false ? unbound : relative;
       }
-      else if (point?.kind !== "unwind" && point?.kind !== "completed" && !(observationalBefore && point?.kind === "before")) return unbound;
+      else if (point?.kind !== "unwind" && point?.kind !== "completed" && point?.kind !== "drive-field-need" && !(observationalBefore && point?.kind === "before")) return unbound;
     }
     if (returned !== summary.returns) return unbound;
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
@@ -393,7 +393,7 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
       continue;
     }
     if (row.point.kind === "before") return unbound;
-    if (row.point.kind === "unwind" || row.point.kind === "completed") continue;
+    if (row.point.kind === "unwind" || row.point.kind === "completed" || row.point.kind === "drive-field-need") continue;
     if (row.point.kind === "return" && row.cell === null) returned = true;
     const proved = row.condition.alternatives.length !== 0;
     if (row.cell?.kind !== "cell") {

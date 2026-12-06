@@ -416,6 +416,7 @@ export interface HandleDriveWitness {
 }
 
 export interface HandleCompletionWitness {
+  readonly deferredFields: number;
   readonly producer: BoundProducerId;
   readonly context: ValueContextId;
   readonly node: NodeId;

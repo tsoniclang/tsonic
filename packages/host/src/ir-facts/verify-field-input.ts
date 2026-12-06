@@ -6,17 +6,18 @@ import type { MirBody, MirClosureCapture } from "../ir-mir/contract.js";
 import type { Execution, ReferenceArgumentView } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import { projectCallFields } from "./apply-summary.js";
-import type { ExecutionValues, FactsVerificationContext, FieldInputSubject, HandleDriveWitness, InitializationPoint, ProjectionPath, Summary } from "./contract.js";
-import { sameFieldProjection, validIndex } from "./verify-relations.js";
-import { admitArtifactIdentity, admitExecutionIdentity } from "./verification.js";
-import { sameSummary } from "./verify-position.js";
+import type { ExecutionValues, FactsVerificationContext, FieldInputSubject, HandleDriveWitness, InitializationPoint, ProjectionPath, RelationalArena, Summary } from "./contract.js";
+import { handleTargetAt, sameFieldProjection, validIndex } from "./verify-relations.js";
+import { admitArtifactIdentity, admitExecutionIdentity, selectedMirBody } from "./verification.js";
+import { sameSource, sameSummary } from "./verify-position.js";
+import { boundCallSummary } from "./summary-key.js";
 
 type Need = Extract<InitializationPoint, { readonly kind: "field-need" }>;
 type BodyNeed = Extract<Need["at"], { readonly kind: "body" }>;
 export type ReadFieldValues = () => DataflowResult<ExecutionValues | null>;
 
 function projectedInput(account: DataflowAccount, context: FactsVerificationContext, caller: Execution, source: Summary, need: Need,
-  view: ReferenceArgumentView | null, inputs: ExecutionValues, prefix: ProjectionPathId | null, submitted: Summary, path: ProjectionPathId): DataflowResult<boolean> {
+  view: ReferenceArgumentView | null, inputs: RelationalArena, prefix: ProjectionPathId | null, submitted: Summary, path: ProjectionPathId): DataflowResult<boolean> {
   const setup = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
   if (setup !== null) return setup;
   const suffix: MemberSelection[] = [];
@@ -47,12 +48,12 @@ function projectedInput(account: DataflowAccount, context: FactsVerificationCont
   return sameFieldPrefix(account, inputs, prefix, submitted, received);
 }
 
-function sameFieldPrefix(account: DataflowAccount, inputs: ExecutionValues, prefix: ProjectionPathId | null,
+function sameFieldPrefix(account: DataflowAccount, inputs: RelationalArena, prefix: ProjectionPathId | null,
   submitted: Summary, received: ProjectionPathId | null): DataflowResult<boolean> {
   while (prefix !== null && received !== null) {
     const read = chargeWork(account, 6);
     if (read !== null) return read;
-    const original: ProjectionPath | undefined = inputs.arena.projections[prefix];
+    const original: ProjectionPath | undefined = inputs.projections[prefix];
     const candidate: ProjectionPath | undefined = submitted.arena.projections[received];
     if (candidate?.id !== received || candidate.projection.kind !== "field" || candidate.parent !== null && candidate.parent >= received
       || original?.id !== prefix || original.projection.kind !== "field" || original.parent !== null && original.parent >= prefix)
@@ -157,7 +158,7 @@ export function matchesDirectInput(account: DataflowAccount, readValues: ReadFie
   if (ready.kind !== "complete") return ready;
   if (ready.value === null) return { kind: "complete", value: false };
   const inputs = ready.value;
-  return pointInput(account, inputs, at, place, subject, prefix => sameFieldPrefix(account, inputs, prefix, submitted, parent));
+  return pointInput(account, inputs, at, place, subject, prefix => sameFieldPrefix(account, inputs.arena, prefix, submitted, parent));
 }
 
 function pointInput(account: DataflowAccount, inputs: ExecutionValues, at: BodyNeed,
@@ -224,8 +225,64 @@ export function matchesAppliedField(account: DataflowAccount, context: FactsVeri
       if (!sameInstance(actual, selected.instance)) continue;
     }
     const match = activationInput(account, inputs, activation.context, need.subject, point.subject, mir, at, lexical,
-      prefix => projectedInput(account, context, at.execution, original, need, view, inputs, prefix, submitted, point.path));
+      prefix => projectedInput(account, context, at.execution, original, need, view, inputs.arena, prefix, submitted, point.path));
     if (match.kind !== "complete" || match.value) return match;
   }
   return { kind: "complete", value: false };
+}
+
+export function matchesDeferredField(account: DataflowAccount, context: FactsVerificationContext, summary: Summary,
+  point: Extract<InitializationPoint, { readonly kind: "drive-field-need" }>): DataflowResult<boolean> {
+  const header = chargeWork(account, 5);
+  if (header !== null) return header;
+  const handle = point.handle;
+  if (context.nativeFacts.handleActivation !== "when-first-driven" || summary.key.kind !== "body" || handle.owner.kind !== "summary")
+    return { kind: "complete", value: false };
+  const exact = sameSummary(handle.owner.key, summary.key, account);
+  if (exact.kind !== "complete" || !exact.value) return exact;
+  const paid = chargeWork(account, 5);
+  if (paid !== null) return paid;
+  const arena = summary.arena;
+  const bound = arena.boundProducers[handle.producer];
+  const producer = bound === undefined ? undefined : arena.producers[bound.producer];
+  if (bound?.id !== handle.producer || producer?.kind !== "handle-formation" || producer.id !== bound.producer || producer.path !== null)
+    return { kind: "complete", value: false };
+  const creator = summary.key.execution;
+  const graph = selectedMirBody(creator, context, account);
+  if (graph.kind !== "complete") return graph;
+  if (graph.value === null) return { kind: "complete", value: false };
+  const target = handleTargetAt(account, context, graph.value, [producer.at.body, producer.at.node, producer.block], "held-value");
+  if (target.kind !== "complete") return target;
+  if (target.value === null) return { kind: "complete", value: false };
+  const pull = chargeWork(account, 2);
+  if (pull !== null) return pull;
+  const term = graph.value.blocks[producer.block]?.terminator;
+  if (term?.kind !== "call" || term.callee.kind !== "direct") return { kind: "complete", value: false };
+  const source = boundCallSummary(term, context, account, creator, target.value, null);
+  if (source.kind !== "complete") return source;
+  if (source.value === null) return { kind: "complete", value: false };
+  const lookup = chargeWork(account, 6);
+  if (lookup !== null) return lookup;
+  const table = source.value.initialization;
+  const ordinal = point.row;
+  const row = validIndex(ordinal, table.rows.length) ? table.rows[ordinal] : undefined;
+  const need = row === undefined ? undefined : table.points[row.point];
+  if (row?.cell !== null || row.condition !== 0 || need?.kind !== "field-need") return { kind: "complete", value: false };
+  const slot = need.subject;
+  const input = point.input;
+  if (input.kind !== slot.kind || input.kind !== "receiver" && slot.kind !== "receiver" && input.index !== slot.index)
+    return { kind: "complete", value: false };
+  const read = sameSource(point.read, need.witness.read, account);
+  if (read.kind !== "complete" || !read.value) return read;
+  const binding = chargeWork(account, 4);
+  if (binding !== null) return binding;
+  const held = arena.contexts[bound.context];
+  if (held?.id !== bound.context) return { kind: "complete", value: false };
+  const mapping = input.kind === "parameter" ? term.callee.resolution.decision.parameters[input.index] : null;
+  if (input.kind === "parameter" && (held.arguments[input.index]?.kind !== "provided" || mapping?.kind !== "reference-argument"
+    && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")
+    || input.kind === "receiver" && held.receiver === null || input.kind === "capture" && held.captures[input.index]?.index !== input.index)
+    return { kind: "complete", value: false };
+  return projectedInput(account, context, creator, source.value, need, mapping?.kind === "reference-argument" ? mapping.view : null,
+    arena, null, summary, point.path);
 }

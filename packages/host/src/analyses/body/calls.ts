@@ -616,9 +616,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const row of value.initialization) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    if (row.point.kind === "field-need" ? row.cell !== null
+    if (row.point.kind === "field-need" || row.point.kind === "drive-field-need" ? row.cell !== null
       : row.point.kind === "need" ? row.cell?.kind !== "cell"
-      : row.point.kind !== "return" && row.point.kind !== "unwind" || row.cell !== null && row.cell.kind !== "cell")
+      : row.point.kind !== "return" && row.point.kind !== "unwind" && row.point.kind !== "completed" || row.cell !== null && row.cell.kind !== "cell")
       return frontier(operation, "BodyAnalysis requires the actual supplied cell and completion-event bindings of these initialization obligations.");
   }
   return applied;

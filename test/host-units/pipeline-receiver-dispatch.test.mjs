@@ -647,6 +647,104 @@ test("a selected virtual reference read uses the caller's held field, not a symb
   }
 });
 
+const actualFormals = (owner, value) => owner.arena.origins[value].producers.map(id => {
+  const producer = owner.arena.producers[owner.arena.boundProducers[id].producer];
+  assert.equal(producer.kind, "parameter");
+  assert.equal(producer.path, null);
+  return producer.index;
+});
+
+test("an escaping handle keeps a deferred field read on its saved computation input, not on the factory call", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "export function make(left:Box,right:Box,flag:boolean):Promise<number>{if(flag){return read(right);}return read(left);}";
+  const base = await nativeInt32Input(fixture, source, true, ["make"], {}, libraries);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const program = analyzeHostProgram(input);
+    assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+    const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
+    const summaryOf = name => program.value.index.summaries.find(row => row.key.kind === "body"
+      && row.key.execution.instance.body === selected(name).instance.body);
+    const make = summaryOf("make");
+    const read = summaryOf("read");
+    const fields = make.initialization.points.filter(point => point.kind === "drive-field-need");
+    const immediate = make.initialization.points.filter(point => point.kind === "field-need");
+    assert.equal(fields.length, handleActivation === "when-first-driven" ? 2 : 0);
+    assert.equal(immediate.length, handleActivation === "when-first-driven" ? 0 : 2);
+    assert.equal(new Set(fields.map(point => point.handle.producer)).size, fields.length);
+    for (const [index, point] of fields.entries()) {
+      const original = read.initialization.points[read.initialization.rows[point.row].point];
+      assert.equal(original.kind, "field-need");
+      assert.deepEqual(point.read, original.witness.read);
+      assert.deepEqual(point.input, { kind: "parameter", index: 0 });
+      const bound = make.arena.boundProducers[point.handle.producer];
+      const argument = make.arena.contexts[bound.context].arguments[point.input.index];
+      assert.deepEqual(actualFormals(make, argument.origins), [1 - index]);
+      assert.equal(make.arena.projections[point.path].projection.member.decision.key.value, "side");
+    }
+    if (fields.length === 0) continue;
+    const account = createAccount(input.limits.dataflow);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok");
+    const { verification, summaries } = analyzed.value;
+    const original = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
+      && verification.tirBody(summary.key.execution.instance).owner.endsWith(";make]"));
+    const decoded = parseSummary(printSummary(original));
+    assert.equal(decoded.kind, "parsed");
+    const table = decoded.value.initialization;
+    const held = table.points.filter(point => point.kind === "drive-field-need");
+    const index = table.points.indexOf(held[0]);
+    const verify = (points, rows = table.rows) => verifySummary({ ...decoded.value, initialization: { ...table, points, rows } },
+      verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
+    assert.deepEqual(verify(table.points), { kind: "complete", violations: [] });
+    for (const patch of [{ input: { kind: "parameter", index: 1 } }, { read: { kind: "body", value:
+      decoded.value.arena.producers[decoded.value.arena.boundProducers[held[0].handle.producer].producer].at } },
+      { row: -1 }, { path: decoded.value.arena.projections.length }, { handle: held[1].handle }]) {
+      const checked = verify(table.points.map((point, ordinal) => ordinal === index ? { ...point, ...patch } : point));
+      assert.equal(checked.kind, "complete");
+      assert.ok(checked.violations.some(row => row.rule === "initialization-subjects-exact" || row.rule === "initialization-rows-exact"));
+    }
+    const missing = verify(table.points.filter((_, ordinal) => ordinal !== index),
+      table.rows.filter(row => row.point !== index).map(row => row.point < index ? row : { ...row, point: row.point - 1 }));
+    assert.equal(missing.kind, "complete");
+    assert.ok(missing.violations.some(row => row.rule === "initialization-rows-exact"));
+    const measure = limits => {
+      const meter = createAccount(limits);
+      const reads = [];
+      const probe = { ...held[0], get row() {
+        const state = InvocationAccount.stateOf(meter);
+        reads.push([state.work, state.entries]);
+        return held[0].row;
+      } };
+      const points = table.points.map(point => point === held[0] ? probe : point);
+      const resources = { account: meter, conditionRefusal };
+      const checked = verifyInitialization({ ...decoded.value, initialization: { ...table, points } }, verification, resources);
+      if (checked.kind !== "complete") {
+        assert.equal(checked === accountFailure(meter), true);
+        assert.equal(verifyInitialization(null, null, resources) === checked, true);
+      }
+      return { checked, reads };
+    };
+    const full = measure(input.limits.dataflow);
+    assert.equal(full.checked.kind, "complete");
+    assert.deepEqual(full.checked.violations, []);
+    assert.equal(full.reads.length, 1);
+    const [[work, entries]] = full.reads;
+    for (const limits of [{ maximumWork: work - 1 }, { maximumResultEntries: entries - 1 }]) {
+      const cut = measure({ ...input.limits.dataflow, ...limits });
+      assert.notEqual(cut.checked.kind, "complete");
+      assert.deepEqual(cut.reads, []);
+    }
+  }
+});
+
 test("a returned field joins the reference values from both actual finite exits", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -666,12 +764,6 @@ test("a returned field joins the reference values from both actual finite exits"
   const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
   const summaries = result.value.index.summaries;
   const summary = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected(name).instance.body);
-  const actualFormals = (owner, value) => owner.arena.origins[value].producers.map(id => {
-    const producer = owner.arena.producers[owner.arena.boundProducers[id].producer];
-    assert.equal(producer.kind, "parameter");
-    assert.equal(producer.path, null);
-    return producer.index;
-  });
   const factory = summary("make");
   const textCell = factory.completionCells.find(row => factory.arena.projections[row.path].projection.member.decision.key.value === "text");
   assert.deepEqual(actualFormals(factory, factory.contentsOnReturn.find(row => row.target === textCell.cell).value), [1, 2]);

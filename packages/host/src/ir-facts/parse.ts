@@ -1021,7 +1021,7 @@ const initializationWitness: Decode<InitializationWitness> = (state, input) => t
     then(readField(state, fields, "row", scalarNumber), row => finishRecord(state, fields, { key, row })))))), via =>
   finishRecord<InitializationWitness>(state, values, { read, via }))));
 const initializationPoint: Decode<InitializationPoint> = (state, input) =>
-  then(label(input, ["need", "field-need", "before", "return", "unwind", "completed"]), kind =>
+  then(label(input, ["need", "field-need", "before", "return", "unwind", "drive-field-need", "completed"]), kind =>
   then(fields(state, input, kind), values => {
     switch (kind) {
       case "return": case "unwind": return finishRecord<InitializationPoint>(state, values, { kind });
@@ -1038,6 +1038,12 @@ const initializationPoint: Decode<InitializationPoint> = (state, input) =>
       case "before": return then(readField(state, values, "at", summaryPosition), at =>
         then(readField(state, values, "subject", boundReference), subject =>
         finishRecord<InitializationPoint>(state, values, { kind, at, subject })));
+      case "drive-field-need": return then(readField(state, values, "handle", boundReference), handle =>
+        then(readField(state, values, "row", scalarNumber), row =>
+        then(readField(state, values, "input", fieldInputSubject), input =>
+        then(readField(state, values, "path", path), path =>
+        then(readField(state, values, "read", sourceRef), read =>
+        finishRecord<InitializationPoint>(state, values, { kind, handle, row, input, path, read }))))));
       case "completed": return then(readField(state, values, "handle", boundReference), handle =>
         then(readField(state, values, "computation", execution), computation =>
         then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>

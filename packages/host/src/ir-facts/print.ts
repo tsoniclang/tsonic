@@ -752,6 +752,11 @@ const initializationPoint = (writer: Writer, value: InitializationPoint): void =
     case "before": record(writer, value.kind, [
       ["at", () => summaryPosition(writer, value.at)], ["subject", () => boundReference(writer, value.subject)],
     ]); break;
+    case "drive-field-need": record(writer, value.kind, [
+      ["handle", () => boundReference(writer, value.handle)], ["row", () => scalar(writer, value.row)],
+      ["input", () => inputSlot(writer, value.input)], ["path", () => identity(writer, "path", value.path)],
+      ["read", () => sourceRef(writer, value.read)],
+    ]); break;
     case "completed": record(writer, value.kind, [
       ["handle", () => boundReference(writer, value.handle)], ["computation", () => execution(writer, value.computation)],
       ["exit", () => scalar(writer, value.exit)],

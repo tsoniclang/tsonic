@@ -8,7 +8,7 @@ import type { ConditionLimits, ExecutionValues, FactsSite, FactsVerification, Fa
   Condition, Summary, SummaryRule, SummaryVerificationResources } from "./contract.js";
 import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
 import { compareAlternatives, validateCondition } from "./conditions.js";
-import { executionInput, matchesAppliedField, matchesDirectInput } from "./verify-field-input.js";
+import { executionInput, matchesAppliedField, matchesDeferredField, matchesDirectInput } from "./verify-field-input.js";
 import type { ReadFieldValues } from "./verify-field-input.js";
 import { boundCallSummary, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
 import { handleTargetAt, nodeOwnedBy, ownerKey, sameFieldProjection, validIndex } from "./verify-relations.js";
@@ -197,7 +197,7 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
 
 export function verifyInitialization(summary: Summary, context: FactsVerificationContext,
   resources: SummaryVerificationResources): DataflowStop | (Extract<FactsVerification<SummaryRule>, { readonly kind: "complete" }>
-    & { readonly firstCompleted: number; readonly completed: number; readonly qualifiedHandle: boolean; readonly hasFieldNeed: boolean }) {
+    & { readonly firstHandlePoint: number; readonly completed: number; readonly qualifiedHandle: boolean; readonly hasFieldNeed: boolean }) {
   const { account } = resources;
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 8);
   if (initial !== null) return initial;
@@ -303,7 +303,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
     const cell = row.cell === null ? -1 : row.cell;
     if (!validIndex(row.point, table.points.length) || table.points[row.point] === undefined
       || !validConditions.has(row.condition) || row.cell !== null && (!validIndex(row.cell, table.cells.length)
-        || table.points[row.point]?.kind === "field-need")
+        || table.points[row.point]?.kind === "field-need" || table.points[row.point]?.kind === "drive-field-need")
       || row.point < previousPoint || row.point === previousPoint && cell <= previousCell
       || row.point !== previousPoint && row.cell !== null) {
       const stop = report("initialization-rows-exact", "Rows select actual points, formal cell positions and canonical conditions, default first then ascending formal.");
@@ -326,7 +326,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
   }
   let returns = 0;
   let unwinds = 0;
-  let firstCompleted = -1;
+  let firstHandlePoint = -1;
   let completed = 0;
   let qualifiedHandle = false;
   let hasFieldNeed = false;
@@ -343,8 +343,18 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       if (point.kind === "return") returns += 1; else unwinds += 1;
       continue;
     }
+    if (point.kind === "drive-field-need") {
+      if (firstHandlePoint < 0) firstHandlePoint = index;
+      const exact = matchesDeferredField(account, context, summary, point);
+      if (exact.kind !== "complete") return exact;
+      if (!exact.value || defaults.get(index) !== 0) {
+        const stop = report("initialization-subjects-exact", "A deferred read belongs to the escaping handle's selected computation, saved input and projected field.");
+        if (stop !== null) return stop;
+      }
+      continue;
+    }
     if (point.kind === "completed") {
-      if (firstCompleted < 0) firstCompleted = index;
+      if (firstHandlePoint < 0) firstHandlePoint = index;
       completed++;
       const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account, point);
       if (handle.kind !== "complete") return handle;
@@ -425,5 +435,5 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       if (stop !== null) return stop;
     }
   }
-  return { kind: "complete", violations, firstCompleted, completed, qualifiedHandle, hasFieldNeed };
+  return { kind: "complete", violations, firstHandlePoint, completed, qualifiedHandle, hasFieldNeed };
 }

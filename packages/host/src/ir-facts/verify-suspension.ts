@@ -33,8 +33,8 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
   if (header !== null) return header;
   const table = summary.initialization;
   if (count !== witnesses.length * 2) return false;
-  if (count === 0) return true;
-  if (first + count !== table.points.length) return false;
+  if (count === 0) return first === -1;
+  if (first < 0 || first + count > table.points.length) return false;
   const rows = table.rows;
   let lower = 0, upper = rows.length;
   while (lower < upper) {
@@ -46,7 +46,7 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
     if (row.point < first) lower = middle + 1;
     else upper = middle;
   }
-  let position = lower;
+  let position = lower, ordinal = first;
   for (let index = 0; index < witnesses.length; index++) {
     const read = chargeWork(account, 8);
     if (read !== null) return read;
@@ -57,10 +57,23 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
     const formed = bound === undefined ? undefined : summary.arena.producers[bound.producer];
     if (bound?.id !== subject || bound.context !== source.context || formed?.kind !== "handle-formation"
       || formed.at.node !== source.node || formed.block !== source.block) return false;
-    for (let arm = 0; arm < 2; arm++) {
+    const receipt = chargeWork(account, 1);
+    if (receipt !== null) return receipt;
+    const fields = source.deferredFields;
+    if (!Number.isSafeInteger(fields) || fields < 0 || fields > table.points.length - ordinal - 2) return false;
+    let previous = -1;
+    for (let field = 0; field < fields; field++, ordinal++) {
+      const step = chargeWork(account, 6);
+      if (step !== null) return step;
+      const point = table.points[ordinal];
+      if (point?.kind !== "drive-field-need" || point.handle.producer !== subject || point.row <= previous) return false;
+      previous = point.row;
+      const row = rows[position++];
+      if (row?.point !== ordinal || row.cell !== null || row.condition !== 0) return false;
+    }
+    for (let arm = 0; arm < 2; arm++, ordinal++) {
       const step = chargeWork(account, 8);
       if (step !== null) return step;
-      const ordinal = first + index * 2 + arm;
       const point = table.points[ordinal];
       if (point?.kind !== "completed" || point.exit !== (arm === 0 ? "return" : "unwind")) return false;
       const handle = point.handle;
@@ -80,7 +93,7 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
       }
     }
   }
-  return position === rows.length;
+  return ordinal === table.points.length && position === rows.length;
 }
 
 export function matchesSuspensionWitness(account: DataflowAccount, body: BodyId, fact: SuspensionFact,

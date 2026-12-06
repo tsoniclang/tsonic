@@ -2790,7 +2790,18 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       points: initializationPoints, rows: initializationState },
     completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
   const completed = formedHandles === null ? null
-    : recordHandleCompletions(deps, mir, summary, formedHandles, initializationPoints, initializationState, boundarySlots, calledSlot);
+    : recordHandleCompletions(deps, mir, summary, formedHandles, initializationPoints, initializationState, boundarySlots, calledSlot,
+      (call, computation, need) => {
+        if (projectionEffects === null) {
+          const setup = chargeResultEntries(account, 2);
+          if (setup !== null) return setup;
+          projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
+            arena.projections, admitRelations, admitDepth, callBindings);
+        }
+        const input = need.subject;
+        const view = projectionEffects.callFieldView(call, input.kind, input.kind === "receiver" ? 0 : input.index);
+        return projectionEffects.callerPath(computation.arena.projections, need.path, view, null);
+      });
   if (completed !== null && completed.kind !== "complete") return completed;
   let suspensionEvidence: SuspensionEvidence = noSuspensionEvidence;
   if (suspensionWitnesses !== null || completed !== null && completed.value.length !== 0) {

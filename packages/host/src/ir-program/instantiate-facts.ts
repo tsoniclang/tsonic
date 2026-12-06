@@ -365,6 +365,18 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
         kind: "copied", value: rewrite => ({ kind: "before", at: at(rewrite), subject: subject(rewrite) }),
       })));
     }
+    case "drive-field-need": {
+      return record(scan, 6, () => after(prepareProducerRef(scan, () => point.handle), handle => {
+        const { row, input, path, read } = point;
+        const admission = inventoryFields(scan, 1);
+        if (admission !== null) return { kind: "refused", stop: admission };
+        const kind = input.kind;
+        return record<InitializationPoint>(scan, kind === "receiver" ? 0 : 1, () => {
+          const selected: FieldInputSubject = kind === "receiver" ? { kind } : { kind, index: input.index };
+          return { kind: "copied", value: rewrite => ({ kind: "drive-field-need", handle: handle(rewrite), row, input: selected, path, read }) };
+        });
+      }));
+    }
     case "completed": {
       const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 4);
       if (header !== null) return { kind: "refused", stop: header };

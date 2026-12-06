@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
-import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import type { HandleCompletionWitness, InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary, SummaryApplicationInput } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
@@ -250,13 +250,20 @@ export function sourceNeedAssigned(deps: BodyRoundDeps, summary: Summary, first:
   return { kind: "complete", value: next ?? assigned };
 }
 
-export function recordInitializationPoint(deps: BodyRoundDeps, points: InitializationPoint[], rows: InitializationRow[],
-  point: InitializationPoint, captures: readonly number[], assigned: ReadonlySet<number>, credited: number[] | null = null): DataflowStop | null {
+function recordDefaultPoint(deps: BodyRoundDeps, points: InitializationPoint[], rows: InitializationRow[],
+  point: InitializationPoint): number | DataflowStop {
   const growth = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (growth !== null) return growth;
   const index = points.length;
   points.push(point);
   rows.push({ point: index, cell: null, condition: 0 });
+  return index;
+}
+
+export function recordInitializationPoint(deps: BodyRoundDeps, points: InitializationPoint[], rows: InitializationRow[],
+  point: InitializationPoint, captures: readonly number[], assigned: ReadonlySet<number>, credited: number[] | null = null): DataflowStop | null {
+  const index = recordDefaultPoint(deps, points, rows, point);
+  if (typeof index !== "number") return index;
   for (let cell = 0; cell < captures.length; cell += 1) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
@@ -379,7 +386,8 @@ export function awaitedExitAssigned(deps: BodyRoundDeps, mir: MirBody, arena: Re
 }
 
 export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summary: Summary, handles: ReadonlyMap<BlockId, FormedHandle>,
-  points: InitializationPoint[], rows: InitializationRow[], slots: readonly number[], statics: StaticCalleeCells | null):
+  points: InitializationPoint[], rows: InitializationRow[], slots: readonly number[], statics: StaticCalleeCells | null,
+  pathOf: (call: FormedHandle["call"], computation: Summary, need: Extract<InitializationPoint, { kind: "field-need" }>) => ProjectionPathId | DataflowStop):
   DataflowResult<readonly HandleCompletionWitness[]> {
   const setup = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
   if (setup !== null) return setup;
@@ -427,6 +435,32 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
     const keep = chargeWork(deps.account, 4) ?? chargeResultEntries(deps.account, 5);
     if (keep !== null) return keep;
     const reference = { owner, producer: handle.bound };
+    let deferredFields = 0;
+    if (deps.nativeFacts.handleActivation === "when-first-driven" && handle.summary !== null) {
+      const inspect = chargeWork(deps.account, 2);
+      if (inspect !== null) return inspect;
+      const computation = handle.summary;
+      if (computation.arena.projections.length !== 0) {
+        const table = computation.initialization;
+        for (let ordinal = 0; ordinal < table.rows.length; ordinal++) {
+          const admission = chargeWork(deps.account, 3);
+          if (admission !== null) return admission;
+          const row = table.rows[ordinal];
+          if (row === undefined) return bodyFrontier("A deferred field input retains its actual initialization row.");
+          if (row.cell !== null || row.condition !== 0) continue;
+          const need = table.points[row.point];
+          if (need?.kind !== "field-need") continue;
+          const path = pathOf(handle.call, computation, need);
+          if (typeof path !== "number") return path;
+          const append = chargeWork(deps.account, 3) ?? chargeResultEntries(deps.account, 2);
+          if (append !== null) return append;
+          const added = recordDefaultPoint(deps, points, rows, { kind: "drive-field-need", handle: reference, row: ordinal,
+            input: need.subject, path, read: need.witness.read });
+          if (typeof added !== "number") return added;
+          deferredFields++;
+        }
+      }
+    }
     const pair = boundHandleExits(deps, mir, handle, statics);
     if (pair.kind !== "complete") return pair;
     const returned: number[] = [];
@@ -437,7 +471,7 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
         exit === "return" ? returned : unwound);
       if (stopped !== null) return stopped;
     }
-    witnesses.push({ producer: handle.bound, context: handle.context, node: handle.call.tir.node, block, returned, unwound });
+    witnesses.push({ producer: handle.bound, context: handle.context, node: handle.call.tir.node, block, deferredFields, returned, unwound });
   }
   return { kind: "complete", value: witnesses };
 }

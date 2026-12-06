@@ -545,7 +545,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
         if (stop !== null) return stop;
       }
       if (needsHandles || reached !== null && reached.handles.length !== 0) {
-        const exact = reached !== null && matchesHandleCompletions(account, summary, reached.handles, initialization.firstCompleted, initialization.completed);
+        const exact = reached !== null && matchesHandleCompletions(account, summary, reached.handles, initialization.firstHandlePoint, initialization.completed);
         if (typeof exact !== "boolean") return exact;
         if (!exact) {
           const stop = report("initialization-rows-exact", "An escaping handle retains exactly its stable bound normal and unwind cell guarantees.");
