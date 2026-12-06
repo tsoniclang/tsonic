@@ -70,17 +70,16 @@ function visitUnwindEdge<Stop>(unwind: MirUnwind, projection: MirControlProjecti
   const kind = unwindKind === "carry" ? "carry" : "unwind";
   const stop = projection.admit(kind);
   if (stop !== null) return stop;
-  if (projection.kind === "targets") projection.visit(unwind.target);
-  else if (projection.kind === "topology") projection.visit(kind, unwind.target);
-  else projection.visit(kind, unwind.target, unwindKind === "handler" ? unwind.exception : null);
-  return null;
+  if (projection.kind === "targets") return projection.visit(unwind.target);
+  if (projection.kind === "topology") return projection.visit(kind, unwind.target);
+  return projection.visit(kind, unwind.target, unwindKind === "handler" ? unwind.exception : null);
 }
 
 function visitAdmittedEdge<Stop>(projection: MirControlProjection<Stop>, kind: Exclude<MirControlEdgeKind, "unwind">,
-  target: BlockId, write: { readonly destination: PlaceId | null } | null): void {
-  if (projection.kind === "targets") projection.visit(target);
-  else if (projection.kind === "topology") projection.visit(kind, target);
-  else projection.visit(kind, target, write === null ? null : write.destination);
+  target: BlockId, write: { readonly destination: PlaceId | null } | null): Stop | null {
+  if (projection.kind === "targets") return projection.visit(target);
+  if (projection.kind === "topology") return projection.visit(kind, target);
+  return projection.visit(kind, target, write === null ? null : write.destination);
 }
 
 export const visitControlEdges: VisitMirControlEdges = (terminator, projection) => {
@@ -88,8 +87,7 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
     case "goto": case "cleanup-enter": case "cleanup-discard": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
-      visitAdmittedEdge(projection, "normal", terminator.kind === "cleanup-enter" ? terminator.entry : terminator.target, null);
-      return null;
+      return visitAdmittedEdge(projection, "normal", terminator.kind === "cleanup-enter" ? terminator.entry : terminator.target, null);
     }
     case "switch": {
       const targets = terminator.targets;
@@ -98,43 +96,45 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
         if (stop !== null) return stop;
         const target = targets[index];
         if (target === undefined) throw new TypeError("A MIR switch requires its actual indexed successor.");
-        visitAdmittedEdge(projection, "normal", target.target, null);
+        const visited = visitAdmittedEdge(projection, "normal", target.target, null);
+        if (visited !== null) return visited;
       }
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
-      visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
-      return null;
+      return visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
     }
     case "check": case "call": case "invoke": case "class-allocate": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
-      visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator);
-      return visitUnwindEdge(terminator.unwind, projection);
+      return visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator)
+        ?? visitUnwindEdge(terminator.unwind, projection);
     }
     case "indexed-test": {
       const value = projection.admit("normal");
       if (value !== null) return value;
-      visitAdmittedEdge(projection, "normal", terminator.next, null);
+      const next = visitAdmittedEdge(projection, "normal", terminator.next, null);
+      if (next !== null) return next;
       const done = projection.admit("normal");
       if (done !== null) return done;
-      visitAdmittedEdge(projection, "normal", terminator.done, null);
-      return null;
+      return visitAdmittedEdge(projection, "normal", terminator.done, null);
     }
     case "array-start": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
-      visitAdmittedEdge(projection, "normal", terminator.next, null);
-      return visitUnwindEdge(terminator.extentFailure, projection) ?? visitUnwindEdge(terminator.allocationFailure, projection);
+      return visitAdmittedEdge(projection, "normal", terminator.next, null)
+        ?? visitUnwindEdge(terminator.extentFailure, projection) ?? visitUnwindEdge(terminator.allocationFailure, projection);
     }
     case "await": case "yield": case "delegate": {
       const stop = projection.admit("resume");
       if (stop !== null) return stop;
-      visitAdmittedEdge(projection, "resume", terminator.resume, terminator);
+      const resume = visitAdmittedEdge(projection, "resume", terminator.resume, terminator);
+      if (resume !== null) return resume;
       if (terminator.kind !== "await") {
         const endStop = projection.admit("suspension-return");
         if (endStop !== null) return endStop;
         const returned = terminator.return;
-        visitAdmittedEdge(projection, "suspension-return", returned.target, returned);
+        const end = visitAdmittedEdge(projection, "suspension-return", returned.target, returned);
+        if (end !== null) return end;
       }
       return visitUnwindEdge(terminator.unwind, projection);
     }
@@ -224,8 +224,8 @@ export function verifyEdges(body: MirBody, meter: WorkMeter): {
     const terminator = block.terminator;
     const row: ControlEdge[] = [];
     const stopped = visitControlEdges(terminator, { kind: "edges",
-      admit: () => admitWork(meter, 1) ? null : true,
-      visit: (kind, target, destination) => { row.push({ kind, target, destination }); } });
+      admit: () => admitWork(meter, 1) ? null : meter,
+      visit: (kind, target, destination) => { row.push({ kind, target, destination }); return null; } });
     if (stopped !== null) return null;
     completion ||= isCompletionControl(terminator);
     control[position] = row;

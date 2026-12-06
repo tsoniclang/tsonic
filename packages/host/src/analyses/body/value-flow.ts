@@ -649,7 +649,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       }
       else if (terminator.kind === "indexed-test") {
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),
-          visit: target => { retainEdge(target, state); } });
+          visit: target => retainEdge(target, state) ? null : accountFailure(account) });
       }
       else if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
         if ((terminator.kind === "invoke" || terminator.kind === "check") && !edge(terminator.next, state)) return outgoing;

@@ -54,16 +54,16 @@ interface ReachingCopy {
 
 export function writesOnEdge(term: MirTerminator, current: number, writes: (place: PlaceId) => DataflowResult<boolean>,
   account: DataflowAccount): DataflowStop | boolean {
-  let effectStop: DataflowStop | null = null;
   let overwritten = false;
-  const stopped = visitMirControlEdges(term, { kind: "edges", admit: () => effectStop ?? chargeWork(account, 1),
+  const stopped = visitMirControlEdges(term, { kind: "edges", admit: () => chargeWork(account, 1),
     visit: (_role, target, destination) => {
-      if (effectStop !== null || overwritten || target !== current || destination === null) return;
+      if (overwritten || target !== current || destination === null) return null;
       const effect = writes(destination);
-      if (effect.kind !== "complete") effectStop = effect;
-      else overwritten = effect.value;
+      if (effect.kind !== "complete") return effect;
+      overwritten = effect.value;
+      return null;
     } });
-  return stopped ?? effectStop ?? overwritten;
+  return stopped ?? overwritten;
 }
 
 function* receiverCurrent(mir: MirBody, local: LocalId, path: Field["path"] | null, resolution: FieldRead, useBlock: MirBlock, before: number,
@@ -773,13 +773,11 @@ export const fieldRefinements: FieldRefinementsOf = (account, mir, provided, inp
           && mir.locals[statement.local]?.role.kind === "parameter" ? remember(statement.local, "reassigned") : null;
       if (stopped !== null) return stopped;
     }
-    let stopped: DataflowStop | null = null;
     const edge = visitMirControlEdges(block.terminator, {
-      kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
-      visit: (_role, _target, destination) => { if (destination !== null) stopped ??= replaceReceiver(destination); },
+      kind: "edges", admit: () => chargeWork(account, 1),
+      visit: (_role, _target, destination) => destination === null ? null : replaceReceiver(destination),
     });
-    const cut = edge ?? stopped;
-    if (cut !== null) return cut;
+    if (edge !== null) return edge;
   }
   const flow = { entry: entry.block, predecessor: predecessor.value, reachable: order.value.reachable, locations, captures,
     summaryAt: inputs.summaryAt, callBindings: inputs.callBindings };

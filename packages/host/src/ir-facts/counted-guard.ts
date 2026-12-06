@@ -187,17 +187,15 @@ export function countedGuardStates(mir: MirBody, guard: Guard, roots: readonly (
         if (!effect.value) outgoing = "range";
       }
     }
-    let stopped: DataflowStop | null = null;
-    const edge = visitMirControlEdges(terminator, { kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
+    const edge = visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(account, 1),
       visit: (role, target, destination) => {
         const sent = refresh ? role === "normal" && target === guard.success ? fresh.value : "unproved" : outgoing;
         const root = destination === null ? undefined : roots[destination];
-        stopped ??= enqueue(target, root === guard.counter ? "unproved"
+        return enqueue(target, root === guard.counter ? "unproved"
           : sent === "current-extent" && root === guard.receiver ? "extent" : sent);
       },
     });
-    const cut = edge ?? stopped;
-    if (cut !== null) return cut;
+    if (edge !== null) return edge;
   }
   return { kind: "complete", value: reached };
 }
@@ -303,34 +301,32 @@ export function sameMeasuredArray(mir: MirBody, check: MirBlock, indexed: LocalI
       const term = predecessor.terminator;
       let failed = false;
       let found = false;
-      let stopped: DataflowStop | null = null;
-      const edges = visitMirControlEdges(term, { kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
+      const edges = visitMirControlEdges(term, { kind: "edges", admit: () => chargeWork(account, 1),
         visit: (role, target, destination) => {
-          if (target !== block.id || failed || stopped !== null) return;
+          if (target !== block.id || failed) return null;
           found = true;
           let first = current;
           let second = measured;
           const affected = destination === null ? null : inputs.roots[destination];
           if (destination !== null && affected !== null && (affected === first || affected === second)) {
-            if (role !== "normal" || term.kind !== "call") { failed = true; return; }
+            if (role !== "normal" || term.kind !== "call") { failed = true; return null; }
             const paid = chargeWork(account, 1);
-            if (paid !== null) { stopped = paid; return; }
+            if (paid !== null) return paid;
             const capture = inputs.captures?.get(term);
-            if (capture == null || "kind" in capture) { failed = true; return; }
+            if (capture == null || "kind" in capture) { failed = true; return null; }
             const copied = stableCopy(destination, capture.place);
-            if (copied.kind !== "complete") { stopped = copied; return; }
-            if (copied.value === null) { failed = true; return; }
+            if (copied.kind !== "complete") return copied;
+            if (copied.value === null) { failed = true; return null; }
             if (affected === first) first = copied.value;
             if (affected === second) second = copied.value;
           }
-          if (second !== null && first === second) return;
+          if (second !== null && first === second) return null;
           const crossesGuard = phase === "seek-guard" && predecessor.id === guard.header;
-          if (crossesGuard && (role !== "normal" || target !== guard.success)) { failed = true; return; }
-          stopped = enqueue(predecessor, first, crossesGuard ? "rewind-header" : phase, second);
+          if (crossesGuard && (role !== "normal" || target !== guard.success)) { failed = true; return null; }
+          return enqueue(predecessor, first, crossesGuard ? "rewind-header" : phase, second);
         },
       });
-      const cut = edges ?? stopped;
-      if (cut !== null) return cut;
+      if (edges !== null) return edges;
       if (failed || !found) return unequal;
     }
     if (!reachedPredecessor) return unequal;

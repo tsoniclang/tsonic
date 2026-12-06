@@ -60,7 +60,7 @@ function independentBody(fixture, input) {
 function edgesOf(block) {
   const edges = [];
   assert.equal(visitMirControlEdges(block.terminator, { kind: "edges", admit: () => null,
-    visit: (kind, target, destination) => edges.push([kind, target, destination]) }), null);
+    visit: (kind, target, destination) => { edges.push([kind, target, destination]); return null; } }), null);
   return edges;
 }
 

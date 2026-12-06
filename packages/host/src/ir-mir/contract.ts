@@ -348,12 +348,12 @@ export type PrepareMirExecutionGraph = <Stop>(body: MirBody, roots: readonly Blo
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type MirControlProjection<Stop> = { readonly admit: (kind: MirControlEdgeKind) => Stop | null } & (
-  | { readonly kind: "targets"; readonly visit: (target: BlockId) => void }
-  | { readonly kind: "topology"; readonly visit: (kind: MirControlEdgeKind, target: BlockId) => void }
-  | { readonly kind: "edges"; readonly visit: (kind: MirControlEdgeKind, target: BlockId, destination: PlaceId | null) => void }
+  | { readonly kind: "targets"; readonly visit: (target: BlockId) => Stop | null }
+  | { readonly kind: "topology"; readonly visit: (kind: MirControlEdgeKind, target: BlockId) => Stop | null }
+  | { readonly kind: "edges"; readonly visit: (kind: MirControlEdgeKind, target: BlockId, destination: PlaceId | null) => Stop | null }
 );
 
-export type VisitMirControlEdges = <Stop>(terminator: MirTerminator, projection: MirControlProjection<Stop>) => Stop | null;
+export type VisitMirControlEdges = <Stop extends object>(terminator: MirTerminator, projection: MirControlProjection<Stop>) => Stop | null;
 export interface MirStorageExposureVisitor<Stop> {
   readonly admit: () => Stop | null;
   readonly address: (place: PlaceId) => Stop | null;

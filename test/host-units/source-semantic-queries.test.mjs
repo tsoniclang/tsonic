@@ -6614,7 +6614,7 @@ test("native indexed for-of publishes a value edge and a distinct normal complet
         get done() { reads.push("done"); return terminal.done; },
       }, {
         kind: "edges", admit: () => available-- > 0 ? null : stop,
-        visit: (kind, target, destination) => edges.push([kind, target, destination]),
+        visit: (kind, target, destination) => { edges.push([kind, target, destination]); return null; },
       });
       assert.equal(result, cap === 2 ? null : stop);
       assert.deepEqual(reads, ["next", "done"].slice(0, cap));

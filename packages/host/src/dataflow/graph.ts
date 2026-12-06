@@ -88,7 +88,7 @@ function createGraphRows<Row extends {}, Value>(
   return { kind: "complete", value: { nodes, byIndex } };
 }
 
-function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<Value>, visit: (index: number | undefined) => void) => DataflowStop | null,
+function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<Value>, visit: (index: number | undefined) => null) => DataflowStop | null,
   meter: DataflowAccount): DataflowStop | null {
   for (const node of graph.nodes) {
     const rowStop = takeWork(meter);
@@ -97,6 +97,7 @@ function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<
       const target = graphNode(graph, index, "edge target");
       node.successors.push(target);
       target.predecessors.set(node.index, node);
+      return null;
     });
     if (edgeStop !== null) return edgeStop;
   }
@@ -138,7 +139,7 @@ function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: Da
     if (blockRoom !== null) return blockRoom;
     const edges: MirFixedControlEdge[] = [];
     const stopped = visitMirControlEdges(node.value.terminator, { kind: "topology", admit: () => takeWork(meter) ?? takeEntries(meter, 1),
-      visit: (kind, target) => { edges.push({ kind, target, destination: null }); } });
+      visit: (kind, target) => { edges.push({ kind, target, destination: null }); return null; } });
     if (stopped !== null) return stopped;
     controls[node.index] = edges;
   }
@@ -227,6 +228,7 @@ export function mirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<
         if (kind !== "normal") (roles ??= new Map()).set(occurrence, kind);
         occurrence += 1;
         row.push(target);
+        return null;
       } });
     if (stopped !== null) return stopped;
     successors.push(row);

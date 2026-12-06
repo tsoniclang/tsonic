@@ -495,6 +495,7 @@ function validateBindings(
       visit: (_kind, target, destination) => {
         crossing ||= writesCounter(destination) || (target === loop.header && block.id !== roles.latch)
           || target === roles.start;
+        return null;
       },
     });
     if (edge !== null) return edge;

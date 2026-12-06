@@ -99,17 +99,13 @@ function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
       const stopped = observe(place, statement);
       if (stopped !== null) return stopped;
     }
-    let stopped: DataflowStop | null = null;
     const terminator = block.terminator;
     const edges = visitMirControlEdges(terminator, {
-      kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
-      visit: (role, _target, destination) => {
-        if (destination !== null) stopped ??= observe(destination, role === "normal"
-          && (terminator.kind === "call" || terminator.kind === "class-allocate") && terminator.destination === destination ? terminator : "control");
-      },
+      kind: "edges", admit: () => chargeWork(account, 1),
+      visit: (role, _target, destination) => destination === null ? null : observe(destination, role === "normal"
+        && (terminator.kind === "call" || terminator.kind === "class-allocate") && terminator.destination === destination ? terminator : "control"),
     });
-    const cut = edges ?? stopped;
-    if (cut !== null) return cut;
+    if (edges !== null) return edges;
   }
   return visitMirStorageExposures(body, {
     admit: () => chargeWork(account, 1), address: place => observe(place, "exposure"),

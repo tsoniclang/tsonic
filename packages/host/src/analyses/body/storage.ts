@@ -138,7 +138,7 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
       else if (terminator.kind === "goto") edge(terminator.target);
       else if (terminator.kind === "indexed-test") {
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1),
-          visit: target => { retainEdge(target); } });
+          visit: target => retainEdge(target) ? null : accountFailure(borrowed) });
       }
       else if (terminator.kind === "array-start") {
         const local = arrayLocal(input.mir, terminator.place);
@@ -453,7 +453,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         if (state === null) return [];
         const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
         const stop = visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),
-          visit: target => { targets.push({ target, state }); } });
+          visit: target => { targets.push({ target, state }); return null; } });
         return stop === null ? targets : [];
       }
       if (terminator.kind === "array-start") {

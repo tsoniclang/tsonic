@@ -1061,9 +1061,25 @@ test("MIR projects the same ordered suspension successors without reading an unr
   const decoded = product.parseMir(encoded);
   assert.equal(decoded.kind, "parsed");
   const selected = decoded.value.blocks[0].terminator;
+  for (const stoppedAt of ["resume", "suspension-return"]) {
+    const stop = { kind: "transfer-refused", stoppedAt };
+    const seen = [];
+    const result = product.visitMirControlEdges({ ...selected,
+      get return() {
+        assert.notEqual(stoppedAt, "resume", "consumer return read after resume transfer refused");
+        return selected.return;
+      },
+      get unwind() { assert.fail("unwind read after suspension transfer refused"); },
+    }, { kind: "edges", admit: () => null, visit: kind => {
+      seen.push(kind);
+      return kind === stoppedAt ? stop : null;
+    } });
+    assert.equal(result, stop);
+    assert.deepEqual(seen, stoppedAt === "resume" ? ["resume"] : ["resume", "suspension-return"]);
+  }
   const edges = [];
   assert.equal(product.visitMirControlEdges(selected, { kind: "edges", admit: () => null,
-    visit: (kind, target, destination) => edges.push([kind, target, destination]) }), null);
+    visit: (kind, target, destination) => { edges.push([kind, target, destination]); return null; } }), null);
   assert.deepEqual(edges, [["resume", 1, 0], ["suspension-return", 3, 2], ["unwind", 5, 4]]);
   const reject = () => { assert.fail("A destination is not part of a target-only projection."); };
   Object.defineProperty(selected, "destination", { get: reject });
@@ -1074,7 +1090,7 @@ test("MIR projects the same ordered suspension successors without reading an unr
     const targets = [];
     let admitted = 0;
     const result = product.visitMirControlEdges(selected, { kind: "targets", admit: () => admitted++ === maximum ? refusal : null,
-      visit: target => targets.push(target) });
+      visit: target => { targets.push(target); return null; } });
     assert.equal(result, maximum < edges.length ? refusal : null);
     assert.deepEqual(targets, [1, 3, 5].slice(0, maximum));
     assert.equal(admitted, Math.min(maximum + 1, edges.length));
@@ -4811,7 +4827,7 @@ export const context: MirVerificationContext = { selectedNativeFacts, limits: { 
   scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [], family: null } : null };
 const visit: import("./ir-mir/contract.js").VisitMirControlEdges = Mir.visitMirControlEdges;
 const ports: readonly [PrintMir, ParseMir, VerifyMir] = [Mir.printMir, Mir.parseMir, Mir.verifyMir];
-void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; } });
+void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; return null; } });
 void ports; void Mir.parseMir(Mir.printMir(body)); void Mir.verifyMir(body, context);
 `);
   const expected = [];
@@ -4821,6 +4837,10 @@ void ports; void Mir.parseMir(Mir.printMir(body)); void Mir.verifyMir(body, cont
   writeFileSync(legacy, `import { verifyMir } from "./ir-mir/index.js";\nimport { body, context } from "./positive.mjs";\n${oldCall}\n`);
   files.push(legacy);
   expected.push({ file: "removed-call.mts", line: 3, column: oldCall.indexOf("() =>") + 1, code: 2554 });
+  const dropped = "dropped-edge-stop.mts";
+  writeFileSync(resolve(stage, dropped), `import type { MirControlProjection } from "./ir-mir/contract.js";\nconst wrong: Extract<MirControlProjection<{ readonly kind: "stopped" }>, { kind: "edges" }>["visit"] = () => {};\nvoid wrong;\n`);
+  files.push(resolve(stage, dropped));
+  expected.push({ file: dropped, line: 2, column: 7, code: 2322 });
   for (const rule of ["block-terminator-total", "unwind-cleanup-complete", "suspension-return-cleanup", "effect-path-exact", "rvalue-effect-free"]) {
     const file = `removed-${rule}.mts`;
     writeFileSync(resolve(stage, file), `import type { MirRule } from "./ir-mir/contract.js";\nconst wrong: MirRule = ${JSON.stringify(rule)};\nvoid wrong;\n`);
@@ -4841,7 +4861,7 @@ void ports; void Mir.parseMir(Mir.printMir(body)); void Mir.verifyMir(body, cont
     line: Number(match[2]), column: Number(match[3]), code: Number(match[4]) }));
   const ordering = (left, right) => left.file < right.file ? -1 : left.file > right.file ? 1 : left.line - right.line || left.column - right.column || left.code - right.code;
   same(actual.sort(ordering), expected.sort(ordering), "complete independently pinned consumer diagnostic vector; positive source clean");
-  assert.equal(result.status, 1, "only the exact six authored negative declarations fail");
+  assert.equal(result.status, 1, "only the exact authored negative declarations fail");
   const loaded = result.stdout.split(/\r?\n/u).filter(isAbsolute).map(path => realpathSync(path));
   const permitted = new Set([...files, ...declarations, ...deps.platform.language].map(path => realpathSync(path)));
   assert.equal(loaded.length > files.length, true, "actual fresh declaration and compiler inventory");

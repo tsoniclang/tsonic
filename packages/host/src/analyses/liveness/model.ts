@@ -215,8 +215,8 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       break;
     case "indexed-test":
       if (!readPlace(analysis, uses, terminator.place)) return [];
-      visitMirControlEdges(terminator, { kind: "targets", admit: () => work(analysis) ? null : true,
-        visit: target => { edges.push({ target, writes: null, role: null }); } });
+      visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(analysis.account, 1),
+        visit: target => { edges.push({ target, writes: null, role: null }); return null; } });
       break;
     case "class-allocate":
       if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);
