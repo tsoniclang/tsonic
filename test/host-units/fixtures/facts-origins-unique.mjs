@@ -48,7 +48,7 @@ export async function originsUniqueCases(suite) {
       { id: 3, kind: "open", producers: [0], includesAbsence: false, boundaries: [0] },
       { id: 4, kind: "open", producers: [0], includesAbsence: false, boundaries: [1] },
       { id: 5, kind: "complete", producers: [0, 1], includesAbsence: false });
-    assert.deepEqual(verify(current), { kind: "complete", violations: [] });
+    assert.deepEqual(verify(current), { kind: "complete", violations: [], codeValues: null });
     arena.origins.push({ ...arena.origins[3], id: arena.origins.length });
     const result = verify(current);
     assert.equal(result.kind, "complete");
@@ -65,7 +65,7 @@ export async function originsUniqueCases(suite) {
       at: { kind: "node", node: { kind: "body", value: { body: current.input.bodyId, node: 0 } } }, subject: 0, owner: null,
       bindings: current.input.selected.tir.lexicalBindings, context: 0, detail: `input ${id}` })));
     arena.origins.push({ id: 0, kind: "open", producers: [], includesAbsence: false, boundaries: [0, 1] });
-    assert.deepEqual(verify(current), { kind: "complete", violations: [] });
+    assert.deepEqual(verify(current), { kind: "complete", violations: [], codeValues: null });
     for (const boundaries of [[1, 0], [0, 0], []]) {
       arena.origins[0] = { ...arena.origins[0], boundaries };
       const result = verify(current);

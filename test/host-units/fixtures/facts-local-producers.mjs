@@ -36,7 +36,7 @@ export async function localProducerCases(suite) {
   await suite.test("actual qualified local locations retain capture cells and all genuine source-local roles", () => {
     for (const role of ["binding", "parameter", "capture", "catch"]) {
       const input = fixture(role);
-      assert.deepEqual(checked(input), { kind: "complete", violations: [] });
+      assert.deepEqual(checked(input), { kind: "complete", violations: [], codeValues: null });
       assert.deepEqual(verifyFacts(input.facts, input.selected.mir, input.context, verificationAccount()), { kind: "complete", violations: [] });
       assert.equal(input.facts.arena.origins.length, 0, "a scalar local location creates no reference value origins");
       const text = printFacts(input.facts);
@@ -44,7 +44,7 @@ export async function localProducerCases(suite) {
       assert.equal(parseFacts(text.replace("local=LocalRef(", "slot=LocalRef(")).kind, "invalid-text");
       input.owner = { kind: "summary", key: { kind: "body", execution: input.facts.execution } };
       input.context.arenaOf = () => input.facts.arena;
-      assert.deepEqual(checked(input), { kind: "complete", violations: [] }, "a body Summary retains the actual same selected source-local authority");
+      assert.deepEqual(checked(input), { kind: "complete", violations: [], codeValues: null }, "a body Summary retains the actual same selected source-local authority");
     }
   });
 
@@ -73,7 +73,7 @@ export async function localProducerCases(suite) {
         input.facts.arena.projections.push({ id: 0, parent: null, projection: { kind: "element" } });
         input.facts.arena.producers[0].path = 0;
       }
-      assert.deepEqual(checked(input), { kind: "complete", violations: [] });
+      assert.deepEqual(checked(input), { kind: "complete", violations: [], codeValues: null });
       input.facts.arena.origins.push({ id: 0, kind: "complete", producers: [0], includesAbsence: false });
       const result = checked(input);
       assert.equal(result.kind, "complete");
