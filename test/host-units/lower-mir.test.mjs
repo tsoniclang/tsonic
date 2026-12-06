@@ -3145,6 +3145,40 @@ test("authored MIR: a trailing native rest is incoming even when the fixed argum
   assert.deepEqual(attempt(size), { kind: "ok", value: mir, diagnostics: [] });
 });
 
+test("an applied array rest cannot borrow a live peer when every construction record is removed", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const input = await nativeInt32Input(fixture, `
+    function receive(...values:Native[]):Native {return values.length;}
+    export function empty(peer:Native[]):Native {peer.length; return receive();}
+    export function populated(peer:Native[]):Native {peer.length; return receive(5);}
+  `, true, ["empty", "populated"]);
+  const facts = input.snapshot.nativeFacts;
+  const selected = await lowerAuthoredEntries(fixture, { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
+  } } });
+  for (const name of ["empty", "populated"]) {
+    const { mir, context } = selected(name);
+    const peer = mir.places.find(row => row.base.kind === "local" && mir.locals[row.base.local].role.kind === "parameter");
+    const start = mir.blocks.find(row => row.terminator.kind === "array-start");
+    const call = mir.blocks.find(row => row.terminator.kind === "call");
+    assert.equal(mir.places[start.terminator.place].storage, peer.storage);
+    assert.equal(call.terminator.callee.resolution.decision.parameters.at(-1).kind, "array-rest");
+    const changed = mir.blocks.map(row => {
+      const terminator = row.terminator;
+      if (row === start) return { ...row, terminator: { kind: "goto", tir: terminator.tir, origin: terminator.origin, target: terminator.next } };
+      const statements = row.statements.filter(statement => statement.kind !== "array-element" && statement.kind !== "array-finish");
+      return { ...row, statements, terminator: row !== call ? terminator : { ...terminator,
+        arguments: [{ kind: "value", passing: "by-value", operand: { kind: "place", place: peer.id } }] } };
+    });
+    const result = verifyMir({ ...mir, blocks: changed }, context);
+    assert.equal(result.kind, "complete");
+    assert.equal(result.violations.some(row => row.rule === "array-initialization-exact" && row.site.block === call.id
+      && row.detail[0]?.value === "rest-backing"), true, `${name}: ${JSON.stringify(result.violations)}`);
+  }
+});
+
 test("nested call arguments execute in authored order and protect only genuinely exposed earlier values", () => {
   for (const passing of ["by-value", "byref-readwrite"]) {
     const name = `call.nested.${passing}`;

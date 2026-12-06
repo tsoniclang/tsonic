@@ -897,6 +897,7 @@ export function verifyValues(
       const actual = argument.kind === "value" ? operandType(argument.operand, site) : placeType(argument.place, site);
       if (parameter !== undefined) {
         const mapping = mappings[position];
+        if (mapping?.kind === "array-rest") result.stages = true;
         const exact = mapping?.kind === "reference-argument" ? hasSource && argument.kind === "value" && argument.passing === "by-value"
           && actual === mapping.view.caller && mapping.view.formal === parameter.type : actual === null || Object.is(actual, parameter.type);
         if (argument.passing !== parameter.passing || !exact)
