@@ -673,13 +673,20 @@ export interface RawFlowCondition {
   readonly assignments: readonly RawNodeRef[];
 }
 
+export interface RawGeneratorChannelBinding {
+  readonly protocolParameter: RawNodeRef;
+  readonly resultParameter: RawNodeRef | null;
+  readonly directArgument: number | null;
+}
+
 export type RawProtocol =
   | { readonly kind: "iteration"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
       readonly form: "for-in" | "for-of" | "for-await-of" | "spread";
       readonly selection: RawFact<RawIterationSelection> }
   | { readonly kind: "generator"; readonly declaration: RawNodeRef; readonly form: "sync" | "async";
       readonly signature: RawSignatureId; readonly resultDeclaration: RawNodeRef | null;
-      readonly returnTypeBinding: { readonly protocolParameter: RawNodeRef; readonly resultParameter: RawNodeRef | null } | null }
+      readonly yieldTypeBinding: RawGeneratorChannelBinding | null; readonly returnTypeBinding: RawGeneratorChannelBinding | null;
+      readonly nextTypeBinding: RawGeneratorChannelBinding | null }
   | { readonly kind: "yield"; readonly occurrence: RawNodeRef; readonly generator: RawNodeRef;
       readonly form: "value" | "delegate"; readonly operand: RawNodeRef | null;
       readonly mechanism: RawFact<RawIterationMechanism | null> }

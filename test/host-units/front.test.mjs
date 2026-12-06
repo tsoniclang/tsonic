@@ -3181,6 +3181,107 @@ test("the actual result application keeps a selected native primitive only at it
   }
 });
 
+test("direct yield retains the selected output, input and completion even when their backing types coincide", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+  ` };
+  const text = `
+    interface Permuted<Sent,Done,Out> extends Generator<Out,Done,Sent> {}
+    export function* nativeIn(value:Native):Permuted<Native,boolean,number> { yield value; return true; }
+    export function* nativeOut(value:Native):Permuted<number,string,Native> { yield value; return "done"; }
+    export function* nativeDone(value:Native):Permuted<boolean,Native,undefined> { yield; return value; }
+  `;
+  for (const selected of [false, true]) {
+    const input = await nativeInt32Input(fixture, text, selected, [], {}, [library]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    assert.deepEqual(checked.diagnostics, []);
+    const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callables = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+    assert.equal(callables.length, 3);
+    const native = selected ? "int32" : "float64";
+    const expected = [["float64", native, "bool"], [native, "float64", "string"], ["absence", "bool", native]];
+    for (const [index, callable] of callables.entries()) {
+      const expression = callable.body.statements.nodes[0].expression;
+      assert.equal(expression.kind, "YieldExpression");
+      const offered = expression.tsonic.protocol;
+      assert.equal(offered.kind, "available");
+      const { kind, subject, yielded, sent, completion } = offered.value;
+      assert.equal(kind, "yield");
+      assert.equal(subject, index === 2 ? null : expression.expression.id);
+      assert.deepEqual(expression.tsonic.views.read, { kind: "available", value: sent });
+      const application = fixture.types.readType(checked.value.types, callable.type.tsonic.type.value);
+      assert.deepEqual(application.arguments, [sent, completion, yielded]);
+      assert.deepEqual([yielded, sent, completion].map(id => {
+        const type = fixture.types.readType(checked.value.types, id);
+        return type.primitive ?? type.intrinsic ?? type.kind;
+      }), expected[index]);
+    }
+  }
+});
+
+test("a direct yield opens only the qualified generator and each paid selected role", async () => {
+  const fixture = await loadFrontFixture();
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn,TNext> { next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>; }
+    interface IterableIterator<T> {}
+  ` };
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export function* first(value:boolean):Generator<boolean,string,boolean> { yield value; return "first"; }
+    export function* other(value:boolean):Generator<boolean,string,boolean> { yield value; return "other"; }
+    interface Closed<Unused> extends Generator<boolean,string,boolean> {}
+    export function* closed(value:boolean):Closed<boolean> { yield value; return "closed"; }
+  ` }, libraries: [library] });
+  const { deps, captured } = fixture.captureModulesOf(snapshot);
+  const raw = captured.find(row => row.module === snapshot.entryPoint).raw;
+  const [first, site, peer] = raw.protocols;
+  const original = first.fact.value;
+  const lower = (header, occurrence = site.fact.value, limits = { maximumWork: 100000, maximumCreatedRecords: 100000 }) =>
+    lowerSingleCheckedModule(fixture.front, { ...deps, types: fixture.types.createTypeInterner(), typeWork: fixture.types.createTypePublicationWork(limits) },
+      { ...raw, protocols: [{ ...first, fact: { kind: "available", value: header } },
+        { ...site, fact: { kind: "available", value: occurrence } }, ...raw.protocols.slice(2)] });
+  const result = lower(original);
+  assert.equal(result.kind, "ok");
+  const closed = result.value.tree.statements.nodes.at(-1).body.statements.nodes[0].expression;
+  assert.equal(closed.tsonic.protocol.kind, "unavailable");
+  const wrong = /own occurrence, operand and enclosing generator signature/u;
+  assert.throws(() => lower(original, { ...site.fact.value, generator: peer.node }), wrong);
+  assert.throws(() => lower(original, { ...site.fact.value, operand: raw.protocols[3].fact.value.operand }), wrong);
+  assert.throws(() => lower({ ...original, signature: peer.fact.value.signature }), wrong);
+  assert.throws(() => lower({ ...original, yieldTypeBinding: { ...original.yieldTypeBinding, directArgument: original.nextTypeBinding.directArgument },
+    get nextTypeBinding() { throw Error("later channel"); } }), wrong);
+  const trace = cap => {
+    const reads = [];
+    const result = lower({ ...original,
+      get yieldTypeBinding() { reads.push("out"); return original.yieldTypeBinding; },
+      get nextTypeBinding() { reads.push("in"); return original.nextTypeBinding; },
+      get returnTypeBinding() { reads.push("done"); return original.returnTypeBinding; } }, site.fact.value,
+      { maximumWork: cap, maximumCreatedRecords: 100000 });
+    return { result, reads };
+  };
+  let below = 0;
+  let above = 100000;
+  assert.deepEqual(trace(above).reads, ["out", "in", "done"]);
+  while (above - below > 1) {
+    const cap = Math.floor((below + above) / 2);
+    if (trace(cap).reads.includes("in")) above = cap;
+    else below = cap;
+  }
+  const stopped = trace(below);
+  assert.equal(stopped.result.kind, "refused");
+  assert.equal(stopped.result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+  assert.deepEqual(stopped.reads, ["out"]);
+  assert.deepEqual(trace(above).reads, ["out", "in"]);
+});
+
 test("value yield capture keeps its own operand, including a genuinely absent operand", async () => {
   const opened = openedModule(`
     export function* pair(left: boolean, right: boolean): Generator<boolean,string,boolean> {

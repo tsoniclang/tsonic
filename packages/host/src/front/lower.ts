@@ -17,6 +17,7 @@ import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
 import { lowerForOfIteration } from "./lower-iteration.js";
+import { lowerDirectYield } from "./lower-yield.js";
 import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
@@ -50,7 +51,7 @@ const invariant = (message: string): InvariantFailure => ({ owner: "front", quer
  * one check below with a compiler-defect TypeError; no partial HIR is returned.
  */
 const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration",
-  "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter", "AsyncKeyword", "AwaitExpression",
+  "ArrowFunction", "FunctionExpression", "EqualsGreaterThanToken", "Parameter", "AsyncKeyword", "AwaitExpression", "YieldExpression",
   "Identifier", "NumberKeyword", "StringKeyword", "BooleanKeyword", "BigIntKeyword", "AnyKeyword", "UnknownKeyword", "NeverKeyword", "ObjectKeyword", "UndefinedKeyword", "VoidKeyword",
   "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
@@ -80,6 +81,7 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
   if (node.kind === "QuestionDotToken" && declarationName) return null;
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
   switch (node.kind) {
+    case "YieldExpression": return node.asteriskToken === null ? null : "delegated YieldExpression";
     case "FunctionDeclaration":
       return node.body === null ? advertised.has(node.id) || node.flags.includes("Ambient") || node.modifiers?.nodes.some(modifier => modifier.kind === "DeclareKeyword") === true
         ? null : "FunctionDeclaration without a body or explicit declaration" : null;
@@ -1325,6 +1327,13 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     case "ParenthesizedExpression": case "NonNullExpression": case "VoidExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
         tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
+    case "YieldExpression": {
+      const subject = node.expression;
+      const protocol = lowerDirectYield(lowering, lowering.protocols, lowering.associations, lowering.definitionAt, owner, node.id, subject?.id ?? null);
+      if (protocol.kind !== "complete") return protocol;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, asteriskToken: null,
+        expression: subject === null ? null : expression(lowering, subject), tsonic: { ...value.value, core: coreOf(lowering, node.id), protocol: protocol.value } } };
+    }
     case "AwaitExpression": {
       const reached = admitTypePublicationStep(lowering.typeWork, 2);
       if (reached !== null) return reached;

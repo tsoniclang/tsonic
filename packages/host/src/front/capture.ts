@@ -1,4 +1,4 @@
-import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
+import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceGeneratorInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
 import type { CompletedRestTupleUnion, NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
 import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, providerVirtualDeclarationFactKey,
   sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
@@ -14,7 +14,7 @@ import type {
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
-  RawNumericLiteral, RawProtocol, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
+  RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
@@ -416,6 +416,7 @@ interface CaptureAdmission {
 }
 
 interface CaptureScope extends CaptureAdmission {
+  generatorResumeSources: Map<Node, RawNodeRef> | null;
   readonly program: CheckedProgram;
   readonly file: SourceFile;
   readonly numericLiterals: Map<Node, RawNumericLiteral>;
@@ -7243,6 +7244,35 @@ function iteratorDeclaration(scope: CaptureScope, declaration: Node): RawNodeRef
   return throwInvariant(invariant("A selected iterator member retains its actual checked declaration occurrence."));
 }
 
+function captureGeneratorChannel(scope: CaptureScope, source: () => ResolvedSourceGeneratorInfo["returnTypeBinding"],
+  effective: () => Type, arguments_: readonly RawTypeArgument[] | null): RawGeneratorChannelBinding | null {
+  if (!admit(scope, "edges")) return null;
+  const binding = source();
+  if (binding === undefined || !admit(scope, "edges")) return null;
+  const declaration = binding.declaration;
+  const protocolParameter = requiredCallReference(scope, declaration);
+  if (protocolParameter === null || !admit(scope, "edges")) return null;
+  const formal = binding.resultParameter;
+  const resultParameter = formal === undefined ? null : formal === declaration ? protocolParameter : requiredCallReference(scope, formal);
+  if (scope.meter.refusal !== null) return null;
+  let directArgument: number | null = null;
+  if (resultParameter !== null && arguments_ !== null) {
+    if (!admit(scope, "edges", 2)) return null;
+    if (binding.argumentType === effective()) {
+      for (let position = 0; position < arguments_.length; position++) {
+        if (!admit(scope, "edges")) return null;
+        const argument = arguments_[position];
+        if (!sameSource(argument?.parameter, resultParameter)) continue;
+        directArgument = position;
+        break;
+      }
+      if (directArgument === null)
+        return throwInvariant(invariant("A forwarded generator channel must name a parameter of its actual result application."));
+    }
+  }
+  return admit(scope, "facts") ? { protocolParameter, resultParameter, directArgument } : null;
+}
+
 function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: RawNodeRef): RawProtocolCapture | null {
   const result = scope.checker.acquireResolvedGenerator(declaration, nativeCaptureAdmission(scope));
   if (result.kind === "refused") {
@@ -7264,25 +7294,30 @@ function captureGenerator(scope: CaptureScope, declaration: Node, occurrence: Ra
   if (!admit(scope, "edges")) return null;
   const owner = selected.resultDeclaration;
   const resultDeclaration = owner === undefined ? null : requiredCallReference(scope, owner);
-  if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
-  const binding = selected.returnTypeBinding;
-  let returnTypeBinding: Extract<RawProtocol, { readonly kind: "generator" }>["returnTypeBinding"] = null;
-  if (binding !== undefined) {
+  if (scope.meter.refusal !== null || !admit(scope, "edges", 3)) return null;
+  const resultType = scope.tables.signatures[signature]?.result;
+  const resultForm = resultType?.kind === "available" ? scope.tables.types[resultType.value]?.form : undefined;
+  const arguments_ = resultDeclaration !== null && resultForm?.kind === "available" && resultForm.value.kind === "declared"
+    && sameSource(resultForm.value.declaration, resultDeclaration) ? resultForm.value.arguments : null;
+  const channels = selected.iterationTypes;
+  const yieldTypeBinding = captureGeneratorChannel(scope, () => selected.yieldTypeBinding, () => channels.yieldType, arguments_);
+  const returnTypeBinding = captureGeneratorChannel(scope, () => selected.returnTypeBinding, () => channels.returnType, arguments_);
+  const nextTypeBinding = captureGeneratorChannel(scope, () => selected.nextTypeBinding, () => channels.nextType, arguments_);
+  if (nextTypeBinding !== null && nextTypeBinding.directArgument !== null) {
     if (!admit(scope, "edges")) return null;
-    const declaration = binding.declaration;
-    const protocolParameter = requiredCallReference(scope, declaration);
-    if (protocolParameter === null || !admit(scope, "edges")) return null;
-    const formal = binding.resultParameter;
-    const resultParameter = formal === undefined ? null : formal === declaration ? protocolParameter : requiredCallReference(scope, formal);
-    if (scope.meter.refusal !== null || !admit(scope, "facts")) return null;
-    returnTypeBinding = { protocolParameter, resultParameter };
+    const source = arguments_?.[nextTypeBinding.directArgument]?.explicitTypeNode;
+    if (source != null) {
+      if (!admit(scope, "facts", scope.generatorResumeSources === null ? 2 : 1)) return null;
+      (scope.generatorResumeSources ??= new Map()).set(declaration, source);
+    }
   }
   if (!admit(scope, "facts")) return null;
   return { node: occurrence, fact: available({ kind: "generator", declaration: occurrence, form: selected.generatorKind,
-    signature, resultDeclaration, returnTypeBinding }) };
+    signature, resultDeclaration, yieldTypeBinding, returnTypeBinding, nextTypeBinding }) };
 }
 
-function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNodeRef, syntax: Hir.YieldExpression<Hir.SyntaxPhase>): RawProtocolCapture | null {
+function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNodeRef, syntax: Hir.YieldExpression<Hir.SyntaxPhase>,
+  read: ResolvedSourceTypeInfo, retainResumeSource: (source: RawNodeRef) => void): RawProtocolCapture | null {
   const result = scope.checker.acquireResolvedYield(node, nativeCaptureAdmission(scope));
   if (result.kind === "refused") {
     if (result.stop !== scope.meter.refusal)
@@ -7302,7 +7337,8 @@ function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNode
   if ((offered === undefined ? null : scope.ownNodes.get(offered.expression)) !== operand)
     return throwInvariant(invariant("A value yield must retain its own original occurrence and operand."));
   if (!admit(scope, "edges", 3)) return null;
-  const declaration = selected.generator.declaration;
+  const generator = selected.generator;
+  const declaration = generator.declaration;
   const owner = scope.ownNodes.get(declaration);
   let parent = syntax.parent;
   while (parent !== null) {
@@ -7320,6 +7356,12 @@ function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNode
   }
   if (owner === undefined || parent !== owner)
     return throwInvariant(invariant("A yield must belong to its own enclosing generator."));
+  if (read.causes.length === 0 && scope.generatorResumeSources !== null) {
+    if (!admit(scope, "edges", 3)) return null;
+    const source = scope.generatorResumeSources.get(declaration);
+    const resumed = selected.sourceResumeType;
+    if (source !== undefined && resumed === read.type && resumed === generator.iterationTypes.nextType) retainResumeSource(source);
+  }
   if (!admit(scope, "facts", operand === null ? 3 : 4)) return null;
   return { node: occurrence, fact: available({ kind: "yield", occurrence, generator: { module: scope.module, node: owner },
     form: "value", operand: operand === null ? null : { module: scope.module, node: operand }, mechanism: available(null) }) };
@@ -7533,7 +7575,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const { tree } = syntax;
   if (tree.kind !== "SourceFile") return throwInvariant(invariant("A module's captured tree is not a source file."));
   const queries = checked.getSourceFileQueries(file);
-  const scope: CaptureScope = { ...admission, program, file, numericLiterals, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
+  const scope: CaptureScope = { ...admission, program, file, numericLiterals, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
     shape: queries.typeShape, ownNodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(),
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
@@ -7842,7 +7884,20 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         selectedPrimitive = primitiveCallResult(scope, preparedCall, answer);
         if (scope.meter.refusal !== null) break;
       }
-      const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, kind === "KindThisKeyword" ? node : authoredRead,
+      let readSource: OriginalTypeUse | null = kind === "KindThisKeyword" ? node : authoredRead;
+      if (kind === "KindYieldExpression") {
+        if (!admit(scope, "edges", 2)) break;
+        const syntax = scope.syntaxOf(reference.node);
+        if (syntax?.kind !== "YieldExpression")
+          return throwInvariant(invariant("A yield capture must own its numbered syntax."));
+        if (syntax.asteriskToken === null) {
+          if (!admit(scope, "edges")) break;
+          const captured = captureDirectYield(scope, node, reference, syntax, answer, source => { readSource = source; });
+          if (captured === null || protocols === null && !admit(scope, "facts")) break;
+          (protocols ??= []).push(captured);
+        }
+      }
+      const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, readSource,
         methodResult ?? indexedCallee ?? tupleValue ?? shapedRead ?? spreadView,
         kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null, false, selectedPrimitive);
       if (selectedPrimitive !== undefined || methodResult !== null) sharedCallResult = read;
@@ -7860,18 +7915,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (!admit(scope, "facts")) break;
       views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
-      if (kind === "KindYieldExpression") {
-        if (!admit(scope, "edges", 2)) break;
-        const syntax = scope.syntaxOf(reference.node);
-        if (syntax?.kind !== "YieldExpression")
-          return throwInvariant(invariant("A yield capture must own its numbered syntax."));
-        if (syntax.asteriskToken === null) {
-          if (!admit(scope, "edges")) break;
-          const captured = captureDirectYield(scope, node, reference, syntax);
-          if (captured === null || protocols === null && !admit(scope, "facts")) break;
-          (protocols ??= []).push(captured);
-        }
-      } else if (kind === "KindAwaitExpression") {
+      if (kind === "KindAwaitExpression") {
         if (!admit(scope, "edges", 2)) break;
         const expression = ast.as.AsAwaitExpression(node)?.Expression;
         const operand = expression === undefined ? undefined : ownNodes.get(expression);
