@@ -437,7 +437,7 @@ const analysisLimits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 
 const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "round", "storage", "source", "proof", "calls", "open-calls", "values", "value-flow", "places",
-  "projected-fields", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects"]
+  "projected-fields", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects", "suspension"]
   .map(name => resolve(repository, `packages/host/dist/analyses/body/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) =>
@@ -3768,7 +3768,7 @@ test("scalar fields of local allocations follow held references, not allocation 
   const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
     dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
     entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
-    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness, suspensionEdges: [] });
   const complete = createAccount(selected.input.limits.dataflow);
   const reproduced = replay(complete);
   assert.equal(reproduced.kind, "complete");

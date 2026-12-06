@@ -1,7 +1,7 @@
-import type { Diagnostic, Result } from "../../diag/contract.js";
+import type { Result } from "../../diag/contract.js";
 import type { DataflowAccount } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../dataflow/index.js";
-import type { CaptureFact, ExecutionStorageUse, LivenessFacts, LiveSegment, StoreLiveness, SuspensionLiveEdge } from "../../ir-facts/contract.js";
+import type { CaptureFact, ExecutionStorageUse, LivenessFacts, LiveSegment, StoreLiveness } from "../../ir-facts/contract.js";
 import type { BlockId } from "../../ids/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { sameInstance } from "../../ir-types/index.js";
@@ -12,8 +12,7 @@ import type { Analysis, Bits, Edge } from "./model.js";
 import { captureByLocation, defect, required, refusalOf, emptyBits, hasBit, lattice, placeFactsOf, placeOf, statementReads,
   setBit, statementBefore, stopped, terminatorBefore, terminatorShape, work } from "./model.js";
 
-const noSuspensionEdges: readonly SuspensionLiveEdge[] = [];
-const noDiagnostics: readonly Diagnostic[] = [];
+const emptyRows: readonly [] = [];
 
 function stoppedResult(input: StorageUseInput, account: DataflowAccount): Result<ExecutionStorageUse> {
   return refusalOf(input.execution, required(accountFailure(account), "a failed operation has no invocation stop"));
@@ -333,5 +332,5 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
   const ordered = orderCaptures(analysis, rows);
   if (stopped(analysis) || !work(analysis)) return stoppedResult(input, account);
   return { kind: "ok", value: { liveness: { stores, locals, bindings, captures: ordered },
-    suspensionEdges: analysis.suspensionEdges ?? noSuspensionEdges }, diagnostics: noDiagnostics };
+    suspensionEdges: analysis.suspensionEdges ?? emptyRows }, diagnostics: emptyRows };
 }

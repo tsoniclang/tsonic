@@ -543,7 +543,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "verify-relations.ts", "verify-summary.ts", "summary-key.ts", "escape-key.ts", "verify-observations.ts", "application-data.ts", "apply-initialization.ts",
       "apply-summary.ts", "apply-values.ts", "arena-data.ts", "binding-inputs.ts", "cells-data.ts", "initialization-data.ts", "mir-point.ts",
       "relations-data.ts", "summary-data.ts", "summary-equals.ts", "verification.ts", "verify-bindings.ts", "verify-body-nodes.ts", "verify-cells.ts",
-      "verify-initialization.ts", "verify-liveness.ts", "verify-position.ts"].map(name => `${host}/ir-facts/${name}`),
+      "verify-initialization.ts", "verify-liveness.ts", "verify-position.ts", "verify-suspension.ts"].map(name => `${host}/ir-facts/${name}`),
     ...["index.ts", "roles.ts", "verify-catalogue.ts", "admit-guarantees.ts", "verify-summaries.ts",
       "verify-bound.ts", "provider-catalogue.ts"].map(name => `${host}/libraries/${name}`),
     ...["index.ts", "bind-declared.ts", "declared-work.ts", "translate-native.ts", "unknown-declared.ts", "components.ts", "dependencies.ts", "converge.ts"].map(name => `${host}/summaries/${name}`),

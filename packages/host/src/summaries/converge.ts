@@ -6,6 +6,7 @@ import { encodeKey } from "../ids/index.js";
 import type { ExecutionStorageUse, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
+import type { Execution } from "../ir-types/contract.js";
 import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody } from "./contract.js";
 
 type RoundCallRead = ReturnType<Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["summaryOf"]>;
@@ -399,6 +400,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const projection = projected === undefined ? null : chargeResultEntries(account, 1);
       if (projection !== null) return projection;
       const context = { ...deps.verification,
+        suspensionsOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.suspensionWitnesses : null,
         arenaOf: (owner: RelationalOwner) => {
           const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);
           if (owner.kind === "summary") return summaryAt(requested)?.arena ?? deps.verification.arenaOf(owner);

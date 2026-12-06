@@ -40,9 +40,10 @@ import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
 import { prepareSuspensions, suspensionSurvivors } from "./suspension.js";
-import type { EscapeTarget, RetentionFact, SuspensionFact } from "../../ir-facts/contract.js";
+import type { EscapeTarget, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionFact } from "../../ir-facts/contract.js";
 import { projectCallbackContexts, projectSummarySubjects } from "./summary-subjects.js";
 
+const noReachedSuspensions: readonly ReachedSuspensionWitness[] = [];
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
 };
@@ -694,7 +695,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const staged = solved.value.arrays;
   const suspensionInputs = !buildFacts || input.suspensionEdges.length === 0 ? null
-    : prepareSuspensions(deps, input, solved.value.reachable, empty, absent, (term, block, channel, includesAbsence) => {
+    : prepareSuspensions(deps, input, solved.value.entry, empty, absent, (term, block, channel, includesAbsence) => {
       const room = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 4);
       if (room !== null) return room;
       const producer = producerId(producers.length);
@@ -1042,6 +1043,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const escapes: ValueEscape[] = [];
   const retention: ValueRetention[] = [];
   const suspensionFacts: SuspensionFact[] = [];
+  let suspensionWitnesses: ReachedSuspensionWitness[] | null = null;
   let returnAssigned: ReadonlySet<number> | null = null;
   let unwindAssigned: ReadonlySet<number> | null = null;
   const writeInventory = chargeResultEntries(account, 3);
@@ -2204,7 +2206,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     const event = terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate";
     if (event) {
-      const paid = chargeWork(account, 3) ?? chargeResultEntries(account, 6);
+      const paid = chargeWork(account, 5) ?? chargeResultEntries(account, suspensionWitnesses === null ? 9 : 8);
       if (paid !== null) return paid;
       const prepared = suspensions?.get(block.id);
       if (prepared === undefined || prepared.term !== terminator)
@@ -2212,11 +2214,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const point = { block: block.id, statement: null };
       const target: EscapeTarget = {
         kind: "suspension", at: { kind: "node", node: { kind: "body", value: terminator.tir } } };
-      const survivors = suspensionSurvivors(deps, input, prepared, currentOrigins, origins => {
+      const witnesses: SurvivingLocalWitness[] = [];
+      const survivors = suspensionSurvivors(deps, input, prepared, currentOrigins, witnesses, (origins, sources) => {
         const reserve = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
         if (reserve !== null) return reserve;
         const rows: RetentionFact[] = [];
-        const cut = retainValue(deps, execution, terminator, point, target, origins, arena, { suspension: rows }, retention, copiedEntries);
+        const cut = retainValue(deps, execution, terminator, point, target, origins, arena, { suspension: rows, sources }, retention, copiedEntries);
         return cut ?? { kind: "complete", value: rows };
       });
       if (survivors.kind !== "complete") return survivors;
@@ -2224,6 +2227,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (terminator.kind !== "await") continuations.push("return");
       if (prepared.thrown !== null) continuations.push("unwind");
       suspensionFacts.push({ block: block.id, node: terminator.tir.node, kind: terminator.kind, continuations, values: survivors.value });
+      (suspensionWitnesses ??= []).push({ block: block.id, node: terminator.tir.node, values: witnesses });
     }
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
@@ -2504,7 +2508,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       constructions: [], instanceRegions: [], exitContents: { onReturn: normal.value.body, onUnwind: unwound.value.body } },
     suspension: { suspensions: suspensionFacts }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] }, rawLocations: [],
     fieldBindings: [], recordBindings: [], memoryBindings: [], selectedMemoryDeclarations: [], closedArrays: [] },
-    summary: { ...summary, parameters: effects, captures: captureEffects },
+    summary: { ...summary, parameters: effects, captures: captureEffects }, suspensionWitnesses: suspensionWitnesses ?? noReachedSuspensions,
     ...(projectedCells === null ? {} : { projected: projectedCells.proof }) };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

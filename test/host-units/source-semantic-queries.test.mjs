@@ -236,6 +236,157 @@ test("a selected generator publishes a direct yield with its actual operand, res
   assert.ok(returned.some(row => row.kind === "suspension-input" && row.channel === "return" && row.block === block && row.at.node === site.id));
   assert.deepEqual(subjects(summary.arena, summary.thrown).map(row => [row.kind, row.channel, row.block, row.at.node]),
     [["suspension-input", "thrown", block, site.id]]);
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  await checkActualBodyRoundCuts(() => {
+    assert.equal(analyzeHostProgram(input).kind, "ok");
+  }, row => row.tir.generator && row.execution.provided === 2);
+});
+
+test("stable execution witnesses distinguish a missing suspension, its live input and an empty event", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount, accountFailure, refuseAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { verifyFacts, printFacts, parseFacts, verifySummary, printSummary, parseSummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function* live(output:Native, final:string):Generator<Native,string,boolean> { yield output; return final; }
+    export function* empty(output:Native):Generator<Native,Native,boolean> { yield output; return 17; }
+    function noExit(value:Native):Native { return noExit(value); }
+    export function* unreachable(output:Native):Generator<Native,Native,boolean> { const result:Native=noExit(output); yield output; return result; }
+  `, true, ["live", "empty", "unreachable"], {}, suspensionLibrary());
+  const account = createAccount(input.limits.dataflow);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok");
+  const typed = typeSourceBarrier(input, capture.value, account);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const { facts, verification } = analysis.value;
+  const selected = [...facts.values()].filter(row => verification.tirBody(row.execution.instance).generator);
+  assert.equal(selected.length, 3);
+  for (const original of selected) {
+    const parsed = parseFacts(printFacts(original));
+    assert.equal(parsed.kind, "parsed");
+    const value = parsed.value, execution = value.execution;
+    const graph = verification.mirBody(execution.instance);
+    const check = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) =>
+      verifyFacts(candidate, graph, context, meter);
+    assert.deepEqual(check(value), { kind: "complete", violations: [] });
+    const proof = verification.suspensionsOf(execution);
+    assert.equal(verification.suspensionsOf({ ...execution, provided: execution.provided - 1 }), null);
+    const summary = verification.summaryOf({ kind: "body", execution });
+    const decodedSummary = parseSummary(printSummary(summary));
+    assert.equal(decodedSummary.kind, "parsed");
+    const verifyEffect = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) => verifySummary(candidate, context, {
+      account: meter, conditionRefusal: { kind: "refused", diagnostics: [] },
+    });
+    assert.deepEqual(verifyEffect(decodedSummary.value), { kind: "complete", violations: [] });
+    const opposite = verifyEffect({ ...decodedSummary.value, suspends: !summary.suspends });
+    assert.equal(opposite.kind, "complete");
+    assert.equal(opposite.violations.some(row => row.rule === "suspension-stable-execution"), true);
+    const summaryMeter = createAccount(input.limits.dataflow);
+    const lost = { kind: "refused", diagnostics: [] };
+    assert.equal(verifyEffect(decodedSummary.value, { ...verification, suspensionsOf: () => {
+      refuseAccount(summaryMeter, lost);
+      return new Proxy(proof, { get() { assert.fail("A refused Summary witness was read."); } });
+    } }, summaryMeter) === lost, true);
+    if (verification.tirBody(execution.instance).owner.endsWith(";unreachable]")) {
+      assert.ok(graph.blocks.some(block => block.terminator.kind === "yield"));
+      assert.deepEqual(proof, []);
+      assert.deepEqual(value.suspension.suspensions, []);
+      assert.equal(value.arena.producers.some(row => row.kind === "suspension-input"), false);
+      assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [false, false, false]);
+      continue;
+    }
+    assert.equal(proof.length, 1);
+    assert.equal(value.suspension.suspensions.length, 1);
+    assert.equal(proof[0].values.length, execution.provided === 2 ? 1 : 0);
+    const assertMismatch = candidate => assert.ok(check(candidate).violations.some(row => row.rule === "suspension-stable-execution"));
+    assertMismatch({ ...value, suspension: { suspensions: [] } });
+    const event = value.suspension.suspensions[0];
+    if (execution.provided === 1) {
+      assert.deepEqual(event.values, []);
+      assert.deepEqual(event.continuations, ["resume", "return", "unwind"]);
+      continue;
+    }
+    const [survivor] = event.values;
+    for (const fields of [{ origins: 0 }, { continuations: ["return"] }, { retention: [] }])
+      assertMismatch({ ...value, suspension: { suspensions: [{ ...event, values: [{ ...survivor, ...fields }] }] } });
+    const crossed = { ...verification, suspensionsOf: () => null };
+    assert.ok(check(value, crossed).violations.some(row => row.rule === "suspension-stable-execution"));
+    const other = selected.find(row => verification.tirBody(row.execution.instance).owner.endsWith(";empty]"));
+    const peer = verification.suspensionsOf(other.execution);
+    assert.equal(peer.length, 1);
+    assert.ok(check(value, { ...verification, suspensionsOf: () => peer }).violations.some(row => row.rule === "suspension-stable-execution"));
+    const observed = createAccount(input.limits.dataflow);
+    let before;
+    const watched = { ...verification, suspensionsOf: requested => {
+      before = InvocationAccount.stateOf(observed).work;
+      return verification.suspensionsOf(requested);
+    } };
+    assert.equal(check(value, watched, observed).kind, "complete");
+    assert.ok(before > 0);
+    const cut = createAccount({ ...input.limits.dataflow, maximumWork: before - 1 });
+    const unread = { ...verification, suspensionsOf: () => assert.fail("A refused lookup opened stable suspension evidence.") };
+    const stopped = check(value, unread, cut);
+    assert.equal(stopped === accountFailure(cut), true);
+    assert.equal(check(null, unread, cut) === stopped, true);
+    const refused = createAccount(input.limits.dataflow);
+    const first = { kind: "refused", diagnostics: [] };
+    const failedReader = { ...verification, suspensionsOf: () => {
+      refuseAccount(refused, first);
+      return new Proxy(proof, { get() { assert.fail("Refused stable witness contents were read."); } });
+    } };
+    assert.equal(check(value, failedReader, refused) === first, true);
+    let firstRowWork = null;
+    const watchRow = (meter, onRead) => ({ ...verification, suspensionsOf: requested =>
+      new Proxy(verification.suspensionsOf(requested), { get(rows, property) {
+        if (property === "0") onRead(InvocationAccount.stateOf(meter).work);
+        return Reflect.get(rows, property);
+      } }) });
+    const rowsMeter = createAccount(input.limits.dataflow);
+    assert.equal(check(value, watchRow(rowsMeter, work => { firstRowWork ??= work; }), rowsMeter).kind, "complete");
+    assert.ok(firstRowWork > before);
+    const rowCut = createAccount({ ...input.limits.dataflow, maximumWork: firstRowWork - 1 });
+    const unreadRow = watchRow(rowCut, () => assert.fail("The verifier read a witness row before paying for it."));
+    assert.equal(check(value, unreadRow, rowCut) === accountFailure(rowCut), true);
+  }
+});
+
+test("direct generator suspension retains bare yield and the cleanup owed by each continuation", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  await tester.test("bare yield has no evaluated operand or synthetic constant", async () => {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* bare(output:Native):Generator<undefined,Native,boolean> { yield; return output; }
+    `, true, ["bare"], {}, suspensionLibrary());
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
+    const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    assert.equal(block.terminator.operand, null);
+    assert.equal(body.tir.root.statements.nodes[0].expression.expression, null);
+    assert.equal(body.facts[0].suspension.suspensions[0].block, block.id);
+  });
+  await tester.test("finally reads the original flag on resume, consumer return and carried failure", async () => {
+    const input = await buildNativeInt32Input(fixture, `
+      export function* cleanup(flag:boolean, output:Native, final:string):Generator<Native,string,boolean> {
+        try { yield output; return final; } finally { flag=!flag; }
+      }
+    `, true, ["cleanup"], {}, suspensionLibrary());
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
+    const [event] = body.facts[0].suspension.suspensions;
+    const term = body.mir.blocks[event.block].terminator;
+    assert.equal(term.kind, "yield");
+    assert.equal(term.unwind.kind, "carry");
+    const parameter = index => body.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === index).id;
+    assert.deepEqual(event.values.find(value => value.local === parameter(0)).continuations, ["resume", "return", "unwind"]);
+    assert.deepEqual(event.values.find(value => value.local === parameter(2)).continuations, ["resume"]);
+    assert.equal(event.values.some(value => value.local === body.mir.places[term.return.destination].base.local), false);
+    assert.ok(body.mir.blocks.some(block => block.terminator.kind === "cleanup-resume"));
+  });
 });
 
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {

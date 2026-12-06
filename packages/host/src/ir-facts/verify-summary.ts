@@ -1,6 +1,6 @@
-import { summaryDefinition, summaryPositionKey } from "./summary-key.js";
+import { admitSummaryIdentity, summaryDefinition, summaryPositionKey } from "./summary-key.js";
 import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
 import { sameSummary, summaryPositionExists } from "./verify-position.js";
@@ -489,6 +489,8 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const actual = context.summaryOf(summary.key);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
     if (actual !== summary && (needsValueProof || actual !== null && actual.callbacks.length !== 0)) {
       const identity = actual === null ? null : sameSummary(actual.key, summary.key, account);
       if (identity !== null && identity.kind !== "complete") return identity;
@@ -496,6 +498,17 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
       if (exact !== null && exact.kind !== "complete") return exact;
       if (exact?.value !== true) {
         const stop = report("callback-input-resolves", "An authored callback exchange retains its independently completed reaching operand and effects.");
+        if (stop !== null) return stop;
+      }
+    }
+    if (readyBody !== null && (readyBody.generator || readyBody.asynchronous)) {
+      const paid = admitSummaryIdentity(summary.key, account) ?? chargeWork(account, 1);
+      if (paid !== null) return paid;
+      const reached = context.suspensionsOf(summary.key.execution);
+      const failed = accountFailure(account);
+      if (failed !== null) return failed;
+      if (reached === null || summary.suspends !== (reached.length !== 0)) {
+        const stop = report("suspension-stable-execution", "A suspended callable's effect retains the suspension reached by this stable execution.");
         if (stop !== null) return stop;
       }
     }

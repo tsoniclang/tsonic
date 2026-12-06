@@ -29,6 +29,7 @@ import { countedLoops, countedSyntax } from "./counted-loops.js";
 import { boundsRechecks } from "./bounds-rechecks.js";
 import { fieldRefinements } from "./field-refinements.js";
 import { sameSummary } from "./verify-position.js";
+import { matchesSuspensionWitness } from "./verify-suspension.js";
 
 function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
   const paid = chargeWork(account, 1 + actual.guards.length);
@@ -1405,16 +1406,26 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   }
   const suspensionAt = (blockId: BlockId, nodeId: NodeId) => {
     const block = validIndex(blockId, mir.blocks.length) ? mir.blocks[blockId] : undefined;
-    if (block?.id !== blockId) return null;
+    if (block === undefined || !Object.is(block.id, blockId)) return null;
     const term = block.terminator;
     return (term.kind === "await" || term.kind === "yield" || term.kind === "delegate") && term.tir.node === nodeId ? term : null;
   };
   const roleRank = { resume: 1, return: 2, unwind: 3 };
+  let witnessMismatch = false;
+  let stable: ReturnType<typeof context.suspensionsOf> = null;
+  if (suspensionNodes.size !== 0) {
+    const identity = admitSummaryIdentity({ kind: "body", execution: facts.execution }, account) ?? chargeWork(account, 1);
+    if (identity !== null) return identity;
+    stable = context.suspensionsOf(facts.execution);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+    witnessMismatch = stable === null || stable.length !== facts.suspension.suspensions.length;
+  }
   for (let index = 0; index < facts.suspension.suspensions.length; index++) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
     const suspension = facts.suspension.suspensions[index];
-    if (suspension === undefined) continue;
+    if (suspension === undefined) { witnessMismatch = true; continue; }
     const site = at(suspension.node);
     const denied = node(suspension.node);
     if (denied !== null) return denied;
@@ -1423,6 +1434,11 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const stop = report("suspension-input-site", site, "A suspension retains its actual MIR await, yield or delegated-yield occurrence.");
       if (stop !== null) return stop;
       continue;
+    }
+    if (stable !== null && !witnessMismatch) {
+      const match = matchesSuspensionWitness(account, facts.execution.instance.body, suspension, stable, index);
+      if (typeof match !== "boolean") return match;
+      if (!match) witnessMismatch = true;
     }
     const hasReturn = selected.kind !== "await";
     const failure = selected.unwind.kind;
@@ -1443,7 +1459,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const paid = chargeWork(account, 1);
       if (paid !== null) return paid;
       const value: SuspensionValue | undefined = suspension.values[ordinal];
-      if (value === undefined) continue;
+      if (value === undefined) { witnessMismatch = true; continue; }
       const local = value.local;
       if (!validIndex(local, mir.locals.length) || mir.locals[local]?.id !== local || local <= previousLocal) {
         const stop = report("suspensions-order", site, "Surviving values retain distinct actual locals in increasing order.");
@@ -1471,6 +1487,10 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
         if (stop !== null) return stop;
       }
     }
+  }
+  if (witnessMismatch) {
+    const stop = report("suspension-stable-execution", bodySite, "Reached suspensions, surviving locals and their incoming producers must match the stable provided execution.");
+    if (stop !== null) return stop;
   }
   for (const source of facts.arena.producers) {
     const step = chargeWork(account, 1);

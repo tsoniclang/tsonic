@@ -19,7 +19,7 @@ import { checkCapturedFieldRefinement, checkCopiedFieldSampleTiming, checkDisjun
   checkRefinementClaimRoles, checkSavedExtentReceivers, checkSavedLocalRefinementGuard } from "./fixtures/native-refinement-proofs.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
+const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-suspension", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
 const sourceFiles = ["contract", "conditions-data", "initialization-data", "cells-data", "relations-data", "arena-data", "summary-data", "application-data", "dependency-data", ...sourceNames].map(name => `packages/host/src/ir-facts/${name}.ts`);
 const hash = text => createHash("sha256").update(text).digest("hex");
 const sourceHashes = sourceFiles.map(path => [path, hash(readFileSync(resolve(repository, path)))]);
@@ -721,6 +721,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       callbackSignaturesOf: (selected, index) => { const key = callbackKey(selected, index);
         assert.equal(callbackSignatures.has(key), true, "named actual callback signature inventory"); return callbackSignatures.get(key); },
       summaryOf: selected => product.summaryKey(selected) === product.summaryKey(originalSummary.key) ? originalSummary : null,
+      suspensionsOf: () => null,
       arenaOf: selected => {
         assert.equal(selected.kind === "body" ? bodyOwners.has(selected.execution.instance.body)
           : selected.key.kind === "body" ? bodyOwners.has(selected.key.execution.instance.body)
@@ -1852,6 +1853,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     assert.deepEqual(verifies("unwind"), []);
     assert.deepEqual(verifies("resume"), [violation("mir-point-resolves", { kind: "node", at: { kind: "body", value: terminator.tir } }, storeEdgeMessage)]);
   });
+  const reachedEmptySuspension = (kind, input, supplied) => {
+    supplied.tir.asynchronous = kind === "await"; supplied.tir.generator = kind !== "await";
+    const witness = [{ block: 0, node: 1, values: [] }];
+    supplied.context.suspensionsOf = execution => isDeepStrictEqual(execution, input.execution) ? witness : null;
+    input.suspension.suspensions = [{ block: 0, node: 1, kind, values: [],
+      continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }];
+  };
   const edgeOperand = { kind: "copy", place: 0 };
   const edgeEndpoint = role => ({ declaration: definitions.f, role, signature: 0, body: null });
   const edgeResolution = { decision: { candidate: 0, advertised: edgeEndpoint("advertised"), api: edgeEndpoint("api-signature"),
@@ -1883,6 +1891,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     await suite.test(`store edge roles resolve only actual ${label} successor roles`, () => {
       const input = bodyFacts(); const supplied = setup(input); withMirEndpoints(supplied);
       supplied.mir.blocks[0].terminator = { origin: sourceOrigin(1), tir: nodeRef(1), ...terminator };
+      if (["await", "yield", "delegate"].includes(terminator.kind)) reachedEmptySuspension(terminator.kind, input, supplied);
       for (const edge of [null, "continue", "resume", "return", "unwind"]) {
         input.liveness.stores = [{ node: 1, point: { block: 0, statement: null }, edge, observed: true }];
         const expected = edge === null || roles.includes(edge) ? [] : [violation("mir-point-resolves", nodeSite(1), storeEdgeMessage)];
@@ -3360,9 +3369,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     if (kind === "delegate") terminator.iterator = { kind: "place", place: 0 }; else terminator.operand = { kind: "place", place: 0 };
     if (kind !== "await") terminator.return = { destination: 0, target: 0 };
     supplied.mir.blocks[0].terminator = terminator;
-    supplied.tir.asynchronous = kind === "await"; supplied.tir.generator = kind !== "await";
-    input.suspension.suspensions = [{ block: 0, node: 1, kind, values: [],
-      continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }];
+    reachedEmptySuspension(kind, input, supplied);
   };
   await suite.test("suspension continuation order is exact even when its length is unchanged", () => {
     const input = bodyFacts(); const supplied = setup(input); suspend("await", input, supplied);
@@ -3376,13 +3383,15 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input => { input.suspension.suspensions[0].continuations = ["resume"]; }, [violation("suspension-continuations-exact", nodeSite(1),
       "Suspension continuations retain exact resume, generator-return and unwind obligations.")]);
   await factOpposite("suspensions-order", (input, supplied) => suspend("yield", input, supplied),
-    input => { input.suspension.suspensions.push(clone(input.suspension.suspensions[0])); }, [violation("suspensions-order", nodeSite(1), orderMessage)]);
+    input => { input.suspension.suspensions.push(clone(input.suspension.suspensions[0])); }, [violation("suspensions-order", nodeSite(1), orderMessage),
+      violation("suspension-stable-execution", bodySite(), "Reached suspensions, surviving locals and their incoming producers must match the stable provided execution.")]);
   await factOpposite("suspension-input-site actual terminator kind", (input, supplied) => suspend("yield", input, supplied),
     (input, supplied) => { supplied.mir.blocks[0].terminator = { kind: "return", value: null, origin: sourceOrigin(1), tir: nodeRef(1) }; },
     [violation("suspension-input-site", nodeSite(1), "A suspension retains its actual MIR await, yield or delegated-yield occurrence.")]);
   await factOpposite("a continuation write is not survival", (input, supplied) => suspend("yield", input, supplied),
     input => { input.suspension.suspensions[0].values.push({ local: 0, origins: 1, retention: [], continuations: ["return"] }); },
-    [violation("suspension-continuations-exact", nodeSite(1), "A surviving local requires a live continuation without an incoming write to that local.")]);
+    [violation("suspension-continuations-exact", nodeSite(1), "A surviving local requires a live continuation without an incoming write to that local."),
+      violation("suspension-stable-execution", bodySite(), "Reached suspensions, surviving locals and their incoming producers must match the stable provided execution.")]);
   for (const kind of ["await", "yield", "delegate"]) for (const channel of (kind === "await" ? ["awaited", "thrown"] : ["sent", "return", "thrown"])) {
     await suite.test(`actual ${kind} suspension input ${channel}`, () => {
       const input = bodyFacts(); const supplied = setup(); suspend(kind, input, supplied);

@@ -401,6 +401,21 @@ export interface SuspensionFacts {
   readonly suspensions: readonly SuspensionFact[];
 }
 
+export interface ReachedSuspensionWitness {
+  readonly block: BlockId;
+  readonly node: NodeId;
+  readonly values: readonly SurvivingLocalWitness[];
+}
+
+export interface SurvivingLocalWitness {
+  readonly local: LocalId;
+  readonly origins: OriginsId;
+  readonly onResume: boolean;
+  readonly onReturn: boolean;
+  readonly onUnwind: boolean;
+  readonly retained: readonly ProducerId[];
+}
+
 export type ErrorInvalidationReason =
   | { readonly kind: "incomplete-origins"; readonly affected: OriginsId }
   | { readonly kind: "inexact-accessor-footprint" }
@@ -628,12 +643,12 @@ export type FactsRule =
   | "error-invalidation-origins-resolve" | "error-invalidation-outcome-exact" | "pointers-order" | "observations-order"
   | "raw-locations-order" | "field-bindings-order" | "record-bindings-order" | "memory-bindings-order"
   | "selected-declarations-order" | "closed-arrays-order" | "closed-array-declarations-order" | "argument-transports-total" | "argument-transports-authored-order"
-  | "invocation-contexts-correlated" | "summary-reference-exact" | "suspension-continuations-exact" | "suspension-input-site"
+  | "invocation-contexts-correlated" | "summary-reference-exact" | "suspension-continuations-exact" | "suspension-input-site" | "suspension-stable-execution"
   | "pointer-backing-family-exact" | "observation-exact-value" | "observation-field-exact" | "metadata-reference-resolves"
   | "memory-binding-error-diagnostic" | "analysis-limits-respected";
 
 export type SummaryRule =
-  | "summary-entry-exact"
+  | "summary-entry-exact" | "suspension-stable-execution"
   | "definition-resolves" | "signature-resolves" | "bindings-complete" | "cross-owner-qualified"
   | "relational-site-resolves" | "declared-site-ordinal"
   | "parameters-total" | "parameters-order" | "captures-total" | "captures-order"
@@ -730,6 +745,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly captureCount: (key: SummaryKey) => number | null;
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
+  readonly suspensionsOf: (execution: Execution) => readonly ReachedSuspensionWitness[] | null;
   readonly projectedExitOf?: (owner: RelationalOwner) => readonly ProjectedCellProof[] | null;
   readonly summaryOf: (key: SummaryKey) => Summary | null;
   readonly libraryExportExists: (identity: LibraryExportIdentity) => boolean;
