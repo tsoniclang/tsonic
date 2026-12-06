@@ -3,7 +3,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
-import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
@@ -178,10 +178,16 @@ function captureStorage(body: HirBody, local: HirLocal, type: TyId, read: Checke
 }
 
 interface SavedHolding<Proof> {
-  readonly initializerBody: HirBody;
+  readonly sourceBody: HirBody;
   readonly access: Access;
-  readonly before: LocalRef;
+  readonly before: LocalRef | null;
   readonly resumeHolding: (field: CheckedField) => HoldingProof<Proof>;
+}
+
+interface InferredInputOwner {
+  readonly target: LocalRef;
+  readonly initializer: HirNode;
+  readonly placed: HirBody;
 }
 
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
@@ -365,7 +371,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
   }
   const { nodeOf, admit } = read;
   const type = initial.checkerSlot.value;
-  let inputs: { readonly body: HirBody; readonly local: LocalId }[] | null = null;
+  let inputs: { readonly source: NodeId; readonly body: HirBody; readonly held: InferredInputOwner }[] | null = null;
   let reached: Set<HirLocal> | null = null;
   let captured: Set<HirLocal> | null = null;
   let alias: DefId | null = null;
@@ -434,15 +440,20 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           const bound = declaration.tsonic.inferredTypeBound;
           if (bound?.kind !== "available" || typeof bound.value === "number" || bound.value.sources === null
             || bound.value.sources.length === 0) return null;
-          actual = bound.value.alias;
+          actual = bound.value.owner;
           if (alias !== null && alias !== actual) return null;
+          const initializer = admittedOperand(root, admit);
+          if (initializer === null || root.parent !== declaration.id || !admit(1 + initializerBody.length, 1)) return null;
+          const placed = read.bodyOf(initializerBody);
+          if (placed?.body !== initializerBody || placed.root !== root || placed.owner !== localRow.declaration.value.owner) return null;
+          const held: InferredInputOwner = { target: declaration.tsonic.declaration.local, initializer, placed };
           reached ??= new Set<HirLocal>();
           inputs ??= [];
           for (let index = 0; index < bound.value.sources.length; index += 1) {
             if (!admit(1, 1)) return null;
             const source = bound.value.sources[index];
             if (source === undefined) return null;
-            inputs.push({ body: currentBody, local: source });
+            inputs.push({ source, body: currentBody, held });
           }
           break;
         }
@@ -470,7 +481,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           const placed = read.bodyOf(initializerBody);
           if (placed?.body !== initializerBody || placed.owner !== localRow.declaration.value.owner || placed.root !== root ||
             !admit(1, 2)) return null;
-          return { initializerBody: placed, access: initializer, before: declaration.tsonic.declaration.local, resumeHolding: advance };
+          return { sourceBody: placed, access: initializer, before: declaration.tsonic.declaration.local, resumeHolding: advance };
         }
         if (initializer?.kind !== "Identifier" || initializer.tsonic.role !== "value" || initializer.tsonic.resolution.kind !== "local"
           || initializer.tsonic.resolution.local.body !== currentBody.body || initializer.tsonic.resolution.local.local >= current
@@ -501,7 +512,20 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
       if (!admit(1, 0)) return null;
       const incoming = inputs.pop();
       if (incoming === undefined) return null;
-      current = incoming.local;
+      const { initializer, placed, target } = incoming.held;
+      const sourceBody = incoming.source === initializer.id ? placed : incoming.body;
+      if (!admit(1 + sourceBody.body.length, 1)) return null;
+      const value = nodeOf({ kind: "body", value: { body: sourceBody.body, node: incoming.source } });
+      if (value?.id !== incoming.source || (sourceBody === placed && value !== initializer)
+        || (value.kind !== "Identifier" && value.kind !== "PropertyAccessExpression")
+        || value.tsonic.role !== "value" || value.tsonic.value.views.read.kind !== "available"
+        || value.tsonic.value.views.read.value !== type) return null;
+      if (value.kind === "PropertyAccessExpression") {
+        if (!admit(1, 2)) return null;
+        return { sourceBody, access: value, before: sourceBody === placed ? target : null, resumeHolding: advance };
+      }
+      if (value.tsonic.resolution.kind !== "local" || value.tsonic.resolution.local.body !== incoming.body.body) return null;
+      current = value.tsonic.resolution.local.local;
       currentBody = incoming.body;
       captured = null;
       const next = currentBody.locals[current];
@@ -901,24 +925,24 @@ function settleHolding<Proof extends object | "reference" | "reference-optional"
   if (result === null || typeof result !== "object" || !("resumeHolding" in result)) return result;
   for (;;) {
     if (!read.admit(1, 3)) return null;
-    const active = new Set<HirBody>();
-    active.add(result.initializerBody);
+    const active = new Set<Access>();
+    active.add(result.access);
     const pending: SavedHolding<CheckedField>[] = [];
-    let field = sourceObjectFields(result.initializerBody, read).field(result.access, result.before, null);
+    let field = sourceObjectFields(result.sourceBody, read).field(result.access, result.before, null);
     for (;;) {
       if (field === null) return null;
       if ("resumeHolding" in field) {
-        if (!read.admit(1, 0) || active.has(field.initializerBody) || !read.admit(1, 3)) return null;
-        active.add(field.initializerBody);
+        if (!read.admit(1, 0) || active.has(field.access) || !read.admit(1, 3)) return null;
+        active.add(field.access);
         pending.push(field);
-        field = sourceObjectFields(field.initializerBody, read).field(field.access, field.before, null);
+        field = sourceObjectFields(field.sourceBody, read).field(field.access, field.before, null);
         continue;
       }
       if (pending.length === 0) break;
       if (!read.admit(1, 0)) return null;
       const next = pending.pop();
       if (next === undefined) return null;
-      active.delete(next.initializerBody);
+      active.delete(next.access);
       field = next.resumeHolding(field);
     }
     result = result.resumeHolding(field);

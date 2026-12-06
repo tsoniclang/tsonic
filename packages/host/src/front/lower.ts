@@ -320,7 +320,7 @@ export function lowerExports(deps: LowerDeps, raw: RawModule): Result<ModuleExpo
 
 interface StorageDraft {
   readonly candidate: Hir.InferredStorageCandidate;
-  readonly bound: { readonly type: TyId; readonly alias: DefId; sources: Hir.InferredStorageBound["sources"] };
+  readonly bound: { readonly type: TyId; readonly owner: DefId; sources: Hir.InferredStorageBound["sources"] };
 }
 
 interface Lowering extends SuspensionConversion {
@@ -330,7 +330,7 @@ interface Lowering extends SuspensionConversion {
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
   readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly views: ReadonlyMap<NodeId, RawCheckerViews>;
-  readonly inferredStorage: Map<NodeId, StorageDraft | null>;
+  readonly inferredStorage: Map<NodeId, StorageDraft | RawNodeRef>;
   readonly references: ReadonlyMap<NodeId, RawReference>;
   readonly propertyNames: ReadonlyMap<NodeId, RawPropertyName>;
   readonly memberUses: Map<NodeId, RawMemberUse>;
@@ -1894,11 +1894,11 @@ function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<S
     ?? { kind: "unavailable", reason: "missing-original-component", causes: [] });
   if (bound !== null && bound.kind !== "complete") return bound;
   const inferred = bound?.value ?? null;
-  const alias = checked?.inferredStorageAlias ?? null;
   let inferredTypeBound: Hir.CheckedVariable["inferredTypeBound"] = inferred;
-  if (lowering.inferredStorage.has(node.id) && declaration.kind === "local" && inferred?.kind === "available" &&
-    alias !== null && initializer !== null) {
-    const bound = { type: inferred.value, alias: lowering.deps.definitionOf(alias), sources: null };
+  const ownerSource = lowering.inferredStorage.get(node.id);
+  if (ownerSource !== undefined && "module" in ownerSource && inferred?.kind === "available"
+    && initializer !== null && declaration.kind === "local") {
+    const bound = { type: inferred.value, owner: lowering.deps.definitionOf(ownerSource), sources: null };
     lowering.inferredStorage.set(node.id, { candidate: { local: declaration.local, type: inferred.value, initializer }, bound });
     inferredTypeBound = { kind: "available", value: bound };
   }
@@ -2570,9 +2570,20 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     if (node.name?.kind !== "Identifier") return throwInvariant(invariant("A storage declaration has no actual identifier name."));
     const checked = lowering.views.get(node.id);
     if (checked === undefined) return throwInvariant(invariant("A local variable requires its own captured checked type."));
-    if (role === "binding" && mutable && checked.inferredStorageAlias !== null) lowering.inferredStorage.set(node.id, null);
     const checkerSlot = typeFactOf(lowering, checked.read);
     if (checkerSlot.kind !== "complete") return publicationRefusal(raw, checkerSlot);
+    if (role === "binding" && mutable && node.kind === "VariableDeclaration" && node.type === null && node.initializer !== null
+      && checked.read.kind === "available" && checkerSlot.value.kind === "available") {
+      let owner = checked.inferredStorageAlias;
+      if (owner === null) {
+        const stop = admitTypePublicationStep(lowering.typeWork);
+        if (stop !== null) return publicationRefusal(raw, stop);
+        const form = raw.types.types[checked.read.value]?.form;
+        if (form?.kind === "available" && form.value.kind === "declared" && form.value.facet === "instance"
+          && form.value.nativeArrayReadonly === null) owner = form.value.declaration;
+      }
+      if (owner !== null) lowering.inferredStorage.set(node.id, owner);
+    }
     const rows = variableLocals.get(local.body) ?? [];
     rows.push({ id: local.local, declaration: { kind: "item", value: { owner: definitionOf(lowering, node.id), node: node.id } },
       name: node.name.text, role, checkerSlot: checkerSlot.value,
@@ -2608,7 +2619,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     return { ...source, id: localId(body.locals.length + index), role: "capture", capturedFrom: reference };
   })] })).sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   if (lowering.inferredStorage.size > 0) {
-    const drafts = [...lowering.inferredStorage.values()].filter(draft => draft !== null);
+    const drafts = [...lowering.inferredStorage.values()].filter(row => "candidate" in row);
     let stop: ReturnType<typeof admitTypePublicationStep> = null;
     const sources = collectInferredStorageSources(drafts.map(draft => draft.candidate),
       lowering.expressions.values(), lowering.expressions.size, bodies, signature => readSignature(deps.types, signature),

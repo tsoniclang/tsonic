@@ -176,8 +176,10 @@ test("checked inferred storage retains all cell inputs across an ordinary by-val
   `);
   const declarationOf = value => value.tree.statements.nodes[2].body.statements.nodes[0].declarationList.declarations.nodes[0];
   const bound = declarationOf(checked).tsonic.inferredTypeBound.value;
-  assert.equal(bound.alias, checked.tree.statements.nodes[0].tsonic.definition);
-  assert.deepEqual(bound.sources, [0, 1]);
+  const body = checked.tree.statements.nodes[2].body;
+  const replacement = body.statements.nodes[2].expression.right;
+  assert.equal(bound.owner, checked.tree.statements.nodes[0].tsonic.definition);
+  assert.deepEqual(bound.sources, [declarationOf(checked).initializer.id, replacement.id]);
   assert.deepEqual(verifyChecked(checked, interner), []);
   const decoded = hir.parseHir(hir.printHir(checked));
   assert.equal(decoded.kind, "parsed");
@@ -185,6 +187,38 @@ test("checked inferred storage retains all cell inputs across an ordinary by-val
   assert.deepEqual(verifyChecked(decoded.value, interner), []);
   declarationOf(decoded.value).tsonic.inferredTypeBound.value.sources.pop();
   assert.deepEqual(verifyChecked(decoded.value, interner).map(row => row.rule), ["inferred-type-bound"]);
+  const otherRead = body.statements.nodes[1].expression.arguments.nodes[0];
+  declarationOf(decoded.value).tsonic.inferredTypeBound.value.sources.push(otherRead.id);
+  assert.deepEqual(verifyChecked(decoded.value, interner).map(row => row.rule), ["inferred-type-bound"]);
+});
+
+test("inferred nominal storage names the selected instance and both original field reads", async () => {
+  const hir = await import("../../packages/host/dist/ir-hir/index.js");
+  const { checked, interner } = checkedModuleOf(`
+    class Box { flag: boolean; }
+    class Pair { left: Box; right: Box; }
+    export function read(pair: Pair, choose: boolean): boolean {
+      let held = pair.left;
+      if (choose) held = pair.right;
+      return held.flag;
+    }
+  `);
+  const decoded = hir.parseHir(hir.printHir(checked));
+  assert.equal(decoded.kind, "parsed");
+  const module = decoded.value;
+  const [box, pair, reader] = module.tree.statements.nodes;
+  const [initial, conditional, returned] = reader.body.statements.nodes;
+  const binding = initial.declarationList.declarations.nodes[0];
+  const bound = binding.tsonic.inferredTypeBound.value;
+  const replacement = conditional.thenStatement.expression.right;
+  assert.deepEqual(bound.sources, [binding.initializer.id, replacement.id]);
+  assert.equal(bound.owner, box.tsonic.definition);
+  assert.deepEqual(verifyChecked(module, interner), []);
+  bound.owner = pair.tsonic.definition;
+  assert.deepEqual(verifyChecked(module, interner).map(row => row.rule), ["inferred-type-bound"]);
+  bound.owner = box.tsonic.definition;
+  bound.sources[1] = returned.expression.id;
+  assert.deepEqual(verifyChecked(module, interner).map(row => row.rule), ["inferred-type-bound"]);
 });
 
 test("a checked nominal accessor retains independent read and write declaration evidence", async () => {

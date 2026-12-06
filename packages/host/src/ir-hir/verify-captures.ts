@@ -354,7 +354,7 @@ export function createHirSchema(): HirSchema {
     CheckedTypeAlias: hirRecord("CheckedTypeAlias", [...declaration, ["parameters", hirArray("TypeParameterData")], ["type", captured("TyId")]]),
     CheckedVariable: hirRecord("CheckedVariable", variableFields),
     CheckedPatternVariable: hirRecord("CheckedPatternVariable", [...core, ["parent", "DefId"], ["declaredType", captured(hirNullable("TyId"))]]),
-    InferredStorageBound: hirRecord("InferredStorageBound", [["type", "TyId"], ["alias", "DefId"], ["sources", hirNullable(hirArray("LocalId"))]]),
+    InferredStorageBound: hirRecord("InferredStorageBound", [["type", "TyId"], ["owner", "DefId"], ["sources", hirNullable(hirArray("NodeId"))]]),
     CheckedEnumMember: hirRecord("CheckedEnumMember", [...variableFields, ["valueSource", hirNullable("EnumValueSource")]]),
     EnumValueSource: hirRecord("EnumValueSource", [["definition", "DefId"], ["body", "BodyId"]]),
     CheckedEnum: hirRecord("CheckedEnum", [...declaration, ["nominal", "DefId"], ["members", hirArray("DefId")]]),

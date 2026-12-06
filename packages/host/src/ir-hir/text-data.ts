@@ -746,8 +746,8 @@ function variableFields(value: Hir.CheckedVariable) {
     fieldData("declaredType", capturedData(value.declaredType, slot => nullableData(slot, typeData))),
     fieldData("inferredTypeBound", nullableData(value.inferredTypeBound, bound => capturedData(bound, operand =>
       typeof operand === "number" ? typeData(operand) : recordData("InferredStorageBound", operand,
-        () => [fieldData("type", typeData(operand.type)), fieldData("alias", definitionData(operand.alias)),
-          fieldData("sources", nullableData(operand.sources, sources => arrayData(sources, localIdData)))])))),
+        () => [fieldData("type", typeData(operand.type)), fieldData("owner", definitionData(operand.owner)),
+          fieldData("sources", nullableData(operand.sources, sources => arrayData(sources, nodeIdData)))])))),
     fieldData("initializer", nullableData(value.initializer, bodyData))];
 }
 

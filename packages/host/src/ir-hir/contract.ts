@@ -4797,8 +4797,8 @@ export interface CheckedPatternVariable extends HirCoreCarrier {
 
 export interface InferredStorageBound {
   readonly type: TyId;
-  readonly alias: DefId;
-  readonly sources: readonly LocalId[] | null;
+  readonly owner: DefId;
+  readonly sources: readonly NodeId[] | null;
 }
 
 export interface InferredStorageCandidate {
@@ -4814,7 +4814,7 @@ export type CollectInferredStorageSources = (
   bodies: readonly HirBody[],
   signatureOf: (signature: SigId) => Signature | null,
   admit: (work: number) => boolean,
-) => readonly (readonly LocalId[] | null)[] | null;
+) => readonly (readonly NodeId[] | null)[] | null;
 
 export interface EnumValueSource {
   readonly definition: DefId;

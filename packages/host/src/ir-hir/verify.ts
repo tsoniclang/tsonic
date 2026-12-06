@@ -1197,6 +1197,9 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         const target = variable.declaration;
         const body = target.kind === "local" ? inventory.bodies.get(target.local.body) : undefined;
         const slot = target.kind === "local" ? body?.locals[target.local.local] : undefined;
+        const storage = context.types.terms[bound.value.type];
+        if (storage?.kind === "declared" && (storage.facet !== "instance" || storage.definition !== bound.value.owner))
+          report("inferred-type-bound", site, "inferred nominal reference storage must name its actual instance declaration");
         if (!expectsBound || node.initializer === null || target.kind !== "local" || slot?.role !== "binding" ||
           !slot.mutable || slot.declaration.kind !== "item" || slot.declaration.value.node !== node.id ||
           inventory.entriesById.get(node.id)?.node !== node || slot.checkerSlot.kind !== "available" ||

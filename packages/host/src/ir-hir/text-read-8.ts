@@ -71,10 +71,10 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
     });
   const inferredStorageBound = recordReader<Hir.InferredStorageBound>("InferredStorageBound", read => {
     const type = read("type", readers().identity_t);
-    const alias = read("alias", readers().identity_def);
-    const sources = read("sources", unionReader<readonly Ids.LocalId[] | null>(() =>
-      [readers().scalar_null, sequenceReader(readers().identity_l)]));
-    return { fields: [type, alias, sources], value: () => ({ type: type.value(), alias: alias.value(), sources: sources.value() }) };
+    const owner = read("owner", readers().identity_def);
+    const sources = read("sources", unionReader<readonly Ids.NodeId[] | null>(() =>
+      [readers().scalar_null, sequenceReader(readers().identity_n)]));
+    return { fields: [type, owner, sources], value: () => ({ type: type.value(), owner: owner.value(), sources: sources.value() }) };
   });
   const availableInferredBound = recordReader<{ readonly kind: "available"; readonly value: Ids.TyId | Hir.InferredStorageBound }>("available", read => {
     const value = read("value", unionReader<Ids.TyId | Hir.InferredStorageBound>(() => [readers().identity_t, inferredStorageBound]));

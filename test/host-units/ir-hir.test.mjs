@@ -500,7 +500,8 @@ test("a mutable reference holds only its actual closed source declarations and s
     const local = read.expression.tsonic.resolution.local;
     const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
     const slot = body.locals[local.local];
-    const bound = checked.nodeOf(slot.declaration).tsonic.inferredTypeBound;
+    const binding = checked.nodeOf(slot.declaration);
+    const bound = binding.tsonic.inferredTypeBound;
     const sources = body.params.slice(0, 2).map(formal => formal.local);
     assert.equal(reassignment.expression.right.tsonic.resolution.local.local, sources[1]);
     if (byValueCall) {
@@ -517,16 +518,26 @@ test("a mutable reference holds only its actual closed source declarations and s
       continue;
     }
     assert.equal(bound.kind, "available");
-    assert.deepEqual(bound.value.sources, sources);
+    assert.deepEqual(bound.value.sources, [binding.initializer.id, reassignment.expression.right.id]);
     const expectedField = { kind: "local", local, declaration: box.tsonic.definition, receiver: slot.checkerSlot.value,
       occurrence: { body: body.body, node: place.id }, field: place.tsonic.origins.value[0].declaration, parent: null,
       requiredReference: null, presence: null };
     const access = bodySource(place.id, body.body);
     const first = body.locals[sources[0]].declaration;
     const second = body.locals[sources[1]].declaration;
-    const readsAt = [[access, 1, 0], [slot.declaration, 2, 1], [second, 5, 3], [first, 7, 3]];
+    const placed = binding.tsonic.initializer;
+    const placedLookup = 1 + placed.length;
+    const replacementLookup = 1 + body.body.length;
+    const replacementWork = 5 + placedLookup + replacementLookup;
+    const initialWork = 7 + 2 * placedLookup + replacementLookup;
+    const totalWork = 11 + 2 * placedLookup + replacementLookup;
+    const totalCreated = 8 + 3;
+    const readsAt = [[access, 1, 0], [slot.declaration, 2, 1],
+      [bodySource(reassignment.expression.right.id, body.body), replacementWork, 5], [second, replacementWork, 5],
+      [bodySource(binding.initializer.id, placed), initialWork, 6], [first, initialWork, 6]];
     for (const [maximumWork, maximumCreated] of [
-      ...Array.from({ length: 12 }, (_, work) => [work, 8]), ...Array.from({ length: 8 }, (_, created) => [11, created]),
+      ...Array.from({ length: totalWork + 1 }, (_, work) => [work, totalCreated]),
+      ...Array.from({ length: totalCreated }, (_, created) => [totalWork, created]),
     ]) {
       let spent = 0, created = 0, stopped = false;
       const reads = [];
@@ -540,10 +551,10 @@ test("a mutable reference holds only its actual closed source declarations and s
       }).field(place);
       assert.deepEqual(reads, readsAt.filter(([, work, entries]) => work <= maximumWork && entries <= maximumCreated)
         .map(([reference]) => reference), `prefix at ${maximumWork}/${maximumCreated}`);
-      const complete = maximumWork === 11 && maximumCreated === 8;
+      const complete = maximumWork === totalWork && maximumCreated === totalCreated;
       assert.equal(stopped, !complete);
       assert.deepEqual(proof, complete ? expectedField : null);
-      if (complete) assert.deepEqual([spent, created], [11, 8]);
+      if (complete) assert.deepEqual([spent, created], [totalWork, totalCreated]);
     }
     assert.deepEqual(product.checkedSourceObjectFieldsOf(body, storage).field(read),
       { ...expectedField, occurrence: { body: body.body, node: read.id } });
@@ -1122,7 +1133,9 @@ test("inferred reference storage closes only its actual local cell inputs", asyn
   const checked = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const bodies = checked.tree.statements.nodes.slice(3);
   const declarations = bodies.map(body => body.body.statements.nodes[0].declarationList.declarations.nodes[0]);
-  const expected = [[0, 1], null, null, null, null];
+  const replaced = bodies[0].body.statements.nodes[1].expression.right;
+  assert.equal(replaced.kind, "ParenthesizedExpression");
+  const expected = [[declarations[0].initializer.expression.id, replaced.expression.id], null, null, null, null];
   const unresolved = bodies[4].body.statements.nodes[1].expression.tsonic.application;
   assert.equal(unresolved.kind, "unavailable");
   assert.equal(unresolved.reason, "checker-error");

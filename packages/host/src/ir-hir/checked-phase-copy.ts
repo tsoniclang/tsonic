@@ -1,4 +1,4 @@
-import type { DefId, LocalId, TyId } from "../ids/contract.js";
+import type { DefId, NodeId, TyId } from "../ids/contract.js";
 import type {
   CapturedFact, CheckedClosure, CheckedContentImage, CheckedEnum, CheckedEnumMember, CheckedExport, CheckedExportAssignment, CheckedExportBinding, CheckedImport, CheckedModule,
   CheckedNamespace, CheckedNamespaceExport, CheckedProperty, CheckedStaticBlock, CheckedAggregate, CheckedApplication, CheckedBinary, CheckedBinding, CheckedBindingList, CheckedCallable,
@@ -397,8 +397,8 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
         const bound = row.inferredTypeBound;
         return following(optional((fact: NonNullable<CheckedVariable["inferredTypeBound"]>) => captured(fact, value =>
           typeof value === "number" ? project.type(value) : admit(3, 1, () => following(project.type(value.type), type =>
-            following(optional((sources: readonly LocalId[]) =>
-              vector(sources, copied))(value.sources), sources => copied({ type, alias: value.alias, sources }))))))(bound), inferredTypeBound =>
+            following(optional((sources: readonly NodeId[]) =>
+              vector(sources, copied))(value.sources), sources => copied({ type, owner: value.owner, sources }))))))(bound), inferredTypeBound =>
           copied(complete({ ...ready, declaration: row.declaration, declaredType, inferredTypeBound, initializer: row.initializer })));
       })));
   }
