@@ -4,9 +4,10 @@ import type { LocalId, PlaceId } from "../../ids/contract.js";
 import type { Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
-import { scalarArgument } from "./calls.js";
+import { capturedFieldInput, scalarArgument } from "./calls.js";
+import type { DeferredField, FormedInput, FormedInputs, ReceivedHandle } from "./created-results.js";
+import { visitSavedFieldInputs } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
-import type { FormedInput, FormedInputs } from "./initialization.js";
 
 export type PhysicalSlot = LocalId | "carried" | `cleanup:${number}`;
 export type InputSlot = { readonly holder: PhysicalSlot; readonly input: FormedInput };
@@ -16,6 +17,37 @@ type State<Value> = ReadonlyMap<FieldSlot, Value> | null;
 
 function hasInput(inputs: FormedInputs | null, subject: FormedInput["subject"]): boolean {
   return inputs?.has(subject) === true;
+}
+
+export function receivedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>, factory: Summary,
+  handle: ReceivedHandle, fields: readonly DeferredField[]): DataflowResult<FormedInputs | null> {
+  const keep = chargeResultEntries(deps.account, 1);
+  if (keep !== null) return keep;
+  const inputs = new Map<FormedInput["subject"], FormedInput>();
+  for (let index = 0; index < fields.length; index++) {
+    const paid = chargeWork(deps.account, 3);
+    if (paid !== null) return paid;
+    const field = fields[index];
+    if (field === undefined) return bodyFrontier("A received field requirement retains its saved input slot.");
+    const slot: FormedInput["subject"] = field.input.kind === "receiver" ? "receiver" : field.input.kind === "capture" ? `capture:${field.input.index}` : field.input.index;
+    const stopped = visitSavedFieldInputs(deps, factory, handle, field.input, source => {
+      const operand = source.kind === "parameter" ? scalarArgument(deps, call, source.index) : null;
+      if (operand !== null && operand.kind !== "complete") return operand;
+      const capture = source.kind === "capture" ? capturedFieldInput(deps, call, source.index) : null;
+      if (capture !== null && capture.kind !== "complete") return capture;
+      const location = operand?.value ?? call.receiver;
+      const place = capture?.value.place ?? (location?.kind === "place" ? location.place : null);
+      if (place === null) return bodyFrontier("A returned handle requires the evaluated reference of its selected factory input.");
+      const before = inputs.get(slot);
+      if (before !== undefined) return before.place === place ? null : bodyFrontier("A saved input must retain all of its distinct evaluated alternatives.");
+      const retain = chargeResultEntries(deps.account, 2);
+      if (retain !== null) return retain;
+      inputs.set(slot, { place, subject: slot });
+      return null;
+    });
+    if (stopped !== null) return stopped;
+  }
+  return { kind: "complete", value: inputs };
 }
 
 export function formedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary):

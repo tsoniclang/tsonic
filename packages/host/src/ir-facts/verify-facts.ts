@@ -20,7 +20,7 @@ import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
   CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, SuspensionEvidence, SuspensionValue, ValueContext, VerifyFacts,
 } from "./contract.js";
-import { collectSelectionChecks, compareNumbers, handleTargetAt, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
+import { collectSelectionChecks, compareNumbers, handleTargetAt, ownerKey, receivedComputation, receivedValuePoint, relationalUsage, returnedHandleAt, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
 import { verifyFactBindings } from "./verify-bindings.js";
 import { bodyNodes } from "./verify-body-nodes.js";
@@ -1480,20 +1480,62 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
           }
           const bound = facts.arena.boundProducers[subject.producer];
           const producer = bound === undefined ? undefined : facts.arena.producers[bound.producer];
-          if (bound?.id !== subject.producer || bound.context !== subject.context || producer?.kind !== "handle-formation"
+          if (bound?.id !== subject.producer || bound.context !== subject.context || producer === undefined
+            || producer.kind !== "handle-formation" && producer.kind !== "returned-handle"
             || producer.block !== subject.block || producer.at.node !== subject.node || producer.at.body !== facts.execution.instance.body) {
             witnessMismatch = true;
             break;
           }
-          const target = handleTargetAt(account, context, mir, [producer.at.body, subject.node, subject.block], "held-value");
-          if (target.kind !== "complete") return target;
-          if (target.value === null) { witnessMismatch = true; break; }
-          const identity = chargeWork(account, target.value.body.length) ?? admitArtifactIdentity(target.value.bindings, account);
+          let activation;
+          if (producer.kind === "returned-handle") {
+            const occurrence = receivedValuePoint(account, producer);
+            if (occurrence.kind !== "complete") return occurrence;
+            const factory = returnedHandleAt(account, context, mir, facts.execution, occurrence.value);
+            if (factory.kind !== "complete") return factory;
+            if (factory.value === null) { witnessMismatch = true; break; }
+            const execution = receivedComputation(account, factory.value, occurrence.value[3], "return");
+            if (execution.kind !== "complete") return execution;
+            if (execution.value === null) { witnessMismatch = true; break; }
+            activation = execution.value.instance;
+            let seen = false;
+            const invocations = facts.origins.invocations;
+            for (let ordinal = 0; !seen && ordinal < invocations.length; ordinal++) {
+              const inspect = chargeWork(account, 5);
+              if (inspect !== null) return inspect;
+              const invoked = invocations[ordinal];
+              if (invoked?.point.block !== subject.block || invoked.point.statement !== null || invoked.node !== subject.node) continue;
+              const alternatives = invoked.alternatives;
+              for (let position = 0; position < alternatives.length; position++) {
+                const check = chargeWork(account, 4);
+                if (check !== null) return check;
+                const alternative = alternatives[position];
+                if (alternative === undefined) break;
+                const identity = sameSummary(alternative.summary, factory.value.key, account);
+                if (identity.kind !== "complete") return identity;
+                if (!identity.value || alternative.resolution.decision.activation !== null) continue;
+                const result = facts.arena.origins[alternative.result];
+                if (result?.id !== alternative.result) continue;
+                for (let index = 0; index < result.producers.length; index++) {
+                  const paid = chargeWork(account, 1);
+                  if (paid !== null) return paid;
+                  if (result.producers[index] === bound.id) { seen = true; break; }
+                }
+                if (seen) break;
+              }
+            }
+            if (!seen) { witnessMismatch = true; break; }
+          } else {
+            const target = handleTargetAt(account, context, mir, [producer.at.body, subject.node, subject.block], "held-value");
+            if (target.kind !== "complete") return target;
+            if (target.value === null) { witnessMismatch = true; break; }
+            activation = target.value;
+          }
+          const identity = chargeWork(account, activation.body.length) ?? admitArtifactIdentity(activation.bindings, account);
           if (identity !== null) return identity;
-          const instance = instanceKey(target.value);
+          const instance = instanceKey(activation);
           const keys = chargeWork(account, 2 + instance.length * 2);
           if (keys !== null) return keys;
-          if (!selectedActivations.has(selectedActivationKey({ block: subject.block, statement: null }, subject.node, subject.context, instance))
+          if (producer.kind === "handle-formation" && !selectedActivations.has(selectedActivationKey({ block: subject.block, statement: null }, subject.node, subject.context, instance))
             || drivenHandles?.delete(selectedActivationKey({ block: suspension.block, statement: null }, suspension.node, subject.context, instance)) !== true) {
             witnessMismatch = true;
             break;

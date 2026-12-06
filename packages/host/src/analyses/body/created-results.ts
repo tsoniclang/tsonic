@@ -2,9 +2,11 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BodyId, BoundProducerId, DefId, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
 import { decodeBodyId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, MirPoint, Producer, RelationalArena, Summary, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, FieldInputSubject, InitializationPoint, MirPoint, Producer, RelationalArena, Summary, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
+import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
-import type { BindingVector } from "../../ir-types/contract.js";
+import type { BindingVector, Execution } from "../../ir-types/contract.js";
+import { executionKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 
@@ -41,15 +43,55 @@ export type CreatedReturn = CreatedCompletion<"return">;
 
 export type CreatedReturns = ReadonlyMap<BlockId, CreatedReturn>;
 
+export type FormedInput = { readonly place: PlaceId; readonly subject: number | "receiver" | `capture:${number}` };
+export type FormedInputs = ReadonlyMap<FormedInput["subject"], FormedInput>;
+
 export interface ReceivedHandle {
+  readonly factory: Summary;
+  readonly block: BlockId;
+  readonly call: Call;
   readonly producer: BoundProducerId;
   readonly context: ValueContextId;
   readonly saved: ValueContextId;
+  effects: ReceivedEffects | null;
+  inputs: FormedInputs | null;
+}
+
+export type DeferredField = Extract<InitializationPoint, { readonly kind: "drive-field-need" }>;
+
+interface ReceivedEffects {
+  readonly fields: DeferredField[];
+  computation: Execution | null;
+  returned: Set<number> | null;
+  unwound: Set<number> | null;
 }
 
 export interface ReceivedHandles {
   readonly summary: Summary;
   readonly subjects: ReadonlyMap<BoundProducerId, ReceivedHandle>;
+  boundEffects: boolean;
+}
+
+export type ReceiveHandles = (block: BlockId, summary: Summary) => DataflowResult<ReceivedHandles | null>;
+
+export function receivedSubject(deps: BodyRoundDeps, received: ReceivedHandles, applied: AppliedSummary, value: AppliedProducerValue):
+  ReceivedHandle | DataflowStop | null {
+  const read = chargeWork(deps.account, 5);
+  if (read !== null) return read;
+  const reference = value.producer;
+  if (received.summary !== applied.source || reference.owner.kind !== "summary" || reference.owner.key !== received.summary.key
+    || value.at !== applied.at || value.context !== applied.context)
+    return bodyFrontier("A received handle retains its exact selected result and caller application.");
+  return received.subjects.get(reference.producer) ?? null;
+}
+
+export function receivedImage(deps: BodyRoundDeps, received: ReceivedHandles | null, applied: AppliedSummary, ordinary: BoundProducerId | null) {
+  if (received === null) return ordinary;
+  return (alternative: AppliedProducerValue): BoundProducerId | DataflowStop => {
+    const row = receivedSubject(deps, received, applied, alternative);
+    if (row === null) return ordinary ?? bodyFrontier("A returned alternative retains its exact applied completion producer.");
+    return "kind" in row ? row : row.producer;
+  };
 }
 
 export function receiveHandleSubjects(deps: BodyRoundDeps, summary: Summary,
@@ -77,7 +119,119 @@ export function receiveHandleSubjects(deps: BodyRoundDeps, summary: Summary,
     if ("kind" in received) return received;
     (subjects ??= new Map()).set(bound.id, received);
   }
-  return { kind: "complete", value: subjects === null ? null : { summary, subjects } };
+  return { kind: "complete", value: subjects === null ? null : { summary, subjects, boundEffects: false } };
+}
+
+export function bindReceivedEffects(deps: BodyRoundDeps, received: ReceivedHandles, applied: AppliedSummary,
+  locals: readonly number[], inputsOf: ((handle: ReceivedHandle, fields: readonly DeferredField[]) => DataflowResult<FormedInputs | null>) | null): DataflowStop | null {
+  const setup = chargeWork(deps.account, 2);
+  if (setup !== null) return setup;
+  if (received.summary !== applied.source) return bodyFrontier("Returned suspension effects require the same selected factory.");
+  if (received.boundEffects) return null;
+  for (const handle of received.subjects.values()) {
+    const keep = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
+    if (keep !== null) return keep;
+    handle.effects = { fields: [], computation: null, returned: null, unwound: null };
+  }
+  const rows = applied.initialization;
+  for (let ordinal = 0; ordinal < rows.length; ordinal++) {
+    const read = chargeWork(deps.account, 3);
+    if (read !== null) return read;
+    const row = rows[ordinal];
+    if (row === undefined) return bodyFrontier("Applied initialization retains each actual row of the selected factory.");
+    const point = row.point;
+    if (point.kind !== "completed" && point.kind !== "drive-field-need") continue;
+    const select = chargeWork(deps.account, 4);
+    if (select !== null) return select;
+    const reference = point.handle;
+    const effects = received.subjects.get(reference.producer)?.effects;
+    if (effects == null) continue;
+    if (reference.owner.kind !== "summary" || reference.owner.key !== received.summary.key)
+      return bodyFrontier("An escaping handle's effects belong to the selected factory.");
+    const cell = row.cell;
+    const condition = row.condition.alternatives;
+    if (point.kind === "drive-field-need") {
+      if (cell !== null || condition.length !== 0) return bodyFrontier("A deferred field is an actual default need of its handle.");
+      const append = chargeResultEntries(deps.account, 1);
+      if (append !== null) return append;
+      effects.fields.push(point);
+      continue;
+    }
+    const returned = point.exit === "return";
+    const slots = returned ? effects.returned : effects.unwound;
+    if (cell === null) {
+      if (slots !== null || condition.length !== 0) return bodyFrontier("A returned handle has one default for each finite completion.");
+      const execution = point.computation;
+      if (effects.computation !== null && execution !== effects.computation) {
+        const width = admitSummaryIdentity({ kind: "body", execution }, deps.account)
+          ?? admitSummaryIdentity({ kind: "body", execution: effects.computation }, deps.account);
+        if (width !== null) return width;
+        if (executionKey(execution) !== executionKey(effects.computation)) return bodyFrontier("Both handle exits name the same selected computation.");
+      }
+      const keep = chargeResultEntries(deps.account, 1);
+      if (keep !== null) return keep;
+      effects.computation = execution;
+      if (returned) effects.returned = new Set();
+      else effects.unwound = new Set();
+    } else {
+      const check = chargeWork(deps.account, 4);
+      if (check !== null) return check;
+      if (slots === null || condition.length !== 1 || condition[0]?.length !== 0) return bodyFrontier("A returned handle credit requires its actual definite cell.");
+      if (cell.kind === "written" || cell.kind === "fresh") continue;
+      if (cell.kind !== "cell") return bodyFrontier("A credited handle completion retains its actual bound caller cell.");
+      const slot = locals[cell.index];
+      if (slot === undefined) return bodyFrontier("A bound caller cell has its actual executing storage slot.");
+      if (!slots.has(slot)) {
+        const add = chargeResultEntries(deps.account, 1);
+        if (add !== null) return add;
+        slots.add(slot);
+      }
+    }
+  }
+  for (const handle of received.subjects.values()) {
+    const verify = chargeWork(deps.account, 3);
+    if (verify !== null) return verify;
+    const actual = handle.effects;
+    if (actual == null || actual.computation === null || actual.returned === null || actual.unwound === null)
+      return bodyFrontier("A received handle has both earned completion relations from the selected factory.");
+    if (inputsOf !== null && actual.fields.length !== 0) {
+      const inputs = inputsOf(handle, actual.fields);
+      if (inputs.kind !== "complete") return inputs;
+      handle.inputs = inputs.value;
+    }
+  }
+  received.boundEffects = true;
+  return null;
+}
+
+export function visitSavedFieldInputs(deps: BodyRoundDeps, factory: Summary, handle: ReceivedHandle, slot: FieldInputSubject,
+  visit: (subject: FieldInputSubject) => DataflowStop | null): DataflowStop | null {
+  const start = chargeWork(deps.account, 6);
+  if (start !== null) return start;
+  const arena = factory.arena;
+  const saved = arena.contexts[handle.saved];
+  if (saved?.id !== handle.saved) return bodyFrontier("A delayed field retains its original saved input context.");
+  const argument = slot.kind === "parameter" ? saved.arguments[slot.index] : null;
+  const capture = slot.kind === "capture" ? saved.captures[slot.index] : null;
+  const value = slot.kind === "receiver" ? saved.receiver : argument?.kind === "provided" ? argument.origins
+    : capture != null && "origins" in capture ? capture.origins : null;
+  const id = value === null ? null : arena.origins[value];
+  const located = capture != null && "location" in capture ? capture.location : null;
+  if (located === null && (id?.kind !== "complete" || id.includesAbsence || id.producers.length === 0))
+    return bodyFrontier("A deferred object input retains its evaluated factory binding.");
+  const count = located === null ? id?.producers.length ?? 0 : 1;
+  for (let index = 0; index < count; index++) {
+    const read = chargeWork(deps.account, 6);
+    if (read !== null) return read;
+    const original = located ?? id?.producers[index];
+    const bound = original === undefined ? undefined : arena.boundProducers[original];
+    const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+    if (subject?.path !== null || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
+      return bodyFrontier("A factory's saved field input requires its actual evaluated object transport.");
+    const stopped = visit(subject);
+    if (stopped !== null) return stopped;
+  }
+  return null;
 }
 
 export function receiveHandleContexts(deps: BodyRoundDeps, received: ReceivedHandles, applied: AppliedSummary,

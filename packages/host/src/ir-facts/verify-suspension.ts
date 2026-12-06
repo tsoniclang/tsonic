@@ -34,7 +34,7 @@ export function matchesHandleCompletions(account: DataflowAccount, summary: Summ
     const subject = source.producer;
     const bound = summary.arena.boundProducers[subject];
     const formed = bound === undefined ? undefined : summary.arena.producers[bound.producer];
-    if (bound?.id !== subject || bound.context !== source.context || formed?.kind !== "handle-formation"
+    if (bound?.id !== subject || bound.context !== source.context || formed?.kind !== "handle-formation" && formed?.kind !== "returned-handle"
       || formed.at.node !== source.node || formed.block !== source.block) return false;
     const receipt = chargeWork(account, 1);
     if (receipt !== null) return receipt;

@@ -132,7 +132,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
     const kind = producer.kind;
-    if (kind === "handle-formation") hasHandle = true;
+    if (kind === "handle-formation" || kind === "returned-handle") hasHandle = true;
     if (kind === "parameter" && !formalExists(producer.index) ||
       kind === "capture" && (capturedCount === null || !validIndex(producer.index, capturedCount)) || kind === "receiver" && !receiver) {
       { const stop = report("summary-finite", "A summary producer retains its actual formal, receiver or captured-location slot."); if (stop !== null) return stop; }

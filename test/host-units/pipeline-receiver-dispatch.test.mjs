@@ -1555,3 +1555,127 @@ test("discarded factory choices retain each actual selected source and its separ
     assert.deepEqual(stopped.reads, []);
   }
 });
+
+test("ordinary forwarding publishes the selected factory result and the original calculation's completion pair", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(left:Box,right:Box):Promise<number>{return read(right);} "
+    + "export function relay(first:Box,second:Box):Promise<number>{make(first,second);return make(second,first);}";
+  const base = await nativeInt32Input(fixture, source, true, ["relay"], {}, libraries);
+  for (const timing of ["when-first-driven", "at-creation"]) {
+    const program = checkReturnedHandle(base, timing, true, "forward actual second result");
+    const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
+    const summaryOf = name => {
+      const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
+      return program.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    };
+    const relay = summaryOf("relay");
+    const make = summaryOf("make");
+    const read = summaryOf("read");
+    const [bound] = relay.arena.origins[relay.result].producers;
+    const returned = relay.arena.boundProducers[bound];
+    const receipt = relay.arena.producers[returned.producer];
+    assert.equal(receipt.kind, "returned-handle");
+    assert.deepEqual([receipt.source], make.arena.origins[make.result].producers);
+    assert.deepEqual(actualFormals(relay, relay.arena.contexts[returned.context].arguments[0].origins), [0]);
+    const pair = relay.initialization.points.filter(row => row.kind === "completed");
+    assert.deepEqual(pair.map(row => [row.handle.producer, row.exit, row.computation]), [
+      [bound, "return", read.key.execution], [bound, "unwind", read.key.execution],
+    ]);
+    const original = make.initialization.points.filter(row => row.kind === "drive-field-need");
+    const fields = relay.initialization.points.filter(row => row.kind === "drive-field-need");
+    assert.equal(fields.length, timing === "when-first-driven" ? 1 : 0);
+    assert.deepEqual(fields.map(row => [row.handle.producer, row.input, row.row, row.read]),
+      original.map(row => [bound, row.input, row.row, row.read]));
+    for (const row of fields) assert.equal(relay.arena.projections[row.path].projection.member.decision.key.value, "side");
+  }
+});
+
+test("awaiting a relayed handle on an incoming object exports the original field need of the saved formal", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(left:Box,right:Box):Promise<number>{return read(right);} "
+    + "function relay(first:Box,second:Box):Promise<number>{return make(second,first);} "
+    + "export async function observe(first:Box,second:Box):Promise<number>{let held:Promise<number>;held=relay(second,first);return await held;}";
+  const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  const program = checkReturnedHandle(base, "when-first-driven", true, "incoming object retained across both relays");
+  const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
+  const body = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]")).instance.body;
+  const observer = program.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body("observe"));
+  const needs = observer.initialization.points.filter(row => row.kind === "field-need");
+  assert.deepEqual(needs.map(row => [row.subject, row.witness.read.value.body, row.witness.via[0].key.execution.instance.body]),
+    [[{ kind: "parameter", index: 1 }, body("read"), body("relay")]]);
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+  const meter = createAccount(input.limits.dataflow);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const typed = typeSourceBarrier(input, captured.value, meter);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, meter);
+  assert.equal(analysis.kind, "ok");
+  const { verification, summaries } = analysis.value;
+  const actual = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
+    && verification.tirBody(summary.key.execution.instance).owner.endsWith(";observe]"));
+  const decoded = parseSummary(printSummary(actual));
+  assert.equal(decoded.kind, "parsed");
+  const table = decoded.value.initialization;
+  const required = table.points.find(row => row.kind === "field-need");
+  const verify = (need, context = verification, limits = input.limits.dataflow) => {
+    const account = createAccount(limits);
+    const result = verifyInitialization({ ...decoded.value, initialization: { ...table, points: table.points.map(row =>
+      row === required ? need : row) } }, context, { account, conditionRefusal });
+    if (result.kind !== "complete") {
+      assert.equal(result === accountFailure(account), true);
+      assert.equal(verifyInitialization(null, null, { account, conditionRefusal }) === result, true);
+    }
+    return result;
+  };
+  assert.deepEqual(verify(required).violations, []);
+  for (const change of [{ subject: { kind: "parameter", index: 0 } }, { witness: { ...required.witness, via: [] } }]) {
+    const crossed = verify({ ...required, ...change });
+    assert.equal(crossed.kind, "complete");
+    assert.ok(crossed.violations.some(row => row.rule === "initialization-cells-resolve"));
+  }
+  const owner = required.witness.via[0].key.execution;
+  const missing = verify(required, { ...verification, suspensionEvidenceOf(execution) {
+    return execution.instance.body === owner.instance.body ? null : verification.suspensionEvidenceOf(execution);
+  } });
+  assert.equal(missing.kind, "complete");
+  assert.ok(missing.violations.some(row => row.rule === "initialization-witness"));
+  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+    assert.notEqual(verify(required, verification, { ...input.limits.dataflow, [dimension]: 0 }).kind, "complete");
+  }
+});
+
+test("a factory returns the handle formed in its own execution, not a new handle at the caller", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "function make(box:Box):Promise<number>{return read(box);} function relay(box:Box):Promise<number>{return make(box);} "
+    + "export async function observe():Promise<number>{let box:Box;box=new Box();";
+  for (const [label, before, after, lazy, eager] of [
+    ["ready at creation", "box.side=1.25;", "return await held;", true, true],
+    ["ready at drive", "", "box.side=1.25;return await held;", true, false],
+    ["same handle twice", "box.side=1.25;", "await held;return await held;", true, true],
+    ["same factory twice", "box.side=1.25;", "let again:Promise<number>;again=relay(box);await held;return await again;", true, true],
+    ["unwritten at drive", "", "return await held;", false, false],
+    ["different object", "", "box=new Box();box.side=1.25;return await held;", false, false],
+    ["never driven", "", "return 1.25;", true, false],
+  ]) {
+    const base = await nativeInt32Input(fixture, source + before + "let held:Promise<number>;held=relay(box);" + after + "}", true, ["observe"], {}, libraries);
+    for (const [timing, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
+      const program = checkReturnedHandle(base, timing, succeeds, label);
+      if (!succeeds) continue;
+      const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
+      const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
+      const read = selected("read").tir.body;
+      const observer = selected("observe").facts.find(row => row.execution.provided === 0);
+      const expected = label === "never driven" ? [] : label === "same handle twice" ? [1, 0] : label === "same factory twice" ? [1, 1] : [1];
+      const activations = observer.suspension.suspensions.map(site => observer.origins.activations.filter(row =>
+        row.point.block === site.block && row.node === site.node).map(row => row.activation.body));
+      assert.deepEqual(activations, expected.map(count => Array(timing === "at-creation" ? 0 : count).fill(read)), label + ": " + timing);
+    }
+  }
+});

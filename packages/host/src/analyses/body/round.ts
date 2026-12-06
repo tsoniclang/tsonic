@@ -5,6 +5,9 @@ import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, Origi
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
 import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementRow, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
+import type { InitializationWitness } from "../../ir-facts/contract.js";
+import type { ReferenceArgumentView } from "../../ir-types/contract.js";
+import type { FormedInput } from "./created-results.js";
 import type { CallbackExchange, FieldInputSubject, PointPlaceOrigins, ValueFrontier } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, boundsRechecksOf, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
@@ -15,7 +18,7 @@ import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallCaptureTransport, CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
-import { admitCreatedCompletion, calleeValueRole, createdCompletionSource, receiveHandleContexts, receiveHandleSubjects } from "./created-results.js";
+import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
@@ -519,6 +522,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let hasIncomingFieldCalls = false;
   let hasFieldPlacements = false;
   let hasArgumentFieldNeeds = false;
+  let receivedFieldNeeds = false;
+  let receivesHandles = false;
   let hasThrownReference = false;
   let appliedReceiverFields: Set<MemberSelection> | null = null;
   const rememberReceiverFields = (summary: Summary, paths: readonly ProjectionPathId[], access: "read" | "write"): DataflowStop | null => {
@@ -540,6 +545,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const order = input.suspensionEdges.length === 0 ? "immediate" : "after-origins";
   const solved = solveAssigned(deps, input, callSource, rest, order, storageSlots, directStatics.length, (summary, call) => {
+    if (order === "after-origins" && !receivedFieldNeeds && call.destination !== null && summary.returns && deps.nativeFacts.handleActivation === "when-first-driven") {
+      const paid = chargeWork(account, 4);
+      if (paid !== null) return paid;
+      if (summary.initialization.points.at(-1)?.kind === "completed") {
+        receivesHandles = true;
+        receivedFieldNeeds = summary.arena.projections.length !== 0;
+      }
+    }
     if (summary.unwinds && !hasThrownReference) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -717,7 +730,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null
     || referenceReceiver && (projections !== null || hasReceiverCalls || hasFieldPlacements || hasIncomingFieldCalls);
-  const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds;
+  const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds || receivedFieldNeeds;
   const ownedProjection = (projections !== null || tracksAppliedFields || hasFieldPlacements || hasReceiverCalls)
     && (solved.value.classes !== null || objectValues !== null || projections?.caught === true);
   if (projections !== null && !projections.onlyInline && !referenceInput && !ownedProjection)
@@ -791,7 +804,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const reachedOperations = solved.value.immutableOperations;
   let formedHandles: Map<BlockId, FormedHandle> | null = null;
-  let capturesFields = false;
+  let capturesFields = receivedFieldNeeds;
   if (buildFacts && solved.value.hasHandleCalls && solved.value.calls !== null) {
     const setup = chargeResultEntries(account, 1);
     if (setup !== null) return setup;
@@ -845,7 +858,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const bound = boundProducerId(boundProducers.length);
       producers.push({ id: producer, path: null, kind: "returned-handle", at: call.tir, block, source: source.id });
       boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
-      return { producer: bound, context, saved: source.context };
+      return { factory, call, block, producer: bound, context, saved: source.context, effects: null, inputs: null };
     });
     if (received.kind !== "complete") return received;
     if (received.value !== null) {
@@ -1184,7 +1197,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     || suspensions !== null || immutableOperations !== null || formedHandles !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
-  const tracksDrives = formedHandles !== null && formedHandles.size !== 0 && suspensions !== null
+  const tracksDrives = (receivesHandles || formedHandles !== null && formedHandles.size !== 0) && suspensions !== null
     && deps.nativeFacts.handleActivation === "when-first-driven";
   const escaped = tracksDrives && localFields === null ? exposedLocals(mir, account) : null;
   if (escaped !== null && escaped.kind !== "complete") return escaped;
@@ -1343,7 +1356,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || suspensions !== null || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
-    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, codeValue, classAllocations,
+    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, prepareReceived, referenceRead, projectAppliedValue, codeValue, classAllocations,
     localFields, inputFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
       const room = admitRelations(1, 2) ?? chargeResultEntries(account, 2);
       if (room !== null) return room;
@@ -1353,14 +1366,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     } : null) : null;
   if (flow !== null && flow.kind !== "complete") return flow;
   const handles = formedHandles;
-  const awaited: AwaitAssignments | null = flow === null || handles === null ? null : (block, term, exit, before) => {
+  const awaited: AwaitAssignments | null = flow === null || handles === null && receivedHandles === null ? null : (block, term, exit, before) => {
     const read = chargeWork(account, 5);
     if (read !== null) return read;
     const state = flow.value.exit[block];
     if (state == null || suspensions?.get(block)?.term !== term)
       return bodyFrontier("An await uses the stable input at its own reached suspension.");
     const value = operandOrigins(input, constantOrigins, state.origins, term.operand, storageSlots, projections, referenceRead, state.projected ?? null);
-    return typeof value === "number" ? awaitedExitAssigned(deps, mir, arena, value, handles, exit, before, calledSlot) : value;
+    return typeof value === "number" ? awaitedExitAssigned(deps, mir, arena, value, handles, receivedHandles, exit, before, calledSlot) : value;
   };
   const deferred = solved.value.kind === "reached" ? solved.value.assign(awaited) : null;
   if (deferred !== null && deferred.kind !== "complete") return deferred;
@@ -1575,6 +1588,71 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return cells;
   };
   type DrivenInput = { readonly handle: FormedHandle; readonly operand: MirOperand };
+  const consumeField = (summary: Summary, requiredPath: ProjectionPathId, view: ReferenceArgumentView | null,
+    operand: Extract<MirOperand, { readonly kind: "place" }>, capture: FormedInput | undefined, driven: boolean, sampledLocation: boolean,
+    original: InitializationWitness, sourceRow: () => DataflowResult<number>, assigned: AssignedState, point: MirPoint, site: MirTerminator): DataflowStop | null => {
+    if (localEffects === null) return bodyFrontier("A field requirement needs its actual held reference and field path.");
+    const selected = summary.arena.projections[requiredPath];
+    if (selected?.projection.kind !== "field" || selected.projection.member.decision.read === null)
+      return bodyFrontier("A field requirement retains its exact applied field.");
+    let mapped: ProjectionPathId | null = null;
+    const identify = (): ProjectionPathId | DataflowStop => {
+      if (mapped !== null) return mapped;
+      const image = localEffects.callerPath(summary.arena.projections, requiredPath, view, null);
+      if (typeof image === "number") mapped = image;
+      return image;
+    };
+    if (driven && (capture === undefined || localFields === null))
+      return bodyFrontier("A driven field requirement needs the evaluated binding of the actual formed handle.");
+    const sampled = capture === undefined ? undefined : localFields?.readInput(currentFields, operand.place, capture, identify);
+    if (sampled !== undefined && sampled.kind !== "complete") return sampled;
+    const live = !driven ? localFields?.readPathAt(currentFields, operand.place, identify) : undefined;
+    if (live !== undefined && live.kind !== "complete") return live;
+    const status = sampled?.value.status ?? live?.value;
+    if (status === "initialized" || status === "initialized-relative") return null;
+    if (status === "unknown") return bodyFrontier("A field requirement needs its actual completed projected contents.");
+    if (status === "uninitialized") {
+      if (placedFailure === null) {
+        const origin = deps.sourceOriginOf(account, original.read);
+        if (origin.kind !== "complete") return origin;
+        if (origin.value === null) return bodyFrontier("An unmet field requirement retains its original qualified read.");
+        const retained = chargeResultEntries(account, 1);
+        if (retained !== null) return retained;
+        placedFailure = { node: site.tir, point, origin: origin.value };
+      }
+      buildFacts = false;
+      return null;
+    }
+    if (!buildFacts) return null;
+    const originRead = chargeWork(account, 1);
+    if (originRead !== null) return originRead;
+    const origins = sampled === undefined ? originsOf(operand) : sampled.value.entry;
+    if (origins === null) return bodyFrontier("A driven incoming field needs its captured entry subject.");
+    if (typeof origins !== "number") return origins;
+    const holding = arena.origins[origins];
+    if (summary.key.kind === "body" && summary.key.execution === execution) return null;
+    const route = chargeWork(account, original.via.length);
+    if (route !== null) return route;
+    if (original.via.some(entry => entry.key.kind === "body" && entry.key.execution === execution)) return null;
+    const source = sourceRow();
+    if (source.kind !== "complete") return source;
+    if (sampledLocation) {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const sample = sampleFieldHolder(point, operand.place, origins);
+      if (sample !== null) return sample;
+    }
+    return eachFieldInput(holding, (subject, prefix) => {
+      const path = prefix === null ? identify() : localEffects.callerPath(summary.arena.projections, requiredPath, view, prefix);
+      if (typeof path !== "number") return path;
+      const retained = chargeWork(account, original.via.length + 1) ?? chargeResultEntries(account, original.via.length + 5);
+      if (retained !== null) return retained;
+      return recordInitializationPoint(deps, initializationPoints, initializationState, {
+        kind: "field-need", at: { kind: "body", execution, point, edge: null }, subject, path, place: null,
+        witness: { read: original.read, via: [{ key: summary.key, row: source.value }, ...original.via] },
+      }, [], assigned.written);
+    });
+  };
   const callNeeds = (summary: Summary, rows: readonly BoundInitializationRow[], operation: Extract<MirTerminator, { readonly kind: "call" }>,
     bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator, driven: DrivenInput | null): DataflowStop | null => {
     let witnessRows: Map<InitializationPoint, number> | null = null;
@@ -1614,70 +1692,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           ? { kind: "place", place: lexical.value.place } : actual === null ? operation.receiver : actual.value;
         if (operand?.kind !== "place" || localEffects === null)
           return bodyFrontier("A field requirement needs its actual held reference and field path.");
-        const requiredPath = row.point.path;
-        const selected = summary.arena.projections[requiredPath];
-        if (selected?.projection.kind !== "field" || selected.projection.member.decision.read === null)
-          return bodyFrontier("A field requirement retains its exact applied field.");
-        const view = localEffects.callFieldView(operation, incoming.kind, incoming.kind === "receiver" ? 0 : incoming.index);
-        let mapped: ProjectionPathId | null = null;
-        const identify = (): ProjectionPathId | DataflowStop => {
-          if (mapped !== null) return mapped;
-          const image = localEffects.callerPath(summary.arena.projections, requiredPath, view, null);
-          if (typeof image === "number") mapped = image;
-          return image;
-        };
         const capture = incoming.kind === "capture" ? undefined : driven?.handle.inputs?.get(incoming.kind === "receiver" ? "receiver" : incoming.index);
-        if (driven !== null && (capture === undefined || localFields === null))
-          return bodyFrontier("A driven field requirement needs the evaluated binding of the actual formed handle.");
-        const sampled = capture === undefined ? undefined : localFields?.readInput(currentFields, operand.place, capture, identify);
-        if (sampled !== undefined && sampled.kind !== "complete") return sampled;
-        const live = driven === null ? localFields?.readPathAt(currentFields, operand.place, identify) : undefined;
-        if (live !== undefined && live.kind !== "complete") return live;
-        const status = sampled?.value.status ?? live?.value;
-        const original = row.point.witness;
-        if (status === "initialized" || status === "initialized-relative") continue;
-        if (status === "unknown") return bodyFrontier("A field requirement needs its actual completed projected contents.");
-        if (status === "uninitialized") {
-          if (placedFailure === null) {
-            const origin = deps.sourceOriginOf(account, original.read);
-            if (origin.kind !== "complete") return origin;
-            if (origin.value === null) return bodyFrontier("An unmet field requirement retains its original qualified read.");
-            const retained = chargeResultEntries(account, 1);
-            if (retained !== null) return retained;
-            placedFailure = { node: site.tir, point, origin: origin.value };
-          }
-          buildFacts = false;
-          return null;
-        }
-        if (!buildFacts) continue;
-        const originRead = chargeWork(account, 1);
-        if (originRead !== null) return originRead;
-        const origins = sampled === undefined ? originsOf(operand) : sampled.value.entry;
-        if (origins === null) return bodyFrontier("A driven incoming field needs its captured entry subject.");
-        if (typeof origins !== "number") return origins;
-        const holding = arena.origins[origins];
-        if (summary.key.kind === "body" && summary.key.execution === execution) continue;
-        const route = chargeWork(account, original.via.length);
-        if (route !== null) return route;
-        if (original.via.some(entry => entry.key.kind === "body" && entry.key.execution === execution)) continue;
-        const source = sourceRow(row.point);
-        if (source.kind !== "complete") return source;
-        if (lexical?.value.capture === "captured-location") {
-          const read = chargeWork(account, 2);
-          if (read !== null) return read;
-          const sample = sampleFieldHolder(point, operand.place, origins);
-          if (sample !== null) return sample;
-        }
-        const required = eachFieldInput(holding, (subject, prefix) => {
-          const path = prefix === null ? identify() : localEffects.callerPath(summary.arena.projections, requiredPath, view, prefix);
-          if (typeof path !== "number") return path;
-          const retained = chargeWork(account, original.via.length + 1) ?? chargeResultEntries(account, original.via.length + 5);
-          if (retained !== null) return retained;
-          return recordInitializationPoint(deps, initializationPoints, initializationState, {
-            kind: "field-need", at: { kind: "body", execution, point, edge: null }, subject, path, place: null,
-            witness: { read: original.read, via: [{ key: summary.key, row: source.value }, ...original.via] },
-          }, [], assigned.written);
-        });
+        const required = consumeField(summary, row.point.path, localEffects.callFieldView(operation, incoming.kind, incoming.kind === "receiver" ? 0 : incoming.index),
+          operand, capture, driven !== null, lexical?.value.capture === "captured-location", row.point.witness, () => sourceRow(row.point), assigned, point, site);
         if (required !== null) return required;
         continue;
       }
@@ -2229,6 +2246,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
         continue;
       }
+      const receivedProof = hasFactorySubject ? prepareReceived(block.id, summary) : null;
+      if (receivedProof !== null && receivedProof.kind !== "complete") return receivedProof;
+      const received = receivedProof?.value ?? null;
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
         (access, parameter) => {
           if (hasPhysicalReceiver(terminator) && terminator.receiver?.kind === "place"
@@ -2291,7 +2311,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               const load = localFields.readPathAt(held, place, identify);
               return load.kind === "complete" ? load.value === "initialized" || load.value === "uninitialized" : load;
             });
-        }, createdReturn, createdUnwind, immutable);
+        }, createdReturn, createdUnwind, immutable, received);
       if (applied.kind !== "complete") return applied;
       const boundary = transport?.forCall(block.id, terminator, summary) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;
@@ -2366,21 +2386,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       let callResult = empty;
       let returnedProducer: CompletionImage = createdReturn?.producer ?? immutableOf(terminator, "return")?.producer ?? null;
-      const receivedProof = !hasFactorySubject || applied.value.result.callee.length === 0 ? null : prepareReceived(block.id, summary);
-      if (receivedProof !== null && receivedProof.kind !== "complete") return receivedProof;
-      const received = receivedProof?.value ?? null;
       if (received !== null) {
+        const effects = terminator.destination === null ? null : bindReceivedEffects(deps, received, applied.value, cellLocals, null);
+        if (effects !== null) return effects;
         const saved = receiveHandleContexts(deps, received, applied.value, arena, contexts, count => admitRelations(0, count),
           value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
         if (saved !== null) return saved;
-        returnedProducer = alternative => {
-          const checked = chargeWork(account, 5);
-          if (checked !== null) return checked;
-          const subject = alternative.producer;
-          const image = subject.owner.kind === "summary" && subject.owner.key === received.summary.key
-            && alternative.at === applied.value.at && alternative.context === applied.value.context ? received.subjects.get(subject.producer) : undefined;
-          return image?.producer ?? bodyFrontier("A received handle retains its exact selected result and caller application.");
-        };
+        returnedProducer = receivedImage(deps, received, applied.value, returnedProducer);
       } else if (terminator.destination === null && applied.value.result.callee.length !== 0) {
         const ready = createdCompletionSource(deps, terminator, summary, "return", "discarded");
         if (ready.kind !== "complete") return ready;
@@ -2547,7 +2559,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("A reached suspension must retain the successor evidence for its own MIR position.");
       const point = { block: block.id, statement: null };
       let drives = noHandleDrives;
-      if (handles !== null && terminator.kind !== "yield" && deps.nativeFacts.handleActivation === "when-first-driven") {
+      if ((handles !== null || receivedHandles !== null) && terminator.kind !== "yield" && deps.nativeFacts.handleActivation === "when-first-driven") {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const source = terminator.kind === "await" ? terminator.operand : terminator.iterator;
@@ -2557,12 +2569,44 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const lookup = groups === undefined ? null : chargeWork(account, 2);
         if (lookup !== null) return lookup;
         const dormant = groups === undefined ? undefined : heldAt(mir, groups, source);
-        const driven = recordHandleDrives(deps, arena, handles, operand, dormant, terminator.tir.node, point, activations, (formed, summary) => {
+        const driven = recordHandleDrives(deps, arena, handles, receivedHandles, operand, dormant, terminator.tir.node, point, activations, (formed, summary) => {
           const pull = chargeWork(account, 1);
           if (pull !== null) return pull;
           const cells = formed.cells ?? callCells(formed.call, summary, [], createdReturns?.get(formed.block) ?? null,
             createdUnwinds?.get(formed.block) ?? null, receiverCalls?.get(formed.block) ?? null, formed);
           return "kind" in cells ? cells : boundCallNeeds(summary, formed.call, cells, assigned, point, terminator, { handle: formed, operand: source });
+        }, handle => {
+          const inspect = chargeWork(account, 2);
+          if (inspect !== null) return inspect;
+          const fields = handle.effects?.fields;
+          if (fields === undefined) return bodyFrontier("A received handle retains its selected deferred effects.");
+          for (let index = 0; index < fields.length; index++) {
+            const check = chargeWork(account, 5);
+            if (check !== null) return check;
+            const field = fields[index];
+            if (field === undefined || source.kind !== "place" || localEffects === null) return bodyFrontier("A delayed field requires its actual held object and source.");
+            const input = field.input;
+            const capture = handle.inputs?.get(input.kind === "receiver" ? "receiver" : input.kind === "capture" ? `capture:${input.index}` : input.index);
+            const factory = handle.factory;
+            const value = visitSavedFieldInputs(deps, factory, handle, input, subject => {
+              const view = localEffects.callFieldView(handle.call, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
+              const keep = chargeResultEntries(account, 2);
+              if (keep !== null) return keep;
+              return consumeField(factory, field.path, view, source, capture, true, false, { read: field.read, via: [] }, () => {
+                const table = factory.initialization;
+                for (let ordinal = 0; ordinal < table.rows.length; ordinal++) {
+                  const read = chargeWork(account, 4);
+                  if (read !== null) return read;
+                  const row = table.rows[ordinal];
+                  if (row?.cell === null && row.condition === 0 && table.points[row.point] === field) return { kind: "complete", value: ordinal };
+                }
+                return bodyFrontier("A received field need retains the independently applied factory row.");
+              }, assigned, point, terminator);
+            });
+            if (value !== null) return value;
+            if (!buildFacts) break;
+          }
+          return null;
         });
         if (driven.kind !== "complete") return driven;
         drives = driven.value;
@@ -2841,18 +2885,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
     completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
-  const completed = formedHandles === null ? null
-    : recordHandleCompletions(deps, mir, summary, formedHandles, initializationPoints, initializationState, boundarySlots, calledSlot,
-      (call, computation, need) => {
+  const completed = formedHandles === null && receivedHandles === null ? null
+    : recordHandleCompletions(deps, mir, summary, formedHandles, receivedHandles, localSubjects, initializationPoints, initializationState, boundarySlots, calledSlot,
+      (call, computation, path, input) => {
         if (projectionEffects === null) {
           const setup = chargeResultEntries(account, 2);
           if (setup !== null) return setup;
           projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
             arena.projections, admitRelations, admitDepth, callBindings);
         }
-        const input = need.subject;
         const view = projectionEffects.callFieldView(call, input.kind, input.kind === "receiver" ? 0 : input.index);
-        return projectionEffects.callerPath(computation.arena.projections, need.path, view, null);
+        return projectionEffects.callerPath(computation.arena.projections, path, view, null);
       });
   if (completed !== null && completed.kind !== "complete") return completed;
   let suspensionEvidence: SuspensionEvidence = noSuspensionEvidence;

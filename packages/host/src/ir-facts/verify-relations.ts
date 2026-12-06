@@ -15,7 +15,7 @@ import type {
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
   CallResultOrigin, EscapeTarget, FactsRule, FactsSite, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
-  Producer, RelationalArena, RelationalOwner, RelationalSite,
+  Producer, RelationalArena, RelationalOwner, RelationalSite, Summary,
 } from "./contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 
@@ -56,38 +56,38 @@ export function receivedValuePoint(account: DataflowAccount,
   return { kind: "complete", value: [at.body, at.node, block, source] };
 }
 
-function returnedHandleAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
-  caller: Execution, point: ReceivedValuePoint): DataflowResult<boolean> {
+export function returnedHandleAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
+  caller: Execution, point: ReceivedValuePoint): DataflowResult<Summary | null> {
   const lookup = chargeWork(account, 4);
   if (lookup !== null) return lookup;
   const [body, node, block, source] = point;
   const row = validIndex(block, graph.blocks.length) ? graph.blocks[block] : undefined;
   const term = row?.id === block ? row.terminator : undefined;
-  if (term?.kind !== "call" || term.step !== null) return { kind: "complete", value: false };
+  if (term?.kind !== "call" || term.step !== null) return { kind: "complete", value: null };
   const site = chargeWork(account, 4);
   if (site !== null) return site;
   const at = term.tir;
   const qualified = at.body;
   const widths = chargeWork(account, qualified.length + graph.body.length + body.length);
   if (widths !== null) return widths;
-  if (graph.body !== body || qualified !== body || at.node !== node) return { kind: "complete", value: false };
+  if (graph.body !== body || qualified !== body || at.node !== node) return { kind: "complete", value: null };
   const selected = plainCallSummary(term, context, account, caller);
   if (selected.kind !== "complete") return selected;
   const paid = chargeWork(account, 6);
   if (paid !== null) return paid;
   const target = selected.value;
-  if (target?.key.kind !== "body" || !target.returns) return { kind: "complete", value: false };
+  if (target?.key.kind !== "body" || !target.returns) return { kind: "complete", value: null };
   const arena = target.arena;
   const subject = validIndex(source, arena.boundProducers.length) ? arena.boundProducers[source] : undefined;
-  if (subject?.id !== source) return { kind: "complete", value: false };
+  if (subject?.id !== source) return { kind: "complete", value: null };
   const read = chargeWork(account, 6);
   if (read !== null) return read;
   const actual = arena.producers[subject.producer];
   if (actual?.id !== subject.producer || actual.path !== null || actual.kind !== "handle-formation" && actual.kind !== "returned-handle")
-    return { kind: "complete", value: false };
+    return { kind: "complete", value: null };
   const result = target.result;
   const origins = arena.origins[result];
-  if (origins?.id !== result) return { kind: "complete", value: false };
+  if (origins?.id !== result) return { kind: "complete", value: null };
   const alternatives = origins.producers;
   for (let index = 0; index < alternatives.length; index++) {
     const next = chargeWork(account, 1);
@@ -106,11 +106,37 @@ function returnedHandleAt(account: DataflowAccount, context: FactsVerificationCo
       if (witness?.producer !== source) continue;
       const fields = chargeWork(account, 6);
       if (fields !== null) return fields;
-      return { kind: "complete", value: witness.context === subject.context && witness.node === actual.at.node && witness.block === actual.block };
+      return { kind: "complete", value: witness.context === subject.context && witness.node === actual.at.node && witness.block === actual.block ? target : null };
     }
     break;
   }
-  return { kind: "complete", value: false };
+  return { kind: "complete", value: null };
+}
+
+export function receivedComputation(account: DataflowAccount, factory: Summary, source: BoundProducerId, exit: "return" | "unwind"):
+  DataflowResult<Execution | null> {
+  const read = chargeWork(account, 2);
+  if (read !== null) return read;
+  const points = factory.initialization.points;
+  for (let ordinal = points.length - 1; ordinal >= 0; ordinal--) {
+    const check = chargeWork(account, 4);
+    if (check !== null) return check;
+    const actual = points[ordinal];
+    if (actual?.kind === "drive-field-need") continue;
+    if (actual?.kind !== "completed") break;
+    if (actual.exit !== exit) continue;
+    const handle = actual.handle;
+    if (handle.producer !== source) continue;
+    const owner = handle.owner;
+    if (owner.kind !== "summary") break;
+    if (owner.key !== factory.key) {
+      const paid = admitOwnerIdentity(owner, account) ?? admitOwnerIdentity({ kind: "summary", key: factory.key }, account);
+      if (paid !== null) return paid;
+      if (summaryKey(owner.key) !== summaryKey(factory.key)) break;
+    }
+    return { kind: "complete", value: actual.computation };
+  }
+  return { kind: "complete", value: null };
 }
 
 export function handleTargetAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
@@ -626,7 +652,7 @@ export const verifyRelationalArena = (
           const caller = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
           const match = selectedGraph == null || caller === null ? null : returnedHandleAt(account, context, selectedGraph, caller, offered.value);
           if (match !== null && match.kind !== "complete") return match;
-          same = match?.value === true;
+          same = match?.value != null;
         }
         if (!same) {
           const finding = report("producer-resolves", site, "A received handle retains the actual normal result subject of its selected call.");

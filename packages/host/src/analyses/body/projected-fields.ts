@@ -15,7 +15,7 @@ import { orderedRows } from "./source.js";
 import { equalHoldings, joinHoldings, replaceHolding } from "./held-aliases.js";
 import { updateInputSlots } from "./formed-fields.js";
 import type { FieldSlot, PhysicalSlot, SlotIndex } from "./formed-fields.js";
-import type { FormedInput, FormedInputs } from "./initialization.js";
+import type { FormedInput, FormedInputs } from "./created-results.js";
 import type { BindingVector, Execution } from "../../ir-types/contract.js";
 
 export interface ProjectedStore {

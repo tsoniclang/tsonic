@@ -8,10 +8,10 @@ import type { ConditionLimits, ExecutionValues, FactsSite, FactsVerification, Fa
   Condition, Summary, SummaryRule, SummaryVerificationResources } from "./contract.js";
 import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
 import { compareAlternatives, validateCondition } from "./conditions.js";
-import { executionInput, matchesAppliedField, matchesDeferredField, matchesDirectInput } from "./verify-field-input.js";
+import { executionInput, matchesAppliedField, matchesDeferredField, matchesDirectInput, matchesReceivedField } from "./verify-field-input.js";
 import type { ReadFieldValues } from "./verify-field-input.js";
 import { boundCallSummary, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
-import { handleTargetAt, nodeOwnedBy, ownerKey, sameFieldProjection, validIndex } from "./verify-relations.js";
+import { handleTargetAt, nodeOwnedBy, ownerKey, receivedComputation, sameFieldProjection, validIndex } from "./verify-relations.js";
 import { admitOwnerIdentity, readSuspensionEvidence, recordFinding } from "./verification.js";
 import { resolveSummaryPosition, sameSource, sameSubject, sameSummary, subjectProducer } from "./verify-position.js";
 
@@ -67,6 +67,31 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "field-nee
     const row = validIndex(selected.row, source.initialization.rows.length) ? source.initialization.rows[selected.row] : undefined;
     const point = row !== undefined && validIndex(row.point, source.initialization.points.length)
       ? source.initialization.points[row.point] : undefined;
+    if (kind === "field-need" && point?.kind === "drive-field-need") {
+      if (index !== witness.via.length - 1 || row?.cell !== null || row.condition !== 0 || source.key.kind !== "body"
+        || point.handle.owner.kind !== "summary") return { kind: "complete", value: false };
+      const same = sameSource(witness.read, point.read, account);
+      if (same.kind !== "complete" || !same.value) return same;
+      const owner = sameSummary(point.handle.owner.key, source.key, account);
+      if (owner.kind !== "complete" || !owner.value) return owner;
+      const earned = readSuspensionEvidence(account, context, source.key.execution);
+      if (earned.kind !== "complete") return earned;
+      const debit = chargeWork(account, 4);
+      if (debit !== null) return debit;
+      const handles = earned.value?.handles;
+      if (handles === undefined) return { kind: "complete", value: false };
+      let end = source.initialization.points.length;
+      for (let ordinal = handles.length - 1; ordinal >= 0; ordinal--) {
+        const admit = chargeWork(account, 5);
+        if (admit !== null) return admit;
+        const held = handles[ordinal];
+        if (held === undefined || !validIndex(held.deferredFields, end - 1)) return { kind: "complete", value: false };
+        const start = end - 2 - held.deferredFields;
+        if (row.point >= start) return { kind: "complete", value: row.point < end - 2 && held.producer === point.handle.producer };
+        end = start;
+      }
+      return { kind: "complete", value: false };
+    }
     if (row === undefined || point === undefined || point.kind !== kind
       || (point.kind === "need" ? row.cell !== null && !Object.is(row.cell, point.cell)
         || !validIndex(point.cell, source.initialization.cells.length) : row.cell !== null)
@@ -138,7 +163,6 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
       original = resolved.value;
     } else if (call.callee.kind === "direct" || call.callee.kind === "body") {
       const suspended = call.callee.kind === "direct" && call.callee.resolution.decision.activation !== null;
-      if (drive !== null && !suspended) return { kind: "complete", value: false };
       const target = suspended ? handleTargetAt(account, context, mir, [mir.body, call.tir.node, block], drive === null ? "eager-call" : "held-value") : null;
       if (target !== null && target.kind !== "complete") return target;
       if (target?.value === null) return { kind: "complete", value: false };
@@ -154,6 +178,13 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
     if (qualified !== null) return qualified;
     const row = original.initialization.rows[via.row];
     const need = row === undefined ? undefined : original.initialization.points[row.point];
+    if (drive !== null && call.callee.kind === "direct" && call.callee.resolution.decision.activation === null) {
+      if (row?.cell !== null || row.condition !== 0 || need?.kind !== "drive-field-need") return { kind: "complete", value: false };
+      const computation = receivedComputation(account, original, need.handle.producer, "return");
+      if (computation.kind !== "complete") return computation;
+      if (computation.value === null) return { kind: "complete", value: false };
+      return matchesReceivedField(account, context, summary, at, point, original, need, call.callee, computation.value, term.tir.node, drive, readValues, mir);
+    }
     const source = need?.kind === "field-need" ? original.arena.projections[need.path] : undefined;
     if (need?.kind !== "field-need" || source?.projection.kind !== "field") return { kind: "complete", value: false };
     const binding = chargeWork(account, 2);
@@ -166,7 +197,7 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
       if (lexical?.capture !== "captured-value" && lexical?.capture !== "captured-location") return { kind: "complete", value: false };
     } else if (operand?.kind !== "place") return { kind: "complete", value: false };
     const mapping = need.subject.kind === "parameter" && call.callee.kind === "direct" ? call.callee.resolution.decision.parameters[need.subject.index] : null;
-    return matchesAppliedField(account, context, summary, at, point, original.key.execution, original, need, mapping?.kind === "reference-argument" ? mapping.view : null,
+    return matchesAppliedField(account, context, summary, at, point, original.key.execution, original, need.subject, need.path, null, mapping?.kind === "reference-argument" ? mapping.view : null,
       term.tir.node, drive, readValues, mir, lexical ?? null);
   };
   if (term.kind === "call") return applied(term, at.point.block, null);
@@ -357,7 +388,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       completed++;
       const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account, point);
       if (handle.kind !== "complete") return handle;
-      if (handle.value?.kind !== "handle-formation" || handle.value.path !== null) {
+      if (handle.value?.kind !== "handle-formation" && handle.value?.kind !== "returned-handle" || handle.value.path !== null) {
         const stop = report("initialization-subjects-exact", "A completed point retains its actual qualified call-result handle, not an allocation or type-based guess.");
         if (stop !== null) return stop;
       } else qualifiedHandle = true;

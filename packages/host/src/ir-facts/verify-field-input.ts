@@ -1,13 +1,13 @@
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
+import type { BoundProducerId, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
-import type { MirBody, MirClosureCapture } from "../ir-mir/contract.js";
+import type { MirBody, MirCallee, MirClosureCapture } from "../ir-mir/contract.js";
 import type { Execution, ReferenceArgumentView } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import { projectCallFields } from "./apply-summary.js";
-import type { ExecutionValues, FactsVerificationContext, FieldInputSubject, HandleDriveWitness, InitializationPoint, ProjectionPath, RelationalArena, Summary } from "./contract.js";
-import { handleTargetAt, sameFieldProjection, validIndex } from "./verify-relations.js";
+import type { ExecutionValues, FactsVerificationContext, FieldInputSubject, HandleDriveWitness, InitializationPoint, ProjectionPath, RelationalArena, Summary, ValueContext } from "./contract.js";
+import { handleTargetAt, receivedValuePoint, returnedHandleAt, sameFieldProjection, validIndex } from "./verify-relations.js";
 import { admitArtifactIdentity, admitExecutionIdentity, selectedMirBody } from "./verification.js";
 import { sameSource, sameSummary } from "./verify-position.js";
 import { boundCallSummary } from "./summary-key.js";
@@ -16,7 +16,7 @@ type Need = Extract<InitializationPoint, { readonly kind: "field-need" }>;
 type BodyNeed = Extract<Need["at"], { readonly kind: "body" }>;
 export type ReadFieldValues = () => DataflowResult<ExecutionValues | null>;
 
-function projectedInput(account: DataflowAccount, context: FactsVerificationContext, caller: Execution, source: Summary, need: Need,
+function projectedInput(account: DataflowAccount, context: FactsVerificationContext, caller: Execution, source: Summary, sourcePath: ProjectionPathId,
   view: ReferenceArgumentView | null, inputs: RelationalArena, prefix: ProjectionPathId | null, submitted: Summary, path: ProjectionPathId): DataflowResult<boolean> {
   const setup = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
   if (setup !== null) return setup;
@@ -24,7 +24,7 @@ function projectedInput(account: DataflowAccount, context: FactsVerificationCont
   const body = context.tirBody(caller.instance);
   const unavailable = accountFailure(account);
   if (unavailable !== null) return unavailable;
-  const transported = projectCallFields(account, source.arena.projections, need.path, view, { lexical: body.lexicalBindings, scopeOf: context.bindingScopeOf },
+  const transported = projectCallFields(account, source.arena.projections, sourcePath, view, { lexical: body.lexicalBindings, scopeOf: context.bindingScopeOf },
     member => {
       const keep = chargeResultEntries(account, 1);
       if (keep === null) suffix.push(member);
@@ -185,7 +185,7 @@ function pointInput(account: DataflowAccount, inputs: ExecutionValues, at: BodyN
 }
 
 export function matchesAppliedField(account: DataflowAccount, context: FactsVerificationContext, submitted: Summary, at: BodyNeed,
-  point: Need, selected: Execution, original: Summary, need: Need, view: ReferenceArgumentView | null,
+  point: Need, selected: Execution, original: Summary, slot: FieldInputSubject, path: ProjectionPathId, received: BoundProducerId | null, view: ReferenceArgumentView | null,
   node: number, drive: HandleDriveWitness | null, readValues: ReadFieldValues, mir: MirBody, lexical: MirClosureCapture | null): DataflowResult<boolean> {
   const ready = readValues();
   if (ready.kind !== "complete") return ready;
@@ -196,7 +196,8 @@ export function matchesAppliedField(account: DataflowAccount, context: FactsVeri
     if (paid !== null) return paid;
     const bound = inputs.arena.boundProducers[drive.producer];
     const formed = bound === undefined ? undefined : inputs.arena.producers[bound.producer];
-    if (bound?.id !== drive.producer || bound.context !== drive.context || formed?.kind !== "handle-formation"
+    if (bound?.id !== drive.producer || bound.context !== drive.context || formed?.kind !== "handle-formation" && formed?.kind !== "returned-handle"
+      || (formed.kind === "returned-handle" ? formed.source !== received : received !== null)
       || formed.block !== drive.block || formed.at.node !== drive.node || formed.at.body !== at.execution.instance.body)
       return { kind: "complete", value: false };
   }
@@ -224,11 +225,53 @@ export function matchesAppliedField(account: DataflowAccount, context: FactsVeri
       if (keys !== null) return keys;
       if (!sameInstance(actual, selected.instance)) continue;
     }
-    const match = activationInput(account, inputs, activation.context, need.subject, point.subject, mir, at, lexical,
-      prefix => projectedInput(account, context, at.execution, original, need, view, inputs.arena, prefix, submitted, point.path));
+    const match = activationInput(account, inputs, activation.context, slot, point.subject, mir, at, lexical,
+      prefix => projectedInput(account, context, at.execution, original, path, view, inputs.arena, prefix, submitted, point.path));
     if (match.kind !== "complete" || match.value) return match;
   }
   return { kind: "complete", value: false };
+}
+
+function savedFieldViews(account: DataflowAccount, factory: Summary, held: ValueContext, slot: FieldInputSubject, callee: Extract<MirCallee, { kind: "direct" }>,
+  visit: (view: ReferenceArgumentView | null) => DataflowResult<boolean>): DataflowResult<boolean> {
+  const open = chargeWork(account, 5);
+  if (open !== null) return open;
+  const argument = slot.kind === "parameter" ? held.arguments[slot.index] : null;
+  const capture = slot.kind === "capture" ? held.captures[slot.index] : undefined;
+  const location = capture !== undefined && "location" in capture ? capture.location : null;
+  const value = slot.kind === "receiver" ? held.receiver : argument?.kind === "provided" ? argument.origins
+    : capture !== undefined && "origins" in capture ? capture.origins : null;
+  const origins = value === null ? null : factory.arena.origins[value];
+  if (location === null && (origins?.kind !== "complete" || origins.includesAbsence || origins.producers.length === 0)) return { kind: "complete", value: false };
+  const length = location !== null ? 1 : origins?.producers.length ?? 0;
+  for (let ordinal = 0; ordinal < length; ordinal++) {
+    const select = chargeWork(account, 7);
+    if (select !== null) return select;
+    const actual = location ?? origins?.producers[ordinal];
+    const target = actual === undefined ? undefined : factory.arena.boundProducers[actual];
+    const subject = target === undefined ? undefined : factory.arena.producers[target.producer];
+    if (target?.id !== actual || subject?.path !== null || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
+      return { kind: "complete", value: false };
+    const mapping = subject.kind === "parameter" ? callee.resolution.decision.parameters[subject.index] : null;
+    if (subject.kind === "parameter" && (mapping?.kind !== "reference-argument" && mapping?.kind !== "argument"
+      && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")) return { kind: "complete", value: false };
+    const match = visit(mapping?.kind === "reference-argument" ? mapping.view : null);
+    if (match.kind !== "complete" || !match.value) return match;
+  }
+  return { kind: "complete", value: true };
+}
+
+export function matchesReceivedField(account: DataflowAccount, context: FactsVerificationContext, submitted: Summary, at: BodyNeed,
+  point: Need, factory: Summary, need: Extract<InitializationPoint, { kind: "drive-field-need" }>, callee: Extract<MirCallee, { kind: "direct" }>,
+  selected: Execution, node: number, drive: HandleDriveWitness, readValues: ReadFieldValues, mir: MirBody): DataflowResult<boolean> {
+  const paid = chargeWork(account, 6);
+  if (paid !== null) return paid;
+  const source = need.handle.producer;
+  const bound = factory.arena.boundProducers[source];
+  const held = bound === undefined ? undefined : factory.arena.contexts[bound.context];
+  if (bound?.id !== source || held === undefined || held.id !== bound.context) return { kind: "complete", value: false };
+  return savedFieldViews(account, factory, held, need.input, callee, view =>
+    matchesAppliedField(account, context, submitted, at, point, selected, factory, need.input, need.path, source, view, node, drive, readValues, mir, null));
 }
 
 export function matchesDeferredField(account: DataflowAccount, context: FactsVerificationContext, summary: Summary,
@@ -245,12 +288,50 @@ export function matchesDeferredField(account: DataflowAccount, context: FactsVer
   const arena = summary.arena;
   const bound = arena.boundProducers[handle.producer];
   const producer = bound === undefined ? undefined : arena.producers[bound.producer];
-  if (bound?.id !== handle.producer || producer?.kind !== "handle-formation" || producer.id !== bound.producer || producer.path !== null)
+  if (bound?.id !== handle.producer || producer === undefined || producer.kind !== "handle-formation" && producer.kind !== "returned-handle"
+    || producer.id !== bound.producer || producer.path !== null)
     return { kind: "complete", value: false };
   const creator = summary.key.execution;
   const graph = selectedMirBody(creator, context, account);
   if (graph.kind !== "complete") return graph;
   if (graph.value === null) return { kind: "complete", value: false };
+  if (producer.kind === "returned-handle") {
+    const at = receivedValuePoint(account, producer);
+    if (at.kind !== "complete") return at;
+    const selected = returnedHandleAt(account, context, graph.value, creator, at.value);
+    if (selected.kind !== "complete") return selected;
+    const factory = selected.value;
+    if (factory === null) return { kind: "complete", value: false };
+    const inspect = chargeWork(account, 5);
+    if (inspect !== null) return inspect;
+    const term = graph.value.blocks[producer.block]?.terminator;
+    if (term?.kind !== "call" || term.callee.kind !== "direct") return { kind: "complete", value: false };
+    const source = at.value[3];
+    const rows = factory.initialization.rows;
+    for (let index = 0; index < rows.length; index++) {
+      const step = chargeWork(account, 5);
+      if (step !== null) return step;
+      const row = rows[index];
+      if (row?.cell !== null || row.condition !== 0) continue;
+      const field = factory.initialization.points[row.point];
+      if (field?.kind !== "drive-field-need" || field.handle.producer !== source || field.row !== point.row) continue;
+      const qualify = chargeWork(account, 6);
+      if (qualify !== null) return qualify;
+      const slot = field.input;
+      const binding = factory.arena.boundProducers[source];
+      const held = binding === undefined ? undefined : factory.arena.contexts[binding.context];
+      if (binding?.id !== source || held === undefined || held.id !== binding.context || field.handle.owner.kind !== "summary" || slot.kind !== point.input.kind
+        || slot.kind !== "receiver" && point.input.kind !== "receiver" && slot.index !== point.input.index) continue;
+      const owner = sameSummary(field.handle.owner.key, factory.key, account);
+      if (owner.kind !== "complete") return owner;
+      if (!owner.value) continue;
+      const read = sameSource(point.read, field.read, account);
+      if (read.kind !== "complete" || !read.value) return read;
+      return savedFieldViews(account, factory, held, slot, term.callee, view =>
+        projectedInput(account, context, creator, factory, field.path, view, arena, null, summary, point.path));
+    }
+    return { kind: "complete", value: false };
+  }
   const target = handleTargetAt(account, context, graph.value, [producer.at.body, producer.at.node, producer.block], "held-value");
   if (target.kind !== "complete") return target;
   if (target.value === null) return { kind: "complete", value: false };
@@ -283,6 +364,6 @@ export function matchesDeferredField(account: DataflowAccount, context: FactsVer
     && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value")
     || input.kind === "receiver" && held.receiver === null || input.kind === "capture" && held.captures[input.index]?.index !== input.index)
     return { kind: "complete", value: false };
-  return projectedInput(account, context, creator, source.value, need, mapping?.kind === "reference-argument" ? mapping.view : null,
+  return projectedInput(account, context, creator, source.value, need.path, mapping?.kind === "reference-argument" ? mapping.view : null,
     arena, null, summary, point.path);
 }

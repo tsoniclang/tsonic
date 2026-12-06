@@ -8,8 +8,9 @@ import type { SummaryPosition } from "./initialization-data.js";
 import type { Producer } from "./arena-data.js";
 import { hasStoreEdge } from "./mir-point.js";
 import { summaryKey } from "./summary-key.js";
-import { handleTargetAt, ownerKey, producedValuePoint, validIndex } from "./verify-relations.js";
-import { admitOwnerIdentity, selectedMirBody } from "./verification.js";
+import { handleTargetAt, ownerKey, producedValuePoint, receivedComputation, receivedValuePoint, returnedHandleAt, validIndex } from "./verify-relations.js";
+import { admitExecutionIdentity, admitOwnerIdentity, selectedMirBody } from "./verification.js";
+import { executionKey } from "../ir-types/index.js";
 
 export function sameSource(left: SourceNodeRef, right: SourceNodeRef,
   account: DataflowAccount): DataflowResult<boolean> {
@@ -43,7 +44,7 @@ export function sameSubject(left: BoundProducerRef, right: BoundProducerRef,
 }
 
 export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, arena: RelationalArena,
-  context: FactsVerificationContext, account: DataflowAccount, completion: { readonly computation: Execution } | null): DataflowResult<Producer | null> {
+  context: FactsVerificationContext, account: DataflowAccount, completion: { readonly computation: Execution; readonly exit: "return" | "unwind" } | null): DataflowResult<Producer | null> {
   const stop = admitOwnerIdentity(reference.owner, account) ?? admitOwnerIdentity({ kind: "summary", key }, account);
   if (stop !== null) return stop;
   const supplied = ownerKey(reference.owner) === ownerKey({ kind: "summary", key }) ? arena : context.arenaOf(reference.owner);
@@ -53,11 +54,30 @@ export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, ar
     ? supplied.producers[bound.producer] : undefined;
   if (bound === undefined || !Object.is(bound.id, reference.producer) || producer === undefined || !Object.is(producer.id, bound.producer))
     return { kind: "complete", value: null };
-  if (producer.kind !== "handle-formation") return { kind: "complete", value: producer };
+  if (producer.kind !== "handle-formation" && producer.kind !== "returned-handle") return { kind: "complete", value: producer };
   const execution = reference.owner.kind === "body" ? reference.owner.execution : reference.owner.key.kind === "body" ? reference.owner.key.execution : null;
   if (execution === null || producer.path !== null) return { kind: "complete", value: null };
   const graph = selectedMirBody(execution, context, account);
   if (graph.kind !== "complete" || graph.value === null) return graph.kind === "complete" ? { kind: "complete", value: null } : graph;
+  if (producer.kind === "returned-handle") {
+    const point = receivedValuePoint(account, producer);
+    if (point.kind !== "complete") return point;
+    const factory = returnedHandleAt(account, context, graph.value, execution, point.value);
+    if (factory.kind !== "complete") return factory;
+    if (factory.value === null) return { kind: "complete", value: null };
+    if (completion !== null) {
+      const source = receivedComputation(account, factory.value, point.value[3], completion.exit);
+      if (source.kind !== "complete") return source;
+      if (source.value === null) return { kind: "complete", value: null };
+      const actual = completion.computation;
+      if (actual !== source.value) {
+        const paid = admitExecutionIdentity(source.value, account) ?? admitExecutionIdentity(actual, account);
+        if (paid !== null) return paid;
+        if (executionKey(actual) !== executionKey(source.value)) return { kind: "complete", value: null };
+      }
+    }
+    return { kind: "complete", value: producer };
+  }
   const point = producedValuePoint(account, producer);
   if (point.kind !== "complete") return point;
   const target = handleTargetAt(account, context, graph.value, point.value, completion === null ? "held-value"

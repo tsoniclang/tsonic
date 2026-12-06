@@ -12,12 +12,13 @@ import type { LocalReferenceProducers } from "./projection-effects.js";
 import type { StorageReach } from "./storage.js";
 import { isOriginFreeProduct, valueKind } from "./values.js";
 import type { FormedHandle } from "./initialization.js";
-import { formedHandleOf } from "./initialization.js";
+import { heldHandleOf } from "./initialization.js";
+import type { ReceivedHandle, ReceivedHandles } from "./created-results.js";
 import { orderedRows } from "./source.js";
 
-export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle>,
+export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle> | null, received: ReadonlyMap<BlockId, ReceivedHandles> | null,
   operand: OriginsId, dormant: ReadonlySet<BoundProducerId> | undefined, node: NodeId, point: MirPoint, activations: BoundActivation[],
-  enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null): DataflowResult<readonly HandleDriveWitness[]> {
+  enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null, enterReceived: (handle: ReceivedHandle) => DataflowStop | null): DataflowResult<readonly HandleDriveWitness[]> {
   const { account } = deps;
   const header = chargeWork(account, 3) ?? chargeResultEntries(account, 1);
   if (header !== null) return header;
@@ -31,20 +32,29 @@ export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, 
     if (read !== null) return read;
     const producer = alternatives[index];
     if (dormant !== undefined && producer !== undefined && !dormant.has(producer)) continue;
-    const selected = formedHandleOf(deps, arena, handles, producer);
+    const selected = heldHandleOf(deps, arena, handles, received, producer);
     if (selected.kind !== "complete") return selected;
     const formed = selected.value;
-    if (formed === null || formed.summary === null) continue;
+    if (formed === null || !("factory" in formed) && formed.summary === null) continue;
     const paid = chargeWork(account, 7) ?? chargeResultEntries(account, 4);
     if (paid !== null) return paid;
-    const callee = formed.call.callee;
-    if (callee.kind !== "direct" || callee.resolution.decision.activation !== "when-first-driven" || callee.resolution.activation === null)
-      return bodyFrontier("A driven local handle retains the selected lazy computation of its original invocation.");
-    const needs = enter(formed, formed.summary);
-    if (needs !== null) return needs;
-    const activation = callee.resolution.activation;
+    let activation;
+    if ("factory" in formed) {
+      const effects = formed.effects;
+      if (effects?.computation == null) return bodyFrontier("A driven received handle retains its original selected computation.");
+      const needs = enterReceived(formed);
+      if (needs !== null) return needs;
+      activation = effects.computation.instance;
+    } else {
+      const callee = formed.call.callee;
+      if (formed.summary === null || callee.kind !== "direct" || callee.resolution.decision.activation !== "when-first-driven" || callee.resolution.activation === null)
+        return bodyFrontier("A driven local handle retains the selected lazy computation of its original invocation.");
+      const needs = enter(formed, formed.summary);
+      if (needs !== null) return needs;
+      activation = callee.resolution.activation;
+    }
     const context = formed.context;
-    drives.push({ producer: formed.bound, context, block: formed.block, node: formed.call.tir.node });
+    drives.push({ producer: "factory" in formed ? formed.producer : formed.bound, context, block: formed.block, node: formed.call.tir.node });
     const row = { node, point, activation, context, caller: valueContextId(0), entry: null };
     if (alternatives.length === 1) activations.push(row);
     else {

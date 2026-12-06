@@ -9,7 +9,7 @@ import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall } from "./calls.js";
-import type { SelectedCall } from "./calls.js";
+import type { ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots } from "./places.js";
@@ -17,15 +17,17 @@ import type { HeldProjections } from "./projection-effects.js";
 import { referenceViewKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { assignHeld, driveHeld, forgetHeld, forgetWrites, formHeld, joinDrives, returnHeld, sameDrives } from "./drive-holdings.js";
-import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
-import type { FormedInputs } from "./initialization.js";
+import type { DriveHoldings } from "./drive-holdings.js";
+import { receivedInputs } from "./formed-fields.js";
+import type { FormedInputs } from "./created-results.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
 import type { OpenCallTransport, ReadCallBoundary, ResultOrigins } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, CompletionImage, ValueOrigins } from "./values.js";
-import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall, ReadImmutableCompletion, ReceiveHandles } from "./created-results.js";
+import { bindReceivedEffects, receivedImage } from "./created-results.js";
 
 export interface CurrentValues {
   readonly origins: readonly OriginsId[];
@@ -460,7 +462,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   values: ValueOrigins, constants: readonly OriginsId[], initial: readonly OriginsId[], boundary: CurrentValues,
   reachable: readonly boolean[], admit: AdmitOrigins,
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, tracked: ReadonlySet<number>, calls: ReadonlyMap<BlockId, SelectedCall> | null,
-  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, project: ReadAppliedValue<ProjectedState>,
+  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, receive: ReceiveHandles, project: ReadAppliedValue<ProjectedState>,
   codeValue: ReadCodeValue,
   slots: StorageSlots = null, staticCallees: StaticCalleeCells | null = null, cellSlots: readonly number[] = [], fields: HeldProjections | null = null,
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
@@ -472,9 +474,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     return retained ?? { kind: "complete", value: withValues(state, state.origins, state.contents, fields) };
   };
   const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId, summary: Summary,
-    created: CreatedReturn | null, resultProducer: BoundProducerId | null, application: AppliedSummary | null,
+    created: CreatedReturn | null, resultProducer: CompletionImage, application: AppliedSummary | null,
     receiverFields: ProjectedReceiverCall | null, boundary: ReadCallBoundary, entered: DriveHoldings,
-    returnedInputs: readonly (ReturnedInput | null)[] | null): DataflowResult<CurrentValues> => {
+    returnedInputs: readonly ReturnedOperand[] | null): DataflowResult<CurrentValues> => {
     const resolve = (value: AppliedOriginsValue) => appliedOrigins(deps, values, value, admit, boundary, null);
     if (projected !== null && receiverFields !== null && application !== null) {
       const fields = projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, application, arena, "return", resolve);
@@ -513,10 +515,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       if (read !== null) return read;
       const source = returnedInputs[index];
       if (source === undefined) return bodyFrontier("A normal return retains each actual input alternative.");
-      const held = returnHeld(deps.account, input.mir, prepared?.driveExposures ?? null, state.drives ?? null,
-        destination, entered, source, arena, resultProducer);
+      const fresh = source !== null && "producer" in source;
+      const held = fresh ? formHeld(deps.account, input.mir, prepared?.driveExposures ?? null, state.drives ?? null, destination, source.producer)
+        : returnHeld(deps.account, input.mir, prepared?.driveExposures ?? null, state.drives ?? null,
+          destination, entered, source, arena, typeof resultProducer === "number" ? resultProducer : null);
       if (held.kind !== "complete") return held;
-      const fields = fieldResult(source?.place ?? null);
+      const fields = fresh && projected !== null ? projected.form(state.projected ?? null, destination, source.inputs)
+        : fieldResult(fresh ? null : source?.place ?? null);
       if (fields.kind !== "complete") return fields;
       if (index === 0) {
         joinedFields = fields.value;
@@ -846,7 +851,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), { owner: "analyses/body", query: null,
             origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }),
           staticCallees, objectValues, createdReturn, project, state.projected ?? null, receiverFields, createdUnwind, immutable,
-          state.drives ?? null);
+          state.drives ?? null, receive, prepared?.driveExposures !== undefined);
         if (result.kind !== "complete") return outgoing;
         if (result.value.kind === "applied") {
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
@@ -854,16 +859,22 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           const boundary = transport?.forCall(block, terminator, selected) ?? noCallBoundary;
           if (typeof boundary !== "function") return outgoing;
           if (selected.returns) {
+            if (result.value.received !== null) {
+              const effects = bindReceivedEffects(deps, result.value.received, result.value.value, cellSlots,
+                prepared?.driveExposures === undefined ? null : (handle, fields) => receivedInputs(deps, terminator, selected, handle, fields));
+              if (effects !== null) return outgoing;
+            }
             let resultProducer = createdReturn?.producer ?? null;
-            if (resultProducer === null && destination !== null && result.value.value.result.callee.length !== 0) {
+            if (resultProducer === null && result.value.received === null && destination !== null && result.value.value.result.callee.length !== 0) {
               const held = immutable(terminator, point, selected, "return");
               if (held.kind !== "complete") return outgoing;
               resultProducer = held.value?.producer ?? null;
             }
+            const image = receivedImage(deps, result.value.received, result.value.value, resultProducer);
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
-              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, resultProducer, arena, receiverFields);
+              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, image, arena, receiverFields);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, resultProducer, result.value.value,
+            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, image, result.value.value,
               receiverFields, boundary, state.drives ?? null, result.value.returnedInputs);
             if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
           }
@@ -953,7 +964,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   reachable: readonly boolean[], admit: AdmitOrigins,
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, cells: readonly number[], calls: ReadonlyMap<BlockId, SelectedCall> | null,
   slots: StorageSlots, staticCallees: StaticCalleeCells | null, fields: HeldProjections | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
-  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, reference: ReferenceRead | null,
+  transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, receive: ReceiveHandles, reference: ReferenceRead | null,
   project: ReadAppliedValue<ProjectedState>, codeValue: ReadCodeValue,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
   incomingFields: ProjectedState, openResult: ResultOrigins | null = null): DataflowResult<FlowSolution<ValueState>> {
@@ -964,7 +975,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   if (trackedReceiver !== null) return trackedReceiver;
   const problem = valueProblem(deps, input, arena, values, constants, initial, { origins: boundary, contents: new Set(),
     ...(incomingFields === null ? {} : { projected: incomingFields }) },
-    reachable, admit, captures, tracked, calls, transport, prepared, immutable, project, codeValue, slots, staticCallees, cells, fields, objectValues, reference,
+    reachable, admit, captures, tracked, calls, transport, prepared, immutable, receive, project, codeValue, slots, staticCallees, cells, fields, objectValues, reference,
     classAllocations, projected, openResult);
   return solve(input.mir, input.execution.provided, problem, deps.account);
 }
