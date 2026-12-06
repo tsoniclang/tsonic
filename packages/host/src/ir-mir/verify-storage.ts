@@ -1843,11 +1843,12 @@ export function verifyValues(
       }
       case "await": case "yield": case "delegate": {
         if (terminator.kind === "delegate") operandType(terminator.iterator, site);
-        else if (terminator.operand !== null) {
+        else {
           const operand = terminator.operand;
-          const type = operandType(operand, site);
-          const source = terminator.kind === "await" ? sourceNode?.awaitOperand : undefined;
-          if (source !== undefined) {
+          const type = operand === null ? null : operandType(operand, site);
+          const source = sourceNode?.suspensionOperand;
+          if (source !== undefined && (operand === null) !== (source === null)) report("operation-selected", site);
+          if (operand !== null && source !== undefined && source !== null) {
             if (!admitWork(meter, 2)) return result;
             const payload = source.tsonic;
             if (payload === null || !("convertedType" in payload)) report("operation-selected", site);

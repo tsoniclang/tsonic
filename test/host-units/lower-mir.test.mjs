@@ -5896,36 +5896,56 @@ test("the selected await step resumes or unwinds through its enclosing cleanup e
   assert.throws(() => produced(deps, program.tir, []), notLoweredYet("an await protocol with separate selected calls or operations"));
 });
 
-test("an await cannot consume an equal-typed handle from another parameter or call result", () => {
-  const selection = { kind: "await", asynchronous: true, steps: [], value: T.int32,
-    completion: T.void, sent: null, thrown: T.unknown };
-  const getHandle = "suspension.create";
-  const make = signature(getHandle, [], T.unknown);
+const getHandle = "suspension.create";
+const makeHandle = signature(getHandle, [], T.unknown);
+for (const kind of ["await", "yield"]) test(`a selected ${kind} cannot consume another equal-typed parameter or call result`, () => {
+  const awaiting = kind === "await";
+  const selection = { kind, asynchronous: awaiting, steps: [], value: awaiting ? T.int32 : T.unknown,
+    completion: awaiting ? T.void : T.int32, sent: awaiting ? null : T.int32, thrown: T.unknown };
   for (const fromCall of [false, true]) {
-    const name = `suspension.identity.${fromCall}`;
+    const name = `suspension.identity.${kind}.${fromCall}`;
     const builder = builders(name);
+    const suspendValue = awaiting ? builder.awaits : builder.yields;
     const input = fromCall ? builder.call(builder.global(getHandle, getHandle, T.unknown), [], T.unknown,
-      () => ({ callee: callee(getHandle, make, [], T.unknown), receiver: null, arguments: [] }))
+      () => ({ callee: callee(getHandle, makeHandle, [], T.unknown), receiver: null, arguments: [] }))
       : builder.id("handle", 0, T.unknown);
     const program = typedBody(name, { signature: signature(name, [["handle", T.unknown], ["other", T.unknown]], T.unknown),
-      completion: T.int32, asynchronous: true, params: [[0, "required", T.unknown], [1, "required", T.unknown]],
+      completion: T.int32, asynchronous: awaiting, generator: !awaiting, yielded: awaiting ? null : T.unknown, sent: selection.sent,
+      params: [[0, "required", T.unknown], [1, "required", T.unknown]],
       locals: [["handle", "parameter", T.unknown], ["other", "parameter", T.unknown]],
-      root: builder.block(builder.expressionStatement(builder.awaits(builder.id("other", 1, T.unknown), T.int32, selection)),
-        builder.returns({ $: "wait", ...builder.awaits(builder.paren(input, T.unknown), T.int32, selection) })) });
+      root: builder.block(builder.expressionStatement(suspendValue(builder.id("other", 1, T.unknown), T.int32, selection)),
+        builder.returns({ $: "suspend", ...suspendValue(builder.paren(input, T.unknown), T.int32, selection) })) });
     const mir = lower(program);
-    const [suspend] = at(mir, program.at("wait"), "await");
+    const [suspend] = at(mir, program.at("suspend"), kind);
     const other = mir.places.find(place => place.base.kind === "local" && mir.locals[place.base.local].source?.local === 1);
     assert.ok(other);
     const crossed = { ...mir, blocks: mir.blocks.map(block => block.terminator !== suspend.record ? block : { ...block,
       terminator: { ...block.terminator, operand: { kind: "place", place: other.id } } }) };
     assert.deepEqual(verified(crossed, program).map(row => [row.rule, row.site.block, row.site.statement]),
       [["operation-selected", suspend.block, null]]);
+    if (!awaiting) {
+      const missing = { ...mir, blocks: mir.blocks.map(block => block.terminator !== suspend.record ? block : { ...block,
+        terminator: { ...block.terminator, operand: null } }) };
+      assert.deepEqual(verified(missing, program).map(row => [row.rule, row.site.block, row.site.statement]),
+        [["operation-selected", suspend.block, null]]);
+    }
   }
 });
 
+const lowerWithInitializer = (program, initializer, literal) => {
+  const child = lower(initializer);
+  const [completion] = child.blocks.filter(block => block.terminator.kind === "return");
+  assert.deepEqual(child.constants[completion.terminator.value.constant].value, { kind: "literal", value: literal });
+  const { body, bindings, signature, captures } = initializer.tir;
+  const instance = { body, bindings };
+  const key = instanceKey(instance);
+  program.bodyOf = requested => instanceKey(requested) === key ? initializer.tir : null;
+  return lower(program, [{ instance, signature, captures }]);
+};
+
 test("WT-9 all: handle creation and suspension are separate control points; finally runs once on resume and on unwind", () => {
-  const program = wt9().all;
-  const mir = lower(program);
+  const { all: program, outInitializer } = wt9();
+  const mir = lowerWithInitializer(program, outInitializer, { kind: "string", value: "" });
   // R3: "creation of a handle, … suspension, resumption, each finite exit … " are each explicit. WT-9: "handle creation
   // distinct from completion". Program text: `out += await load(id)` inside `try … finally { out += "."; }`.
   const call = at(mir, program.at("load(id)"), "call");
@@ -5954,8 +5974,11 @@ test("WT-9 all: handle creation and suspension are separate control points; fina
 });
 
 test("WT-9 take: a yield has the three exits resume, consumer finish and unwind", () => {
-  const program = wt9().take;
-  const mir = lower(program);
+  const { take: program, takeInitializer } = wt9();
+  const mir = lowerWithInitializer(program, takeInitializer, { kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero: false } });
+  const [initialized] = at(mir, program.at("i declaration"), "call");
+  assert.deepEqual(initialized.record.callee, { kind: "body", instance: { body: takeInitializer.tir.body, bindings: takeInitializer.tir.bindings }, captures: [] });
+  assert.equal(mir.locals[rootLocalOf(mir, initialized.record.destination)].source.local, 1);
   // COMMON-DATA §4: suspension; resumption; "finite exit … by the consumer finishing it". R3.
   const suspension = at(mir, program.at("yield i"), "yield");
   assert.equal(suspension.length, 1);
@@ -5972,7 +5995,7 @@ test("WT-9 take: a yield has the three exits resume, consumer finish and unwind"
   const finished = exit("return");
   assert.equal(finished.end, "return");
   assert.equal(incremented(finished), 0);
-  assert.deepEqual(labelled(program, nodesOn(finished)), ["yield i"]);
+  assert.deepEqual(labelled(program, nodesOn(finished)), ["i declaration", "yield i"]);
   assert.equal(exit("unwind").end, "unwind");
 });
 

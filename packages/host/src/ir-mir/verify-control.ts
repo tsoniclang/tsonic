@@ -339,7 +339,7 @@ export function verifyCompletionControl(body: MirBody, control: ControlInventory
 
 export interface SourceNode {
   readonly node: TirSyntaxOccurrence;
-  readonly awaitOperand?: Expression<TypedPhase>;
+  readonly suspensionOperand?: Expression<TypedPhase> | null;
   readonly bindingOrdinal: number | null;
   readonly operations: ReadonlySet<string>;
   readonly callees: ReadonlySet<string>;
@@ -688,18 +688,25 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
       }
       steps.push(row);
     }
-    const entry: SourceNode & { awaitOperand?: Expression<TypedPhase> } = {
+    const entry: SourceNode & { suspensionOperand?: Expression<TypedPhase> | null } = {
       node, bindingOrdinal: bindingOrdinal(node), operations, callees, protocols, steps, bodies,
     };
-    if (node.kind === "AwaitExpression") {
+    if (node.kind === "YieldExpression" && !admitWork(meter, 1)) return null;
+    if (node.kind === "AwaitExpression" || node.kind === "YieldExpression" && node.asteriskToken === null) {
       if (!admitWork(meter, 2)) return null;
-      const operand = extentReceiver(node.expression, meter);
-      if (operand === null) return null;
-      entry.awaitOperand = operand;
-      if (operand.kind === "CallExpression" && "convertedType" in operand.tsonic
-        && operand.tsonic.conversion.kind === "identity" && operand.tsonic.narrowing === null) {
-        savedCallResults = retainCallResult(savedCallResults, operand.id, meter);
-        if (savedCallResults === null) return null;
+      const expression = node.expression;
+      if (expression === null) entry.suspensionOperand = null;
+      else {
+        const operand = extentReceiver(expression, meter);
+        if (operand === null) return null;
+        entry.suspensionOperand = operand;
+        if (operand.kind === "CallExpression") {
+          const payload = operand.tsonic;
+          if ("convertedType" in payload && payload.conversion.kind === "identity" && payload.narrowing === null) {
+            savedCallResults = retainCallResult(savedCallResults, operand.id, meter);
+            if (savedCallResults === null) return null;
+          }
+        }
       }
     }
     nodes.set(node.id, entry);
