@@ -3142,6 +3142,45 @@ test("generator capture binds completion to the declared result parameter, not a
   }
 });
 
+test("the actual result application keeps a selected native primitive only at its written slot", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const library = { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>;
+      return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+  ` };
+  const text = `
+    interface Reordered<Result,Yield> extends Generator<Yield,Result,boolean> {}
+    interface Defaulted<Value,Tail=boolean> { value:Value; }
+    export function* first(value:Native):Reordered<Native,number> { return value; }
+    export function* second(value:Native):Reordered<number,Native> { return value; }
+    export function ordinary(value:Defaulted<Native>):Defaulted<Native> { return value; }
+  `;
+  for (const selected of [true, false]) {
+    const input = await nativeInt32Input(fixture, text, selected, [], {}, [library]);
+    const result = captureSourceBarrier(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const original = result.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callables = original.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+    assert.deepEqual(callables.map(node => node.name.text), ["first", "second", "ordinary"]);
+    const native = selected ? "int32" : "float64";
+    const expected = [[native, "float64"], ["float64", native], [native, "bool"]];
+    const types = result.value.types;
+    for (const [position, callable] of callables.entries()) {
+      const signature = fixture.types.readSignature(types, callable.tsonic.signatures[0].signature);
+      assert.equal(signature.result, callable.type.tsonic.type.value);
+      const application = fixture.types.readType(types, signature.result);
+      assert.equal(application.kind, "declared");
+      assert.deepEqual(application.arguments.map(id => fixture.types.readType(types, id).primitive), expected[position]);
+    }
+  }
+});
+
 test("value yield capture keeps its own operand, including a genuinely absent operand", async () => {
   const opened = openedModule(`
     export function* pair(left: boolean, right: boolean): Generator<boolean,string,boolean> {

@@ -10,6 +10,12 @@ export interface ResolvedSourceCallableCompletionInfo {
     readonly canFallThrough: boolean;
 }
 export declare function resolveSourceCallableCompletionInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceCallableCompletionInfo>;
+interface GeneratorChannelBinding {
+    readonly declaration: Node;
+    readonly resultParameter: GoPtr<Node>;
+    readonly parameterType: Type;
+    readonly argumentType: Type;
+}
 export interface ResolvedSourceGeneratorInfo {
     readonly declaration: Node;
     readonly signature: Signature;
@@ -17,12 +23,9 @@ export interface ResolvedSourceGeneratorInfo {
     readonly generatorKind: "sync" | "async";
     readonly sourceReturnType: Type;
     readonly iterationTypes: ResolvedSourceIterationTypes;
-    readonly returnTypeBinding?: {
-        readonly declaration: Node;
-        readonly resultParameter: GoPtr<Node>;
-        readonly parameterType: Type;
-        readonly argumentType: Type;
-    };
+    readonly yieldTypeBinding: GoPtr<GeneratorChannelBinding>;
+    readonly returnTypeBinding: GoPtr<GeneratorChannelBinding>;
+    readonly nextTypeBinding: GoPtr<GeneratorChannelBinding>;
 }
 export interface ResolvedSourceIterationTypes {
     readonly yieldType: Type;
@@ -90,4 +93,5 @@ export declare function resolveSourceGeneratorInfo(checker: Checker, sourceFile:
 export declare function resolveSourceYieldInfo(checker: Checker, sourceFile: SourceFile, yieldExpression: Node, generatorOf: (declaration: Node) => GoPtr<ResolvedSourceGeneratorInfo>): GoPtr<ResolvedSourceYieldInfo>;
 export declare function resolveSourceWellKnownSymbolInfo(checker: GoPtr<Checker>, node: GoPtr<Node>): GoPtr<ResolvedSourceWellKnownSymbolInfo>;
 export declare function resolveSourceResourceManagementInfo(checker: GoPtr<Checker>, declaration: GoPtr<Node>): GoPtr<ResolvedSourceResourceManagementInfo>;
+export {};
 //# sourceMappingURL=source-control-flow-evidence.d.ts.map

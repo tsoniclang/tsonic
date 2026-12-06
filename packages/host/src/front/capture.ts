@@ -243,6 +243,7 @@ interface DeclaredArgumentUse {
   readonly authored: Node;
   readonly selected: Node | TupleProjectionUse;
   readonly argument: Type;
+  readonly primitive?: SelectedPrimitive;
 }
 
 interface DeclaredArgumentsUse {
@@ -3802,7 +3803,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         const argument = rawType(scope, () => withoutTypeCause(info.argument,
           actual?.type === info.argument && actual.causes.length === 0 ? fixedArgument : undefined), position,
           operand ?? (selected != null && "Kind" in selected ? selected : null),
-          selected != null && !("Kind" in selected) ? selected : method?.tuple ?? restArgument ?? tupleArgument ?? classSlot);
+          selected != null && !("Kind" in selected) ? selected : method?.tuple ?? restArgument ?? tupleArgument ?? classSlot,
+          null, false, capturedUse !== undefined && capturedUse === sourceUse ? capturedUse.primitive : undefined);
         if (argument === null) return null;
         arguments_.push({ parameter, declaration: null, argument: available(argument), explicitTypeNode, defaultTypeNode: null, scope: info.scope });
       }
@@ -4371,10 +4373,10 @@ function withoutTypeCause(type: Type | undefined, typeSource?: Node): ResolvedSo
 
 function rawType(scope: CaptureScope, read: () => ResolvedSourceTypeInfo | undefined, position: RawComponentId | null,
   originalUse: OriginalTypeUse | null, bindingUse: TypeBindingUse | null = null, literalNode: Node | null = null,
-  contextual = false): RawTypeId | null {
+  contextual = false, selectedPrimitive?: SelectedPrimitive): RawTypeId | null {
   if (position === null || !admit(scope, "facts")) return null;
   const answer = read();
-  return scope.meter.refusal === null ? enqueueRawType(scope, answer, position, originalUse, bindingUse, literalNode, contextual) : null;
+  return scope.meter.refusal === null ? enqueueRawType(scope, answer, position, originalUse, bindingUse, literalNode, contextual, selectedPrimitive) : null;
 }
 
 function enqueueRawType(scope: CaptureScope, answer: ResolvedSourceTypeInfo | undefined, position: RawComponentId,
@@ -5944,11 +5946,12 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
   const syntax = ast.kindName(annotation) === "KindTypeReference" ? ast.as.AsTypeReferenceNode(annotation) : undefined;
   const arguments_ = syntax?.TypeArguments?.Nodes;
   if (syntax === undefined || arguments_ === undefined || arguments_.length === 0 || !admit(scope, "edges")) return null;
-  if (scope.checker.getSymbolAtLocation(syntax.TypeName) !== target) return null;
+  if (syntax.TypeName === undefined || !bindsWrittenTypeTarget(scope, syntax.TypeName, target)) return null;
   let local = 0;
   let admitted = false;
   let slots: Map<Type, DeclaredArgumentUse> | undefined;
   for (let index = 0; index < inputs.length; index += 1) {
+    if (local === arguments_.length) break;
     if (!admit(scope, "edges")) return null;
     const input = inputs[index];
     if (input === undefined) return throwInvariant(invariant("A reference requires every actual native argument slot."));
@@ -5958,7 +5961,9 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
     const kind = ast.kindName(authored);
     const dependent = direct && ((input.argument.flags & TypeFlagsConditional) !== 0 && kind === "KindConditionalType" ||
       (input.argument.flags & TypeFlagsIndexedAccess) !== 0 && kind === "KindIndexedAccessType");
-    if (!dependent && !isMergedBinderArgument(scope, authored, input.argument)) {
+    const marker = direct && scope.sourcePrimitiveFacts ? primitiveMarkerAt(scope, authored) : undefined;
+    if (scope.meter.refusal !== null) return null;
+    if (marker === undefined && !dependent && !isMergedBinderArgument(scope, authored, input.argument)) {
       if (scope.meter.refusal !== null) return null;
       continue;
     }
@@ -5971,7 +5976,9 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
     if (scope.meter.refusal !== null) return null;
     if (answer?.type !== input.argument || answer.causes.length !== 0) continue;
     if (!admit(scope, "facts")) return null;
-    (slots ??= new Map()).set(input.parameter, { authored, selected: authored, argument: input.argument });
+    const primitive = marker === undefined ? undefined : retainPrimitive(scope, marker);
+    if (scope.meter.refusal !== null) return null;
+    (slots ??= new Map()).set(input.parameter, { authored, selected: authored, argument: input.argument, primitive });
   }
   return local === arguments_.length && slots !== undefined ? { kind: "declared-arguments", slots } : null;
 }
