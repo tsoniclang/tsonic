@@ -4487,7 +4487,7 @@ export interface HirFieldMarkerCapture {
 }
 
 export interface HirMarkerApplication {
-  readonly role: "struct" | "field";
+  readonly role: "struct" | "field" | "default-value";
   readonly occurrence: NodeRef;
   readonly declaration: DefId;
 }

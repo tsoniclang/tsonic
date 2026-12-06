@@ -232,7 +232,7 @@ export function createHirSchema(): HirSchema {
     HirFieldMarkerCapture: hirRecord("HirFieldMarkerCapture", [["name", "string"], ["typeNode", sourceReference], ["type", captured("TyId")], ["readonly", "boolean"]]),
     HirMarkersCapture: hirRecord("HirMarkersCapture", [["struct", hirNullable(hirRecord("Record", [["valueType", "boolean"], ["fields", captured(hirArray("HirFieldMarkerCapture"))]]))],
       ["field", hirNullable("HirFieldMarkerCapture")], ["defaultValue", hirNullable(hirRecord("Record", [["typeNode", sourceReference], ["type", captured("TyId")]]))], ["jsString", "boolean"],
-      ["application", captured(hirNullable(hirRecord("HirMarkerApplication", [["role", hirLiteral("struct", "field")], ["occurrence", "NodeRef"], ["declaration", "DefId"]])))]]),
+      ["application", captured(hirNullable(hirRecord("HirMarkerApplication", [["role", hirLiteral("struct", "field", "default-value")], ["occurrence", "NodeRef"], ["declaration", "DefId"]])))]]),
     HirPointerTypeCapture: hirChoice(hirVariant("raw-address", []), hirVariant("typed-location", [["pointee", "HirCapturedType"],
       ["mutability", hirLiteral("readonly", "readwrite", "unspecified")]]), hirVariant("native-pointer", [["declaration", "DefId"]]),
       hirVariant("function-pointer", [["declaration", "DefId"], ["parameters", hirArray("HirCapturedType")], ["result", "HirCapturedType"], ["abi", hirArray("string")]])),

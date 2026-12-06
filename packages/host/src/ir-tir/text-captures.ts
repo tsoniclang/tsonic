@@ -142,7 +142,7 @@ export const createCapturesText = (kernel: TirTextKernel, read: CapturesTextRead
     .field("application", "C<?HirMarkerApplication>", value => markerApplicationCapture.write(value.application), lazyReader(() => markerApplicationCapture.reader))
     .finish((field_struct, field_field, field_defaultValue, field_jsString, application) => ({ struct: field_struct, field: field_field, defaultValue: field_defaultValue, jsString: field_jsString, application })));
   const markerApplication = defineRecord<HirMarkerApplication>("HirMarkerApplication", "HirMarkerApplication", null, "HirMarkerApplication", null, null, fields => fields
-    .field("role", "MarkerRole", value => scalarWork("MarkerRole", value.role), literalReader<HirMarkerApplication["role"]>("MarkerRole", ["struct", "field"]))
+    .field("role", "MarkerRole", value => scalarWork("MarkerRole", value.role), literalReader<HirMarkerApplication["role"]>("MarkerRole", ["struct", "field", "default-value"]))
     .field("occurrence", "NodeRef", value => read.work_NodeRef.write(value.occurrence), lazyReader(() => read.work_NodeRef.reader))
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .finish((role, occurrence, declaration) => ({ role, occurrence, declaration })));

@@ -28,6 +28,65 @@ const padded = make<Header>({ datalayout: Abi, bytesize: 8, bytealignment: 4, st
 const alias = padded;`;
 const geometry = geometryOf("boolean", "boolean");
 
+test("a target default carries its selected declaration and its own checked type operand, not a peer's equal type", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture, { nativeFields: true, nativeDefaults: true });
+  const input = create(`import { defaultvalue as targetDefault, type FixedArray, type uint32 } from "native:layout";
+    const SIZE = 4;
+    declare function defaultvalue<T>(): T;
+    export function buffer(): FixedArray<uint32, typeof SIZE> { return targetDefault<FixedArray<uint32, typeof SIZE>>(); }
+    export function peer(): FixedArray<uint32, typeof SIZE> { return targetDefault<FixedArray<uint32, typeof SIZE>>(); }
+    export function ordinary(): FixedArray<uint32, typeof SIZE> { return defaultvalue<FixedArray<uint32, typeof SIZE>>(); }`);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(entry => entry.module.module === input.snapshot.entryPoint).module;
+  const otherModules = captured.value.modules.map(entry => entry.module).filter(other => other !== module);
+  const calls = module.tree.statements.nodes.filter(statement => statement.kind === "FunctionDeclaration" && statement.body !== null)
+    .map(statement => statement.body.statements.nodes[0].expression);
+  assert.equal(calls.length, 3);
+  const marker = call => call.tsonic.core.markers.value;
+  const [call, peer, ordinary] = calls;
+  const first = marker(call);
+  const second = marker(peer);
+  assert.equal(first.application.kind, "available");
+  assert.equal(first.application.value.role, "default-value");
+  assert.equal(first.application.value.occurrence.node, call.id);
+  assert.equal(first.application.value.declaration, fixture.types.readSignature(captured.value.types, call.tsonic.application.value.resolvedSignature.value).declaration);
+  assert.equal(first.defaultValue.typeNode.value.node, call.typeArguments.nodes[0].id);
+  assert.deepEqual(first.defaultValue.type, { kind: "available", value: call.tsonic.application.value.typeArguments[0] });
+  assert.deepEqual(first.defaultValue.type, call.typeArguments.nodes[0].tsonic.type);
+  assert.deepEqual(first.defaultValue.type, second.defaultValue.type);
+  assert.notDeepEqual(first.defaultValue.typeNode, second.defaultValue.typeNode);
+  assert.deepEqual(ordinary.tsonic.application.value.typeArguments, call.tsonic.application.value.typeArguments);
+  const ordinarySignature = fixture.types.readSignature(captured.value.types, ordinary.tsonic.application.value.resolvedSignature.value);
+  assert.notEqual(ordinarySignature.declaration, first.application.value.declaration);
+  const ordinaryMarkers = ordinary.tsonic.core.markers;
+  assert.ok(ordinaryMarkers.kind !== "available" || ordinaryMarkers.value.defaultValue === null);
+  const verify = () => fixture.verifyChecked(module, captured.value.types, otherModules,
+    definition => captured.value.descriptions.get(definition)?.generics ?? null);
+  assert.deepEqual(verify(), []);
+  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
+  const original = first.defaultValue;
+  const retainedApplication = call.tsonic.application.value;
+  const originalArguments = retainedApplication.typeArguments;
+  const reportsOriginalCall = () => verify().some(row => row.rule === "core-capture-reference"
+    && row.site.kind === "node" && row.site.node.kind === "body" && row.site.node.value.body === first.application.value.occurrence.body
+    && row.site.node.value.node === call.id);
+  try {
+    first.defaultValue = second.defaultValue;
+    assert.ok(reportsOriginalCall());
+    const element = call.typeArguments.nodes[0].typeArguments.nodes[0].tsonic.type;
+    assert.equal(element.kind, "available");
+    assert.notEqual(element.value, original.type.value);
+    first.defaultValue = { typeNode: original.typeNode, type: element };
+    retainedApplication.typeArguments = [element.value];
+    assert.ok(reportsOriginalCall());
+  } finally {
+    first.defaultValue = original;
+    retainedApplication.typeArguments = originalArguments;
+  }
+});
+
 function nameOf(definition) {
   const decoded = decodeDefId(definition);
   assert.equal(decoded.kind, "decoded");
@@ -491,6 +550,71 @@ test("the original shared work stop at a named constant request leaves its initi
     assert.ok(cut.result.diagnostics[0] === first.read.diagnostics[0]);
   } finally {
     pipelineWiring.elaborate.elaborate = elaborate;
+  }
+});
+
+test("a layout value demand on two immutable int32 initializers reports their one original constant cycle", async () => {
+  const { create } = layoutInput(await loadFrontFixture(), { additionalPrimitives: [
+    { exportName: "int32", primitive: "int32", width: 32, signed: true },
+  ] });
+  const inputOf = declarations => {
+    const input = create(`import type { int32 } from "native:layout";
+      ${declarations}
+      const deck = make<boolean>({ datalayout: Abi, bytesize: loopA, bytealignment: 4, stride: 4, fields: [] });
+      export const measured = measure(deck);`);
+    const facts = input.snapshot.nativeFacts;
+    return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+      integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" }, ...facts.integerOverflow],
+      carrierHolding: [...facts.carrierHolding, { carrier: "int32", holding: "in-place" }]
+        .sort((first, second) => first.carrier < second.carrier ? -1 : first.carrier > second.carrier ? 1 : 0),
+    } } };
+  };
+  const first = "const loopA: int32 = loopB + 1;";
+  const second = "const loopB: int32 = loopA + 1;";
+  const repaired = analyzeHostProgram(inputOf(`const loopB: int32 = 3; ${first}`));
+  assert.equal(repaired.kind, "ok", repaired.diagnostics[0]?.message);
+  assert.ok(repaired.value.index.metadata.some(row => row.kind === "memory-layout" && row.layouts[row.root].byteSize === 4n));
+
+  const classify = pipelineWiring.decls.classifyCycle;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const evaluate = pipelineWiring.evaluate.evaluate;
+  for (const declarations of [[first, second], [second, first]]) {
+    let original;
+    let members;
+    const initializers = [];
+    pipelineWiring.evaluate.evaluate = (...args) => {
+      const [, instance, , , context, unit] = args;
+      const body = decodeBodyId(instance.body);
+      if (context === "compile-time" && body.kind === "decoded" && body.value.role === "initializer")
+        initializers.push({ owner: nameOf(body.value.owner), unit });
+      return evaluate(...args);
+    };
+    pipelineWiring.decls.classifyCycle = (deps, cycle) => {
+      const result = classify(deps, cycle);
+      assert.equal(original, undefined);
+      original = result[0].diagnostic;
+      members = cycle.map(row => row.unit);
+      assert.ok(result.every(row => row.kind === "refused" && row.diagnostic === original));
+      return result;
+    };
+    pipelineWiring.summaries.convergeComponent = () => assert.fail("a demanded constant cycle cannot need execution summaries");
+    try {
+      const result = analyzeHostProgram(inputOf(declarations.join("\n")));
+      assert.equal(result.kind, "refused");
+      assert.equal("value" in result, false);
+      assert.equal(result.diagnostics.length, 1);
+      assert.equal(result.diagnostics[0] === original, true);
+      assert.equal(original.code.rendered, "TSONIC_CONSTANT_EVALUATION_FAILED");
+      assert.equal(original.message, "The constant value depends on its own completion.");
+      assert.equal(members.length, 2);
+      assert.deepEqual(initializers.map(row => row.owner.split(".").at(-1)).sort(), ["loopA", "loopB"]);
+      for (const { unit } of initializers) assert.ok(members.some(member =>
+        member.query === unit.query && encodeKey(member.key) === encodeKey(unit.key)));
+    } finally {
+      pipelineWiring.decls.classifyCycle = classify;
+      pipelineWiring.summaries.convergeComponent = converge;
+      pipelineWiring.evaluate.evaluate = evaluate;
+    }
   }
 });
 

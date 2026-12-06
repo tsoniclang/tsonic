@@ -1006,8 +1006,25 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       const candidates = capturedApplication?.kind === "available" ? capturedApplication.value.candidates : null;
       const list = candidates?.kind === "available" && validHirIndex(candidates.value) ? entry.body?.candidateLists[candidates.value] : undefined;
       const selected = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+      const requested = marker.role === "default-value" ? capturedMarkers.value.defaultValue : null;
+      const hasPayload = marker.role === "default-value" ? requested !== null : capturedMarkers.value[marker.role] !== null;
+      let wrongDefault = false;
+      if (requested !== null) {
+        const authored = node.kind === "CallExpression" ? node.typeArguments?.nodes : undefined;
+        const operand = authored?.length === 1 ? authored[0] : undefined;
+        const applied = capturedApplication?.kind === "available" ? capturedApplication.value.typeArguments : null;
+        if (node.kind !== "CallExpression" || node.arguments.nodes.length !== 0 || operand === undefined
+          || localSourceNode(requested.typeNode, module, inventory, paths) !== operand || applied?.length !== 1) wrongDefault = true;
+        else {
+          const selectedType = requested.type;
+          if (selectedType.kind === "available") {
+            const authoredType = operand.tsonic.type;
+            wrongDefault = authoredType.kind !== "available" || selectedType.value !== authoredType.value || selectedType.value !== applied[0];
+          }
+        }
+      }
       if (entry.source.kind !== "body" || marker.occurrence.body !== entry.source.value.body || marker.occurrence.node !== entry.source.value.node
-        || capturedMarkers.value[marker.role] === null || signature?.kind !== "available" || signature.value === null || !validHirIndex(signature.value)
+        || !hasPayload || wrongDefault || signature?.kind !== "available" || signature.value === null || !validHirIndex(signature.value)
         || context.types.signatures[signature.value]?.declaration !== marker.declaration
         || selected?.declaration !== marker.declaration || selected.appliedSignature.kind !== "available"
         || !Object.is(selected.appliedSignature.value, signature.value))

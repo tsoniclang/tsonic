@@ -444,7 +444,7 @@ export function createCapturesSchemas(captureValues: CaptureValuesSchemas, data:
 
   type AvailableMarkerApplication = Extract<HirMarkersCapture["application"], { readonly kind: "available" }>;
   const markerApplicationSchema = recordSchema<HirMarkerApplication>("HirMarkerApplication", "HirMarkerApplication", read => {
-    const role = read("role", () => enumSchema<HirMarkerApplication["role"]>("MarkerRole", ["struct", "field"]), value => value.role);
+    const role = read("role", () => enumSchema<HirMarkerApplication["role"]>("MarkerRole", ["struct", "field", "default-value"]), value => value.role);
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const declaration = read("declaration", () => defSchema, value => value.declaration);
     return { fields: [role, occurrence, declaration], value: () => ({ role: role.value(), occurrence: occurrence.value(), declaration: declaration.value() }) };

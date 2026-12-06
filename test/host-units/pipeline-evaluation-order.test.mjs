@@ -45,6 +45,57 @@ function fixedInput(fixture, text, entries, library = fixture.sdk.barebonesLibCo
   return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) };
 }
 
+test("a placed generic fixed array preserves its native binding, full extent and runtime base", async () => {
+  const fixture = await loadFrontFixture();
+  const { chargeResultEntries, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = fixedInput(fixture, `
+    function echo<T>(value: T): T { return value; }
+    export function four(value: FixedArray<int32,4>): FixedArray<int32,4> { return echo<FixedArray<int32,4>>(value); }
+    export function five(value: FixedArray<int32,5>): FixedArray<int32,5> { return echo<FixedArray<int32,5>>(value); }
+    export function big(value: FixedArray<int32,4n>): FixedArray<int32,4n> { return echo<FixedArray<int32,4n>>(value); }
+  `, ["four", "five", "big"]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const bodies = [...typed.value.bodies.values()].filter(body => body.owner.endsWith(";echo]"));
+  const table = fixture.types.viewTypes(source.value.types);
+  const original = table.signatures[bodies.find(body => body.bindings.kind === "parametric").signature];
+  const scope = source.value.descriptions.get(original.declaration).generics;
+  const checkedModule = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const rows = ["four", "five", "big"].map(name => {
+    const caller = checkedModule.bodies.find(body => body.owner.endsWith(";" + name + "]"));
+    const [candidate] = caller.candidateLists[0].candidates;
+    const bindings = candidate.bindings.value;
+    const actual = bindings.methodBindings[0].type;
+    const selected = bodies.find(body => body.bindings.kind === "instantiated" && table.signatures[body.signature].result === actual);
+    const checked = table.signatures[candidate.appliedSignature.value];
+    const native = table.terms[actual];
+    const erased = table.terms[checked.result];
+    assert.equal(native.kind, "fixed-array");
+    assert.equal(erased.kind, "fixed-array");
+    assert.deepEqual(native.extent, { length: name === "five" ? 5n : 4n, runtimeBase: name === "big" ? "bigint" : "number" });
+    assert.deepEqual(native.extent, erased.extent);
+    assert.deepEqual(table.terms[native.element], { kind: "primitive", primitive: "int32" });
+    assert.deepEqual(table.terms[erased.element], { kind: "primitive", primitive: "float64" });
+    return { bindings, checked, selected: table.signatures[selected.signature] };
+  });
+  const [four, five, big] = rows;
+  for (const row of rows)
+    assert.equal(fixture.types.verifyDirectNativeSignature(table, original, row.checked, row.selected, scope, row.bindings, () => null), true);
+  for (const other of [five, big]) {
+    assert.equal(fixture.types.verifyDirectNativeSignature(table, original, other.checked, four.selected, scope, four.bindings, () => null), false);
+    assert.equal(fixture.types.verifyDirectNativeSignature(table, original, four.checked, four.selected, scope, other.bindings, () => null), false);
+  }
+  checkReachedProofCuts(InvocationAccount.stateOf, account => {
+    const result = fixture.types.verifyDirectNativeSignature(table, original, four.checked, four.selected, scope, four.bindings,
+      (work, records) => chargeWork(account, work) ?? chargeResultEntries(account, records));
+    return typeof result === "boolean" ? { kind: "complete", value: result } : result;
+  }, true, "fixed-array signature");
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+});
+
 function mutableMethodInput(fixture, text, entries, failure) {
   const library = fixture.sdk.barebonesLibContent.replace("length: number;", "length: number; push(...items:T[]):number;");
   const input = fixedInput(fixture, text, entries, library);

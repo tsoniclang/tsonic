@@ -4327,10 +4327,10 @@ function capturedMarkers(scope: CaptureScope, node: Node, occurrence: NodeId): R
     capturedDefault = { typeNode };
   }
   let application: RawMarkers["application"] = available(null);
-  if ((structure !== undefined || field !== undefined) && scope.checked.ast.kindName(node) === "KindCallExpression") {
+  if ((structure !== undefined || field !== undefined || defaultValue !== undefined) && scope.checked.ast.kindName(node) === "KindCallExpression") {
     const selected = scope.callCore.get(occurrence);
-    application = selected !== undefined && selected !== "ordinary" && (selected.role === "struct" || selected.role === "field")
-      && (selected.role === "struct" ? structure !== undefined : field !== undefined)
+    application = selected !== undefined && selected !== "ordinary" && (selected.role === "struct" && structure !== undefined
+      || selected.role === "field" && field !== undefined || selected.role === "default-value" && defaultValue !== undefined)
       ? available(selected) : { kind: "unavailable", reason: "incomplete-association", causes: [] };
   }
   return { struct: capturedStruct, field: capturedField, defaultValue: capturedDefault, jsString, application };
@@ -7119,7 +7119,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
         if (capture === null) return null;
         scope.callCore.set(invocation.node, { role: "layout-query", capture, provider });
       }
-    } else if (marker?.kind === "call-marker" && (marker.marker === "struct" || marker.marker === "field")) {
+    } else if (marker?.kind === "call-marker" && (marker.marker === "struct" || marker.marker === "field" || marker.marker === "default-value")) {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
       if (declaration !== undefined && declaration !== null && scope.checked.ast.as.AsCallExpression(node)?.Expression === application.callee.expression

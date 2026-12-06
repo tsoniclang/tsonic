@@ -44,6 +44,45 @@ function sameFormal(left: SignatureParameter, right: SignatureParameter): boolea
     && left.acceptsOmission === right.acceptsOmission && left.initializer === right.initializer;
 }
 
+function checkedBindingCarrier<Stop extends object>(table: TypeTable, erased: TyId, native: TyId,
+  admit: (work: number, entries: number) => Stop | null): boolean | Stop {
+  let checker = erased;
+  let selected = native;
+  for (let depth = 0; checker !== selected; depth += 1) {
+    const read = admit(2, 0);
+    if (read !== null) return read;
+    const from = table.terms[checker], to = table.terms[selected];
+    if (from?.kind !== "fixed-array" || to?.kind !== "fixed-array")
+      return from?.kind === "primitive" && from.primitive === "float64"
+        && to?.kind === "primitive" && isNativeIntegerPrimitive(to.primitive);
+    if (depth >= table.terms.length) return false;
+    const bounds = admit(6, 0);
+    if (bounds !== null) return bounds;
+    const original = from.extent, actual = to.extent;
+    if (original.runtimeBase !== actual.runtimeBase) return false;
+    const left = original.length, right = actual.length;
+    if (left < 0n || right < 0n) return false;
+    for (let width = 8; ; width = Math.min(Number.MAX_SAFE_INTEGER, width * 2)) {
+      const first = admit(width, 0);
+      if (first !== null) return first;
+      const leftFits = BigInt.asUintN(width, left) === left;
+      const second = admit(width, 0);
+      if (second !== null) return second;
+      const rightFits = BigInt.asUintN(width, right) === right;
+      if (leftFits !== rightFits) return false;
+      if (leftFits) {
+        if (left !== right) return false;
+        break;
+      }
+    }
+    const elements = admit(2, 0);
+    if (elements !== null) return elements;
+    checker = from.element;
+    selected = to.element;
+  }
+  return true;
+}
+
 function booleanPairBase(payload: TypeTerm | undefined, expected: TyId | null,
   memberOf: (members: readonly TyId[], position: number) => TypeTerm | null | undefined): TyId | null | undefined {
   if (payload?.kind !== "union" || payload.members.length !== 2) return undefined;
@@ -193,12 +232,7 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
       const selectedType = table.terms[base];
       return selectedType?.kind === "primitive" && selectedType.primitive === "bool";
     }
-    const carriers = admit(2, 0);
-    if (carriers !== null) return carriers;
-    const checkedType = table.terms[erased];
-    const selectedType = table.terms[native];
-    return checkedType?.kind === "primitive" && checkedType.primitive === "float64"
-      && selectedType?.kind === "primitive" && isNativeIntegerPrimitive(selectedType.primitive);
+    return checkedBindingCarrier(table, erased, native, admit);
   };
   for (let position = 0; position < original.parameters.length; position += 1) {
     const step = admit(3, 0);

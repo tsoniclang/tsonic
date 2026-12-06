@@ -12,7 +12,7 @@ type MarkerApplication = NonNullable<Extract<HirMarkersCapture["application"], {
 
 function readMarkerApplication<Root>(cursor: Cursor, finish: (value: MarkerApplication) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "HirMarkerApplication"), fields =>
-    fieldText<MarkerApplication["role"], Root>(cursor, fields, "role", (next, done) => atomicText(next, value => readStringChoice(value, ["struct", "field"]), done), role =>
+    fieldText<MarkerApplication["role"], Root>(cursor, fields, "role", (next, done) => atomicText(next, value => readStringChoice(value, ["struct", "field", "default-value"]), done), role =>
       fieldText<NodeRef, Root>(cursor, fields, "occurrence", (next, done) => atomicText(next, readNodeRef, done), occurrence =>
         fieldText<DefId, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readDefinitionId, done), declaration =>
           atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, occurrence, declaration }, finish))))));

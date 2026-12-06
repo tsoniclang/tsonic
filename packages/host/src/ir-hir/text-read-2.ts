@@ -162,7 +162,7 @@ export function createReadGroup2(readers: () => HirTextReaders): HirReadGroup2 {
       return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
     });
   const markerApplication = recordReader<Hir.HirMarkerApplication>("HirMarkerApplication", read => {
-      const role = read("role", literalReader<Hir.HirMarkerApplication["role"]>(["struct", "field"]));
+      const role = read("role", literalReader<Hir.HirMarkerApplication["role"]>(["struct", "field", "default-value"]));
       const occurrence = read("occurrence", readers().record_6);
       const declaration = read("declaration", readers().identity_def);
       return { fields: [role, occurrence, declaration], value: () => ({ role: role.value(), occurrence: occurrence.value(), declaration: declaration.value() }) };

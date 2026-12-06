@@ -723,7 +723,7 @@ export interface RawMarkers {
   readonly field: RawFieldMarker | null;
   readonly defaultValue: { readonly typeNode: RawNodeRef } | null;
   readonly jsString: boolean;
-  readonly application: RawFact<{ readonly role: "struct" | "field"; readonly declaration: RawNodeRef } | null>;
+  readonly application: RawFact<{ readonly role: "struct" | "field" | "default-value"; readonly declaration: RawNodeRef } | null>;
 }
 
 export type RawPointerType =
