@@ -13,14 +13,14 @@ import type { DeclarationTarget } from "../ir-hir/contract.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { TirNode } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BodyInstance, Execution } from "../ir-types/contract.js";
+import type { ArtifactBindings, Execution } from "../ir-types/contract.js";
 import { instanceKey } from "../ir-types/index.js";
 import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
   CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, SuspensionEvidence, SuspensionValue, ValueContext, VerifyFacts,
 } from "./contract.js";
-import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
+import { collectSelectionChecks, compareNumbers, handleTargetAt, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
 import { verifyFactBindings } from "./verify-bindings.js";
 import { bodyNodes } from "./verify-body-nodes.js";
@@ -1074,11 +1074,12 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   }
   const numberKey = (value: number): string => Object.is(value, -0) ? "-0" : String(value);
   const pointKey = (value: MirPoint): string => encodeKey([numberKey(value.block), value.statement === null ? null : numberKey(value.statement)]);
-  const selectedActivationKey = (point: MirPoint, node: NodeId, valueContextId: number, selected: BodyInstance): string =>
-    encodeKey([pointKey(point), numberKey(node), numberKey(valueContextId), instanceKey(selected)]);
+  const selectedActivationKey = (point: MirPoint, node: NodeId, valueContextId: number, instance: string): string =>
+    encodeKey([pointKey(point), numberKey(node), numberKey(valueContextId), instance]);
   const invocationPoints = new Set<string>();
   const selectedActivations = new Set<string>();
   let immediateHandles: Set<string> | null = null;
+  let drivenHandles: Set<string> | null = null;
   for (const invocation of facts.origins.invocations) {
     const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (work !== null) return work;
@@ -1093,7 +1094,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const identity = chargeWork(account, selected.body.length) ?? admitArtifactIdentity(selected.bindings, account)
         ?? chargeResultEntries(account, 1);
       if (identity !== null) return identity;
-      const key = selectedActivationKey(invocation.point, invocation.node, alternative.context, selected);
+      const key = selectedActivationKey(invocation.point, invocation.node, alternative.context, instanceKey(selected));
       selectedActivations.add(key);
       if (alternative.resolution.decision.activation === "at-creation") {
         const reserve = chargeResultEntries(account, immediateHandles === null ? 2 : 1);
@@ -1150,6 +1151,14 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     const operation = activation.point.statement === null ? block?.terminator : undefined;
     const call = operation?.kind === "call" && operation.tir.body === facts.execution.instance.body && operation.tir.node === activation.node
       ? operation : null;
+    if ((operation?.kind === "await" || operation?.kind === "delegate") && operation.tir.body === facts.execution.instance.body
+      && operation.tir.node === activation.node && activation.caller === 0 && context.nativeFacts.handleActivation === "when-first-driven") {
+      const debit = chargeWork(account, 1 + activated.body.length) ?? admitArtifactIdentity(activated.bindings, account)
+        ?? chargeResultEntries(account, drivenHandles === null ? 2 : 1);
+      if (debit !== null) return debit;
+      (drivenHandles ??= new Set()).add(selectedActivationKey(activation.point, activation.node, activation.context, instanceKey(activated)));
+      continue;
+    }
     if (call === null) {
       const stop = report("cross-owner-qualified", site, "An activation binding retains its actual MIR call occurrence and qualified source node.");
       if (stop !== null) return stop;
@@ -1245,7 +1254,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
           }
         }
       } else if (call.callee.kind !== "body") {
-        const key = selectedActivationKey(activation.point, activation.node, activation.context, activated);
+        const key = selectedActivationKey(activation.point, activation.node, activation.context, instanceKey(activated));
         if (!selectedActivations.has(key)) {
           const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");
           if (stop !== null) return stop;
@@ -1456,6 +1465,41 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const match = matchesSuspensionWitness(account, facts.execution.instance.body, suspension, stable, index);
       if (typeof match !== "boolean") return match;
       if (!match) witnessMismatch = true;
+      else {
+        const read = chargeWork(account, 2);
+        if (read !== null) return read;
+        const drives = stable[index]?.drives;
+        if (drives === undefined) witnessMismatch = true;
+        else for (let position = 0; position < drives.length; position++) {
+          const step = chargeWork(account, 10);
+          if (step !== null) return step;
+          const subject = drives[position];
+          if (subject === undefined || selected.kind === "yield" || context.nativeFacts.handleActivation !== "when-first-driven") {
+            witnessMismatch = true;
+            break;
+          }
+          const bound = facts.arena.boundProducers[subject.producer];
+          const producer = bound === undefined ? undefined : facts.arena.producers[bound.producer];
+          if (bound?.id !== subject.producer || bound.context !== subject.context || producer?.kind !== "handle-formation"
+            || producer.block !== subject.block || producer.at.node !== subject.node || producer.at.body !== facts.execution.instance.body) {
+            witnessMismatch = true;
+            break;
+          }
+          const target = handleTargetAt(account, context, mir, [producer.at.body, subject.node, subject.block]);
+          if (target.kind !== "complete") return target;
+          if (target.value === null) { witnessMismatch = true; break; }
+          const identity = chargeWork(account, target.value.body.length) ?? admitArtifactIdentity(target.value.bindings, account);
+          if (identity !== null) return identity;
+          const instance = instanceKey(target.value);
+          const keys = chargeWork(account, 2 + instance.length * 2);
+          if (keys !== null) return keys;
+          if (!selectedActivations.has(selectedActivationKey({ block: subject.block, statement: null }, subject.node, subject.context, instance))
+            || drivenHandles?.delete(selectedActivationKey({ block: suspension.block, statement: null }, suspension.node, subject.context, instance)) !== true) {
+            witnessMismatch = true;
+            break;
+          }
+        }
+      }
     }
     const hasReturn = selected.kind !== "await";
     const failure = selected.unwind.kind;
@@ -1505,7 +1549,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       }
     }
   }
-  if (witnessMismatch) {
+  if (witnessMismatch || drivenHandles !== null && drivenHandles.size !== 0) {
     const stop = report("suspension-stable-execution", bodySite, "Reached suspensions, surviving locals and their incoming producers must match the stable provided execution.");
     if (stop !== null) return stop;
   }

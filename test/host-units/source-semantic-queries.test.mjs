@@ -7346,6 +7346,118 @@ test("await credits only its actual bound completion on paths that reach the cor
   }
 });
 
+test("lazy drive activates the selected operand alternatives at the suspension, not their formation", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseFacts, printFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "async function z(value:boolean):Promise<boolean>{return value;}"
+    + "async function a(value:boolean):Promise<boolean>{return value;}"
+    + "export async function observe(value:boolean):Promise<boolean>{z(false);return await (value?z(value):a(value));}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const account = createAccount(input.limits.dataflow), captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const { verification } = analyzed.value;
+    const actual = [...analyzed.value.facts.values()].find(value => verification.tirBody(value.execution.instance).owner.endsWith(";observe]"));
+    const decoded = parseFacts(printFacts(actual));
+    assert.equal(decoded.kind, "parsed");
+    const facts = decoded.value, graph = verification.mirBody(facts.execution.instance);
+    const check = (activations, context = verification) => verifyFacts({ ...facts, origins: { ...facts.origins, activations } },
+      graph, context, createAccount(input.limits.dataflow));
+    const activations = facts.origins.activations;
+    assert.deepEqual(check(activations), { kind: "complete", violations: [] });
+    const [suspension] = facts.suspension.suspensions;
+    const drives = activations.filter(row => row.point.block === suspension.block);
+    const creations = facts.origins.invocations;
+    assert.equal(creations.length, 3);
+    if (handleActivation === "when-first-driven") {
+      assert.equal(drives.length, 2);
+      assert.equal(activations.length, 2);
+      assert.ok(drives.every(row => row.node === suspension.node && row.point.statement === null && row.entry === null && row.caller === 0));
+      assert.deepEqual(drives.map(row => instanceKey(row.activation)), drives.map(row => instanceKey(row.activation)).sort());
+      const held = verification.suspensionEvidenceOf(facts.execution);
+      const [event] = held.events;
+      assert.equal(event.drives.length, 2);
+      for (const witness of event.drives) {
+        const creator = creations.find(row => row.point.block === witness.block && row.node === witness.node);
+        const [alternative] = creator.alternatives;
+        const [bound] = facts.arena.origins[alternative.result].producers;
+        assert.equal(witness.producer, bound);
+        const drive = drives.find(row => row.context === alternative.context);
+        assert.equal(instanceKey(drive.activation), instanceKey(alternative.resolution.activation));
+      }
+      const discarded = creations.find(row => !drives.some(drive => drive.context === row.alternatives[0].context));
+      assert.ok(discarded);
+      const cross = { ...drives[0], context: discarded.alternatives[0].context };
+      for (const rows of [[], [drives[0]], [cross, drives[1]], [...drives, drives[0]]]) {
+        const answer = check(rows);
+        assert.equal(answer.kind, "complete");
+        assert.ok(answer.violations.length > 0);
+      }
+      const wrong = { ...event.drives[0], block: discarded.point.block, node: discarded.node };
+      const forged = check(activations, { ...verification, suspensionEvidenceOf: () => ({ ...held, events: [{ ...event, drives: [wrong, event.drives[1]] }] }) });
+      assert.ok(forged.violations.some(row => row.rule === "suspension-stable-execution"));
+    } else {
+      assert.equal(drives.length, 0);
+      assert.equal(activations.length, 3);
+      const crossed = { ...activations[0], node: suspension.node, point: { block: suspension.block, statement: null } };
+      assert.ok(check([...activations, crossed]).violations.some(row => row.rule === "cross-owner-qualified"));
+    }
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  }
+});
+
+test("a lazy computation checks its original static read on entry to the drive, before either exit", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "let written:boolean; async function read():Promise<boolean>{return written;}"
+    + "async function fill():Promise<boolean>{written=true;return true;}";
+  for (const [statements, lazy, eager] of [
+    ["await read();written=v;", false, false],
+    ["written=v;await read();", true, true],
+    ["read();written=v;", true, false],
+    ["if(v){await read();}written=v;", false, false],
+    ["await (v?fill():read());written=v;", false, false],
+    ["await (v?read():fill());written=v;", false, false],
+    ["await (v?read():read());written=v;", false, false],
+    ["await read();await read();written=v;", false, false],
+    ["let held:Promise<boolean>;held=read();written=v;await held;", true, false],
+    ["let held:Promise<boolean>;held=read();await held;written=v;", false, false],
+    ["await fill();await read();", true, true],
+  ]) {
+    const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
+    const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+    for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const outcome = analyzeHostProgram(input);
+      if (succeeds) assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
+      else {
+        assert.notEqual(outcome.kind, "ok", handleActivation + ": " + statements);
+        assert.deepEqual(outcome.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
+        const [diagnostic] = outcome.diagnostics;
+        const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+        assert.equal(diagnostic.site.origin.start, file.text.indexOf("return written") + "return ".length);
+        const propagation = diagnostic.related.find(row => row.message === "The called execution carries this initialization need.");
+        const at = propagation.site.origin;
+        const entered = file.text.slice(at.start, at.start + at.length);
+        if (handleActivation === "when-first-driven") assert.ok(entered.startsWith("await "), entered);
+        else assert.equal(entered, "read()");
+      }
+    }
+  }
+});
+
 test("a fresh ordinary call result cannot supply either exit of a suspended handle", async () => {
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

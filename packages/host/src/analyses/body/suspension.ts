@@ -1,13 +1,71 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, OriginsId, PlaceId, ProducerId } from "../../ids/contract.js";
-import type { Producer, SurvivingLocalWitness, SuspensionValue } from "../../ir-facts/contract.js";
+import type { BlockId, NodeId, OriginsId, PlaceId, ProducerId } from "../../ids/contract.js";
+import { valueContextId } from "../../ids/index.js";
+import type { BoundActivation, HandleDriveWitness, MirPoint, Producer, RelationalArena, Summary, SurvivingLocalWitness, SuspensionValue } from "../../ir-facts/contract.js";
+import { admitArtifactIdentity, compareBoundActivations } from "../../ir-facts/index.js";
+import { instanceKey } from "../../ir-types/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import type { StorageReach } from "./storage.js";
 import { isOriginFreeProduct, valueKind } from "./values.js";
+import type { FormedHandle } from "./initialization.js";
+import { formedHandleOf } from "./initialization.js";
+import { orderedRows } from "./source.js";
+
+export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle>,
+  operand: OriginsId, node: NodeId, point: MirPoint, activations: BoundActivation[],
+  enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null): DataflowResult<readonly HandleDriveWitness[]> {
+  const { account } = deps;
+  const header = chargeWork(account, 3) ?? chargeResultEntries(account, 1);
+  if (header !== null) return header;
+  const holding = arena.origins[operand];
+  if (holding?.id !== operand) return bodyFrontier("A drive retains the actual solved operand value.");
+  const alternatives = holding.producers;
+  const drives: HandleDriveWitness[] = [];
+  let pending: { readonly row: BoundActivation; readonly key: string }[] | null = null;
+  for (let index = 0; index < alternatives.length; index++) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const selected = formedHandleOf(deps, arena, handles, alternatives[index]);
+    if (selected.kind !== "complete") return selected;
+    const formed = selected.value;
+    if (formed === null || formed.summary === null) continue;
+    const paid = chargeWork(account, 7) ?? chargeResultEntries(account, 4);
+    if (paid !== null) return paid;
+    const callee = formed.call.callee;
+    if (callee.kind !== "direct" || callee.resolution.decision.activation !== "when-first-driven" || callee.resolution.activation === null)
+      return bodyFrontier("A driven local handle retains the selected lazy computation of its original invocation.");
+    const needs = enter(formed, formed.summary);
+    if (needs !== null) return needs;
+    const activation = callee.resolution.activation;
+    const context = formed.context;
+    drives.push({ producer: formed.bound, context, block: formed.block, node: formed.call.tir.node });
+    const row = { node, point, activation, context, caller: valueContextId(0), entry: null };
+    if (alternatives.length === 1) activations.push(row);
+    else {
+      const key = chargeWork(account, activation.body.length) ?? admitArtifactIdentity(activation.bindings, account)
+        ?? chargeResultEntries(account, pending === null ? 3 : 2);
+      if (key !== null) return key;
+      (pending ??= []).push({ row, key: instanceKey(activation) });
+    }
+  }
+  if (pending !== null) {
+    const ordered = orderedRows(pending, (left, right) => chargeWork(account, left.key.length + right.key.length) === null
+      ? compareBoundActivations(left.row, left.key, "", right.row, right.key, "") : 0, account);
+    if (ordered.kind !== "complete") return ordered;
+    for (let index = 0; index < ordered.value.length; index++) {
+      const step = chargeWork(account, 1);
+      if (step !== null) return step;
+      const selected = ordered.value[index];
+      if (selected === undefined) return bodyFrontier("Every ordered drive retains its selected activation.");
+      activations.push(selected.row);
+    }
+  }
+  return { kind: "complete", value: drives };
+}
 
 type Event = Extract<MirTerminator, { readonly kind: "await" | "yield" | "delegate" }>;
 type Channel = Extract<Producer, { readonly kind: "suspension-input" }>["channel"];

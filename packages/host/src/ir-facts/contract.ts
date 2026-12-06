@@ -405,6 +405,14 @@ export interface ReachedSuspensionWitness {
   readonly block: BlockId;
   readonly node: NodeId;
   readonly values: readonly SurvivingLocalWitness[];
+  readonly drives: readonly HandleDriveWitness[];
+}
+
+export interface HandleDriveWitness {
+  readonly producer: BoundProducerId;
+  readonly context: ValueContextId;
+  readonly block: BlockId;
+  readonly node: NodeId;
 }
 
 export interface HandleCompletionWitness {

@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
-import type { HandleCompletionWitness, InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
+import type { HandleCompletionWitness, InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary, SummaryApplicationInput } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -251,15 +251,34 @@ export function recordInitializationPoint(deps: BodyRoundDeps, points: Initializ
 }
 
 export interface FormedHandle {
+  readonly block: BlockId;
   readonly call: Extract<MirTerminator, { readonly kind: "call" }>;
   readonly summary: Summary | null;
   readonly bound: BoundProducerId;
   readonly origins: OriginsId;
   readonly context: ValueContextId;
+  cells: SummaryApplicationInput["cells"] | null;
   exits: HandleExits | null;
 }
 
 type HandleExits = { readonly returned: ReadonlySet<number>; readonly unwound: ReadonlySet<number> };
+
+export function formedHandleOf(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle>,
+  bound: BoundProducerId | undefined): DataflowResult<FormedHandle | null> {
+  const read = chargeWork(deps.account, 5);
+  if (read !== null) return read;
+  const subject = bound === undefined ? undefined : arena.boundProducers[bound];
+  const producer = subject === undefined ? undefined : arena.producers[subject.producer];
+  if (bound === undefined || subject?.id !== bound || producer === undefined)
+    return bodyFrontier("Every driven alternative retains its exact bound producer.");
+  if (producer.kind !== "handle-formation") return { kind: "complete", value: null };
+  const select = chargeWork(deps.account, 4);
+  if (select !== null) return select;
+  const handle = handles.get(producer.block);
+  if (handle?.bound !== bound || handle.context !== subject.context)
+    return bodyFrontier("A local driven handle retains its original forming call and context.");
+  return { kind: "complete", value: handle };
+}
 
 function boundHandleExits(deps: BodyRoundDeps, mir: MirBody, handle: FormedHandle,
   statics: StaticCalleeCells | null): DataflowResult<HandleExits> {
@@ -289,20 +308,12 @@ export function awaitedExitAssigned(deps: BodyRoundDeps, mir: MirBody, arena: Re
   const alternatives = origins.producers;
   let common: ReadonlySet<number> | null = null;
   for (let index = 0; index < alternatives.length; index++) {
-    const read = chargeWork(deps.account, 6);
+    const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    const bound = alternatives[index];
-    const subject = bound === undefined ? undefined : arena.boundProducers[bound];
-    const producer = subject === undefined ? undefined : arena.producers[subject.producer];
-    if (bound === undefined || subject?.id !== bound || producer === undefined)
-      return bodyFrontier("Every awaited alternative retains its exact bound producer.");
-    if (producer.kind !== "handle-formation") return { kind: "complete", value: before };
-    const select = chargeWork(deps.account, 4);
-    if (select !== null) return select;
-    const handle = handles.get(producer.block);
-    if (handle?.bound !== bound || handle.context !== subject.context)
-      return bodyFrontier("A local awaited handle retains its original forming call and context.");
-    const pair = boundHandleExits(deps, mir, handle, statics);
+    const selected = formedHandleOf(deps, arena, handles, alternatives[index]);
+    if (selected.kind !== "complete") return selected;
+    if (selected.value === null) return { kind: "complete", value: before };
+    const pair = boundHandleExits(deps, mir, selected.value, statics);
     if (pair.kind !== "complete") return pair;
     const credited = exit === "return" ? pair.value.returned : pair.value.unwound;
     if (credited.size === 0) return { kind: "complete", value: before };

@@ -13,7 +13,7 @@ import type { MemberSelection, TirArgument, TirSelectedArguments, TirSyntaxOccur
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
-import type { CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
+import type { CallCaptureTransport, CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
 import { admitCreatedCompletion, createdCompletionSource, isCalleeValueProducer } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
@@ -39,11 +39,12 @@ import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
-import { prepareSuspensions, suspensionSurvivors } from "./suspension.js";
-import type { EscapeTarget, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionEvidence, SuspensionFact } from "../../ir-facts/contract.js";
+import { prepareSuspensions, recordHandleDrives, suspensionSurvivors } from "./suspension.js";
+import type { EscapeTarget, HandleDriveWitness, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionEvidence, SuspensionFact } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
 const noSuspensionEvidence: SuspensionEvidence = { execution: null, events: [], handles: [] };
+const noHandleDrives: readonly HandleDriveWitness[] = [];
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
 };
@@ -781,7 +782,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       producers.push({ id: producer, path: null, kind: "handle-formation", at: call.tir, block: block.id });
       boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
       originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
-      formedHandles.set(block.id, { origins, context, call, bound, summary: isLeastCall(selected.computation) ? null : selected.computation, exits: null });
+      formedHandles.set(block.id, { block: block.id, origins, context, call, bound, summary: isLeastCall(selected.computation) ? null : selected.computation, cells: null, exits: null });
     }
   }
   let immutableOperations: Map<BlockId, OriginsId> | null = null;
@@ -1430,8 +1431,32 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (stopped !== null) return stopped;
     return buildFacts ? retain?.(selected.value) ?? null : null;
   };
+  const callCells = (operation: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary, captures: readonly CallCaptureTransport[],
+    returned: CreatedReturn | null, unwound: CreatedCompletion<"unwind"> | null, receiver: ProjectedReceiverCall | null,
+    formed: FormedHandle | null): SummaryApplicationInput["cells"] | DataflowStop => {
+    if (formed !== null) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      if (formed.cells !== null) return formed.cells;
+    }
+    const cells: SummaryApplicationInput["cells"][number][] = [];
+    for (const cell of summary.arena.cells) {
+      const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (work !== null) return work;
+      if (!buildFacts && cell.role.kind === "projected") continue;
+      const actual = callCellBinding(operation, summary, cell.id, captures, staticCallees, returned, unwound, receiver);
+      if (actual === undefined) return bodyFrontier("A selected callee cell requires its actual static, capture or created-cell binding.");
+      cells.push(actual);
+    }
+    if (formed !== null && buildFacts) {
+      const keep = chargeResultEntries(account, 1);
+      if (keep !== null) return keep;
+      formed.cells = cells;
+    }
+    return cells;
+  };
   const callNeeds = (summary: Summary, rows: readonly BoundInitializationRow[], operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint): DataflowStop | null => {
+    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator): DataflowStop | null => {
     let witnessRows: Map<InitializationPoint, number> | null = null;
     const sourceRow = (point: InitializationPoint): DataflowResult<number> => {
       if (witnessRows === null) {
@@ -1480,7 +1505,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (origin.value === null) return bodyFrontier("An unmet field requirement retains its original qualified read.");
             const retained = chargeResultEntries(account, 1);
             if (retained !== null) return retained;
-            placedFailure = { node: operation.tir, point, origin: origin.value };
+            placedFailure = { node: site.tir, point, origin: origin.value };
           }
           buildFacts = false;
           return null;
@@ -1536,7 +1561,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (placedFailure === null) {
           const retained = chargeResultEntries(account, 1);
           if (retained !== null) return retained;
-          placedFailure = { node: operation.tir, point, origin: operation.origin };
+          placedFailure = { node: site.tir, point, origin: site.origin };
         }
         buildFacts = false;
         return null;
@@ -1558,9 +1583,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return null;
   };
   const boundCallNeeds = (summary: Summary, operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint): DataflowStop | null => {
+    bindings: SummaryApplicationInput["cells"], assigned: AssignedState, point: MirPoint, site: MirTerminator): DataflowStop | null => {
     const bound = bindCallInitialization(deps, operation, summary, arena, bindings);
-    return bound.kind === "complete" ? callNeeds(summary, bound.value, operation, bindings, assigned, point) : bound;
+    return bound.kind === "complete" ? callNeeds(summary, bound.value, operation, bindings, assigned, point, site) : bound;
   };
   for (const block of mir.blocks) {
     const blockWork = chargeWork(account, 1);
@@ -1858,17 +1883,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const createdReturn = createdReturns?.get(block.id) ?? null;
       const createdUnwind = createdUnwinds?.get(block.id) ?? null;
       const receiverApplication = receiverCalls?.get(block.id) ?? null;
-      const cellBindings: SummaryApplicationInput["cells"][number][] = [];
-      for (const cell of summary.arena.cells) {
-        const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-        if (work !== null) return work;
-        if (!buildFacts && cell.role.kind === "projected") continue;
-        const actual = callCellBinding(terminator, summary, cell.id, callCaptures, staticCallees, createdReturn, createdUnwind, receiverApplication);
-        if (actual === undefined) return bodyFrontier("A selected callee cell requires its actual static, capture or created-cell binding.");
-        cellBindings.push(actual);
-      }
+      const held = formed === null ? null : formedHandles?.get(block.id);
+      const cellBindings = callCells(terminator, summary, callCaptures, createdReturn, createdUnwind, receiverApplication, held ?? null);
+      if ("kind" in cellBindings) return cellBindings;
       if (!buildFacts) {
-        const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point);
+        if (formed !== null && deps.nativeFacts.handleActivation === "when-first-driven") continue;
+        const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator);
         if (unmet !== null) return unmet;
         continue;
       }
@@ -2041,11 +2061,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         arguments_.push({ kind: "provided", origins: actual });
       }
       if (!buildFacts) {
-        const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point);
+        if (formed !== null && deps.nativeFacts.handleActivation === "when-first-driven") continue;
+        const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator);
         if (unmet !== null) return unmet;
         continue;
       }
-      const held = formed === null ? null : formedHandles?.get(block.id);
       if (held === undefined && terminator.destination !== null) return bodyFrontier("A handle formation retains its own bound context.");
       const context = held?.context ?? valueContextId(contexts.length);
       const environment = callCaptureBindings(deps, terminator, callCaptures, originsOf);
@@ -2058,7 +2078,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         invocations.push({ node: terminator.tir.node, point, kind: "call", alternatives: [{ resolution: terminator.callee.resolution,
           context, arguments: transports, result: held?.origins ?? empty, thrown: empty, summary: summary.key }], boundaries: noCallBoundaries });
         if (terminator.callee.resolution.decision.activation === "at-creation") {
-          const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point);
+          const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator);
           if (unmet !== null) return unmet;
           const growth = chargeResultEntries(account, 2);
           if (growth !== null) return growth;
@@ -2134,7 +2154,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (applied.kind !== "complete") return applied;
       const boundary = transport?.forCall(block.id, terminator, summary) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;
-      const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point);
+      const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point, terminator);
       if (unmet !== null) return unmet;
       if (!buildFacts) continue;
       const captureRetention = (summary.arena.boundaries.length === 0 ? null : transport?.retainEffects(applied.value, arena, boundary))
@@ -2370,6 +2390,23 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (prepared === undefined || prepared.term !== terminator)
         return bodyFrontier("A reached suspension must retain the successor evidence for its own MIR position.");
       const point = { block: block.id, statement: null };
+      let drives = noHandleDrives;
+      if (handles !== null && terminator.kind !== "yield" && deps.nativeFacts.handleActivation === "when-first-driven") {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const operand = originsOf(terminator.kind === "await" ? terminator.operand : terminator.iterator);
+        if (typeof operand !== "number") return operand;
+        const driven = recordHandleDrives(deps, arena, handles, operand, terminator.tir.node, point, activations, (formed, summary) => {
+          const pull = chargeWork(account, 1);
+          if (pull !== null) return pull;
+          const cells = formed.cells ?? callCells(formed.call, summary, [], createdReturns?.get(formed.block) ?? null,
+            createdUnwinds?.get(formed.block) ?? null, receiverCalls?.get(formed.block) ?? null, formed);
+          return "kind" in cells ? cells : boundCallNeeds(summary, formed.call, cells, assigned, point, terminator);
+        });
+        if (driven.kind !== "complete") return driven;
+        drives = driven.value;
+      }
+      if (!buildFacts) continue;
       const target: EscapeTarget = {
         kind: "suspension", at: { kind: "node", node: { kind: "body", value: terminator.tir } } };
       const witnesses: SurvivingLocalWitness[] = [];
@@ -2385,7 +2422,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (terminator.kind !== "await") continuations.push("return");
       if (prepared.thrown !== null) continuations.push("unwind");
       suspensionFacts.push({ block: block.id, node: terminator.tir.node, kind: terminator.kind, continuations, values: survivors.value });
-      (suspensionWitnesses ??= []).push({ block: block.id, node: terminator.tir.node, values: witnesses });
+      (suspensionWitnesses ??= []).push({ block: block.id, node: terminator.tir.node, values: witnesses, drives });
     }
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
