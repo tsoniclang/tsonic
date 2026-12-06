@@ -3,7 +3,7 @@ import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf,
   NativeFloatingArithmeticOf, NativeFloatingFormatSelection, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeFloatingWidth,
-  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerOrderOf,
+  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerOrderOf,
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
@@ -89,7 +89,7 @@ type IntegerWidth =
   | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
   | { readonly kind: "resource-stop" };
 
-function integerWidthOf(primitive: NativePrimitive, facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission): IntegerWidth {
+function integerWidthOf(primitive: NativePrimitive, facts: Pick<SelectedLiteralGeometryFacts, "nativeIntegerWidths">, admit: NativeLiteralAdmission): IntegerWidth {
   if (!admit(1, 0)) return { kind: "resource-stop" };
   let bits: number;
   let signed: boolean;
@@ -128,6 +128,38 @@ function integerWidthOf(primitive: NativePrimitive, facts: SelectedLiteralGeomet
   }
   return { kind: "width", bits, signed };
 }
+
+export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit) => {
+  if (from?.kind !== "primitive" || to?.kind !== "primitive") return { kind: "unavailable" };
+  const source = from.primitive;
+  const target = to.primitive;
+  if (source === target || !isNativeIntegerPrimitive(source) || !isNativeIntegerPrimitive(target)) return { kind: "unavailable" };
+  let stopped: ReturnType<typeof admit> = null;
+  const widthRoom = (work: number) => (stopped = admit(work)) === null;
+  const origin = integerWidthOf(source, facts, widthRoom);
+  if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+  if (origin.kind !== "width") return { kind: "unavailable" };
+  const destination = integerWidthOf(target, facts, widthRoom);
+  if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+  if (destination.kind !== "width") return { kind: "unavailable" };
+  if ((!origin.signed || destination.signed)
+    && origin.bits - Number(origin.signed) <= destination.bits - Number(destination.signed)) return { kind: "fits" };
+  const header = admit(1);
+  if (header !== null) return { kind: "resource-stop", stop: header };
+  const rows = facts.conversions;
+  for (let index = 0; index < rows.length; index += 1) {
+    const read = admit(1);
+    if (read !== null) return { kind: "resource-stop", stop: read };
+    const row = rows[index];
+    if (row === undefined) throw new TypeError("A selected native conversion requires its actual ready row");
+    if (row.from !== source || row.to !== target) continue;
+    const law = admit(1);
+    if (law !== null) return { kind: "resource-stop", stop: law };
+    const range = row.outOfRange;
+    return range.kind === "fail" ? { kind: "checked", failure: range.failure } : { kind: "lossy" };
+  }
+  return { kind: "unavailable" };
+};
 
 export const nativeMixedIntegerOrderOf: NativeMixedIntegerOrderOf = (left, right, facts, admit) => {
   if (left.kind !== "primitive" || right.kind !== "primitive" || left.primitive === right.primitive

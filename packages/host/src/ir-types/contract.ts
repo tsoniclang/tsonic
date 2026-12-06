@@ -5,7 +5,7 @@ import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, Membe
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
 export type { TypePublicationLimits, TypePublicationStop } from "./work.js";
-import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, NativeIntegerWidth, PlatformDeclaration,
+import type { CheckFailure, NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeConversion, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, NativeIntegerWidth, PlatformDeclaration,
   ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedNativeFacts } from "./native-facts-data.js";
 export type * from "./data.js";
 export type * from "./native-facts-data.js";
@@ -48,6 +48,18 @@ export type NativeIntegerFloatingFlowOf = <Stop extends object>(
   from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedLiteralGeometryFacts, admit: (work: number) => Stop | null,
 ) => NativeIntegerFloatingFlow<Stop>;
 export type NativeFloatingWidening = "left" | "right";
+export interface SelectedIntegerFlowFacts {
+  readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
+  readonly conversions: readonly NativeConversion[];
+}
+export type NativeIntegerFlow<Stop> =
+  | { readonly kind: "fits" }
+  | { readonly kind: "checked"; readonly failure: CheckFailure }
+  | { readonly kind: "lossy" | "unavailable" }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type NativeIntegerFlowOf = <Stop extends object>(
+  from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedIntegerFlowFacts, admit: (work: number) => Stop | null,
+) => NativeIntegerFlow<Stop>;
 export type NativeMixedIntegerOrder =
   | { readonly kind: "selected"; readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
   | { readonly kind: "unavailable" }

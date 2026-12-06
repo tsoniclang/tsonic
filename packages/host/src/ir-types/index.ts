@@ -12,11 +12,11 @@ import { parseTypes as parse } from "./parse.js";
 import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
-import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeMixedIntegerOrderOf } from "./contract.js";
+import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerOrderOf } from "./contract.js";
 import type { NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
 import { nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerOrderOf as mixedIntegerOrder,
-  nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow } from "./native-facts.js";
+  nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
@@ -59,6 +59,7 @@ export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = floatingOperan
 export const nativeMixedIntegerOrderOf: NativeMixedIntegerOrderOf = mixedIntegerOrder;
 export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = integerFloatingFit;
 export const nativeIntegerFloatingFlowOf: NativeIntegerFloatingFlowOf = integerFloatingFlow;
+export const nativeIntegerFlowOf: NativeIntegerFlowOf = integerFlow;
 export const nativeCarrierOf: NativeCarrierOf = carrier;
 export const optionalValueDomainOf: OptionalValueDomainOf = optionalValueDomain;
 export const nativeCoalescingResultOf: NativeCoalescingResultOf = coalescingResult;

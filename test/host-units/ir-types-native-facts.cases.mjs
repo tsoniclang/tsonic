@@ -4,6 +4,39 @@ import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 const issue = (rule, field, index) => ({ rule, site: { field, index }, detail: [{ kind: "text", value: field }] });
 
 export async function nativeFactsCases(suite, product) {
+  await suite.test("integer flow proves whole-domain containment or uses only the selected out-of-range check", () => {
+    const term = primitive => ({ kind: "primitive", primitive });
+    const stop = {};
+    const noConversion = { nativeIntegerWidths: [], get conversions() { return assert.fail("conversion rows not demanded"); } };
+    for (const [source, target] of [["int32", "int64"], ["uint32", "int64"], ["uint64", "uint128"]])
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), noConversion, () => null), { kind: "fits" });
+    for (const [source, target] of [["float64", "int32"], ["int32", "bool"], ["int32", "int32"]])
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), noConversion, () => assert.fail("not a conversion")), { kind: "unavailable" });
+    assert.deepEqual(product.nativeIntegerFlowOf(term("native-int"), term("int64"), noConversion, () => null), { kind: "unavailable" });
+    for (const [source, target] of [["int64", "int32"], ["uint64", "int64"], ["int8", "uint128"]]) {
+      const profile = { nativeIntegerWidths: [], conversions: [] };
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), profile, () => null), { kind: "unavailable" });
+      for (const kind of ["wrap", "saturate", "constant", "not-applicable"])
+        assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target),
+          { ...profile, conversions: [{ from: source, to: target, outOfRange: { kind } }] }, () => null), { kind: "lossy" });
+      for (const failure of ["abort", "unwind"]) {
+        for (let cap = 0; cap <= 6; cap += 1) {
+          const reads = [];
+          const facts = { nativeIntegerWidths: [], get conversions() {
+            reads.push("vector");
+            return [{ get from() { reads.push("foreign"); return target; }, get to() { return assert.fail("foreign pair"); } },
+              { get from() { reads.push("pair"); return source; }, to: target, get outOfRange() { reads.push("law"); return { kind: "fail", failure }; },
+                get rounding() { return assert.fail("already integral"); } }];
+          } };
+          let spent = 0;
+          const result = product.nativeIntegerFlowOf(term(source), term(target), facts, count => (spent += count) > cap ? stop : null);
+          if (cap < 6) assert.equal(result.kind === "resource-stop" && result.stop === stop, true);
+          else assert.deepEqual(result, { kind: "checked", failure });
+          assert.deepEqual(reads, ["vector", "foreign", "pair", "law"].slice(0, Math.max(0, cap - 2)));
+        }
+      }
+    }
+  });
   await suite.test("binary floating membership is exact and does not include another numeric representation", () => {
     for (const carrier of ["float16", "float32", "float64"])
       assert.equal(product.isNativeBinaryFloatPrimitive(carrier), true, carrier);
