@@ -1,9 +1,87 @@
-import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
-import { chargeWork } from "../dataflow/index.js";
+import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
+import { accountFailure, chargeWork } from "../dataflow/index.js";
 import type { BodyId } from "../ids/contract.js";
-import type { ReachedSuspensionWitness, SuspensionFact } from "./contract.js";
+import type { FactsVerificationContext, HandleCompletionWitness, ReachedSuspensionWitness, Summary, SuspensionEvidence, SuspensionFact } from "./contract.js";
+import type { Execution } from "../ir-types/contract.js";
+import { executionKey } from "../ir-types/index.js";
+import { admitExecutionIdentity } from "./verification.js";
+import { sameSummary } from "./verify-position.js";
 
 const continuationRoles: readonly ("resume" | "return" | "unwind")[] = ["resume", "return", "unwind"];
+
+export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution):
+  DataflowResult<SuspensionEvidence | null> {
+  const key = admitExecutionIdentity(execution, account) ?? chargeWork(account, 1);
+  if (key !== null) return key;
+  const value = context.suspensionEvidenceOf(execution);
+  const stop = accountFailure(account) ?? chargeWork(account, 1);
+  if (stop !== null) return stop;
+  if (value === null) return { kind: "complete", value: null };
+  const owner = value.execution;
+  if (owner === null) {
+    const read = chargeWork(account, 2);
+    return read ?? { kind: "complete", value: value.events.length === 0 && value.handles.length === 0 ? value : null };
+  }
+  if (owner === execution) return { kind: "complete", value };
+  const identity = admitExecutionIdentity(owner, account);
+  return identity ?? { kind: "complete", value: executionKey(owner) === executionKey(execution) ? value : null };
+}
+
+export function matchesHandleCompletions(account: DataflowAccount, summary: Summary, witnesses: readonly HandleCompletionWitness[],
+  first: number, count: number): boolean | DataflowStop {
+  const header = chargeWork(account, 3);
+  if (header !== null) return header;
+  const table = summary.initialization;
+  if (count !== witnesses.length * 2) return false;
+  if (count === 0) return true;
+  if (first + count !== table.points.length) return false;
+  const rows = table.rows;
+  let lower = 0, upper = rows.length;
+  while (lower < upper) {
+    const read = chargeWork(account, 2);
+    if (read !== null) return read;
+    const middle = lower + Math.floor((upper - lower) / 2);
+    const row = rows[middle];
+    if (row === undefined) return false;
+    if (row.point < first) lower = middle + 1;
+    else upper = middle;
+  }
+  let position = lower;
+  for (let index = 0; index < witnesses.length; index++) {
+    const read = chargeWork(account, 8);
+    if (read !== null) return read;
+    const source = witnesses[index];
+    if (source === undefined) return false;
+    const subject = source.producer;
+    const bound = summary.arena.boundProducers[subject];
+    const formed = bound === undefined ? undefined : summary.arena.producers[bound.producer];
+    if (bound?.id !== subject || bound.context !== source.context || formed?.kind !== "handle-formation"
+      || formed.at.node !== source.node || formed.block !== source.block) return false;
+    for (let arm = 0; arm < 2; arm++) {
+      const step = chargeWork(account, 8);
+      if (step !== null) return step;
+      const ordinal = first + index * 2 + arm;
+      const point = table.points[ordinal];
+      if (point?.kind !== "completed" || point.exit !== (arm === 0 ? "return" : "unwind")) return false;
+      const handle = point.handle;
+      if (handle.producer !== subject || handle.owner.kind !== "summary") return false;
+      const qualified = sameSummary(handle.owner.key, summary.key, account);
+      if (qualified.kind !== "complete") return qualified;
+      if (!qualified.value) return false;
+      const base = rows[position++];
+      if (base?.point !== ordinal || base.cell !== null || base.condition !== 0) return false;
+      const credited = arm === 0 ? source.returned : source.unwound;
+      for (let cell = 0; cell < credited.length; cell++) {
+        const debit = chargeWork(account, 5);
+        if (debit !== null) return debit;
+        const row = rows[position++];
+        if (row?.point !== ordinal || row.cell === null || row.condition !== 1
+          || table.cells[row.cell] !== credited[cell]) return false;
+      }
+    }
+  }
+  return position === rows.length;
+}
 
 export function matchesSuspensionWitness(account: DataflowAccount, body: BodyId, fact: SuspensionFact,
   witnesses: readonly ReachedSuspensionWitness[], position: number): boolean | DataflowStop {

@@ -407,6 +407,25 @@ export interface ReachedSuspensionWitness {
   readonly values: readonly SurvivingLocalWitness[];
 }
 
+export interface HandleCompletionWitness {
+  readonly producer: BoundProducerId;
+  readonly context: ValueContextId;
+  readonly node: NodeId;
+  readonly block: BlockId;
+  readonly returned: readonly number[];
+  readonly unwound: readonly number[];
+}
+
+export type SuspensionEvidence = {
+  readonly execution: null;
+  readonly events: readonly [];
+  readonly handles: readonly [];
+} | {
+  readonly execution: Execution;
+  readonly events: readonly ReachedSuspensionWitness[];
+  readonly handles: readonly HandleCompletionWitness[];
+};
+
 export interface SurvivingLocalWitness {
   readonly local: LocalId;
   readonly origins: OriginsId;
@@ -745,7 +764,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly captureCount: (key: SummaryKey) => number | null;
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
-  readonly suspensionsOf: (execution: Execution) => readonly ReachedSuspensionWitness[] | null;
+  readonly suspensionEvidenceOf: (execution: Execution) => SuspensionEvidence | null;
   readonly projectedExitOf?: (owner: RelationalOwner) => readonly ProjectedCellProof[] | null;
   readonly summaryOf: (key: SummaryKey) => Summary | null;
   readonly libraryExportExists: (identity: LibraryExportIdentity) => boolean;

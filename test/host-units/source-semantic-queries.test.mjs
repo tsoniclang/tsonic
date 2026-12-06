@@ -487,8 +487,8 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     const check = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) =>
       verifyFacts(candidate, graph, context, meter);
     assert.deepEqual(check(value), { kind: "complete", violations: [] });
-    const proof = verification.suspensionsOf(execution);
-    assert.equal(verification.suspensionsOf({ ...execution, provided: execution.provided - 1 }), null);
+    const proof = verification.suspensionEvidenceOf(execution);
+    assert.equal(verification.suspensionEvidenceOf({ ...execution, provided: execution.provided - 1 }), null);
     const summary = verification.summaryOf({ kind: "body", execution });
     const decodedSummary = parseSummary(printSummary(summary));
     assert.equal(decodedSummary.kind, "parsed");
@@ -501,21 +501,21 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     assert.equal(opposite.violations.some(row => row.rule === "suspension-stable-execution"), true);
     const summaryMeter = createAccount(input.limits.dataflow);
     const lost = { kind: "refused", diagnostics: [] };
-    assert.equal(verifyEffect(decodedSummary.value, { ...verification, suspensionsOf: () => {
+    assert.equal(verifyEffect(decodedSummary.value, { ...verification, suspensionEvidenceOf: () => {
       refuseAccount(summaryMeter, lost);
       return new Proxy(proof, { get() { assert.fail("A refused Summary witness was read."); } });
     } }, summaryMeter) === lost, true);
     if (verification.tirBody(execution.instance).owner.endsWith(";unreachable]")) {
       assert.ok(graph.blocks.some(block => block.terminator.kind === "yield"));
-      assert.deepEqual(proof, []);
+      assert.deepEqual(proof.events, []);
       assert.deepEqual(value.suspension.suspensions, []);
       assert.equal(value.arena.producers.some(row => row.kind === "suspension-input"), false);
       assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [false, false, false]);
       continue;
     }
-    assert.equal(proof.length, 1);
+    assert.equal(proof.events.length, 1);
     assert.equal(value.suspension.suspensions.length, 1);
-    assert.equal(proof[0].values.length, execution.provided === 2 ? 1 : 0);
+    assert.equal(proof.events[0].values.length, execution.provided === 2 ? 1 : 0);
     const assertMismatch = candidate => assert.ok(check(candidate).violations.some(row => row.rule === "suspension-stable-execution"));
     assertMismatch({ ...value, suspension: { suspensions: [] } });
     const event = value.suspension.suspensions[0];
@@ -527,38 +527,38 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
     const [survivor] = event.values;
     for (const fields of [{ origins: 0 }, { continuations: ["return"] }, { retention: [] }])
       assertMismatch({ ...value, suspension: { suspensions: [{ ...event, values: [{ ...survivor, ...fields }] }] } });
-    const crossed = { ...verification, suspensionsOf: () => null };
+    const crossed = { ...verification, suspensionEvidenceOf: () => null };
     assert.ok(check(value, crossed).violations.some(row => row.rule === "suspension-stable-execution"));
     const other = selected.find(row => verification.tirBody(row.execution.instance).owner.endsWith(";empty]"));
-    const peer = verification.suspensionsOf(other.execution);
-    assert.equal(peer.length, 1);
-    assert.ok(check(value, { ...verification, suspensionsOf: () => peer }).violations.some(row => row.rule === "suspension-stable-execution"));
+    const peer = verification.suspensionEvidenceOf(other.execution);
+    assert.equal(peer.events.length, 1);
+    assert.ok(check(value, { ...verification, suspensionEvidenceOf: () => peer }).violations.some(row => row.rule === "suspension-stable-execution"));
     const observed = createAccount(input.limits.dataflow);
     let before;
-    const watched = { ...verification, suspensionsOf: requested => {
+    const watched = { ...verification, suspensionEvidenceOf: requested => {
       before = InvocationAccount.stateOf(observed).work;
-      return verification.suspensionsOf(requested);
+      return verification.suspensionEvidenceOf(requested);
     } };
     assert.equal(check(value, watched, observed).kind, "complete");
     assert.ok(before > 0);
     const cut = createAccount({ ...input.limits.dataflow, maximumWork: before - 1 });
-    const unread = { ...verification, suspensionsOf: () => assert.fail("A refused lookup opened stable suspension evidence.") };
+    const unread = { ...verification, suspensionEvidenceOf: () => assert.fail("A refused lookup opened stable suspension evidence.") };
     const stopped = check(value, unread, cut);
     assert.equal(stopped === accountFailure(cut), true);
     assert.equal(check(null, unread, cut) === stopped, true);
     const refused = createAccount(input.limits.dataflow);
     const first = { kind: "refused", diagnostics: [] };
-    const failedReader = { ...verification, suspensionsOf: () => {
+    const failedReader = { ...verification, suspensionEvidenceOf: () => {
       refuseAccount(refused, first);
       return new Proxy(proof, { get() { assert.fail("Refused stable witness contents were read."); } });
     } };
     assert.equal(check(value, failedReader, refused) === first, true);
     let firstRowWork = null;
-    const watchRow = (meter, onRead) => ({ ...verification, suspensionsOf: requested =>
-      new Proxy(verification.suspensionsOf(requested), { get(rows, property) {
+    const watchRow = (meter, onRead) => ({ ...verification, suspensionEvidenceOf: requested =>
+      ({ execution: requested, handles: [], events: new Proxy(verification.suspensionEvidenceOf(requested).events, { get(rows, property) {
         if (property === "0") onRead(InvocationAccount.stateOf(meter).work);
         return Reflect.get(rows, property);
-      } }) });
+      } }) }) });
     const rowsMeter = createAccount(input.limits.dataflow);
     assert.equal(check(value, watchRow(rowsMeter, work => { firstRowWork ??= work; }), rowsMeter).kind, "complete");
     assert.ok(firstRowWork > before);
@@ -7212,6 +7212,9 @@ test("forming a source handle returns its bound value independently of its compu
 });
 
 test("a suspended static write belongs only to the escaping handle's corresponding completion", async () => {
+  const { printSummary, parseSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -7245,6 +7248,66 @@ test("a suspended static write belongs only to the escaping handle's correspondi
     assert.deepEqual(written, keep ? [["completed", exit, 0]] : []);
     assert.deepEqual(points.filter(point => point.kind === "completed").map(point => point.exit), keep ? ["return", "unwind"] : []);
     assert.equal(caller.arena.producers.some(producer => producer.kind === "handle-formation"), keep);
+    if (keep) {
+      const parsed = parseSummary(printSummary(caller));
+      assert.equal(parsed.kind, "parsed");
+      const actual = parsed.value;
+      const table = actual.initialization;
+      const normal = table.points.findIndex(point => point.kind === "completed");
+      const unwind = normal + 1;
+      const validate = (candidate, proof = verification.suspensionEvidenceOf) => verifySummary(candidate, { ...verification, suspensionEvidenceOf: proof, summaryOf: key =>
+        key === candidate.key ? candidate : verification.summaryOf(key) }, {
+        account: createAccount(input.limits.dataflow), conditionRefusal: { kind: "refused", diagnostics: [] },
+      });
+      assert.deepEqual(validate(actual), { kind: "complete", violations: [] });
+      const original = verification.suspensionEvidenceOf(caller.key.execution);
+      const foreign = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
+        && verification.tirBody(value.key.execution.instance).owner.endsWith(";fill]"));
+      assert.ok(validate(actual, () => ({ ...original, execution: foreign.key.execution })).violations.some(row => row.rule === "initialization-rows-exact"));
+      if (exit === "return" && handleActivation === "when-first-driven") {
+        const measured = limits => {
+          const meter = createAccount(limits);
+          const reads = [];
+          const witness = original.handles[0];
+          const proof = { ...original, handles: [{ ...witness, get returned() {
+            const state = InvocationAccount.stateOf(meter);
+            reads.push({ maximumWork: state.work, maximumResultEntries: state.entries });
+            return witness.returned;
+          } }] };
+          const context = { ...verification, suspensionEvidenceOf: () => proof };
+          const resources = { account: meter, conditionRefusal: { kind: "refused", diagnostics: [] } };
+          const checked = verifySummary(actual, context, resources);
+          if (checked.kind !== "complete") {
+            assert.equal(checked === accountFailure(meter), true);
+            assert.equal(verifySummary(null, null, resources) === checked, true);
+          }
+          return { checked, reads };
+        };
+        const earned = measured(input.limits.dataflow);
+        assert.deepEqual(earned.checked, { kind: "complete", violations: [] });
+        assert.equal(earned.reads.length, 1);
+        for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+          const before = earned.reads[0][dimension] - 1;
+          assert.ok(before > 0, dimension);
+          const cut = measured({ ...input.limits.dataflow, [dimension]: before });
+          assert.notEqual(cut.checked.kind, "complete", dimension);
+          assert.deepEqual(cut.reads, [], dimension);
+        }
+      }
+      for (const changes of [
+        { points: table.points.slice(0, normal), rows: table.rows.filter(row => row.point < normal) },
+        { points: table.points.slice(0, unwind), rows: table.rows.filter(row => row.point < unwind) },
+        { points: table.points.map((point, index) => index === unwind ? table.points[normal] : point) },
+        { rows: table.rows.filter(row => row.cell === null || table.points[row.point].kind !== "completed") },
+        { rows: table.rows.map(row => row.cell !== null && table.points[row.point].kind === "completed"
+          ? { ...row, point: row.point === normal ? unwind : normal } : row)
+          .sort((left, right) => left.point - right.point || (left.cell ?? -1) - (right.cell ?? -1)) },
+      ]) {
+        const wrong = validate({ ...actual, initialization: { ...table, ...changes } });
+        assert.equal(wrong.kind, "complete");
+        assert.ok(wrong.violations.some(row => row.rule === "initialization-rows-exact"));
+      }
+    }
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   }

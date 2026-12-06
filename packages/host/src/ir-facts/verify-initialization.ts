@@ -192,7 +192,8 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
 }
 
 export function verifyInitialization(summary: Summary, context: FactsVerificationContext,
-  resources: SummaryVerificationResources): FactsVerification<SummaryRule> {
+  resources: SummaryVerificationResources): DataflowStop | (Extract<FactsVerification<SummaryRule>, { readonly kind: "complete" }>
+    & { readonly firstCompleted: number; readonly completed: number; readonly qualifiedHandle: boolean }) {
   const { account } = resources;
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 8);
   if (initial !== null) return initial;
@@ -311,6 +312,9 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
   }
   let returns = 0;
   let unwinds = 0;
+  let firstCompleted = -1;
+  let completed = 0;
+  let qualifiedHandle = false;
   for (let index = 0; index < table.points.length; index += 1) {
     const work = chargeWork(account, 1);
     if (work !== null) return work;
@@ -325,12 +329,14 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       continue;
     }
     if (point.kind === "completed") {
+      if (firstCompleted < 0) firstCompleted = index;
+      completed++;
       const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account);
       if (handle.kind !== "complete") return handle;
       if (handle.value?.kind !== "handle-formation" || handle.value.path !== null) {
         const stop = report("initialization-subjects-exact", "A completed point retains its actual qualified call-result handle, not an allocation or type-based guess.");
         if (stop !== null) return stop;
-      }
+      } else qualifiedHandle = true;
       continue;
     }
     if (point.kind === "need" || point.kind === "field-need" || point.kind === "before") {
@@ -402,5 +408,5 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       if (stop !== null) return stop;
     }
   }
-  return { kind: "complete", violations };
+  return { kind: "complete", violations, firstCompleted, completed, qualifiedHandle };
 }

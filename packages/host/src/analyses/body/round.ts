@@ -40,10 +40,10 @@ import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
 import { prepareSuspensions, suspensionSurvivors } from "./suspension.js";
-import type { EscapeTarget, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionFact } from "../../ir-facts/contract.js";
+import type { EscapeTarget, ReachedSuspensionWitness, RetentionFact, SurvivingLocalWitness, SuspensionEvidence, SuspensionFact } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
-const noReachedSuspensions: readonly ReachedSuspensionWitness[] = [];
+const noSuspensionEvidence: SuspensionEvidence = { execution: null, events: [], handles: [] };
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
 };
@@ -2639,9 +2639,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
     completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
-  if (formedHandles !== null) {
-    const completed = recordHandleCompletions(deps, mir, summary, formedHandles.values(), initializationPoints, initializationState, boundarySlots, calledSlot);
-    if (completed !== null) return completed;
+  const completed = formedHandles === null ? null
+    : recordHandleCompletions(deps, mir, summary, formedHandles, initializationPoints, initializationState, boundarySlots, calledSlot);
+  if (completed !== null && completed.kind !== "complete") return completed;
+  let suspensionEvidence: SuspensionEvidence = noSuspensionEvidence;
+  if (suspensionWitnesses !== null || completed !== null && completed.value.length !== 0) {
+    const keep = chargeResultEntries(account, 1);
+    if (keep !== null) return keep;
+    suspensionEvidence = { execution, events: suspensionWitnesses ?? noSuspensionEvidence.events, handles: completed?.value ?? noSuspensionEvidence.handles };
   }
   const effects: Summary["parameters"][number][] = [];
   const captureEffects: Summary["captures"][number][] = [];
@@ -2672,7 +2677,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       constructions: [], instanceRegions: [], exitContents: { onReturn: normal.value.body, onUnwind: unwound.value.body } },
     suspension: { suspensions: suspensionFacts }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] }, rawLocations: [],
     fieldBindings: [], recordBindings: [], memoryBindings: [], selectedMemoryDeclarations: [], closedArrays: [] },
-    summary: { ...summary, parameters: effects, captures: captureEffects }, suspensionWitnesses: suspensionWitnesses ?? noReachedSuspensions,
+    summary: { ...summary, parameters: effects, captures: captureEffects }, suspensionEvidence,
     ...(projectedCells === null ? {} : { projected: projectedCells.proof }) };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

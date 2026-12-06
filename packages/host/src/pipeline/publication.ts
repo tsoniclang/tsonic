@@ -21,11 +21,11 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, ReachedSuspensionWitness, RelationalArena,
+import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, SuspensionEvidence, RelationalArena,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
-const noReachedSuspensions: readonly ReachedSuspensionWitness[] = [];
+const noSuspensionEvidence: SuspensionEvidence = { execution: null, events: [], handles: [] };
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
@@ -305,13 +305,13 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     arenas.set(key, mapped.arena);
   }
   const originalSummaries = analysis.summaries.values();
-  let suspensionWitnesses: Map<string, readonly ReachedSuspensionWitness[]> | null = null;
-  if (analysis.reachedSuspensions !== null) {
+  let suspensionEvidence: Map<string, SuspensionEvidence> | null = null;
+  if (analysis.suspensionEvidence !== null) {
     const setup = admit(1);
     if (setup !== null) return setup;
-    suspensionWitnesses = new Map();
-    const originals = analysis.reachedSuspensions.entries();
-    for (let index = 0; index < analysis.reachedSuspensions.size; index++) {
+    suspensionEvidence = new Map();
+    const originals = analysis.suspensionEvidence.entries();
+    for (let index = 0; index < analysis.suspensionEvidence.size; index++) {
       const read = admit(1);
       if (read !== null) return read;
       const next = originals.next();
@@ -319,10 +319,13 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       const [key, witnesses] = next.value;
       const original = analysis.facts.get(key);
       const mapped = original === undefined ? null : image.factsOf(original);
-      if (mapped === null) return fail("A suspension witness requires the final image of its independently analyzed execution.");
+      if (mapped === null || witnesses.execution === null || original?.execution !== witnesses.execution)
+        return fail("A suspension witness requires the final image of its independently analyzed execution.");
       const identity = admitSummaryIdentity({ kind: "body", execution: mapped.execution }, account);
       if (identity !== null) return identity;
-      suspensionWitnesses.set(executionKey(mapped.execution), witnesses);
+      const keep = admit(1);
+      if (keep !== null) return keep;
+      suspensionEvidence.set(executionKey(mapped.execution), { execution: mapped.execution, events: witnesses.events, handles: witnesses.handles });
     }
   }
   let declaredCaptures: Map<string, number> | null = null;
@@ -467,9 +470,9 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       dispatchAt,
       entryPlacementAt,
       signatureIdOf: request => signatureIdOf(request.definition, request.endpoint, request.ordinal, request.bindings),
-      suspensionsOf: execution => {
+      suspensionEvidenceOf: execution => {
         const key = executionKey(execution);
-        return arenas.has(key) ? suspensionWitnesses?.get(key) ?? noReachedSuspensions : null;
+        return arenas.has(key) ? suspensionEvidence?.get(key) ?? noSuspensionEvidence : null;
       },
       arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,

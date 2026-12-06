@@ -1,4 +1,4 @@
-import { admitSummaryIdentity, summaryDefinition, summaryPositionKey } from "./summary-key.js";
+import { summaryDefinition, summaryPositionKey } from "./summary-key.js";
 import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitOwnerIdentity, recordFinding } from "./verification.js";
@@ -6,6 +6,7 @@ import { escapeTargetKey } from "./escape-key.js";
 import { sameSummary, summaryPositionExists } from "./verify-position.js";
 import { summaryEquals } from "./summary-equals.js";
 import { verifyInitialization } from "./verify-initialization.js";
+import { matchesHandleCompletions, readSuspensionEvidence } from "./verify-suspension.js";
 import type { Violation } from "../diag/contract.js";
 import type { SigId, TyId } from "../ids/contract.js";
 import type { Signature } from "../ir-types/contract.js";
@@ -126,11 +127,14 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
   const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declaredReceiver;
   const formalExists = (index: number): boolean => signature !== undefined &&
     validIndex(index, signature.parameters.length) && signature.parameters[index] !== undefined;
+  let hasHandle = false;
   for (const producer of summary.arena.producers) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-    if (producer.kind === "parameter" && !formalExists(producer.index) ||
-      producer.kind === "capture" && (capturedCount === null || !validIndex(producer.index, capturedCount)) || producer.kind === "receiver" && !receiver) {
+    const kind = producer.kind;
+    if (kind === "handle-formation") hasHandle = true;
+    if (kind === "parameter" && !formalExists(producer.index) ||
+      kind === "capture" && (capturedCount === null || !validIndex(producer.index, capturedCount)) || kind === "receiver" && !receiver) {
       { const stop = report("summary-finite", "A summary producer retains its actual formal, receiver or captured-location slot."); if (stop !== null) return stop; }
     }
   }
@@ -501,15 +505,28 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
         if (stop !== null) return stop;
       }
     }
-    if (readyBody !== null && (readyBody.generator || readyBody.asynchronous)) {
-      const paid = admitSummaryIdentity(summary.key, account) ?? chargeWork(account, 1);
-      if (paid !== null) return paid;
-      const reached = context.suspensionsOf(summary.key.execution);
-      const failed = accountFailure(account);
-      if (failed !== null) return failed;
-      if (reached === null || summary.suspends !== (reached.length !== 0)) {
+    let needsHandles = hasHandle || initialization.qualifiedHandle;
+    if (!needsHandles && actual !== null && actual !== summary) {
+      const original = chargeWork(account, 2);
+      if (original !== null) return original;
+      needsHandles = actual.initialization.points.at(-1)?.kind === "completed";
+    }
+    const suspending = readyBody !== null && (readyBody.generator || readyBody.asynchronous);
+    if (suspending || needsHandles) {
+      const evidence = readSuspensionEvidence(account, context, summary.key.execution);
+      if (evidence.kind !== "complete") return evidence;
+      const reached = evidence.value;
+      if (suspending && (reached === null || summary.suspends !== (reached.events.length !== 0))) {
         const stop = report("suspension-stable-execution", "A suspended callable's effect retains the suspension reached by this stable execution.");
         if (stop !== null) return stop;
+      }
+      if (needsHandles || reached !== null && reached.handles.length !== 0) {
+        const exact = reached !== null && matchesHandleCompletions(account, summary, reached.handles, initialization.firstCompleted, initialization.completed);
+        if (typeof exact !== "boolean") return exact;
+        if (!exact) {
+          const stop = report("initialization-rows-exact", "An escaping handle retains exactly its stable bound normal and unwind cell guarantees.");
+          if (stop !== null) return stop;
+        }
       }
     }
   }

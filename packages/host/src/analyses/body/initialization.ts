@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, NodeId, NodeRef, Origin, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
-import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
+import type { HandleCompletionWitness, InitializationPoint, InitializationRow, InitializationTable, MirPoint, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -230,7 +230,7 @@ export function sourceNeedAssigned(deps: BodyRoundDeps, summary: Summary, first:
 }
 
 export function recordInitializationPoint(deps: BodyRoundDeps, points: InitializationPoint[], rows: InitializationRow[],
-  point: InitializationPoint, captures: readonly number[], assigned: ReadonlySet<number>): DataflowStop | null {
+  point: InitializationPoint, captures: readonly number[], assigned: ReadonlySet<number>, credited: number[] | null = null): DataflowStop | null {
   const growth = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (growth !== null) return growth;
   const index = points.length;
@@ -242,8 +242,9 @@ export function recordInitializationPoint(deps: BodyRoundDeps, points: Initializ
     const local = requirePresent(captures[cell], { owner: "analyses/body", query: null, origin: null,
       message: "A point state retains every actual dense capture cell's executing local." });
     if (!assigned.has(local)) continue;
-    const row = chargeResultEntries(deps.account, 1);
+    const row = chargeResultEntries(deps.account, credited === null ? 1 : 2);
     if (row !== null) return row;
+    if (credited !== null) credited.push(cell);
     rows.push({ point: index, cell, condition: 1 });
   }
   return null;
@@ -340,8 +341,9 @@ export function awaitedExitAssigned(deps: BodyRoundDeps, mir: MirBody, arena: Re
   return { kind: "complete", value: after ?? before };
 }
 
-export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summary: Summary, handles: Iterable<FormedHandle>,
-  points: InitializationPoint[], rows: InitializationRow[], slots: readonly number[], statics: StaticCalleeCells | null): DataflowStop | null {
+export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summary: Summary, handles: ReadonlyMap<BlockId, FormedHandle>,
+  points: InitializationPoint[], rows: InitializationRow[], slots: readonly number[], statics: StaticCalleeCells | null):
+  DataflowResult<readonly HandleCompletionWitness[]> {
   const setup = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
   if (setup !== null) return setup;
   const escaping = new Set<BoundProducerId>();
@@ -376,28 +378,34 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
       if (stop !== null) return stop;
     }
   }
-  if (escaping.size === 0) return null;
-  const setupExits = chargeResultEntries(deps.account, 1);
+  if (escaping.size === 0) return { kind: "complete", value: noCompletedHandles };
+  const setupExits = chargeResultEntries(deps.account, 2);
   if (setupExits !== null) return setupExits;
   const owner: RelationalOwner = { kind: "summary", key: summary.key };
-  for (const handle of handles) {
+  const witnesses: HandleCompletionWitness[] = [];
+  for (const [block, handle] of handles) {
     const work = chargeWork(deps.account, 2);
     if (work !== null) return work;
     if (!escaping.has(handle.bound)) continue;
-    const keep = chargeResultEntries(deps.account, 1);
+    const keep = chargeWork(deps.account, 4) ?? chargeResultEntries(deps.account, 5);
     if (keep !== null) return keep;
     const reference = { owner, producer: handle.bound };
     const pair = boundHandleExits(deps, mir, handle, statics);
     if (pair.kind !== "complete") return pair;
+    const returned: number[] = [];
+    const unwound: number[] = [];
     for (const exit of handleExits) {
       const state = exit === "return" ? pair.value.returned : pair.value.unwound;
-      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state);
+      const stopped = recordInitializationPoint(deps, points, rows, { kind: "completed", handle: reference, exit }, slots, state,
+        exit === "return" ? returned : unwound);
       if (stopped !== null) return stopped;
     }
+    witnesses.push({ producer: handle.bound, context: handle.context, node: handle.call.tir.node, block, returned, unwound });
   }
-  return null;
+  return { kind: "complete", value: witnesses };
 }
 
+const noCompletedHandles: readonly HandleCompletionWitness[] = [];
 const handleExits: readonly ("return" | "unwind")[] = ["return", "unwind"];
 
 export function cellMustAtExit(deps: BodyRoundDeps, captures: readonly number[], assigned: ReadonlySet<number>,

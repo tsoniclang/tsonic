@@ -5,7 +5,7 @@ import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../di
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead } from "../ir-hir/contract.js";
-import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, ReachedSuspensionWitness, Summary,
+import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, SuspensionEvidence, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -36,14 +36,14 @@ function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
 }
 
-const noReachedSuspensions: readonly ReachedSuspensionWitness[] = [];
+const noSuspensionEvidence: SuspensionEvidence = { execution: null, events: [], handles: [] };
 
 export interface AnalysisBarrier {
   readonly inventory: DependencyInventory;
   readonly mir: ReadonlyMap<string, MirBody>;
   readonly observations: ReadonlyMap<string, BodyObservations>;
   readonly facts: ReadonlyMap<string, BodyFacts>;
-  readonly reachedSuspensions: ReadonlyMap<string, readonly ReachedSuspensionWitness[]> | null;
+  readonly suspensionEvidence: ReadonlyMap<string, SuspensionEvidence> | null;
   readonly summaries: ReadonlyMap<string, SummaryAnswer>;
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
@@ -83,7 +83,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   const facts = new Map<string, BodyFacts>();
   const summaries = new Map<string, SummaryAnswer>();
   let projectedExits: Map<string, ProjectedExecutionProof> | null = null;
-  let reachedSuspensions: Map<string, readonly ReachedSuspensionWitness[]> | null = null;
+  let suspensionEvidence: Map<string, SuspensionEvidence> | null = null;
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
   const bindingDependence = new Map<DefId, boolean>();
   const safety: Query<SourceSemanticInputs, BodyInstance, ErrorValue | null, SourceSemanticWitness, DeclaredSignatureErrorData> = {
@@ -338,9 +338,9 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       return ready === undefined ? null : ready.guarantee?.statement.captures.length ?? 0;
     },
     callbackSignaturesOf: () => null,
-    suspensionsOf: execution => {
+    suspensionEvidenceOf: execution => {
       const key = executionKey(execution);
-      return facts.has(key) ? reachedSuspensions?.get(key) ?? noReachedSuspensions : null;
+      return facts.has(key) ? suspensionEvidence?.get(key) ?? noSuspensionEvidence : null;
     },
     arenaOf: owner => {
       if (owner.kind === "body") return facts.get(executionKey(owner.execution))?.arena ?? null;
@@ -382,7 +382,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     componentKeys.push(first);
   }
   interface PublishedBody {
-    readonly suspensionWitnesses: readonly ReachedSuspensionWitness[] | null;
+    readonly suspensionEvidence: SuspensionEvidence | null;
     readonly projected?: ProjectedExecutionProof;
     readonly key: string;
     readonly summaryKey: string;
@@ -611,7 +611,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         endings.push(answerPosition);
         published.push({ key: row.key, summaryKey: row.identity, facts: "facts" in value ? value.facts : null,
           answer: { value: "facts" in value ? value.summary : value, unit: { request: requested, position: answerPosition.position } },
-          suspensionWitnesses: "facts" in value ? value.suspensionWitnesses : null, ...(projected === undefined ? {} : { projected }) });
+          suspensionEvidence: "facts" in value ? value.suspensionEvidence : null, ...(projected === undefined ? {} : { projected }) });
       }
       for (const ending of endings) positions.push(ending);
       return { kind: "ok", value: published, diagnostics, emissions, positions };
@@ -755,10 +755,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       summaries.set(row.summaryKey, row.answer);
       if (row.facts !== null) facts.set(row.key, row.facts);
       else errorValued = true;
-      if (row.suspensionWitnesses !== null && row.suspensionWitnesses.length !== 0) {
-        const retained = chargeWork(account, 1) ?? chargeResultEntries(account, reachedSuspensions === null ? 2 : 1);
+      if (row.suspensionEvidence !== null && row.suspensionEvidence.execution !== null) {
+        const retained = chargeWork(account, 1) ?? chargeResultEntries(account, suspensionEvidence === null ? 2 : 1);
         if (retained !== null) return analysisStop(retained, unit);
-        (reachedSuspensions ??= new Map()).set(row.key, row.suspensionWitnesses);
+        (suspensionEvidence ??= new Map()).set(row.key, row.suspensionEvidence);
       }
       if (row.projected !== undefined) {
         const retained = chargeWork(account, 1) ?? chargeResultEntries(account, projectedExits === null ? 2 : 1);
@@ -831,7 +831,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   const projected = projectedExits;
   const seal = projected === null ? null : chargeResultEntries(account, 2);
   if (seal !== null) return analysisStop(seal, unit);
-  return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries, reachedSuspensions,
+  return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries, suspensionEvidence,
     constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization,
     verification: projected === null ? verification : { ...verification, projectedExitOf: owner => {
       const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;

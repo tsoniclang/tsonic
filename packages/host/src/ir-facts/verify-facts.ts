@@ -18,7 +18,7 @@ import { instanceKey } from "../ir-types/index.js";
 import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, SuspensionValue, ValueContext, VerifyFacts,
+  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, SuspensionEvidence, SuspensionValue, ValueContext, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
@@ -29,7 +29,7 @@ import { countedLoops, countedSyntax } from "./counted-loops.js";
 import { boundsRechecks } from "./bounds-rechecks.js";
 import { fieldRefinements } from "./field-refinements.js";
 import { sameSummary } from "./verify-position.js";
-import { matchesSuspensionWitness } from "./verify-suspension.js";
+import { matchesSuspensionWitness, readSuspensionEvidence } from "./verify-suspension.js";
 
 function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
   const paid = chargeWork(account, 1 + actual.guards.length);
@@ -1431,13 +1431,11 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   };
   const roleRank = { resume: 1, return: 2, unwind: 3 };
   let witnessMismatch = false;
-  let stable: ReturnType<typeof context.suspensionsOf> = null;
+  let stable: SuspensionEvidence["events"] | null = null;
   if (suspensionNodes.size !== 0) {
-    const identity = admitSummaryIdentity({ kind: "body", execution: facts.execution }, account) ?? chargeWork(account, 1);
-    if (identity !== null) return identity;
-    stable = context.suspensionsOf(facts.execution);
-    const stopped = accountFailure(account);
-    if (stopped !== null) return stopped;
+    const evidence = readSuspensionEvidence(account, context, facts.execution);
+    if (evidence.kind !== "complete") return evidence;
+    stable = evidence.value?.events ?? null;
     witnessMismatch = stable === null || stable.length !== facts.suspension.suspensions.length;
   }
   for (let index = 0; index < facts.suspension.suspensions.length; index++) {

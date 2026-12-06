@@ -3,7 +3,7 @@ import type { ErrorValue, UnitRef, UnitRequest, UnitResult } from "../../diag/co
 import type { BodyId, DefId, ItemNodeRef, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../../ids/contract.js";
 import type { AnalysisLimits, BodyFacts, DeclaredExecutionRole, ExecutionDispatchSelection, ExecutionStorageUse, ModuleStaticCellRef, ObservationFact, ProjectedExecutionProof, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
 import type { MirBody, MirEntry } from "../../ir-mir/contract.js";
-import type { ReachedSuspensionWitness } from "../../ir-facts/contract.js";
+import type { SuspensionEvidence } from "../../ir-facts/contract.js";
 import type { ResolvedCallee, TirBody } from "../../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyEntrySelection, BodyInstance, ConstantReference, ConstValue, Execution, ExecutionDispatchRole, MemberKey, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
 
@@ -59,7 +59,7 @@ export interface BodyRoundInput extends ExecutionStorageUse {
 export interface BodyRoundValue {
   readonly facts: BodyFacts;
   readonly summary: Summary;
-  readonly suspensionWitnesses: readonly ReachedSuspensionWitness[];
+  readonly suspensionEvidence: SuspensionEvidence;
   readonly projected?: ProjectedExecutionProof;
 }
 

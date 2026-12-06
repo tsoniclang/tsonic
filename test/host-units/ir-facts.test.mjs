@@ -722,7 +722,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       callbackSignaturesOf: (selected, index) => { const key = callbackKey(selected, index);
         assert.equal(callbackSignatures.has(key), true, "named actual callback signature inventory"); return callbackSignatures.get(key); },
       summaryOf: selected => product.summaryKey(selected) === product.summaryKey(originalSummary.key) ? originalSummary : null,
-      suspensionsOf: () => null,
+      suspensionEvidenceOf: () => null,
       arenaOf: selected => {
         assert.equal(selected.kind === "body" ? bodyOwners.has(selected.execution.instance.body)
           : selected.key.kind === "body" ? bodyOwners.has(selected.key.execution.instance.body)
@@ -1858,7 +1858,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const reachedEmptySuspension = (kind, input, supplied) => {
     supplied.tir.asynchronous = kind === "await"; supplied.tir.generator = kind !== "await";
     const witness = [{ block: 0, node: 1, values: [] }];
-    supplied.context.suspensionsOf = execution => isDeepStrictEqual(execution, input.execution) ? witness : null;
+    supplied.context.suspensionEvidenceOf = execution => isDeepStrictEqual(execution, input.execution) ? { execution: input.execution, events: witness, handles: [] } : null;
     input.suspension.suspensions = [{ block: 0, node: 1, kind, values: [],
       continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }];
   };
@@ -2578,6 +2578,9 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const subject = input.callbacks[0].subject;
     const handle = { owner: summaryOwner(input.key), producer: 1 };
     input.callbacks[0].handle = handle;
+    supplied.context.suspensionEvidenceOf = selected => isDeepStrictEqual(selected, input.key.execution) ? {
+      execution: input.key.execution, events: [], handles: [{ producer: 1, context: 0, node: call.tir.node, block: 0, returned: [], unwound: [] }],
+    } : null;
     input.unwinds = true;
     input.initialization = { cells: [1, 0],
       events: [{ kind: "callback", subject, exit: "return" }, { kind: "callback", subject, exit: "unwind" },
