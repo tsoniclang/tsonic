@@ -35,7 +35,7 @@ import type {
   MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect, ParameterSlot,
   PointPlaceOrigins, PointerBackingFact, PointerBackingFacts, PointerBackingOperation, PointerBackingProducer,
   ParseDependencyInventory, ParseFacts, ParseMetadata, ParseObservations, ParseSummary, Producer, ProducerRef, Projection, ProjectionPath,
-  RawLocationFact, ReadOriginsFact, RefinementFact, RefinementFacts, RefinementInvalidation, RefinementReason,
+  RawLocationFact, ReadOriginsFact, RefinementFacts, RefinementInvalidation, RefinementReason, RefinementRow,
   RelationalArena, RelationalOwner, RelationalSite, RetentionFact, StoreLiveness, SubjectOriginsFact, Summary,
   SummaryBacking, SummaryKey, SummaryCompletionCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
   WriteFact, WrittenOrigins, WrittenOriginsReason,
@@ -1351,17 +1351,26 @@ const refinementReason: Decode<RefinementReason> = (state, input) => then(label(
       finishRecord<RefinementReason>(state, values, { kind: "guard-not-proven", detail: detailValue })));
   }
 });
-const refinementFact: Decode<RefinementFact> = (state, input) => then(label(input, ["proven","unproven"]), kind => {
+const refinementFact: Decode<RefinementRow> = (state, input) => then(label(input, ["proven","unproven","bounds-recheck"]), kind => {
   switch (kind) {
+    case "bounds-recheck": return then(fields(state, input, kind), values =>
+      then(readField(state, values, "node", node), occurrence =>
+      then(readField(state, values, "guard", block), guard =>
+      then(readField(state, values, "check", block), check =>
+      then(readField(state, values, "place", place), checked =>
+      then(readField(state, values, "receiver", place), receiver =>
+      then(readField(state, values, "index", node), key =>
+      then(readField(state, values, "status", (state, input) => literal(state, input, ["preserved","may-change"])), status =>
+        finishRecord<RefinementRow>(state, values, { kind, node: occurrence, guard, check, place: checked, receiver, index: key, status })))))))));
     case "proven": return then(fields(state, input, "proven"), values =>
     then(readField(state, values, "node", node), nodeValue =>
     then(readField(state, values, "guards", (state, input) => sequence(state, input, node)), guardsValue =>
-      finishRecord<RefinementFact>(state, values, { kind: "proven", node: nodeValue, guards: guardsValue }))));
+      finishRecord<RefinementRow>(state, values, { kind: "proven", node: nodeValue, guards: guardsValue }))));
     case "unproven": return then(fields(state, input, "unproven"), values =>
     then(readField(state, values, "node", node), nodeValue =>
     then(readField(state, values, "guards", (state, input) => sequence(state, input, node)), guardsValue =>
     then(readField(state, values, "reason", refinementReason), reasonValue =>
-      finishRecord<RefinementFact>(state, values, { kind: "unproven", node: nodeValue, guards: guardsValue, reason: reasonValue })))));
+      finishRecord<RefinementRow>(state, values, { kind: "unproven", node: nodeValue, guards: guardsValue, reason: reasonValue })))));
   }
 });
 const escapeTarget: Decode<EscapeTarget> = (state, input) => then(label(input, ["return","throw","shared","parameter","receiver","capture","callback","suspension","external"]), kind => {

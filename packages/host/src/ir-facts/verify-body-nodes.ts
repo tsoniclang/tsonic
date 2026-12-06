@@ -5,7 +5,7 @@ import { bodyOccurrenceSlots, readChapterSyntaxSlot, tirBodySyntaxOf } from "../
 import type { TirBody, TirSyntaxOccurrence, TirTypedSyntax } from "../ir-tir/contract.js";
 
 export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResult<{
-  readonly nodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>; readonly valueNodes: ReadonlySet<NodeId>; readonly hasValueCall: boolean;
+  readonly nodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>; readonly valueNodes: ReadonlySet<NodeId>; readonly hasValueCall: boolean; readonly hasIndexUpdate: boolean;
 }> {
   const entry = chargeWork(account, 1);
   if (entry !== null) return entry;
@@ -20,6 +20,7 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
   const containsNested = (body: BodyId): boolean => nestedBodies.has(body);
   const pending: TirTypedSyntax[] = [tirBodySyntaxOf(tir.root)];
   let hasValueCall = false;
+  let hasIndexUpdate = false;
   for (const parameter of parameters) {
     if (parameter === undefined) throw new TypeError("ir-facts: selected parameter inventory must be dense.");
     pending.push({ kind: "formal", node: parameter });
@@ -34,6 +35,8 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
     if (growth !== null) return growth;
     nodes.set(node.id, node);
     const annotation = node.tsonic;
+    hasIndexUpdate ||= node.kind === "ElementAccessExpression" && node.tsonic.role === "assignment-target"
+      && "index" in node.tsonic && node.tsonic.access.kind === "read-write" && node.tsonic.index.carrier === "array";
     if (subject.kind === "ordinary" && annotation !== null && "convertedType" in annotation) valueNodes.add(node.id);
     if (!hasValueCall && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")
       && annotation !== null && "application" in annotation) {
@@ -50,5 +53,5 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
       if (selected !== null && selected.kind !== "checked") pending.push(selected);
     }
   }
-  return { kind: "complete", value: { nodes, valueNodes, hasValueCall } };
+  return { kind: "complete", value: { nodes, valueNodes, hasValueCall, hasIndexUpdate } };
 }

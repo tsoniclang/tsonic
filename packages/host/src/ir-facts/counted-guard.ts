@@ -41,7 +41,7 @@ function contentsProjection(projection: MirProjection | Projection): boolean {
     && member.getter === null && member.setter === null && member.decision.getter === null && member.decision.setter === null;
 }
 
-function contentsStore(mir: MirBody, destination: PlaceId, base: MirPlaceBase | undefined,
+export function contentsStore(mir: MirBody, destination: PlaceId, base: MirPlaceBase | undefined,
   account: DataflowAccount): DataflowResult<boolean> {
   if (base?.kind !== "place" && base?.kind !== "checked" || !contentsProjection(base.projection)) return unequal;
   let current = destination;
@@ -120,7 +120,7 @@ function statements(mir: MirBody, block: MirBlock, input: Strength, guard: Guard
   return { kind: "complete", value: state };
 }
 
-function extentEffect(block: BlockId, terminator: MirTerminator, summaryAt: RefinementSources["summaryAt"],
+export function extentEffect(block: BlockId, terminator: MirTerminator, summaryAt: RefinementSources["summaryAt"],
   account: DataflowAccount): DataflowResult<boolean> {
   switch (terminator.kind) {
     case "await": case "yield": case "delegate": return { kind: "complete", value: false };

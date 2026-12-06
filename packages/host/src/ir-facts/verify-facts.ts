@@ -26,6 +26,7 @@ import { verifyFactBindings } from "./verify-bindings.js";
 import { bodyNodes } from "./verify-body-nodes.js";
 import { verifyLiveness } from "./verify-liveness.js";
 import { countedLoops, countedSyntax } from "./counted-loops.js";
+import { boundsRechecks } from "./bounds-rechecks.js";
 import { fieldRefinements } from "./field-refinements.js";
 import { sameSummary } from "./verify-position.js";
 
@@ -362,12 +363,31 @@ for (const violation of rows) {
     }
     return { kind: "complete", value: null };
   };
-  { const stop = nodeOrder(facts.refinements.refinements, "refinements-order"); if (stop !== null) return stop; }
+  const bounds = syntax.value.hasIndexUpdate ? boundsRechecks(account, mir, provided, { sourceOf, summaryAt }) : null;
+  if (bounds !== null && bounds.kind !== "complete") return bounds;
+  let boundPosition = 0;
+  { const stop = ordered(facts.refinements.refinements, "refinements-order", (left, right) => left.node - right.node
+    || (left.kind === "bounds-recheck" ? right.kind === "bounds-recheck" ? left.check - right.check : 1
+      : right.kind === "bounds-recheck" ? -1 : 0), row => at(row.node)); if (stop !== null) return stop; }
   for (const refinement of facts.refinements.refinements) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
-    { const stop = node(refinement.node); if (stop !== null) return stop; } for (const guard of refinement.guards) {
+    { const stop = node(refinement.node); if (stop !== null) return stop; }
+    if (refinement.kind === "bounds-recheck") {
+      const work = chargeWork(account, 7);
+      if (work !== null) return work;
+      const expected = bounds?.value[boundPosition++];
+      if (expected === undefined || !Object.is(expected.node, refinement.node) || !Object.is(expected.check, refinement.check)
+        || !Object.is(expected.guard, refinement.guard) || !Object.is(expected.place, refinement.place)
+        || !Object.is(expected.receiver, refinement.receiver) || !Object.is(expected.index, refinement.index)
+        || expected.status !== refinement.status) {
+        const invalid = report("index-bound-proof-exact", at(refinement.node), "A store check requires its actual earlier successful bounds check, held operands and intervening effects.");
+        if (invalid !== null) return invalid;
+      }
+      continue;
+    }
+    for (const guard of refinement.guards) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  const stop = node(guard); if (stop !== null) return stop; }
@@ -406,6 +426,15 @@ for (const violation of rows) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  const stop = nodeRef(invalidation.at, at(refinement.node)); if (stop !== null) return stop; }
+  }
+  if (bounds !== null && boundPosition < bounds.value.length) {
+    const work = chargeWork(account, 1);
+    if (work !== null) return work;
+    const missing = bounds.value[boundPosition];
+    if (missing !== undefined) {
+      const invalid = report("index-bound-proof-exact", at(missing.node), "A reached store recheck retains its independently qualified bounds outcome.");
+      if (invalid !== null) return invalid;
+    }
   }
   { const stop = nodeOrder(facts.refinements.integers, "integer-facts-order"); if (stop !== null) return stop; }
   const integerNodes = new Set<NodeId>();

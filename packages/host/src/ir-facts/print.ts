@@ -20,7 +20,7 @@ import type {
   MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect, ParameterSlot,
   PointPlaceOrigins, PointerBackingFact, PointerBackingFacts, PointerBackingOperation, PointerBackingProducer,
   PrintDependencyInventory, PrintFacts, PrintMetadata, PrintSummary, Producer, ProducerRef, Projection, ProjectionPath,
-  RawLocationFact, ReadOriginsFact, RefinementFact, RefinementFacts, RefinementInvalidation, RefinementReason,
+  RawLocationFact, ReadOriginsFact, RefinementFacts, RefinementInvalidation, RefinementReason, RefinementRow,
   RelationalArena, RelationalOwner, RelationalSite, RetentionFact, StoreLiveness, SubjectOriginsFact, Summary,
   SummaryBacking, SummaryKey, SummaryCompletionCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
   WriteFact, WrittenOrigins, WrittenOriginsReason,
@@ -828,7 +828,13 @@ const dependencyInventory = (writer: Writer, value: DependencyInventory): void =
 const refinementReason = (writer: Writer, value: RefinementReason): void => record(writer, value.kind,
   value.kind === "invalidated" ? [["sites", () => sequence(writer, value.sites, item => refinementInvalidation(writer, item))]]
     : [["detail", () => scalar(writer, value.detail)]]);
-const refinementFact = (writer: Writer, value: RefinementFact): void => {
+const refinementFact = (writer: Writer, value: RefinementRow): void => {
+  if (value.kind === "bounds-recheck") return record(writer, value.kind, [
+    ["node", () => identity(writer, "n", value.node)], ["guard", () => identity(writer, "b", value.guard)],
+    ["check", () => identity(writer, "b", value.check)], ["place", () => identity(writer, "p", value.place)],
+    ["receiver", () => identity(writer, "p", value.receiver)], ["index", () => identity(writer, "n", value.index)],
+    ["status", () => scalar(writer, value.status)],
+  ]);
   const fields: Field[] = [["node", () => identity(writer, "n", value.node)],
     ["guards", () => sequence(writer, value.guards, item => identity(writer, "n", item))]];
   if (value.kind === "unproven") fields.push(["reason", () => refinementReason(writer, value.reason)]);

@@ -133,6 +133,19 @@ export interface ProvenRefinementFact {
 export type RefinementFact = ProvenRefinementFact
   | { readonly kind: "unproven"; readonly node: NodeId; readonly guards: readonly NodeId[]; readonly reason: RefinementReason };
 
+export interface BoundsRecheckFact {
+  readonly kind: "bounds-recheck";
+  readonly node: NodeId;
+  readonly guard: BlockId;
+  readonly check: BlockId;
+  readonly place: PlaceId;
+  readonly receiver: PlaceId;
+  readonly index: NodeId;
+  readonly status: "preserved" | "may-change";
+}
+
+export type RefinementRow = RefinementFact | BoundsRecheckFact;
+
 export interface RefinementSources {
   readonly sourceOf: (node: NodeId) => TirSyntaxOccurrence | undefined;
   readonly summaryAt: (block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowResult<Summary | null>;
@@ -153,6 +166,9 @@ export type ProjectCallFields = (account: DataflowAccount, paths: readonly Proje
 
 export type FieldRefinementsOf = (account: DataflowAccount, mir: MirBody, provided: number,
   inputs: FieldRefinementInputs) => DataflowResult<readonly RefinementFact[]>;
+
+export type BoundsRechecksOf = (account: DataflowAccount, mir: MirBody, provided: number,
+  inputs: RefinementSources) => DataflowResult<readonly BoundsRecheckFact[]>;
 
 export interface IntegerRange {
   readonly minimum: bigint;
@@ -191,7 +207,7 @@ export type CountedLoopsOf = (account: DataflowAccount, mir: MirBody, provided: 
   inputs: CountedLoopInputs) => DataflowResult<CountedLoopProofs>;
 
 export interface RefinementFacts {
-  readonly refinements: readonly RefinementFact[];
+  readonly refinements: readonly RefinementRow[];
   readonly integers: readonly IntegerFact[];
   readonly countedLoops: readonly CountedLoopFact[];
 }

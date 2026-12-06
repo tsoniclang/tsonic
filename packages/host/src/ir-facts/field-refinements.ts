@@ -52,7 +52,7 @@ interface ReachingCopy {
   readonly fieldsOutsideCopy: number;
 }
 
-function writesOnEdge(term: MirTerminator, current: number, writes: (place: PlaceId) => DataflowResult<boolean>,
+export function writesOnEdge(term: MirTerminator, current: number, writes: (place: PlaceId) => DataflowResult<boolean>,
   account: DataflowAccount): DataflowStop | boolean {
   let effectStop: DataflowStop | null = null;
   let overwritten = false;

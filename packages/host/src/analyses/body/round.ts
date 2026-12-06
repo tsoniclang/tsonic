@@ -3,10 +3,10 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
-import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementFact, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
+import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementRow, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { CallbackExchange, ParameterSlot, ValueFrontier } from "../../ir-facts/contract.js";
-import { admitSummaryIdentity, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
+import { admitSummaryIdentity, boundsRechecksOf, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir, mirDispatchRoleOf } from "../../ir-mir/index.js";
 import type { MemberSelection, TirArgument, TirSelectedArguments, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
@@ -2265,10 +2265,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const integers: IntegerFact[] = [];
   let hasFor = false;
   let hasNarrowedField = false;
+  let hasIndexUpdate = false;
   for (const node of source.value.values()) {
     const nodeWork = chargeWork(account, 1);
     if (nodeWork !== null) return nodeWork;
     hasFor ||= node.kind === "ForStatement";
+    hasIndexUpdate ||= node.kind === "ElementAccessExpression" && node.tsonic.role === "assignment-target"
+      && "index" in node.tsonic && node.tsonic.access.kind === "read-write" && node.tsonic.index.carrier === "array";
     if (node.tsonic !== null && "convertedType" in node.tsonic) {
       if (node.tsonic.narrowing !== null) {
         if ((node.kind !== "NonNullExpression" && ((node.kind !== "PropertyAccessExpression" && node.kind !== "Identifier") || node.tsonic.role !== "value"))
@@ -2289,7 +2292,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const counted = hasFor ? countedLoopsOf(account, mir, execution.provided, { sourceOf, summaryAt, mirBody: deps.mirBody, nativeFacts: deps.nativeFacts })
     : noCountedProofs;
   if (counted.kind !== "complete") return counted;
-  let refinements: readonly RefinementFact[] = counted.value.refinements;
+  let refinements: readonly RefinementRow[] = counted.value.refinements;
   if (hasNarrowedField) {
     const fields = fieldRefinementsOf(account, mir, execution.provided, { sourceOf, summaryAt, callBindings });
     if (fields.kind !== "complete") return fields;
@@ -2299,6 +2302,19 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const paid = chargeWork(account, length) ?? chargeResultEntries(account, 1 + length);
       if (paid !== null) return paid;
       const ordered = orderedRows([...counted.value.refinements, ...fields.value], (left, right) => left.node - right.node, account);
+      if (ordered.kind !== "complete") return ordered;
+      refinements = ordered.value;
+    }
+  }
+  if (hasIndexUpdate) {
+    const bounds = boundsRechecksOf(account, mir, execution.provided, { sourceOf, summaryAt });
+    if (bounds.kind !== "complete") return bounds;
+    if (refinements.length === 0) refinements = bounds.value;
+    else if (bounds.value.length !== 0) {
+      const length = refinements.length + bounds.value.length;
+      const paid = chargeWork(account, length) ?? chargeResultEntries(account, 1 + length);
+      if (paid !== null) return paid;
+      const ordered = orderedRows([...refinements, ...bounds.value], (left, right) => left.node - right.node, account);
       if (ordered.kind !== "complete") return ordered;
       refinements = ordered.value;
     }

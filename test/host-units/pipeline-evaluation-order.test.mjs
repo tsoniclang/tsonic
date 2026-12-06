@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
+import { boundsRechecksOf, parseFacts, printFacts, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
+import { sourceOccurrences } from "../../packages/host/dist/analyses/body/source.js";
+import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { parseMir, printMir } from "../../packages/host/dist/ir-mir/index.js";
 import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -11,10 +15,10 @@ import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { checkedMir } from "./fixtures/verified-source-mir.mjs";
+import { checkReachedProofCuts } from "./fixtures/dataflow-cuts.mjs";
 import { checks, readsField, readsPlace, storedRootOf, storesField, walk, writesOf } from "./fixtures/lower-mir/observe.mjs";
 
-const order = `
-  function f(): Native { return 1; }
+const orderBody = `
   export function order(a: Native[], i: () => Native, o: { inner: { x: Native } }, opt: { count: Native } | undefined): Native {
     a[i()] += f();
     o.inner.x = f();
@@ -22,6 +26,7 @@ const order = `
     try { return a[0]; } finally { a[0] = 0; }
   }
 `;
+const order = "function f(): Native { return 1; }\n" + orderBody;
 
 function fixedInput(fixture, text, entries, library = fixture.sdk.barebonesLibContent) {
   const source = 'import type { int32, FixedArray } from "native-fixture";\n' + text;
@@ -53,10 +58,11 @@ function mutableMethodInput(fixture, text, entries, failure) {
 for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque mutation survive complete publication under ${failure}`, async () => {
   const fixture = await loadFrontFixture();
   const input = mutableMethodInput(fixture, `
+    function f():int32 { return 1; }
     function grow(a:int32[]):int32 { a.push(0); return 1; }
     export function orderGrow(a:int32[],i:()=>int32):int32 { a[i()] += grow(a); return a[0]; }
     export function orderFixed(a:FixedArray<int32,4>,i:()=>int32):int32 { a[i()] += f(); return a[0]; }
-    ${order.replaceAll("Native", "int32")}`, ["orderGrow", "orderFixed", "order"], failure);
+    ${orderBody.replaceAll("Native", "int32")}`, ["orderGrow", "orderFixed", "order"], failure);
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -64,7 +70,8 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   const grow = body("grow");
   const caller = body("orderGrow");
   const fixed = body("orderFixed");
-  assert.ok(body("order"));
+  assert.deepEqual(["f", "grow", "orderGrow", "orderFixed", "order"].map(name => body(name).mir.blocks.length),
+    [1, 3, 6, 5, failure === "abort" ? 11 : 15]);
   const syntax = parseTir(printTir(grow.tir));
   assert.equal(syntax.kind, "parsed");
   const call = syntax.value.root.statements.nodes[0].expression;
@@ -93,12 +100,78 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
     assert.equal(effect.writes.kind, "open");
     assert.ok(effect.writes.boundaries.some(id => summary.arena.boundaries[id].kind === "opaque-invocation"));
   }
-  for (const [selected, expected] of [[caller, 2], [fixed, 1]]) {
+  for (const [selected, expected, status] of [[caller, 2, "may-change"], [body("order"), 2, "preserved"], [fixed, 1, null]]) {
     const access = selected.tir.root.statements.nodes[0].expression.left;
     const retained = checks(selected.mir, access.id);
     assert.equal(retained.length, expected);
     assert.ok(retained.every(row => row.record.place === retained[0].record.place));
+    const [facts] = selected.facts;
+    const rows = facts.refinements.refinements.filter(row => row.kind === "bounds-recheck" && row.node === access.id);
+    const place = retained[0].record.place;
+    assert.deepEqual(rows, status === null ? [] : [{ kind: "bounds-recheck", node: access.id,
+      guard: retained[0].block, check: retained[1].block, place, receiver: selected.mir.places[place].base.place,
+      index: access.argumentExpression.id, status }]);
   }
+});
+
+test("a store recheck is qualified by the actual successful guard, held operands and completed call effect", async () => {
+  const fixture = await loadFrontFixture();
+  const input = mutableMethodInput(fixture, `
+    function grow(a:int32[]):int32 { a.push(0); return 1; }
+    export function pure(a:int32[]):int32 { return 1; }
+    export function orderGrow(a:int32[],i:()=>int32):int32 { a[i()] += grow(a); return a[0]; }
+  `, ["orderGrow", "pure"], "unwind");
+  const account = () => createAccount(input.limits.dataflow);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const phases = account();
+  const typed = typeSourceBarrier(input, captured.value, phases);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, phases);
+  assert.equal(analysis.kind, "ok");
+  const { verification } = analysis.value;
+  const facts = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";orderGrow]"));
+  const mir = verification.mirBody(facts.execution.instance);
+  const tir = verification.tirBody(facts.execution.instance);
+  const decoded = parseFacts(printFacts(facts));
+  assert.equal(decoded.kind, "parsed");
+  const [proof] = decoded.value.refinements.refinements;
+  assert.equal(proof.status, "may-change");
+  const check = (rows, context = verification) => verifyFacts({ ...decoded.value, refinements: { ...decoded.value.refinements, refinements: rows } },
+    mir, context, account());
+  assert.deepEqual(check([proof]), { kind: "complete", violations: [] });
+  for (const rows of [[], [{ ...proof, status: "preserved" }], [{ ...proof, guard: proof.check }],
+    [{ ...proof, check: proof.guard }], [{ ...proof, receiver: proof.place }], [{ ...proof, index: proof.node }],
+    [{ ...proof, place: proof.receiver }], [proof, proof]]) {
+    const invalid = check(rows);
+    assert.equal(invalid.kind, "complete");
+    assert.equal(invalid.violations.some(row => row.rule === "index-bound-proof-exact"), true);
+  }
+  const sources = sourceOccurrences(tir, account());
+  assert.equal(sources.kind, "complete");
+  const grow = mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === tir.root.statements.nodes[0].expression.right.id);
+  const target = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";grow]"));
+  const summary = verification.summaryOf({ kind: "body", execution: target.execution });
+  assert.ok(summary);
+  const pure = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";pure]"));
+  const crossed = verification.summaryOf({ kind: "body", execution: pure.execution });
+  assert.ok(crossed);
+  let substitutions = 0;
+  const dishonest = check([{ ...proof, status: "preserved" }], { ...verification, summaryOf: key => {
+    const answer = verification.summaryOf(key);
+    if (answer !== summary) return answer;
+    substitutions += 1;
+    return crossed;
+  } });
+  assert.ok(substitutions > 0);
+  assert.equal(dishonest.kind, "complete");
+  assert.equal(dishonest.violations.some(row => row.rule === "index-bound-proof-exact"), true);
+  const run = active => boundsRechecksOf(active, mir, facts.execution.provided, { sourceOf: node => sources.value.get(node),
+    summaryAt: (block, call) => {
+      assert.equal(block === grow.id && call === grow.terminator, true);
+      return { kind: "complete", value: summary };
+    } });
+  checkReachedProofCuts(InvocationAccount.stateOf, run, [proof], "actual intervening extent effect");
 });
 
 test("a bound native call rejects swapping its evaluated receiver for its equal-carrier rest array", async () => {
