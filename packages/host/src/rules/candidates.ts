@@ -177,7 +177,7 @@ function* interfaceArgument(occurrence: NodeRef, argument: NodeRef, authored: nu
 function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], endpoint: HirCallableEndpoint,
   signature: Signature, original: Signature, advertised: Signature, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
-  transport: "inferred" | "authored" | "constructor"): ArgumentSteps<readonly ParameterMapping[]> {
+  transport: "inferred" | "selected" | "constructor"): ArgumentSteps<readonly ParameterMapping[]> {
   const split = advertised !== signature;
   if (split) {
     const read = admitTypePublicationStep(work.typeWork);
@@ -335,7 +335,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
           const slot = checked.kind === "spread" ? checked.tuple?.[argument.component] : undefined;
           if (slot === undefined || slot !== argument.value.type && readType(deps.types, slot).kind !== "open")
             return notDecidedYet("the actual inferred tuple slot embedding contribution", origin);
-        } else if (transport !== "constructor" || referenceShape) {
+        } else if (transport === "inferred" || referenceShape) {
           if ((!referenceShape && !nominalView) || checked.kind !== "value")
             return notDecidedYet("the actual inferred argument embedding contribution", origin);
           needsReferenceProof = referenceShape;
@@ -394,7 +394,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if ((transport === "authored" || transport === "constructor" && argument.component === null) && form !== "identity"
+    if ((transport === "selected" || transport === "constructor" && argument.component === null) && form !== "identity"
       && form !== "literal-fit" && form !== "integer-to-float" && form !== "optional-integer-literal")
       return notDecidedYet("the selected scalar transport to the physical formal", origin);
     if (form !== "identity" && (argument.component !== null || transport !== "inferred")) {
@@ -429,7 +429,7 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
   authored: boolean, contextOf: () => Result<RuleContext>): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
   const { candidate, signature, original, advertised } = ready;
   const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
-    checkedArguments, referenceArgument, work, authored ? "authored" : "inferred");
+    checkedArguments, referenceArgument, work, authored || input.receiver !== null ? "selected" : "inferred");
   if (parameters.kind === "refused") return parameters;
   const wider = advertised !== signature;
   if (wider) {

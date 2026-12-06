@@ -1103,12 +1103,13 @@ test("MIR storage exposure admits actual call operands and preserves the origina
 
 test("MIR missing API signatures retain physical receiver and every argument reference", () => {
   for (const passing of ["by-value", "borrow-shared"]) {
-    const { body, context } = callSetup(passing, 0, 1);
+    const { body, context } = callSetup(passing);
     same(verified(body, context), [], "the actual source call and API remain valid before the physical mutation");
     for (const signature of [identities.sigId(99), identities.sigId(-1)]) {
       const terminator = body.blocks[0].terminator;
       const resolution = { ...terminator.callee.resolution, decision: { ...terminator.callee.resolution.decision,
-        api: { ...terminator.callee.resolution.decision.api, signature } } };
+        api: { ...terminator.callee.resolution.decision.api, signature },
+        completion: { ...terminator.callee.resolution.decision.completion, signature } } };
       const changed = { ...body, blocks: [{ ...body.blocks[0], terminator: { ...terminator,
         callee: { ...terminator.callee, resolution }, receiver: { kind: "constant", constant: identities.constId(99) },
         arguments: passing === "by-value" ? [{ kind: "value", passing, operand: { kind: "constant", constant: identities.constId(99) } }]
@@ -1116,7 +1117,7 @@ test("MIR missing API signatures retain physical receiver and every argument ref
       } }, body.blocks[1]] };
       const at = { kind: "instruction", block: 0, statement: null };
       same(verified(changed, context), [expectedViolation("operand-resolves", at),
-        expectedViolation("operand-resolves", at), expectedViolation("operation-selected", at),
+        expectedViolation("operand-resolves", at), expectedViolation("call-receiver-exact", at), expectedViolation("operation-selected", at),
         expectedViolation("type-resolves", at, [{ kind: "number", value: signature }])],
       "an unavailable selected API cannot suppress either physical reference finding");
     }
@@ -3473,7 +3474,7 @@ test("MIR body receiver presence and exact storage are decided by its genuine so
     "wrong receiver storage complete vector");
 });
 
-function callSetup(passing = "by-value", result = 0, receiver = null) {
+function callSetup(passing = "by-value", result = 0) {
   const base = parsedBody();
   const context = sourceContext(base);
   const definition = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "callee", ordinal: 0 }] });
@@ -3500,7 +3501,7 @@ function callSetup(passing = "by-value", result = 0, receiver = null) {
   context.declarations.set(definition, { scope, parameterCount: 1, endpoints: [advertised, api] });
   const types = { terms: [...context.types.terms, { kind: "callable", calls: [identities.sigId(1)], constructs: [] }],
     signatures: [...context.types.signatures, { id: identities.sigId(1), declaration: definition, owner: null, composition: null,
-      kind: "call", typeParameters: [], receiver: receiver === null ? null : identities.tyId(receiver),
+      kind: "call", typeParameters: [], receiver: null,
       parameters: [{ declaration: definition, kind: "required", type: identities.tyId(1), passing, initializer: null, acceptsOmission: false }], result: identities.tyId(result) }] };
   const local = { id: identities.localId(0), storage: identities.tyId(1), role: { kind: "temporary" }, mode: "local", source: null, origin: base.blocks[0].origin };
   const place = { id: identities.placeId(0), storage: local.storage, base: { kind: "local", local: local.id }, origin: local.origin };
@@ -3510,7 +3511,7 @@ function callSetup(passing = "by-value", result = 0, receiver = null) {
   const body = { ...base, locals: [local], places: [place], constants: [constant], blocks: [
     { ...base.blocks[0], statements: [{ origin: local.origin, tir: base.blocks[0].tir, kind: "storage-live", local: local.id }],
       terminator: { origin: local.origin, tir: { body: base.body, node: identities.nodeId(2) }, kind: "call", step: null, callee: { kind: "direct", resolution: selected },
-        receiver: receiver === null ? null : { kind: "constant", constant: constant.id }, arguments: [mirArgument], destination: null,
+        receiver: null, arguments: [mirArgument], destination: null,
         next: identities.blockId(1), unwind: { kind: "escape" } } },
     { ...base.blocks[0], id: identities.blockId(1), terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(5) } } },
   ] };
@@ -4034,20 +4035,50 @@ test("MIR call receiver, complete physical arguments, exact passing and destinat
   const replace = delta => ({ ...body, blocks: [{ ...body.blocks[0], terminator: { ...body.blocks[0].terminator, ...delta } }, body.blocks[1]] });
   const at = { kind: "instruction", block: 0, statement: null };
   same(verified(replace({ receiver: { kind: "constant", constant: identities.constId(0) } }), context),
-    [expectedViolation("call-receiver-exact", at)], "unexpected receiver complete vector");
+    [expectedViolation("call-receiver-exact", at), expectedViolation("call-receiver-exact", at)], "neither the selected source nor the physical signature admits a receiver");
   same(verified(replace({ arguments: [] }), context), [expectedViolation("call-arguments-total", at)], "missing physical argument complete vector");
   same(verified(replace({ arguments: [{ ...body.blocks[0].terminator.arguments[0], passing: "move" }] }), context),
     [expectedViolation("argument-passing-exact", at, [{ kind: "number", value: 0 }])], "wrong passing complete vector");
-  const withReceiver = callSetup("by-value", 0, 1);
-  same(verified(withReceiver.body, withReceiver.context), [], "exact separate receiver valid");
-  const absent = { ...withReceiver.body, blocks: [{ ...withReceiver.body.blocks[0], terminator: { ...withReceiver.body.blocks[0].terminator, receiver: null } }, withReceiver.body.blocks[1]] };
-  same(verified(absent, withReceiver.context), [expectedViolation("call-receiver-exact", at)], "missing required receiver complete vector");
   const valued = callSetup("by-value", 1);
   const validDestination = { ...valued.body, blocks: [{ ...valued.body.blocks[0], terminator: { ...valued.body.blocks[0].terminator, destination: identities.placeId(0) } }, valued.body.blocks[1]] };
   same(verified(validDestination, valued.context), [], "explicit exact call destination valid");
   const wrongDestination = { ...validDestination, locals: [{ ...validDestination.locals[0], storage: identities.tyId(2) }],
     places: [{ ...validDestination.places[0], storage: identities.tyId(2) }] };
   same(verified(wrongDestination, valued.context), [expectedViolation("call-destination-type", at)], "wrong destination type full vector");
+});
+
+test("a bound receiver call uses its native applied formal for the physical argument", async () => {
+  const fixture = await loadFrontFixture();
+  const { checkedMir } = await import("./fixtures/verified-source-mir.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  for (const [formal, source, conversion] of [["T", "other", null], ["number", "other", "integer-to-float"], ["number", "1.25", "literal-fit"]]) {
+    const library = fixture.sdk.barebonesLibContent.replace("length: number;", `length: number; choose(input: ${formal}): T;`);
+    const input = await nativeInt32Input(fixture, `export function run(values: Native[], other: Native): Native { return values.choose(${source}); }`,
+      true, ["run"], {}, [{ name: "lib.es5.d.ts", text: library }]);
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const call = caller.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+    const decision = call.callee.resolution.decision;
+    const mapping = decision.parameters[0];
+    const parameter = published.value.index.types.signatures[decision.completion.signature].parameters[0];
+    assert.equal(mapping.kind, conversion === null ? "argument" : "converted-argument");
+    if (conversion !== null) {
+      assert.equal(mapping.conversion.kind, conversion);
+      assert.equal(mapping.conversion.to, parameter.type);
+    }
+    assert.equal(call.receiver.kind, "place");
+    assert.equal(call.arguments[0].operand.kind, "place");
+    assert.equal(caller.mir.places[call.arguments[0].operand.place].storage, parameter.type);
+    if (conversion !== null) continue;
+    const { decoded, verify } = checkedMir(input, "run", 2);
+    const block = decoded.value.blocks.find(block => block.terminator.kind === "call");
+    const absent = structuredClone(decoded.value);
+    absent.blocks[block.id].terminator.receiver = null;
+    const expected = { rule: "call-receiver-exact", site: { kind: "instruction", body: absent.body, block: block.id, statement: null }, detail: [] };
+    assert.deepEqual(verify(absent).violations, [expected, expected]);
+  }
 });
 
 test("MIR exception storage uses canonical intrinsic unknown, not a target error type", () => {

@@ -1651,7 +1651,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     let declaredSignature: Signature | undefined;
     let effective = 0;
     const fixed = signature === null ? 0 : fixedFormalCount(signature);
-    if (endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null && signature.typeParameters.length === 0)
+    if (receiverNode === null && endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null && signature.typeParameters.length === 0)
       for (const [authored, argument] of arguments_.entries()) {
       const index = effective;
       if (index >= fixed) break;
