@@ -1,10 +1,11 @@
 import type { ErrorValue, Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
+import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
-  ProtocolContributionScheme, ProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
+  ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
@@ -44,9 +45,38 @@ function one(key: ContributionKey, reads: readonly number[], bounds: readonly nu
   return ok([{ key, reads, bounds, constraint: reference }]);
 }
 
-export function decideProtocol(deps: RulesDeps, input: ProtocolInput, work: RuleWork): Result<RuleOutcome<OperationDecision>> {
+export function decideProtocol(deps: RulesDeps, input: ReachedProtocolInput, work: RuleWork): Result<RuleOutcome<OperationDecision>> {
   const before = admitTypePublicationStep(work.typeWork, 9);
   if (before !== null) return refuseTypeConstruction(work.typeWork, before, input.context.origin, work.unit);
+  if (input.kind === "await") {
+    const { source, context, subject, thrown } = input;
+    const proof = admitTypePublicationStep(work.typeWork, 8);
+    if (proof !== null) return refuseTypeConstruction(work.typeWork, proof, context.origin, work.unit);
+    const fact = source.tsonic.protocol;
+    const failure = readType(deps.types, thrown.type);
+    if (source.id !== context.occurrence.node || fact.kind !== "available" || fact.value.kind !== "await"
+      || fact.value.subject !== source.expression.id || subject?.component.kind !== "body"
+      || subject.component.value.body !== context.occurrence.body || subject.component.value.node !== fact.value.subject
+      || !input.asynchronous || input.operands.length !== 0 || input.yielded !== null || input.sent !== null || input.completion !== null
+      || failure.kind !== "intrinsic" || failure.intrinsic !== "unknown")
+      return callerDefect("an await requires its own completed checked source, solved operand and thrown channel", context.origin);
+    const route = fact.value.route;
+    if (route.kind === "thenable") return notDecidedYet("the selected structural then method and fulfilment callback", context.origin);
+    let result = subject.type;
+    if (route.kind === "native-promise") {
+      const projected = checkedPromiseCompletionOf(route, subject.type, viewTypes(deps.types), count => admitTypePublicationStep(work.typeWork, count));
+      if (projected.kind === "resource-stop") return refuseTypeConstruction(work.typeWork, projected.stop, context.origin, work.unit);
+      if (projected.value === null) return callerDefect("the solved await operand must apply the selected promise declaration", context.origin);
+      result = projected.value;
+    }
+    const retained = admitTypePublicationStep(work.typeWork, 16, 9);
+    if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, context.origin, work.unit);
+    const operands = [subject.type];
+    return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "protocol", protocol: "await",
+      asynchronous: true, value: result, completion: result, yielded: null, sent: null, thrown: thrown.type,
+      steps: [{ role: "await", operation: { kind: "await", route: route.kind }, operands, result }] },
+      operands, result, execution: { kind: "suspension" } } });
+  }
   if (input.kind !== "yield") return notDecidedYet("the selected " + input.kind + " protocol", input.context.origin);
   const { subject, operands, yielded, completion, sent, thrown, asynchronous } = input;
   if (asynchronous) return notDecidedYet("the selected asynchronous yield operand and its completion", input.context.origin);
@@ -69,10 +99,18 @@ export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
     enumerate: input => {
       const { constraint, group, reference } = input;
       const { occurrence, subject, result } = constraint;
-      if (constraint.operands.length !== 0 || (constraint.protocol !== "yield"
+      if (constraint.operands.length !== 0 || (constraint.protocol !== "yield" && constraint.protocol !== "await"
         && (constraint.protocol !== "iterate" || constraint.asynchronous || subject === null)))
         return callerDefect("a protocol contribution must retain its selected operands and result", null);
       const evidence = positions(deps, input.evidence, subject === null ? [result] : [subject, result], occurrence);
+      if (constraint.protocol === "await") {
+        const output = variableOf(deps, result, occurrence, group);
+        if (!constraint.asynchronous || subject === null || output === null)
+          return callerDefect("a reached await requires its operand and owned result variable", null);
+        const read = variableOf(deps, subject, occurrence, group);
+        return input.remainingContributions === 0 ? ok([]) : one({ node: occurrence, candidate: null, role: { kind: "protocol" } },
+          read === null ? [] : [read], [output], reference);
+      }
       if (evidence.some(value => variableOf(deps, value.value.type, occurrence, group) !== null))
         return callerDefect("iterator selection uses completed checker types, not open variables", null);
       if (input.remainingContributions === 0) return ok([]);
@@ -80,6 +118,20 @@ export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
     },
     evaluate: (input, selection) => {
       const evidence = mergeErrors(input.evidence);
+      if (input.constraint.protocol === "await") {
+        const { contribution, constraint } = input;
+        const variable = variableOf(deps, constraint.result, constraint.occurrence, null);
+        if (variable === null) return callerDefect("an await must publish to its actual result variable", null);
+        if ("causes" in selection) return ok(selectionError(internType(deps.types, { kind: "error" }), evidence ?? selection,
+          constraint.occurrence, contribution.key, variable));
+        if (!("kind" in selection) || selection.kind !== "decided" || evidence !== null
+          || selection.decision.operation.kind !== "protocol" || selection.decision.operation.protocol !== "await"
+          || selection.decision.execution.kind !== "suspension") return callerDefect("an await needs its selected suspension", null);
+        const decision = selection.decision;
+        return ok({ bounds: [bound(contribution.key, variable, "producer", {
+          value: resultEvidence(deps, decision.result, constraint.occurrence, []), error: null })],
+          decision: { kind: "protocol", operation: decision }, selectedCandidate: null });
+      }
       if ("causes" in selection)
         return ok({ bounds: [], decision: { kind: "error", error: evidence ?? selection }, selectedCandidate: null });
       if ("kind" in selection) {

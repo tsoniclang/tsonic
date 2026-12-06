@@ -651,13 +651,16 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("bindings", () => bindingsWire, value => value.bindings, bindings => finish(() => ({ kind: "core", declaration, bindings })))));
 
   const protocolCompletion = record<ProtocolStepOperation & { readonly kind: "completion" }>("completion", () => finish(() => ({ kind: "completion" })));
+  const protocolAwait = record<Extract<ProtocolStepOperation, { readonly kind: "await" }>>("await", () =>
+    field("route", () => literals(["immediate", "native-promise"]), value => value.route, route => finish(() => ({ kind: "await", route }))));
 
   const protocolOperationWire: Wire<ProtocolStepOperation> = variants([
-    choice("call", () => protocolCall), choice("core", () => protocolCore), choice("completion", () => protocolCompletion),
+    choice("call", () => protocolCall), choice("core", () => protocolCore), choice("await", () => protocolAwait), choice("completion", () => protocolCompletion),
   ], (value, path, next) => {
     switch (value.kind) {
       case "call": return protocolCall.write(value, path, next);
       case "core": return protocolCore.write(value, path, next);
+      case "await": return protocolAwait.write(value, path, next);
       case "completion": return protocolCompletion.write(value, path, next);
     }
   });

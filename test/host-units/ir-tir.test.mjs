@@ -9503,14 +9503,17 @@ test("a typed protocol cannot replace a genuine authored nonprotocol expression"
     fixture.outerNodes.set(node.id, node);
     fixture.itemNodes.get(fixture.definition).set(node.id, node);
   }
+  const missingStep = nodeViolation("protocol-total", expressionId,
+    "an await must retain its checked mechanism, actual operand and completed native result");
   assertCompleteValue(verifyBody(input, body), [
     nodeViolation("kind-children-shape", statementId, "typed syntax does not retain the authored kind, fields and child presence"),
     nodeViolation("kind-children-shape", expressionId, "typed syntax does not retain the authored kind, fields and child presence"),
+    missingStep,
   ]);
   checked.kind = "AwaitExpression";
   checked.tsonic = { core: emptyCore(), ...checkedValue(3),
     protocol: available({ kind: "await", subject: operandId, completion: 3, route: { kind: "immediate" } }) };
-  assertCompleteValue(verifyBody(input, body), []);
+  assertCompleteValue(verifyBody(input, body), [missingStep]);
 });
 
 test("F4 a real spread protocol's saved input retains the actual nullable channels", () => {

@@ -12,7 +12,8 @@ import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, is
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
-import { integerEmbeddingMatches } from "../ir-infer/index.js";
+import { integerEmbeddingMatches, intrinsicAwaitRouteOf } from "../ir-infer/index.js";
+import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
@@ -2167,6 +2168,28 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       ? "protocol" in original ? original.protocol : null
       : "disposal" in original ? original.disposal[protocol.ordinal] : null;
     verifyProtocolRecord(protocol.value, protocol.node, captured?.kind === "available" ? captured.value : null, input.types, emit);
+    if (protocol.node.kind === "AwaitExpression") {
+      const paid = admit({ kind: "source-field-proof", work: 28, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const site = captured?.kind === "available" ? captured.value : null;
+      const result = protocol.value;
+      const step = result.steps[0];
+      const selected = step?.operation.decision;
+      const operand = protocol.node.expression;
+      const type = typedValueOf(operand)?.convertedType;
+      const projection = site?.kind === "await" && site.route.kind === "native-promise" && type !== undefined
+        ? checkedPromiseCompletionOf(site.route, type, input.types, work => admit({ kind: "source-field-proof", work, records: 0 })) : null;
+      if (projection?.kind === "resource-stop") return projection;
+      const completion = site?.kind === "await" && site.route.kind === "immediate" ? type : projection?.value;
+      const owner = inventory.original?.suspension;
+      if (site?.kind !== "await" || site.subject !== operand.id || owner == null || owner.kind === "generator" || !body.asynchronous
+        || selected === undefined || step?.role !== "await" || step.callee !== null || result.steps.length !== 1
+        || intrinsicAwaitRouteOf(selected) !== site.route.kind || selected.operands[0] !== type || selected.result !== completion
+        || selected.operation.kind !== "protocol" || selected.operation.thrown !== result.thrown
+        || !result.asynchronous || result.sent !== null || result.value !== completion || result.completion !== completion
+        || protocol.node.tsonic.type !== completion)
+        emit("protocol-total", protocol.node, "an await must retain its checked mechanism, actual operand and completed native result");
+    }
     if (protocol.node.kind === "YieldExpression" && protocol.node.asteriskToken === null) {
       const paid = admit({ kind: "source-field-proof", work: 12, records: 0 });
       if (paid !== null) return { kind: "resource-stop", stop: paid };

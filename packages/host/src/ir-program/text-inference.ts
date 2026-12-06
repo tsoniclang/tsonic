@@ -749,6 +749,8 @@ export function textProtocolStepOperation(value: ProtocolStepOperation): TextWor
       field("declaration", identity("def", value.declaration)),
       field("bindings", textBindingVector(value.bindings)),
     ]);
+      case "await":
+        return record(value.kind, [field("route", token(value.route))]);
       case "completion":
         return record(value.kind, []);
     }

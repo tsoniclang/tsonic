@@ -1063,20 +1063,28 @@ test("an optional reference store retains the qualified field and the single nat
     assert.equal(rejected.violations.some(row => row.rule === "operation-type" && row.detail.some(detail => detail.kind === "text"
       && detail.value.startsWith("an absence write to an optional reference"))), true);
 
-    const account = createTypedAccount(input);
-    const admit = tirReadyReadAdmission(account);
-    let cutoff = null;
-    let refused = false;
-    const stopped = verifyTir(proof, request => {
-      assert.equal(refused, false, "no next admission after the first proof refusal");
-      if (request.kind !== "source-field-proof") return admit(request);
-      cutoff = chargeWork(account, input.limits.dataflow.maximumWork);
-      refused = true;
-      assert.notEqual(cutoff, null);
-      return cutoff;
-    })(candidate);
-    assert.equal(stopped.kind, "resource-stop");
-    assert.equal(stopped.stop === cutoff, true);
+    const full = tirReadyReadAdmission(createTypedAccount(input));
+    let proofReads = 0;
+    assert.deepEqual(verifyTir(proof, request => {
+      if (request.kind === "source-field-proof") proofReads++;
+      return full(request);
+    })(candidate), { kind: "complete", violations: [] });
+    assert.ok(proofReads > 1);
+    for (let limit = 0; limit < proofReads; limit++) {
+      const account = createTypedAccount(input);
+      const admit = tirReadyReadAdmission(account);
+      let seen = 0;
+      let cutoff = null;
+      const stopped = verifyTir(proof, request => {
+        assert.equal(cutoff === null, true, "no next admission after the first proof refusal");
+        if (request.kind !== "source-field-proof" || seen++ !== limit) return admit(request);
+        cutoff = chargeWork(account, input.limits.dataflow.maximumWork + 1);
+        assert.notEqual(cutoff, null);
+        return cutoff;
+      })(candidate);
+      assert.equal(stopped.kind, "resource-stop");
+      assert.equal(stopped.stop === cutoff, true);
+    }
   }
 });
 

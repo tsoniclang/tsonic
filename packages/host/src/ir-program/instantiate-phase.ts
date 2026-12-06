@@ -311,6 +311,10 @@ function prepareProtocolStep(scan: ProjectionInventory, read: () => ProtocolStep
             return { kind: "copied", value: image => ({ role, operands: operands(image), result: result(image),
               operation: { kind: "core", declaration, bindings: bindings(image) } }) };
           }));
+        case "await": return paidPhase<ProtocolStepDecision>(scan, 2, () => {
+          const route = operation.route;
+          return { kind: "copied", value: image => ({ role, operands: operands(image), result: result(image), operation: { kind: "await", route } }) };
+        });
         case "completion": {
           const stop = inventoryRecord(scan, 1);
           return stop === null ? { kind: "copied", value: image => ({ role, operands: operands(image), result: result(image), operation }) }

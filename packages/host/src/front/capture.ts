@@ -3159,7 +3159,8 @@ function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId
   const parent = scope.tables.components[position];
   if (parent === undefined) return throwInvariant(invariant("A recursive merged interface needs its actual captured position."));
   const sourceNode = source === null ? undefined : admittedTypeUse(scope, source);
-  const written = writtenApplication(scope, sourceNode);
+  const written = writtenApplication(scope, unparenthesizedType(scope, sourceNode));
+  if (scope.meter.refusal !== null) return null;
   let direct: readonly (Node | undefined)[] = [];
   if (written !== null && written.arguments.length !== 0) {
     if (!admit(scope, "edges")) return null;

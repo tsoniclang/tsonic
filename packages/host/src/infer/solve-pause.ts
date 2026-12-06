@@ -4,6 +4,7 @@ import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js"
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, IteratorResultRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest, TypeEvidence } from "../ir-types/contract.js";
+import type { HirNode } from "../ir-hir/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
 
@@ -14,6 +15,8 @@ export interface DirectYieldChannels {
 }
 
 export type Reached =
+  | { readonly kind: "await"; readonly constraint: ProtocolConstraint; readonly origin: Origin; readonly thrown: TypeEvidence;
+      readonly node: Extract<HirNode, { readonly kind: "AwaitExpression" }>; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly method: BoundMethodCallee | null }
   | { readonly kind: "index"; readonly constraint: Extract<Constraint, { readonly kind: "index" }>;

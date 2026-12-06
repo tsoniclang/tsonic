@@ -464,10 +464,11 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   const protocolStepRoleSchema = enumSchema("ProtocolStepRole", ["acquire","next","done","value","finish","fail","await","dispose","completion"]);
 
   const protocolStepOperationSchema: RecordSchema<ProtocolStepOperation> = unionSchema<ProtocolStepOperation>("ProtocolStepOperation",
-    () => [protocolCallSchema, protocolCoreSchema, protocolCompletionSchema], value => {
+    () => [protocolCallSchema, protocolCoreSchema, protocolAwaitSchema, protocolCompletionSchema], value => {
     switch (value.kind) {
       case "call": return protocolCallSchema.stage(value);
       case "core": return protocolCoreSchema.stage(value);
+      case "await": return protocolAwaitSchema.stage(value);
       case "completion": return protocolCompletionSchema.stage(value);
     }
   });
@@ -481,6 +482,12 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     const declaration = read("declaration", () => defSchema, value => value.declaration);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
     return { fields: [declaration, bindings], value: () => ({ kind: "core", declaration: declaration.value(), bindings: bindings.value() }) };
+  });
+
+  const awaitRouteSchema = enumSchema("IntrinsicAwaitRoute", ["immediate", "native-promise"]);
+  const protocolAwaitSchema = recordSchema<Extract<ProtocolStepOperation, { readonly kind: "await" }>>("ProtocolAwait", "await", read => {
+    const route = read("route", () => awaitRouteSchema, value => value.route);
+    return { fields: [route], value: () => ({ kind: "await", route: route.value() }) };
   });
 
   const protocolCompletionSchema = recordSchema<ProtocolCompletionRecord>("ProtocolCompletion", "completion", () => {

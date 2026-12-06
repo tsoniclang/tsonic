@@ -20,7 +20,7 @@ const owner = "packages/host/src/ir-infer";
 const emitted = resolve(repository, "packages/host/dist/ir-infer");
 const runtimeNames = ["index", "print", "parse", "text-data", "text-decisions", "text-evidence", "text-capture-values", "text-pointers",
   "text-captures", "text-constraints", "text-contributions", "text-decision-values", "text-rule-inputs", "text-invocations", "text-operations",
-  "verify", "verify-contributions", "verify-solution", "inferred-parts", "capture-law", "embedding", "text-errors"];
+  "verify", "verify-contributions", "verify-solution", "inferred-parts", "capture-law", "embedding", "suspension", "text-errors"];
 const runtimeFiles = runtimeNames.map(name => resolve(emitted, `${name}.js`));
 const ownedSources = ["contract", ...runtimeNames].map(name => `${owner}/${name}.ts`).sort();
 const dependencies = ["ids", "diag", "ir-types", "ir-hir", "step"];
@@ -122,7 +122,7 @@ function verificationInput(records = {}) {
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
     readySourceField: () => null, readyStaticField: () => null,
-    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, checkedAwaitOf: () => null,
     constructionOf: () => null, nativeMethodOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
@@ -4202,6 +4202,22 @@ test("the public runtime index contains exactly its approved canonical own-contr
     constraints: [{ ...constraintSet(), evidence: [inferenceValue()] }], solution: null }), [],
     "Real type evidence without a binding vector contributes no invented binding owner.");
   exercisedPorts.add("inferenceBindingSites");
+  for (const [route, result] of [["immediate", 3], ["native-promise", 4]]) {
+    const step = { role: "await", operation: { kind: "await", route }, operands: [3], result };
+    const operation = { kind: "protocol", protocol: "await", asynchronous: true, value: result, completion: result,
+      sent: null, yielded: null, thrown: 1, steps: [step] };
+    const decision = { kind: "selected", operation, result, operands: [3], execution: { kind: "suspension" } };
+    assert.equal(product.intrinsicAwaitRouteOf(decision), route);
+    for (const changes of [{ steps: [] }, { asynchronous: false }, { sent: 3 }, { yielded: 3 },
+      { completion: 8 }, { steps: [{ ...step, operands: [1] }] }, { steps: [{ ...step, role: "next" }] },
+      { steps: [{ ...step, operation: { kind: "completion" } }] }])
+      assert.equal(product.intrinsicAwaitRouteOf({ ...decision, operation: { ...operation, ...changes } }), null);
+    assert.equal(product.intrinsicAwaitRouteOf({ ...decision, execution: { kind: "pure" } }), null);
+    if (route === "native-promise")
+      assert.equal(product.intrinsicAwaitRouteOf({ ...decision, operation: { ...operation,
+        steps: [{ ...step, operation: { kind: "await", route: "immediate" } }] } }), null);
+  }
+  exercisedPorts.add("intrinsicAwaitRouteOf");
   const from = { root: { kind: "body", value: { body, node: 0 } }, path: [] }, to = { ...from, path: [{ kind: "parameter", signature: 0, index: 0 }] };
   for (const [flow, fit] of [[{ kind: "fits" }, "integer-widen"], [{ kind: "checked", failure: "unwind" }, "integer-check-unwind"],
     [{ kind: "checked", failure: "abort" }, "integer-check-abort"]]) {
@@ -4217,7 +4233,7 @@ test("the public runtime index contains exactly its approved canonical own-contr
   deepEqual(Object.keys(product).sort(), ["parseConstraints", "parseContributions", "parseInferenceGroup", "parseSolution",
     "printConstraints", "printContributions", "printInferenceGroup", "printSolution", "verifyInference", "inferredPartsOf", "inferredPartKey",
     "compareContributionKeys", "captureRequiresLocation", "sameCaptureSource", "inferenceBindingSites", "integerArgumentFitOf",
-    "isIntegerArgumentFit", "integerEmbeddingMatches", "scalarEmbeddingOf"].sort(), "The exact current canonical public ports are exported.");
+    "isIntegerArgumentFit", "integerEmbeddingMatches", "scalarEmbeddingOf", "intrinsicAwaitRouteOf"].sort(), "The exact current canonical public ports are exported.");
   deepEqual(readdirSync(resolve(repository, owner)).filter(name => name.endsWith(".ts")).sort(),
     ["contract.ts", ...runtimeNames.map(name => `${name}.ts`)].sort());
 });
@@ -4882,7 +4898,7 @@ test("semantic inference values retain every original cause and position through
 });
 
 test("the independent logic inventory includes every approved port and every named final-record rule", () => {
-  assert.equal(exercisedPorts.size, 19);
+  assert.equal(exercisedPorts.size, 20);
   deepEqual([...inputArms.constraints].sort(), ["eq", "flow", "literal", "op", "member", "index", "call", "construct",
     "construct-literal", "protocol", "refine", "discharge", "default", "closure"].sort());
   deepEqual([...inputArms.variables].sort(), ["signature", "local", "binder", "literal"].sort());

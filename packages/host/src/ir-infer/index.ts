@@ -1,4 +1,5 @@
 import type {
+  IntrinsicAwaitRouteOf,
   CaptureRequiresLocation, SameCaptureSource, InferenceBindingSites, IntegerArgumentFitOf, IntegerEmbeddingMatches, IsIntegerArgumentFit, ScalarEmbeddingOf,
   ParseConstraints, ParseContributions, ParseInferenceGroup, ParseSolution,
   PrintConstraints, PrintContributions, PrintInferenceGroup, PrintSolution, VerifyInference, InferredPartsOf, InferredPartKey, CompareContributionKeys,
@@ -10,9 +11,11 @@ import { inferredPartsOf as partsOf, inferredPartKey as partKey } from "./inferr
 import { compareContribution } from "./verify-contributions.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { visitBindings } from "./verify-solution.js";
+import { intrinsicAwaitRouteOf as awaitRoute } from "./suspension.js";
 import { integerArgumentFitOf as integerFit, integerEmbeddingMatches as matchesInteger, isIntegerArgumentFit as integerFitKind, scalarEmbeddingOf as scalarEmbedding } from "./embedding.js";
 
 export const scalarEmbeddingOf: ScalarEmbeddingOf = scalarEmbedding;
+export const intrinsicAwaitRouteOf: IntrinsicAwaitRouteOf = awaitRoute;
 export const integerArgumentFitOf: IntegerArgumentFitOf = integerFit;
 export const integerEmbeddingMatches: IntegerEmbeddingMatches = matchesInteger;
 export const isIntegerArgumentFit: IsIntegerArgumentFit = integerFitKind;

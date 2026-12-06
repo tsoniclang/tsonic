@@ -344,7 +344,17 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
         }
         for (const part of value.parts) types.add(part.type);
         break;
-      case "member": case "call": case "construct": case "protocol": return null;
+      case "protocol": {
+        if (value.protocol !== "await" || current !== root) return null;
+        const result = input.types.terms[value.result];
+        const variable = result?.kind === "open" ? inventory.variables.get(result.variable) : undefined;
+        if (value.subject === null || result?.kind !== "open" || result.group !== input.group.id
+          || variable?.kind !== "local" || variable.local !== null || nodeKey(variable.occurrence) !== nodeKey(value.occurrence)
+          || bounds.size !== 1 || !bounds.has(result.variable) || reads.includes(result.variable)) return false;
+        types.add(value.subject);
+        break;
+      }
+      case "member": case "call": case "construct": return null;
     }
   }
   for (const variable of variables) if (!bounds.has(variable)) return false;

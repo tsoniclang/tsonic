@@ -262,6 +262,9 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       }, inference.readyStaticField, occurrence => {
         const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
         return node?.kind === "ForOfStatement" && node.tsonic.iteration.kind === "available" ? node.tsonic.iteration.value : null;
+      }, occurrence => {
+        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
+        return node?.kind === "AwaitExpression" ? node : null;
       });
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
       diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };

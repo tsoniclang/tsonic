@@ -3,6 +3,7 @@ import type { ArrayLiteralExpression, BindingPattern, CheckedPhase, HirNode, Par
 import { binaryOperatorOf, checkedContextualTupleAssertionOf, checkedLayoutRoleOf, compoundAssignmentOperatorOf,
   prefixOperatorOf, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { Origin } from "../ids/contract.js";
+import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, MemberDecision, NativeArrayConstructionOperation, OperationDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { BindingScope, BodyInstance, TypeComponent, TypeEvidence, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, optionalValueDomainOf, readLexicalTypeSupport } from "../ir-types/index.js";
@@ -918,9 +919,10 @@ export const verifyOperationShape = (operation: TypedOperation, node: TirNode, e
   if ((identity.kind === "exact-array-construction") !== (decision.execution.kind === "array-initialization")
     || identity.kind === "exact-array-construction" && node.kind !== "ArrayLiteralExpression")
     emit("operation-type", node, "staged array initialization belongs only to its actual construction");
-  if (decision.execution.kind === "suspension" && (identity.kind !== "protocol" || identity.protocol !== "yield"
+  if (decision.execution.kind === "suspension" && !(node.kind === "AwaitExpression" && operation.permissionScope === null
+    && intrinsicAwaitRouteOf(decision) !== null) && (identity.kind !== "protocol" || identity.protocol !== "yield"
     || identity.asynchronous || identity.steps.length !== 0 || node.kind !== "YieldExpression" || node.asteriskToken !== null))
-    emit("operation-type", node, "a direct suspension requires the selected synchronous yield occurrence");
+    emit("operation-type", node, "a direct suspension requires its selected await or synchronous yield occurrence");
   if (identity.kind === "conversion" && (decision.operands.length !== 1 || decision.operands[0] !== identity.from || decision.result !== identity.to)) {
     emit("operation-type", node, "conversion operation does not retain its explicit operand and result endpoints");
   }

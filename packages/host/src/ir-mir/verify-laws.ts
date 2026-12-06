@@ -9,6 +9,7 @@ import type {
   MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStatement, MirStepRef, MirVerificationContext, MirViolationSite,
 } from "./contract.js";
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
+import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
 import type { ControlFlow, FallbackRegion, MirArgumentTransfers, SelectedOperandSource, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
@@ -1006,18 +1007,25 @@ export function verifyLaws(
         // Law 5: a suspension stands only in a body that can suspend.
         if (!context.source.asynchronous) reportAt("suspension-admitted", block.id, null);
         if (source === undefined) break;
-        // An await at a node whose protocols list an await step is that step; where the node's await protocol lists
-        // no step, the await names the protocol.
         const reference = terminator.step;
         if (reference === null) {
-          if (hasRole(source, "await") || source.protocols.some(protocol => protocol.kind === "await")) reportAt("protocol-step-exact", block.id, null);
+          if (source.node.kind === "AwaitExpression" || hasRole(source, "await") || source.protocols.some(protocol => protocol.kind === "await"))
+            reportAt("protocol-step-exact", block.id, null);
           break;
         }
         const selected = named(reference, source);
-        const protocol = densePosition(reference.protocol, source.protocols.length) ? source.protocols[reference.protocol] : undefined;
-        const agrees = selected !== undefined ? selected.role === "await"
-          : protocol !== undefined && protocol.kind === "await" && protocol.steps.length === 0 && reference.step === 0;
-        if (!agrees) reportAt("protocol-step-exact", block.id, null);
+        if (selected?.role !== "await") reportAt("protocol-step-exact", block.id, null);
+        else if (source.node.kind === "AwaitExpression") {
+          chargeWork(meter, 6);
+          if (meter.exhausted) return violations;
+          const protocol = source.protocols[reference.protocol];
+          const action = protocol?.steps[reference.step];
+          const decision = action?.operation.decision;
+          if (protocol?.kind !== "await" || !protocol.asynchronous || protocol.steps.length !== 1 || action?.callee !== null
+            || decision === undefined || (decision.execution.kind !== "invocation" || decision.execution.failure !== "unwind")
+              && intrinsicAwaitRouteOf(decision) === null)
+            reportAt("protocol-step-exact", block.id, null);
+        }
         break;
       }
       case "yield": case "delegate": {

@@ -891,6 +891,9 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
         evidence: evidence.slice(offset, offset + constraint.parts.length + (constraint.destination === null ? 1 : 2)) };
     if (constraint.kind === "protocol" && source.kind === "iteration" && constraint.protocol === "iterate")
       return { kind: "iteration", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2) };
+    if (constraint.kind === "protocol" && source.kind === "await" && constraint.protocol === "await")
+      return { kind: "await", constraint, origin: source.origin, node: source.node, thrown: source.thrown,
+        evidence: evidence.slice(offset, offset + 2) };
     if (constraint.kind === "protocol" && source.kind === "yield" && constraint.protocol === "yield")
       return { kind: "yield", constraint, source, evidence: evidence.slice(offset, offset + (constraint.subject === null ? 1 : 2)) };
     if (constraint.kind === "closure" && source.kind === "closure")
@@ -930,7 +933,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
       return deps.rules.constraints.closure.enumerate({ ...common, constraint: reached.constraint, origin: reached.origin, contextual }, { typeWork: deps.typeWork, unit });
     }
     case "index": return deps.rules.constraints.index.enumerate({ ...common, constraint: reached.constraint });
-    case "yield": case "iteration": return remainingContributions === 0
+    case "yield": case "await": case "iteration": return remainingContributions === 0
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
       : deps.rules.constraints.protocol.enumerate({ ...common, constraint: reached.constraint });
     case "op": return deps.rules.constraints.op.enumerate({ ...common, constraint: reached.constraint });
@@ -959,6 +962,21 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
   };
   switch (item.reached.kind) {
     case "iteration": return ruleDefect("a selected iterator contribution must use its actual role continuation");
+    case "await": {
+      const { constraint, node, thrown, origin, evidence } = item.reached;
+      const before = admitTypePublicationStep(deps.typeWork, 6, 4);
+      if (before !== null) return refuseTypeConstruction(deps.typeWork, before, origin, unit);
+      const input = { ...common, constraint };
+      const incoming = present(evidence[0], "the reached await operand");
+      const term = readType(deps.types, incoming.value.type);
+      const subject = term.kind === "open" ? present(reads.find(row => row.variable === term.variable), "the solved await operand") : incoming;
+      const error = subject.error ?? incoming.error;
+      if (error !== null) return deps.rules.constraints.protocol.evaluate(input, error);
+      const selected = deps.rules.protocol({ kind: "await", source: node, context: { occurrence: constraint.occurrence, origin,
+        bindings: constraint.bindings }, asynchronous: true, subject: { ...subject.value, component: incoming.value.component },
+        operands: [], yielded: null, sent: null, completion: null, thrown }, { typeWork: deps.typeWork, unit });
+      return selected.kind === "refused" ? selected : deps.rules.constraints.protocol.evaluate(input, selected.value);
+    }
     case "yield": {
       const { constraint, source, evidence } = item.reached;
       const before = admitTypePublicationStep(deps.typeWork, 3, 3);

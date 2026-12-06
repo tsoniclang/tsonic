@@ -5831,8 +5831,8 @@ test("S-6 using: disposal runs once on every exit, after the result is read and 
 // ---- WT-9 -----------------------------------------------------------------------------------
 
 test("an activated async body awaits its own handle, delivering its value only on resume", () => {
-  const selection = { kind: "await", asynchronous: true, steps: [], value: T.int32,
-    completion: T.void, sent: null, thrown: T.unknown };
+  const selection = protocol("await", [protocolStep("await", core("await", [T.unknown], T.int32, invoking("unwind", true)))],
+    T.int32, T.void, { asynchronous: true });
   const name = "suspension.direct";
   const builder = builders(name);
   const program = typedBody(name, { signature: signature(name, [["handle", T.unknown]], T.unknown), completion: T.int32,
@@ -5894,14 +5894,17 @@ test("the selected await step resumes or unwinds through its enclosing cleanup e
   assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error) && error.message.endsWith("operand, result and unwind"));
   change({ ...selection, steps: [step, step] });
   assert.throws(() => produced(deps, program.tir, []), notLoweredYet("an await protocol with separate selected calls or operations"));
+  change({ ...selection, steps: [] });
+  assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error) && error.message.endsWith("positively selected step"));
 });
 
 const getHandle = "suspension.create";
 const makeHandle = signature(getHandle, [], T.unknown);
 for (const kind of ["await", "yield"]) test(`a selected ${kind} cannot consume another equal-typed parameter or call result`, () => {
   const awaiting = kind === "await";
-  const selection = { kind, asynchronous: awaiting, steps: [], value: awaiting ? T.int32 : T.unknown,
-    completion: awaiting ? T.void : T.int32, sent: awaiting ? null : T.int32, thrown: T.unknown };
+  const selection = awaiting
+    ? protocol("await", [protocolStep("await", core("await", [T.unknown], T.int32, invoking("unwind", true)))], T.int32, T.void, { asynchronous: true })
+    : { kind, asynchronous: false, steps: [], value: T.unknown, completion: T.int32, sent: T.int32, thrown: T.unknown };
   for (const fromCall of [false, true]) {
     const name = `suspension.identity.${kind}.${fromCall}`;
     const builder = builders(name);

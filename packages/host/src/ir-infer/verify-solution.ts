@@ -8,13 +8,14 @@ import type {
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, PlacedSignature, ProtocolConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
-import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { integerArgumentFitOf, integerEmbeddingMatches, isIntegerArgumentFit } from "./embedding.js";
 import { printDocument } from "./print.js";
+import { intrinsicAwaitRouteOf } from "./suspension.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
 import type { Inventory, OwnedConstraint } from "./verify-contributions.js";
 
@@ -742,7 +743,9 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       if (nativeArray !== (task.value.execution.kind === "array-initialization")
         || nativeArray && constraint?.value.kind !== "construct-literal") emit(output, "operation-types", site, "execution");
       const directYield = operation.kind === "protocol" && operation.protocol === "yield" && operation.steps.length === 0;
-      if (directYield !== (task.value.execution.kind === "suspension"))
+      const awaitRoute = intrinsicAwaitRouteOf(task.value);
+      const intrinsicAwait = awaitRoute !== null;
+      if ((directYield || intrinsicAwait) !== (task.value.execution.kind === "suspension"))
         emit(output, "operation-types", site, "execution");
       if (directYield) {
         const original = constraint?.value;
@@ -756,6 +759,22 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
           || original.operands.length !== 0 || task.value.operands.length !== (original.subject === null ? 0 : 1)
           || original.subject !== null && (original.subject !== operation.value || original.subject !== task.value.operands[0]))
           emit(output, "protocol-channels", site, "yield");
+      }
+      if (constraint?.value.kind === "protocol" && constraint.value.protocol === "await") {
+        const original = constraint.value;
+        const node = input.checkedAwaitOf(original.occurrence);
+        const checked = node?.tsonic.protocol;
+        const source = checked?.kind === "available" && checked.value.kind === "await" ? checked.value : null;
+        const subject = original.subject === null ? undefined : context.finalizedType(original.subject);
+        const projected = source?.route.kind === "native-promise" && subject !== undefined
+          ? checkedPromiseCompletionOf(source.route, subject, input.types, () => null) : null;
+        const completion = source?.route.kind === "immediate" ? subject : projected?.kind === "complete" ? projected.value : null;
+        const thrown = operation.kind === "protocol" ? input.types.terms[operation.thrown] : null;
+        if (!intrinsicAwait || node?.id !== original.occurrence.node || node.expression.id !== source?.subject || !original.asynchronous
+          || original.operands.length !== 0 || subject === undefined || completion == null
+          || awaitRoute !== source?.route.kind || task.value.operands[0] !== subject || task.value.result !== completion
+          || context.finalizedType(original.result) !== completion
+          || thrown?.kind !== "intrinsic" || thrown.intrinsic !== "unknown") emit(output, "protocol-channels", site, "await");
       }
       if (operation.kind === "conversion") pending.push({ kind: "embedding", value: operation.embedding });
       if (operation.kind === "exact-array-construction") {

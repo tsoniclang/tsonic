@@ -77,16 +77,18 @@ test("a decoded callable end belongs to its checked body, not a sibling or modul
   }
 });
 
-test("a checked promise selects its completion from the actual applied operand", async () => {
+for (const merged of [false, true]) test(`a checked ${merged ? "merged" : "single-declaration"} promise selects its completion from the actual applied operand`, async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const input = await nativeInt32Input(fixture, `
     interface Other<T> { unbox(): T; }
+    ${merged ? "interface Other<T> { otherValue(): T; }" : ""}
     export async function load(handle: Promise<(Promise<Native>)>, crossed: Promise<Other<Native>>, value: Native): Promise<Native> {
       await handle; return value;
     }`, true, ["load"], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
-      + " interface Promise<T> { then(accept: (value:T) => void): void; }" }]);
+      + " interface Promise<T> { then(accept: (value:T) => void): void; }"
+      + (merged ? " interface Promise<T> { observe(): T; }" : "") }]);
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
   const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -98,6 +100,7 @@ test("a checked promise selects its completion from the actual applied operand",
   const table = fixture.types.viewTypes(source.value.types);
   const signature = table.signatures[callable.tsonic.signatures[0].signature];
   const [handle, crossed, scalar] = signature.parameters.map(row => row.type);
+  assert.equal(table.terms[handle].kind, merged ? "merged-interface" : "declared");
   assert.deepEqual(table.terms[scalar], { kind: "primitive", primitive: "int32" });
   assert.deepEqual(table.terms[completion], { kind: "primitive", primitive: "float64" });
   assert.notEqual(route.handle, handle);

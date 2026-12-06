@@ -6,6 +6,7 @@ import type { CallExpression } from "../ir-hir/contract.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
+import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirIndirectApplication, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
 import type { BodyEntrySelection, Execution, ReachedClass, ReachedInput } from "../ir-types/contract.js";
@@ -203,6 +204,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   const operation = (at: NodeRef, value: TypedOperation): DataflowStop | null => {
     const identity = value.decision.operation;
     if (identity.kind !== "library" && identity.kind !== "core" && identity.kind !== "protocol") return null;
+    if (identity.kind === "protocol" && identity.protocol === "await" && value.decision.execution.kind === "suspension") {
+      const stop = chargeWork(account, 18);
+      if (stop !== null) return stop;
+      if (intrinsicAwaitRouteOf(value.decision) !== null) return null;
+    }
     const lookup = chargeWork(account, 1);
     return lookup ?? entries(at, "protocol", deps.operationEntriesAt(at, value));
   };

@@ -1,5 +1,5 @@
 import { requirePresent } from "../diag/index.js";
-import type { TyId } from "../ids/contract.js";
+import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import type { Expression, NodeHeader } from "../ir-hir/contract.js";
 import type { TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { rawValueTypeOf } from "../ir-tir/index.js";
@@ -22,18 +22,16 @@ export function enterSuspension(lowering: Lowering, node: Suspension,
       return callerDefect("an await requires its own selected protocol in an asynchronous body", node.origin);
     const protocol = outcome.decision;
     if (result !== protocol.value) return callerDefect("an await destination must retain its selected result carrier", node.origin);
-    let input: TyId | null = null;
-    if (protocol.steps.length !== 0) {
-      const step = protocol.steps[0];
-      if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
-        return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
-      const operation = step.operation.decision;
-      if (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind")
-        return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
-      if (operation.result !== result || operation.operands.length !== 1 || operation.operands[0] === undefined)
-        return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
-      input = operation.operands[0];
-    }
+    const step = protocol.steps[0];
+    if (protocol.steps.length === 0) return callerDefect("an await requires a positively selected step", node.origin);
+    if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
+      return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+    const operation = step.operation.decision;
+    if (intrinsicAwaitRouteOf(operation) === null && (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind"))
+      return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
+    const input = operation.operands[0];
+    if (operation.result !== result || operation.operands.length !== 1 || input === undefined)
+      return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
     prepareValue(lowering, phase, node);
     lowering.work.push({ kind: "suspend", form: "await", node, result, input }, { kind: "expression", node: node.expression });
     return true;

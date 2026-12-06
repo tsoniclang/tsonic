@@ -65,7 +65,8 @@ type DraftConstraint =
   | Omit<LiteralConstraint, "destination"> & { readonly destination: Slot }
   | Omit<LiteralConstructionConstraint, "parts"> & { readonly parts: readonly DraftLiteralPart[] }
   | Omit<ClosureConstraint, "captures" | "completion"> & { readonly captures: readonly DraftCapture[]; readonly completion: Slot }
-  | DraftApplication | DefaultConstraint | ProtocolConstraint;
+  | DraftApplication | DefaultConstraint | ProtocolConstraint
+  | Omit<ProtocolConstraint, "protocol" | "subject"> & { readonly protocol: "await"; readonly subject: Slot };
 
 interface Draft {
   readonly body: HirBody;
@@ -438,7 +439,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || coalesce || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
-          || frame.node.kind === "ConditionalExpression"
+          || frame.node.kind === "ConditionalExpression" || frame.node.kind === "AwaitExpression"
           || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
           || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
           || frame.node.kind === "PropertyAccessExpression" && (frame.node.tsonic.role === "value"
@@ -553,6 +554,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       : constraint.kind === "op" ? { ...constraint, operands: constraint.operands.map(typeOf), result: typeOf(constraint.result) }
       : constraint.kind === "member" ? { ...constraint, receiver: typeOf(constraint.receiver), result: typeOf(constraint.result) }
       : constraint.kind === "index" ? { ...constraint, receiver: typeOf(constraint.receiver), key: typeOf(constraint.key) }
+      : constraint.kind === "protocol" && constraint.protocol === "await"
+        ? { ...constraint, subject: typeOf(present(constraint.subject ?? undefined, "an await operand slot")) }
       : constraint.kind === "literal" ? { ...constraint, destination: typeOf(constraint.destination) }
       : constraint.kind === "call" || constraint.kind === "construct" ? { ...constraint, application: { ...constraint.application,
         receiver: constraint.application.receiver === null ? null
@@ -1174,6 +1177,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
   if (node.kind === "YieldExpression") return directYield(walk, node);
+  if (node.kind === "AwaitExpression") return sourceAwait(walk, node);
   if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) return closureConstraint(walk, node);
   else if (node.kind === "Identifier") {
     if (authoredCallee) {
@@ -1723,6 +1727,35 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     }
     return returnValue(walk, node.expression);
   }
+  return undefined;
+}
+
+function sourceAwait(walk: Walk, node: Extract<HirNode, { readonly kind: "AwaitExpression" }>): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const stop = admitTypePublicationStep(deps.typeWork, 7);
+  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
+  const owner = walk.draft.body.suspension;
+  const protocol = node.tsonic.protocol;
+  const operand = node.expression;
+  if (owner === null || owner.kind === "generator" || protocol.kind !== "available" || protocol.value.kind !== "await")
+    return notInferredYet(PORT, "the checked await of its own asynchronous execution", node.origin);
+  if (protocol.value.subject !== operand.id)
+    return callerDefect(PORT, "an await must retain its own checked operand");
+  const reserve = admitTypePublicationStep(deps.typeWork, 11, 13);
+  if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, node.origin, unit);
+  const occurrence = refOf(walk, node);
+  const component = { kind: "body", value: occurrence } satisfies SourceNodeRef;
+  const subject = typeAt(walk, operand);
+  const result = present(walk.operators.get(node.id), "the open result of the actual await");
+  walk.draft.evidence.push({ type: subject, node: operand, component: { kind: "body", value: refOf(walk, operand) } },
+    { type: result, node, component });
+  walk.draft.constraints.push({ kind: "protocol", protocol: "await", occurrence, asynchronous: true,
+    subject, operands: [], result, bindings: walk.draft.bindings });
+  const unknown = internType(deps.types, { kind: "intrinsic", intrinsic: "unknown" });
+  walk.generation.selectionContexts.push({ kind: "await", occurrence, node, origin: node.origin,
+    thrown: evidenceOf(deps, group, unknown, node, component, null).value });
+  walk.typeOf.set(node.id, result);
   return undefined;
 }
 

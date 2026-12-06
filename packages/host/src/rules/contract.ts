@@ -4,7 +4,7 @@ import type {
   ApplicationDecision, BoundEmbedding, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
   EmbeddingDecision, IndexDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralFitInput,
   MemoryEquivalentInput, OperationDecision, OperatorInput,
-  ProtocolInput, ReadReferenceArgument, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
+  ReachedProtocolInput, ReadReferenceArgument, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
 } from "../ir-infer/contract.js";
 import type { Libraries } from "../libraries/contract.js";
 import type { MemberSuspension } from "./member-pause.js";
@@ -68,7 +68,8 @@ export type LiteralFit = (
 
 export type Protocols = (
   deps: RulesDeps,
-  input: ProtocolInput,
+  input: ReachedProtocolInput,
+  work: RuleWork,
 ) => Result<RuleOutcome<OperationDecision>>;
 
 export type Refinement = (

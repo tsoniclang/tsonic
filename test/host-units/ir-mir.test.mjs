@@ -4115,9 +4115,15 @@ for (const kind of ["await", "yield", "delegate"]) for (const handler of [false,
       parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
     const operand = { ...header(3, 2), kind: "TrueKeyword", tsonic: { role: "value", type: identities.tyId(1),
       convertedType: identities.tyId(1), conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" } } };
+    const value = operand.tsonic.type;
+    const intrinsic = { kind: "selected", operands: [value], result: value, execution: { kind: "suspension" },
+      operation: { kind: "protocol", protocol: "await", asynchronous: true, value, completion: value,
+        yielded: null, sent: null, thrown: identities.tyId(4),
+        steps: [{ role: "await", operation: { kind: "await", route: "immediate" }, operands: [value], result: value }] } };
     const payload = { type: identities.tyId(1), convertedType: identities.tyId(1), conversion: { kind: "identity" },
       narrowing: null, evidenceIndex: null, demand: { kind: "always" }, protocol: { kind: "decided", decision: {
-        kind, asynchronous: kind === "await", steps: [], value: identities.tyId(1), completion: identities.tyId(0),
+        kind, asynchronous: kind === "await", steps: kind === "await" ? [{ role: "await", callee: null,
+          operation: { decision: intrinsic, permissionScope: null } }] : [], value, completion: kind === "await" ? value : identities.tyId(0),
         sent: null, thrown: identities.tyId(4) } } };
     const expression = kind === "await" ? { ...header(2, 1), kind: "AwaitExpression", expression: operand, tsonic: payload }
       : { ...header(2, 1), kind: "YieldExpression", expression: operand, tsonic: payload,
@@ -4147,6 +4153,16 @@ for (const kind of ["await", "yield", "delegate"]) for (const handler of [false,
     const input = { ...context, source };
     const at = { kind: "instruction", block: 0, statement: null };
     same(verified(body, input), [], "complete suspension with explicit existing continuations");
+    if (kind === "await") {
+      const protocol = payload.protocol.decision;
+      const steps = protocol.steps;
+      protocol.steps = [];
+      same(verified(body, input), [expectedViolation("protocol-step-exact", at)], "no intrinsic await without a selected step");
+      protocol.steps = steps;
+      intrinsic.execution = { kind: "pure" };
+      same(verified(body, input), [expectedViolation("protocol-step-exact", at)], "an ordinary pure action is not an intrinsic suspension");
+      intrinsic.execution = { kind: "suspension" };
+    }
     const wrongStorage = index => ({ ...body,
       locals: locals.map((local, position) => position === index ? { ...local, storage: identities.tyId(2) } : local),
       places: places.map((place, position) => position === index ? { ...place, storage: identities.tyId(2) } : place) });

@@ -584,9 +584,9 @@ export interface LiteralFitInput {
   readonly destination: TypeEvidence;
 }
 
-export interface ProtocolInput {
+export interface ProtocolInput<Kind extends ProtocolKind = ProtocolKind> {
   readonly context: RuleContext;
-  readonly kind: ProtocolKind;
+  readonly kind: Kind;
   readonly asynchronous: boolean;
   readonly subject: TypeEvidence | null;
   readonly operands: readonly TypeEvidence[];
@@ -595,6 +595,9 @@ export interface ProtocolInput {
   readonly sent: TypeEvidence | null;
   readonly thrown: TypeEvidence;
 }
+
+export type ReachedProtocolInput = ProtocolInput<Exclude<ProtocolKind, "await">>
+  | (ProtocolInput<"await"> & { readonly source: Extract<HirNode, { readonly kind: "AwaitExpression" }> });
 
 export interface RefinementInput {
   readonly context: RuleContext;
@@ -823,7 +826,10 @@ export interface ProtocolStepDecision {
 export type ProtocolStepOperation =
   | { readonly kind: "call"; readonly application: ApplicationDecision }
   | { readonly kind: "core"; readonly declaration: DefId; readonly bindings: BindingVector }
+  | { readonly kind: "await"; readonly route: "immediate" | "native-promise" }
   | { readonly kind: "completion" };
+
+export type IntrinsicAwaitRouteOf = (decision: OperationDecision) => "native-promise" | "immediate" | null;
 
 export type OperationIdentity =
   | { readonly kind: "mixed-integer-comparison"; readonly operator: "<" | "<=" | ">" | ">=";
@@ -1322,7 +1328,7 @@ export interface RuleTable<State> {
   readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
-  readonly protocol: (input: ProtocolInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
+  readonly protocol: (input: ReachedProtocolInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null) => Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
@@ -1422,6 +1428,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
   readonly checkedIterationOf: (occurrence: NodeRef) => HirIteration | null;
+  readonly checkedAwaitOf: (occurrence: NodeRef) => Extract<HirNode, { readonly kind: "AwaitExpression" }> | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
   readonly constructionOf: ConstructionOf;
   readonly nativeMethodOf: NativeMethodOf;

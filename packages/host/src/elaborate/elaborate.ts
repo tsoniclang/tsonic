@@ -1,6 +1,7 @@
 import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
@@ -821,6 +822,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (decision.embedding.kind !== "identity")
         return notElaboratedYet("an authored literal that does not fit its selected native destination", origin);
       variables[position] = { kind: "contextual-literal", type: finalType(constraint.destination, origin), target: null };
+    } else if (constraint.kind === "protocol" && constraint.protocol === "await" && decision.kind === "protocol") {
+      const paid = admitTypePublicationStep(deps.typeWork, 13, 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+      const node = nodes[position];
+      const selected = decision.operation;
+      const fact = node?.kind === "AwaitExpression" ? node.tsonic.protocol : null;
+      if (node?.kind !== "AwaitExpression" || fact?.kind !== "available" || fact.value.kind !== "await"
+        || fact.value.subject !== node.expression.id || operations[position] !== undefined
+        || body.suspension == null || body.suspension.kind === "generator" || !constraint.asynchronous
+        || intrinsicAwaitRouteOf(selected) !== fact.value.route.kind || constraint.subject === null
+        || finalType(constraint.subject, origin) !== selected.operands[0] || finalType(constraint.result, origin) !== selected.result)
+        return callerDefect("an await requires its own selected operation, operand and result", origin);
+      operations[position] = { decision: selected, permissionScope: null };
     } else if (constraint.kind === "protocol" && constraint.protocol === "yield" && decision.kind === "protocol") {
       const paid = admitTypePublicationStep(deps.typeWork, 12, 1);
       if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
@@ -2182,6 +2196,23 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           visit(node.left);
         }
         return;
+      case "AwaitExpression": {
+        if (!building) { visit(node.expression); return; }
+        const paid = admitTypePublicationStep(deps.typeWork, 9, 6);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "elaborateBody", key: body.body });
+        const operation = operations[position];
+        const selected = operation?.decision;
+        const protocol = selected?.operation;
+        if (operation === undefined || selected === undefined || protocol?.kind !== "protocol" || protocol.protocol !== "await"
+          || selected.operands[0] !== operandType(node.expression))
+          return callerDefect("an await must evaluate its selected operand once", node.origin);
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: "AwaitExpression", expression: expressionOf(node.expression),
+          tsonic: { ...valueOf(position, selected.result, node.origin), protocol: { kind: "decided", decision: {
+            kind: "await", asynchronous: true, value: protocol.value, completion: protocol.completion, sent: null, thrown: protocol.thrown,
+            steps: [{ role: "await", operation, callee: null }] } } } };
+        return;
+      }
       case "YieldExpression": {
         if (node.asteriskToken !== null) return notElaboratedYet("the selected execution of a delegated iterator", node.origin);
         const operand = node.expression;

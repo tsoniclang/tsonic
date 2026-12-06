@@ -869,7 +869,7 @@ export function readCandidateEndpointText<Root>(cursor: Cursor, finish: (value: 
 }
 
 export function readProtocolStepOperationText<Root>(cursor: Cursor, finish: (value: ProtocolStepOperation) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["call","core","completion"]), label =>
+  return atomicText(cursor, next => choice(next, ["call","core","await","completion"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -882,6 +882,10 @@ export function readProtocolStepOperationText<Root>(cursor: Cursor, finish: (val
     fieldText<BindingVector, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readBindings, done), bindingsValue =>
       atomicText(cursor, next => closeRecord(next, fields), () =>
           acceptText({ kind: label, declaration: declarationValue, bindings: bindingsValue }, finish))));
+        case "await":
+          return fieldText<"immediate" | "native-promise", Root>(cursor, fields, "route", (next, done) =>
+            atomicText(next, input => choice(input, ["immediate","native-promise"]), done), route =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, route }, finish)));
         case "completion":
           return atomicText(cursor, next => closeRecord(next, fields), () =>
       acceptText({ kind: label }, finish));

@@ -408,7 +408,7 @@ export function decisionReferences(
           switch (step.operation.kind) {
             case "call": application(step.operation.application, site); break;
             case "core": vector(step.operation.bindings, step.operation.declaration, site); break;
-            case "completion": break;
+            case "await": case "completion": break;
           }
           if (meter.exhausted) return;
         }

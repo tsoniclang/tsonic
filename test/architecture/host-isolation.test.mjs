@@ -519,7 +519,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "text-syntax-statements.ts", "text-syntax-types.ts", "text-syntax-jsx.ts", "text-syntax-docs.ts",
       "verify.ts", "verify-occurrences.ts", "verify-applications.ts", "verify-instances.ts", "verify-interface.ts", "verify-class.ts", "verify-iterator.ts", "chapter-syntax.ts", "selection-key.ts", "syntax-compare.ts",
       ...["common", "docs", "jsx", "statements", "types", "values"].map(name => `syntax-compare-${name}.ts`)].map(name => `${host}/ir-tir/${name}`),
-    ...["capture-law.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
+    ...["capture-law.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "suspension.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
       "text-constraints.ts", "text-contributions.ts", "text-data.ts", "text-decision-values.ts",
       "text-decisions.ts", "text-evidence.ts", "text-invocations.ts", "text-operations.ts", "text-pointers.ts",
       "text-rule-inputs.ts", "verify-contributions.ts", "verify-solution.ts", "verify.ts"].map(name => `${host}/ir-infer/${name}`),

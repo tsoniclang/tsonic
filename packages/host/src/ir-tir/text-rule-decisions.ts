@@ -172,6 +172,9 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .field("bindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.bindings), value.declaration), lazyReader(() => read.work_BindingVector.reader))
     .finish((field_declaration, field_bindings) => ({ kind: "core", declaration: field_declaration, bindings: field_bindings })));
+  const protocolAwait = defineRecord<Extract<ProtocolStepOperation, { readonly kind: "await" }>>("ProtocolStepOperation#await", "ProtocolStepOperation", { field: "kind", value: "await" }, "await", null, null, fields => fields
+    .field("route", "IntrinsicAwaitRoute", value => scalarWork("IntrinsicAwaitRoute", value.route), literalReader<"immediate" | "native-promise">("IntrinsicAwaitRoute", ["immediate","native-promise"]))
+    .finish(route => ({ kind: "await", route })));
   const work_ProtocolStepOperation_completion: TirRecordCodec<ProtocolStepOperation & { readonly kind: "completion" }> = defineRecord<ProtocolStepOperation & { readonly kind: "completion" }>("ProtocolStepOperation#completion", "ProtocolStepOperation", { field: "kind", value: "completion" }, "completion", null, null, fields => fields
     .finish(() => ({ kind: "completion" })));
   const work_EmbeddingDecision_identity: TirRecordCodec<EmbeddingDecision & { readonly kind: "identity" }> = defineRecord<EmbeddingDecision & { readonly kind: "identity" }>("EmbeddingDecision#identity", "EmbeddingDecision", { field: "kind", value: "identity" }, "identity", null, null, fields => fields
@@ -361,9 +364,10 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     switch (value.kind) {
       case "call": return work_ProtocolStepOperation_call.write(value);
       case "core": return work_ProtocolStepOperation_core.write(value);
+      case "await": return protocolAwait.write(value);
       case "completion": return work_ProtocolStepOperation_completion.write(value);
     }
-  }, () => [work_ProtocolStepOperation_call.reader, work_ProtocolStepOperation_core.reader, work_ProtocolStepOperation_completion.reader]);
+  }, () => [work_ProtocolStepOperation_call.reader, work_ProtocolStepOperation_core.reader, protocolAwait.reader, work_ProtocolStepOperation_completion.reader]);
   const work_EmbeddingDecision: TirRecordCodec<EmbeddingDecision> = unionRecord<EmbeddingDecision>("EmbeddingDecision", (value: EmbeddingDecision): TirTypedRecordWork => {
     switch (value.kind) {
       case "identity": return work_EmbeddingDecision_identity.write(value);
