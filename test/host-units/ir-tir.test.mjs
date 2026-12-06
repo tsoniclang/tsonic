@@ -18,6 +18,7 @@ import { readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-synta
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 import { accesses, interfaceSource } from "./fixtures/accessor-source.mjs";
 import { checkCallShapedComputedDeclarationName } from "./fixtures/computed-declaration-name.mjs";
+import { admitFixtureTable } from "./fixtures/types-construction.mjs";
 import {
   available, bodyId, bodyScopeReader, checkerViews, checkedValue, completeScopes, emptyBindings, emptyCore, emptyModuleBody,
   emptyScope, emptyVerificationInput, header, memberScenario, moduleId, nodeList, origin, ownerId, selectedOperation, typedValue,
@@ -851,7 +852,7 @@ function genericFunctionScenario(nodes = { callable: 2, typeParameter: 3, typeNa
     params: [{ local: 0, declaration: valueDefinition, role: "required", passing: "by-value", initializer: null }],
     locals: [{ id: 0, declaration: localSource, name: "v", role: "parameter", checkerSlot: available(1),
       capturedFrom: null, mutable: true }], root: checkedFunction, captures: [], scopes: [],
-    asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] };
+    suspension: null, candidateLists: [], nestedBodies: [] };
   initial.source.bodies[0].nestedBodies = [functionBody];
   initial.source.bodies.push(originalFunction);
   initial.source.items.push({ definition, node: nodes.callable }, { definition: typeDefinition, node: nodes.typeParameter },
@@ -1305,8 +1306,12 @@ function callScenario(mode = "sync") {
     fixture.types.signatures[3].result = 7;
     input.nominalOf = definition => definition === wrapperDefinition ? { kind: "declared", facets: ["instance"] } : null;
   }
-  fixture.originalFunction.asynchronous = asynchronous;
-  fixture.originalFunction.generator = generator;
+  const originalSignature = fixture.types.signatures[1];
+  const argumentChannel = (index, type) => available({ type, component: { root: originalSignature.owner,
+    path: [{ kind: "result", signature: originalSignature.id }, { kind: "argument-place", index }] } });
+  fixture.originalFunction.suspension = generator ? { kind: asynchronous ? "async-generator" : "generator",
+    yielded: argumentChannel(0, 3), completion: argumentChannel(1, 1), sent: argumentChannel(2, 0) }
+    : asynchronous ? { kind: "async", completion: argumentChannel(0, 1) } : null;
   for (const body of published) {
     body.asynchronous = asynchronous;
     body.generator = generator;
@@ -5663,10 +5668,16 @@ for (const mode of ["sync", "async", "generator", "async-generator"]) {
     assert.equal(fixture.types.signatures[2].result, mode === "sync" ? 2 : 5);
     assert.equal(publication(fixture.callee.activation) === fixture.target, true);
   });
-  test(`the actual ${mode} canonical body independently retains complete typed syntax and channels`, () => {
+  test(`the actual ${mode} canonical body independently retains complete typed syntax and channels`, async () => {
     const fixture = callScenario(mode);
     const input = fixture.inputFor(fixture.target);
     input.nominalOf = fixture.input.nominalOf;
+    if (mode !== "sync") {
+      const types = await import("../../packages/host/dist/ir-types/index.js");
+      const interner = admitFixtureTable(types, input.types);
+      input.types = types.viewTypes(interner);
+      input.bindingProjection = { interner, limits: { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 } };
+    }
     assertCompleteValue(verifyBody(input, fixture.target), []);
   });
   for (const channel of ["signature", "completion", "yielded", "sent"]) {
@@ -8756,7 +8767,7 @@ test("F4 a genuine namespace definition owns its authentic nested Block template
   input.source.items.push({ definition, node: 1 });
   input.source.bodies[0].nestedBodies = [nestedId];
   input.source.bodies.push({ body: nestedId, owner: definition, root: sourceBlock, params: [], locals: [], captures: [], scopes: [],
-    asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] });
+    suspension: null, candidateLists: [], nestedBodies: [] });
   input.module.bodies.push(nested);
   input.types.signatures.push({ id: 1, declaration: definition, owner: { kind: "body", value: { body: nestedId, node: 3 } },
     composition: null, kind: "call", typeParameters: [], receiver: null, parameters: [], result: 0 });
@@ -9285,7 +9296,7 @@ test("F4 a genuine captured local cannot substitute another existing foreign loc
       definition: outerDefinition, parameters: [], signatures: [{ declaration: outerDefinition, role: "api-body", signature: 0, body: outerBody }],
       body: outerBody, captures: [] } },
     params: definitions.map((declaration, local) => ({ local, declaration, role: "required", passing: "by-value", initializer: null })),
-    locals, captures: [], scopes: [], asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] };
+    locals, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] };
   const first = { body: outerBody, local: 0 };
   const declaration = { kind: "item", value: { owner: definitions[0], node: 0 } };
   body.params = [];
@@ -9433,29 +9444,40 @@ test("F4 a saved self-type conversion requires the genuine captured self owner",
 });
 
 test("a typed protocol cannot replace a genuine authored nonprotocol expression", () => {
+  const fixture = callScenario("async");
+  const body = fixture.functionTemplate;
+  const input = fixture.inputFor(body);
+  input.nominalOf = fixture.input.nominalOf;
+  const statementId = fixture.nodes.end + 1;
+  const expressionId = statementId + 1;
+  const operandId = statementId + 2;
   const exact = { numerator: 1n, denominator: 1n, negativeZero: false };
-  const operand = { ...header(3, 2), kind: "NumericLiteral", text: "1", tokenFlags: [],
-    tsonic: { ...typedValue(1), role: "value", value: exact } };
-  const checkedOperand = { ...header(3, 2), kind: "NumericLiteral", text: "1", tokenFlags: [],
-    tsonic: { core: emptyCore(), role: "value", value: checkedValue(1),
+  const operand = { ...header(operandId, expressionId), kind: "NumericLiteral", text: "1", tokenFlags: [],
+    tsonic: { ...typedValue(3), role: "value", value: exact } };
+  const checkedOperand = { ...header(operandId, expressionId), kind: "NumericLiteral", text: "1", tokenFlags: [],
+    tsonic: { core: emptyCore(), role: "value", value: checkedValue(3),
       literal: { kind: "number", token: "1", value: exact } } };
-  const typed = { ...header(2, 1), kind: "AwaitExpression", expression: operand,
-    tsonic: { ...typedValue(), protocol: { kind: "decided", decision: { kind: "await",
-      asynchronous: true, steps: [], value: 0, completion: 0, sent: null, thrown: 2 } } } };
-  const checked = { ...header(2, 1), kind: "VoidExpression", expression: checkedOperand,
-    tsonic: { core: emptyCore(), ...checkedValue() } };
-  const fixture = expressionScenario(checked, typed, [checkedOperand], 4,
-    [{ kind: "primitive", primitive: "int32" }, { kind: "intrinsic", intrinsic: "unknown" }]);
-  fixture.body.asynchronous = true;
-  fixture.input.source.bodies[0].asynchronous = true;
-  assertCompleteValue(verifyBody(fixture.input, fixture.body), [
-    nodeViolation("kind-children-shape", 1, "typed syntax does not retain the authored kind, fields and child presence"),
-    nodeViolation("kind-children-shape", 2, "typed syntax does not retain the authored kind, fields and child presence"),
+  const typed = { ...header(expressionId, statementId), kind: "AwaitExpression", expression: operand,
+    tsonic: { ...typedValue(3), protocol: { kind: "decided", decision: { kind: "await",
+      asynchronous: true, steps: [], value: 3, completion: 3, sent: null, thrown: 0 } } } };
+  const checked = { ...header(expressionId, statementId), kind: "VoidExpression", expression: checkedOperand,
+    tsonic: { core: emptyCore(), ...checkedValue(3) } };
+  const statement = { ...header(statementId, body.root.body.id), kind: "ExpressionStatement", expression: checked, tsonic: null };
+  body.root.body.statements.nodes.unshift({ ...statement, expression: typed });
+  fixture.checkedFunction.body.statements.nodes.unshift(statement);
+  for (const node of [statement, checked, checkedOperand]) {
+    fixture.functionNodes.set(node.id, node);
+    fixture.outerNodes.set(node.id, node);
+    fixture.itemNodes.get(fixture.definition).set(node.id, node);
+  }
+  assertCompleteValue(verifyBody(input, body), [
+    nodeViolation("kind-children-shape", statementId, "typed syntax does not retain the authored kind, fields and child presence"),
+    nodeViolation("kind-children-shape", expressionId, "typed syntax does not retain the authored kind, fields and child presence"),
   ]);
   checked.kind = "AwaitExpression";
-  checked.tsonic = { core: emptyCore(), ...checkedValue(),
-    protocol: available({ kind: "await", subject: 3, completion: 0 }) };
-  assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+  checked.tsonic = { core: emptyCore(), ...checkedValue(3),
+    protocol: available({ kind: "await", subject: operandId, completion: 3 }) };
+  assertCompleteValue(verifyBody(input, body), []);
 });
 
 test("F4 a real spread protocol's saved input retains the actual nullable channels", () => {

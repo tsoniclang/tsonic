@@ -33,6 +33,28 @@ export function createReadGroup0(readers: () => HirTextReaders): HirReadGroup0 {
       const field_node = read("node", readers().identity_n);
       return { fields: [field_definition, field_node], value: () => ({ definition: field_definition.value(), node: field_node.value() }) };
     });
+  const channel = recordReader<Hir.HirExecutionChannel>("HirExecutionChannel", read => {
+    const type = read("type", readers().identity_t);
+    const component = read("component", readers().record_43);
+    return { fields: [type, component], value: () => ({ type: type.value(), component: component.value() }) };
+  });
+  const availableChannel = recordReader<Extract<Hir.CapturedFact<Hir.HirExecutionChannel>, { kind: "available" }>>("available", read => {
+    const value = read("value", channel);
+    return { fields: [value], value: () => ({ kind: "available", value: value.value() }) };
+  });
+  const selectedChannel = unionReader<Hir.CapturedFact<Hir.HirExecutionChannel>>(() => [availableChannel, readers().record_10]);
+  const asyncBody = recordReader<Hir.HirSuspension>("async", read => {
+    const completion = read("completion", selectedChannel);
+    return { fields: [completion], value: () => ({ kind: "async", completion: completion.value() }) };
+  });
+  const generatorBody = (kind: "generator" | "async-generator") => recordReader<Hir.HirSuspension>(kind, read => {
+    const yielded = read("yielded", selectedChannel);
+    const sent = read("sent", selectedChannel);
+    const completion = read("completion", selectedChannel);
+    return { fields: [yielded, sent, completion], value: () => ({ kind, yielded: yielded.value(), sent: sent.value(), completion: completion.value() }) };
+  });
+  const syncGenerator = generatorBody("generator");
+  const asyncGenerator = generatorBody("async-generator");
   const record_2 = recordReader<Hir.HirBody>("HirBody", read => {
       const field_body = read("body", readers().identity_body);
       const field_owner = read("owner", readers().identity_def);
@@ -41,11 +63,10 @@ export function createReadGroup0(readers: () => HirTextReaders): HirReadGroup0 {
       const field_root = read("root", readers().syntax_1);
       const field_captures = read("captures", sequenceReader(readers().record_11));
       const field_scopes = read("scopes", sequenceReader(readers().record_12));
-      const field_asynchronous = read("asynchronous", readers().scalar_boolean);
-      const field_generator = read("generator", readers().scalar_boolean);
+      const suspension = read("suspension", unionReader<Hir.HirSuspension | null>(() => [readers().scalar_null, asyncBody, syncGenerator, asyncGenerator]));
       const field_candidateLists = read("candidateLists", sequenceReader(readers().record_14));
       const field_nestedBodies = read("nestedBodies", sequenceReader(readers().identity_body));
-      return { fields: [field_body, field_owner, field_params, field_locals, field_root, field_captures, field_scopes, field_asynchronous, field_generator, field_candidateLists, field_nestedBodies], value: () => ({ body: field_body.value(), owner: field_owner.value(), params: field_params.value(), locals: field_locals.value(), root: field_root.value(), captures: field_captures.value(), scopes: field_scopes.value(), asynchronous: field_asynchronous.value(), generator: field_generator.value(), candidateLists: field_candidateLists.value(), nestedBodies: field_nestedBodies.value() }) };
+      return { fields: [field_body, field_owner, field_params, field_locals, field_root, field_captures, field_scopes, suspension, field_candidateLists, field_nestedBodies], value: () => ({ body: field_body.value(), owner: field_owner.value(), params: field_params.value(), locals: field_locals.value(), root: field_root.value(), captures: field_captures.value(), scopes: field_scopes.value(), suspension: suspension.value(), candidateLists: field_candidateLists.value(), nestedBodies: field_nestedBodies.value() }) };
     });
   const record_3 = recordReader<Hir.HirParam>("HirParam", read => {
       const field_local = read("local", readers().identity_l);

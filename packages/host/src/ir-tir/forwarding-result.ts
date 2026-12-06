@@ -32,7 +32,7 @@ function synchronousReturn<Stop extends object>(input: ForwardingEvidenceInput, 
   const readyRoot = selected.root;
   if (selected.body !== checked.body || selected.owner !== checked.owner || placement.declaration !== checked.owner
     || selected.signature !== placement.id || selected.completion !== placement.result || selected.yielded !== null || selected.sent !== null
-    || checked.asynchronous || checked.generator || selected.asynchronous || selected.generator
+    || checked.suspension !== null || selected.asynchronous || selected.generator
     || checked.params.length !== 1 || selected.params.length !== 1 || placement.parameters.length !== 1
     || checkedRoot.kind !== "Block" || readyRoot.kind !== "Block" || checkedRoot.id !== readyRoot.id
     || checkedRoot.statements.nodes.length !== 1 || readyRoot.statements.nodes.length !== 1) return noMatch();

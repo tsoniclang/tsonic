@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { BindingVector, BodyInstance } from "../ir-types/contract.js";
+import type { BindingVector, BodyInstance, Signature } from "../ir-types/contract.js";
 import type { ArrowFunction, CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, FunctionExpression, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ClassDeclaration, ClassElement, ComputedPropertyName, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, PropertyName, SetAccessorDeclaration } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
@@ -55,6 +55,33 @@ export function elaborateParameter<State>(deps: ElaborateDeps<State>, node: Para
     name: name(node.name, selected.storage), type: type.value, initializer, tsonic: selected } };
 }
 
+function callableResult<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<CheckedPhase> | FunctionExpression<CheckedPhase>
+  | ArrowFunction<CheckedPhase> | ClassCallable, body: TirBody, signature: Signature): Extract<Result<never>, { kind: "refused" }> | null {
+  const invalid = () => defect("The typed body must retain its actual placed signature and completion.");
+  if (signature.kind !== "call" || signature.declaration !== body.owner) return invalid();
+  if (!body.asynchronous && !body.generator)
+    return signature.result === body.completion && body.yielded === null && body.sent === null ? null : invalid();
+  const stopped = admitTypePublicationStep(deps.typeWork, 10 + body.body.length);
+  if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "elaborateBody", key: body.body });
+  const source = deps.bodyOf(body.body);
+  if (source === null || source.body !== body.body || source.owner !== body.owner || source.root !== node.body) return invalid();
+  const suspension = source.suspension;
+  if (suspension === null || (suspension.kind !== "async") !== body.generator || (suspension.kind !== "generator") !== body.asynchronous)
+    return invalid();
+  const completion = suspension.completion;
+  if (completion.kind !== "available" || completion.value.type !== body.completion) return invalid();
+  const start = completion.value.component.path[0];
+  if (start?.kind !== "result") return invalid();
+  const original = deps.signatureOf(start.signature);
+  if (original.declaration !== source.owner || original.result !== signature.result) return invalid();
+  if (suspension.kind === "async") return body.yielded === null && body.sent === null ? null : invalid();
+  const channels = admitTypePublicationStep(deps.typeWork, 4);
+  if (channels !== null) return refuseTypeConstruction(deps.typeWork, channels, node.origin, { query: "elaborateBody", key: body.body });
+  const yielded = suspension.yielded;
+  const sent = suspension.sent;
+  return yielded.kind === "available" && yielded.value.type === body.yielded && sent.kind === "available" && sent.value.type === body.sent ? null : invalid();
+}
+
 function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<CheckedPhase>, body: TirBody): Result<TirReadyCallable> {
   const checked = node.tsonic;
   if (body.body !== checked.body || body.owner !== checked.definition || body.root.kind !== "Block")
@@ -64,8 +91,8 @@ function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<C
   if (checked.signatures.length !== 1 || endpoint?.body !== body.body || endpoint.declaration !== checked.definition || endpoint.role !== "api-body")
     return defect("not elaborated yet: a separate advertised or unrelated callable endpoint.");
   const signature = deps.signatureOf(body.signature);
-  if (signature.declaration !== checked.definition || signature.result !== body.completion)
-    return defect("The typed body must retain its actual placed signature and completion.");
+  const refusal = callableResult(deps, node, body, signature);
+  if (refusal !== null) return refusal;
   if (node.parameters.nodes.length !== body.params.length)
     return defect("The selected callable header must retain exactly its actual parameter inventory.");
   const header = callableTypeHeader(deps, node);
@@ -90,8 +117,10 @@ export function elaborateClosure<State>(deps: ElaborateDeps<State>, node: ArrowF
   const root = child.root;
   if (child.body !== checked.body || child.owner !== checked.definition || root.kind === "SourceFile" || root.id !== node.body?.id
     || root.parent !== node.id || signature.kind !== "call" || signature.declaration !== checked.definition
-    || signature.result !== child.completion || child.params.length !== node.parameters.nodes.length)
+    || child.params.length !== node.parameters.nodes.length)
     return defect("A closure requires its actual separately placed callable body and headers.");
+  const refusal = callableResult(deps, node, child, signature);
+  if (refusal !== null) return refusal;
   const shaped = callableTypeHeader(deps, node);
   if (shaped.kind === "refused") return shaped;
   const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {
@@ -216,9 +245,13 @@ function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallab
   if (body.body !== selected.body || body.owner !== selected.definition || body.root.kind !== "Block"
     || body.root.id !== node.body?.id || body.root.parent !== node.id
     || (node.kind === "Constructor" ? signature.kind !== "construct" || completion?.kind !== "intrinsic" || completion.intrinsic !== "void"
-      : signature.kind !== "call" || signature.result !== body.completion)
+      : signature.kind !== "call")
     || body.params.length !== node.parameters.nodes.length)
     return defect("A class callable must retain its actual separately placed body and headers.");
+  if (node.kind !== "Constructor") {
+    const refusal = callableResult(deps, node, body, signature);
+    if (refusal !== null) return refusal;
+  }
   const type = callableTypeHeader(deps, { typeParameters: node.typeParameters, type: node.type, fullSignature: node.fullSignature });
   if (type.kind === "refused") return type;
   const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {

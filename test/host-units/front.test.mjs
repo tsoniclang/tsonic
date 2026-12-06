@@ -2985,13 +2985,23 @@ test("await completions belong to their own operands and callable bodies keep th
   assert.deepEqual(verify(), []);
   const [load, plain, values] = checked.tree.statements.nodes;
   const owners = [load, plain, values].map(node => checked.bodies.find(body => body.root === node.body));
-  assert.deepEqual(owners.map(body => [body.asynchronous, body.generator]), [[true, false], [false, false], [false, true]]);
+  assert.deepEqual(owners.map(body => body.suspension?.kind ?? null), ["async", null, "generator"]);
+  const channel = owners[0].suspension.completion.value;
+  const immediate = fixture.types.readSignature(interner, load.tsonic.signatures[0].signature).result;
+  assert.equal(fixture.types.readType(interner, immediate).arguments[0], channel.type);
+  assert.notEqual(channel.type, immediate);
+  assert.deepEqual(channel.component.path, [{ kind: "result", signature: load.tsonic.signatures[0].signature },
+    { kind: "argument-place", index: 0 }]);
+  const saved = channel.component.root;
+  channel.component.root = { kind: "item", value: { owner: plain.tsonic.definition, node: plain.id } };
+  assert.deepEqual(verify().map(row => row.rule), ["body-owner"]);
+  channel.component.root = saved;
   assert.equal(values.asteriskToken.kind, "AsteriskToken");
-  for (const [position, field] of [[0, "asynchronous"], [1, "asynchronous"], [2, "generator"]]) {
-    const body = owners[position];
-    body[field] = !body[field];
+  for (const body of owners) {
+    const original = body.suspension;
+    body.suspension = original === null ? owners[0].suspension : null;
     assert.deepEqual(verify().map(row => row.rule), ["body-owner"]);
-    body[field] = !body[field];
+    body.suspension = original;
   }
   const awaits = load.body.statements.nodes.map(statement => statement.expression);
   const [asyncHeader, ...sites] = raw.protocols;
@@ -3266,6 +3276,11 @@ test("direct yield retains the selected output, input and completion even when t
       const offered = expression.tsonic.protocol;
       assert.equal(offered.kind, "available");
       const { kind, subject, yielded, sent, completion } = offered.value;
+      const header = module.bodies.find(body => body.body === callable.tsonic.body).suspension;
+      assert.equal(header.kind, "generator");
+      assert.deepEqual([header.yielded, header.sent, header.completion].map(role => [role.value.type,
+        role.value.component.path]), [[yielded, 2], [sent, 0], [completion, 1]].map(([type, index]) =>
+          [type, [{ kind: "result", signature: callable.tsonic.signatures[0].signature }, { kind: "argument-place", index }]]));
       assert.equal(kind, "yield");
       assert.equal(subject, index === 2 ? null : expression.expression.id);
       assert.deepEqual(expression.tsonic.views.read, { kind: "available", value: sent });
@@ -3304,7 +3319,7 @@ test("a direct yield opens only the qualified generator and each paid selected r
   assert.equal(result.kind, "ok");
   const closed = result.value.tree.statements.nodes.at(-1).body.statements.nodes[0].expression;
   assert.equal(closed.tsonic.protocol.kind, "unavailable");
-  const wrong = /own occurrence, operand and enclosing generator signature/u;
+  const wrong = /own occurrence, operand and enclosing callable signature/u;
   assert.throws(() => lower(original, { ...site.fact.value, generator: peer.node }), wrong);
   assert.throws(() => lower(original, { ...site.fact.value, operand: raw.protocols[3].fact.value.operand }), wrong);
   assert.throws(() => lower({ ...original, signature: peer.fact.value.signature }), wrong);

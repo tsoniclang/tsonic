@@ -1,7 +1,7 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
@@ -485,7 +485,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       }
     }
     if (concise) {
-      returnValue(walk, body.root);
+      const refusal = returnValue(walk, body.root);
+      if (refusal !== undefined) return { kind: "done", value: refusal };
       continue;
     }
     if (returnPart !== undefined && !walk.returnedOperand) {
@@ -628,8 +629,8 @@ function isStatementListEntry(parent: HirNode, index: number): boolean {
 function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, void, undefined> {
   switch (node.kind) {
     case "Block": case "SourceFile": yield* node.statements.nodes; return;
-    case "ReturnStatement": { const expression = node.expression; if (expression !== null) yield expression; return; }
-    case "ThrowStatement": case "ExpressionStatement": yield node.expression; return;
+    case "ReturnStatement": case "YieldExpression": { const expression = node.expression; if (expression !== null) yield expression; return; }
+    case "ThrowStatement": case "ExpressionStatement": case "AwaitExpression": yield node.expression; return;
     case "BreakStatement": case "ContinueStatement": return;
     case "LabeledStatement": yield node.statement; return;
     case "IfStatement": {
@@ -717,7 +718,10 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   let fact = annotation === null || !("role" in annotation) ? null : annotation.role === "value" || annotation.role === "enum-member"
     || annotation.role === "array-extent" || annotation.role === "string-extent" ? annotation.value.views.read
     : annotation.role === "assignment-target" ? annotation.place.kind === "available" ? annotation.place.value.read : annotation.place : null;
-  if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression") fact = node.tsonic.views.read;
+  if (node.kind === "AwaitExpression" || node.kind === "YieldExpression") {
+    collectOriginalFact(deps, node.tsonic.protocol, diagnostics);
+    fact = node.tsonic.views.read;
+  } else if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression") fact = node.tsonic.views.read;
   else if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) fact = node.tsonic.views.read;
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
@@ -1709,20 +1713,41 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         walk.bareReturn ??= node.origin;
         return;
       }
-      const result = walk.signature === undefined ? null : readType(walk.generation.deps.types, walk.signature.result);
+      const channel = suspendedReturn(walk);
+      if (channel !== null && "kind" in channel) return channel;
+      const result = walk.signature === undefined ? null : readType(walk.generation.deps.types, channel?.type ?? walk.signature.result);
       if (result?.kind !== "intrinsic" || result.intrinsic !== "void")
         return notInferredYet(PORT, "a bare return without an actual declared void completion", node.origin);
       return;
     }
-    returnValue(walk, node.expression);
+    return returnValue(walk, node.expression);
   }
   return undefined;
 }
 
-function returnValue(walk: Walk, expression: Expression<CheckedPhase>): void {
+function suspendedReturn(walk: Walk): HirExecutionChannel | Refusal | null {
+  const body = walk.draft.body;
+  const suspension = body.suspension;
+  if (suspension === null) return null;
+  const { deps, group } = walk.generation;
+  const stop = admitTypePublicationStep(deps.typeWork, 6);
+  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, body.root.origin, { query: "constraintsOf", key: group.id });
+  const signature = present(walk.signature, "the ready external declared signature");
+  const completion = suspension.completion;
+  if (completion.kind !== "available") return notInferredYet(PORT, "the checked completion of this suspended body", body.root.origin);
+  const start = completion.value.component.path[0];
+  if (start?.kind !== "result" || signature.declaration !== body.owner) return callerDefect(PORT, "a suspended return requires its own checked result handle");
+  const original = readSignature(deps.types, start.signature);
+  if (original.result !== signature.result || original.declaration !== body.owner) return callerDefect(PORT, "a suspended return requires its own checked result handle");
+  return completion.value;
+}
+
+function returnValue(walk: Walk, expression: Expression<CheckedPhase>): Refusal | undefined {
   walk.returnedOperand = true;
   const own = walk.returnPart;
-  const target = own === undefined ? present(walk.signature, "the ready external declared signature").result : { part: own };
+  const channel = own === undefined ? suspendedReturn(walk) : null;
+  if (channel !== null && "kind" in channel) return channel;
+  const target = own === undefined ? channel?.type ?? present(walk.signature, "the ready external declared signature").result : { part: own };
   if (typeof target === "number") {
     let operand = expression;
     while (operand.kind === "ParenthesizedExpression") operand = operand.expression;
@@ -1732,7 +1757,8 @@ function returnValue(walk: Walk, expression: Expression<CheckedPhase>): void {
     }
   }
   flow(walk, expression, typeAt(walk, expression), target, "return", own === undefined
-    ? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) });
+    ? channel?.component.root ?? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) });
+  return undefined;
 }
 
 function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "ArrowFunction" | "FunctionExpression" }>): Refusal | undefined {

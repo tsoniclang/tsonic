@@ -175,7 +175,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   const source = {
     module: moduleId, tree: checked, items: [{ definition, node: 0 }],
     bodies: [{ body: bodyId, owner: definition, params: [], locals: [], root: checked, captures: [], scopes,
-      asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [],
+      suspension: null, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [],
   };
   const rows = [
     ["requiredEntriesOf", instance, [0]],

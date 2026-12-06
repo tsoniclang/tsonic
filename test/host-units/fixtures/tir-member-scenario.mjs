@@ -39,7 +39,7 @@ export function emptyVerificationInput(body, authoredNodes = [], scopeCount = 2)
     languageVariant: "Standard", scriptKind: "TS", commentDirectives: [], pragmas: [], checkJsDirective: null,
     tsonic: { core: emptyCore(), parent: null, attributes: [], memory: available(null), definition: ownerId, body: bodyId } };
   const original = { body: bodyId, owner: ownerId, params: [], locals: [], root, captures: [], scopes: [],
-    asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] };
+    suspension: null, candidateLists: [], nestedBodies: [] };
   const source = { module: moduleId, tree: root, items: [{ definition: ownerId, node: 0 }], bodies: [original],
     exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
   const module = { module: moduleId, tree: { kind: "ready-root", root: body.root }, bodies: [body] };

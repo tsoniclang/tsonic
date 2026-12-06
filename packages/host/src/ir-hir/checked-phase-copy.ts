@@ -8,7 +8,7 @@ import type {
   HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirConstructSelection, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
   HirIteration, HirIterationAtom, HirIteratorCall, HirIteratorClose, HirIteratorExecution, HirIteratorRead, HirIteratorResultArm,
-  HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
+  HirExecutionChannel, HirProtocolFact, HirStoragePlace, HirSuspension, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
@@ -511,14 +511,28 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     return admit(2, 1, () => following(vector(row.candidates, candidate), candidates => copied({ id: row.id, candidates })));
   }
 
+  function channel(row: HirExecutionChannel): SyntaxCopyResult<HirExecutionChannel, Stop> {
+    return admit(2, 1, () => following(project.type(row.type), type => following(project.component(row.component),
+      component => copied({ type, component }))));
+  }
+
+  function suspension(row: HirSuspension): SyntaxCopyResult<HirSuspension, Stop> {
+    return admit<HirSuspension>(1, 1, () => {
+      const kind = row.kind;
+      if (kind === "async") return following(captured(row.completion, channel), completion => copied({ kind, completion }));
+      return following(captured(row.yielded, channel), yielded => following(captured(row.sent, channel), sent =>
+        following(captured(row.completion, channel), completion => copied({ kind, yielded, sent, completion }))));
+    });
+  }
+
   function body(row: HirBody, image: SyntaxImage<CheckedPhase>): SyntaxCopyResult<HirBody, Stop> {
-    return admit(11, 1, () => following(vector(row.locals, local), locals =>
-      following(vector(row.candidateLists, candidateList), candidateLists => copied({
+    return admit(10, 1, () => following(vector(row.locals, local), locals =>
+      following(admit(1, 0, () => optional(suspension)(row.suspension)), channels => following(vector(row.candidateLists, candidateList), candidateLists => copied({
         body: row.body, owner: row.owner, params: row.params, locals,
         root: requirePresent(image.bodyRootOf(row.root) ?? undefined, missingEvidence),
-        captures: row.captures, scopes: row.scopes, asynchronous: row.asynchronous, generator: row.generator,
+        captures: row.captures, scopes: row.scopes, suspension: channels,
         candidateLists, nestedBodies: row.nestedBodies,
-      }))));
+      })))));
   }
 
   function obligation(row: ProofObligation): SyntaxCopyResult<ProofObligation, Stop> {

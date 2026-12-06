@@ -15,8 +15,7 @@ export function expectedComposedAdd(hir, run) {
   assert.deepEqual(hir.params.map(row => row.local), hir.locals.map(local => local.id), "row i names local i");
   assert.equal(hir.captures.length, 0);
   assert.equal(hir.nestedBodies.length, 0);
-  assert.equal(hir.asynchronous, false);
-  assert.equal(hir.generator, false);
+  assert.equal(hir.suspension, null);
   const root = hir.root;
   assert.equal(root.kind, "Block");
   assert.equal(root.statements.nodes.length, 1, "the block holds one statement");

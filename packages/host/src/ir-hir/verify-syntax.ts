@@ -132,7 +132,7 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "CheckedTypeAlias" | "CheckedVariable" | "CheckedPatternVariable" | "InferredStorageBound" | "CheckedEnumMember" | "EnumValueSource" | "CheckedEnum" | "CheckedNamespace"
   | "CheckedImport" | "CheckedExport" | "CheckedExportBinding" | "CheckedNamespaceExport" | "CheckedExportAssignment" | "CheckedStaticBlock"
   | "CheckedProperty" | "CheckedComputedProperty" | "CheckedBinding" | "CheckedBindingList" | "CheckedIteration" | "CheckedModule"
-  | "CheckedTypeParameter" | "HirLocal" | "HirParam" | "HirLexicalScope" | "HirBody" | "HirDeclarationEntry"
+  | "CheckedTypeParameter" | "HirLocal" | "HirParam" | "HirLexicalScope" | "HirBody" | "HirSuspension" | "HirExecutionChannel" | "HirDeclarationEntry"
   | "HirUnaryOperator" | "HirBinaryOperator" | "ProofObligation" | "HirDiagnosticRoot" | "HirModule"
   | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "HirModuleLink" | "HirCallableFamily" | "CheckerDiagnosticRef"
   | "Cause" | "DiagnosticIdentity" | "UnitRef" | "UnitRequest" | "UnitPosition" | "KeyData" | "KeyRecord" | "KeyField";
@@ -673,6 +673,8 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly HirParam: HirShapeBody;
   readonly HirLexicalScope: HirShapeBody;
   readonly HirBody: HirShapeBody;
+  readonly HirSuspension: HirShapeBody;
+  readonly HirExecutionChannel: HirShapeBody;
   readonly HirDeclarationEntry: HirShapeBody;
   readonly HirUnaryOperator: HirShapeBody;
   readonly HirBinaryOperator: HirShapeBody;

@@ -10,6 +10,66 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("suspended callable placement separates its declared handle from its execution channels even without a suspension site", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const library = fixture.sdk.barebonesLibContent + `
+    interface Step<T> { value:T; done:boolean; }
+    interface Generator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>;
+    }
+    interface IterableIterator<T> {}
+    interface Promise<T> { then(ready:(value:T)=>void):void; }
+  `;
+  const input = await buildNativeInt32Input(fixture, `
+    export async function deferred(value:Native):Promise<Native> { return value; }
+    export function* stream(value:Native):Generator<string,Native,boolean> { return value; }
+  `, true, ["deferred", "stream"], {}, [{ name: "lib.es5.d.ts", text: library }]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
+  const generator = [...typed.value.bodies.values()].find(body => body.generator);
+  assert.ok(generator);
+  assert.deepEqual(verify(authority, generator), []);
+  const yielded = generator.yielded;
+  assert.notEqual(yielded, generator.sent);
+  try {
+    generator.yielded = generator.sent;
+    const findings = verify(authority, generator);
+    assert.equal(findings.some(row => row.rule === "type-closed" && row.detail.some(part => part.kind === "text"
+      && part.value === "a body must retain its checked suspension mode, immediate result and execution channels")), true);
+  } finally {
+    generator.yielded = yielded;
+  }
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { modules, index: { types } } = result.value;
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [name, asynchronous] of [["deferred", true], ["stream", false]]) {
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
+    assert.ok(selected, name);
+    const body = selected.tir;
+    const signature = types.signatures[body.signature];
+    assert.equal(body.asynchronous, asynchronous);
+    assert.equal(body.generator, !asynchronous);
+    assert.notEqual(body.completion, signature.result);
+    assert.equal(types.terms[body.completion].primitive, "int32");
+    assert.equal(body.root.statements.nodes[0].expression.tsonic.convertedType, body.completion);
+    assert.ok(selected.mir.blocks.some(block => block.terminator.kind === "return"));
+    if (asynchronous) assert.deepEqual([body.yielded, body.sent], [null, null]);
+    else {
+      assert.equal(types.terms[body.yielded].kind, "string");
+      assert.deepEqual(types.terms[body.sent], { kind: "primitive", primitive: "bool" });
+    }
+  }
+});
+
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");

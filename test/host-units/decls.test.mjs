@@ -285,8 +285,7 @@ function addModule(signature, module = MODULE, form = DECLARED) {
   numbered(order.map(([node, parent]) => [node, parent === null ? null : order.findIndex(([candidate]) => candidate === parent)]), module);
   const entries = [{ definition: add, node: fn.id }, { definition: a, node: pa.id }, { definition: b, node: pb.id }]
     .sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
-  const body = (identity, owner) => ({ body: identity, owner, params: [], locals: [], root: fn.body, captures: [], scopes: [], asynchronous: false,
-    generator: false, candidateLists: [], nestedBodies: [] });
+  const body = (identity, owner) => ({ body: identity, owner, params: [], locals: [], root: fn.body, captures: [], scopes: [], suspension: null, candidateLists: [], nestedBodies: [] });
   return { module: { module, tree: root, items: entries, bodies: [body(moduleBody, moduleDefinition), body(addBody, add)], checkerDiagnostics: [], obligations: [] },
     moduleDefinition, add, a, b, moduleBody, addBody, nodes: { fn, pa, pb } };
 }
@@ -611,7 +610,7 @@ test("describeDefinitions: visibility is the authored accessibility of an actual
     [definitionOf(segment("I"), segment("", 0)), index]].map(([definition, node]) => ({ definition, node: node.id }));
   // Two static initializer bodies of C: a definition owns its bodies in the module's body order.
   const statics = [bodyOf(C, "class-static-initializer", 0), bodyOf(C, "class-static-initializer", 1)];
-  const bodies = statics.map(body => ({ body, owner: C, params: [], locals: [], root: cls, captures: [], scopes: [], asynchronous: false, generator: false,
+  const bodies = statics.map(body => ({ body, owner: C, params: [], locals: [], root: cls, captures: [], scopes: [], suspension: null,
     candidateLists: [], nestedBodies: [] }));
   const table = describeChecked(checked({ module: MODULE, tree: root, items, bodies, checkerDiagnostics: [], obligations: [] }), []);
   assert.deepEqual(table.definitions.map(row => [row.kind, row.visibility]), [["SourceFile", null], ["ClassDeclaration", null], ["PropertyDeclaration", "private"],

@@ -1,5 +1,5 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
 import { encodeDefId, encodeKey } from "../ids/index.js";
 import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
@@ -427,7 +427,7 @@ function bodyViolations(module: HirModule, inventory: HirInventory, paths: HirId
         ? null : checkedLayoutGeometryOf(call, name.text);
       if (operand?.kind !== "body" || operand.value.body !== body.body || operand.value.node !== body.root.id ||
         path.value.ordinal !== body.root.id || inventory.bodyParents.get(body)?.owner !== body.owner ||
-        body.params.length !== 0 || body.asynchronous || body.generator)
+        body.params.length !== 0 || body.suspension !== null)
         report("body-owner", site, "a private layout operand must retain the actual named geometry slot and enclosing declaration");
     }
     const nested = actualNested.get(body) ?? [];
@@ -841,6 +841,33 @@ function instanceReceiverOwner(entry: HirNodeEntry, owners: Map<HirNodeEntry, De
   return owner;
 }
 
+function suspensionChannelsMatch(body: HirBody, declaration: HirNode, signature: SigId | undefined, module: HirModule,
+  inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths): boolean {
+  const suspension = body.suspension;
+  if (suspension === null) return true;
+  const matches = (channel: typeof suspension.completion): boolean => {
+    if (channel.kind === "unavailable") return true;
+    const { type, component } = channel.value;
+    const start = component.path[0];
+    if (localSourceNode(component.root, module, inventory, paths) !== declaration || start?.kind !== "result"
+      || start.signature !== signature || component.path.length < 2) return false;
+    const callable = context.types.signatures[start.signature];
+    if (callable?.declaration !== body.owner) return false;
+    let selected = callable.result;
+    for (let position = 1; position < component.path.length; position++) {
+      const part = component.path[position];
+      const term = context.types.terms[selected];
+      if (part?.kind !== "argument-place" || !validHirIndex(part.index)
+        || (term?.kind !== "declared" && term?.kind !== "merged-interface")) return false;
+      const argument = term.arguments[part.index];
+      if (argument === undefined) return false;
+      selected = argument;
+    }
+    return selected === type;
+  };
+  return (suspension.kind === "async" || matches(suspension.yielded) && matches(suspension.sent)) && matches(suspension.completion);
+}
+
 function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
@@ -1041,9 +1068,13 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       if (body === undefined || body.root !== root || "definition" in metadata && body.owner !== metadata.definition)
         report("body-owner", site, "body metadata must retain its exact owner and syntax root");
       else if ("signatures" in metadata && "modifiers" in node && "asteriskToken" in node
-        && (body.asynchronous !== (node.modifiers?.nodes.some(modifier => modifier.kind === "AsyncKeyword") === true)
-          || body.generator !== (node.asteriskToken !== null)))
+        && ((body.suspension?.kind === "async" || body.suspension?.kind === "async-generator") !== (node.modifiers?.nodes.some(modifier => modifier.kind === "AsyncKeyword") === true)
+          || (body.suspension?.kind === "generator" || body.suspension?.kind === "async-generator") !== (node.asteriskToken !== null)))
         report("body-owner", site, "a callable body must retain its own async and generator markers");
+      else if (body.suspension !== null && "signatures" in metadata &&
+        !suspensionChannelsMatch(body, node, metadata.signatures.length === 1 ? metadata.signatures[0]?.signature : undefined,
+          module, inventory, context, paths))
+        report("body-owner", site, "a suspension channel must project its own callable signature and completed type component");
     }
     const closure = node.kind === "FunctionExpression" ? node.tsonic
       : node.kind === "ArrowFunction" && !("role" in node.tsonic) ? node.tsonic : null;

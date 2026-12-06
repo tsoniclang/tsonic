@@ -26,7 +26,7 @@ import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
 import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
 import { verifyConstruction } from "./verify-construction.js";
-import { verifyBoundReferenceImage } from "./bound-type-image.js";
+import { verifyBodyChannels, verifyBoundReferenceImage } from "./bound-type-image.js";
 import { hasIterationBinding, matchesIterationFit, verifyIterator } from "./verify-iterator.js";
 import { forwardedOverloadOf, sameForwardedFormalResult } from "./forwarding-result.js";
 
@@ -1321,6 +1321,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   if (names !== null) return { kind: "resource-stop", stop: names };
   const semantics = collectTirSemantics(structure, body.body);
   verifyBodyRecords(body, inventory.original, emit);
+  if (inventory.original !== undefined) {
+    const channels = verifyBodyChannels(input, inventory.original, body, admit);
+    if (channels === false) emit("type-closed", body.root, "a body must retain its checked suspension mode, immediate result and execution channels");
+    else if (channels !== null) return { kind: "resource-stop", stop: channels };
+  }
   verifyClosedReferences(body.root, structure, input.types, input.diagnostics, emit);
   verifyQualifiedReferences(input, body, structure, emit);
   const publication = owner.kind === "chapter" ? owner.membership(body, emit) : null;

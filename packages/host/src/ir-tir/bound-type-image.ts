@@ -1,7 +1,39 @@
 import type { BodyId, Origin, SigId, TyId } from "../ids/contract.js";
+import type { HirBody } from "../ir-hir/contract.js";
 import type { BindingVector, TypeReferenceRoots } from "../ir-types/contract.js";
 import { projectBindingValues, viewTypes } from "../ir-types/index.js";
-import type { TirReadyReadAdmission, TirSemanticVerifierInput } from "./contract.js";
+import type { TirBody, TirReadyReadAdmission, TirSemanticVerifierInput } from "./contract.js";
+
+export function verifyBodyChannels<Stop extends object>(input: TirSemanticVerifierInput, original: HirBody, body: TirBody,
+  admit: TirReadyReadAdmission<Stop>): Stop | false | null {
+  const suspension = original.suspension;
+  if (suspension === null) return !body.generator && !body.asynchronous && body.yielded === null && body.sent === null ? null : false;
+  const header = admit({ kind: "native-signature-proof", work: 8, records: 0 });
+  if (header !== null) return header;
+  if ((suspension.kind !== "async") !== body.generator || (suspension.kind !== "generator") !== body.asynchronous) return false;
+  const completion = suspension.completion;
+  if (completion.kind !== "available") return false;
+  const first = completion.value.component.path[0];
+  const signature = input.types.signatures[body.signature];
+  const checked = first?.kind === "result" ? input.types.signatures[first.signature] : undefined;
+  if (signature?.kind !== "call" || checked?.kind !== "call" || signature.declaration !== original.owner || checked.declaration !== original.owner)
+    return false;
+  const storage = admit({ kind: "native-signature-proof", work: suspension.kind === "async" ? 4 : 8, records: 6 });
+  if (storage !== null) return storage;
+  const sourceTypes = [checked.result, completion.value.type];
+  const readyTypes = [signature.result, body.completion];
+  if (suspension.kind === "async") {
+    if (body.yielded !== null || body.sent !== null) return false;
+  } else {
+    const yielded = suspension.yielded;
+    const sent = suspension.sent;
+    if (yielded.kind !== "available" || sent.kind !== "available" || body.yielded === null || body.sent === null) return false;
+    sourceTypes.push(yielded.value.type, sent.value.type);
+    readyTypes.push(body.yielded, body.sent);
+  }
+  return verifyBoundReferenceImage(input, body.body, body.root.origin, { types: sourceTypes, signatures: [] },
+    { types: readyTypes, signatures: [] }, body.bindings.kind === "instantiated" ? body.bindings.bindings : null, admit);
+}
 
 export function verifyBoundReferenceImage<Stop extends object>(input: TirSemanticVerifierInput, body: BodyId, origin: Origin,
   original: TypeReferenceRoots, selected: TypeReferenceRoots, bindings: BindingVector | null,

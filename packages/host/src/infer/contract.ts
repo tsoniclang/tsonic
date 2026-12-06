@@ -139,6 +139,7 @@ export interface PlacementPaused {
   readonly checks: readonly RecordedCheck[];
   readonly captures: readonly (readonly CaptureRow[])[];
   readonly constructorCompletion: TyId | null;
+  readonly suspended: readonly { readonly position: number; readonly source: HirBody }[] | null;
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
   readonly requestBodies: readonly BodyId[];
   readonly readyPlacementOf: ((body: BodyId) => { readonly request: PlacementRequest; readonly answer: PlacementAnswer } | undefined) | null;

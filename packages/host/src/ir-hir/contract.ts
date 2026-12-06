@@ -5099,6 +5099,16 @@ export interface HirLexicalScope {
   readonly attributes: readonly HirAttribute[];
 }
 
+export interface HirExecutionChannel {
+  readonly type: TyId;
+  readonly component: TypeComponent;
+}
+
+export type HirSuspension =
+  | { readonly kind: "async"; readonly completion: CapturedFact<HirExecutionChannel> }
+  | { readonly kind: "generator" | "async-generator"; readonly yielded: CapturedFact<HirExecutionChannel>;
+      readonly sent: CapturedFact<HirExecutionChannel>; readonly completion: CapturedFact<HirExecutionChannel> };
+
 export interface HirBody {
   readonly body: BodyId;
   readonly owner: DefId;
@@ -5107,8 +5117,7 @@ export interface HirBody {
   readonly root: BodyRoot<CheckedPhase>;
   readonly captures: readonly LocalRef[];
   readonly scopes: readonly HirLexicalScope[];
-  readonly asynchronous: boolean;
-  readonly generator: boolean;
+  readonly suspension: HirSuspension | null;
   readonly candidateLists: readonly HirCandidateList[];
   readonly nestedBodies: readonly BodyId[];
 }

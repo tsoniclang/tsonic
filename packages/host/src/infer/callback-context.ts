@@ -76,7 +76,7 @@ export function callCallbackContext(deps: InferenceInputs, parent: HirBody, chil
   }
   if (argument === -1 || deps.checkedNodeOf({ kind: "body", value: source }) !== creator) return null;
   const callable = checkedCallableBodyOf(creator, child);
-  if (typeof callable === "string" || child.asynchronous || child.generator) return null;
+  if (typeof callable === "string" || child.suspension !== null) return null;
   const callableRead = admit(3);
   if (callableRead !== null) return callableRead;
   const actual = callable.signatures.length === 1 ? callable.signatures[0] : undefined;

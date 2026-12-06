@@ -188,7 +188,7 @@ function returnedAllocation(deps: DispatchDeps, at: NodeRef, producer: CallExpre
   const { root, owner } = checked;
   const decision = callee.decision;
   if (root.kind !== "Block" || owner !== decision.api.declaration || checked.body !== body
-    || checked.asynchronous || checked.generator) return { kind: "complete", value: null };
+    || checked.suspension !== null) return { kind: "complete", value: null };
   const statements = root.statements.nodes;
   if (statements.length !== 1) return { kind: "complete", value: null };
   const statement = chargeWork(account, 1);

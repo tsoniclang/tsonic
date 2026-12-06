@@ -975,12 +975,24 @@ function lexicalScopeData(value: Hir.HirLexicalScope): HirDataWork {
     fieldData("attributes", arrayData(value.attributes, attributeData))]);
 }
 
+function executionChannelData(value: Hir.HirExecutionChannel): HirDataWork {
+  return recordData("HirExecutionChannel", value, () => [fieldData("type", typeData(value.type)),
+    fieldData("component", componentData(value.component))]);
+}
+
+function suspensionData(value: Hir.HirSuspension): HirDataWork {
+  return recordData(value.kind, value, () => value.kind === "async"
+    ? [fieldData("completion", capturedData(value.completion, executionChannelData))]
+    : [fieldData("yielded", capturedData(value.yielded, executionChannelData)), fieldData("sent", capturedData(value.sent, executionChannelData)),
+      fieldData("completion", capturedData(value.completion, executionChannelData))]);
+}
+
 export function hirBodyData(value: Hir.HirBody): HirDataWork {
   return recordData("HirBody", value, () => [fieldData("body", bodyData(value.body)), fieldData("owner", definitionData(value.owner)),
     fieldData("params", arrayData(value.params, formalData)), fieldData("locals", arrayData(value.locals, localData)),
     fieldData("root", hirNodeData(value.root)), fieldData("captures", arrayData(value.captures, localRefData)),
-    fieldData("scopes", arrayData(value.scopes, lexicalScopeData)), fieldData("asynchronous", scalarData(value.asynchronous)),
-    fieldData("generator", scalarData(value.generator)), fieldData("candidateLists", arrayData(value.candidateLists, candidateListData)),
+    fieldData("scopes", arrayData(value.scopes, lexicalScopeData)), fieldData("suspension", nullableData(value.suspension, suspensionData)),
+    fieldData("candidateLists", arrayData(value.candidateLists, candidateListData)),
     fieldData("nestedBodies", arrayData(value.nestedBodies, bodyData))]);
 }
 
