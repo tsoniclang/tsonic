@@ -120,11 +120,16 @@ function verificationInput(records = {}) {
   const nodeMap = new Map(nodes.map(row => [row.owner.kind === "body" ? `body:${row.owner.value.body}` : `item:${row.owner.value.owner}`, new Set(row.ids)]));
   const localMap = new Map(locals.map(row => [row.body, new Set(row.ids)]));
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
+    checkedBodyOf: identity => {
+      const owner = declarations.find(([, declaration]) => declaration.endpoints.some(endpoint => endpoint.body === identity));
+      return owner === undefined ? null : { body: identity, owner: owner[0], suspension: null };
+    },
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
     readySourceField: () => null, readyStaticField: () => null,
     authoredCallOffersOf: () => null, checkedIterationOf: () => null, checkedAwaitOf: () => null,
     constructionOf: () => null, nativeMethodOf: () => null,
     selectedNativeFacts: {
+      handleActivation: "when-first-driven",
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
       arrayExtents: [], arrayConstruction: null, stringExtent: null, allocationFailure: "observable",
       constructionIdentity: "available", derivedFieldInitialization: "after-base",

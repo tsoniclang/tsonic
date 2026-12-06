@@ -5114,6 +5114,13 @@ export interface HirExecutionChannel {
   readonly component: TypeComponent;
 }
 
+export type CheckedExecutionChannelsOf = <Stop extends object>(
+  suspension: HirSuspension, original: SigId, applied: Signature, types: TypeTable, admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: { readonly signature: SigId; readonly completion: TyId;
+       readonly yielded: TyId | null; readonly sent: TyId | null } }
+  | { readonly kind: "resource-stop"; readonly stop: Stop } | { readonly kind: "wrong-channel" }
+  | Extract<CapturedFact<HirExecutionChannel>, { readonly kind: "unavailable" }>;
+
 export type HirSuspension =
   | { readonly kind: "async"; readonly completion: CapturedFact<HirExecutionChannel> }
   | { readonly kind: "generator" | "async-generator"; readonly yielded: CapturedFact<HirExecutionChannel>;

@@ -9,6 +9,7 @@ import { integerArgumentFitOf, isIntegerArgumentFit } from "../ir-infer/index.js
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
+import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
 import { verifyInterfaceView } from "./verify-interface-view.js";
 
@@ -256,9 +257,10 @@ export function verifyNativeMethodSignature<Stop extends object>(input: TirSeman
 }
 
 export const verifyCallEndpoints = <Stop extends object>(
-  decision: ApplicationDecision, node: TirNode, types: TypeTable, declarations: TirCallDeclarations, admit: TirReadyReadAdmission<Stop>,
+  decision: ApplicationDecision, node: TirNode, input: TirSemanticVerifierInput, declarations: TirCallDeclarations, admit: TirReadyReadAdmission<Stop>,
   emit: TirOccurrenceEmit,
 ): Stop | null => {
+  const { types } = input;
   const advertisedSignature = types.signatures[decision.advertised.signature];
   const apiSignature = types.signatures[decision.api.signature];
   const activated = declarations.activated;
@@ -316,13 +318,39 @@ export const verifyCallEndpoints = <Stop extends object>(
   if (!valid) emit("call-endpoints", node, "selected callable endpoints do not belong to their actual declarations and candidate");
   const completion = decision.completion;
   if (activated !== undefined && activated !== null) {
+    const mode = admit({ kind: "native-signature-proof", work: 3, records: 0 });
+    if (mode !== null) return mode;
+    const policy = activated.asynchronous || activated.generator ? input.selectedNativeFacts.handleActivation : null;
     if (completion.signature !== activated.signature || completion.completion !== activated.completion
       || completion.yielded !== activated.yielded || completion.sent !== activated.sent
-      || appliedSignature === undefined || appliedSignature.declaration !== decision.api.declaration)
+      || decision.activation !== policy || appliedSignature === undefined || appliedSignature.declaration !== decision.api.declaration
+      || !split && decision.result !== appliedSignature.result)
       emit("completion-endpoint", node, "selected completion does not retain the actual activated body's signature and channels");
-  } else if (activated === undefined && (completion.signature !== applied || applied !== decision.api.signature && (appliedSignature === undefined
-    || appliedSignature.declaration !== decision.api.declaration))) {
-    emit("completion-endpoint", node, "selected completion does not retain its actual API signature");
+  } else if (activated === undefined) {
+    let exact = completion.signature === applied && appliedSignature !== undefined && (applied === decision.api.signature
+      || appliedSignature.declaration === decision.api.declaration);
+    const body = decision.api.body;
+    if (body === null) exact = exact && decision.activation === null && appliedSignature !== undefined
+      && completion.completion === appliedSignature.result && completion.yielded === null && completion.sent === null;
+    else if (exact && appliedSignature !== undefined) {
+      const pay = (work: number, records: number) => admit({ kind: "native-signature-proof", work, records });
+      const charge = pay(3 + body.length, 0);
+      if (charge !== null) return charge;
+      const checked = input.checkedBodyOf(body, admit);
+      if (checked.kind === "resource-stop") return checked.stop;
+      const source = checked.value;
+      if (source === null || source.body !== body || source.owner !== decision.api.declaration) exact = false;
+      else if (source.suspension === null) exact = decision.activation === null && completion.completion === appliedSignature.result
+        && completion.yielded === null && completion.sent === null;
+      else {
+        const channels = checkedExecutionChannelsOf(source.suspension, decision.api.signature, appliedSignature, types, pay);
+        if (channels.kind === "resource-stop") return channels.stop;
+        exact = channels.kind === "complete" && decision.activation === input.selectedNativeFacts.handleActivation
+          && channels.value.completion === completion.completion && channels.value.yielded === completion.yielded
+          && channels.value.sent === completion.sent;
+      }
+    }
+    if (!exact) emit("completion-endpoint", node, "selected completion does not retain its actual API signature");
   }
   if (appliedSignature !== undefined) verifyDecisionFormals(decision, node, appliedSignature, emit);
   return null;

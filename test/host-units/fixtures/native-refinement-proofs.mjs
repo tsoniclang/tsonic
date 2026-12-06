@@ -125,7 +125,8 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
     assert.equal(program.index.types.terms[operands[0]].primitive, operation.carrier);
     assert.equal(program.index.types.terms[result].primitive, "bool");
   }
-  const workBeforeOrderingProof = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
+  const activationWork = checkedCalls * readyCopiesPerCall * verificationPasses * 3;
+  const workBeforeOrderingProof = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + activationWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
   const work = workBeforeOrderingProof + orderingBodies.length * verificationPasses * 2 + callableEndWork(program, 8);
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);

@@ -1,5 +1,5 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
@@ -139,7 +139,7 @@ export interface PlacementPaused {
   readonly checks: readonly RecordedCheck[];
   readonly captures: readonly (readonly CaptureRow[])[];
   readonly constructorCompletion: TyId | null;
-  readonly suspended: readonly { readonly position: number; readonly source: HirBody }[] | null;
+  readonly suspended: readonly { readonly position: number; readonly source: HirBody; readonly original: SigId }[] | null;
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
   readonly requestBodies: readonly BodyId[];
   readonly readyPlacementOf: ((body: BodyId) => { readonly request: PlacementRequest; readonly answer: PlacementAnswer } | undefined) | null;

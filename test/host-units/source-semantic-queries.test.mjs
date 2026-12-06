@@ -75,6 +75,83 @@ test("native await retains the selected route of a scalar, a promise parameter a
   }
 });
 
+for (const activation of ["at-creation", "when-first-driven"]) test(`a selected async call retains its own execution channels and ${activation} policy`, async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const base = await buildNativeInt32Input(fixture, `
+    function transport(handle:Promise<Native>):Promise<Native> {return handle;}
+    async function fresh(handle:Promise<Native>):Promise<Native> {return await handle;}
+    export async function observe(handle:Promise<Native>):Promise<Native> {
+      await transport(handle); return await fresh(handle);
+    }`, true, ["observe"], {}, suspensionLibrary());
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: activation } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const caller = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";observe]") && row.bindings.kind === "instantiated");
+  assert.ok(caller);
+  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const calls = caller.root.statements.nodes.map(stmt => stmt.expression.expression.tsonic.application.decision.callee);
+  assert.equal(calls.length, 2);
+  const [ordinary, fresh] = calls;
+  assert.equal(ordinary.decision.activation, null);
+  assert.equal(ordinary.decision.result, ordinary.decision.completion.completion);
+  assert.equal(fresh.decision.activation, activation);
+  assert.equal(fresh.decision.result, ordinary.decision.result);
+  assert.equal(fresh.decision.completion.completion, caller.completion);
+  assert.notEqual(fresh.decision.result, fresh.decision.completion.completion);
+  const body = authority.bodyOf(fresh.activation);
+  assert.equal(body?.asynchronous, true);
+  assert.equal(body.signature, fresh.decision.completion.signature);
+  assert.deepEqual(verify(authority, caller), []);
+  const wire = printTir(caller);
+  const decoded = parseTir(wire);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printTir(decoded.value) === wire, true);
+  for (const [callee, value] of [[ordinary, activation], [fresh, null], [fresh, activation === "at-creation" ? "when-first-driven" : "at-creation"]]) {
+    const previous = callee.decision.activation;
+    try {
+      callee.decision.activation = value;
+      assert.equal(verify(authority, caller).some(row => row.rule === "completion-endpoint"), true);
+    } finally { callee.decision.activation = previous; }
+  }
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const scopes = fixture.hir.deriveDeclarationScopes(module, domain.nodes);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork,
+    snapshot: input.snapshot, owner: captured.value }, domain, scopes);
+  const group = program.inputs.groups.find(group => group.bodies.includes(caller.body));
+  const answer = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(answer.kind, "completed");
+  const publication = answer.value;
+  const solutionText = irInfer.printSolution(publication.solution);
+  const parsed = irInfer.parseSolution(solutionText);
+  assert.equal(parsed.kind, "parsed");
+  const verification = { ...program.verification(group, publication.constraints, publication), group,
+    constraints: publication.constraints.constraints, contributions: publication.contributions, solution: parsed.value,
+    placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
+    readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
+    authoredCallOffersOf: (at, list) => domain.bodyOf.get(at.body)?.candidateLists[list]?.authoredOffers ?? null,
+    checkedIterationOf: () => null, checkedAwaitOf: at => domain.nodeOf({ kind: "body", value: at }),
+    constructionOf: publication.constructionOf, nativeMethodOf: publication.nativeMethodOf };
+  assert.deepEqual(irInfer.verifyInference(verification), []);
+  const selected = parsed.value.constraints.flatMap(row => row.decision.kind === "call" ? [row.decision.application] : []);
+  assert.equal(selected.length, 2);
+  for (const application of selected) {
+    const policy = application.activation;
+    application.activation = policy === null ? activation : null;
+    assert.equal(irInfer.verifyInference(verification).some(row => row.rule === "body-completion-endpoints"), true);
+    application.activation = policy;
+  }
+  const suspended = selected.find(application => application.activation === activation);
+  suspended.completion.completion = suspended.result;
+  assert.equal(irInfer.verifyInference(verification).some(row => row.rule === "body-completion-endpoints"), true);
+});
+
 test("suspended callable placement separates its declared handle from its execution channels even without a suspension site", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -3270,6 +3347,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, 
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };
   const verification = (group, constraints, result) => ({
+    checkedBodyOf: identity => domain.bodyOf.get(identity) ?? null,
     types, declarationOf, selectedNativeFacts: snapshot.nativeFacts, nominalOf: owner?.nominalOf ?? scopes.nominalOf,
     nodeExists: reference => sources.nodeOf(reference) !== null, localExists: sources.localExists,
     bindingScopes: irInfer.inferenceBindingSites({ group, constraints: constraints.constraints, solution: result === null ? null : result.solution }).map(binding => {
@@ -4435,11 +4513,12 @@ test("a native callable value cannot substitute the checked endpoint signature f
   const rules = program.inputs.inference.rules;
   const work = { typeWork: program.inputs.inference.typeWork, unit: { query: "solutionOf", key: group.id } };
   const referenceArgument = () => assert.fail("A call without supplied operands never opens a reference argument.");
-  const chosen = rules.candidate(input, referenceArgument, work);
+  const source = { referenceArgument, checkedBodyOf: program.inputs.inference.hirBody };
+  const chosen = rules.candidate(input, source, work);
   assert.equal(chosen.kind, "ok");
   assert.equal(chosen.value.decision.completion.signature, actual.apiSignature);
   const checkedOnly = insertFixtureType(fixture.types, program.interner, { kind: "callable", calls: [actual.api.signature], constructs: [] });
-  assert.throws(() => rules.candidate({ ...input, callee: { ...input.callee, type: checkedOnly } }, referenceArgument, work),
+  assert.throws(() => rules.candidate({ ...input, callee: { ...input.callee, type: checkedOnly } }, source, work),
     error => error.cause?.owner === "rules" && error.message.includes("actual callable value signature"));
 });
 
@@ -7184,6 +7263,7 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   assert.equal(members.value.kind, "ok");
   const access = call.expression.expression;
   const verifier = { source: checked, module, types: table, selectedNativeFacts: input.snapshot.nativeFacts, declarationOf,
+    checkedBodyOf: identity => ({ kind: "complete", value: checked.bodies.find(body => body.body === identity) ?? null }),
     declarationSourceOf: source.checked.declarationSourceOf, nominalOf: source.nominalOf, bodyOf, nodeOf: source.checked.nodeOf,
     bindingOf: source.bindingOf, localExists: source.checked.localExists, diagnostics: checked.checkerDiagnostics, layoutAliasOf: null,
     staticStorageOf: () => null, memberTableOf: (instance, occurrence) => instance.body === typed.body

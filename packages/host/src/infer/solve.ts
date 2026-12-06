@@ -1,5 +1,6 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
-import type { TyId } from "../ids/contract.js";
+import type { SigId, TyId } from "../ids/contract.js";
+import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
@@ -116,25 +117,12 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
       const suspension = source.suspension;
       if (source.body !== body || signature.declaration !== source.owner || suspension === null || signature.kind !== "call")
         return callerDefect(RESUME, "a suspended placement must retain its own parametric callable");
-      const typeOf = (read: () => NonNullable<HirBody["suspension"]>["completion"]) => {
-        const admitted = admitTypePublicationStep(deps.typeWork, 5);
-        if (admitted !== null) return admitted;
-        const channel = read();
-        if (channel.kind === "unavailable") return notInferredYet(RESUME, "the selected body channel of this suspended callable", source.root.origin);
-        const result = channel.value.component.path[0];
-        if (result?.kind !== "result") return callerDefect(RESUME, "a suspended body channel must project its checked signature");
-        const original = readSignature(deps.types, result.signature);
-        if (original.declaration !== signature.declaration || original.result !== signature.result)
-          return callerDefect(RESUME, "the parametric body placement must keep its checked immediate result");
-        return channel.value.type;
-      };
-      const completion = typeOf(() => suspension.completion);
-      if (typeof completion !== "number") return refusal(completion, body);
-      const yielded = suspension.kind === "async" ? null : typeOf(() => suspension.yielded);
-      if (yielded !== null && typeof yielded !== "number") return refusal(yielded, body);
-      const sent = suspension.kind === "async" ? null : typeOf(() => suspension.sent);
-      if (sent !== null && typeof sent !== "number") return refusal(sent, body);
-      bodies.push({ body, captures, signature: signature.id, completion, yielded, sent });
+      const projected = checkedExecutionChannelsOf(suspension, row.original, signature, viewTypes(deps.types),
+        (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+      if (projected.kind === "resource-stop") return refusal(projected.stop, body);
+      if (projected.kind === "unavailable") return notInferredYet(RESUME, "the selected body channel of this suspended callable", source.root.origin);
+      if (projected.kind === "wrong-channel") return callerDefect(RESUME, "a suspended body channel must project its checked signature");
+      bodies.push({ body, captures, ...projected.value });
       continue;
     }
     const completion = signature.kind === "construct" ? present(paused.constructorCompletion ?? undefined,
@@ -817,7 +805,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     deps.hirBody(present(group.bodies[0], "the placed group body")).root.origin, unit).diagnostics);
   const remaining: typeof group.bodies[number][] | null = early === null ? null : [];
   let constructorCompletion: TyId | null = null;
-  let suspended: { readonly position: number; readonly source: HirBody }[] | null = null;
+  let suspended: { readonly position: number; readonly source: HirBody; readonly original: SigId }[] | null = null;
   for (const [position, reference] of group.bodies.entries()) {
     if (early !== null) {
       const paid = admitTypePublicationStep(deps.typeWork, 1 + reference.length);
@@ -830,9 +818,13 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     const body = deps.hirBody(reference);
     const owner = deps.itemOf(body.owner);
     if (body.suspension !== null) {
-      const retain = admitTypePublicationStep(deps.typeWork, 2, suspended === null ? 2 : 1);
+      const retain = admitTypePublicationStep(deps.typeWork, 5 + reference.length, suspended === null ? 2 : 1);
       if (retain !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, retain, body.root.origin, unit).diagnostics);
-      (suspended ??= []).push({ position, source: body });
+      const callable = checkedCallableBodyOf(owner, body);
+      const endpoint = typeof callable === "string" || callable.signatures.length !== 1 ? undefined : callable.signatures[0];
+      if (endpoint?.role !== "api-body" || endpoint.declaration !== body.owner || endpoint.body !== reference)
+        return callerDefect(PORT, "a suspended placement requires the checked body's own executable endpoint");
+      (suspended ??= []).push({ position, source: body, original: endpoint.signature });
     }
     if (owner.kind === "Constructor" && constructorCompletion === null) {
       const admit = admitTypePublicationStep(deps.typeWork, 1, 3);
@@ -1268,7 +1260,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const stopped = methods === null ? null : admitTypePublicationStep(deps.typeWork, 1 + occurrence.body.length);
         if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, reached.origin, unit);
         const nativeMethod = methods?.get(occurrence.body)?.get(occurrence.node)?.member ?? null;
-        return deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored, scope: reached.scope, nativeMethod });
+        return deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored,
+          scope: reached.scope, nativeMethod, checkedBodyOf: deps.hirBody });
       }
       return deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
         appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });

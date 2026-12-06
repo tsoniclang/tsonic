@@ -64,8 +64,8 @@ export const createRuleTable: CreateRuleTable = deps => {
     indexedIteration: (input, work) => decideIndexedIteration(deps, input, work),
     constructLiteral: (input, work) => constructLiteral(deps, input, work),
     correspondImplementation: (input, work) => correspondImplementation(deps, input, work),
-    candidate: (input, referenceArgument, work) => decideCandidate(deps, input, referenceArgument, work),
-    authoredCandidate: (input, referenceArgument, work) => replayAuthoredCandidate(deps, input, referenceArgument, work),
+    candidate: (input, source, work) => decideCandidate(deps, input, source, work),
+    authoredCandidate: (input, source, work) => replayAuthoredCandidate(deps, input, source, work),
     operator: (input, work) => {
       const selected = decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null, work);
       if (selected.kind === "lossy-floating-widening") return refuseFloatingWidening(() => input.context.origin, work);

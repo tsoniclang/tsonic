@@ -101,7 +101,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         | { readonly kind: "waiting"; readonly request: OfferRequest; readonly resume: (answer: Signature) => Selection };
       const price = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
       if (price !== null) return price;
-      const pressure = deps.rules.authoredCandidate(invocation.input, referenceArgument, { typeWork: deps.typeWork, unit });
+      const pressure = deps.rules.authoredCandidate(invocation.input, { referenceArgument, checkedBodyOf: bodyOf }, { typeWork: deps.typeWork, unit });
       let selection = pipelineWiring.infer.selectAuthoredOffer<ApplicationDecision, Selection>(offerDeps,
         { offers, family: family.family }, pressure, occurrence, origin, unit,
         (request, resume) => ({ kind: "waiting", request, resume }), settle, application => application, value => ({ kind: "done", value }));
@@ -224,7 +224,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (implementation.kind !== "ok") return implementation;
     const selection = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
       advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
-      referenceArgument,
+      { referenceArgument, checkedBodyOf: bodyOf },
       { typeWork: deps.typeWork, unit });
     return settle(selection, selected => {
       if (selected.kind === "refused") return selected;
@@ -305,6 +305,7 @@ export function completeInference(group: InferenceGroup, constraints: GroupConst
     placed.set(body, verifyPlacement(request, answer, checked, views));
   }
   const violations = verifyInference({ ...views, group, constraints: constraints.constraints, ...result,
+    checkedBodyOf: bodyOf,
     placedSignatureOf: body => placed.get(body)?.signature.id ?? null, readySourceField, readyStaticField, authoredCallOffersOf, checkedIterationOf, checkedAwaitOf });
   if (violations.length !== 0) return fail(`The completed inference group violates ${violations[0]?.rule}.`);
   const signatureVariables = new Map<string, Extract<InferenceVariable, { readonly kind: "signature" }>>();

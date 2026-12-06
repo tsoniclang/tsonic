@@ -881,6 +881,8 @@ function genericFunctionScenario(nodes = { callable: 2, typeParameter: 3, typeNa
     ...instances.map(body => [body, [scope, scope, scope]])]);
   const scopeReaders = new Map([...scopes].map(([body, inventory]) => [body, bodyScopeReader(body, inventory)]));
   const inputFor = selected => ({ source: initial.source, module, types, bindingScopesOf: scopeReaders.get(selected), layoutAliasOf: null, diagnostics: [],
+    selectedNativeFacts: nativeFactsFixture(),
+    checkedBodyOf: identity => ({ kind: "complete", value: initial.source.bodies.find(row => row.body === identity) ?? null }),
     declarationOf: selectedDefinition => declarations.get(selectedDefinition) ?? null,
     declarationSourceOf: selectedDefinition => {
       const entry = initial.source.items.find(item => item.definition === selectedDefinition);
@@ -1370,7 +1372,8 @@ function callScenario(mode = "sync") {
   const bindings = { ...emptyBindings(), methodBindings: [{ kind: "bound", parameter: fixture.typeDefinition, type: 2 }] };
   const decision = { candidate: 0, advertised, api, bindings, implementationBindings: bindings,
     parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }],
-    completion: { signature: 2, completion: 2, yielded: generator ? 3 : null, sent: generator ? 0 : null }, result };
+    completion: { signature: 2, completion: 2, yielded: generator ? 3 : null, sent: generator ? 0 : null }, result,
+    activation: hasWrapper ? input.selectedNativeFacts.handleActivation : null };
   const callee = { decision, activation: { body: fixture.functionBody, bindings: target.bindings } };
   const value = { ...header(argument, 2), kind: "StringLiteral", text: "s", tokenFlags: [],
     tsonic: { ...typedValue(2), role: "value", value: "s" } };

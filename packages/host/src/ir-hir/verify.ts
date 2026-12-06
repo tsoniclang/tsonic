@@ -6,7 +6,7 @@ import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
 import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirApplication, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
-import { checkedPromiseCompletionOf } from "./promise-completion.js";
+import { checkedExecutionChannelOf, checkedPromiseCompletionOf } from "./suspension-channels.js";
 import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./text-data.js";
 import { createHirIdentityPaths, hirLexicalBodyRanges, localSourceEntry, localSourceNode, sourceNodeExists, sourceNodeData, validHirIndex, verifyBindingVectors, verifyHirReferences } from "./verify-bindings.js";
 import type { HirBindingRequest, HirIdentityPaths } from "./verify-bindings.js";
@@ -873,23 +873,12 @@ function suspensionChannelsMatch(body: HirBody, declaration: HirNode, signature:
   if (suspension === null) return true;
   const matches = (channel: typeof suspension.completion): boolean => {
     if (channel.kind === "unavailable") return true;
-    const { type, component } = channel.value;
-    const start = component.path[0];
-    if (localSourceNode(component.root, module, inventory, paths) !== declaration || start?.kind !== "result"
-      || start.signature !== signature || component.path.length < 2) return false;
-    const callable = context.types.signatures[start.signature];
+    const value = channel.value;
+    if (signature === undefined || localSourceNode(value.component.root, module, inventory, paths) !== declaration) return false;
+    const callable = context.types.signatures[signature];
     if (callable?.declaration !== body.owner) return false;
-    let selected = callable.result;
-    for (let position = 1; position < component.path.length; position++) {
-      const part = component.path[position];
-      const term = context.types.terms[selected];
-      if (part?.kind !== "argument-place" || !validHirIndex(part.index)
-        || (term?.kind !== "declared" && term?.kind !== "merged-interface")) return false;
-      const argument = term.arguments[part.index];
-      if (argument === undefined) return false;
-      selected = argument;
-    }
-    return selected === type;
+    const selected = checkedExecutionChannelOf(value, signature, callable, context.types, () => null);
+    return selected.kind === "complete" && selected.value !== null;
   };
   return (suspension.kind === "async" || matches(suspension.yielded) && matches(suspension.sent)) && matches(suspension.completion);
 }

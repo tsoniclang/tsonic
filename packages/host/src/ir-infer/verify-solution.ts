@@ -8,7 +8,7 @@ import type {
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, PlacedSignature, ProtocolConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
-import { callableEndpointKey, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, checkedExecutionChannelsOf, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
   sameNativeCallableAbi } from "../ir-types/index.js";
@@ -156,7 +156,7 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
   if (split) {
     const promised = input.types.signatures[decision.advertised.signature];
     if (promised === undefined || signature === undefined || promised.result !== signature.result
-      || promised.result !== decision.result || signature.result !== decision.completion.completion)
+      || promised.result !== decision.result)
       emit(output, "endpoint-agreement", site, "overload-result");
   }
   parameterReferences(context, decision.parameters, decision.api, signature, site, arguments_, operandCount, output);
@@ -170,22 +170,32 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
   if ((roles & 1) !== 0) emit(output, "api-endpoint-role", site, "advertised");
   if ((roles & 2) !== 0) emit(output, "api-endpoint-role", site, "api");
   if (decision.completion.signature !== applied) emit(output, "endpoint-agreement", site, "completion");
-  if (decision.api.body !== null) {
-    const body = bodies.get(decision.api.body);
-    if (body !== undefined) {
-      const completion = decision.completion;
-      let exact = body.signature === applied && applied === completion.signature && body.completion === completion.completion
-        && body.yielded === completion.yielded && body.sent === completion.sent;
-      if (body.signature !== applied && body.signature === decision.api.signature && ordinal(body.signature)
-        && signature?.declaration === decision.api.declaration && completion.signature === applied) {
-        const original = input.types.signatures[body.signature];
-        exact = original?.declaration === decision.api.declaration
-          && body.completion === original.result && completion.completion === signature.result
-          && body.yielded === null && completion.yielded === null && body.sent === null && completion.sent === null;
-      }
-      if (!exact) emit(output, "body-completion-endpoints", site, "completion");
+  if (signature === undefined || !actualEndpoint(input, decision.api, endpoints)) return;
+  const target = decision.api.body;
+  const source = target === null ? null : input.checkedBodyOf(target);
+  const suspension = source?.suspension ?? null;
+  const matches = (actual: BodyTyping | ApplicationDecision["completion"], placed: Signature): boolean => {
+    if (suspension === null)
+      return actual.completion === placed.result && actual.yielded === null && actual.sent === null;
+    const projected = checkedExecutionChannelsOf(suspension, decision.api.signature, placed, input.types, () => null);
+    return projected.kind === "complete" && actual.completion === projected.value.completion
+      && actual.yielded === projected.value.yielded && actual.sent === projected.value.sent;
+  };
+  const mode = suspension === null ? null : input.selectedNativeFacts.handleActivation;
+  const body = target === null ? undefined : bodies.get(target);
+  let exact = (target === null || source?.body === target && source.owner === decision.api.declaration)
+    && decision.activation === mode && matches(decision.completion, signature);
+  if (exact && body !== undefined) {
+    if (decision.completion.signature !== applied) exact = false;
+    else if (body.signature === applied)
+      exact = body.completion === decision.completion.completion && body.yielded === decision.completion.yielded && body.sent === decision.completion.sent;
+    else {
+      const original = input.types.signatures[decision.api.signature];
+      exact = body.signature === decision.api.signature && original?.declaration === decision.api.declaration
+        && signature.declaration === decision.api.declaration && matches(body, original);
     }
   }
+  if (!exact) emit(output, "body-completion-endpoints", site, "completion");
 }
 
 function parameterReferences(context: SolutionContext, parameters: readonly ParameterMapping[], endpoint: HirCallableEndpoint,

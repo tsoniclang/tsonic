@@ -23,7 +23,7 @@ const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const runtimeNames = ["index","bindings","declaration-scopes","storage","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
 runtimeNames.push("copy-auxiliary", "copy-expressions", "copy-node", "copy-statements", "copy-syntax", "copy-types", "checked-phase-copy", "grouping-frontier");
 runtimeNames.push("child-slot-storage", "control-slots", "declaration-slots", "documentation-slots", "expression-slots", "header-slots", "jsx-slots", "module-slots", "type-slots");
-runtimeNames.push("static-storage", "storage-inputs", "class-source", "method-bindings", "promise-completion", "layout");
+runtimeNames.push("static-storage", "storage-inputs", "class-source", "method-bindings", "suspension-channels", "layout");
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-hir/${name}.js`));
 const ownedSources = ["contract", "capture-data", "binding-data", "text-read-model", ...runtimeNames].map(name => `packages/host/src/ir-hir/${name}.ts`);
 const inspector = new Session();
@@ -128,6 +128,68 @@ for (const merged of [false, true]) test(`a checked ${merged ? "merged" : "singl
       const prefix = project(operand, cap);
       assert.equal(prefix.result.kind, "resource-stop");
       assert.deepEqual(prefix.reads, full.reads.filter(([, paid]) => paid <= cap));
+    }
+  }
+});
+
+for (const merged of [false, true]) test(`a suspended call projects its ${merged ? "merged" : "single"} nominal channel under its actual signature bindings`, async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { insertFixtureSignature } = await import("./fixtures/types-construction.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    interface Other<T> { unwrap(): T; }
+    ${merged ? "interface Other<T> { second(): T; }" : ""}
+    export async function lift<T>(value:T):Promise<T> { return value; }
+    export function concrete(value: Native, other: Other<Native>):Native { return value; }
+  `, true, ["lift", "concrete"], {}, [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
+    + " interface Promise<T> { then(accept: (value:T) => void): void; }"
+    + (merged ? " interface Promise<T> { observe(): T; }" : "") }]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const arena = source.value.types;
+  const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const body = module.bodies.find(row => row.owner.endsWith(";lift]"));
+  const { suspension } = body;
+  const original = fixture.types.readSignature(arena, suspension.completion.value.component.path[0].signature);
+  const concrete = fixture.types.readSignature(arena, module.tree.statements.nodes.at(-1).tsonic.signatures[0].signature);
+  const [scalar, foreign] = concrete.parameters.map(parameter => parameter.type);
+  const bound = fixture.types.substituteSignature(arena, [original.id], { methodBindings: [
+    { kind: "bound", parameter: original.typeParameters[0].declaration, type: scalar }
+  ], classBindings: [], capturedBindings: [], selfBindings: [] }, input.limits.instantiation.typeExpansion, "selected", source.value.typeWork);
+  assert.equal(bound.kind, "complete");
+  const applied = fixture.types.readSignature(arena, bound.value[0]);
+  assert.notEqual(original.id, applied.id);
+  const crossed = insertFixtureSignature(fixture.types, arena, { ...applied, result: foreign });
+  const table = fixture.types.viewTypes(arena);
+  assert.equal(table.terms[applied.result].kind, merged ? "merged-interface" : "declared");
+  assert.equal(table.terms[foreign].kind, table.terms[applied.result].kind);
+  assert.deepEqual(table.terms[scalar], { kind: "primitive", primitive: "int32" });
+  const project = (signature, maximumWork, maximumRecords) => {
+    let work = 0, records = 0;
+    const stop = {};
+    const reads = [];
+    const terms = new Proxy(table.terms, { get(rows, key) {
+      reads.push([key, work, records]);
+      return Reflect.get(rows, key);
+    } });
+    const result = product.checkedExecutionChannelsOf(suspension, original.id, signature, { ...table, terms }, (count, retain) => {
+      if (count > maximumWork - work || retain > maximumRecords - records) return stop;
+      work += count;
+      records += retain;
+      return null;
+    });
+    if (result.kind === "resource-stop") assert.equal(result.stop === stop, true);
+    return { result, reads, work, records };
+  };
+  for (const [signature, completion] of [[original, suspension.completion.value.type], [applied, scalar], [table.signatures[crossed], null]]) {
+    const full = project(signature, Infinity, Infinity);
+    assert.deepEqual(full.result, completion === null ? { kind: "wrong-channel" } : { kind: "complete",
+      value: { signature: signature.id, completion, yielded: null, sent: null } });
+    for (const [limit, spend] of [["work", full.work], ["created", full.records]]) for (let cap = 0; cap < spend; cap++) {
+      const prefix = project(signature, limit === "work" ? cap : Infinity, limit === "created" ? cap : Infinity);
+      assert.equal(prefix.result.kind, "resource-stop");
+      assert.deepEqual(prefix.reads, full.reads.filter(([, work, records]) => limit === "work" ? work <= cap : records <= cap));
     }
   }
 });
@@ -2774,7 +2836,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeConstructorArgumentsOf", "nativeMethodArgumentsOf", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

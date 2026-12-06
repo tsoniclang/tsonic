@@ -60,6 +60,7 @@ function verificationViews(program, record) {
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };
   return { types, selectedNativeFacts: program.nativeFacts, declarationOf, nominalOf: () => null,
+    checkedBodyOf: identity => program.domain.bodyOf.get(identity) ?? null,
     bindingScopes: irInfer.inferenceBindingSites({ group, constraints, solution: record.solution }).map(binding =>
       program.descriptions.get(binding.definition ?? program.domain.bodyOf.get(binding.site.kind === "body" ? binding.site.body
         : binding.site.kind === "constraint" ? binding.site.constraint.body : assert.fail("This fixture requires its actual binding owner.")).owner).generics),
@@ -1091,7 +1092,11 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
   }, unit), /selection context must have the same role/u);
   for (let maximumWork = 0; maximumWork < 14; maximumWork += 1) {
     const under = wiring.infer.solveGroup({ ...program.deps, graph: { ...GRAPH, maximumWork },
-      hirBody: () => assert.fail("a refused solve cannot read a later signature body"),
+      hirBody: reference => {
+        assert.equal(reference, actual.candidates[0].candidates[0].endpoints.value.api.body,
+          "a refused solve cannot read a later signature body");
+        return program.deps.hirBody(reference);
+      },
       itemOf: () => assert.fail("a refused solve cannot read a later signature declaration") }, record.group, generated, unit);
     assert.equal(under.kind, "done", `maximum ${maximumWork}`);
     assert.equal(under.value.kind, "refused", `maximum ${maximumWork}`);
@@ -1106,7 +1111,7 @@ function callContext(program, group, constraint) {
   const body = program.domain.bodyOf.get(constraint.occurrence.body);
   const node = program.domain.nodeOf({ kind: "body", value: constraint.occurrence });
   return { origin: node.origin, authored: null, nativeMethod: null, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
-    unit: { query: "solutionOf", key: group.id } };
+    checkedBodyOf: program.deps.hirBody, unit: { query: "solutionOf", key: group.id } };
 }
 
 test("constructed call result categories retain the selected native carrier without fabricating number evidence for char", () => {

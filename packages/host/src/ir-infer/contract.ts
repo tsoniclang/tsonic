@@ -6,6 +6,7 @@ import type { NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatin
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
+import type { HirSuspension } from "../ir-hir/contract.js";
 
 export type InferredPart =
   | { readonly kind: "return" | "yield" | "variable" | "field" }
@@ -959,6 +960,17 @@ export interface RuleWork {
 
 export type ReadReferenceArgument = (request: ReferenceArgumentRequest) => ReferenceArgumentView | null;
 
+export type CheckedExecutionBodyOf = (body: BodyId) => {
+  readonly body: BodyId;
+  readonly owner: DefId;
+  readonly suspension: HirSuspension | null;
+} | null;
+
+export interface CandidateSource {
+  readonly referenceArgument: ReadReferenceArgument;
+  readonly checkedBodyOf: CheckedExecutionBodyOf;
+}
+
 export interface VariableRule {
   readonly finalize: (input: FinalizationInput) => Result<InferenceValue>;
   readonly check: (input: BoundCheckInput, work: RuleWork) => Result<BoundCheckOutcome>;
@@ -1267,9 +1279,9 @@ export interface NativeMethodOfferPressure {
 export interface CallContributionScheme {
   readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean; readonly origin: Origin }, work: RuleWork) =>
     Result<readonly AtomicContribution[]>;
-  readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
+  readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & CandidateSource & { readonly origin: Origin;
     readonly authored: AuthoredExecutableOffers | null; readonly nativeMethod: MemberDecision | null;
-    readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
+    readonly scope: BindingScope }) =>
     ArgumentSelection<ContributionOutcome> | CallOfferPressure | NativeMethodOfferPressure;
 }
 
@@ -1323,9 +1335,9 @@ export interface RuleTable<State> {
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
-  readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => ArgumentSelection<RuleOutcome<ApplicationDecision>>;
+  readonly candidate: (input: CandidateInput, source: CandidateSource, work: RuleWork) => ArgumentSelection<RuleOutcome<ApplicationDecision>>;
   readonly correspondImplementation: (input: ClassDispatchCorrespondenceInput, work: RuleWork) => Result<ClassDispatchCorrespondence>;
-  readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
+  readonly authoredCandidate: (input: AuthoredCandidateInput, source: CandidateSource, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
   readonly protocol: (input: ReachedProtocolInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
@@ -1400,6 +1412,7 @@ export interface InferenceBindingInput {
 }
 
 export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedIntegerFlowFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
+  readonly handleActivation: HandleActivation;
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;
@@ -1416,6 +1429,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
 }
 
 export interface InferVerificationInput extends InferenceBindingInput {
+  readonly checkedBodyOf: CheckedExecutionBodyOf;
   readonly selectedNativeFacts: InferenceNativeFacts;
   readonly contributions: readonly AtomicContribution[];
   readonly types: TypeTable;

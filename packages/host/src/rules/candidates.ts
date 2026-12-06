@@ -5,7 +5,8 @@ import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativ
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
 import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
-import type { CandidateEndpoint } from "../ir-infer/contract.js";
+import type { CandidateEndpoint, CandidateSource, CompletionEndpoint } from "../ir-infer/contract.js";
+import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -18,7 +19,7 @@ import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
 import { selectNativeSumPayload } from "./sums.js";
 
-export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): ArgumentSelection<RuleOutcome<ApplicationDecision>> {
+export function decideCandidate(deps: RulesDeps, input: CandidateInput, source: CandidateSource, work: RuleWork): ArgumentSelection<RuleOutcome<ApplicationDecision>> {
   const { occurrence, origin } = input.context;
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
@@ -31,7 +32,7 @@ export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenc
   return argumentSelection(complete(prepared), origin, work);
 
   function* complete(ready: PreparedCandidate): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
-    return yield* selectCandidate(deps, input, ready, occurrence, origin, null, referenceArgument, work, false,
+    return yield* selectCandidate(deps, input, ready, occurrence, origin, null, source, work, false,
       () => ({ kind: "ok", diagnostics: [], value: input.context }));
   }
 }
@@ -415,10 +416,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
 }
 
 function completeCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
-  referenceArgument: ReadReferenceArgument, work: RuleWork, context: RuleContext): ArgumentSelection<ApplicationDecision> {
+  source: CandidateSource, work: RuleWork, context: RuleContext): ArgumentSelection<ApplicationDecision> {
   return argumentSelection(replay(), origin, work);
   function* replay(): ArgumentSteps<ApplicationDecision> {
-    const selected = yield* selectCandidate(deps, input, ready, occurrence, origin, null, referenceArgument, work, true,
+    const selected = yield* selectCandidate(deps, input, ready, occurrence, origin, null, source, work, true,
       () => ({ kind: "ok", diagnostics: [], value: context }));
     if (selected.kind === "refused") return selected;
     if (selected.value.kind === "deferred") return notDecidedYet("the bound overload result witness during specialization", origin);
@@ -427,11 +428,11 @@ function completeCandidate(deps: RulesDeps, input: CallOperands, ready: Prepared
 }
 
 function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
-  checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
+  checkedArguments: CallConstraint["application"]["arguments"] | null, source: CandidateSource, work: RuleWork,
   authored: boolean, contextOf: () => Result<RuleContext>): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
   const { candidate, signature, original, advertised } = ready;
   const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
-    checkedArguments, referenceArgument, work, authored || input.receiver !== null ? "selected" : "inferred");
+    checkedArguments, source.referenceArgument, work, authored || input.receiver !== null ? "selected" : "inferred");
   if (parameters.kind === "refused") return parameters;
   const wider = advertised !== signature;
   if (wider) {
@@ -439,19 +440,37 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
     if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
   }
   const pending = wider && advertised.result !== signature.result;
+  let suspended: CompletionEndpoint | null = null;
+  const body = candidate.api.body;
+  if (body !== null) {
+    const paid = admitTypePublicationStep(work.typeWork, 3 + body.length);
+    if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+    const checked = source.checkedBodyOf(body);
+    if (checked === null || checked.body !== body || checked.owner !== candidate.api.declaration)
+      return callerDefect("a selected execution requires its own Checked callable body", origin);
+    const header = checked.suspension;
+    if (header !== null) {
+      const channels = checkedExecutionChannelsOf(header, original.id, signature, viewTypes(deps.types),
+        (count, records) => admitTypePublicationStep(work.typeWork, count, records));
+      if (channels.kind === "resource-stop") return refuseTypeConstruction(work.typeWork, channels.stop, origin, work.unit);
+      if (channels.kind === "unavailable") return notDecidedYet("the selected executable's checked suspension channels", origin);
+      if (channels.kind === "wrong-channel") return callerDefect("an executable channel must project the selected implementation signature", origin);
+      suspended = channels.value;
+    }
+  }
+  const completion = suspended ?? { signature: signature.id, completion: signature.result, yielded: null, sent: null };
+  const activation = suspended === null ? null : deps.selectedNativeFacts.handleActivation;
   if (!pending) return { kind: "ok", diagnostics: parameters.diagnostics,
     value: { kind: "decided", decision: { candidate: candidate.ordinal, advertised: candidate.advertised, api: candidate.api,
       bindings: candidate.bindings, implementationBindings: candidate.bindings, parameters: parameters.value,
-      completion: { signature: signature.id, completion: signature.result, yielded: null, sent: null },
-      result: signature.result, activation: null } } };
+      completion, result: signature.result, activation } } };
   const retain = admitTypePublicationStep(work.typeWork, 1, 6);
   if (retain !== null) return refuseTypeConstruction(work.typeWork, retain, origin, work.unit);
   const context = contextOf();
   if (context.kind === "refused") return context;
   const selection: ApplicationSelection = { candidate: candidate.ordinal, advertised: candidate.advertised, api: candidate.api,
     bindings: candidate.bindings, implementationBindings: candidate.bindings, parameters: parameters.value,
-    completion: { signature: signature.id, completion: signature.result, yielded: null, sent: null },
-    activation: null };
+    completion, activation };
   return { kind: "ok", diagnostics: parameters.diagnostics, value: { kind: "deferred", deferred: {
     invocation: { rule: "overload-result", input: { context: context.value, selection } }, result: advertised.result,
   } } };
@@ -547,13 +566,13 @@ function orderedPressure<Value>(deps: RulesDeps, operands: CallOperands, occurre
   };
 }
 
-export function replayAuthoredCandidate(deps: RulesDeps, input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument,
+export function replayAuthoredCandidate(deps: RulesDeps, input: AuthoredCandidateInput, source: CandidateSource,
   work: RuleWork): CallOfferPressure<ApplicationDecision> {
   const { context: { origin, occurrence } } = input;
   const operands = { kind: "call", callee: input.callee, receiver: null, typeArguments: [], arguments: input.arguments } satisfies CallOperands;
   return orderedPressure(deps, operands, occurrence, origin, work, candidate => {
     const prepared = originalCandidate(deps, operands, candidate, origin, work);
-    return "kind" in prepared ? prepared : completeCandidate(deps, operands, prepared, occurrence, origin, referenceArgument, work, input.context);
+    return "kind" in prepared ? prepared : completeCandidate(deps, operands, prepared, occurrence, origin, source, work, input.context);
   });
 }
 
@@ -927,7 +946,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
           } } };
         } else {
           const selected = yield* selectCandidate(deps, operands, prepared, constraint.occurrence, input.origin,
-            constraint.application.arguments, input.referenceArgument, input, authored !== null, () => {
+            constraint.application.arguments, input, input, authored !== null, () => {
               const bindings = scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length;
               const retained = admitTypePublicationStep(typeWork, 1 + bindings, 6 + bindings);
               if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
