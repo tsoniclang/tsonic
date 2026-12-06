@@ -5,7 +5,7 @@ import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js"
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { parseSummary, printSummary, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
+import { parseSummary, printSummary, staticInitializationOf, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
 import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
@@ -407,6 +407,46 @@ test("the same base constructor dispatches through the actual lexical or reached
     points: required.initialization.points.map(row => row === point ? wrongPoint : row) } }, verification, resources);
   assert.equal(crossedRead.kind, "complete");
   assert.equal(crossedRead.violations.some(row => row.rule === "initialization-cells-resolve"), true);
+  const stable = verification.executionValuesOf(applied.target.execution);
+  const holder = graph.places[point.place].base.place;
+  const sample = stable.origins.points.find(row => row.point.block === block && row.point.statement === statement && row.place === holder);
+  assert.ok(sample);
+  const decoded = parseSummary(printSummary(required));
+  assert.equal(decoded.kind, "parsed");
+  const checkedCopy = verifySummary(decoded.value, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.equal(checkedCopy.kind, "complete");
+  assert.deepEqual(checkedCopy.violations.map(row => row.rule), []);
+  const foreignTableOwner = verifySummary(decoded.value, { ...verification, summaryOf(key) {
+    return key === decoded.value.key ? { ...required, key: ordinary.target, initialization: decoded.value.initialization } : verification.summaryOf(key);
+  } }, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.equal(foreignTableOwner.kind, "complete");
+  assert.equal(foreignTableOwner.violations.some(row => row.rule === "initialization-rows-exact"), true);
+  const checkedNeed = (context, meter) => verifyInitialization(decoded.value, context, { account: meter, conditionRefusal });
+  const full = createAccount(input.limits.dataflow);
+  assert.deepEqual(checkedNeed(verification, full).violations, []);
+  const requiredIndex = required.initialization.points.indexOf(point);
+  const without = { ...required, initialization: { ...required.initialization,
+    points: required.initialization.points.filter((_, index) => index !== requiredIndex),
+    rows: required.initialization.rows.filter(row => row.point !== requiredIndex)
+      .map(row => row.point < requiredIndex ? row : { ...row, point: row.point - 1 }) } };
+  const omission = verifySummary(without, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.equal(omission.kind, "complete");
+  assert.equal(omission.violations.some(row => row.rule === "initialization-rows-exact"), true, "the stable field need cannot be omitted");
+  for (const independent of [null, verification.executionValuesOf(ordinary.target.execution),
+    { ...stable, origins: { ...stable.origins, points: stable.origins.points.filter(row => row !== sample) } },
+    { ...stable, origins: { ...stable.origins, points: stable.origins.points.map(row => row === sample ? { ...row, origins: 0 } : row) } }]) {
+    const result = checkedNeed({ ...verification, executionValuesOf: () => independent }, createAccount(input.limits.dataflow));
+    assert.equal(result.kind, "complete");
+    assert.equal(result.violations.some(row => row.rule === "initialization-cells-resolve"), true);
+  }
+  const { work, entries } = InvocationAccount.stateOf(full);
+  for (const [maximumWork, maximumResultEntries] of [[work - 1, entries], [work, entries - 1]]) {
+    const meter = createAccount({ maximumWork, maximumResultEntries });
+    const failure = checkedNeed(verification, meter);
+    assert.equal(failure === accountFailure(meter), true);
+    assert.equal(failure.kind, "resource-limit");
+    assert.equal(checkedNeed({ ...verification, executionValuesOf: () => assert.fail("stopped field input lookup") }, meter) === failure, true);
+  }
   const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at, role) {
     const proof = verification.dispatchAt(meter, caller, at, role);
     return caller === applied.dependent && proof.kind === "complete" && proof.value !== null
@@ -873,6 +913,198 @@ test("a callee's formal field requirement uses the constructed argument at entry
         [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
     }
   }
+});
+
+test("a delayed field read follows the handle's original object, including intervening writes through aliases", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const form = "let held:Promise<number>;held=read(box);";
+  const start = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "export async function observe(flag:boolean):Promise<number>{let box:Box;box=new Box();";
+  for (const [label, statements, delayed, eager] of [
+    ["empty", form + "return await held;", false, false],
+    ["replacement written", form + "box=new Box();box.side=1.25;return await held;", false, false],
+    ["original written", "box.side=1.25;" + form + "box=new Box();return await held;", true, true],
+    ["late write", form + "box.side=1.25;return await held;", true, false],
+    ["copied handle and object", "let saved:Box;saved=box;" + form + "let copy:Promise<number>;copy=held;box=new Box();saved.side=1.25;return await copy;", true, false],
+    ["other handle", form + "box=new Box();box.side=1.25;let second:Promise<number>;second=read(box);return await held;", false, false],
+    ["conditional replacement", form + "if(flag){box=new Box();}box.side=1.25;return await held;", false, false],
+    ["discard", form + "return 1.25;", true, false],
+  ]) {
+    const base = await nativeInt32Input(fixture, start + statements + "}", true, ["observe"], {}, libraries);
+    for (const [handleActivation, succeeds] of [["when-first-driven", delayed], ["at-creation", eager]]) {
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, succeeds ? "ok" : "refused", label + ": " + handleActivation + " " + JSON.stringify(result.diagnostics));
+      if (succeeds) continue;
+      const captured = captureSourceBarrier(input);
+      assert.equal(captured.kind, "ok");
+      const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+      const declaration = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "read");
+      const read = declaration.body.statements.nodes[0].expression;
+      assert.equal("value" in result, false);
+      assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
+        [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
+    }
+  }
+});
+
+test("an external formal field precondition remains in the actual summary, not the module's static credits", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", "class Box{side:number;} export function read(box:Box):number{return box.side;}", ["read"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const read = module.tree.statements.nodes[1];
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
+  const text = printSummary(summary);
+  const decoded = parseSummary(text);
+  assert.equal(decoded.kind, "parsed");
+  const point = decoded.value.initialization.points.find(row => row.kind === "field-need");
+  assert.deepEqual(point.subject, { kind: "parameter", index: 0 });
+  assert.equal(point.witness.read.value.node, read.body.statements.nodes[0].expression.id);
+  const run = (summary, phase) => staticInitializationOf(summary, () => assert.fail("A formal field is not a static"),
+    { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives, refusal: conditionRefusal }, phase);
+  assert.deepEqual(run(decoded.value, "external-entry"), { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
+  assert.deepEqual(run(decoded.value, "module"), { kind: "complete", value: { kind: "unbound" } });
+  assert.equal(printSummary(decoded.value), text);
+  for (const subject of [{ kind: "receiver" }, { kind: "parameter", index: 1 }]) {
+    const points = decoded.value.initialization.points.map(row => row === point ? { ...row, subject } : row);
+    const crossed = { ...decoded.value, initialization: { ...decoded.value.initialization, points } };
+    assert.deepEqual(run(crossed, "external-entry"), { kind: "complete", value: { kind: "unbound" } });
+  }
+});
+
+test("a suspended forwarding entry publishes the original qualified field requirement at activation", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box {side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "export async function forward(original:Box,other:Box):Promise<number>{let handle:Promise<number>;"
+    + "handle=read(original);original=other;return await handle;}";
+  const base = await nativeInt32Input(fixture, source, true, ["forward"], {}, libraries);
+  for (const handleActivation of ["when-first-driven", "at-creation"]) {
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callable = name => module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
+    const target = callable("read");
+    const caller = callable("forward");
+    const compiled = analyzeHostProgram(input);
+    assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
+    const keyFor = name => compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === name);
+    const decoded = parseSummary(printSummary(keyFor(caller.tsonic.body)));
+    assert.equal(decoded.kind, "parsed");
+    const needs = decoded.value.initialization.points.filter(row => row.kind === "field-need");
+    assert.equal(needs.length, 1);
+    const [need] = needs;
+    assert.deepEqual(need.subject, { kind: "parameter", index: 0 });
+    assert.equal(need.witness.read.value.node, target.body.statements.nodes[0].expression.id);
+    assert.deepEqual(need.witness.via.map(row => row.key), [keyFor(target.tsonic.body).key]);
+    const mir = compiled.value.modules.find(row => row.module === module.module).bodies.find(row =>
+      row.kind === "selected" && row.instance.body === caller.tsonic.body).mir;
+    assert.equal(mir.blocks[need.at.point.block].terminator.kind, handleActivation === "at-creation" ? "call" : "await");
+  }
+});
+
+test("a field read after a branch uses the reaching object, not the formal's original slot", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Box = { flag: boolean };
+    export function read(first: Box, second: Box, enabled: boolean): boolean {
+      first = second;
+      if (enabled) return first.flag;
+      return false;
+    }
+  `, ["read"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const graph = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const callable = graph.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration");
+  const meter = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, meter);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const analysis = analyzeTypedSource(input, typed.value, meter);
+  assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+  const owner = [...analysis.value.facts.values()].find(facts => facts.execution.instance.body === callable.tsonic.body);
+  const { verification } = analysis.value;
+  const summary = verification.summaryOf({ kind: "body", execution: owner.execution });
+  const point = summary.initialization.points.find(row => row.kind === "field-need");
+  assert.deepEqual(point.subject, { kind: "parameter", index: 1 });
+  const mir = verification.mirBody(owner.execution.instance);
+  assert.notEqual(point.at.point.block, mir.entries[0].block);
+  const base = mir.places[point.place].base.place;
+  const sample = owner.origins.points.find(row => row.place === base && row.point.block === point.at.point.block
+    && row.point.statement === point.at.point.statement);
+  const [bound] = owner.arena.origins[sample.origins].producers;
+  const producer = owner.arena.producers[owner.arena.boundProducers[bound].producer];
+  assert.deepEqual([producer.kind, producer.index], ["parameter", 1]);
+  for (const subject of [{ kind: "parameter", index: 0 }, { kind: "capture", index: 1 }]) {
+    const points = summary.initialization.points.map(row => row === point ? { ...row, subject } : row);
+    const crossed = verifyInitialization({ ...summary, initialization: { ...summary.initialization, points } }, verification,
+      { account: createAccount(input.limits.dataflow), conditionRefusal });
+    assert.equal(crossed.kind, "complete");
+    assert.equal(crossed.violations.some(row => row.rule === "initialization-cells-resolve"), true);
+  }
+});
+
+test("a field requirement after a conditional rebind retains both actual incoming objects", async () => {
+  const fixture = await loadFrontFixture();
+  for (const applied of [false, true]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box { flag: boolean; }
+      function inspect(box: Box): boolean { return box.flag; }
+      export function read(first: Box, second: Box, choose: boolean): boolean {
+        if (choose) first = second;
+        return ${applied ? "inspect(first)" : "first.flag"};
+      }
+    `, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const callable = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes
+      .find(row => row.kind === "FunctionDeclaration" && row.name.text === "read");
+    const published = analyzeHostProgram(input);
+    assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+    const owner = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === callable.tsonic.body);
+    const decoded = parseSummary(printSummary(owner));
+    assert.equal(decoded.kind, "parsed");
+    const needs = decoded.value.initialization.points.filter(row => row.kind === "field-need");
+    assert.deepEqual(needs.map(row => row.subject), [{ kind: "parameter", index: 0 }, { kind: "parameter", index: 1 }]);
+    assert.equal(needs[0].path, needs[1].path);
+    assert.deepEqual(needs[0].witness, needs[1].witness);
+    assert.equal(needs[0].witness.via.length, applied ? 1 : 0);
+  }
+});
+
+for (const annotation of [": Box", ""]) test(`forwarding either nested object retains both paths with ${annotation ? "annotated" : "inferred"} storage`, async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag: boolean; }
+    class Pair { left: Box; right: Box; }
+    function inspect(box: Box): boolean { return box.flag; }
+    export function read(pair: Pair, choose: boolean): boolean {
+      let box${annotation} = pair.left;
+      if (choose) box = pair.right;
+      return inspect(box);
+    }
+  `, ["read"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const read = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes
+    .find(row => row.kind === "FunctionDeclaration" && row.name.text === "read");
+  const compiled = analyzeHostProgram(input);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const summary = compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
+  const needs = summary.initialization.points.filter(row => row.kind === "field-need" && row.witness.via.length !== 0);
+  assert.deepEqual(needs.map(row => row.subject), [{ kind: "parameter", index: 0 }, { kind: "parameter", index: 0 }]);
+  assert.deepEqual(needs.map(row => {
+    const leaf = summary.arena.projections[row.path];
+    const parent = summary.arena.projections[leaf.parent];
+    assert.equal(parent.parent, null);
+    return [parent.projection.member.decision.key.value, leaf.projection.member.decision.key.value];
+  }).sort(), [["left", "flag"], ["right", "flag"]]);
 });
 
 test("S-7 selects the native constructor and static initialization orders on the same authored program", async () => {

@@ -1,17 +1,20 @@
 import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Violation } from "../diag/contract.js";
-import { encodeKey } from "../ids/index.js";
+import type { BlockId } from "../ids/contract.js";
+import type { MirBody, MirTerminator } from "../ir-mir/contract.js";
 import { hasMirValueReadAt, mirDispatchRoleOf } from "../ir-mir/index.js";
-import type { ConditionLimits, FactsSite, FactsVerification, FactsVerificationContext,
+import type { ConditionLimits, ExecutionValues, FactsSite, FactsVerification, FactsVerificationContext, HandleDriveWitness,
   Condition, Summary, SummaryRule, SummaryVerificationResources } from "./contract.js";
 import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
-import type { Execution } from "../ir-types/contract.js";
 import { compareAlternatives, validateCondition } from "./conditions.js";
-import { plainCallSummary, summaryKey } from "./summary-key.js";
-import { fieldProjectionIdentityData, nodeOwnedBy, ownerKey, validIndex } from "./verify-relations.js";
-import { admitOwnerIdentity, admitSelectionIdentity, recordFinding } from "./verification.js";
-import { sameSource, sameSubject, sameSummary, subjectProducer, summaryPositionExists } from "./verify-position.js";
+import { executionInput, matchesAppliedField, matchesDirectInput } from "./verify-field-input.js";
+import type { ReadFieldValues } from "./verify-field-input.js";
+import { boundCallSummary, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
+import { handleTargetAt, nodeOwnedBy, ownerKey, sameFieldProjection, validIndex } from "./verify-relations.js";
+import { readSuspensionEvidence } from "./verify-suspension.js";
+import { admitOwnerIdentity, recordFinding } from "./verification.js";
+import { resolveSummaryPosition, sameSource, sameSubject, sameSummary, subjectProducer } from "./verify-position.js";
 
 function compareConditions(first: Condition, second: Condition,
   limits: ConditionLimits): DataflowResult<number> {
@@ -89,111 +92,112 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "field-nee
   return { kind: "complete", value: true };
 }
 
-function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "field-need" }>, summary: Summary,
-  context: FactsVerificationContext, resources: SummaryVerificationResources): DataflowResult<boolean> {
+function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "field-need" }>, summary: Summary, mir: MirBody,
+  context: FactsVerificationContext, resources: SummaryVerificationResources, readValues: ReadFieldValues): DataflowResult<boolean> {
   const { account } = resources;
   const paid = chargeWork(account, 3);
   if (paid !== null) return paid;
   const field = summary.arena.projections[point.path];
   const { at, place, subject, witness } = point;
-  if (field?.id !== point.path || field.parent !== null || field.projection.kind !== "field" || at.kind !== "body" || at.edge !== null)
+  if (field?.id !== point.path || field.projection.kind !== "field" || at.kind !== "body" || at.edge !== null)
     return { kind: "complete", value: false };
-  const mir = context.mirBody(at.execution.instance);
-  if (mir === null) return { kind: "complete", value: false };
-  const heldBySubject = (place: number): DataflowResult<boolean> => {
-    const start = chargeWork(account, 1);
-    if (start !== null) return start;
-    const block = mir.blocks[at.point.block];
-    if (block === undefined) return { kind: "complete", value: false };
-    let before = at.point.statement ?? block.statements.length;
-    let held = place;
-    for (;;) {
-      const read = chargeWork(account, 2);
-      if (read !== null) return read;
-      const base = mir.places[held]?.base;
-      const local = base?.kind === "local" ? mir.locals[base.local] : undefined;
-      if (local?.role.kind !== "temporary") return { kind: "complete", value: subject.kind === "receiver" ? local?.role.kind === "receiver"
-        : local?.role.kind === "parameter" && local.mode === "by-value" && local.role.index === subject.index
-          && validIndex(subject.index, at.execution.provided) };
-      let copied = false;
-      while (before > 0) {
-        const step = chargeWork(account, 2);
-        if (step !== null) return step;
-        before -= 1;
-        const statement = block.statements[before];
-        if (statement?.kind !== "assign") continue;
-        const destination = mir.places[statement.place]?.base;
-        if (destination?.kind !== "local" || destination.local !== local.id) continue;
-        const source = statement.value;
-        if (source.kind !== "use" || source.operand.kind !== "place") break;
-        held = source.operand.place;
-        copied = true;
-        break;
-      }
-      if (!copied) return { kind: "complete", value: false };
-    }
-  };
+  const member = field.projection.member;
   if (place !== null) {
     const actual = mir.places[place];
     const base = actual?.base;
     if (actual?.id !== place || witness.via.length !== 0 || base?.kind !== "place" || base.projection.kind !== "field")
       return { kind: "complete", value: false };
-    const held = heldBySubject(base.place);
+    const held = matchesDirectInput(account, readValues, at, base.place, subject, summary, field.parent);
     if (held.kind !== "complete" || !held.value) return held;
     const occurrence = sameSource(witness.read, { kind: "body", value: base.tir }, account);
     if (occurrence.kind !== "complete" || !occurrence.value) return occurrence;
     const reads = hasMirValueReadAt(mir, at.point.block, at.point.statement, place, () => chargeWork(account, 1));
     if (reads.kind !== "complete" || !reads.value) return reads;
-    const other = base.projection.member;
-    const admitted = admitSelectionIdentity(field.projection.member, account) ?? admitSelectionIdentity(other, account);
-    if (admitted !== null) return admitted;
-    return { kind: "complete", value: encodeKey(fieldProjectionIdentityData(field.projection.member)) === encodeKey(fieldProjectionIdentityData(other)) };
+    const same = sameFieldProjection(member, base.projection.member, account);
+    return typeof same === "boolean" ? { kind: "complete", value: same } : same;
   }
-  const call = at.point.statement === null ? mir.blocks[at.point.block]?.terminator : undefined;
+  const term = at.point.statement === null ? mir.blocks[at.point.block]?.terminator : undefined;
   const via = witness.via[0];
-  if (call?.kind !== "call" || via?.key.kind !== "body")
+  if (term === undefined || via?.key.kind !== "body")
     return { kind: "complete", value: false };
-  let reached: Execution | null = null;
-  const role = mirDispatchRoleOf(call.callee);
-  if (role !== null) {
-    const selected = context.dispatchAt(account, at.execution, call.tir, role);
-    if (selected.kind !== "complete") return selected;
-    reached = selected.value?.execution ?? null;
-  } else if (call.callee.kind === "construction") {
-    const selected = context.entryPlacementAt(account, at.execution, call.tir, call.callee.execution);
-    if (selected.kind !== "complete") return selected;
-    reached = selected.value ?? call.callee.execution;
-  } else if (call.callee.kind === "direct") {
-    const selected = plainCallSummary(call, context, account, at.execution);
-    if (selected.kind !== "complete") return selected;
-    if (selected.value?.key.kind === "body") reached = selected.value.key.execution;
+  const applied = (call: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId, drive: HandleDriveWitness | null): DataflowResult<boolean> => {
+    let original: Summary | null = null;
+    const role = mirDispatchRoleOf(call.callee);
+    if (role !== null) {
+      const selected = context.dispatchAt(account, at.execution, call.tir, role);
+      if (selected.kind !== "complete") return selected;
+      if (selected.value !== null) {
+        const resolved = selectedBodySummary(selected.value.execution, context, account);
+        if (resolved.kind !== "complete") return resolved;
+        if (resolved.value?.signature === selected.value.signature) original = resolved.value;
+      }
+    } else if (call.callee.kind === "construction") {
+      const selected = context.entryPlacementAt(account, at.execution, call.tir, call.callee.execution);
+      if (selected.kind !== "complete") return selected;
+      const resolved = selectedBodySummary(selected.value ?? call.callee.execution, context, account);
+      if (resolved.kind !== "complete") return resolved;
+      original = resolved.value;
+    } else if (call.callee.kind === "direct" || call.callee.kind === "body") {
+      const suspended = call.callee.kind === "direct" && call.callee.resolution.decision.activation !== null;
+      if (drive !== null && !suspended) return { kind: "complete", value: false };
+      const target = suspended ? handleTargetAt(account, context, mir, [mir.body, call.tir.node, block], drive === null ? "eager-call" : "held-value") : null;
+      if (target !== null && target.kind !== "complete") return target;
+      if (target?.value === null) return { kind: "complete", value: false };
+      const selected = target === null ? plainCallSummary(call, context, account, at.execution)
+        : boundCallSummary(call, context, account, at.execution, target.value, null);
+      if (selected.kind !== "complete") return selected;
+      original = selected.value;
+    }
+    if (original?.key.kind !== "body") return { kind: "complete", value: false };
+    const exact = sameSummary(original.key, via.key, account);
+    if (exact.kind !== "complete" || !exact.value) return exact;
+    const qualified = chargeWork(account, 3);
+    if (qualified !== null) return qualified;
+    const row = original.initialization.rows[via.row];
+    const need = row === undefined ? undefined : original.initialization.points[row.point];
+    const source = need?.kind === "field-need" ? original.arena.projections[need.path] : undefined;
+    if (need?.kind !== "field-need" || source?.projection.kind !== "field") return { kind: "complete", value: false };
+    const binding = chargeWork(account, 2);
+    if (binding !== null) return binding;
+    const argument = need.subject.kind === "parameter" ? call.arguments[need.subject.index] : null;
+    const operand = need.subject.kind === "receiver" ? call.receiver
+      : argument?.kind === "value" && argument.passing === "by-value" ? argument.operand : null;
+    const lexical = need.subject.kind === "capture" && call.callee.kind === "body" ? call.callee.captures[need.subject.index] : null;
+    if (need.subject.kind === "capture") {
+      if (lexical?.capture !== "captured-value" && lexical?.capture !== "captured-location") return { kind: "complete", value: false };
+    } else if (operand?.kind !== "place") return { kind: "complete", value: false };
+    const mapping = need.subject.kind === "parameter" && call.callee.kind === "direct" ? call.callee.resolution.decision.parameters[need.subject.index] : null;
+    return matchesAppliedField(account, context, summary, at, point, original.key.execution, original, need, mapping?.kind === "reference-argument" ? mapping.view : null,
+      term.tir.node, drive, readValues, mir, lexical ?? null);
+  };
+  if (term.kind === "call") return applied(term, at.point.block, null);
+  if (term.kind !== "await" && term.kind !== "delegate" || context.nativeFacts.handleActivation !== "when-first-driven") return { kind: "complete", value: false };
+  const evidence = readSuspensionEvidence(account, context, at.execution);
+  if (evidence.kind !== "complete") return evidence;
+  const events = evidence.value?.events;
+  if (events !== undefined) for (let index = 0; index < events.length; index++) {
+    const step = chargeWork(account, 2);
+    if (step !== null) return step;
+    const event = events[index];
+    if (event?.block !== at.point.block || event.node !== term.tir.node) continue;
+    const drives = event.drives;
+    for (let position = 0; position < drives.length; position++) {
+      const read = chargeWork(account, 3);
+      if (read !== null) return read;
+      const drive = drives[position];
+      if (drive === undefined) return { kind: "complete", value: false };
+      const call = mir.blocks[drive.block]?.terminator;
+      if (call?.kind !== "call" || call.callee.kind !== "direct" || call.tir.node !== drive.node) continue;
+      const answer = applied(call, drive.block, drive);
+      if (answer.kind !== "complete" || answer.value) return answer;
+    }
   }
-  if (reached === null) return { kind: "complete", value: false };
-  const exact = sameSummary({ kind: "body", execution: reached }, via.key, account);
-  if (exact.kind !== "complete" || !exact.value) return exact;
-  const qualified = chargeWork(account, 3);
-  if (qualified !== null) return qualified;
-  const original = context.summaryOf(via.key);
-  const row = original?.initialization.rows[via.row];
-  const need = row === undefined ? undefined : original?.initialization.points[row.point];
-  const source = need?.kind === "field-need" ? original?.arena.projections[need.path] : undefined;
-  if (need?.kind !== "field-need" || source?.projection.kind !== "field") return { kind: "complete", value: false };
-  const binding = chargeWork(account, 2);
-  if (binding !== null) return binding;
-  const argument = need.subject.kind === "parameter" ? call.arguments[need.subject.index] : null;
-  const operand = need.subject.kind === "receiver" ? call.receiver
-    : argument?.kind === "value" && argument.passing === "by-value" ? argument.operand : null;
-  if (operand?.kind !== "place") return { kind: "complete", value: false };
-  const held = heldBySubject(operand.place);
-  if (held.kind !== "complete" || !held.value) return held;
-  const admitted = admitSelectionIdentity(field.projection.member, account) ?? admitSelectionIdentity(source.projection.member, account);
-  if (admitted !== null) return admitted;
-  return { kind: "complete", value: encodeKey(fieldProjectionIdentityData(field.projection.member)) === encodeKey(fieldProjectionIdentityData(source.projection.member)) };
+  return { kind: "complete", value: false };
 }
 
 export function verifyInitialization(summary: Summary, context: FactsVerificationContext,
   resources: SummaryVerificationResources): DataflowStop | (Extract<FactsVerification<SummaryRule>, { readonly kind: "complete" }>
-    & { readonly firstCompleted: number; readonly completed: number; readonly qualifiedHandle: boolean }) {
+    & { readonly firstCompleted: number; readonly completed: number; readonly qualifiedHandle: boolean; readonly hasFieldNeed: boolean }) {
   const { account } = resources;
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 8);
   if (initial !== null) return initial;
@@ -201,6 +205,16 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
   const site: FactsSite = { kind: "summary", summary: summary.key };
   const report = (rule: SummaryRule, text: string): DataflowStop | null => recordFinding(account, violations, "last", rule, site, text);
   const table = summary.initialization;
+  let fieldValues: ExecutionValues | null | undefined;
+  const readFieldValues: ReadFieldValues = () => {
+    const lookup = chargeWork(account, 1);
+    if (lookup !== null) return lookup;
+    if (fieldValues !== undefined) return { kind: "complete", value: fieldValues };
+    if (summary.key.kind !== "body") return { kind: "complete", value: null };
+    const read = executionInput(account, context, summary.key.execution);
+    if (read.kind === "complete") fieldValues = read.value;
+    return read;
+  };
   const limits: ConditionLimits = { account, refusal: resources.conditionRefusal, eventCount: table.events.length,
     maximumConditionAlternatives: context.limits.maximumConditionAlternatives };
   const cells = new Set<number>();
@@ -315,6 +329,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
   let firstCompleted = -1;
   let completed = 0;
   let qualifiedHandle = false;
+  let hasFieldNeed = false;
   for (let index = 0; index < table.points.length; index += 1) {
     const work = chargeWork(account, 1);
     if (work !== null) return work;
@@ -340,7 +355,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       continue;
     }
     if (point.kind === "need" || point.kind === "field-need" || point.kind === "before") {
-    const position = summaryPositionExists(point.at, summary.key, context, account);
+    const position = resolveSummaryPosition(point.at, summary.key, context, account);
     if (position.kind !== "complete") return position;
     if (!position.value) {
       const stop = report("relational-site-resolves", "A read or before point retains its actual selected execution position or exact selected declared source.");
@@ -352,7 +367,9 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
         if (stop !== null) return stop;
       }
       if (point.kind === "field-need") {
-        const selected = fieldNeedExists(point, summary, context, resources);
+        hasFieldNeed = true;
+        const selected: DataflowResult<boolean> = typeof position.value === "object"
+          ? fieldNeedExists(point, summary, position.value, context, resources, readFieldValues) : { kind: "complete", value: false };
         if (selected.kind !== "complete") return selected;
         if (!selected.value || defaults.get(index) !== 0) {
           const stop = report("initialization-cells-resolve", "A field requirement retains its actual incoming reference, relative field and read point.");
@@ -408,5 +425,5 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       if (stop !== null) return stop;
     }
   }
-  return { kind: "complete", violations, firstCompleted, completed, qualifiedHandle };
+  return { kind: "complete", violations, firstCompleted, completed, qualifiedHandle, hasFieldNeed };
 }

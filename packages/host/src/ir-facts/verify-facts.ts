@@ -1485,7 +1485,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
             witnessMismatch = true;
             break;
           }
-          const target = handleTargetAt(account, context, mir, [producer.at.body, subject.node, subject.block]);
+          const target = handleTargetAt(account, context, mir, [producer.at.body, subject.node, subject.block], "held-value");
           if (target.kind !== "complete") return target;
           if (target.value === null) { witnessMismatch = true; break; }
           const identity = chargeWork(account, target.value.body.length) ?? admitArtifactIdentity(target.value.bindings, account);

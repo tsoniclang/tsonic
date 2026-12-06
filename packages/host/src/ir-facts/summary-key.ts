@@ -1,7 +1,7 @@
 import { encodeKey } from "../ids/index.js";
-import type { ArtifactBindings, Execution } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, Execution } from "../ir-types/contract.js";
 import { declaredExecutionKey, executionKey } from "../ir-types/index.js";
-import type { AdmitSummaryIdentity, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
+import type { AdmitSummaryIdentity, ExecutionDispatchSelection, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
 import { admitOwnerIdentity } from "./verification.js";
 import type { DefId } from "../ids/contract.js";
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
@@ -39,6 +39,12 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const instance = virtual?.execution.instance ?? (callee.kind === "body" ? callee.instance
     : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };
+  return boundCallSummary(call, context, account, caller, instance, virtual);
+}
+
+export function boundCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
+  account: DataflowAccount, caller: Execution, instance: BodyInstance, virtual: ExecutionDispatchSelection | null): DataflowResult<Summary | null> {
+  const callee = call.callee;
   const arguments_ = call.arguments;
   const receiver = call.receiver;
   if (callee.kind === "body") {

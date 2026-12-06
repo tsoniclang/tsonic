@@ -46,7 +46,7 @@ export function replaceHolding<Slot, Value extends object>(account: DataflowAcco
 
 export function joinHoldings<Slot, Value extends object>(account: DataflowAccount, first: HeldAliases<Slot, Value>, second: HeldAliases<Slot, Value>,
   combine: (first: Value, second: Value) => DataflowResult<Value>,
-  unmatched: ((slot: Slot, held: Value, absent: "first" | "second") => DataflowResult<Value>) | null): DataflowResult<HeldAliases<Slot, Value>> {
+  unmatched: ((slot: Slot, held: Value, absent: "first" | "second") => DataflowResult<Value> | null) | null): DataflowResult<HeldAliases<Slot, Value>> {
   if (first === second) return complete(first);
   if (unmatched === null && (first === null || second === null)) return complete(null);
   const setup = chargeResultEntries(account, 2);
@@ -58,6 +58,7 @@ export function joinHoldings<Slot, Value extends object>(account: DataflowAccoun
     const keep = chargeResultEntries(account, 2);
     if (keep !== null) return keep;
     const group = unmatched(slot, value, absent);
+    if (group === null) return null;
     if (group.kind !== "complete") return group;
     rows.set(slot, group.value);
     return null;

@@ -253,7 +253,7 @@ export async function checkRepeatedStaticInitialization() {
   const effects = plan.modules.map(execution => {
     const account = createAccount(input.limits.dataflow);
     const result = staticInitializationOf(lookup.summaries.get(keyOf(execution)),
-      key => priorWrites.has(key), { account, eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal });
+      key => priorWrites.has(key), { account, eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "module");
     assert.equal(result.kind, "complete");
     assert.equal(result.value.kind, "bound");
     assert.deepEqual(result.value.unmet, []);

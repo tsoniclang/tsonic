@@ -20,7 +20,7 @@ import { checkCapturedFieldRefinement, checkCopiedFieldSampleTiming, checkDisjun
   checkRefinementClaimRoles, checkSavedExtentReceivers, checkSavedLocalRefinementGuard } from "./fixtures/native-refinement-proofs.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-suspension", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
+const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-suspension", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-field-input", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
 const sourceFiles = ["contract", "conditions-data", "initialization-data", "cells-data", "relations-data", "arena-data", "summary-data", "application-data", "dependency-data", ...sourceNames].map(name => `packages/host/src/ir-facts/${name}.ts`);
 const hash = text => createHash("sha256").update(text).digest("hex");
 const sourceHashes = sourceFiles.map(path => [path, hash(readFileSync(resolve(repository, path)))]);
@@ -722,7 +722,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       callbackSignaturesOf: (selected, index) => { const key = callbackKey(selected, index);
         assert.equal(callbackSignatures.has(key), true, "named actual callback signature inventory"); return callbackSignatures.get(key); },
       summaryOf: selected => product.summaryKey(selected) === product.summaryKey(originalSummary.key) ? originalSummary : null,
-      suspensionEvidenceOf: () => null,
+      executionValuesOf: () => null, suspensionEvidenceOf: () => null,
       arenaOf: selected => {
         assert.equal(selected.kind === "body" ? bodyOwners.has(selected.execution.instance.body)
           : selected.key.kind === "body" ? bodyOwners.has(selected.key.execution.instance.body)
@@ -1857,7 +1857,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   });
   const reachedEmptySuspension = (kind, input, supplied) => {
     supplied.tir.asynchronous = kind === "await"; supplied.tir.generator = kind !== "await";
-    const witness = [{ block: 0, node: 1, values: [] }];
+    const witness = [{ block: 0, node: 1, values: [], drives: [] }];
     supplied.context.suspensionEvidenceOf = execution => isDeepStrictEqual(execution, input.execution) ? { execution: input.execution, events: witness, handles: [] } : null;
     input.suspension.suspensions = [{ block: 0, node: 1, kind, values: [],
       continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }];
@@ -2782,7 +2782,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     }
   });
   await suite.test("selected Summary positions distinguish real statements, terminator roles and original read owners", async () => {
-    const { summaryPositionExists } = await import("../../packages/host/dist/ir-facts/verify-position.js");
+    const { resolveSummaryPosition } = await import("../../packages/host/dist/ir-facts/verify-position.js");
     const supplied = setup();
     supplied.mir.blocks[0].statements = [{ kind: "storage-live", local: 0 }];
     supplied.mir.blocks[0].terminator = { kind: "call", callee: { kind: "body", instance: instance(), captures: [] },
@@ -2792,8 +2792,10 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     for (const [statement, edge, expected] of [[0, null, true], [0, "continue", false], [1, null, false],
       [-0, null, false], [null, "continue", true], [null, "unwind", true], [null, "resume", false]]) {
       const at = { kind: "body", execution: key.execution, point: { block: 0, statement }, edge };
-      equal(summaryPositionExists(at, key, supplied.context, verificationAccount()), { kind: "complete", value: expected }, "the actual role/position relation");
-      verificationStops(account => { const result = summaryPositionExists(at, key, supplied.context, account);
+      const reached = resolveSummaryPosition(at, key, supplied.context, verificationAccount());
+      assert.equal(reached.kind, "complete");
+      assert.equal(reached.value === (expected ? supplied.mir : false), true, "the actual role/position relation");
+      verificationStops(account => { const result = resolveSummaryPosition(at, key, supplied.context, account);
         return result.kind === "complete" ? { kind: "complete", violations: [] } : result; });
     }
     const value = initializedSummary();
@@ -3757,6 +3759,33 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
 
   const member = (primary = definitions.field) => ({ decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: primary }],
     selectedDeclarations: [primary], primary, read: 0, write: 0, getter: null, setter: null, bindings: emptyBindings(), location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null });
+  await suite.test("relational equality distinguishes independent operands from shared identity and pays before opening either", async () => {
+    const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+    const { sameSource, sameSummary } = await import("../../packages/host/dist/ir-facts/verify-position.js");
+    const { sameFieldProjection } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
+    const original = member(), key = summaryKey(), site = { kind: "body", value: nodeRef(1) };
+    const account = maximumWork => createAccount({ maximumWork, maximumResultEntries: 0 });
+    for (const compare of [meter => sameFieldProjection(original, original, meter),
+      meter => sameSummary(key, { ...key }, meter), meter => sameSource(site, { ...site }, meter)]) {
+      const none = account(0);
+      assert.equal(compare(none) === accountFailure(none), true);
+      const shared = compare(account(1));
+      assert.equal(shared === true || shared.value === true, true);
+    }
+    const distinct = structuredClone(original);
+    assert.equal(sameFieldProjection(original, distinct, verificationAccount()), true);
+    distinct.decision.primary = definitions.other;
+    assert.equal(sameFieldProjection(original, distinct, verificationAccount()), false);
+    const noRecords = account(100000);
+    assert.equal(sameFieldProjection(original, distinct, noRecords) === accountFailure(noRecords), true);
+    const peer = structuredClone(key);
+    assert.equal(sameSummary(key, peer, verificationAccount()).value, true);
+    peer.execution.provided++;
+    assert.equal(sameSummary(key, peer, verificationAccount()).value, false);
+    assert.equal(sameSource(site, { kind: "body", value: { body: otherBody, node: site.value.node } }, verificationAccount()).value, false);
+    const crossed = { kind: "body", value: { node: site.value.node + 1, get body() { assert.fail("foreign node opens no namespace"); } } };
+    assert.equal(sameSource(site, crossed, account(1)).value, false);
+  });
   await factOpposite("physical field path uniqueness is independent of the selected access arms", (input, supplied) => {
     const read = member();
     read.decision.location.receiver = "by-reference";

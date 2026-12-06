@@ -21,7 +21,7 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, SuspensionEvidence, RelationalArena,
+import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, SuspensionEvidence,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
@@ -60,7 +60,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   let layoutOperands: Map<string, Expression<TypedPhase>> | null = null;
   const requiredEntries = new Map<string, readonly number[]>();
   const graphs = new Map<string, MirBody>();
-  const arenas = new Map<string, RelationalArena>();
+  const bodyValues = new Map<string, BodyFacts>();
   const summaries = new Map<string, Summary>();
   let projectedBodies: Map<string, readonly ProjectedCellProof[]> | null = null;
   let projectedSummaries: Map<string, readonly ProjectedCellProof[]> | null = null;
@@ -295,14 +295,14 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     const row = originalFacts.next();
     if (row.done) return fail("The retained Facts inventory is dense.");
     const mapped = image.factsOf(row.value);
-    if (mapped === null || analysis.verification.arenaOf({ kind: "body", execution: row.value.execution }) !== row.value.arena)
+    if (mapped === null || analysis.verification.executionValuesOf(row.value.execution) !== row.value)
       return fail("The final Facts arena needs exact independent original execution ownership.");
     const identity = admitSummaryIdentity({ kind: "body", execution: mapped.execution }, account);
     if (identity !== null) return identity;
     const key = executionKey(mapped.execution);
     const projected = projectExit({ kind: "body", execution: row.value.execution }, { kind: "body", execution: mapped.execution }, key);
     if (projected !== null) return projected;
-    arenas.set(key, mapped.arena);
+    bodyValues.set(key, mapped);
   }
   const originalSummaries = analysis.summaries.values();
   let suspensionEvidence: Map<string, SuspensionEvidence> | null = null;
@@ -472,9 +472,10 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       signatureIdOf: request => signatureIdOf(request.definition, request.endpoint, request.ordinal, request.bindings),
       suspensionEvidenceOf: execution => {
         const key = executionKey(execution);
-        return arenas.has(key) ? suspensionEvidence?.get(key) ?? noSuspensionEvidence : null;
+        return bodyValues.has(key) ? suspensionEvidence?.get(key) ?? noSuspensionEvidence : null;
       },
-      arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
+      executionValuesOf: execution => bodyValues.get(executionKey(execution)) ?? null,
+      arenaOf: owner => owner.kind === "body" ? bodyValues.get(executionKey(owner.execution))?.arena ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,
       summaryOf: key => summaries.get(summaryKey(key)) ?? null,
       ...(analysis.verification.projectedExitOf === undefined ? {} : { projectedExitOf: (owner: RelationalOwner) => owner.kind === "body"

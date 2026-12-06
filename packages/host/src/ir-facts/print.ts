@@ -17,7 +17,7 @@ import type {
   InitializationFact, InitializationFacts, InstanceRegion, IntegerFact, IntegerRange, InvocationAlternative, InvocationFact,
   LiveSegment, LivenessFacts, LocalLiveRange, MemoryBindingInventoryEntry, MemoryField, MemoryFieldBindingFact,
   MemoryLayout, MemoryRecordBindingFact, MetadataFieldRef, MetadataKey, MetadataLayoutRef, MetadataRecord,
-  MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect, ParameterSlot,
+  FieldInputSubject, MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect,
   PointPlaceOrigins, PointerBackingFact, PointerBackingFacts, PointerBackingOperation, PointerBackingProducer,
   PrintDependencyInventory, PrintFacts, PrintMetadata, PrintSummary, Producer, ProducerRef, Projection, ProjectionPath,
   RawLocationFact, ReadOriginsFact, RefinementFacts, RefinementInvalidation, RefinementReason, RefinementRow,
@@ -124,12 +124,12 @@ const finish = <Value>(value: Value, write: (writer: Writer, value: Value) => vo
   return parts.join("");
 };
 
-export function* projectSummary(value: Summary): Generator<SummaryProjection, void, undefined> {
+function* project<Value>(value: Value, write: (writer: Writer, value: Value) => void): Generator<SummaryProjection, void, undefined> {
   const output: SummaryProjection[] = [];
   const writer: Writer = { text: (...values) => {
     for (const value of values) output.push(value);
   }, scalar: value => { output.push(value); }, pending: [], arrayPlan: null };
-  writer.pending.push(() => { summary(writer, value); });
+  writer.pending.push(() => { write(writer, value); });
   for (;;) {
     yield undefined;
     const next = writer.pending.pop();
@@ -139,6 +139,9 @@ export function* projectSummary(value: Summary): Generator<SummaryProjection, vo
     output.length = 0;
   }
 }
+
+export const projectSummary = (value: Summary) => project(value, summary);
+export const projectInitializationTable = (value: InitializationTable) => project(value, initializationTable);
 
 const nodeRef = (writer: Writer, value: NodeRef): void => record(writer, "NodeRef", [
   ["body", () => identity(writer, "body", value.body)], ["node", () => identity(writer, "n", value.node)],
@@ -701,7 +704,7 @@ const bodyFacts = (writer: Writer, value: BodyFacts): void => record(writer, "Bo
   ["selectedMemoryDeclarations", () => sequence(writer, value.selectedMemoryDeclarations, item => identity(writer, "def", item))], ["closedArrays", () => sequence(writer, value.closedArrays, item => closedArray(writer, item))],
 ]);
 const parameterEffect = (writer: Writer, value: ParameterEffect): void => record(writer, "ParameterEffect", [
-  ["slot", () => parameterSlot(writer, value.slot)], ["reads", () => effectPaths(writer, value.reads)],
+  ["slot", () => inputSlot(writer, value.slot)], ["reads", () => effectPaths(writer, value.reads)],
   ["writes", () => effectPaths(writer, value.writes)],
 ]);
 const captureEffect = (writer: Writer, value: CaptureEffect): void => record(writer, "CaptureEffect", [
@@ -741,7 +744,7 @@ const initializationPoint = (writer: Writer, value: InitializationPoint): void =
       ["witness", () => initializationWitness(writer, value.witness)],
     ]); break;
     case "field-need": record(writer, value.kind, [
-      ["at", () => summaryPosition(writer, value.at)], ["subject", () => parameterSlot(writer, value.subject)],
+      ["at", () => summaryPosition(writer, value.at)], ["subject", () => inputSlot(writer, value.subject)],
       ["path", () => identity(writer, "path", value.path)],
       ["place", () => nullable(writer, value.place, place => identity(writer, "p", place))],
       ["witness", () => initializationWitness(writer, value.witness)],
@@ -789,7 +792,7 @@ const summaryBacking = (writer: Writer, value: SummaryBacking): void => record(w
   ["pointer", () => identity(writer, "origins", value.pointer)], ["cell", () => identity(writer, "cell", value.cell)],
   ["use", () => record(writer, value.use.kind, value.use.kind === "return" ? [] : [
     ["callee", () => value.use.kind === "argument" && summaryKey(writer, value.use.callee)],
-    ["slot", () => value.use.kind === "argument" && parameterSlot(writer, value.use.slot)],
+    ["slot", () => value.use.kind === "argument" && inputSlot(writer, value.use.slot)],
     ["passing", () => value.use.kind === "argument" && scalar(writer, value.use.passing)],
   ])],
 ]);
@@ -922,7 +925,7 @@ const effectPaths = (writer: Writer, value: EffectPaths): void => {
   if (value.kind === "open") fields.push(["boundaries", () => sequence(writer, value.boundaries, item => identity(writer, "boundary", item))]);
   record(writer, value.kind, fields);
 };
-const parameterSlot = (writer: Writer, value: ParameterSlot): void => record(writer, value.kind,
+const inputSlot = (writer: Writer, value: FieldInputSubject): void => record(writer, value.kind,
   value.kind === "receiver" ? [] : [["index", () => scalar(writer, value.index)]]);
 
 export const printFacts: PrintFacts = facts => finish(facts, bodyFacts);

@@ -64,6 +64,7 @@ interface ReferenceCopy {
 
 export interface HeldProjections {
   readonly onlyInline: boolean;
+  readonly writtenHolding: ((place: PlaceId, member: MemberSelection, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>) | null;
   readonly references: ReadonlySet<LocalId>;
   readonly resultOf: ((local: LocalId) => NodeId | null) | null;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
@@ -444,6 +445,19 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   let inlineCount = 0;
   let hasResult = false;
   let fields: ((node: NodeId) => DataflowResult<SourceObjectField | null>) | null = null;
+  const checkedHolding = (node: NodeId, member: MemberSelection, storage: TyId): DataflowResult<"reference" | "reference-optional" | null> => {
+    if (fields === null) {
+      const prepared = deps.sourceObjectFields(account, tir.body);
+      if (prepared.kind !== "complete") return prepared;
+      fields = prepared.value;
+    }
+    const proof = fields(node);
+    if (proof.kind !== "complete") return proof;
+    const field = proof.value;
+    if (field === null || field.field !== member.decision.primary || field.occurrence.body !== tir.body || field.occurrence.node !== node
+      || (field.presence?.storage ?? field.requiredReference) !== storage) return { kind: "complete", value: null };
+    return { kind: "complete", value: field.presence === null ? "reference" : "reference-optional" };
+  };
   for (let position = 0; position < projections.length; position += 1) {
     const admission = chargeWork(account, 4);
     if (admission !== null) return admission;
@@ -531,18 +545,10 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       } else {
         if (member === null || node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "value")
           return bodyFrontier("A reference-held non-scalar projection requires its actual projected value Origins and cells.");
-        if (fields === null) {
-          const prepared = deps.sourceObjectFields(account, tir.body);
-          if (prepared.kind !== "complete") return prepared;
-          fields = prepared.value;
-        }
-        const proof = fields(node.id);
+        const proof = checkedHolding(node.id, member, place.storage);
         if (proof.kind !== "complete") return proof;
-        const field = proof.value;
-        if (field === null || field.field !== member.decision.primary || field.occurrence.body !== tir.body || field.occurrence.node !== node.id
-          || (field.presence?.storage ?? field.requiredReference) !== place.storage)
-          return bodyFrontier("A reference field read needs its actual admitted reference-valued declaration.");
-        value = field.presence === null ? "reference" : "reference-optional";
+        if (proof.value === null) return bodyFrontier("A reference field read needs its actual admitted reference-valued declaration.");
+        value = proof.value;
         sourceReference = true;
       }
     }
@@ -622,7 +628,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     references.add(holder.id);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
-    return { kind: "complete", value: { onlyInline: true, references, resultOf: null, places, includesAbsence: false,
+    return { kind: "complete", value: { onlyInline: true, writtenHolding: null, references, resultOf: null, places, includesAbsence: false,
       optionalValues: null, refined: null, saved: null, copies: null, caught: false } };
   if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
     const paid = chargeWork(account, 1);
@@ -885,12 +891,21 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const stopped = verifyReferenceCopies(mir, copies, account);
     if (stopped !== null) return stopped;
   }
-  const retained = hasResult ? chargeResultEntries(account, 1) : null;
+  const retained = hasResult || hasWriteOnly ? chargeResultEntries(account, Number(hasResult) + Number(hasWriteOnly)) : null;
   if (retained !== null) return retained;
   return { kind: "complete", value: { onlyInline: false, references, resultOf: hasResult ? local => {
     const actual = holders.get(local);
     return typeof actual === "number" ? actual : null;
-  } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught } };
+  } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
+    const read = chargeWork(account, 4);
+    if (read !== null) return read;
+    const original = mir.places[place];
+    const selected = places.get(place);
+    const base = original?.base;
+    if (base?.kind !== "place" || base.projection.kind !== "field" || selected?.kind !== "field" || selected.value !== "write-only"
+      || selected.member.decision.primary !== member.decision.primary || original?.storage !== storage) return { kind: "complete", value: null };
+    return checkedHolding(base.tir.node, selected.member, storage);
+  } } };
 }
 
 export function projectionEffects(deps: BodyRoundDeps, referenceFormals: ReadonlyMap<number, IncomingFamily> | null,
@@ -898,6 +913,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   projections: ProjectionPath[], grow: (records: number, references: number) => DataflowStop | null,
   admitDepth: (depth: number) => DataflowStop | null, bindings: CallFieldBindings) {
   const paths = new Map<string | bigint, ProjectionPathId>();
+  let heldFieldPaths: Map<MemberSelection, ProjectionPathId> | null = null;
   let descendants: Map<ProjectionPathId, Map<string | bigint, ProjectionPathId>> | null = null;
   let depths: Map<ProjectionPathId, number> | null = null;
   let boundPaths: Map<ProjectionPathId, Map<BoundProducerId, BoundProducerId>> | null = null;
@@ -913,7 +929,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   const effectsAt = (kind: IncomingRole, access: Access) => kind === "parameter" ? access === "read" ? reads : writes
     : kind === "receiver" ? access === "read" ? receiverReads : receiverWrites
       : access === "read" ? captureReads : captureWrites;
-  function remember(projection: ScalarProjection, parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
+  function intern(projection: ScalarProjection, parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
     const { account } = deps;
     const admission = projection.kind === "field" ? admitSelectionIdentity(projection.member, account) : chargeWork(account, 1)
       ?? (projection.kind === "index" ? admitIntegerKey(projection.constant, count => chargeWork(account, count)) : null);
@@ -974,6 +990,27 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       }
     }
     return id;
+  }
+  function heldFieldPath(member: MemberSelection): ProjectionPathId | DataflowStop {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    const known = heldFieldPaths?.get(member);
+    if (known !== undefined) return known;
+    const path = intern({ kind: "field", member }, null);
+    if (typeof path !== "number") return path;
+    const retained = chargeResultEntries(deps.account, heldFieldPaths === null ? 2 : 1);
+    if (retained !== null) return retained;
+    (heldFieldPaths ??= new Map()).set(member, path);
+    return path;
+  }
+  function remember(projection: ScalarProjection, parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
+    if (parent === null && heldFieldPaths !== null && projection.kind === "field") {
+      const read = chargeWork(deps.account, 1);
+      if (read !== null) return read;
+      const known = heldFieldPaths.get(projection.member);
+      if (known !== undefined) return known;
+    }
+    return intern(projection, parent);
   }
   function observeAt(access: Access, family: "field" | "array", origins: Origins, bound: readonly BoundProducer[],
     producers: readonly Producer[], mode: "selected-access" | "applied-may-effect",
@@ -1087,7 +1124,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       parent => remember(projection, parent));
   }
   function fieldAtEntry(path: ProjectionPathId, receiver: OriginsId, values: ValueOrigins, bound: BoundProducer[],
-    producers: Producer[], admit: AdmitOrigins): OriginsId | DataflowStop {
+    producers: Producer[], admit: AdmitOrigins, holding: HeldProjections["writtenHolding"], written: PlaceId | null): OriginsId | DataflowStop {
     const paid = chargeWork(deps.account, 2);
     if (paid !== null) return paid;
     const row = projections[path];
@@ -1096,9 +1133,14 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     const { read, write } = row.projection.member.decision;
     const storage = read ?? write;
     if (storage === null) return bodyFrontier("An unchanged receiver field retains its actual storage type.");
-    const kind = valueKind(deps, storage);
+    let kind = valueKind(deps, storage);
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
+    if (kind === null && holding !== null && written !== null) {
+      const actual = holding(written, row.projection.member, storage);
+      if (actual.kind !== "complete") return actual;
+      kind = actual.value;
+    }
     if (kind !== "reference" && kind !== "reference-optional")
       return bodyFrontier("An unchanged reference field retains its actual value holding.");
     return projectValue(receiver, kind === "reference-optional", values, bound, producers, admit, parent =>
@@ -1219,6 +1261,6 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       parent => parent === null && knownPath !== null ? knownPath : callerPath(callee.arena.projections, path, view, parent));
   }
   return { paths: (access: Access, kind: IncomingRole, index: number) => effectsAt(kind, access)?.get(index),
-    projections, remember, observe, value, fieldAtEntry, call, appliedValue,
+    projections, remember, heldFieldPath, observe, value, fieldAtEntry, call, appliedValue, callerPath, callFieldView,
     resultPath: (rows: readonly ProjectionPath[], path: ProjectionPathId) => callerPath(rows, path, null, null) };
 }

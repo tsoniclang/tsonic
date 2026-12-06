@@ -87,12 +87,13 @@ export interface ProjectionInventory extends BindingLookup {
   readonly types: Set<TyId>;
   readonly signatures: Set<SigId>;
   readonly replay: SpecializationReplay | null;
+  executionPlans: Map<ArtifactBindings | null, Map<Execution, Extract<PreparedReferenceProjection<Execution>, { kind: "copied" }>>> | null;
 }
 
 export function createProjectionInventory(meter: InstantiationMeter, bindings: BindingLookup,
   componentCycle: (path: string) => never, replay: SpecializationReplay | null,
 ): ProjectionInventory {
-  return { ...bindings, componentCycle, meter, pending: [], types: new Set(), signatures: new Set(), replay };
+  return { ...bindings, componentCycle, meter, pending: [], types: new Set(), signatures: new Set(), replay, executionPlans: null };
 }
 
 export function inventoryFields(scan: ProjectionInventory, count: number): InstantiationStop | null {

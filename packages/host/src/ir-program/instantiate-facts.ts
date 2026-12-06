@@ -1,7 +1,7 @@
 import type {
   BoundProducer, BoundProducerRef, CallbackExchange, InitializationEvent, InitializationPoint, InitializationTable,
   LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, OpenBoundary, ProjectionPath,
-  ParameterSlot, RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
+  FieldInputSubject, RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
 } from "../ir-facts/contract.js";
 import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution, ReachedClass, ReachedFormal } from "../ir-types/contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
@@ -53,6 +53,34 @@ function prepareReachedClass(scan: ProjectionInventory, read: () => ReachedClass
 }
 
 export function prepareExecution(scan: ProjectionInventory, value: Execution, selected: ArtifactBindings | null): Ready<Execution> {
+  const lookup = inventoryFields(scan, 2);
+  if (lookup !== null) return { kind: "refused", stop: lookup };
+  const domain = scan.executionPlans?.get(selected);
+  const known = domain?.get(value);
+  if (known !== undefined) return known;
+  const prepared = executionFields(scan, value, selected);
+  if (prepared.kind !== "copied") return prepared;
+  const keep = (scan.executionPlans === null ? inventoryRecord(scan, 0) : null)
+    ?? (domain === undefined ? inventoryRecord(scan, 0) ?? inventoryRecord(scan, 0) : null)
+    ?? inventoryRecord(scan, 0) ?? inventoryRecord(scan, 0);
+  if (keep !== null) return { kind: "refused", stop: keep };
+  let applied: TypeReferenceRewrite | null = null;
+  let output: Execution;
+  const plan: Extract<Ready<Execution>, { kind: "copied" }> = { kind: "copied", value: image => {
+    if (applied === null) {
+      output = prepared.value(image);
+      applied = image;
+    } else if (applied !== image) throw new TypeError("A prepared execution belongs to one solved projection image.");
+    return output;
+  } };
+  const domains = scan.executionPlans ??= new Map();
+  const rows = domain ?? new Map<Execution, typeof plan>();
+  if (domain === undefined) domains.set(selected, rows);
+  rows.set(value, plan);
+  return plan;
+}
+
+function executionFields(scan: ProjectionInventory, value: Execution, selected: ArtifactBindings | null): Ready<Execution> {
   return record<Execution>(scan, 2, () => after<BodyInstance, Execution>(prepareInstance(scan, value.instance, selected), instance => {
     const provided = value.provided;
     if (!("environment" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
@@ -366,8 +394,8 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
         const subjectKind = inventoryFields(scan, 1);
         if (subjectKind !== null) return { kind: "refused", stop: subjectKind };
         const kind = subject.kind;
-        return record(scan, kind === "parameter" ? 1 : 0, () => {
-          const selected: ParameterSlot = subject.kind === "parameter" ? { kind: "parameter", index: subject.index } : { kind: "receiver" };
+        return record(scan, kind === "receiver" ? 0 : 1, () => {
+          const selected: FieldInputSubject = kind === "receiver" ? { kind } : { kind, index: subject.index };
           return { kind: "copied", value: rewrite => ({ kind: "field-need", at: at(rewrite), subject: selected, path, place,
             witness: { read: reference, via: via(rewrite) } }) };
         });

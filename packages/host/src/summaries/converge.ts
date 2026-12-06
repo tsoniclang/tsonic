@@ -400,6 +400,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const projection = projected === undefined ? null : chargeResultEntries(account, 1);
       if (projection !== null) return projection;
       const context = { ...deps.verification,
+        executionValuesOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.facts : null,
         suspensionEvidenceOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.suspensionEvidence : null,
         arenaOf: (owner: RelationalOwner) => {
           const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);

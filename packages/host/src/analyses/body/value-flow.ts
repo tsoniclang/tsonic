@@ -18,6 +18,7 @@ import { referenceViewKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { assignHeld, driveHeld, forgetHeld, forgetWrites, formHeld, joinDrives, sameDrives } from "./drive-holdings.js";
 import type { DriveHoldings } from "./drive-holdings.js";
+import type { FormedInputs } from "./initialization.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
@@ -40,7 +41,7 @@ export type ReadCodeValue = (statement: Extract<MirStatement, { readonly kind: "
 
 export interface PreparedReferenceOrigins {
   readonly arrayStages: ArrayOrigins;
-  readonly formedHandles: ReadonlyMap<BlockId, { readonly origins: OriginsId; readonly bound: BoundProducerId }> | null;
+  readonly formedHandles: ReadonlyMap<BlockId, { readonly origins: OriginsId; readonly bound: BoundProducerId; readonly inputs: FormedInputs | null }> | null;
   readonly driveExposures?: ReadonlySet<LocalId> | null;
   readonly immutableOperations: ReadonlyMap<BlockId, OriginsId> | null;
   readonly returns: CreatedReturns | null;
@@ -753,7 +754,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const selected = selectedCallAt(calls, block);
         if (isLeastCall(selected)) return outgoing;
         if (isCallError(selected)) return bodyFrontier("A solved value call retains its already-completed semantic answer.");
-        const writeImmediate = (result: OriginsId, formed: BoundProducerId | null): CurrentValues | null => {
+        const writeImmediate = (result: OriginsId, formed: BoundProducerId | null, inputs: FormedInputs | null): CurrentValues | null => {
           if (terminator.destination === null) return state;
           if (chargeWork(account, state.origins.length + 1) !== null
             || chargeResultEntries(account, state.origins.length + 2) !== null) return null;
@@ -763,14 +764,16 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           const drives = formed !== null && prepared?.driveExposures !== undefined ? formHeld(account, input.mir, prepared.driveExposures,
             state.drives ?? null, terminator.destination, formed) : state.drives === undefined ? null : forgetHeld(account, state.drives, local);
           if (drives !== null && drives.kind !== "complete") return null;
-          return withValues(state, written, state.contents, state.projected, drives?.value ?? null);
+          const held = prepared?.driveExposures === undefined ? undefined : projected?.form(state.projected ?? null, terminator.destination, inputs);
+          if (held !== undefined && held.kind !== "complete") return null;
+          return withValues(state, written, state.contents, held === undefined ? state.projected : held.value, drives?.value ?? null);
         };
         if (isHandleFormation(selected)) {
           if (chargeWork(account, 1) !== null) return outgoing;
           const held = prepared?.formedHandles?.get(block);
           if (held === undefined && terminator.destination !== null || selected.call !== terminator)
             return bodyFrontier("A reached creator requires its actual bound handle origin.");
-          const next = held === undefined ? state : writeImmediate(held.origins, held.bound);
+          const next = held === undefined ? state : writeImmediate(held.origins, held.bound, held.inputs);
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => originsId(0));
           return outgoing;
         }
@@ -790,7 +793,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             return bodyFrontier("An open call result needs its selected native holding and absence behavior.");
           }, originsId(0), openResult);
           if (result.kind !== "value") return outgoing;
-          const next = writeImmediate(result.returned, null);
+          const next = writeImmediate(result.returned, null, null);
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => result.thrown);
           return outgoing;
         }

@@ -3,8 +3,8 @@ import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
-import { sameSummary, summaryPositionExists } from "./verify-position.js";
-import { summaryEquals } from "./summary-equals.js";
+import { resolveSummaryPosition, sameSummary } from "./verify-position.js";
+import { initializationEquals, summaryEquals } from "./summary-equals.js";
 import { verifyInitialization } from "./verify-initialization.js";
 import { matchesHandleCompletions, readSuspensionEvidence } from "./verify-suspension.js";
 import type { Violation } from "../diag/contract.js";
@@ -204,7 +204,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
       target.kind === "external" && (!validIndex(target.boundary, summary.arena.boundaries.length) || !Object.is(summary.arena.boundaries[target.boundary]?.id, target.boundary))) {
       { const stop = report("cross-owner-qualified", "A retention target retains its actual declaration, formal, capture, path or boundary owner."); if (stop !== null) return stop; }
     }
-    const position = summaryPositionExists(retention.at, summary.key, context, account);
+    const position = resolveSummaryPosition(retention.at, summary.key, context, account);
     if (position.kind !== "complete") return position;
     if (!position.value) { const stop = report("relational-site-resolves", "Retention retains the actual selected execution position."); if (stop !== null) return stop; }
     const identity = escapeTargetKey(target, account);
@@ -354,7 +354,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
         const identity = admitOwnerIdentity(callback.handle.owner, account);
         if (identity !== null) return identity;
       }
-      const position = summaryPositionExists(callback.at, summary.key, context, account);
+      const position = resolveSummaryPosition(callback.at, summary.key, context, account);
       if (position.kind !== "complete") return position;
       if (!position.value) { const stop = report("relational-site-resolves", "A known callback retains its actual selected execution position."); if (stop !== null) return stop; }
       if (position.value && summary.key.kind === "body" && callback.at.kind === "body" && callback.at.point.statement === null) {
@@ -459,7 +459,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     if (step !== null) return step;
     if (!validIndex(row.pointer, summary.arena.origins.length) || !validIndex(row.cell, summary.arena.cells.length))
       { const stop = report("cross-owner-qualified", "Backing obligations retain actual pointer origins and the same logical-cell domain."); if (stop !== null) return stop; }
-    const position = summaryPositionExists(row.at, summary.key, context, account);
+    const position = resolveSummaryPosition(row.at, summary.key, context, account);
     if (position.kind !== "complete") return position;
     if (!position.value) { const stop = report("relational-site-resolves", "Backing retains its actual selected execution position."); if (stop !== null) return stop; }
     if (!context.nodeExists({ kind: "body", value: row.operation.at }))
@@ -495,6 +495,30 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     const actual = context.summaryOf(summary.key);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
+    if (actual !== summary) {
+      let fields = initialization.hasFieldNeed;
+      if (!fields && actual !== null && actual.initialization !== summary.initialization) {
+        const header = chargeWork(account, 1);
+        if (header !== null) return header;
+        const points = actual.initialization.points;
+        for (let index = 0; index < points.length; index++) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          if (points[index]?.kind === "field-need") { fields = true; break; }
+        }
+      }
+      if (fields) {
+        const key = actual === null ? null : sameSummary(summary.key, actual.key, account);
+        if (key !== null && key.kind !== "complete") return key;
+        const exact = actual !== null && key?.value === true
+          ? actual.initialization === summary.initialization ? key : initializationEquals(summary.initialization, actual.initialization, account) : null;
+        if (exact !== null && exact.kind !== "complete") return exact;
+        if (exact?.value !== true) {
+          const stop = report("initialization-rows-exact", "The submitted initialization table retains the stable execution's reached field requirements.");
+          if (stop !== null) return stop;
+        }
+      }
+    }
     if (actual !== summary && (needsValueProof || actual !== null && actual.callbacks.length !== 0)) {
       const identity = actual === null ? null : sameSummary(actual.key, summary.key, account);
       if (identity !== null && identity.kind !== "complete") return identity;

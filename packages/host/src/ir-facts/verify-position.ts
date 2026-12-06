@@ -1,6 +1,7 @@
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { accountFailure, chargeWork } from "../dataflow/index.js";
 import type { SourceNodeRef } from "../ids/contract.js";
+import type { MirBody } from "../ir-mir/contract.js";
 import type { BoundProducerRef, FactsVerificationContext, RelationalArena, SummaryKey } from "./contract.js";
 import type { SummaryPosition } from "./initialization-data.js";
 import type { Producer } from "./arena-data.js";
@@ -11,16 +12,23 @@ import { admitOwnerIdentity, selectedMirBody } from "./verification.js";
 
 export function sameSource(left: SourceNodeRef, right: SourceNodeRef,
   account: DataflowAccount): DataflowResult<boolean> {
-  const stop = chargeWork(account, 1 + (left.kind === "body" ? left.value.body.length : left.value.owner.length)
-    + (right.kind === "body" ? right.value.body.length : right.value.owner.length));
-  if (stop !== null) return stop;
-  return { kind: "complete", value: Object.is(left.value.node, right.value.node) && (left.kind === "body"
-    ? right.kind === "body" && left.value.body === right.value.body
-    : right.kind === "item" && left.value.owner === right.value.owner) };
+  const read = chargeWork(account, 1);
+  if (read !== null) return read;
+  if (left.kind !== right.kind) return { kind: "complete", value: false };
+  if (left.value === right.value) return { kind: "complete", value: true };
+  if (!Object.is(left.value.node, right.value.node)) return { kind: "complete", value: false };
+  const first = left.kind === "body" ? left.value.body : left.value.owner;
+  const second = right.kind === "body" ? right.value.body : right.value.owner;
+  const compare = chargeWork(account, first.length + second.length);
+  return compare ?? { kind: "complete", value: first === second };
 }
 
 export function sameSummary(left: SummaryKey, right: SummaryKey,
   account: DataflowAccount): DataflowResult<boolean> {
+  const read = chargeWork(account, 1);
+  if (read !== null) return read;
+  if (left.kind !== right.kind) return { kind: "complete", value: false };
+  if (left.execution === right.execution) return { kind: "complete", value: true };
   const stop = admitOwnerIdentity({ kind: "summary", key: left }, account)
     ?? admitOwnerIdentity({ kind: "summary", key: right }, account);
   return stop === null ? { kind: "complete", value: summaryKey(left) === summaryKey(right) } : stop;
@@ -51,13 +59,13 @@ export function subjectProducer(reference: BoundProducerRef, key: SummaryKey, ar
   if (graph.kind !== "complete" || graph.value === null) return graph.kind === "complete" ? { kind: "complete", value: null } : graph;
   const point = producedValuePoint(account, producer);
   if (point.kind !== "complete") return point;
-  const target = handleTargetAt(account, context, graph.value, point.value);
+  const target = handleTargetAt(account, context, graph.value, point.value, "held-value");
   if (target.kind !== "complete") return target;
   return accountFailure(account) ?? { kind: "complete", value: target.value === null ? null : producer };
 }
 
-export function summaryPositionExists(at: SummaryPosition, key: SummaryKey,
-  context: FactsVerificationContext, account: DataflowAccount): DataflowResult<boolean> {
+export function resolveSummaryPosition(at: SummaryPosition, key: SummaryKey,
+  context: FactsVerificationContext, account: DataflowAccount): DataflowResult<boolean | MirBody> {
   const selected: SummaryKey = at.kind === "body" ? { kind: "body", execution: at.execution }
     : { kind: "declared", execution: at.execution };
   const exact = sameSummary(selected, key, account);
@@ -78,8 +86,8 @@ export function summaryPositionExists(at: SummaryPosition, key: SummaryKey,
   if (stop !== null) return stop;
   const mir = selectedBody.value;
   const block = mir !== null && validIndex(at.point.block, mir.blocks.length) ? mir.blocks[at.point.block] : undefined;
-  if (block === undefined || !Object.is(block.id, at.point.block)) return { kind: "complete", value: false };
-  if (at.point.statement !== null) return { kind: "complete", value: at.edge === null
-    && validIndex(at.point.statement, block.statements.length) && block.statements[at.point.statement] !== undefined };
-  return { kind: "complete", value: at.edge === null || hasStoreEdge(block.terminator, at.edge) };
+  if (mir === null || block === undefined || !Object.is(block.id, at.point.block)) return { kind: "complete", value: false };
+  const valid = at.point.statement !== null ? at.edge === null && validIndex(at.point.statement, block.statements.length)
+    && block.statements[at.point.statement] !== undefined : at.edge === null || hasStoreEdge(block.terminator, at.edge);
+  return { kind: "complete", value: valid ? mir : false };
 }

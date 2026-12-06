@@ -57,6 +57,18 @@ export async function checkSavedReferencePresence() {
     const path = id => fieldPath(summary, id);
     assert.deepEqual(summary.parameters[0].reads.paths.map(path), [["part"], ["part", "flag"]], label);
     assert.deepEqual(summary.parameters[1].reads.paths, [], label);
+    if (body !== read) {
+      const placed = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+      const requirement = placed.initialization.points.find(point => point.kind === "field-need");
+      assert.deepEqual(requirement?.subject, { kind: "capture", index: storage.role.index }, label);
+      assert.deepEqual(fieldPath(placed, requirement.path), ["flag"], label);
+      const applied = summary.initialization.points.find(point => point.kind === "field-need" && point.witness.via[0]?.key.execution?.instance.body === body.instance.body);
+      assert.deepEqual(applied?.subject, { kind: "parameter", index: 0 }, label);
+      assert.deepEqual(path(applied.path), ["part", "flag"], label);
+      const activation = read.facts[0].origins.activations.find(row => row.activation.body === body.instance.body);
+      const binding = read.facts[0].arena.contexts[activation.context].captures[storage.role.index];
+      assert.equal(read.facts[0].arena.origins[binding.origins].includesAbsence, true, label);
+    }
   }
 }
 

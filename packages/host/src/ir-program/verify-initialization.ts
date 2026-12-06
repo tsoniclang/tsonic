@@ -197,7 +197,7 @@ export function verifyInitializationEffects(plan: ProgramInitialization, lookup:
       if (admission !== null) return admission;
       const summary = lookup.summaries.get(summaryKey(key));
       if (summary == null) return invalid(position);
-      const effect = staticInitializationOf(summary, writtenOnEntry, limits);
+      const effect = staticInitializationOf(summary, writtenOnEntry, limits, phase === 0 ? "module" : "external-entry");
       if (effect.kind !== "complete") return effect;
       if (effect.value.kind === "unbound" || effect.value.unmet.length !== 0) return invalid(position);
       if (phase === 0 && effect.value.writes.length !== 0) {

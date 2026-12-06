@@ -338,6 +338,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       return ready === undefined ? null : ready.guarantee?.statement.captures.length ?? 0;
     },
     callbackSignaturesOf: () => null,
+    executionValuesOf: execution => facts.get(executionKey(execution)) ?? null,
     suspensionEvidenceOf: execution => {
       const key = executionKey(execution);
       return facts.has(key) ? suspensionEvidence?.get(key) ?? noSuspensionEvidence : null;

@@ -4,7 +4,7 @@ import type { UnitRef } from "../../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../../diag/index.js";
 import type { AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
-import type { MirBody, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
+import type { MirBody, MirClosureCapture, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../../ir-mir/index.js";
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
@@ -119,6 +119,15 @@ export function scalarArgument(deps: BodyRoundDeps, operation: Extract<MirTermin
   if (argument?.kind !== "value" || argument.passing !== "by-value")
     return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
   return { kind: "complete", value: argument.operand };
+}
+
+export function capturedFieldInput(deps: BodyRoundDeps, operation: Call, index: number): DataflowResult<MirClosureCapture> {
+  const read = chargeWork(deps.account, 3);
+  if (read !== null) return read;
+  const capture = operation.callee.kind === "body" ? operation.callee.captures[index] : undefined;
+  if (capture?.capture !== "captured-value" && capture?.capture !== "captured-location")
+    return frontier(operation, "A captured field input requires its actual lexical transport.");
+  return { kind: "complete", value: capture };
 }
 
 export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,

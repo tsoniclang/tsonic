@@ -3329,17 +3329,69 @@ test("final Summary projection orders the actual qualified retention at two dist
     return { outcome, work: maximumWork - remainingWork(borrowed), records: meter.created,
       stop: meter.failure ?? accountFailure(borrowed) };
   };
-  const exact = project(558, 28);
+  assert.equal(original.retention.every(row => row.at.execution === original.key.execution), true);
+  const exact = project(541, 25);
   assert.equal(exact.outcome.kind, "copied");
-  assert.deepEqual([exact.work, exact.records], [558, 28]);
+  assert.deepEqual([exact.work, exact.records], [541, 25]);
+  assert.equal(exact.outcome.value.retention.every(row => row.at.execution === exact.outcome.value.key.execution), true);
   assert.deepEqual(exact.outcome.value.retention, original.retention);
   assert.equal(exact.outcome.value.signature, publication.value.signatures[original.signature]);
   assert.notStrictEqual(exact.outcome.value.retention[0], original.retention[0]);
-  for (const [work, records, dimension] of [[557, 28, "work"], [558, 27, "created-records"]]) {
+  for (const [work, records, dimension] of [[540, 25, "work"], [541, 24, "created-records"]]) {
     const stopped = project(work, records);
     assert.equal(stopped.outcome.kind === "refused" && stopped.outcome.stop === stopped.stop, true);
     assert.equal(stopped.outcome.stop.dimension, dimension);
     assert.equal("value" in stopped.outcome, false);
+  }
+});
+
+test("execution projection preserves only the same source and binding selection in its solved image", async () => {
+  const { prepareExecution } = await import("../../packages/host/dist/ir-program/instantiate-facts.js");
+  const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+  const fixture = publicationFixture();
+  const source = fixture.selected.facts[0].execution;
+  const limits = { ...ProgramWork.state(fixture.context.resources).limits, maximumWork: 10000 };
+  const identity = value => value;
+  const lookup = { parameterBinding: identity, selfBinding: identity };
+  const rewrite = { type: identity, signature: identity };
+  const run = bounds => {
+    const meter = createInstantiationMeter(bounds);
+    const scan = createProjectionInventory(meter, lookup, assert.fail, null);
+    let reads = 0;
+    const original = { ...source, get instance() { reads++; return source.instance; } };
+    const project = (value, selected) => finishProjection(scan, prepareExecution(scan, value, selected), rewrite);
+    const first = project(original, null);
+    const second = project(original, null);
+    return { first, second, reads, scan, original, project, work: bounds.maximumWork - remainingWork(meter.account),
+      records: meter.created, stop: meter.failure ?? accountFailure(meter.account) };
+  };
+  const exact = run(limits);
+  assert.equal(exact.first.kind, "copied");
+  assert.equal(exact.second.value === exact.first.value && exact.first.value !== source, true);
+  assert.equal(exact.reads, 1);
+  const independent = exact.project(structuredClone(source), null);
+  assert.deepEqual(independent.value, exact.first.value);
+  assert.notStrictEqual(independent.value, exact.first.value);
+  const other = exact.project(exact.original, source.instance.bindings);
+  assert.notStrictEqual(other.value, exact.first.value);
+  assert.equal(other.value.instance.bindings === source.instance.bindings, true);
+  const prepared = prepareExecution(exact.scan, exact.original, null);
+  assert.throws(() => prepared.value({ ...rewrite }), /one solved projection image/);
+  const independentScan = createProjectionInventory(createInstantiationMeter(limits), lookup, assert.fail, null);
+  const fresh = finishProjection(independentScan, prepareExecution(independentScan, exact.original, null), { ...rewrite });
+  assert.equal(fresh.kind, "copied");
+  assert.deepEqual(fresh.value, exact.first.value);
+  assert.notStrictEqual(fresh.value, exact.first.value);
+  for (const [dimension, bound] of [["maximumWork", exact.work], ["maximumCreatedRecords", exact.records]]) {
+    for (let limit = 0; limit < bound; limit++) {
+      const cut = run({ ...limits, [dimension]: limit });
+      assert.equal(cut.second.kind === "refused" && cut.second.stop === cut.stop, true);
+      if (cut.first.kind === "refused") assert.equal(cut.first.stop === cut.stop, true);
+      if (limit === 0) assert.equal(cut.reads, 0);
+    }
+    const complete = run({ ...limits, [dimension]: bound });
+    assert.equal(complete.second.kind === "copied" && complete.second.value === complete.first.value, true);
   }
 });
 
@@ -3369,7 +3421,7 @@ test("canonical body ordering admits the second key only on an equal group", asy
     const result = product.canonicalizeProgram({ index, modules: [] }, exported.value, resources, { kind: "data-only" });
     return { result, work: usage(), reads, stop: accountFailure(account) };
   };
-  const afterCompare = 1 + (1 + 2) + 1 + (1 + 4);
+  const afterCompare = 1 + (1 + 2) + (1 + 4);
   const groups = [
     { rows: [otherSelected, template], expected: [template, otherSelected], same: false },
     { rows: [...secondaryOrder].reverse(), expected: secondaryOrder, same: true },

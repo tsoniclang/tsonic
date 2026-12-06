@@ -37,25 +37,31 @@ export async function cellTransportCases(suite) {
     const selected = { key: { kind: "text", value: "field" }, origins: [{ kind: "declared", declaration: definition }],
       selectedDeclarations: [definition], primary: definition, bindings: bindings() };
     const statement = { kind: "statement", execution, point: { block: 0, statement: 1 } };
+    const lookup = 2;
+    const retainedPlan = 5;
+    const rootWork = 46 + lookup + retainedPlan;
+    const rootRecords = 6 + retainedPlan;
     const scenarios = [
-      [summary([]), 46, 6],
-      [summary([row({ kind: "detached" })]), 54, 7],
-      [summary([row({ kind: "parameter", index: 0 })]), 55, 7],
-      [summary([row({ kind: "capture", index: 0 })]), 55, 7],
-      [summary([row({ kind: "local", local: 0 }, statement)]), 64, 10],
-      [summary([row(staticRole)]), 60, 9],
-      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "entity" } })]), 59, 8],
-      [summary([row({ kind: "created", anchor: { kind: "receiver" }, slot: { kind: "entity" } })]), 59, 8],
-      [summary([row({ kind: "created", anchor: { kind: "local", local: 0 }, slot: { kind: "entity" } })]), 60, 8],
-      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "local", local: { body, local: 0 } } })]), 60, 8],
-      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "capture", path: 0, index: 0 } })]), 61, 8],
-      [summary([row({ kind: "created", anchor: staticRole, slot: { kind: "field", member: selected } })]), 78, 13],
+      [summary([]), 0, 0],
+      [summary([row({ kind: "detached" })]), 8, 1],
+      [summary([row({ kind: "parameter", index: 0 })]), 9, 1],
+      [summary([row({ kind: "capture", index: 0 })]), 9, 1],
+      [summary([row({ kind: "local", local: 0 }, statement)]), 11 + lookup, 2],
+      [summary([row(staticRole)]), 14, 3],
+      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "entity" } })]), 13, 2],
+      [summary([row({ kind: "created", anchor: { kind: "receiver" }, slot: { kind: "entity" } })]), 13, 2],
+      [summary([row({ kind: "created", anchor: { kind: "local", local: 0 }, slot: { kind: "entity" } })]), 14, 2],
+      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "local", local: { body, local: 0 } } })]), 14, 2],
+      [summary([row({ kind: "created", anchor: { kind: "result" }, slot: { kind: "capture", path: 0, index: 0 } })]), 15, 2],
+      [summary([row({ kind: "created", anchor: staticRole, slot: { kind: "field", member: selected } })]), 32, 7],
     ];
     const local = scenarios.find(([value]) => value.arena.cells[0]?.occurrence.kind === "statement");
     local[0].arena.cells[0].lifetimes = [{ kind: "live", execution, point: { block: 0, statement: 0 }, local: 0 }];
-    local[1] += 12;
-    local[2] += 3;
-    for (const [value, work, records] of scenarios) {
+    local[1] += 5 + lookup;
+    local[2] += 1;
+    for (const [value, cellWork, cellRecords] of scenarios) {
+      const work = rootWork + cellWork;
+      const records = rootRecords + cellRecords;
       const exact = inventory(value, work, records);
       assert.equal(exact.stop, null);
       assert.equal(work - remainingWork(exact.meter.account), work);
@@ -72,7 +78,7 @@ export async function cellTransportCases(suite) {
     let reads = 0;
     const observed = row({ kind: "detached" });
     Object.defineProperty(observed, "role", { get() { reads += 1; return { kind: "detached" }; } });
-    assert.deepEqual(inventory(summary([observed]), 46, 6).stop, { kind: "resource-limit", dimension: "work", maximum: 46 });
+    assert.deepEqual(inventory(summary([observed]), rootWork, rootRecords).stop, { kind: "resource-limit", dimension: "work", maximum: rootWork });
     assert.equal(reads, 0, "refused row admission never reads its later role or copies a cell");
   });
 
@@ -178,7 +184,14 @@ export async function cellTransportCases(suite) {
       if (callback.kind === "known") callback.signature += 3;
       else callback.signatures = callback.signatures.map(id => id + 3);
     }
-    assert.deepEqual(rich.project({ ...identity, signature: value => value + 3 }), expected);
+    const rewrite = { ...identity, signature: value => value + 3 };
+    assert.throws(() => rich.project(rewrite), /one solved projection image/);
+    const independent = inventory(value, 10000, 10000);
+    assert.equal(independent.stop, null);
+    const mapped = independent.project(rewrite);
+    assert.deepEqual(mapped, expected);
+    assert.strictEqual(mapped.retention[0].at.execution, mapped.key.execution);
+    assert.notStrictEqual(mapped.key.execution, rich.project(identity).key.execution);
     const neededWork = 10000 - remainingWork(rich.meter.account);
     const neededRecords = rich.meter.created;
     for (const [dimension, needed] of [["work", neededWork], ["created-records", neededRecords]]) {

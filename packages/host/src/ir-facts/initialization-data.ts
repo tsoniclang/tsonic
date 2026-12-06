@@ -4,6 +4,8 @@ import type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, StoreE
 import type { Condition } from "./conditions-data.js";
 import type { RelationalArena } from "./arena-data.js";
 
+export type FieldInputSubject = ParameterSlot | { readonly kind: "capture"; readonly index: number };
+
 export type SummaryPosition =
   | { readonly kind: "body"; readonly execution: Execution; readonly point: MirPoint; readonly edge: StoreEdge | null }
   | { readonly kind: "declared"; readonly execution: DeclaredExecution; readonly source: SourceNodeRef };
@@ -21,7 +23,7 @@ export interface InitializationWitness {
 
 export type InitializationPoint =
   | { readonly kind: "need"; readonly at: SummaryPosition; readonly cell: number; readonly witness: InitializationWitness }
-  | { readonly kind: "field-need"; readonly at: SummaryPosition; readonly subject: ParameterSlot; readonly path: ProjectionPathId;
+  | { readonly kind: "field-need"; readonly at: SummaryPosition; readonly subject: FieldInputSubject; readonly path: ProjectionPathId;
       readonly place: PlaceId | null; readonly witness: InitializationWitness }
   | { readonly kind: "before"; readonly at: SummaryPosition; readonly subject: BoundProducerRef }
   | { readonly kind: "return" | "unwind" }

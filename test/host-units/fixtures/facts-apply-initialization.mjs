@@ -57,7 +57,7 @@ export async function applyInitializationCases(suite) {
       rows: [0, 1, 2].flatMap(point => [{ point, cell: null, condition: 0 }, { point, cell: 0, condition: point === 2 ? 1 : 0 }]) } };
     const resources = () => ({ ...limits(), eventCount: 0 });
     const invoke = (value = base, checked = null, actual = resources()) =>
-      staticInitializationOf(value, key => checked?.has(key) === true, actual);
+      staticInitializationOf(value, key => checked?.has(key) === true, actual, "module");
     const first = complete(invoke());
     assert.deepEqual(first.unmet, [{ declaration, at, witness }]);
     assert.equal(first.writes.length, 1);
@@ -105,7 +105,7 @@ export async function applyInitializationCases(suite) {
     const stoppedReader = staticInitializationOf(base, () => {
       flow.refuseAccount(abandoned.account, refusal);
       return true;
-    }, abandoned);
+    }, abandoned, "module");
     assert.equal(stoppedReader, refusal);
     const { work, entries } = InvocationAccount.stateOf(exact.account);
     for (const [dimension, needed] of [["work", work], ["result-entries", entries]]) {

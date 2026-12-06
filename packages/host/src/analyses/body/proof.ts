@@ -170,7 +170,7 @@ export const proveModuleInitialization: ProveInitialization = (deps: Initializat
         || !sameInstance(summary.key.execution.instance, execution.instance))
         return bodyFrontier("Initialization proof reads the stable summary of its exact selected execution.");
       const effect = staticInitializationOf(summary, writtenOnEntry, { account: deps.account, refusal: deps.conditionRefusal,
-        maximumConditionAlternatives: deps.maximumConditionAlternatives, eventCount: 0 });
+        maximumConditionAlternatives: deps.maximumConditionAlternatives, eventCount: 0 }, phase === 0 ? "module" : "external-entry");
       if (effect.kind !== "complete") return effect;
       if (effect.value.kind === "unbound")
         return bodyFrontier("Initialization proof requires the actual supplied cell and completion-event bindings of this obligation.");

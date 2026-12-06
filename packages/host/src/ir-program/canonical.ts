@@ -96,16 +96,7 @@ function projectIndex(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, 
     if (bodies.kind === "refused") return bodies;
     const orderedBodies = orderTextProjection(scan, bodies.value, value => instanceKeys(scan, value, value.instance));
     if (orderedBodies.kind === "refused") return orderedBodies;
-    const executions = projectRecord(scan, 0, () => copiedProjection(new Map<Execution, Execution>()));
-    if (executions.kind === "refused") return executions;
-    const executionImage = (original: Execution): ProjectionResult<Execution> => {
-      const known = executions.value.get(original);
-      if (known !== undefined) return copiedProjection(known);
-      return projectRecord(scan, 0, () => followingProjection(projectExecution(scan, rewrite, original), mapped => {
-        executions.value.set(original, mapped);
-        return copiedProjection(mapped);
-      }));
-    };
+    const executionImage = (original: Execution) => projectExecution(scan, rewrite, original);
     const dependencies = projectRecord(scan, 4, () => {
       const { operations, dependencies, components } = index.dependencyInventory;
       const keys = new Map<SummaryKey, SummaryKey>();
@@ -113,10 +104,7 @@ function projectIndex(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, 
         const known = keys.get(original);
         if (known !== undefined) return copiedProjection(known);
         return projectRecord(scan, 0, () => {
-          const mapped: ProjectionResult<SummaryKey> = original.kind === "body"
-            ? projectRecord(scan, 2, () => followingProjection(executionImage(original.execution), execution =>
-              copiedProjection({ kind: "body", execution })))
-            : projectSummaryKey(scan, rewrite, original);
+          const mapped = projectSummaryKey(scan, rewrite, original);
           if (mapped.kind === "copied") keys.set(original, mapped.value);
           return mapped;
         });

@@ -20,7 +20,7 @@ export function encodeContextKey([name, key]) {
     case "tirBindingScopesOf": data = key.kind === "module" ? [key.kind, key.module]
       : [key.kind, instanceKey(key.instance)]; break;
     case "arenaOf": data = relationalOwnerKey(key); break;
-    case "suspensionEvidenceOf": data = executionKey(key); break;
+    case "executionValuesOf": case "suspensionEvidenceOf": data = executionKey(key); break;
     case "captureCount": data = summaryKey(key); break;
     case "metadataOf": data = declarationInstanceKey(key); break;
     case "callbackSignaturesOf": data = [summaryKey(key[0]), key[1]]; break;
@@ -76,6 +76,7 @@ function contextFor(input, lookup) {
       limits: input.context.analysisLimits, types: input.index.types, diagnostics: input.index.diagnostics,
       tirBody: instance => lookup("tirBody", instance),
       mirBody: instance => lookup("mirBody", instance),
+      executionValuesOf: execution => lookup("executionValuesOf", execution),
       suspensionEvidenceOf: execution => lookup("suspensionEvidenceOf", execution),
       dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
       entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,

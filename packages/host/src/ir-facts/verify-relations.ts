@@ -48,7 +48,7 @@ export function producedValuePoint(account: DataflowAccount,
 }
 
 export function handleTargetAt(account: DataflowAccount, context: FactsVerificationContext, graph: MirBody,
-  point: readonly [BodyId, NodeId, BlockId]): DataflowResult<BodyInstance | null> {
+  point: readonly [BodyId, NodeId, BlockId], use: "held-value" | "eager-call"): DataflowResult<BodyInstance | null> {
   const lookup = chargeWork(account, 2);
   if (lookup !== null) return lookup;
   const [body, node, block] = point;
@@ -63,13 +63,14 @@ export function handleTargetAt(account: DataflowAccount, context: FactsVerificat
   if (width !== null) return width;
   const destination = term.destination;
   const callee = term.callee;
-  if (source.node !== node || qualified !== body || graph.body !== body || destination === null || term.step !== null || callee.kind !== "direct")
+  if (source.node !== node || qualified !== body || graph.body !== body || destination === null && use === "held-value" || term.step !== null || callee.kind !== "direct")
     return { kind: "complete", value: null };
   const open = chargeWork(account, 8);
   if (open !== null) return open;
   const { decision, activation } = callee.resolution;
   if (activation === null || decision.activation === null || decision.activation !== context.nativeFacts.handleActivation
-    || decision.api.role !== "api-body" || graph.places[destination]?.storage !== decision.result) return { kind: "complete", value: null };
+    || use === "eager-call" && decision.activation !== "at-creation"
+    || decision.api.role !== "api-body" || destination !== null && graph.places[destination]?.storage !== decision.result) return { kind: "complete", value: null };
   const identity = chargeWork(account, activation.body.length + decision.api.declaration.length) ?? admitArtifactIdentity(activation.bindings, account);
   if (identity !== null) return identity;
   if (decision.api.body !== activation.body) return { kind: "complete", value: null };
@@ -102,6 +103,14 @@ export const fieldProjectionIdentityData: FieldProjectionIdentityData = member =
     ? ["storage", memberStorageData(decision)]
     : ["selection", memberSelectionKey(member)];
 };
+
+export function sameFieldProjection(first: MemberSelection, second: MemberSelection, account: DataflowAccount): boolean | DataflowStop {
+  const read = chargeWork(account, 1);
+  if (read !== null) return read;
+  if (first === second) return true;
+  const admission = admitSelectionIdentity(first, account) ?? admitSelectionIdentity(second, account);
+  return admission ?? (encodeKey(fieldProjectionIdentityData(first)) === encodeKey(fieldProjectionIdentityData(second)));
+}
 
 export const relationalUsage = (arena: RelationalArena, account: DataflowAccount): DataflowResult<{
   readonly records: number; readonly references: number; readonly depth: number; readonly alternatives: number;
@@ -536,7 +545,7 @@ export const verifyRelationalArena = (
           if (graph !== null) return graph;
           same = false;
           if (producer.kind === "handle-formation" && selectedGraph != null) {
-            const target = handleTargetAt(account, context, selectedGraph, offered.value);
+            const target = handleTargetAt(account, context, selectedGraph, offered.value, "held-value");
             if (target.kind !== "complete") return target;
             same = target.value !== null;
           } else if (producer.kind === "immutable-operation-result" && selectedGraph != null) {

@@ -4,12 +4,11 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { BoundProducerId, OriginsId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import { bindingVectorKey, executionKey } from "../ir-types/index.js";
-import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   Producer, ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
-import { codeValueIdentity, collectStorageChecks, completionIdentity, fieldProjectionIdentityData, nodeOwnedBy, producedValuePoint, relationalSiteData, validIndex } from "./verify-relations.js";
+import { codeValueIdentity, collectStorageChecks, completionIdentity, nodeOwnedBy, producedValuePoint, relationalSiteData, sameFieldProjection, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
 import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
@@ -64,11 +63,6 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     const block = mir !== null && validIndex(point.block, mir.blocks.length) ? mir.blocks[point.block] : undefined;
     return { kind: "complete", value: block !== undefined && block.id === point.block && point.statement !== null
       && validIndex(point.statement, block.statements.length) ? block.statements[point.statement] ?? null : null };
-  };
-  const sameField = (first: MemberSelection, second: MemberSelection): boolean | DataflowStop => {
-    const admission = admitSelectionIdentity(first, account) ?? admitSelectionIdentity(second, account);
-    if (admission !== null) return admission;
-    return encodeKey(fieldProjectionIdentityData(first)) === encodeKey(fieldProjectionIdentityData(second));
   };
   const receiverProducer = (scope: RelationalArena, identity: BoundProducerId): boolean | DataflowStop => {
     const paid = chargeWork(account, 2);
@@ -227,7 +221,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       if (place?.id !== source.place || place.base.kind !== "place" || member.decision.write !== place.storage) return false;
       const projected = place.base.projection;
       let field: boolean | DataflowStop = false;
-      if (projected.kind === "field") field = sameField(member, projected.member);
+      if (projected.kind === "field") field = sameFieldProjection(member, projected.member, account);
       else if (projected.kind === "initialization-field" && projected.placement === "formal" && role.anchor.kind === "held") {
         const at = place.base.tir;
         if (projected.field.node === at.node && projected.field.owner === member.decision.primary)
@@ -272,7 +266,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (sourceCell?.id !== source.cell || sourceCell.role.kind !== "projected") return false;
     const path = actual.value.arena.projections[sourceCell.role.path];
     if (path?.id !== sourceCell.role.path || path.parent !== null || path.projection.kind !== "field") return false;
-    const same = sameField(member, path.projection.member);
+    const same = sameFieldProjection(member, path.projection.member, account);
     if (same !== true) return same;
     if (sourceCell.role.anchor.kind === "held") {
       const selected = receiverProducer(actual.value.arena, sourceCell.role.anchor.producer);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
-import { callableEndWork, sdkMinimalComputedNameWork } from "./front/analysis-input.mjs";
+import { callableEndWork, checkFormalFieldRequirements, sdkMinimalComputedNameWork } from "./front/analysis-input.mjs";
 
 const limits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 
@@ -191,14 +191,15 @@ export async function checkDocumentedRefinementWalkthrough() {
       kind: "invalidated", sites: [{ kind: "call", at: { body: body.tir.body, node: clear.expression.id } }],
     } },
   ]);
-  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 118157, 20124, 2, 6);
+  checkFormalFieldRequirements(answer.value, 4, 0);
+  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 121249, 20658, 2, 6);
 }
 
 export async function checkNativeRefinementWalkthrough() {
   const { loadFrontFixture } = await import("./front/checked-module.mjs");
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  for (const [replace, work, records] of [[false, 115885, 20055], [true, 117067, 20397]]) {
+  for (const [replace, work, records] of [[false, 118026, 20454], [true, 119212, 20796]]) {
     const prepared = await nativeRefinementInput(fixture, replace);
     const result = analyzeHostProgram(prepared);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
@@ -230,6 +231,7 @@ export async function checkNativeRefinementWalkthrough() {
       { kind: "unproven", node: fieldChecks[1].tir.node, guards: [guard.expression.id],
         reason: { kind: "invalidated", sites: [{ kind: "call", at: clear.tir }] } },
     ]);
+    checkFormalFieldRequirements(result.value, 3, 0);
     checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, work, records, 2, 5);
   }
 }

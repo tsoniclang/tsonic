@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { navigationCapture } from "./checked-module.mjs";
 
+export function checkFormalFieldRequirements(program, direct, forwarded) {
+  const needs = program.index.summaries.flatMap(row => row.initialization.points.filter(point => point.kind === "field-need"));
+  for (const need of needs) {
+    assert.deepEqual(need.subject, { kind: "parameter", index: 0 });
+    assert.equal(need.witness.via.length, need.place === null ? 1 : 0);
+  }
+  assert.equal(needs.filter(need => need.place !== null).length, direct);
+  assert.equal(needs.filter(need => need.place === null).length, forwarded);
+}
+
 export function analysisInput(fixture, library, source = "export function add(a: number, b: number): number { return a + b; }\n", entries = []) {
   const captured = fixture.projectSnapshot({
     sourceFiles: { "main.ts": source },

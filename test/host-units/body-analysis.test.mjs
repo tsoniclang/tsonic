@@ -362,7 +362,7 @@ test("an authored indirect call retains the saved incoming callback and an open 
   crossedFacts.origins.frontiers[1].subject = crossedFacts.origins.frontiers[0].subject;
   assert.equal(checkFacts(crossedFacts).violations.some(row => row.rule === "cross-owner-qualified"), true);
   const staticProof = staticInitializationOf(parsed.value, () => assert.fail("there is no static cell to read"),
-    { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal });
+    { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "external-entry");
   assert.deepEqual(staticProof, { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
   const applied = publishHostProgram(input, typed.value, analyzed.value, account);
   assert.equal(applied.kind, "ok", JSON.stringify(applied.diagnostics));
@@ -437,7 +437,7 @@ const analysisLimits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 
 const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "round", "storage", "source", "proof", "calls", "open-calls", "values", "value-flow", "places",
-  "projected-fields", "held-aliases", "drive-holdings", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects", "suspension"]
+  "projected-fields", "held-aliases", "drive-holdings", "formed-fields", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects", "suspension"]
   .map(name => resolve(repository, `packages/host/dist/analyses/body/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) =>
@@ -2749,6 +2749,16 @@ test("a placed binding default retains the captured reference at its actual earl
     const summary = result.value.index.summaries.find(row => row.key.kind === "body"
       && executionKey(row.key.execution) === executionKey(facts.execution));
     const cell = summary.arena.cells.find(row => row.role.kind === "capture" && row.role.index === captured.role.index);
+    const savedNeed = summary.initialization.points.find(row => row.kind === "field-need" && row.witness.via.length !== 0
+      && row.witness.via[0].key.execution.instance.body === block.terminator.callee.resolution.activation.body);
+    assert.deepEqual(savedNeed.subject, { kind: "capture", index: captured.role.index });
+    const callerFacts = caller.facts.find(row => row.execution.provided === 3);
+    const actualCapture = placement.terminator.callee.captures[captured.role.index];
+    assert.equal(actualCapture.capture, "captured-location");
+    const sampled = callerFacts.origins.points.find(row => row.place === actualCapture.place && row.point.block === placement.id && row.point.statement === null);
+    const [incoming] = callerFacts.arena.origins[sampled.origins].producers;
+    const original = callerFacts.arena.producers[callerFacts.arena.boundProducers[incoming].producer];
+    assert.deepEqual([original.kind, original.index], ["parameter", 0]);
     const write = summary.contentsOnReturn.find(row => row.target === cell.id);
     const returned = summary.arena.origins[write.value];
     assert.equal(returned.kind, "complete");
@@ -6289,7 +6299,7 @@ test("ordinary reference call results retain their actual producer through direc
 
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
-  const { analysisInput, callableEndWork, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
+  const { analysisInput, callableEndWork, checkFormalFieldRequirements, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
   export function property(input: { value: string }): string { return input.value; }
@@ -6315,10 +6325,11 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const activationWork = 2 * 2 * 3;
   const summarySourceWork = 2 * ample.value.index.summaries.filter(row => row.key.kind === "body").length;
   const formalLookupWork = 4 * 5 + 2 * 9;
-  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + activationWork + summarySourceWork + formalLookupWork
+  checkFormalFieldRequirements(ample.value, 7, 1);
+  const maximumWork = 137764 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + activationWork + summarySourceWork + formalLookupWork
     + callableEndWork(ample.value, 10);
   const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
-    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18040);
+    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18624);
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);

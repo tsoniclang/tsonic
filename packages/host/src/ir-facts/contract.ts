@@ -27,7 +27,7 @@ export type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, Relati
 export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
   ModuleStaticCellRef, ProjectedCell, ProjectedCellAnchor, ProjectedCellOccurrence, ProjectedCellProof, ProjectedCellSource,
   ProjectedExecutionProof, StableReference } from "./cells-data.js";
-export type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
+export type { FieldInputSubject, InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 export type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationApplication,
   InitializationApplicationInput, InitializationBinding, StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
 export type { DeclaredExecutionRole, DependencyComponent, DependencyInventory, ExecutionDependency, RequiredOperations } from "./dependency-data.js";
@@ -38,7 +38,7 @@ export type ConditionEquals = (left: Condition, right: Condition, limits: Condit
 export type ConditionSubstitute = (condition: Condition, events: readonly Condition[], limits: ConditionLimits) => DataflowResult<Condition>;
 export type BindInitialization = (input: InitializationApplicationInput, limits: ConditionLimits) => DataflowResult<readonly BoundInitializationRow[]>;
 export type StaticInitializationOf = (summary: Summary, writtenOnEntry: (identity: string) => boolean,
-  limits: ConditionLimits) => DataflowResult<StaticInitializationEffect>;
+  limits: ConditionLimits, phase: "module" | "external-entry") => DataflowResult<StaticInitializationEffect>;
 export type StaticInitializationCellOf = (summary: Summary, position: number, account: DataflowAccount) => DataflowResult<StaticInitializationCell | null>;
 export type StaticDeclarationKey = (declaration: DeclarationRequest, account: DataflowAccount) => DataflowResult<string>;
 export type AdmitSummaryIdentity = (key: SummaryKey, account: DataflowAccount) => DataflowStop | null;
@@ -628,13 +628,16 @@ export type ClosedArrayFact = { readonly node: NodeId } & (
       readonly elements: readonly MemberSelection[] }
 );
 
-export interface BodyFacts {
+export interface ExecutionValues {
   readonly execution: Execution;
   readonly arena: RelationalArena;
+  readonly origins: OriginFacts;
+}
+
+export interface BodyFacts extends ExecutionValues {
   readonly liveness: LivenessFacts;
   readonly initialization: InitializationFacts;
   readonly refinements: RefinementFacts;
-  readonly origins: OriginFacts;
   readonly suspension: SuspensionFacts;
   readonly errorStorage: ErrorStorageFacts;
   readonly pointerBacking: PointerBackingFacts;
@@ -772,6 +775,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly captureCount: (key: SummaryKey) => number | null;
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
+  readonly executionValuesOf: (execution: Execution) => ExecutionValues | null;
   readonly suspensionEvidenceOf: (execution: Execution) => SuspensionEvidence | null;
   readonly projectedExitOf?: (owner: RelationalOwner) => readonly ProjectedCellProof[] | null;
   readonly summaryOf: (key: SummaryKey) => Summary | null;

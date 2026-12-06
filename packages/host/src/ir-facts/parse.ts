@@ -32,7 +32,7 @@ import type {
   InitializationFact, InitializationFacts, InstanceRegion, IntegerFact, IntegerRange, InvocationAlternative, InvocationFact,
   LiveSegment, LivenessFacts, LocalLiveRange, MemoryBindingInventoryEntry, MemoryField, MemoryFieldBindingFact,
   MemoryLayout, MemoryRecordBindingFact, MetadataFieldRef, MetadataKey, MetadataLayoutRef, MetadataRecord,
-  MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect, ParameterSlot,
+  FieldInputSubject, MirPoint, ObservationFact, OpenBoundary, OpenBoundaryRef, OriginFacts, Origins, ParameterEffect, ParameterSlot,
   PointPlaceOrigins, PointerBackingFact, PointerBackingFacts, PointerBackingOperation, PointerBackingProducer,
   ParseDependencyInventory, ParseFacts, ParseMetadata, ParseObservations, ParseSummary, Producer, ProducerRef, Projection, ProjectionPath,
   RawLocationFact, ReadOriginsFact, RefinementFacts, RefinementInvalidation, RefinementReason, RefinementRow,
@@ -1030,7 +1030,7 @@ const initializationPoint: Decode<InitializationPoint> = (state, input) =>
         then(readField(state, values, "witness", initializationWitness), witness =>
         finishRecord<InitializationPoint>(state, values, { kind, at, cell, witness }))));
       case "field-need": return then(readField(state, values, "at", summaryPosition), at =>
-        then(readField(state, values, "subject", parameterSlot), subject =>
+        then(readField(state, values, "subject", fieldInputSubject), subject =>
         then(readField(state, values, "path", path), path =>
         then(readField(state, values, "place", (state, input) => nullable(state, input, place)), place =>
         then(readField(state, values, "witness", initializationWitness), witness =>
@@ -1591,6 +1591,9 @@ const parameterSlot: Decode<ParameterSlot> = (state, input) => then(label(input,
       finishRecord<ParameterSlot>(state, values, { kind: "parameter", index: indexValue })));
   }
 });
+const fieldInputSubject: Decode<FieldInputSubject> = (state, input) => then(label(input, ["receiver", "parameter", "capture"]), kind =>
+  kind === "capture" ? then(fields(state, input, kind), values => then(readField(state, values, "index", scalarNumber), index =>
+    finishRecord<FieldInputSubject>(state, values, { kind, index }))) : parameterSlot(state, input));
 const referenceArgumentField: Decode<ReferenceArgumentField> = (state, input) =>
   then(fields(state, input, "ReferenceArgumentField"), values =>
     then(readField(state, values, "parent", (state, input) => nullable(state, input, scalarNumber)), parent =>
