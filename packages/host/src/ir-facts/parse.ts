@@ -846,16 +846,18 @@ const retention: Decode<RetentionFact> = (state, input) => then(fields(state, in
     then(readField(state, values, "into", escapeTarget), intoValue =>
       finishRecord<RetentionFact>(state, values, { source: sourceValue, into: intoValue }))));
 const suspensionValue: Decode<SuspensionValue> = (state, input) => then(fields(state, input, "SuspensionValue"), values =>
-    then(readField(state, values, "place", place), placeValue =>
+    then(readField(state, values, "local", local), localValue =>
     then(readField(state, values, "origins", originsIdentity), originsValue =>
     then(readField(state, values, "retention", (state, input) => sequence(state, input, retention)), retentionValue =>
     then(readField(state, values, "continuations", (state, input) => sequence(state, input, (state, input) => literal(state, input, ["resume","return","unwind"]))), continuationsValue =>
-      finishRecord<SuspensionValue>(state, values, { place: placeValue, origins: originsValue, retention: retentionValue, continuations: continuationsValue }))))));
+      finishRecord<SuspensionValue>(state, values, { local: localValue, origins: originsValue, retention: retentionValue, continuations: continuationsValue }))))));
 const suspensionFact: Decode<SuspensionFact> = (state, input) => then(label(input, ["await","yield","delegate"]), kind =>
   then(fields(state, input, kind), values =>
+    then(readField(state, values, "block", block), blockValue =>
     then(readField(state, values, "node", node), nodeValue =>
+    then(readField(state, values, "continuations", (state, input) => sequence(state, input, (state, input) => literal(state, input, ["resume","return","unwind"]))), continuationsValue =>
     then(readField(state, values, "values", (state, input) => sequence(state, input, suspensionValue)), valuesValue =>
-      finishRecord<SuspensionFact>(state, values, { kind: kind, node: nodeValue, values: valuesValue })))));
+      finishRecord<SuspensionFact>(state, values, { kind, block: blockValue, node: nodeValue, continuations: continuationsValue, values: valuesValue })))))));
 const suspension: Decode<SuspensionFacts> = (state, input) => then(fields(state, input, "SuspensionFacts"), values =>
     then(readField(state, values, "suspensions", (state, input) => sequence(state, input, suspensionFact)), suspensionsValue =>
       finishRecord<SuspensionFacts>(state, values, { suspensions: suspensionsValue })));
@@ -1300,8 +1302,9 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
       then(readField(state, values, "at", nodeRef), at =>
-      then(readField(state, values, "channel", (state, input) => literal(state, input, ["sent","return","thrown"])), channel =>
-        finishRecord<Producer>(state, values, { kind, id, path, at, channel }))))));
+      then(readField(state, values, "block", block), blockValue =>
+      then(readField(state, values, "channel", (state, input) => literal(state, input, ["awaited","sent","return","thrown"])), channel =>
+        finishRecord<Producer>(state, values, { kind, id, path, at, block: blockValue, channel })))))));
     case "created-call-result": case "immutable-call-result": case "open-call-result": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>

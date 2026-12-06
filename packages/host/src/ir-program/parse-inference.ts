@@ -104,11 +104,11 @@ export function readAccessLocationText<Root>(cursor: Cursor, finish: (value: Acc
 }
 
 export function readOperationExecutionText<Root>(cursor: Cursor, finish: (value: OperationExecution) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["pure","array-initialization","invocation"]), label =>
+  return atomicText(cursor, next => choice(next, ["pure","array-initialization","suspension","invocation"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
-        case "pure": case "array-initialization":
+        case "pure": case "array-initialization": case "suspension":
           return atomicText(cursor, next => closeRecord(next, fields), () =>
       acceptText({ kind: label }, finish));
         case "invocation":

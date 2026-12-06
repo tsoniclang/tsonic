@@ -17,6 +17,7 @@ import type { HeldProjections } from "./projection-effects.js";
 import { referenceViewKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
+import type { ReachedSuspension } from "./suspension.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
 import type { OpenCallTransport, ReadCallBoundary, ResultOrigins } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
@@ -39,6 +40,7 @@ export interface PreparedReferenceOrigins {
   readonly returns: CreatedReturns | null;
   readonly receiverCalls?: ReadonlyMap<BlockId, ProjectedReceiverCall>;
   readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
+  readonly suspensions?: ReadonlyMap<BlockId, ReachedSuspension>;
 }
 
 function withValues(state: ValueState | undefined, origins: readonly OriginsId[], contents: ReadonlySet<number>,
@@ -646,6 +648,27 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const payload = () => originsId(0);
         if (edge(terminator.next, reset) && failure(terminator.extentFailure, reset, payload))
           failure(terminator.allocationFailure, reset, payload);
+      }
+      else if (terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
+        const site = prepared?.suspensions?.get(block);
+        if (site?.term !== terminator) return bodyFrontier("A reached suspension transfers only its actual prepared channel values.");
+        visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(account, 1),
+          visit: (role, target, destination) => {
+            const origins = role === "resume" ? site.resume : role === "suspension-return" ? site.returned : site.thrown;
+            if (origins === null) return bodyFrontier("A suspension edge cannot borrow another continuation's value.");
+            if (role === "carry") return carry(target, origins, state) ? null : accountFailure(account);
+            if (destination === null) return retainEdge(target, state) ? null : accountFailure(account);
+            const paid = chargeWork(account, state.origins.length + 1) ?? chargeResultEntries(account, state.origins.length + 2);
+            if (paid !== null) return paid;
+            const local = rootSlot(input.mir, destination, slots);
+            const written = [...state.origins];
+            written[local] = origins;
+            const contents = tracked.has(local) ? currentContent(deps, state.contents, local, true) : null;
+            if (contents !== null && contents.kind !== "complete") return contents;
+            const fields = projected?.rebind(state.projected ?? null, destination, null);
+            if (fields !== undefined && fields.kind !== "complete") return fields;
+            return retainEdge(target, withValues(state, written, contents?.value ?? state.contents, fields?.value)) ? null : accountFailure(account);
+          } });
       }
       else if (terminator.kind === "indexed-test") {
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),

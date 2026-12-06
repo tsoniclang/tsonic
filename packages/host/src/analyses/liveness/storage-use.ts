@@ -1,7 +1,7 @@
-import type { Result } from "../../diag/contract.js";
+import type { Diagnostic, Result } from "../../diag/contract.js";
 import type { DataflowAccount } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../dataflow/index.js";
-import type { CaptureFact, LivenessFacts, LiveSegment, StoreLiveness } from "../../ir-facts/contract.js";
+import type { CaptureFact, ExecutionStorageUse, LivenessFacts, LiveSegment, StoreLiveness, SuspensionLiveEdge } from "../../ir-facts/contract.js";
 import type { BlockId } from "../../ids/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { sameInstance } from "../../ir-types/index.js";
@@ -12,7 +12,10 @@ import type { Analysis, Bits, Edge } from "./model.js";
 import { captureByLocation, defect, required, refusalOf, emptyBits, hasBit, lattice, placeFactsOf, placeOf, statementReads,
   setBit, statementBefore, stopped, terminatorBefore, terminatorShape, work } from "./model.js";
 
-function stoppedResult(input: StorageUseInput, account: DataflowAccount): Result<LivenessFacts> {
+const noSuspensionEdges: readonly SuspensionLiveEdge[] = [];
+const noDiagnostics: readonly Diagnostic[] = [];
+
+function stoppedResult(input: StorageUseInput, account: DataflowAccount): Result<ExecutionStorageUse> {
   return refusalOf(input.execution, required(accountFailure(account), "a failed operation has no invocation stop"));
 }
 function instanceWork(account: DataflowAccount, execution: Execution): boolean {
@@ -107,13 +110,24 @@ function storeEdges(analysis: Analysis, terminator: MirTerminator, edges: readon
   let previousStore: Edge | null = null;
   for (const edge of edges) {
     if (!work(analysis)) return false;
+    let arrival: Bits | null = null;
+    if (terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
+      if (analysis.suspensionEdges === null) {
+        if (!resultRow(analysis)) return false;
+        analysis.suspensionEdges = [];
+      }
+      if (!resultRow(analysis)) return false;
+      arrival = entryOf(edge.target);
+      if (edge.role === "continue") return defect("a suspension cannot have a call continuation");
+      analysis.suspensionEdges.push({ block, role: edge.role ?? "unwind", target: edge.target, destination: edge.writes, liveWords: arrival });
+    }
     const place = edge.writes;
     if (place === null) continue;
     if (previousStore !== null && previousStore.role === edge.role && previousStore.target === edge.target
       && previousStore.writes === place) continue;
     if (!resultRow(analysis)) return false;
     stores.push({ node: terminator.tir.node, point: { block, statement: null }, edge: edge.role,
-      observed: observed(analysis, place, entryOf(edge.target)) });
+      observed: observed(analysis, place, arrival ?? entryOf(edge.target)) });
     captureWrite(analysis, place, writes);
     previousStore = edge;
   }
@@ -208,7 +222,7 @@ function orderCaptures(analysis: Analysis, rows: readonly CaptureFact[]): readon
   }
   return current;
 }
-export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInput): Result<LivenessFacts> {
+export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInput): Result<ExecutionStorageUse> {
   const { account } = deps;
   const prior = accountFailure(account);
   if (prior !== null) return prior.kind === "refused" ? prior : stoppedResult(input, account);
@@ -224,7 +238,7 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
   const places = placeFactsOf(body, account);
   if (accountFailure(account) !== null) return stoppedResult(input, account);
   const addressTaken = body.locals.map(() => false), captured = body.locals.map(() => false);
-  const analysis: Analysis = { body, places, words, zero, escaped: new Uint32Array(words), account };
+  const analysis: Analysis = { body, places, words, zero, escaped: new Uint32Array(words), account, suspensionEdges: null };
   escapesOf(analysis, addressTaken, captured);
   if (stopped(analysis)) return stoppedResult(input, account);
   for (const local of body.locals) {
@@ -318,5 +332,6 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
   }
   const ordered = orderCaptures(analysis, rows);
   if (stopped(analysis) || !work(analysis)) return stoppedResult(input, account);
-  return { kind: "ok", value: { stores, locals, bindings, captures: ordered }, diagnostics: [] };
+  return { kind: "ok", value: { liveness: { stores, locals, bindings, captures: ordered },
+    suspensionEdges: analysis.suspensionEdges ?? noSuspensionEdges }, diagnostics: noDiagnostics };
 }

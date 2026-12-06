@@ -18,7 +18,7 @@ import { instanceKey } from "../ir-types/index.js";
 import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, ValueContext, VerifyFacts,
+  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, SuspensionValue, ValueContext, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
@@ -1390,52 +1390,100 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     if (!context.definitionExists(region.owner)) { const stop = report("cross-owner-qualified", site, "An instance region retains its actual lexical declaration owner."); if (stop !== null) return stop; }
   }
 
-  { const stop = nodeOrder(facts.suspension.suspensions, "suspensions-order"); if (stop !== null) return stop; }
-  const suspensionKinds = new Map<NodeId, "await" | "yield" | "delegate">();
+  { const stop = ordered(facts.suspension.suspensions, "suspensions-order", (left, right) => compareNumbers(left.block, right.block),
+    row => at(row.node)); if (stop !== null) return stop; }
+  const suspensionNodes = new Set<NodeId>();
   for (const block of mir.blocks) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (block !== undefined &&
-    (block.terminator.kind === "await" || block.terminator.kind === "yield" || block.terminator.kind === "delegate")) {
+    if (block === undefined) continue;
+    const term = block.terminator;
+    if (term.kind !== "await" && term.kind !== "yield" && term.kind !== "delegate") continue;
     const output = chargeResultEntries(account, 1);
     if (output !== null) return output;
-    suspensionKinds.set(block.terminator.tir.node, block.terminator.kind);
+    suspensionNodes.add(term.tir.node);
   }
-  }
-  for (const suspension of facts.suspension.suspensions) {
+  const suspensionAt = (blockId: BlockId, nodeId: NodeId) => {
+    const block = validIndex(blockId, mir.blocks.length) ? mir.blocks[blockId] : undefined;
+    if (block?.id !== blockId) return null;
+    const term = block.terminator;
+    return (term.kind === "await" || term.kind === "yield" || term.kind === "delegate") && term.tir.node === nodeId ? term : null;
+  };
+  const roleRank = { resume: 1, return: 2, unwind: 3 };
+  for (let index = 0; index < facts.suspension.suspensions.length; index++) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-
-    { const stop = node(suspension.node); if (stop !== null) return stop; } const site = at(suspension.node);
-    const selected = suspensionKinds.get(suspension.node);
-    if (selected !== suspension.kind) { const stop = report("suspension-input-site", site, "A suspension retains its actual MIR await, yield or delegated-yield occurrence."); if (stop !== null) return stop; }
-    const expected = suspension.kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"];
-    for (const value of suspension.values) {
-    const step = chargeWork(account, 1);
-    if (step !== null) return step;
-
-      { const stop = place(value.place, site); if (stop !== null) return stop; } { const stop = origins(value.origins, site); if (stop !== null) return stop; } { const stop = retention(value.retention, site); if (stop !== null) return stop; }
-      let sameContinuations = value.continuations.length === expected.length;
-      for (let index = 0; index < value.continuations.length; index += 1)
-        {
-    const step = chargeWork(account, 1);
-    if (step !== null) return step;
-if (value.continuations[index] !== expected[index]) sameContinuations = false;
-  }
-      if (!sameContinuations) {
-        { const stop = report("suspension-continuations-exact", site, "Suspension continuations retain exact resume, generator-return and unwind obligations."); if (stop !== null) return stop; }
+    const suspension = facts.suspension.suspensions[index];
+    if (suspension === undefined) continue;
+    const site = at(suspension.node);
+    const denied = node(suspension.node);
+    if (denied !== null) return denied;
+    const selected = suspensionAt(suspension.block, suspension.node);
+    if (selected === null || selected.kind !== suspension.kind) {
+      const stop = report("suspension-input-site", site, "A suspension retains its actual MIR await, yield or delegated-yield occurrence.");
+      if (stop !== null) return stop;
+      continue;
+    }
+    const hasReturn = selected.kind !== "await";
+    const failure = selected.unwind.kind;
+    const hasUnwind = failure === "escape" || failure === "carry" || failure === "handler";
+    const obligations = suspension.continuations;
+    let exact = obligations.length === 1 + Number(hasReturn) + Number(hasUnwind);
+    for (let ordinal = 0; ordinal < obligations.length; ordinal++) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      if (obligations[ordinal] !== (ordinal === 0 ? "resume" : hasReturn && ordinal === 1 ? "return" : "unwind")) exact = false;
+    }
+    if (!exact) {
+      const stop = report("suspension-continuations-exact", site, "Suspension continuations retain exact resume, generator-return and unwind obligations.");
+      if (stop !== null) return stop;
+    }
+    let previousLocal = -1;
+    for (let ordinal = 0; ordinal < suspension.values.length; ordinal++) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      const value: SuspensionValue | undefined = suspension.values[ordinal];
+      if (value === undefined) continue;
+      const local = value.local;
+      if (!validIndex(local, mir.locals.length) || mir.locals[local]?.id !== local || local <= previousLocal) {
+        const stop = report("suspensions-order", site, "Surviving values retain distinct actual locals in increasing order.");
+        if (stop !== null) return stop;
+      }
+      previousLocal = local;
+      const invalid = origins(value.origins, site) ?? retention(value.retention, site);
+      if (invalid !== null) return invalid;
+      let previousRole = 0;
+      let survives = value.continuations.length !== 0;
+      for (let roleIndex = 0; roleIndex < value.continuations.length; roleIndex++) {
+        const paidRole = chargeWork(account, 1);
+        if (paidRole !== null) return paidRole;
+        const role = value.continuations[roleIndex];
+        if (role === undefined || roleRank[role] <= previousRole) { survives = false; continue; }
+        previousRole = roleRank[role];
+        if (role === "return" && !hasReturn || role === "unwind" && failure !== "carry" && failure !== "handler") survives = false;
+        const destination = role === "resume" ? selected.destination : role === "return" && selected.kind !== "await" ? selected.return.destination
+          : role === "unwind" && selected.unwind.kind === "handler" ? selected.unwind.exception : null;
+        const base = destination === null ? null : mir.places[destination]?.base;
+        if (base?.kind === "local" && base.local === local) survives = false;
+      }
+      if (!survives) {
+        const stop = report("suspension-continuations-exact", site, "A surviving local requires a live continuation without an incoming write to that local.");
+        if (stop !== null) return stop;
       }
     }
   }
   for (const source of facts.arena.producers) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (source.kind === "suspension-input") {
-    const selected = suspensionKinds.get(source.at.node);
-    if (source.at.body !== facts.execution.instance.body || selected === undefined || source.channel === "sent" && selected === "await") {
-      { const stop = report("suspension-input-site", { kind: "producer", owner, producer: source.id }, "A suspension input retains the actual supported suspension channel and occurrence."); if (stop !== null) return stop; }
+    if (source.kind !== "suspension-input") continue;
+    const selected = suspensionAt(source.block, source.at.node);
+    const channel = source.channel;
+    if (source.at.body !== facts.execution.instance.body || selected === null ||
+      (channel === "awaited" ? selected.kind !== "await" : channel === "thrown" ? selected.unwind.kind === "abort" || selected.unwind.kind === "none"
+        : selected.kind === "await")) {
+      const stop = report("suspension-input-site", { kind: "producer", owner, producer: source.id }, "A suspension input retains the actual supported suspension channel and occurrence.");
+      if (stop !== null) return stop;
     }
-  }
   }
   { const stop = nodeOrder(facts.errorStorage.errors, "errors-order"); if (stop !== null) return stop; }
   for (const error of facts.errorStorage.errors) {
@@ -1462,7 +1510,7 @@ if (source.kind === "suspension-input") {
         const affected = facts.arena.origins[invalidation.affected];
         if (affected !== undefined && affected.producers.length === 0 && affected.kind === "complete") { const stop = report("error-invalidation-outcome-exact", site,
           "A known empty affected origin cannot be claimed as an overlapping write."); if (stop !== null) return stop; }
-      } else if (invalidation.kind === "invalidated" && !suspensionKinds.has(invalidation.at.node)) {
+      } else if (invalidation.kind === "invalidated" && !suspensionNodes.has(invalidation.at.node)) {
         { const stop = report("error-invalidation-outcome-exact", site, "A suspension invalidation retains an actual suspension occurrence."); if (stop !== null) return stop; }
       } else if (invalidation.kind === "preserved" && owned?.kind === "open") {
         { const stop = report("error-invalidation-outcome-exact", site, "Unknown error-owner origins cannot be relabelled as a proven preserved owner."); if (stop !== null) return stop; }

@@ -111,6 +111,8 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .finish(() => ({ kind: "pure" })));
   const arrayInitialization = defineRecord<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("OperationExecution#array-initialization", "OperationExecution", { field: "kind", value: "array-initialization" }, "array-initialization", null, null,
     fields => fields.finish(() => ({ kind: "array-initialization" })));
+  const suspension = defineRecord<Extract<OperationExecution, { readonly kind: "suspension" }>>("OperationExecution#suspension", "OperationExecution", { field: "kind", value: "suspension" }, "suspension", null, null,
+    fields => fields.finish(() => ({ kind: "suspension" })));
   const work_OperationExecution_invocation: TirRecordCodec<OperationExecution & { readonly kind: "invocation" }> = defineRecord<OperationExecution & { readonly kind: "invocation" }>("OperationExecution#invocation", "OperationExecution", { field: "kind", value: "invocation" }, "invocation", null, null, fields => fields
     .field("writesStorage", "boolean", value => scalarWork("boolean", value.writesStorage), booleanReader)
     .field("failure", "FailureKind", value => scalarWork("FailureKind", value.failure), literalReader<(OperationExecution & { readonly kind: "invocation" })["failure"]>("FailureKind", ["none","unwind","abort"]))
@@ -119,9 +121,10 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     switch (value.kind) {
       case "pure": return work_OperationExecution_pure.write(value);
       case "array-initialization": return arrayInitialization.write(value);
+      case "suspension": return suspension.write(value);
       case "invocation": return work_OperationExecution_invocation.write(value);
     }
-  }, () => [work_OperationExecution_pure.reader, arrayInitialization.reader, work_OperationExecution_invocation.reader]);
+  }, () => [work_OperationExecution_pure.reader, arrayInitialization.reader, suspension.reader, work_OperationExecution_invocation.reader]);
   function decisionCodec<Identity extends OperationIdentity, Execution extends OperationExecution>(
     name: string, identity: TirRecordCodec<Identity>, execution: TirRecordCodec<Execution>,
   ): TirRecordCodec<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {

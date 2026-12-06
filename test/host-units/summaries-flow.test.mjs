@@ -123,7 +123,7 @@ test("constructed convergence unit borrows terminal original error result and ru
       assert.equal(deps.account, current);
       assert.equal(input.execution, execution);
       assert.equal(input.body, mir);
-      return { kind: "ok", value: liveness, diagnostics: [] };
+      return { kind: "ok", value: { liveness, suspensionEdges: [] }, diagnostics: [] };
     }, analyzeBodyRound: (deps, input) => {
       rounds += 1;
       assert.equal(deps.account, current);
@@ -157,7 +157,7 @@ test("private convergence cannot stabilize a propagated ground whose actual dete
     const result = convergeComponent({ resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
       analyzeStorageUse: () => {
         liveness += 1;
-        return { kind: "ok", value: { execution }, diagnostics: [] };
+        return { kind: "ok", value: { liveness: { execution }, suspensionEdges: [] }, diagnostics: [] };
       }, analyzeBodyRound: deps => {
         const seen = deps.summaryOf(key, summaryKey(key));
         observed.push(seen);

@@ -1,0 +1,124 @@
+import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
+import type { BlockId, OriginsId, PlaceId } from "../../ids/contract.js";
+import type { Producer, SuspensionValue } from "../../ir-facts/contract.js";
+import type { MirTerminator } from "../../ir-mir/contract.js";
+import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
+import { bodyFrontier } from "./places.js";
+import { isOriginFreeProduct, valueKind } from "./values.js";
+
+type Event = Extract<MirTerminator, { readonly kind: "await" | "yield" | "delegate" }>;
+type Channel = Extract<Producer, { readonly kind: "suspension-input" }>["channel"];
+export interface ReachedSuspension {
+  readonly term: Event;
+  readonly first: number;
+  end: number;
+  readonly resume: OriginsId;
+  readonly returned: OriginsId | null;
+  readonly thrown: OriginsId | null;
+}
+
+export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, reachable: readonly boolean[], empty: OriginsId, absent: OriginsId,
+  issue: (term: Event, block: BlockId, channel: Channel, includesAbsence: boolean) => OriginsId | DataflowStop
+): DataflowResult<ReadonlyMap<BlockId, ReachedSuspension> | null> {
+  const account = deps.account;
+  let sites: Map<BlockId, ReachedSuspension> | null = null;
+  for (let index = 0; index < input.suspensionEdges.length; index++) {
+    const paid = chargeWork(account, 1);
+    if (paid !== null) return paid;
+    const edge = input.suspensionEdges[index];
+    if (edge === undefined) return bodyFrontier("Suspension requires a dense edge inventory from StorageUse.");
+    const block = edge.block;
+    if (reachable[block] !== true) continue;
+    const prior = sites?.get(block);
+    if (prior !== undefined) {
+      if (prior.end !== index) return bodyFrontier("Edges of the same suspension must retain their replay order.");
+      prior.end++;
+      continue;
+    }
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const term = input.mir.blocks[block]?.terminator;
+    if (term?.kind !== "await" && term?.kind !== "yield" && term?.kind !== "delegate")
+      return bodyFrontier("A reached suspension must retain its original MIR terminator.");
+    const incoming = (place: PlaceId, channel: Channel): OriginsId | DataflowStop => {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const destination = input.mir.places[place];
+      if (destination === undefined) return bodyFrontier("A suspension input requires its actual destination.");
+      const kind = valueKind(deps, destination.storage);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (kind === "primitive" || kind === "primitive-sum" || isOriginFreeProduct(kind)) return empty;
+      if (kind === "absence" || kind === "primitive-optional") return absent;
+      if (kind === "reference" || kind === "array-reference" || kind === "callable" || kind === "reference-optional")
+        return issue(term, block, channel, kind === "reference-optional");
+      return bodyFrontier("A suspension input requires its selected carrier and reference-holding law.");
+    };
+    const resume = incoming(term.destination, term.kind === "await" ? "awaited" : "sent");
+    if (typeof resume !== "number") return resume;
+    const returned = term.kind === "await" ? null : incoming(term.return.destination, "return");
+    if (returned !== null && typeof returned !== "number") return returned;
+    const failure = chargeWork(account, 1);
+    if (failure !== null) return failure;
+    const unwind = term.unwind.kind;
+    const thrown = unwind === "none" || unwind === "abort" ? null : issue(term, block, "thrown", true);
+    if (thrown !== null && typeof thrown !== "number") return thrown;
+    const retain = chargeWork(account, 1) ?? chargeResultEntries(account, sites === null ? 3 : 2);
+    if (retain !== null) return retain;
+    (sites ??= new Map()).set(block, { term, first: index, end: index + 1, resume, returned, thrown });
+  }
+  return { kind: "complete", value: sites };
+}
+
+export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, site: ReachedSuspension, origins: readonly OriginsId[],
+  retain: (origins: OriginsId) => DataflowResult<SuspensionValue["retention"]>): DataflowResult<readonly SuspensionValue[]> {
+  const account = deps.account;
+  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+  if (setup !== null) return setup;
+  const rows: SuspensionValue[] = [];
+  const edges = [];
+  for (let index = site.first; index < site.end; index++) {
+    const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+    if (paid !== null) return paid;
+    const edge = input.suspensionEdges[index];
+    if (edge === undefined) return bodyFrontier("The reached suspension requires its exact successor states.");
+    const base = edge.destination === null ? null : input.mir.places[edge.destination]?.base;
+    if (base === undefined) return bodyFrontier("An incoming suspension write names actual MIR storage.");
+    edges.push({ role: edge.role, words: edge.liveWords, kill: base?.kind === "local" ? base.local : null });
+  }
+  for (let word = 0; word < Math.ceil(input.mir.locals.length / 32); word++) {
+    let live = 0;
+    for (const edge of edges) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const bits = edge.words[word];
+      if (bits === undefined) return bodyFrontier("A suspension edge requires its complete solved live-local state.");
+      live |= edge.kill !== null && edge.kill >>> 5 === word ? bits & ~(1 << (edge.kill & 31)) : bits;
+    }
+    while (live !== 0) {
+      const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
+      if (paid !== null) return paid;
+      const bit = 31 - Math.clz32(live & -live);
+      live &= live - 1;
+      const slot = word * 32 + bit;
+      const local = input.mir.locals[slot];
+      const entering = origins[slot];
+      if (local === undefined || entering === undefined) return bodyFrontier("A surviving local retains its actual incoming value.");
+      const continuations: ("resume" | "return" | "unwind")[] = [];
+      for (const edge of edges) {
+        const check = chargeWork(account, 1);
+        if (check !== null) return check;
+        const bits = edge.words[word];
+        if (edge.kill === local.id || bits === undefined || (bits & (1 << bit)) === 0) continue;
+        const add = chargeResultEntries(account, 1);
+        if (add !== null) return add;
+        continuations.push(edge.role);
+      }
+      const retained = retain(entering);
+      if (retained.kind !== "complete") return retained;
+      rows.push({ local: local.id, origins: entering, continuations, retention: retained.value });
+    }
+  }
+  return { kind: "complete", value: rows };
+}

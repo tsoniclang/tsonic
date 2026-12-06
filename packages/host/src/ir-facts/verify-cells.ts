@@ -507,7 +507,10 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
         return { kind: "complete", value: [local.body, local.local] };
       }
       const at = producer.at;
-      if (producer.kind === "suspension-input") return { kind: "complete", value: [at.body, at.node, producer.channel] };
+      if (producer.kind === "suspension-input") {
+        const paid = chargeWork(account, 1);
+        return paid ?? { kind: "complete", value: [at.body, at.node, producer.block, producer.channel] };
+      }
       const callee = producer.callee;
       if (callee.kind === "accessor") {
         const paid = chargeWork(account, 2);

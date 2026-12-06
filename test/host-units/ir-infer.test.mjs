@@ -3723,7 +3723,7 @@ test("check, failure, execution, location and activation fields refuse an unknow
     ["call", 'activation="at-creation"', '"lazy"', ['"at-creation"', '"when-first-driven"'], '"lazy"'],
     ["operation", 'failure="abort"', '"proved"', ['"none"', '"unwind"', '"abort"'], '"proved"'],
     ["operation", "writesStorage=true", '"yes"', ["boolean"], '"yes"'],
-    ["operation", 'execution=invocation(writesStorage=true, failure="abort")', "effect()", ["pure", "array-initialization", "invocation"], "effect"],
+    ["operation", 'execution=invocation(writesStorage=true, failure="abort")', "effect()", ["pure", "array-initialization", "suspension", "invocation"], "effect"],
     ["narrowed", 'failure="abort"', '"none"', checkFailures, '"none"'],
   ]) {
     const text = documents[name].text;
@@ -3804,7 +3804,7 @@ test("the closure constraint, its decision and its deferred form: codec vectors,
   for (const [slot, replacement, expected, found] of [
     ['capture="captured-value"', '"copied"', ['"captured-value"', '"captured-location"'], '"copied"'],
     ["captures=[CaptureRow(", '["captured-value"]', ["CaptureRow"], '"captured-value"'],
-    ["execution=pure()", "proved()", ["pure", "array-initialization", "invocation"], "proved"],
+    ["execution=pure()", "proved()", ["pure", "array-initialization", "suspension", "invocation"], "proved"],
     ["carrier=t:0", "sig:0", ["t"], "sig:0"],
   ]) {
     const start = decided.text.indexOf(slot);

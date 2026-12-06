@@ -1173,6 +1173,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
+  if (node.kind === "YieldExpression") return directYield(walk, node);
   if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) return closureConstraint(walk, node);
   else if (node.kind === "Identifier") {
     if (authoredCallee) {
@@ -1722,6 +1723,44 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     }
     return returnValue(walk, node.expression);
   }
+  return undefined;
+}
+
+function directYield(walk: Walk, node: Extract<HirNode, { readonly kind: "YieldExpression" }>): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const read = admitTypePublicationStep(deps.typeWork, 8);
+  if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
+  if (node.asteriskToken !== null) return notInferredYet(PORT, "the selected execution of a delegated iterator", node.origin);
+  const source = walk.draft.body.suspension;
+  const protocol = node.tsonic.protocol;
+  if (source === null || source.kind === "async" || protocol.kind !== "available" || protocol.value.kind !== "yield")
+    return notInferredYet(PORT, "the owning generator and direct yield protocol", node.origin);
+  const { yielded, sent, completion } = source;
+  if (yielded.kind !== "available" || sent.kind !== "available" || completion.kind !== "available")
+    return notInferredYet(PORT, "the actual generator channels of a direct yield", node.origin);
+  const subject = node.expression;
+  const site = protocol.value;
+  if (site.subject !== (subject?.id ?? null) || site.yielded !== yielded.value.type || site.sent !== sent.value.type
+    || site.completion !== completion.value.type)
+    return callerDefect(PORT, "a direct yield must belong to its actual operand and owning generator channels");
+  const reserve = admitTypePublicationStep(deps.typeWork, 12, subject === null ? 12 : 19);
+  if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, node.origin, unit);
+  const occurrence = refOf(walk, node);
+  const component = { kind: "body", value: occurrence } satisfies SourceNodeRef;
+  if (subject !== null) {
+    flow(walk, subject, typeAt(walk, subject), site.yielded, "yield", yielded.value.component.root);
+    walk.draft.evidence.push({ type: site.yielded, node: subject, component: { kind: "body", value: refOf(walk, subject) } });
+  }
+  walk.draft.evidence.push({ type: site.sent, node, component: sent.value.component.root });
+  walk.draft.constraints.push({ kind: "protocol", protocol: "yield", occurrence, asynchronous: source.kind === "async-generator",
+    subject: subject === null ? null : site.yielded, operands: [], result: site.sent, bindings: walk.draft.bindings });
+  const unknown = internType(deps.types, { kind: "intrinsic", intrinsic: "unknown" });
+  walk.generation.selectionContexts.push({ kind: "yield", occurrence, origin: node.origin,
+    yielded: evidenceOf(deps, group, site.yielded, node, yielded.value.component.root, null).value,
+    completion: evidenceOf(deps, group, site.completion, node, completion.value.component.root, null).value,
+    thrown: evidenceOf(deps, group, unknown, node, component, null).value });
+  walk.typeOf.set(node.id, site.sent);
   return undefined;
 }
 

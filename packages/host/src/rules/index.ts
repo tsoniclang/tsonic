@@ -6,7 +6,7 @@ import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js
 import { settleEmbedding } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator, refuseFloatingWidening } from "./operators.js";
-import { decideIndex, decideIndexedIteration, flowScheme, indexScheme, iteratorScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
+import { decideIndex, decideIndexedIteration, decideProtocol, flowScheme, indexScheme, protocolScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
 import { localVariableRule, signatureVariableRule } from "./variables.js";
 import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./literal-default.js";
 import { decideLiteralFit, literalScheme } from "./literal-fit.js";
@@ -75,7 +75,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       const selected = decideLiteralFit(deps, input.literal, input.destination.type, input.context.origin, work);
       return selected.kind === "refused" ? selected : decided(selected.value);
     },
-    protocol: atContext("protocol"),
+    protocol: (input, work) => decideProtocol(deps, input, work),
     refinement: (input, view) => {
       if (view !== null && "predicate" in view) {
         const { source, checked, context: { occurrence, origin } } = input;
@@ -112,7 +112,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       construct: constructScheme(deps),
       constructLiteral: constructionScheme(deps),
       closure: closureScheme(deps),
-      protocol: iteratorScheme(deps),
+      protocol: protocolScheme(deps),
       refine: atConstraint("refinement"),
       discharge: atConstraint("discharge"),
       default: defaultScheme,

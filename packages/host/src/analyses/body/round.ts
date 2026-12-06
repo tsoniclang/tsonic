@@ -39,6 +39,8 @@ import type { PlacedInitializationRead, UninitializedRead } from "./initializati
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
+import { prepareSuspensions, suspensionSurvivors } from "./suspension.js";
+import type { EscapeTarget, RetentionFact, SuspensionFact } from "../../ir-facts/contract.js";
 import { projectCallbackContexts, projectSummarySubjects } from "./summary-subjects.js";
 
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
@@ -691,6 +693,20 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   const staged = solved.value.arrays;
+  const suspensionInputs = !buildFacts || input.suspensionEdges.length === 0 ? null
+    : prepareSuspensions(deps, input, solved.value.reachable, empty, absent, (term, block, channel, includesAbsence) => {
+      const room = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 4);
+      if (room !== null) return room;
+      const producer = producerId(producers.length);
+      const bound = boundProducerId(boundProducers.length);
+      const origins = originsId(originRows.length);
+      producers.push({ id: producer, kind: "suspension-input", path: null, at: term.tir, block, channel });
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+      originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence });
+      return origins;
+    });
+  if (suspensionInputs !== null && suspensionInputs.kind !== "complete") return suspensionInputs;
+  const suspensions = suspensionInputs?.value ?? null;
   const allocationAt = (at: NodeRef): OriginsId | DataflowStop => {
     const growth = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 6);
     if (growth !== null) return growth;
@@ -1006,12 +1022,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       (receiverCalls ??= new Map()).set(block, bound.value.binding);
     }
   }
-  const referenceProof = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null
+  const referenceProof = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null && suspensions === null
     ? null : chargeResultEntries(account, 1);
   if (referenceProof !== null) return referenceProof;
-  const preparedReferenceOrigins = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null ? null
+  const preparedReferenceOrigins = arrays === null && createdReturns === null && receiverCalls === null && createdUnwinds === null && suspensions === null ? null
     : { arrayStages: arrays, returns: createdReturns, ...(receiverCalls === null ? {} : { receiverCalls }),
-      ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }) };
+      ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
   const readIndices = new Map<NodeId, Map<PlaceId, number>>();
@@ -1025,6 +1041,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const frontiers: ValueFrontier[] = [];
   const escapes: ValueEscape[] = [];
   const retention: ValueRetention[] = [];
+  const suspensionFacts: SuspensionFact[] = [];
   let returnAssigned: ReadonlySet<number> | null = null;
   let unwindAssigned: ReadonlySet<number> | null = null;
   const writeInventory = chargeResultEntries(account, 3);
@@ -1145,7 +1162,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else points.set(position, origins);
     return origins;
   };
-  const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
+  const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || suspensions !== null || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
     storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, codeValue, classAllocations,
     localFields, receiverFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
@@ -2165,7 +2182,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           rangePart = index;
           break;
         }
-      } else site = operandSite(site, operandIndex, terminator.kind === "switch");
+      } else if ((terminator.kind === "yield" || terminator.kind === "delegate") && site?.kind === "YieldExpression") site = site.expression ?? undefined;
+      else if (terminator.kind === "await" && site?.kind === "AwaitExpression") site = site.expression;
+      else site = operandSite(site, operandIndex, terminator.kind === "switch");
       const result = read(operand, site, assigned,
         { block: block.id, statement: null });
       if (result !== null) return result;
@@ -2183,10 +2202,33 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         operation: "initialization", destination: "binding", targets: [], owner: null,
         values: [{ source: terminator.tir, origins: empty, reason: null }], boundaries: [] });
     }
+    const event = terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate";
+    if (event) {
+      const paid = chargeWork(account, 3) ?? chargeResultEntries(account, 6);
+      if (paid !== null) return paid;
+      const prepared = suspensions?.get(block.id);
+      if (prepared === undefined || prepared.term !== terminator)
+        return bodyFrontier("A reached suspension must retain the successor evidence for its own MIR position.");
+      const point = { block: block.id, statement: null };
+      const target: EscapeTarget = {
+        kind: "suspension", at: { kind: "node", node: { kind: "body", value: terminator.tir } } };
+      const survivors = suspensionSurvivors(deps, input, prepared, currentOrigins, origins => {
+        const reserve = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+        if (reserve !== null) return reserve;
+        const rows: RetentionFact[] = [];
+        const cut = retainValue(deps, execution, terminator, point, target, origins, arena, { suspension: rows }, retention, copiedEntries);
+        return cut ?? { kind: "complete", value: rows };
+      });
+      if (survivors.kind !== "complete") return survivors;
+      const continuations: ("resume" | "return" | "unwind")[] = ["resume"];
+      if (terminator.kind !== "await") continuations.push("return");
+      if (prepared.thrown !== null) continuations.push("unwind");
+      suspensionFacts.push({ block: block.id, node: terminator.tir.node, kind: terminator.kind, continuations, values: survivors.value });
+    }
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
       : (terminator.kind === "throw" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "unwind-propagate"
-        || terminator.kind === "class-allocate")
+        || terminator.kind === "class-allocate" || event)
         && terminator.unwind.kind === "escape";
     if (flow !== null && (terminator.kind === "return" || escapesExecution)) {
       const state = flow.value.exit[block.id];
@@ -2239,7 +2281,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (merged.kind !== "complete") return merged;
         thrownFields = merged.value;
       }
-      const origins = terminator.kind === "throw" ? originsOf(terminator.operand) : flow?.value.exit[block.id]?.completion?.carried ?? empty;
+      const origins = terminator.kind === "throw" ? originsOf(terminator.operand) : event
+        ? requirePresent(suspensions?.get(block.id)?.thrown ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
+          message: "An escaping suspension failure retains its own thrown input." }) : flow?.value.exit[block.id]?.completion?.carried ?? empty;
       if (typeof origins !== "number") return origins;
       const joined = joinOrigins(deps, values.value, thrownOrigins, origins, admitUnion);
       if (typeof joined !== "number") return joined;
@@ -2430,7 +2474,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     returns, unwinds: unwindAssigned !== null,
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
-    completionCells: projectedCells?.results ?? [], backing: [], suspends: false, bindingDependent: tir.dependence === "binding-dependent" };
+    completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
   const effects: Summary["parameters"][number][] = [];
   const captureEffects: Summary["captures"][number][] = [];
   if (hasReceiver) {
@@ -2458,7 +2502,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     refinements: { refinements, integers: integerRows.value, countedLoops: counted.value.loops }, origins: { points: [], reads: readRows.value,
       subjects: subjectRows.value, writes, escapes: retained.value.escapes, invocations, callbacks: [], activations, frontiers: frontierRows?.value ?? frontiers,
       constructions: [], instanceRegions: [], exitContents: { onReturn: normal.value.body, onUnwind: unwound.value.body } },
-    suspension: { suspensions: [] }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] }, rawLocations: [],
+    suspension: { suspensions: suspensionFacts }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] }, rawLocations: [],
     fieldBindings: [], recordBindings: [], memoryBindings: [], selectedMemoryDeclarations: [], closedArrays: [] },
     summary: { ...summary, parameters: effects, captures: captureEffects },
     ...(projectedCells === null ? {} : { projected: projectedCells.proof }) };

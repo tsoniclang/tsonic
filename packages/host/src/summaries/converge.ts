@@ -3,7 +3,7 @@ import type { Cause, ErrorValue, UnitAnswerPosition, UnitRef } from "../diag/con
 import { unitPositionData } from "../diag/index.js";
 import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { LivenessFacts, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
+import type { ExecutionStorageUse, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
 import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody } from "./contract.js";
@@ -24,7 +24,7 @@ const noEntryPlacement: EntryPlacementAt = () => ({ kind: "complete", value: nul
 
 interface PreparedMember {
   readonly member: ConvergenceMember;
-  readonly liveness: LivenessFacts;
+  readonly storage: ExecutionStorageUse;
   readonly key: string;
   readonly identity: string;
   readonly declaredAt: DeclaredAt;
@@ -182,7 +182,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const keep = chargeResultEntries(account, Number(dispatch) + Number(entryPlacement));
       if (keep !== null) return keep;
     }
-    ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
+    ready.push({ member, storage: storage.value, key: executionKey(member.execution), identity, least,
       dispatchAt: dispatch ? (at, role) => deps.verification.dispatchAt(account, member.execution, at, role) : noDispatch,
       entryPlacementAt: entryPlacement ? (at, entry) => deps.verification.entryPlacementAt(account, member.execution, at, entry) : noEntryPlacement,
       declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
@@ -221,13 +221,13 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (row !== null) return row;
       const selected = ready[position];
       if (selected === undefined) throw new TypeError("The selected ready member vector is dense.");
-      const { member, liveness, key, identity } = selected;
+      const { member, storage, key, identity } = selected;
       const round = deps.analyzeBodyRound({ ...deps.environment, summaryOf,
         declaredAt: selected.declaredAt,
         dispatchAt: selected.dispatchAt,
         entryPlacementAt: selected.entryPlacementAt,
         account, unit: member.unit }, {
-        execution: member.execution, mir: member.mir, tir: member.tir, liveness,
+        execution: member.execution, mir: member.mir, tir: member.tir, liveness: storage.liveness, suspensionEdges: storage.suspensionEdges,
       });
       const stoppedRound = accountFailure(account);
       if (stoppedRound !== null) return stoppedRound;

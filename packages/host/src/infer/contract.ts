@@ -7,7 +7,7 @@ import type { ApplicationSelection, ArgumentSelection, AtomicContribution, Autho
 import type { ApplicationClosure, BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
+  ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, DirectYieldChannels, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
 export type { ClassSelectionSolveRequest, OfferRequest };
 
@@ -178,6 +178,7 @@ export type SelectionConstraintContext = {
 } & ({ readonly kind: "member"; readonly method: BoundMethodCallee | null } | { readonly kind: "index" }
   | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
+  | ({ readonly kind: "yield" } & DirectYieldChannels)
   | { readonly kind: "construction"; readonly bindings: BindingVector } | { readonly kind: "iteration" } | { readonly kind: "closure" });
 
 export interface GroupConstraints {

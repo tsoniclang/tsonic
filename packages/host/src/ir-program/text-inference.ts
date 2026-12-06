@@ -70,7 +70,7 @@ export function textAccessLocation(value: AccessLocation): TextWork {
 export function textOperationExecution(value: OperationExecution): TextWork {
   return deferred(value, () => {
     switch (value.kind) {
-      case "pure": case "array-initialization":
+      case "pure": case "array-initialization": case "suspension":
         return record(value.kind, []);
       case "invocation":
         return record(value.kind, [

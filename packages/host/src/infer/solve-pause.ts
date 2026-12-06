@@ -3,9 +3,15 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, IteratorResultRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
-import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, MemberInventory, SignatureRequest, TypeEvidence } from "../ir-types/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
+
+export interface DirectYieldChannels {
+  readonly yielded: TypeEvidence;
+  readonly completion: TypeEvidence;
+  readonly thrown: TypeEvidence;
+}
 
 export type Reached =
   | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>;
@@ -24,6 +30,8 @@ export type Reached =
   | { readonly kind: "closure"; readonly constraint: Extract<Constraint, { readonly kind: "closure" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin }
   | { readonly kind: "iteration"; readonly constraint: ProtocolConstraint; readonly origin: Origin; readonly evidence: readonly InferenceValue[] }
+  | { readonly kind: "yield"; readonly constraint: ProtocolConstraint; readonly source: DirectYieldChannels & { readonly origin: Origin };
+      readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "default"; readonly constraint: DefaultConstraint; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "literal"; readonly constraint: Extract<Constraint, { readonly kind: "literal" }>; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "flow"; readonly constraint: Extract<Constraint, { readonly kind: "flow" }>; readonly evidence: readonly InferenceValue[] };

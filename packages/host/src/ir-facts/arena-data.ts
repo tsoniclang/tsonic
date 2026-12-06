@@ -50,7 +50,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "local"; readonly local: LocalRef }
   | { readonly kind: "shared"; readonly definition: DefId }
   | { readonly kind: "cell-content"; readonly cell: number; readonly phase: "entry" | "uncontrolled" }
-  | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly channel: "sent" | "return" | "thrown" }
+  | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly block: BlockId; readonly channel: "awaited" | "sent" | "return" | "thrown" }
   | CallResultOrigin
 );
 

@@ -2135,6 +2135,22 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       ? "protocol" in original ? original.protocol : null
       : "disposal" in original ? original.disposal[protocol.ordinal] : null;
     verifyProtocolRecord(protocol.value, protocol.node, captured?.kind === "available" ? captured.value : null, input.types, emit);
+    if (protocol.node.kind === "YieldExpression" && protocol.node.asteriskToken === null) {
+      const paid = admit({ kind: "source-field-proof", work: 12, records: 0 });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const site = captured?.kind === "available" ? captured.value : null;
+      const header = inventory.original?.suspension;
+      const decision = protocol.value;
+      const subject = protocol.node.expression;
+      if (site?.kind !== "yield" || header == null || header.kind === "async" || header.yielded.kind !== "available"
+        || header.completion.kind !== "available" || header.sent.kind !== "available" || site.subject !== (subject?.id ?? null)
+        || site.yielded !== header.yielded.value.type || site.completion !== header.completion.value.type || site.sent !== header.sent.value.type
+        || decision.kind !== "yield" || decision.steps.length !== 0 || decision.asynchronous !== (header.kind === "async-generator")
+        || decision.asynchronous !== body.asynchronous || !body.generator
+        || decision.value !== body.yielded || decision.sent !== body.sent || decision.completion !== body.completion
+        || protocol.node.tsonic.type !== decision.sent || subject !== null && typedValueOf(subject)?.convertedType !== decision.value)
+        emit("protocol-total", protocol.node, "a direct yield must retain its actual operand and the channels of its executing generator");
+    }
   }
   let unadmittedMemberKey: Stop | null = null;
   const keyWork = (work: number) => {

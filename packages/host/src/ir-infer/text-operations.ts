@@ -229,10 +229,11 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationExecutionSchema: RecordSchema<OperationExecution> = unionSchema<OperationExecution>("OperationExecution",
-    () => [pureExecutionSchema, arrayInitializationSchema, invocationExecutionSchema], value => {
+    () => [pureExecutionSchema, arrayInitializationSchema, suspensionExecution, invocationExecutionSchema], value => {
     switch (value.kind) {
       case "pure": return pureExecutionSchema.stage(value);
       case "array-initialization": return arrayInitializationSchema.stage(value);
+      case "suspension": return suspensionExecution.stage(value);
       case "invocation": return invocationExecutionSchema.stage(value);
     }
   });
@@ -242,6 +243,8 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
   const arrayInitializationSchema = recordSchema<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("ArrayInitialization", "array-initialization", () =>
     ({ fields: [], value: () => ({ kind: "array-initialization" }) }));
+  const suspensionExecution = recordSchema<Extract<OperationExecution, { readonly kind: "suspension" }>>("SuspensionExecution", "suspension", () =>
+    ({ fields: [], value: () => ({ kind: "suspension" }) }));
 
   const invocationExecutionSchema = recordSchema<InvocationExecutionRecord>("InvocationExecution", "invocation", read => {
     const writesStorage = read("writesStorage", () => booleanSchema, value => value.writesStorage);

@@ -5698,6 +5698,30 @@ for (const mode of ["sync", "async", "generator", "async-generator"]) {
   });
 }
 
+for (const mode of ["generator", "async-generator"]) {
+  test(`direct yield retains the independent ${mode} site, mode and bound channels`, async () => {
+    const fixture = callScenario(mode);
+    const input = fixture.inputFor(fixture.target);
+    input.nominalOf = fixture.input.nominalOf;
+    const types = await import("../../packages/host/dist/ir-types/index.js");
+    const interner = admitFixtureTable(types, input.types);
+    input.types = types.viewTypes(interner);
+    input.bindingProjection = { interner, limits: { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 } };
+    const site = fixture.target.root.body.statements.nodes[0].expression;
+    const decision = site.tsonic.protocol.decision;
+    const checked = fixture.functionNodes.get(site.id).tsonic.protocol.value;
+    const expected = [nodeViolation("protocol-total", site.id, "a direct yield must retain its actual operand and the channels of its executing generator")];
+    for (const [record, field, crossed] of [[decision, "asynchronous", !decision.asynchronous],
+      [checked, "subject", site.id], [decision, "sent", decision.completion], [checked, "yielded", checked.sent]]) {
+      const original = record[field];
+      record[field] = crossed;
+      assertCompleteValue(verifyBody(input, fixture.target), expected);
+      record[field] = original;
+    }
+    assertCompleteValue(verifyBody(input, fixture.target), []);
+  });
+}
+
 for (const field of ["candidate", "advertised"]) {
   test(`actual callable ${field} association is authenticated against independent canonical records`, () => {
     const fixture = callScenario();

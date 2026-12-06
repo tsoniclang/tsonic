@@ -697,7 +697,7 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       for (const obligation of decision.proof.obligations) pending.push({ kind: "proof", value: obligation.evidence });
       break;
     case "closure":
-      if (decision.closure.execution.kind === "array-initialization") emit(output, "operation-types", site, "execution");
+      if (decision.closure.execution.kind !== "pure" && decision.closure.execution.kind !== "invocation") emit(output, "operation-types", site, "execution");
       if (constraint?.value.kind === "closure") {
         const captures = constraint.value.captures;
         const rows = decision.closure.captures;
@@ -723,6 +723,22 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       const nativeArray = operation.kind === "exact-array-construction";
       if (nativeArray !== (task.value.execution.kind === "array-initialization")
         || nativeArray && constraint?.value.kind !== "construct-literal") emit(output, "operation-types", site, "execution");
+      const directYield = operation.kind === "protocol" && operation.protocol === "yield" && operation.steps.length === 0;
+      if (directYield !== (task.value.execution.kind === "suspension"))
+        emit(output, "operation-types", site, "execution");
+      if (directYield) {
+        const original = constraint?.value;
+        const body = context.bodies.get(record.constraint.body);
+        const thrown = input.types.terms[operation.thrown];
+        if (original?.kind !== "protocol" || original.protocol !== "yield" || original.asynchronous !== operation.asynchronous
+          || operation.asynchronous || body === undefined
+          || body.yielded !== operation.value || operation.yielded !== operation.value || operation.completion !== body.completion
+          || operation.sent === null || operation.sent !== body.sent || task.value.result !== operation.sent
+          || original.result !== operation.sent || thrown?.kind !== "intrinsic" || thrown.intrinsic !== "unknown"
+          || original.operands.length !== 0 || task.value.operands.length !== (original.subject === null ? 0 : 1)
+          || original.subject !== null && (original.subject !== operation.value || original.subject !== task.value.operands[0]))
+          emit(output, "protocol-channels", site, "yield");
+      }
       if (operation.kind === "conversion") pending.push({ kind: "embedding", value: operation.embedding });
       if (operation.kind === "exact-array-construction") {
         for (const part of operation.parts) if (part.kind === "element") pending.push({ kind: "embedding", value: part.embedding });

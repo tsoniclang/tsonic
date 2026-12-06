@@ -1250,7 +1250,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     [{ kind: "capture", index: 0 }, "capture(id=producer:0, path=null, index=0)"],
     [{ kind: "receiver" }, "receiver(id=producer:0, path=null)"],
     [{ kind: "shared", definition: definitions.f, path: 0 }, `shared(id=producer:0, path=path:0, definition=def:"${definitions.f}")`],
-    ...["sent", "return", "thrown"].map(channel => [{ kind: "suspension-input", at: nodeRef(1), channel }, `suspension-input(id=producer:0, path=null, at=${nodeText(1)}, channel="${channel}")`]),
+    ...["awaited", "sent", "return", "thrown"].map(channel => [{ kind: "suspension-input", at: nodeRef(1), block: 0, channel }, `suspension-input(id=producer:0, path=null, at=${nodeText(1)}, block=b:0, channel="${channel}")`]),
     [{ kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } }, `created-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=direct(definition=def:"${definitions.callee}"))`],
     [{ kind: "open-call-result", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } }, `open-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=indirect())`],
   ];
@@ -3361,36 +3361,38 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     if (kind !== "await") terminator.return = { destination: 0, target: 0 };
     supplied.mir.blocks[0].terminator = terminator;
     supplied.tir.asynchronous = kind === "await"; supplied.tir.generator = kind !== "await";
-    input.suspension.suspensions = [{ node: 1, kind, values: [{ place: 0, origins: 1, retention: [{ source: 0, into: { kind: "return" } }],
-      continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }] }];
+    input.suspension.suspensions = [{ block: 0, node: 1, kind, values: [],
+      continuations: kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"] }];
   };
   await suite.test("suspension continuation order is exact even when its length is unchanged", () => {
     const input = bodyFacts(); const supplied = setup(input); suspend("await", input, supplied);
     supplied.canonicalArenas.set(ownerKey(owner()), clone(input.arena));
-    input.suspension.suspensions[0].values[0].continuations = ["unwind", "resume"];
+    input.suspension.suspensions[0].continuations = ["unwind", "resume"];
     const run = account => product.verifyFacts(input, supplied.mir, supplied.context, account);
     assert.equal(completeVerification(run(verificationAccount())).some(row => row.rule === "suspension-continuations-exact"), true);
     verificationStops(run);
   });
   for (const kind of ["await", "yield", "delegate"]) await factOpposite(`suspension-continuations-exact ${kind}`, (input, supplied) => suspend(kind, input, supplied),
-    input => { input.suspension.suspensions[0].values[0].continuations = ["resume"]; }, [violation("suspension-continuations-exact", nodeSite(1),
+    input => { input.suspension.suspensions[0].continuations = ["resume"]; }, [violation("suspension-continuations-exact", nodeSite(1),
       "Suspension continuations retain exact resume, generator-return and unwind obligations.")]);
   await factOpposite("suspensions-order", (input, supplied) => suspend("yield", input, supplied),
     input => { input.suspension.suspensions.push(clone(input.suspension.suspensions[0])); }, [violation("suspensions-order", nodeSite(1), orderMessage)]);
   await factOpposite("suspension-input-site actual terminator kind", (input, supplied) => suspend("yield", input, supplied),
     (input, supplied) => { supplied.mir.blocks[0].terminator = { kind: "return", value: null, origin: sourceOrigin(1), tir: nodeRef(1) }; },
     [violation("suspension-input-site", nodeSite(1), "A suspension retains its actual MIR await, yield or delegated-yield occurrence.")]);
-  for (const kind of ["await", "yield", "delegate"]) for (const channel of ["sent", "return", "thrown"]) {
-    if (kind === "await" && channel === "sent") continue;
+  await factOpposite("a continuation write is not survival", (input, supplied) => suspend("yield", input, supplied),
+    input => { input.suspension.suspensions[0].values.push({ local: 0, origins: 1, retention: [], continuations: ["return"] }); },
+    [violation("suspension-continuations-exact", nodeSite(1), "A surviving local requires a live continuation without an incoming write to that local.")]);
+  for (const kind of ["await", "yield", "delegate"]) for (const channel of (kind === "await" ? ["awaited", "thrown"] : ["sent", "return", "thrown"])) {
     await suite.test(`actual ${kind} suspension input ${channel}`, () => {
       const input = bodyFacts(); const supplied = setup(); suspend(kind, input, supplied);
-      input.arena.producers[0] = { id: 0, path: null, kind: "suspension-input", at: nodeRef(1), channel };
+      input.arena.producers[0] = { id: 0, path: null, kind: "suspension-input", at: nodeRef(1), block: 0, channel };
       supplied.canonicalArenas.set(ownerKey(owner()), clone(input.arena));
       equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete actual supported suspension channel vector");
     });
   }
   await factOpposite("await has no generator sent input", (input, supplied) => {
-    suspend("await", input, supplied); input.arena.producers[0] = { id: 0, path: null, kind: "suspension-input", at: nodeRef(1), channel: "return" };
+    suspend("await", input, supplied); input.arena.producers[0] = { id: 0, path: null, kind: "suspension-input", at: nodeRef(1), block: 0, channel: "awaited" };
   }, input => { input.arena.producers[0].channel = "sent"; }, [violation("suspension-input-site", arenaSite("producer", "producer", 0),
     "A suspension input retains the actual supported suspension channel and occurrence.")]);
   await factOpposite("suspension error invalidation retains its actual MIR suspension occurrence", (input, supplied) => {
@@ -4505,8 +4507,12 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factTransport("qualified instance region transport", ["origins", "instanceRegions"], "instanceRegions=[]", region, regionText);
   await factTransport("complete inherited constructor region transport", ["origins", "constructions"], "constructions=[]", { node: 1, root: nodeRef(1), allocation: nodeRef(2), implementation: definitions.f, body: instance(), regions: [region] },
     `ConstructionAlternative(node=n:1, root=${nodeText(1)}, allocation=${nodeText(2)}, implementation=def:"${definitions.f}", body=${instanceText}, regions=${arrayText([regionText])})`);
-  for (const kind of ["await", "yield", "delegate"]) await factTransport(`suspension transport ${kind}`, ["suspension", "suspensions"], "suspensions=[]", { node: 1, kind, values: [{ place: 0, origins: 1, retention: [{ source: 0, into: { kind: "return" } }], continuations: ["resume", "return", "unwind"] }] },
-    `${kind}(node=n:1, values=${arrayText([`SuspensionValue(place=p:0, origins=origins:1, retention=${arrayText(["RetentionFact(source=producer:0, into=return())"])}, continuations=${arrayText(['"resume"', '"return"', '"unwind"'])})`])})`);
+  for (const kind of ["await", "yield", "delegate"]) {
+    const continuations = kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"];
+    await factTransport(`suspension transport ${kind}`, ["suspension", "suspensions"], "suspensions=[]", { block: 2, node: 1, kind, continuations,
+      values: [{ local: 0, origins: 1, retention: [{ source: 0, into: { kind: "return" } }], continuations: ["resume"] }] },
+      `${kind}(block=b:2, node=n:1, continuations=${arrayText(continuations.map(role => JSON.stringify(role)))}, values=${arrayText([`SuspensionValue(local=l:0, origins=origins:1, retention=${arrayText(["RetentionFact(source=producer:0, into=return())"])}, continuations=${arrayText(['"resume"'])})`])})`);
+  }
 
   const errorRows = [
     [{ kind: "preserved", at: nodeRef(2), owner: 1 }, `preserved(at=${nodeText(2)}, owner=origins:1)`],

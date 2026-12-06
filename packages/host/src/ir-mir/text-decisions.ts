@@ -431,6 +431,8 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const pureExecution = record<OperationExecution & { readonly kind: "pure" }>("pure", () => finish(() => ({ kind: "pure" })));
   const arrayInitialization = record<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("array-initialization",
     () => finish(() => ({ kind: "array-initialization" })));
+  const suspension = record<Extract<OperationExecution, { readonly kind: "suspension" }>>("suspension",
+    () => finish(() => ({ kind: "suspension" })));
 
   const invocationExecution = record<OperationExecution & { readonly kind: "invocation" }>("invocation", () =>
     field("writesStorage", () => booleanWire, value => value.writesStorage, writesStorage =>
@@ -438,11 +440,13 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         finish(() => ({ kind: "invocation", writesStorage, failure })))));
 
   const executionWire: Wire<OperationExecution> = variants([
-    choice("pure", () => pureExecution), choice("array-initialization", () => arrayInitialization), choice("invocation", () => invocationExecution),
+    choice("pure", () => pureExecution), choice("array-initialization", () => arrayInitialization),
+    choice("suspension", () => suspension), choice("invocation", () => invocationExecution),
   ], (value, path, next) => {
     switch (value.kind) {
       case "pure": return pureExecution.write(value, path, next);
       case "array-initialization": return arrayInitialization.write(value, path, next);
+      case "suspension": return suspension.write(value, path, next);
       case "invocation": return invocationExecution.write(value, path, next);
     }
   });

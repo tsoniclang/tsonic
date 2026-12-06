@@ -10,24 +10,27 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
-test("suspended callable placement separates its declared handle from its execution channels even without a suspension site", async () => {
-  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
-  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const library = fixture.sdk.barebonesLibContent + `
+function suspensionLibrary() {
+  return [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
     interface Step<T> { value:T; done:boolean; }
     interface Generator<T,TReturn=any,TNext=unknown> {
       next(value:TNext):Step<T|TReturn>; return(value:TReturn):Step<T|TReturn>;
     }
     interface IterableIterator<T> {}
     interface Promise<T> { then(ready:(value:T)=>void):void; }
-  `;
+  ` }];
+}
+
+test("suspended callable placement separates its declared handle from its execution channels even without a suspension site", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = await buildNativeInt32Input(fixture, `
     export async function deferred(value:Native):Promise<Native> { return value; }
     export function* stream(value:Native):Generator<string,Native,boolean> { return value; }
-  `, true, ["deferred", "stream"], {}, [{ name: "lib.es5.d.ts", text: library }]);
+  `, true, ["deferred", "stream"], {}, suspensionLibrary());
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
@@ -68,6 +71,171 @@ test("suspended callable placement separates its declared handle from its execut
       assert.deepEqual(types.terms[body.sent], { kind: "primitive", primitive: "bool" });
     }
   }
+});
+
+function directGeneratorInput() {
+  return buildNativeInt32Input(fixture, `
+    export function* sequence(output:Native, final:string):Generator<Native,string,boolean> {
+      yield output; return final;
+    }
+  `, true, ["sequence"], {}, suspensionLibrary());
+}
+
+test("generator assignment credits only the actual incoming continuation destination", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { solveAssigned } = await import("../../packages/host/dist/analyses/body/storage.js");
+  const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { operandReads, placeFactsOf, readPlace, terminatorShape } = await import("../../packages/host/dist/analyses/liveness/model.js");
+  const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = await directGeneratorInput();
+  const reached = new Error("inspected the independently verified generator at BodyAnalysis ingress");
+  const normal = wiring.bodyAnalysis.analyzeBodyRound;
+  tester.mock.method(wiring.bodyAnalysis, "analyzeBodyRound", (deps, row) => {
+    if (!row.tir.generator) return normal(deps, row);
+    const wire = printMir(row.mir);
+    const decoded = parseMir(wire);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printMir(decoded.value) === wire, true);
+    const { mir, tir, execution } = row;
+    assert.equal(execution.provided, 2);
+    const term = mir.blocks.find(block => block.terminator.kind === "yield").terminator;
+    const site = tir.root.statements.nodes[0].expression;
+    assert.equal(term.tir.node, site.id);
+    assert.equal(site.tsonic.protocol.decision.sent, tir.sent);
+    assert.equal(site.expression.tsonic.convertedType, tir.yielded);
+    const sent = mir.places[term.destination];
+    const completion = mir.places[term.return.destination];
+    assert.equal(sent.base.kind, "local");
+    assert.equal(completion.base.kind, "local");
+    assert.equal(sent.storage, tir.sent);
+    assert.equal(completion.storage, tir.completion);
+    assert.notEqual(sent.base.local, completion.base.local);
+    const yielding = mir.blocks.find(block => block.terminator === term);
+    const ordinaryReturn = mir.blocks[term.resume].terminator;
+    assert.equal(ordinaryReturn.kind, "return");
+    assert.equal(ordinaryReturn.value.kind, "place");
+    const final = mir.places[ordinaryReturn.value.place].base.local;
+    assert.deepEqual(row.suspensionEdges.map(({ liveWords, ...edge }) => ({ ...edge,
+      live: mir.locals.filter(local => (liveWords[local.id >>> 5] & (1 << (local.id & 31))) !== 0).map(local => local.id) })), [
+      { block: yielding.id, role: "resume", target: term.resume, destination: term.destination, live: [final] },
+      { block: yielding.id, role: "return", target: term.return.target, destination: term.return.destination, live: [completion.base.local] },
+    ]);
+    const places = placeFactsOf(mir, createAccount(input.limits.dataflow));
+    const words = Math.ceil(mir.locals.length / 32);
+    const bits = () => new Uint32Array(words);
+    const analysis = maximumWork => ({ body: mir, places, words, zero: bits(), escaped: bits(),
+      account: createAccount({ ...input.limits.dataflow, maximumWork }) });
+    const prices = analysis(input.limits.dataflow.maximumWork);
+    assert.equal(operandReads(prices, bits(), term.operand), true);
+    const resumeWork = 2 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(readPlace(prices, bits(), term.destination, true), true);
+    const returnWork = 3 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(readPlace(prices, bits(), term.return.destination, true), true);
+    const unwindWork = 3 + InvocationAccount.stateOf(prices.account).work;
+    assert.equal(term.unwind.kind, "escape");
+    const earned = [["operand", 1], ["resume", resumeWork], ["return", returnWork], ["unwind", unwindWork]];
+    for (let cap = 0; cap <= unwindWork; cap++) {
+      const current = analysis(cap);
+      const reads = [];
+      const observed = { ...term };
+      for (const [key] of earned) Object.defineProperty(observed, key, { get() {
+        reads.push([key, InvocationAccount.stateOf(current.account).work]);
+        return term[key];
+      } });
+      const result = terminatorShape(current, observed, bits());
+      assert.deepEqual(reads, earned.filter(([, spent]) => spent <= cap), String(cap));
+      if (cap === unwindWork) {
+        assert.deepEqual(result, [{ target: term.resume, writes: term.destination, role: "resume" },
+          { target: term.return.target, writes: term.return.destination, role: "return" }]);
+        assert.equal(accountFailure(current.account), null);
+      } else {
+        assert.equal(accountFailure(current.account).dimension, "work");
+        assert.deepEqual(result, []);
+      }
+    }
+    const run = (maximumWork, maximumResultEntries) => {
+      const account = createAccount({ maximumWork, maximumResultEntries });
+      const result = solveAssigned({ ...deps, account }, row, () => assert.fail("this generator has no call"), null);
+      if (result.kind !== "complete") {
+        assert.equal(result === accountFailure(account), true);
+        assert.equal(solveAssigned({ ...deps, account }, null, null, null) === result, true);
+      }
+      return { result, meter: InvocationAccount.stateOf(account) };
+    };
+    const { result, meter } = run(input.limits.dataflow.maximumWork, input.limits.dataflow.maximumResultEntries);
+    assert.equal(result.kind, "complete");
+    for (const [target, own, other] of [[term.resume, sent, completion], [term.return.target, completion, sent]]) {
+      assert.equal(result.value.reachable[target], true);
+      assert.equal(result.value.entry[target].written.has(own.base.local), true);
+      assert.equal(result.value.entry[target].written.has(other.base.local), false);
+    }
+    assert.equal(run(meter.work, meter.entries).result.kind, "complete");
+    for (let limit = 0; limit < meter.work; limit++)
+      assert.equal(run(limit, meter.entries).result.dimension, "work", String(limit));
+    for (let limit = 0; limit < meter.entries; limit++)
+      assert.equal(run(meter.work, limit).result.dimension, "result-entries", String(limit));
+    throw reached;
+  });
+  assert.throws(() => analyzeHostProgram(input), error => error === reached);
+});
+
+test("a selected generator publishes a direct yield with its actual operand, resume value and consumer return", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await directGeneratorInput();
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
+  assert.ok(selected);
+  const { tir, mir } = selected;
+  const { terms } = result.value.index.types;
+  const site = tir.root.statements.nodes[0].expression;
+  assert.equal(site.kind, "YieldExpression");
+  assert.equal(site.tsonic.protocol.kind, "decided");
+  const protocol = site.tsonic.protocol.decision;
+  assert.equal(protocol.kind, "yield");
+  assert.equal(protocol.value, site.expression.tsonic.convertedType);
+  assert.equal(protocol.sent, site.tsonic.type);
+  assert.deepEqual([protocol.value, protocol.sent, protocol.completion], [tir.yielded, tir.sent, tir.completion]);
+  assert.deepEqual([terms[tir.yielded].primitive, terms[tir.sent].primitive, terms[tir.completion].kind], ["int32", "bool", "string"]);
+  const sites = mir.blocks.map(block => block.terminator).filter(term => term.kind === "yield");
+  assert.equal(sites.length, 1);
+  const [step] = sites;
+  assert.equal(step.tir.node, site.id);
+  assert.equal(step.operand.kind, "place");
+  assert.equal(mir.places[step.operand.place].storage, tir.yielded);
+  assert.equal(mir.places[step.destination].storage, tir.sent);
+  assert.equal(mir.places[step.return.destination].storage, tir.completion);
+  assert.notEqual(step.resume, step.return.target);
+  assert.notEqual(step.destination, step.return.destination);
+  const block = mir.blocks.find(row => row.terminator === step).id;
+  const facts = selected.facts.find(row => row.execution.provided === 2);
+  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body && row.key.execution.provided === 2);
+  assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
+  const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const decoded = parseFacts(printFacts(facts));
+  assert.equal(decoded.kind, "parsed");
+  assert.deepEqual(decoded.value.suspension, facts.suspension);
+  const [event] = facts.suspension.suspensions;
+  assert.equal(facts.suspension.suspensions.length, 1);
+  assert.deepEqual([event.block, event.node, event.continuations], [block, step.tir.node, ["resume", "return", "unwind"]]);
+  assert.equal(event.values.length, 1);
+  const [survivor] = event.values;
+  assert.equal(survivor.local, mir.places[mir.blocks[step.resume].terminator.value.place].base.local);
+  assert.deepEqual(survivor.continuations, ["resume"]);
+  const subjects = (arena, origins) => arena.origins[origins].producers.map(id => arena.producers[arena.boundProducers[id].producer]);
+  assert.deepEqual(subjects(facts.arena, survivor.origins).map(row => [row.kind, row.index]), [["parameter", 1]]);
+  assert.equal(survivor.retention.length, 1);
+  assert.equal(survivor.retention[0].source, subjects(facts.arena, survivor.origins)[0].id);
+  assert.equal(survivor.retention[0].into.kind, "suspension");
+  assert.equal(facts.origins.escapes.some(row => row.target.kind === "suspension"), false);
+  assert.equal(summary.retention.filter(row => row.into.kind === "suspension").length, 1);
+  const returned = subjects(summary.arena, summary.result);
+  assert.ok(returned.some(row => row.kind === "parameter" && row.index === 1));
+  assert.ok(returned.some(row => row.kind === "suspension-input" && row.channel === "return" && row.block === block && row.at.node === site.id));
+  assert.deepEqual(subjects(summary.arena, summary.thrown).map(row => [row.kind, row.channel, row.block, row.at.node]),
+    [["suspension-input", "thrown", block, site.id]]);
 });
 
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {

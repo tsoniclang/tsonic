@@ -348,7 +348,7 @@ const producer = (writer: Writer, value: Producer): void => {
     case "local": fields.push(["local", () => localRef(writer, value.local)]); break;
     case "shared": fields.push(["definition", () => identity(writer, "def", value.definition)]); break;
     case "cell-content": fields.push(["cell", () => identity(writer, "cell", value.cell)], ["phase", () => scalar(writer, value.phase)]); break;
-    case "suspension-input": fields.push(["at", () => nodeRef(writer, value.at)], ["channel", () => scalar(writer, value.channel)]); break;
+    case "suspension-input": fields.push(["at", () => nodeRef(writer, value.at)], ["block", () => identity(writer, "b", value.block)], ["channel", () => scalar(writer, value.channel)]); break;
     case "created-call-result": case "immutable-call-result": case "open-call-result": {
       const callee = value.callee;
       fields.push(["at", () => nodeRef(writer, value.at)], ["exit", () => scalar(writer, value.exit)], ["callee", () => record(writer, callee.kind,
@@ -616,11 +616,13 @@ const retention = (writer: Writer, value: RetentionFact): void => record(writer,
   ["source", () => identity(writer, "producer", value.source)], ["into", () => escapeTarget(writer, value.into)],
 ]);
 const suspensionValue = (writer: Writer, value: SuspensionValue): void => record(writer, "SuspensionValue", [
-  ["place", () => identity(writer, "p", value.place)], ["origins", () => identity(writer, "origins", value.origins)],
+  ["local", () => identity(writer, "l", value.local)], ["origins", () => identity(writer, "origins", value.origins)],
   ["retention", () => sequence(writer, value.retention, item => retention(writer, item))], ["continuations", () => sequence(writer, value.continuations, item => scalar(writer, item))],
 ]);
 const suspensionFact = (writer: Writer, value: SuspensionFact): void => record(writer, value.kind, [
-  ["node", () => identity(writer, "n", value.node)], ["values", () => sequence(writer, value.values, item => suspensionValue(writer, item))],
+  ["block", () => identity(writer, "b", value.block)], ["node", () => identity(writer, "n", value.node)],
+  ["continuations", () => sequence(writer, value.continuations, item => scalar(writer, item))],
+  ["values", () => sequence(writer, value.values, item => suspensionValue(writer, item))],
 ]);
 const suspension = (writer: Writer, value: SuspensionFacts): void => record(writer, "SuspensionFacts", [
   ["suspensions", () => sequence(writer, value.suspensions, item => suspensionFact(writer, item))],

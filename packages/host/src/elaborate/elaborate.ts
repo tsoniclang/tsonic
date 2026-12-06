@@ -819,6 +819,23 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (decision.embedding.kind !== "identity")
         return notElaboratedYet("an authored literal that does not fit its selected native destination", origin);
       variables[position] = { kind: "contextual-literal", type: finalType(constraint.destination, origin), target: null };
+    } else if (constraint.kind === "protocol" && constraint.protocol === "yield" && decision.kind === "protocol") {
+      const paid = admitTypePublicationStep(deps.typeWork, 12, 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+      const node = nodes[position];
+      const selected = decision.operation;
+      const protocol = selected.operation;
+      const checked = node?.kind === "YieldExpression" ? node.tsonic.protocol : null;
+      if (node?.kind !== "YieldExpression" || node.asteriskToken !== null || checked?.kind !== "available" || checked.value.kind !== "yield"
+        || operations[position] !== undefined || checked.value.subject !== (node.expression?.id ?? null)
+        || selected.execution.kind !== "suspension" || protocol.kind !== "protocol" || protocol.protocol !== "yield"
+        || protocol.steps.length !== 0 || protocol.asynchronous !== (body.suspension?.kind === "async-generator")
+        || constraint.asynchronous !== protocol.asynchronous || checked.value.yielded !== typing.yielded || protocol.value !== typing.yielded
+        || protocol.yielded !== typing.yielded || checked.value.completion !== typing.completion || protocol.completion !== typing.completion
+        || checked.value.sent !== typing.sent || protocol.sent !== typing.sent || selected.result !== typing.sent
+        || constraint.result !== selected.result || constraint.subject !== (node.expression === null ? null : protocol.value))
+        return callerDefect("a direct yield requires the selected operation and its own checked generator channels", origin);
+      operations[position] = { decision: selected, permissionScope: null };
     } else if (constraint.kind === "protocol" && constraint.protocol === "iterate" && !constraint.asynchronous && decision.kind === "iteration") {
       const node = nodes[position];
       if (node?.kind !== "ForOfStatement" || iterations?.has(position) === true
@@ -2163,6 +2180,28 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           visit(node.left);
         }
         return;
+      case "YieldExpression": {
+        if (node.asteriskToken !== null) return notElaboratedYet("the selected execution of a delegated iterator", node.origin);
+        const operand = node.expression;
+        if (!building) {
+          if (operand !== null) visit(operand);
+          return;
+        }
+        const paid = admitTypePublicationStep(deps.typeWork, 9, 4);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "elaborateBody", key: body.body });
+        const selected = operations[position]?.decision;
+        const protocol = selected?.operation;
+        if (protocol?.kind !== "protocol" || protocol.protocol !== "yield" || selected === undefined
+          || selected.operands.length !== (operand === null ? 0 : 1)
+          || operand !== null && (selected.operands[0] !== protocol.value || operandType(operand) !== protocol.value))
+          return callerDefect("a direct yield requires the actual converted operand of its selected protocol", node.origin);
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: "YieldExpression", asteriskToken: null,
+          expression: operand === null ? null : expressionOf(operand), tsonic: { ...valueOf(position, selected.result, node.origin),
+            protocol: { kind: "decided", decision: { kind: "yield", asynchronous: protocol.asynchronous, value: protocol.value,
+              completion: protocol.completion, sent: protocol.sent, thrown: protocol.thrown, steps: [] } } } };
+        return;
+      }
       case "VoidExpression": {
         if (!building) {
           visit(node.expression);

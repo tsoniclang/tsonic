@@ -105,6 +105,19 @@ export interface LivenessFacts {
   readonly captures: readonly CaptureFact[];
 }
 
+export interface SuspensionLiveEdge {
+  readonly block: BlockId;
+  readonly role: "resume" | "return" | "unwind";
+  readonly target: BlockId;
+  readonly destination: PlaceId | null;
+  readonly liveWords: ArrayLike<number>;
+}
+
+export interface ExecutionStorageUse {
+  readonly liveness: LivenessFacts;
+  readonly suspensionEdges: readonly SuspensionLiveEdge[];
+}
+
 export interface InitializationFact {
   readonly node: NodeId;
   readonly place: PlaceId;
@@ -370,15 +383,17 @@ export interface RetentionFact {
 }
 
 export interface SuspensionValue {
-  readonly place: PlaceId;
+  readonly local: LocalId;
   readonly origins: OriginsId;
   readonly retention: readonly RetentionFact[];
   readonly continuations: readonly ("resume" | "return" | "unwind")[];
 }
 
 export interface SuspensionFact {
+  readonly block: BlockId;
   readonly node: NodeId;
   readonly kind: "await" | "yield" | "delegate";
+  readonly continuations: readonly ("resume" | "return" | "unwind")[];
   readonly values: readonly SuspensionValue[];
 }
 

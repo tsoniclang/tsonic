@@ -999,7 +999,7 @@ test("MIR decision fields of an operation refuse an unknown value at the value a
   // The execution of an operation decision (S2-11) travels in this codec inside every invoked or computed operation.
   const invoking = operation => document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=invoke(${siteText}, operation=${operation}, operands=[], destination=null, next=b:0, unwind=escape(), step=null))`);
   const unknown = invoking(operationText.replace("execution=pure()", "execution=never()"));
-  invalidText(unknown, unknown.indexOf("never()"), ["pure", "array-initialization", "invocation"], "n");
+  invalidText(unknown, unknown.indexOf("never()"), ["pure", "array-initialization", "suspension", "invocation"], "n");
   // A failure kind outside its closed list.
   const failing = invoking(operationText.replace("execution=pure()", 'execution=invocation(writesStorage=false, failure="sometimes")'));
   // The fault is at the first character of the value, inside its quotes.

@@ -539,12 +539,12 @@ export const verifyRelationalArena = (
         }
         break;
       case "suspension-input": {
-        const work = chargeWork(account, 1);
+        const work = chargeWork(account, 2);
         if (work !== null) return work;
         const at = producer.at;
         const stop = checkSite({ kind: "node", at: { kind: "body", value: at } });
         if (stop !== null) return stop;
-        identity = [at.body, at.node, producer.channel];
+        identity = [at.body, at.node, producer.block, producer.channel];
         break;
       }
       case "created-call-result": case "immutable-call-result": case "open-call-result": {

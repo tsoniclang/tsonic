@@ -573,7 +573,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution, body: lowered.value });
   assert.equal(storage.kind, "ok", "the actual MIR-only Liveness producer completes");
-  const input = { execution, mir: lowered.value, tir: program.tir, liveness: storage.value };
+  const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, sourceObjectHolding: () => ({ kind: "complete", value: null }),
     sourceResultHolding: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
@@ -1382,7 +1382,7 @@ test("different branch starts select one current live slot only when every path 
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution: caller.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  const current = { ...caller, deps: { ...caller.deps, account }, input: { ...caller.input, mir, liveness: storage.value } };
+  const current = { ...caller, deps: { ...caller.deps, account }, input: { ...caller.input, mir, ...storage.value } };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.equal(pair.facts.arena.cells.length, 1);
   assert.deepEqual(pair.facts.arena.cells[0].lifetimes.map(row => row.point), [{ block: 1, statement: 0 }, { block: 2, statement: 0 }]);
@@ -1421,7 +1421,7 @@ test("different executing locals with the same source declaration retain differe
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution: caller.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  const current = { ...caller, input: { ...caller.input, mir, liveness: storage.value } };
+  const current = { ...caller, input: { ...caller.input, mir, ...storage.value } };
   const run = account => analyzeBodyRound({ ...caller.deps, account }, current.input);
   const pair = checkedPair(current, run(createAccount(limits)));
   assert.deepEqual(pair.facts.arena.cells.map(row => row.role.local), [source.id, local.id]);
@@ -1835,7 +1835,7 @@ test("a real selected zero-argument direct call retains its surface invocation a
   const discardedStorage = analyzeStorageUse({ account: discardedAccount }, { execution: discarded.execution, body: discardedMir });
   assert.equal(discardedStorage.kind, "ok");
   discarded.deps.account = discardedAccount;
-  discarded.input = { ...discarded.input, mir: discardedMir, liveness: discardedStorage.value };
+  discarded.input = { ...discarded.input, mir: discardedMir, ...discardedStorage.value };
   const discardPair = checkedPair(discarded, analyzeBodyRound(discarded.deps, discarded.input));
   assert.equal(discardPair.facts.origins.invocations.length, 1);
   assert.equal(discardPair.facts.origins.writes.length, 0);
@@ -3709,7 +3709,7 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
     dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
     entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
-    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness, suspensionEdges: [] });
   const complete = createAccount(input.limits.dataflow);
   assert.equal(run(complete).kind, "complete");
   const { work, entries } = InvocationAccount.stateOf(complete);
@@ -3857,7 +3857,7 @@ test("a module static destination is written only by a returning placed initiali
     return selected.answer;
   };
   const invoke = (account, mir = observed.member.mir) => analyzeBodyRound({ ...observed.environment, account,
-    unit: observed.member.unit, summaryOf: read }, { ...observed.member, mir, liveness: observed.facts.liveness });
+    unit: observed.member.unit, summaryOf: read }, { ...observed.member, mir, liveness: observed.facts.liveness, suspensionEdges: [] });
   const bind = summary => {
     const cells = summary.initialization.cells.map(index => ({ kind: "cell", index }));
     const answer = bindInitialization({ caller: summary.arena, events: [],
@@ -3937,7 +3937,7 @@ test("a module static destination is written only by a returning placed initiali
       const nonScalar = { ...observed.environment, typeOf: type => type === place.storage ? { kind: "string" }
         : observed.environment.typeOf(type) };
       assert.throws(() => analyzeBodyRound({ ...nonScalar, account: createAccount(limits), unit: member.unit, summaryOf: read },
-        { ...member, liveness: facts.liveness }), /non-scalar static content and retention producer/);
+        { ...member, liveness: facts.liveness, suspensionEdges: [] }), /non-scalar static content and retention producer/);
     }
     observed = undefined;
     assert.equal((await analyzeOptionalSource("export function fail(value: boolean): boolean { throw value; } "
@@ -4066,7 +4066,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     const selected = actual.value.modules.flatMap(module => module.bodies)
       .find(body => body.kind === "selected" && body.instance.body === member.tir.body);
     const [facts] = selected.facts;
-    const members = { ...member, liveness: facts.liveness };
+    const members = { ...member, liveness: facts.liveness, suspensionEdges: [] };
     const summaryOf = key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer;
     const run = (account, changes = {}) => analyzeBodyRound({ ...deps.environment, summaryOf, unit: member.unit, account, ...changes }, members);
     const exact = createAccount(limits);
@@ -4117,7 +4117,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     typeOf: type => index.types.terms[type], signatureOf: signature => index.types.signatures[signature],
     staticModuleBindingsOf: () => index.initialization.modules[0].instance.bindings,
     summaryOf: () => assert.fail("a direct static read has no callee summary dependency"),
-  }, { execution: absenceFacts.execution, mir: absenceReader.mir, tir: absenceReader.tir, liveness: absenceFacts.liveness });
+  }, { execution: absenceFacts.execution, mir: absenceReader.mir, tir: absenceReader.tir, liveness: absenceFacts.liveness, suspensionEdges: [] });
   const exact = createAccount(limits);
   assert.equal(absenceCheck(exact).kind, "complete");
   const { entries } = InvocationAccount.stateOf(exact);
@@ -4307,7 +4307,7 @@ test("copied optional entries share the existing account and do not suppress act
   const deps = { types: index.types, typeOf: type => index.types.terms[type], signatureOf: signature => index.types.signatures[signature],
     summaryOf: () => assert.fail("The actual by-value copy does not call"), limits: analysisLimits,
     unit: { query: "bodyRound", key: executionKey(execution) } };
-  const input = { execution, mir: copy.mir, tir: copy.tir, liveness: storage.value };
+  const input = { execution, mir: copy.mir, tir: copy.tir, ...storage.value };
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let complete = false;
     for (let maximum = 0; maximum < 1000; maximum += 1) {
@@ -4575,7 +4575,7 @@ test("an actual scalar call destination establishes its captured primitive cell"
   current.deps.summaryOf = () => ({ value: thunkPair.summary, unit: { request: thunk.deps.unit, position: { kind: "result" } } });
   const liveness = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(liveness.kind, "ok");
-  current.input = { ...current.input, mir, liveness: liveness.value };
+  current.input = { ...current.input, mir, ...liveness.value };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.deepEqual(pair.summary.writes, [{ target: 0, value: 0 }]);
   assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }], "the actual MIR reads the captured call destination only after it is written");
@@ -5094,7 +5094,7 @@ test("a genuine reference call transports its selected argument and result throu
   assert.deepEqual(copied.facts.arena.cells, []);
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  const overwritten = { ...current, input: { ...current.input, mir, liveness: storage.value } };
+  const overwritten = { ...current, input: { ...current.input, mir, ...storage.value } };
   checkedPair(overwritten, analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, overwritten.input));
 });
 
@@ -5167,7 +5167,7 @@ test("an actual reference local reset drops its previous initialization and neve
   assert.deepEqual(verifyMir(mir, verificationContext(program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  const result = analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, { ...current.input, mir, liveness: storage.value });
+  const result = analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, { ...current.input, mir, ...storage.value });
   assert.equal(result.kind, "complete");
   assert.equal(result.value.value.kind, "error");
   assert.equal(result.value.diagnostics[0].code.rendered, "TSONIC_READ_BEFORE_INITIALIZATION");
@@ -6447,7 +6447,7 @@ test("an actual discarded reference call retains its effects without writing a n
   assert.deepEqual(verifyMir(mir, verificationContext(current.program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  current.input = { ...current.input, mir, liveness: storage.value };
+  current.input = { ...current.input, mir, ...storage.value };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.equal(current.input.mir.blocks.find(row => row.terminator.kind === "call").terminator.destination, null);
   assert.equal(pair.facts.origins.writes.length, 0);
@@ -6565,7 +6565,7 @@ test("actual constant arguments coexist with reference transport and genuine unr
   assert.deepEqual(verifyMir(mir, verificationContext(current.program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
-  current.input = { ...current.input, mir, liveness: storage.value };
+  current.input = { ...current.input, mir, ...storage.value };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.deepEqual(pair.summary.arena.origins[pair.summary.result].producers, [0]);
   assert.equal(pair.facts.origins.invocations.length, 1);
@@ -6998,7 +6998,7 @@ test("body initialization uses the actual counted-loop condition and paid transp
   const deps = { types: index.types, typeOf: type => index.types.terms[type], signatureOf: signature => index.types.signatures[signature],
     summaryOf: () => assert.fail("This read path has no callee"), limits: analysisLimits,
     unit: { query: "bodyRound", key: executionKey(execution) } };
-  const run = (account, tir = body.tir) => analyzeBodyRound({ ...deps, account }, { execution, tir, mir: body.mir, liveness: liveness.value });
+  const run = (account, tir = body.tir) => analyzeBodyRound({ ...deps, account }, { execution, tir, mir: body.mir, ...liveness.value });
   const complete = createAccount(limits);
   const expected = run(complete);
   assert.equal(expected.kind, "complete");

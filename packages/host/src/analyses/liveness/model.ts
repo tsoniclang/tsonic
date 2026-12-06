@@ -1,8 +1,8 @@
 import type { DataflowAccount, DataflowStop, Lattice } from "../../dataflow/contract.js";
 import type { Result } from "../../diag/contract.js";
 import { accountFailure, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, LocalId } from "../../ids/contract.js";
-import type { LivenessFacts, StoreEdge } from "../../ir-facts/contract.js";
+import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
+import type { StoreEdge, SuspensionLiveEdge } from "../../ir-facts/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { executionKey } from "../../ir-types/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirRvalue, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
@@ -19,7 +19,7 @@ export interface PlaceFacts {
 }
 export interface Edge {
   readonly target: BlockId;
-  readonly writes: number | null;
+  readonly writes: PlaceId | null;
   readonly role: StoreEdge | null;
 }
 export interface Analysis {
@@ -29,6 +29,7 @@ export interface Analysis {
   readonly zero: Bits;
   readonly escaped: Bits;
   readonly account: DataflowAccount;
+  suspensionEdges: SuspensionLiveEdge[] | null;
 }
 
 export function defect(message: string): never {
@@ -38,7 +39,7 @@ export function required<Value>(value: Value | null | undefined, message: string
   if (value === null || value === undefined) return defect(message);
   return value;
 }
-export function refusalOf(execution: Execution, stop: DataflowStop): Result<LivenessFacts> {
+export function refusalOf(execution: Execution, stop: DataflowStop): Extract<Result<never>, { readonly kind: "refused" }> {
   return stop.kind === "refused" ? stop : { kind: "refused", diagnostics: [resourceLimitDiagnostic({
     owner: "analyses/liveness", limit: `analyzeStorageUse.dataflow.${stop.dimension}`, maximum: stop.maximum, site: { kind: "none" },
     unit: { request: { query: "analyzeStorageUse", key: executionKey(execution) }, position: { kind: "result" } },
@@ -188,7 +189,7 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
   resumed: readonly BlockId[] = []): readonly Edge[] {
   if (!work(analysis)) return [];
   const edges: Edge[] = [];
-  const edge = (target: BlockId, writes: number | null, role: StoreEdge | null): boolean => {
+  const edge = (target: BlockId, writes: PlaceId | null, role: StoreEdge | null): boolean => {
     if (!work(analysis)) return false;
     if (writes !== null && !readPlace(analysis, uses, writes, true)) return false;
     edges.push({ target, writes, role });
@@ -246,18 +247,19 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       if (!edge(terminator.next, terminator.destination, "continue")) return [];
       unwind(terminator.unwind);
       break;
-    case "await":
-      if (!operandReads(analysis, uses, terminator.operand) || !edge(terminator.resume, terminator.destination, "resume")) return [];
-      unwind(terminator.unwind);
+    case "await": case "yield": case "delegate": {
+      const operand = terminator.kind === "delegate" ? terminator.iterator : terminator.operand;
+      if (operand !== null && !operandReads(analysis, uses, operand)) return [];
+      const cut = visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(analysis.account, 1),
+        visit: (kind, target, destination) => {
+          if (destination !== null && !readPlace(analysis, uses, destination, true)) return accountFailure(analysis.account);
+          edges.push({ target, writes: destination, role: kind === "suspension-return" ? "return"
+            : kind === "resume" || kind === "unwind" ? kind : null });
+          return null;
+        } });
+      if (cut !== null) return [];
       break;
-    case "yield": case "delegate":
-      if (terminator.kind === "delegate") {
-        if (!operandReads(analysis, uses, terminator.iterator)) return [];
-      } else if (terminator.operand !== null && !operandReads(analysis, uses, terminator.operand)) return [];
-      if (!edge(terminator.resume, terminator.destination, "resume")
-        || !edge(terminator.return.target, terminator.return.destination, "return")) return [];
-      unwind(terminator.unwind);
-      break;
+    }
     case "throw":
       if (!operandReads(analysis, uses, terminator.operand)) return [];
       unwind(terminator.unwind);

@@ -4,7 +4,7 @@ import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
-  IterationContributionScheme, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
+  ProtocolContributionScheme, ProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
@@ -44,14 +44,35 @@ function one(key: ContributionKey, reads: readonly number[], bounds: readonly nu
   return ok([{ key, reads, bounds, constraint: reference }]);
 }
 
-export function iteratorScheme(deps: RulesDeps): IterationContributionScheme {
+export function decideProtocol(deps: RulesDeps, input: ProtocolInput, work: RuleWork): Result<RuleOutcome<OperationDecision>> {
+  const before = admitTypePublicationStep(work.typeWork, 9);
+  if (before !== null) return refuseTypeConstruction(work.typeWork, before, input.context.origin, work.unit);
+  if (input.kind !== "yield") return notDecidedYet("the selected " + input.kind + " protocol", input.context.origin);
+  const { subject, operands, yielded, completion, sent, thrown, asynchronous } = input;
+  if (asynchronous) return notDecidedYet("the selected asynchronous yield operand and its completion", input.context.origin);
+  if (yielded === null || completion === null || sent === null || operands.length !== 0)
+    return callerDefect("a direct yield must retain the actual yielded, completed and resumed channels", input.context.origin);
+  const unknown = readType(deps.types, thrown.type);
+  const empty = subject === null ? readType(deps.types, yielded.type) : null;
+  if (unknown.kind !== "intrinsic" || unknown.intrinsic !== "unknown" || (subject === null
+    ? empty?.kind !== "intrinsic" || empty.intrinsic !== "absence" : subject.type !== yielded.type))
+    return notDecidedYet("a direct yield without its selected operand transport and thrown channel", input.context.origin);
+  const retain = admitTypePublicationStep(work.typeWork, 11, 7);
+  if (retain !== null) return refuseTypeConstruction(work.typeWork, retain, input.context.origin, work.unit);
+  return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "protocol", protocol: "yield", asynchronous,
+    value: yielded.type, yielded: yielded.type, completion: completion.type, sent: sent.type, thrown: thrown.type, steps: [] },
+    operands: subject === null ? [] : [subject.type], result: sent.type, execution: { kind: "suspension" } } });
+}
+
+export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
   return {
     enumerate: input => {
       const { constraint, group, reference } = input;
       const { occurrence, subject, result } = constraint;
-      if (constraint.protocol !== "iterate" || constraint.asynchronous || subject === null || constraint.operands.length !== 0)
-        return callerDefect("iterator contribution needs a synchronous subject and an element result", null);
-      const evidence = positions(deps, input.evidence, [subject, result], occurrence);
+      if (constraint.operands.length !== 0 || (constraint.protocol !== "yield"
+        && (constraint.protocol !== "iterate" || constraint.asynchronous || subject === null)))
+        return callerDefect("a protocol contribution must retain its selected operands and result", null);
+      const evidence = positions(deps, input.evidence, subject === null ? [result] : [subject, result], occurrence);
       if (evidence.some(value => variableOf(deps, value.value.type, occurrence, group) !== null))
         return callerDefect("iterator selection uses completed checker types, not open variables", null);
       if (input.remainingContributions === 0) return ok([]);
@@ -61,6 +82,13 @@ export function iteratorScheme(deps: RulesDeps): IterationContributionScheme {
       const evidence = mergeErrors(input.evidence);
       if ("causes" in selection)
         return ok({ bounds: [], decision: { kind: "error", error: evidence ?? selection }, selectedCandidate: null });
+      if ("kind" in selection) {
+        if (evidence !== null || input.constraint.protocol !== "yield" || selection.kind !== "decided"
+          || selection.decision.operation.kind !== "protocol" || selection.decision.operation.protocol !== "yield"
+          || selection.decision.execution.kind !== "suspension" || selection.decision.result !== input.constraint.result)
+          return callerDefect("a direct yield must retain its own completed protocol decision", null);
+        return ok({ bounds: [], decision: { kind: "protocol", operation: selection.decision }, selectedCandidate: null });
+      }
       if (evidence !== null || selection.receiver !== input.constraint.subject)
         return callerDefect("iterator decisions require their completed successful subject", null);
       return ok({ bounds: [], decision: { kind: "iteration", iteration: selection }, selectedCandidate: null });

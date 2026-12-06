@@ -1020,7 +1020,7 @@ test("a specialized class body lowers its physical receiver without an authored 
         staticModuleBindingsOf: unopened, staticTypeOf: unopened, carrierHoldingOf: unopened, sourceObjectHolding: unopened,
         sourceResultHolding: unopened, sourceObjectFields: unopened, observationOf: unopened, enumValueOf: unopened,
         summaryOf: unopened, declaredAt: unopened,
-      }, { execution, mir, tir: body, liveness: liveness.value });
+      }, { execution, mir, tir: body, ...liveness.value });
       assert.equal(analyzed.kind, "complete");
       assert.equal(analyzed.value.kind, "ok");
       const summary = analyzed.value.value.summary;

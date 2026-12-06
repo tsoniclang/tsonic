@@ -99,7 +99,8 @@ test("array extent and allocation unwind remain two MIR edges with one handler s
   const account = createAccount(input.limits.dataflow);
   const direct = analyzeStorageUse({ account }, independent);
   assert.equal(direct.kind, "ok", JSON.stringify(direct.diagnostics));
-  assert.deepEqual(storesAt(direct.value, start), [expectedStore(start, false)]);
+  assert.deepEqual(storesAt(direct.value.liveness, start), [expectedStore(start, false)]);
+  assert.deepEqual(direct.value.suspensionEdges, []);
   const limits = { maximumWork: 1431, maximumResultEntries: 24 };
   assert.equal(input.limits.dataflow.maximumWork - remainingWork(account), limits.maximumWork);
   const exact = analyzeStorageUse({ account: createAccount(limits) }, independent);

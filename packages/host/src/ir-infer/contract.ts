@@ -628,6 +628,7 @@ export type CheckRequirement =
 export type OperationExecution =
   | { readonly kind: "pure" }
   | { readonly kind: "array-initialization" }
+  | { readonly kind: "suspension" }
   | { readonly kind: "invocation"; readonly writesStorage: boolean; readonly failure: FailureKind };
 
 export type AccessLocation =
@@ -1166,9 +1167,9 @@ export interface ClosurePlacementPressure {
   readonly complete: (outcome: Result<RuleOutcome<ClosureDecision>>) => Result<ContributionOutcome>;
 }
 
-export interface IterationContributionScheme {
+export interface ProtocolContributionScheme {
   readonly enumerate: (input: EnumerationInput<ProtocolConstraint>) => Result<readonly AtomicContribution[]>;
-  readonly evaluate: (input: ContributionEvaluation<ProtocolConstraint>, selection: IteratorDecision | ErrorValue) => Result<ContributionOutcome>;
+  readonly evaluate: (input: ContributionEvaluation<ProtocolConstraint>, selection: IteratorDecision | RuleOutcome<OperationDecision> | ErrorValue) => Result<ContributionOutcome>;
 }
 
 export interface PaidConstraintScheme<ConstraintKind extends Constraint> {
@@ -1277,7 +1278,7 @@ export interface ConstraintSchemes<State> {
   readonly construct: ConstructContributionScheme;
   readonly constructLiteral: ConstructionContributionScheme;
   readonly closure: ClosureContributionScheme;
-  readonly protocol: IterationContributionScheme;
+  readonly protocol: ProtocolContributionScheme;
   readonly refine: ConstraintScheme<RefinementConstraint>;
   readonly discharge: ConstraintScheme<DischargeConstraint>;
   readonly default: ConstraintScheme<DefaultConstraint>;
@@ -1306,7 +1307,7 @@ export interface RuleTable<State> {
   readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
-  readonly protocol: (input: ProtocolInput) => Result<RuleOutcome<OperationDecision>>;
+  readonly protocol: (input: ProtocolInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null) => Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
