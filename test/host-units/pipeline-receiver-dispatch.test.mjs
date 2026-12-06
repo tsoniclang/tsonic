@@ -1018,6 +1018,27 @@ test("a returned incoming alternative cannot restart another handle in the resul
   }
 });
 
+test("a callee-local handle does not bind an entry or activate an unrelated returned handle", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const prefix = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} ";
+  for (const [inside, returnsForeign] of [["read(box);", false], ["let held:Promise<number>;held=read(box);", false],
+    ["let held:Promise<number>;held=read(box);", true]]) {
+    const helper = "function choose(box:Box,incoming:Promise<number>):" + (returnsForeign ? "Promise<number>" : "boolean")
+      + "{" + inside + (returnsForeign ? "return incoming;" : "return true;") + "}";
+    const observer = "export async function observe(foreign:Promise<number>):Promise<number>{let box:Box;box=new Box();";
+    const exit = returnsForeign ? "let selected:Promise<number>;selected=choose(box,foreign);return await selected;}" : "choose(box,foreign);return 1.25;}";
+    for (const write of ["", "box.side=1.25;"]) {
+      const base = await nativeInt32Input(fixture, prefix + helper + observer + write + exit, true, ["observe"], {}, libraries);
+      for (const timing of ["when-first-driven", "at-creation"]) {
+        const succeeds = write !== "" || timing === "when-first-driven";
+        const program = checkReturnedHandle(base, timing, succeeds, inside + ": " + returnsForeign);
+        if (succeeds) assert.deepEqual(drivesAtSuspensions(program, base, 1), returnsForeign ? [0] : []);
+      }
+    }
+  }
+});
+
 test("an external formal field precondition remains in the actual summary, not the module's static credits", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", "class Box{side:number;} export function read(box:Box):number{return box.side;}", ["read"]);

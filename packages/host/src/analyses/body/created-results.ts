@@ -64,7 +64,7 @@ export function isCalleeValueProducer(summary: Summary, producer: Producer | und
   if (summary.key.kind !== "body") return false;
   const body = summary.key.execution.instance.body;
   return isCreatedAt(body, producer) || isImmutableAt(body, producer)
-    || producer?.kind === "code-value" && producer.path === null && producer.at.body === body;
+    || (producer?.kind === "code-value" || producer?.kind === "handle-formation") && producer.path === null && producer.at.body === body;
 }
 
 export function createdCompletionSource<Exit extends Completion>(deps: BodyRoundDeps, call: Call, summary: Summary,
