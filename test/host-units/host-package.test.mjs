@@ -28,13 +28,13 @@ test("the Host package prepares source and hands off only the completed selected
       ...previous.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add"),
     ] };
     let handoffs = 0;
-    const options = { kind: "record", fields: [] };
+    const options = input.snapshot.selection.target.options;
     const inputs = {
       snapshot: { ...input.snapshot, source: prepared.value, nativeFacts }, limits: input.limits,
       extensions: input.extensions,
     };
     const emitted = { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
-    const result = host.compilePreparedTarget(inputs, options, (program, selectedOptions) => {
+    const result = host.compilePreparedTarget(inputs, (program, selectedOptions) => {
       handoffs += 1;
       assert.equal(positive, true, "source refusal must not enter the target");
       assert.equal(selectedOptions === options, true);

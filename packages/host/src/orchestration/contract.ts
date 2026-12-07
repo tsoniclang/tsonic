@@ -74,7 +74,6 @@ export type TargetHandoff = (
 
 export type CompilePreparedTarget = (
   inputs: HostAnalysisInputs,
-  options: TargetOptions,
   handoff: TargetHandoff,
 ) => Result<TargetArtifacts>;
 

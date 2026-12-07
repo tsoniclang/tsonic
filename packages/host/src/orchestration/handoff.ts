@@ -1,10 +1,10 @@
 import { analyzeHostProgram } from "../pipeline/index.js";
 import type { CompilePreparedTarget } from "./contract.js";
 
-export const compilePreparedTarget: CompilePreparedTarget = (inputs, options, handoff) => {
+export const compilePreparedTarget: CompilePreparedTarget = (inputs, handoff) => {
   const source = analyzeHostProgram(inputs);
   if (source.kind === "refused") return source;
-  const emitted = handoff(source.value, options);
+  const emitted = handoff(source.value, inputs.snapshot.selection.target.options);
   if (source.diagnostics.length === 0) return emitted;
   if (emitted.kind === "refused") {
     const [failure, ...others] = emitted.diagnostics;
