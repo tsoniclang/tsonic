@@ -612,6 +612,16 @@ function sourceType(scope: CaptureScope, request: SourceTypeRequest): ResolvedSo
   return result.value;
 }
 
+function variableReadType(scope: CaptureScope, node: Node, answer: ResolvedSourceTypeInfo | undefined): ResolvedSourceTypeInfo | undefined {
+  if (answer === undefined || answer.causes.length !== 0 || !scope.shape.isError(answer.type)) return answer;
+  if (!admit(scope, "edges")) return undefined;
+  const variable = scope.checked.ast.as.AsVariableDeclaration(node);
+  if (variable === undefined || variable.Type !== undefined || variable.Initializer === undefined) return answer;
+  const initializer = sourceType(scope, { kind: "expression", node: variable.Initializer });
+  if (initializer?.type !== answer.type || initializer.causes.length === 0) return answer;
+  return initializer;
+}
+
 function signatureParameters(scope: CaptureScope, signature: Signature): SignatureDraft["parameterInfos"] | null {
   if (scope.meter.refusal !== null) return null;
   const result = scope.shape.acquireSignatureParameters(signature, nativeCaptureAdmission(scope));
@@ -7867,7 +7877,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (kind === "KindVariableDeclaration" || kind === "KindEnumMember" || patternName !== undefined) {
       const position = component(scope, reference, null);
       if (position === null || !admit(scope, "facts")) break;
-      const answer = sourceType(scope, { kind: "expression", node });
+      const original = sourceType(scope, { kind: "expression", node });
+      const answer = kind === "KindVariableDeclaration" ? variableReadType(scope, node, original) : original;
       if (scope.meter.refusal !== null) break;
       const tuple = patternName !== undefined && ast.kindName(parent) === "KindArrayBindingPattern"
         && answer !== undefined && answer.causes.length === 0 && scope.shape.isTuple(answer.type);

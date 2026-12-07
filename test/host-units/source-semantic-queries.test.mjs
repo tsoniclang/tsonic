@@ -1403,6 +1403,30 @@ test("the original Forms refusal and an independent checker error both survive e
   }
 });
 
+test("a refused module initializer retains its original cause while independent declarations are checked", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const broken = "export const value: boolean = missing;";
+  const inferred = "export const value = missing;";
+  const separate = "export type Invalid = readonly number;";
+  for (const [sourceText, codes] of [
+    [broken, ["TS2304"]], [inferred, ["TS2304"]], [`${broken}\n${separate}`, ["TS2304", "TS1354"]],
+    [`${separate}\n${broken}`, ["TS1354", "TS2304"]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", sourceText);
+    const source = captureSourceBarrier(input);
+    assert.equal(source.kind, "ok");
+    const authored = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.checkerDiagnostics;
+    const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "refused");
+    assert.equal(Object.hasOwn(typed, "value"), false);
+    assert.deepEqual(typed.diagnostics.map(row => row.code.rendered), codes);
+    for (const diagnostic of typed.diagnostics) assert.equal(authored.includes(diagnostic), true);
+  }
+});
+
 test("authored debugger statements reach Forms at their exact checked occurrences without hiding an independent error", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

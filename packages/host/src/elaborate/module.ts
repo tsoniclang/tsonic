@@ -155,15 +155,19 @@ function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableD
 }
 
 export function elaborateVariable<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase>,
-  bodies: ReadonlyMap<BodyId, TirBody>, definition: DefId): Result<VariableDeclaration<TypedPhase>> {
+  child: ElaborationChild | undefined, definition: DefId): Result<VariableDeclaration<TypedPhase>> | ElaborationNoResult {
   const checked = node.tsonic;
   if (node.name.kind !== "Identifier" || !("declaration" in checked) || checked.declaration.kind === "definition" && checked.declaration.definition !== definition)
     return defect("A variable requires its actual checked declaration and identifier.");
   const type = annotation(deps, node.type);
   if (type.kind === "refused") return type;
   if (checked.declaredType.kind !== "available") return defect("A module variable requires its actual checked annotation availability.");
-  const body = checked.initializer === null ? null : bodies.get(checked.initializer)
-    ?? defect("A module variable requires its actual completed initializer execution.");
+  if (child !== undefined && "kind" in child) {
+    if (child.kind === "no-result" && child.instance.body === checked.initializer) return child;
+    return defect("A variable requires its own demanded initializer attempt.");
+  }
+  const body = checked.initializer === null ? null : child
+    ?? defect("A variable requires its actual completed initializer execution.");
   const initializer = completedInitializer(deps, node, definition, body);
   const storage = checked.declaredType.value ?? body?.completion
     ?? defect("A variable without an annotation or initializer requires its actual inferred storage producer.");

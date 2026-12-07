@@ -1131,8 +1131,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (required !== undefined && "kind" in required && required.kind === "no-result")
       return { ...required, instance, diagnostics: [] };
     const selected = local.role === "catch" ? elaborateCatchBinding(deps, declaration, local)
-      : elaborateVariable(deps, declaration, children, local.declaration.value.owner);
-    if (selected.kind === "refused") return selected;
+      : elaborateVariable(deps, declaration, required, local.declaration.value.owner);
+    if (selected.kind !== "ok") return selected;
     if (!("storage" in selected.value.tsonic)) return callerDefect("a named variable must retain its selected storage", declaration.origin);
     storageOf[local.id] = selected.value.tsonic.storage;
     variablesByNode.set(declaration.id, selected.value);
@@ -1767,8 +1767,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       }
       const target = declaration.tsonic.declaration;
       if (target.kind === "definition" && moduleStatements !== null) {
-        const selected = elaborateVariable(deps, declaration, children, target.definition);
+        const initializer = declaration.tsonic.initializer;
+        const selected = elaborateVariable(deps, declaration, initializer === null ? undefined : childStates.get(initializer), target.definition);
         if (selected.kind === "refused") return selected;
+        if (selected.kind === "no-result") return { ...selected, instance, diagnostics: [] };
         nodes.push(selected.value);
       } else nodes.push(requirePresent(variablesByNode.get(declaration.id),
         failure("compiler defect", "a variable has no actual selected local binding", declaration.origin)));
