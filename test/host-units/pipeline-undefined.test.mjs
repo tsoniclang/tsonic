@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
@@ -25,7 +26,7 @@ const limits = {
 const intrinsic = { kind: "intrinsic-value", intrinsic: "undefined" };
 
 
-function checkCall(index, caller, callee, provided) {
+function checkCall(inventory, caller, callee, provided) {
   const call = caller.tir.root.statements.nodes[0].expression;
   assert.equal(call.kind, "CallExpression");
   assert.equal(call.arguments.nodes.length, provided);
@@ -40,7 +41,7 @@ function checkCall(index, caller, callee, provided) {
   const target = { kind: "body", execution: { instance: callee.instance, provided } };
   const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === mir.arguments.length);
   const [slot] = applied.arguments;
-  const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+  const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [target]);
   const initializer = callee.tir.params[0].tsonic.initializer;
   assert.notEqual(initializer, null);
@@ -83,12 +84,12 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.equal(shadowed.tsonic.resolution.kind, "local");
   assert.deepEqual(shadowed.tsonic.value.views.read, authored.tsonic.value.views.read);
 
-  const program = analyzeHostProgram(inputs);
+  const { result: program, inventory: programInventory } = observeAnalysis(() => analyzeHostProgram(inputs));
   assert.equal(program.kind, "ok", program.kind === "ok" ? undefined : JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
   const module = modules.find(row => row.module === snapshot.entryPoint);
   assert.ok(module);
-  assert.ok(index.dependencyInventory);
+  assert.ok(programInventory);
   const published = root => module.bodies.find(body => body.kind === "selected" && body.tir.root.id === root.id);
   const callee = published(bodyOf("choose"));
   assert.ok(callee);
@@ -105,7 +106,7 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   }
   const supplied = published(bodyOf("supplied"));
   assert.ok(supplied);
-  const actual = checkCall(index, supplied, callee, 1);
+  const actual = checkCall(programInventory, supplied, callee, 1);
   assert.equal(actual.argument.kind, "Identifier");
   assert.equal(actual.argument.text, "undefined");
   assert.deepEqual(actual.argument.tsonic.resolution, intrinsic);
@@ -118,10 +119,10 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
 
   const missing = published(bodyOf("omitted"));
   assert.ok(missing);
-  checkCall(index, missing, callee, 0);
+  checkCall(programInventory, missing, callee, 0);
   const shadow = published(bodyOf("shadow"));
   assert.ok(shadow);
-  const local = checkCall(index, shadow, callee, 1);
+  const local = checkCall(programInventory, shadow, callee, 1);
   assert.equal(local.argument.tsonic.type, constant.type);
   assert.deepEqual(local.argument.tsonic.resolution, { kind: "local", local: shadow.tir.params[0].tsonic.local });
   assert.equal(local.operand.kind, "place");

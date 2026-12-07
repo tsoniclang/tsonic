@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { test } from "node:test";
@@ -28,20 +29,20 @@ async function inputs(source, entries = []) {
 
 async function analyze(source, entries) {
   const input = await inputs(source, entries);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.kind === "ok" ? undefined : JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
   assert.ok(module);
-  assert.ok(index.dependencyInventory);
+  assert.ok(resultInventory);
   const selected = module.bodies.filter(row => row.kind === "selected");
   const callee = selected.find(row => row.tir.root.kind === "Block" && row.tir.params.length === 1);
   assert.ok(callee);
   const callers = selected.filter(row => row.tir.root.kind === "Block" && row.tir.params.length === 0);
-  return { index, module, callee, callers };
+  return { index, module, callee, callers, inventory: resultInventory };
 }
 
-function observe(index, caller, callee, provided) {
+function observe(inventory, caller, callee, provided) {
   const call = caller.tir.root.statements.nodes.at(-1).expression;
   assert.equal(call.kind, "CallExpression");
   assert.equal(call.arguments.nodes.length, provided);
@@ -57,14 +58,14 @@ function observe(index, caller, callee, provided) {
   const execution = { kind: "body", execution: { instance: callee.instance, provided } };
   const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === mir.arguments.length);
   const [slot] = applied.arguments;
-  const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+  const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [execution]);
   return { call, decision, mir, facts, slot, edges };
 }
 
 for (const annotated of [false, true]) test(`public choose(null) supplies native absence to the ${annotated ? "annotated" : "inferred"} formal without invoking its default`, async () => {
   const annotation = annotated ? ": null" : "";
-  const { index, module, callee, callers } = await analyze(`
+  const { index, module, callee, callers, inventory } = await analyze(`
 export function choose(flag${annotation} = null)${annotation} { return flag; }
 export function callWithNull() { return choose(null); }
 export function callWithoutArgument() { return choose(); }`, ["callWithNull", "callWithoutArgument"]);
@@ -73,7 +74,7 @@ export function callWithoutArgument() { return choose(); }`, ["callWithNull", "c
   const omitted = callers.find(row => row.tir.root.statements.nodes[0].expression.arguments.nodes.length === 0);
   assert.ok(supplied);
   assert.ok(omitted);
-  const actual = observe(index, supplied, callee, 1);
+  const actual = observe(inventory, supplied, callee, 1);
   const literal = actual.call.arguments.nodes[0];
   assert.equal(literal.kind, "NullKeyword");
   assert.deepEqual(index.types.terms[literal.tsonic.type], { kind: "intrinsic", intrinsic: "absence" });
@@ -94,7 +95,7 @@ export function callWithoutArgument() { return choose(); }`, ["callWithNull", "c
   assert.equal(actual.facts.arena.origins[actual.slot.origins].includesAbsence, true);
   assert.equal(actual.edges.some(edge => edge.reason === "initializer"), false);
 
-  const missing = observe(index, omitted, callee, 0);
+  const missing = observe(inventory, omitted, callee, 0);
   const initializer = callee.tir.params[0].tsonic.initializer;
   assert.notEqual(initializer, null);
   assert.deepEqual(missing.decision.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer }]);
@@ -112,12 +113,12 @@ export function callWithoutArgument() { return choose(); }`, ["callWithNull", "c
 });
 
 test("a shadowing local named undefined remains the provided Boolean and does not enter the default", async () => {
-  const { index, module, callee, callers } = await analyze(`
+  const { index, module, callee, callers, inventory } = await analyze(`
 export function choose(flag: boolean = true): boolean { return flag; }
 export function call(): boolean { const undefined: boolean = false; return choose(undefined); }`, ["call"]);
   assert.equal(callers.length, 1);
   const caller = callers[0];
-  const { call, mir, facts, slot, edges } = observe(index, caller, callee, 1);
+  const { call, mir, facts, slot, edges } = observe(inventory, caller, callee, 1);
   const argument = call.arguments.nodes[0];
   const declaration = caller.tir.root.statements.nodes[0].declarationList.declarations.nodes[0];
   assert.equal(argument.kind, "Identifier");

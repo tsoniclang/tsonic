@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -96,13 +97,13 @@ test("a registered provider guarantee belongs to its selected authored condition
   const guarantee = captured.value.nativeGuaranteeOf(endpoints[0]);
   assert.equal(guarantee?.statement === statement, true);
   assert.equal(captured.value.nativeGuaranteeOf(endpoints[1]), null);
-  const compiled = analyzeHostProgram(input);
+  const { result: compiled, summaries: compiledSummaries, inventory: compiledInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
   const { index } = compiled.value;
   assert.equal(index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
   const carrierTypes = [];
   for (const [ordinal, endpoint] of endpoints.entries()) {
-    const summary = index.summaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === endpoint);
+    const summary = compiledSummaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === endpoint);
     assert.ok(summary);
     assert.equal(summary.key.execution.provided, 1);
     assert.equal(summary.returns, true);
@@ -113,7 +114,7 @@ test("a registered provider guarantee belongs to its selected authored condition
     assert.equal(summary.parameters[0].writes.kind, ordinal === 0 ? "complete" : "open");
     assert.equal(summary.retention.length, ordinal === 0 ? 0 : 1);
     assert.equal(summary.retention[0]?.into.kind, ordinal === 0 ? undefined : "external");
-    const edges = index.dependencyInventory.dependencies.filter(row => row.reason === "call" && row.target.kind === "declared"
+    const edges = compiledInventory.dependencies.filter(row => row.reason === "call" && row.target.kind === "declared"
       && row.target.execution.request.definition === endpoint);
     assert.equal(edges.length, 1);
     assert.deepEqual(edges[0].at, { body, node: sites[ordinal].id });

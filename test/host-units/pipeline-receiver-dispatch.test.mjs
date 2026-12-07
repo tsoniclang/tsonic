@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -77,9 +78,8 @@ test("two concrete arguments reach different implementations through one physica
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const analyzed = analyzeTypedSource(input, typed.value, account);
+  const { result: analyzed, inventory, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
-  const { inventory, summaries } = analyzed.value;
   const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body && edge.at.node === at);
   assert.equal(edges.length, 2);
   assert.deepEqual(edges.map(edge => [edge.dependent.environment.formals[0].formal,
@@ -88,11 +88,11 @@ test("two concrete arguments reach different implementations through one physica
     [0, square.tsonic.definition, squareMethod.tsonic.body], [0, circle.tsonic.definition, circleMethod.tsonic.body],
   ]);
   assert.equal(typed.value.required.operationsByBody.has(peer.members.nodes[0].tsonic.body), false);
-  const summary = summaries.get(summaryKey({ kind: "body", execution: edges[0].dependent })).value;
+  const summary = summaries.find(row => summaryKey(row.key) === summaryKey({ kind: "body", execution: edges[0].dependent }));
   const fields = summary.initialization.points.filter(row => row.kind === "field-need");
   assert.ok(fields.length > 0);
   assert.equal(fields.every(row => row.subject.kind === "parameter" && row.subject.index === 0 && row.witness.via.length === 1), true);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === through.tsonic.body);
@@ -102,7 +102,7 @@ test("two concrete arguments reach different implementations through one physica
   assert.equal(virtual.callee.kind, "virtual");
   assert.equal(virtual.callee.slot.decision.api.declaration, shape.members.nodes[0].tsonic.definition);
   assert.equal(selected.facts.every(row => row.execution.environment?.formals?.[0]?.formal === 0), true);
-  const contextual = result.value.index.dependencyInventory.dependencies.filter(row => row.reason === "dispatch"
+  const contextual = resultInventory.dependencies.filter(row => row.reason === "dispatch"
     && row.dependent.instance.body === through.tsonic.body);
   assert.equal(contextual.length, 2);
   assert.equal(contextual.every(row => row.dependent.environment?.formals?.[0]?.formal === 0), true);
@@ -110,7 +110,7 @@ test("two concrete arguments reach different implementations through one physica
 
 test("a constructed receiver applies the exact selected virtual execution and publishes its activation", async () => {
   const { input, run, read, call } = await captureDispatch();
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === run.tsonic.body);
@@ -118,7 +118,7 @@ test("a constructed receiver applies the exact selected virtual execution and pu
   const block = caller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
   assert.equal(block.terminator.callee.kind, "virtual");
   assert.equal(block.terminator.receiver.kind, "place");
-  const related = result.value.index.dependencyInventory.dependencies.filter(edge =>
+  const related = resultInventory.dependencies.filter(edge =>
     edge.at.body === caller.tir.body && edge.at.node === call.id);
   assert.deepEqual(related.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
     [["dispatch", callee.tir.body, 1]]);
@@ -143,7 +143,7 @@ test("a factory receiver takes its virtual target from the actual returned alloc
     function make(flag: boolean): Box { return (new Box(flag)); }
     export function run(flag: boolean): boolean { return make(flag).read(); }
   `, ["run"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const factory = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";make]"));
@@ -152,7 +152,7 @@ test("a factory receiver takes its virtual target from the actual returned alloc
   const statement = caller.tir.root.statements.nodes[0];
   const actual = statement.expression;
   const callee = actual.expression.expression;
-  const dependencies = result.value.index.dependencyInventory.dependencies.filter(edge => edge.at.body === caller.tir.body);
+  const dependencies = resultInventory.dependencies.filter(edge => edge.at.body === caller.tir.body);
   assert.deepEqual(dependencies.map(edge => [edge.reason, edge.at.node, edge.target.execution.instance.body]).sort(), [
     ["call", callee.id, factory.tir.body], ["dispatch", actual.id, reader.tir.body],
   ]);
@@ -178,9 +178,8 @@ test("the retained dispatch reader returns its selected role and refuses before 
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const analyzed = analyzeTypedSource(input, typed.value, account);
+  const { result: analyzed, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const { inventory, summaries } = analyzed.value;
   const edge = inventory.dependencies.find(row => row.at.node === call.id && row.reason === "dispatch");
   assert.equal(edge.target.kind, "body");
   const dispatchAt = typed.value.required.dispatchAt;
@@ -204,7 +203,7 @@ test("an applied receiver field read uses the normal exit of its actual placed i
     }
     export function run(): boolean { return ((new Box()).read)(); }
   `, ["run"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
@@ -217,8 +216,8 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   assert.deepEqual(initialize.receiver, next.receiver);
   const placed = caller.mir.places[initialize.destination];
   assert.equal(placed.base.projection.kind, "initialization-field");
-  const dispatch = result.value.index.dependencyInventory.dependencies.find(row => row.reason === "dispatch" && row.at.node === next.tir.node);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === dispatch.target.execution.instance.body);
+  const dispatch = resultInventory.dependencies.find(row => row.reason === "dispatch" && row.at.node === next.tir.node);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === dispatch.target.execution.instance.body);
   const receiver = summary.parameters.find(row => row.slot.kind === "receiver");
   const [path] = receiver.reads.paths;
   assert.equal(receiver.reads.paths.length, 1);
@@ -243,7 +242,7 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   assert.equal(before.kind, "complete");
   assert.deepEqual(field.readAt(before.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
   const placement = operation => caller.mir.blocks.find(block => block.terminator === operation).id;
-  const completed = operation => result.value.index.summaries.find(row => row.key.kind === "body"
+  const completed = operation => resultSummaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === operation.callee.execution.instance.body);
   const crossed = field.initialize(before.value, sibling, placement(sibling), completed(sibling),
     () => assert.fail("An unrelated initializer must not read its value."));
@@ -280,9 +279,8 @@ test("distinct reached classes share a physical constructor entry without sharin
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const analyzed = analyzeTypedSource(input, typed.value, account);
+  const { result: analyzed, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const { inventory, summaries } = analyzed.value;
   const edges = inventory.dependencies.filter(row => row.reason === "constructor" && row.target.execution.instance.body === body);
   const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.environment !== undefined);
   assert.equal(edges.length, 3);
@@ -335,9 +333,8 @@ test("the same base constructor dispatches through the actual lexical or reached
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const analysis = analyzeTypedSource(input, typed.value, account);
+  const { result: analysis, inventory, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { inventory } = analysis.value;
   const edges = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === constructor.tsonic.body && row.at.node === application.id);
   assert.equal(edges.length, 2);
   const ordinary = edges.find(row => row.dependent.environment === undefined);
@@ -347,8 +344,8 @@ test("the same base constructor dispatches through the actual lexical or reached
   const selected = typed.value.required.dispatchAt(account, applied.dependent, applied.at, "method");
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.signature, typed.value.bodies.get(instanceKey(applied.target.execution.instance)).signature);
-  const { summaries, mir } = analysis.value;
-  const required = summaries.get(summaryKey(applied.target)).value;
+  const { mir } = analysis.value;
+  const required = summaries.find(row => summaryKey(row.key) === summaryKey(applied.target));
   const point = required.initialization.points.find(row => row.kind === "field-need");
   const graph = mir.get(instanceKey(applied.target.execution.instance));
   const { block, statement } = point.at.point;
@@ -357,7 +354,9 @@ test("the same base constructor dispatches through the actual lexical or reached
   const site = statement === null ? graph.blocks[block].terminator : graph.blocks[block].statements[statement];
   assert.equal(site.tir.body, derivedRead.tsonic.body);
   assert.deepEqual(point.witness.read.value, { body: derivedRead.tsonic.body, node: derivedRead.body.statements.nodes[1].expression.id });
-  assert.notEqual(required, summaries.get(summaryKey(ordinary.target)).value);
+  const ordinarySummary = summaries.find(row => summaryKey(row.key) === summaryKey(ordinary.target));
+  assert.ok(ordinarySummary);
+  assert.notEqual(required, ordinarySummary);
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   const chapter = published.value.modules.find(module => module.module === input.snapshot.entryPoint);
@@ -441,7 +440,7 @@ test("constructed fields carry their actual reference values through the selecte
         return value.text;
       }
     `, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index } = result.value;
     const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
@@ -452,11 +451,11 @@ test("constructed fields carry their actual reference values through the selecte
       assert.equal(producer.path, null);
       return producer.index;
     });
-    const escaped = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const escaped = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.deepEqual(actualFormals(escaped.arena, escaped.result), [0]);
     const constructor = chapter.bodies.find(row => row.kind === "selected" && row.mir.places.some(place =>
       place.base.kind === "place" && place.base.projection.kind === "initialization-field" && place.base.projection.placement === "formal"));
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === constructor.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === constructor.instance.body);
     const contents = summary.contentsOnReturn.map(row => {
       const cell = summary.arena.cells[row.target];
       assert.equal(cell.role.kind, "projected");
@@ -480,13 +479,13 @@ test("a selected virtual reference read uses the caller's held field, not a symb
       function make(text: string, other: string): Box { return new Box(text, other); }
       export function run(text: string, other: string): string { return (${receiver}).read(); }
     `, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const dispatch = result.value.index.dependencyInventory.dependencies.find(row => row.reason === "dispatch"
+    const dispatch = resultInventory.dependencies.find(row => row.reason === "dispatch"
       && row.dependent.instance.body === caller.instance.body);
-    const summaries = result.value.index.summaries;
+    const summaries = resultSummaries;
     const called = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === dispatch.target.execution.instance.body);
     const callerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     const resultProducer = summary => {
@@ -521,11 +520,11 @@ test("an escaping handle keeps a deferred field read on its saved computation in
   const base = await nativeInt32Input(fixture, source, true, ["make"], {}, libraries);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
     const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
-    const program = analyzeHostProgram(input);
+    const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
     const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
-    const summaryOf = name => program.value.index.summaries.find(row => row.key.kind === "body"
+    const summaryOf = name => programSummaries.find(row => row.key.kind === "body"
       && row.key.execution.instance.body === selected(name).instance.body);
     const make = summaryOf("make");
     const read = summaryOf("read");
@@ -560,11 +559,11 @@ test("a returned field joins the reference values from both actual finite exits"
       return value.text;
     }
   `, ["run"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
-  const summaries = result.value.index.summaries;
+  const summaries = resultSummaries;
   const summary = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected(name).instance.body);
   const factory = summary("make");
   const textCell = factory.completionCells.find(row => factory.arena.projections[row.path].projection.member.decision.key.value === "text");
@@ -584,7 +583,7 @@ test("captured and provided field reads bind the actual caller place before reso
       function load(value: Box): string { return value.text; }
       export function run(first: string, second: string): string { ${source} }
     `, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
@@ -594,7 +593,7 @@ test("captured and provided field reads bind the actual caller place before reso
     const body = incoming === "capture" ? operation.callee.instance.body : operation.callee.resolution.activation.body;
     const place = incoming === "capture" ? operation.callee.captures[0].place : operation.arguments[0].operand.place;
     assert.equal(caller.mir.places[place].base.kind, "local");
-    const summaryOf = id => result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === id);
+    const summaryOf = id => resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === id);
     const producerOf = owner => {
       const value = owner.arena.origins[owner.result];
       assert.equal(value.includesAbsence, false);
@@ -649,11 +648,11 @@ test("reference stores change the reached field without changing an earlier load
       class Box { constructor(public text: string) {} }
       export function run(${formals}): string { ${body} }
     `, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && row.key.execution.instance.body === caller.instance.body);
     const returned = summary.arena.origins[summary.result];
     assert.equal(returned.includesAbsence, false);
@@ -731,11 +730,11 @@ test("lexical reference writes retain the exact reaching field value and finite 
     `, [1, 2], false],
   ]) {
     const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const caller = result.value.index.summaries.find(row => row.key.kind === "body"
+    const caller = resultSummaries.find(row => row.key.kind === "body"
       && row.key.execution.instance.body === selected.instance.body);
     const actual = caller.arena.origins[caller.result];
     assert.equal(actual.kind, "complete");
@@ -746,7 +745,7 @@ test("lexical reference writes retain the exact reaching field value and finite 
       assert.equal(producer.path, null);
       return producer.index;
     }), expected);
-    const writes = result.value.index.summaries.flatMap(summary => summary.contentsOnReturn.flatMap(row => {
+    const writes = resultSummaries.flatMap(summary => summary.contentsOnReturn.flatMap(row => {
       const cell = summary.arena.cells[row.target];
       if (cell.role.kind !== "projected" || cell.role.anchor.kind !== "held"
         || cell.occurrence.source.kind !== "write") return [];
@@ -846,9 +845,9 @@ test("a delayed field read follows the handle's original object, including inter
 
 function checkReturnedHandle(base, handleActivation, succeeds, label) {
   const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
-  const result = analyzeHostProgram(input);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, succeeds ? "ok" : "refused", label + ": " + handleActivation + " " + JSON.stringify(result.diagnostics));
-  if (succeeds) return result.value;
+  if (succeeds) return { program: result.value, summaries };
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
   const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -856,6 +855,7 @@ function checkReturnedHandle(base, handleActivation, succeeds, label) {
   assert.equal("value" in result, false);
   assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
     [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.body.statements.nodes[0].expression.origin }]]);
+  return { program: undefined, summaries };
 }
 
 function suspensionCount(program, base) {
@@ -882,7 +882,7 @@ test("returning an incoming handle preserves the selected formation and its late
     ["both choices ready", "if(flag){return first;}return second;", "left.side=1.25;right.side=2.25;return await copy;", true],
   ]) {
     const base = await nativeInt32Input(fixture, declared + select + decision + "}" + form + after + "}", true, ["observe"], {}, libraries);
-    const program = checkReturnedHandle(base, "when-first-driven", succeeds, label);
+    const { program } = checkReturnedHandle(base, "when-first-driven", succeeds, label);
     if (!succeeds) continue;
     assert.equal(suspensionCount(program, base), label === "other alias" || label === "already driven" ? 2 : 1, label);
   }
@@ -901,7 +901,7 @@ test("a returned incoming alternative cannot restart another handle in the resul
       + "export async function observe(foreign:Promise<number>,flag:boolean):Promise<number>{let box:Box;box=new Box();box.side=1.25;"
       + "let held:Promise<number>;held=read(box);" + prior + "let copy:Promise<number>;copy=choose(" + choices + ",flag);return await copy;}";
     const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-    const check = () => assert.equal(suspensionCount(checkReturnedHandle(base, "when-first-driven", true, choices), base), prior === "" ? 1 : 2);
+    const check = () => assert.equal(suspensionCount(checkReturnedHandle(base, "when-first-driven", true, choices).program, base), prior === "" ? 1 : 2);
     if (choices === "held,foreign") {
       const reached = await checkActualBodyRoundCuts(check, input => input.tir.owner.endsWith(";observe]") && input.execution.provided === 2);
       assert.deepEqual(reached, [["Block", 2]]);
@@ -923,7 +923,7 @@ test("a callee-local handle does not bind an entry or activate an unrelated retu
       const base = await nativeInt32Input(fixture, prefix + helper + observer + write + exit, true, ["observe"], {}, libraries);
       for (const timing of ["when-first-driven", "at-creation"]) {
         const succeeds = write !== "" || timing === "when-first-driven";
-        const program = checkReturnedHandle(base, timing, succeeds, inside + ": " + returnsForeign);
+        const { program } = checkReturnedHandle(base, timing, succeeds, inside + ": " + returnsForeign);
         if (succeeds) assert.equal(suspensionCount(program, base), returnsForeign ? 1 : 0);
       }
     }
@@ -937,9 +937,9 @@ test("an external formal field precondition remains in the actual summary, not t
   assert.equal(checked.kind, "ok");
   const module = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const read = module.tree.statements.nodes[1];
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
   const decoded = structuredClone(summary);
   const point = decoded.initialization.points.find(row => row.kind === "field-need");
   assert.deepEqual(point.subject, { kind: "parameter", index: 0 });
@@ -970,9 +970,9 @@ test("a suspended forwarding entry publishes the original qualified field requir
     const callable = name => module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
     const target = callable("read");
     const caller = callable("forward");
-    const compiled = analyzeHostProgram(input);
+    const { result: compiled, summaries: compiledSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
-    const keyFor = name => compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === name);
+    const keyFor = name => compiledSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === name);
     const decoded = structuredClone(keyFor(caller.tsonic.body));
     const needs = decoded.initialization.points.filter(row => row.kind === "field-need");
     assert.equal(needs.length, 1);
@@ -1003,10 +1003,10 @@ test("a field read after a branch uses the reaching object, not the formal's ori
   const meter = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, meter);
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const analysis = analyzeTypedSource(input, typed.value, meter);
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, meter));
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const owner = [...analysis.value.facts.values()].find(facts => facts.execution.instance.body === callable.tsonic.body);
-  const summary = analysis.value.summaries.get(summaryKey({ kind: "body", execution: owner.execution })).value;
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution === owner.execution);
   const point = summary.initialization.points.find(row => row.kind === "field-need");
   assert.deepEqual(point.subject, { kind: "parameter", index: 1 });
   const mir = analysis.value.mir.get(instanceKey(owner.execution.instance));
@@ -1029,9 +1029,9 @@ test("a field requirement after a conditional rebind retains both actual incomin
     assert.equal(captured.kind, "ok");
     const callable = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes
       .find(row => row.kind === "FunctionDeclaration" && row.name.text === "read");
-    const published = analyzeHostProgram(input);
+    const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
-    const owner = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === callable.tsonic.body);
+    const owner = publishedSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === callable.tsonic.body);
     const decoded = structuredClone(owner);
     const needs = decoded.initialization.points.filter(row => row.kind === "field-need");
     assert.deepEqual(needs.map(row => row.subject), [{ kind: "parameter", index: 0 }, { kind: "parameter", index: 1 }]);
@@ -1057,9 +1057,9 @@ for (const annotation of [": Box", ""]) test(`forwarding either nested object re
   assert.equal(captured.kind, "ok");
   const read = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes
     .find(row => row.kind === "FunctionDeclaration" && row.name.text === "read");
-  const compiled = analyzeHostProgram(input);
+  const { result: compiled, summaries: compiledSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
-  const summary = compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
+  const summary = compiledSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
   const needs = summary.initialization.points.filter(row => row.kind === "field-need" && row.witness.via.length !== 0);
   assert.deepEqual(needs.map(row => row.subject), [{ kind: "parameter", index: 0 }, { kind: "parameter", index: 0 }]);
   assert.deepEqual(needs.map(row => {
@@ -1093,7 +1093,7 @@ test("S-7 selects the native constructor and static initialization orders on the
     const [constructor] = base.members.nodes;
     const [field, seen, count, staticBlock, init] = derived.members.nodes;
     const expectedRead = init.body.statements.nodes[0].expression.right;
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     if (derivedFieldInitialization === "after-base") {
       assert.equal(result.kind, "refused");
       assert.equal("value" in result, false);
@@ -1102,12 +1102,12 @@ test("S-7 selects the native constructor and static initialization orders on the
       continue;
     }
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-    const dependency = result.value.index.dependencyInventory.dependencies.find(row =>
+    const dependency = resultInventory.dependencies.find(row =>
       row.reason === "dispatch" && row.dependent.instance.body === constructor.tsonic.body);
     assert.equal(dependency.target.execution.instance.body, init.tsonic.body);
     const chapter = result.value.modules.find(module => module.module === checked.module);
     const instance = chapter.bodies.find(body => body.kind === "selected" && body.instance.body === dependency.target.execution.instance.body);
-    const selected = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
+    const selected = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
     const read = selected.initialization.points.find(row => row.kind === "field-need");
     assert.deepEqual(read.witness.read, { kind: "body", value: { body: init.tsonic.body, node: expectedRead.id } });
     const allocation = chapter.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "class-allocate"));
@@ -1115,7 +1115,7 @@ test("S-7 selects the native constructor and static initialization orders on the
       .filter(row => row.kind === "call" && row.callee.kind === "construction")
       .map(row => row.callee.execution.instance.body);
     assert.deepEqual(construction, [field.tsonic.initializer, seen.tsonic.initializer, constructor.tsonic.body]);
-    const created = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === allocation.instance.body);
+    const created = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === allocation.instance.body);
     const stored = created.completionCells.find(row => created.arena.projections[row.path].projection.member.decision.primary === field.tsonic.declaration.definition);
     const storeSource = created.arena.cells[stored.cell].occurrence.source;
     assert.equal(storeSource.kind, "initializer");
@@ -1236,7 +1236,7 @@ test("discarding a factory return does not spend its escaping handle's first dri
   for (const initialized of [false, true]) {
     const base = await nativeInt32Input(fixture, source + (initialized ? "box.side=1.25;" : "") + "make(box);return 1.25;}", true, ["observe"], {}, libraries);
     for (const timing of ["when-first-driven", "at-creation"]) {
-      const program = checkReturnedHandle(base, timing, timing === "when-first-driven" || initialized, "discarded factory return");
+      const { program } = checkReturnedHandle(base, timing, timing === "when-first-driven" || initialized, "discarded factory return");
       if (!program) continue;
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const observer = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
@@ -1266,10 +1266,9 @@ test("discarded factory choices retain each actual selected source and its separ
   const meter = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, meter);
   assert.equal(typed.kind, "ok");
-  const analyzed = analyzeTypedSource(input, typed.value, meter);
+  const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, meter));
   assert.equal(analyzed.kind, "ok");
-  const { summaries } = analyzed.value;
-  const summaryOf = name => [...summaries.values()].map(row => row.value).find(row =>
+  const summaryOf = name => summaries.find(row =>
     row.key.kind === "body" && typed.value.bodies.get(instanceKey(row.key.execution.instance)).owner.endsWith(";" + name + "]"));
   const observer = summaryOf("observe");
   const factory = summaryOf("make");
@@ -1296,11 +1295,11 @@ test("ordinary forwarding publishes the selected factory result and the original
     + "export function relay(first:Box,second:Box):Promise<number>{make(first,second);return make(second,first);}";
   const base = await nativeInt32Input(fixture, source, true, ["relay"], {}, libraries);
   for (const timing of ["when-first-driven", "at-creation"]) {
-    const program = checkReturnedHandle(base, timing, true, "forward actual second result");
+    const { program, summaries } = checkReturnedHandle(base, timing, true, "forward actual second result");
     const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
     const summaryOf = name => {
       const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
-      return program.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+      return summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     };
     const relay = summaryOf("relay");
     const make = summaryOf("make");
@@ -1332,10 +1331,10 @@ test("awaiting a relayed handle on an incoming object exports the original field
     + "function relay(first:Box,second:Box):Promise<number>{return make(second,first);} "
     + "export async function observe(first:Box,second:Box):Promise<number>{let held:Promise<number>;held=relay(second,first);return await held;}";
   const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-  const program = checkReturnedHandle(base, "when-first-driven", true, "incoming object retained across both relays");
+  const { program, summaries } = checkReturnedHandle(base, "when-first-driven", true, "incoming object retained across both relays");
   const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
   const body = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]")).instance.body;
-  const observer = program.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body("observe"));
+  const observer = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body("observe"));
   const needs = observer.initialization.points.filter(row => row.kind === "field-need");
   assert.deepEqual(needs.map(row => [row.subject, row.witness.read.value.body, row.witness.via[0].key.execution.instance.body]),
     [[{ kind: "parameter", index: 1 }, body("read"), body("relay")]]);
@@ -1348,12 +1347,12 @@ test("a first drive applies the field needs of the reached held values without r
     + "export async function observe(left:Box,right:Box,flag:boolean):Promise<number>{"
     + "let held:Promise<number>; held = flag ? read(left) : read(right); await held; return await held;}";
   const input = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-  const program = checkReturnedHandle(input, "when-first-driven", true, "both incoming fields");
+  const { program, summaries } = checkReturnedHandle(input, "when-first-driven", true, "both incoming fields");
   const chapter = program.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
   const [first, second] = caller.mir.blocks.filter(block => block.terminator.kind === "await");
   assert.notEqual(first.id, second.id);
-  const summary = program.index.summaries.find(row => row.key.kind === "body"
+  const summary = summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === caller.instance.body && row.key.execution.provided === 3);
   const needs = summary.initialization.points.filter(row => row.kind === "field-need");
   assert.deepEqual(needs.map(row => [row.at.point.block, row.subject.kind, row.subject.index]).sort(),
@@ -1370,7 +1369,7 @@ test("first drive of a returned factory choice keeps both distinct possible save
     + "let held:Promise<number>;held=make(left,right,flag);";
   for (const [writes, succeeds] of [["left.side=1.25;", false], ["right.side=1.25;", false], ["left.side=1.25;right.side=1.25;", true]]) {
     const base = await nativeInt32Input(fixture, source + writes + "await held;return await held;}", true, ["observe"], {}, libraries);
-    const program = checkReturnedHandle(base, "when-first-driven", succeeds, writes);
+    const { program } = checkReturnedHandle(base, "when-first-driven", succeeds, writes);
     if (program !== undefined) assert.equal(suspensionCount(program, base), 2);
   }
 });
@@ -1392,7 +1391,7 @@ test("a factory returns the handle formed in its own execution, not a new handle
   ]) {
     const base = await nativeInt32Input(fixture, source + before + "let held:Promise<number>;held=relay(box);" + after + "}", true, ["observe"], {}, libraries);
     for (const [timing, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
-      const program = checkReturnedHandle(base, timing, succeeds, label);
+      const { program } = checkReturnedHandle(base, timing, succeeds, label);
       if (!succeeds) continue;
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));

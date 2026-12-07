@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 
 function fieldPath(summary, id) {
@@ -30,7 +31,7 @@ export async function checkSavedReferencePresence() {
       function choose(value: Formal): boolean { return value.flag; }
       export function read(input: Holder, other: Holder): boolean { ${statements} }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", label);
     assert.deepEqual(result.diagnostics, [], label);
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -49,12 +50,12 @@ export async function checkSavedReferencePresence() {
     const storage = body.mir.locals[saved.local];
     assert.equal(storage.role.kind, label === "copied into a placed initializer" ? "capture" : "user", label);
 
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.instance.body);
     const path = id => fieldPath(summary, id);
     assert.deepEqual(summary.parameters[0].reads.paths.map(path), [["part"], ["part", "flag"]], label);
     assert.deepEqual(summary.parameters[1].reads.paths, [], label);
     if (body !== read) {
-      const placed = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+      const placed = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
       const requirement = placed.initialization.points.find(point => point.kind === "field-need");
       assert.deepEqual(requirement?.subject, { kind: "capture", index: storage.role.index }, label);
       assert.deepEqual(fieldPath(placed, requirement.path), ["flag"], label);
@@ -89,12 +90,12 @@ export async function checkDeclaredNullableReferenceStorage() {
   for (const [label, params, statements, paths, role, writesAbsence = false] of cases) {
     const input = analysisInput(source, "sdk-minimal",
       `type Box = { flag: boolean }; export function read(${params}): boolean { ${statements} }`, ["read"]);
-    const program = analyzeHostProgram(input);
+    const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(program.kind, "ok", label);
     assert.deepEqual(program.diagnostics, [], label);
     const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
-    const summary = program.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    const summary = programSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     assert.deepEqual(summary.parameters[0].reads.paths.map(id => fieldPath(summary, id).join(".")).sort(), paths, label);
     const checks = body.mir.blocks.filter(block => block.terminator.kind === "check");
     assert.equal(checks.length, role === null ? 0 : 1, label);

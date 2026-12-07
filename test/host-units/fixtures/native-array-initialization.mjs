@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 import { nativeInt32Input } from "./native-int32-input.mjs";
@@ -59,7 +60,7 @@ export async function nativeArrayInitialization() {
 export async function checkNativeArrayFacts() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const input = await selectedArrayInput(await loadFrontFixture(), rangedSource, ["ranged"]);
-  const answer = analyzeHostProgram(input);
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
@@ -71,7 +72,7 @@ export async function checkNativeArrayFacts() {
   const allocations = facts.arena.producers.filter(producer => producer.kind === "allocation");
   assert.equal(allocations.length, 1);
   assert.deepEqual(allocations[0].at, { kind: "node", node: { kind: "body", value: start.terminator.tir } });
-  const summary = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
+  const summary = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
   assert.ok(summary.arena.boundProducers.some(row => row.producer === allocations[0].id));
   assert.equal(summary.unwinds, true);
 }
@@ -213,7 +214,7 @@ export async function checkNativeArrayAlternatives() {
       return result.length;
     }
   `, ["mixed"]);
-  const answer = analyzeHostProgram(input);
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.filter(row => row.kind === "selected");
@@ -223,9 +224,9 @@ export async function checkNativeArrayAlternatives() {
   const signature = call.callee.resolution.decision.api.declaration;
   const chosen = selected.find(row => row.tir.owner === signature);
   assert.ok(chosen);
-  const summary = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === chosen.tir.body);
+  const summary = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === chosen.tir.body);
   const [facts] = initializer.facts;
-  const outcome = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === initializer.tir.body);
+  const outcome = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === initializer.tir.body);
   const result = outcome.arena.origins[outcome.result];
   assert.equal(result.producers.length, 2);
   const kinds = result.producers.map(bound => {
@@ -288,7 +289,7 @@ export async function checkBorrowedNativeArrayReturn() {
       return returned.length;
     }
   `, ["read"]);
-  const answer = analyzeHostProgram(input);
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "CallExpression");
@@ -296,7 +297,7 @@ export async function checkBorrowedNativeArrayReturn() {
   const block = caller.mir.blocks.find(row => row.terminator.kind === "call");
   assert.equal(block.terminator.callee.kind, "direct");
   const selected = block.terminator.callee.resolution.activation;
-  const summary = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.body);
+  const summary = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.body);
   const result = summary.arena.origins[summary.result];
   assert.equal(result.includesAbsence, false);
   assert.deepEqual(result.producers.map(id => {
@@ -305,7 +306,7 @@ export async function checkBorrowedNativeArrayReturn() {
   }), [["parameter", 0, null]]);
   const [facts] = caller.facts;
   assert.equal(facts.arena.producers.some(row => row.kind === "allocation" || row.kind === "created-call-result"), false);
-  const completed = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tir.body);
+  const completed = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tir.body);
   assert.deepEqual(completed.arena.origins[completed.result].producers.map(id => {
     const producer = completed.arena.producers[completed.arena.boundProducers[id].producer];
     return [producer.kind, producer.path];

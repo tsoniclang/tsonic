@@ -3,6 +3,7 @@ import { instanceKey, viewTypes } from "../../packages/host/dist/ir-types/index.
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { publishHostProgram } from "../../packages/host/dist/pipeline/publication.js";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { checkActualBodyRoundCuts } from "./fixtures/body-round-cuts.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analyzeProjectedCellInput as stage, projectedCellInput } from "./fixtures/facts-verification.mjs";
@@ -33,9 +34,9 @@ export async function checkReceiverFieldExits() {
       class Box { ${constructor} read(): boolean { return this.flag; } }
       export function run(flag: boolean, stop: boolean): boolean { return ((new Box(flag, stop)).read)(); }
     `, ["run"]);
-    const { actual, account, typed } = await stage(input);
-    const selected = [...actual.summaries.values()].map(answer => answer.value).find(summary => !("kind" in summary)
-      && summary.key.kind === "body" && viewTypes(typed.source.types).signatures[summary.signature].kind === "construct");
+    const { actual, account, typed, summaries } = await stage(input);
+    const selected = summaries.find(summary => summary.key.kind === "body"
+      && viewTypes(typed.source.types).signatures[summary.signature].kind === "construct");
     assert.equal(selected.returns, true);
     assert.equal(selected.unwinds, true);
     const [written] = selected.contentsOnReturn;
@@ -66,8 +67,8 @@ export async function checkReceiverFieldExits() {
 export async function checkReturningField() {
   for (const binding of ["let item:Box; item = make(choice);", "const item = make(choice);"]) {
     const input = await specimen("if (choice) item.flag = true; else item.flag = false;", binding);
-    const { typed, account, actual } = await stage(input);
-    const factory = factoryOf([...actual.summaries.values()].map(answer => answer.value).filter(value => !("kind" in value)));
+    const { typed, account, actual, summaries } = await stage(input);
+    const factory = factoryOf(summaries);
     const { cell, value, path } = factory.completionCells[0];
     const projected = factory.arena.cells[cell];
     assert.equal(projected.role.path, path);
@@ -80,9 +81,6 @@ export async function checkReturningField() {
     assert.equal(projected.role.anchor.exit, "return");
     assert.equal(projected.role.anchor.value, value);
     const elected = succeed(publishHostProgram(input, typed, actual, account));
-    const final = factoryOf(elected.index.summaries);
-    assert.equal(final === factory, true, "publication borrows the actually produced summary");
-    assert.equal(final.arena.cells[final.completionCells[0].cell].role.path, path);
     const live = elected.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
     assert.equal(live.some(body => body.facts.some(facts => facts.arena.cells.some(row => row.role.kind === "projected"
       && row.occurrence.source.kind === "application"))), true);
@@ -101,9 +99,9 @@ export async function checkReturnedConstructionField() {
     }
     export function run(flag: boolean): boolean { const box = make(flag); return box.flag; }
   `, ["run"]);
-  const { actual } = await stage(input);
-  const summary = [...actual.summaries.values()].map(answer => answer.value).find(value => !("kind" in value)
-    && value.completionCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
+  const { actual, summaries } = await stage(input);
+  const summary = summaries.find(value =>
+    value.completionCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
   const decoded = structuredClone(summary);
   const candidate = decoded;
   const [result] = candidate.completionCells;
@@ -133,8 +131,8 @@ export async function checkReturnedConstructionField() {
 
 export async function checkCrossedReferent() {
   const input = await specimen("let peer:Box; peer = new Box(); peer.flag = choice; item.flag = choice;", "const item = make(choice);");
-  const { actual } = await stage(input);
-  const factory = factoryOf([...actual.summaries.values()].map(answer => answer.value).filter(value => !("kind" in value)));
+  const { actual, summaries } = await stage(input);
+  const factory = factoryOf(summaries);
   const decoded = structuredClone(factory);
   const candidate = decoded;
   const returned = candidate.arena.origins[candidate.result];
@@ -165,8 +163,7 @@ export async function checkCrossedProvided() {
       return first.flag !== second.flag;
     }
   `, ["use"]);
-  const { actual, typed, account } = await stage(input);
-  const summaries = [...actual.summaries.values()].map(answer => answer.value).filter(value => !("kind" in value));
+  const { actual, typed, account, summaries } = await stage(input);
   const first = factoryOf(summaries);
   const executions = summaries.filter(value => value.key.kind === "body"
     && value.key.execution.instance.body === first.key.execution.instance.body);
@@ -194,8 +191,8 @@ export async function checkMissingWrite() {
 export async function checkProjectedRoundCuts() {
   const input = await specimen("if (choice) item.flag = true; else item.flag = false;", "const item = make(choice);");
   const reached = await checkActualBodyRoundCuts(async () => {
-    const { actual } = await stage(input);
-    const factory = factoryOf([...actual.summaries.values()].map(answer => answer.value).filter(value => !("kind" in value)));
+    const { actual, summaries } = await stage(input);
+    const factory = factoryOf(summaries);
     assert.equal(factory.contentsOnReturn.length, 1);
     assert.equal([...actual.facts.values()].some(facts => facts.arena.cells.some(row =>
       row.role.kind === "projected" && row.occurrence.source.kind === "application")), true);
@@ -214,10 +211,11 @@ export async function checkNullableNominalReturn() {
       return undefined;
     }
   `, ["make"]);
-  let result;
+  let captured;
   const reached = await checkActualBodyRoundCuts(() => {
-    result = succeed(analyzeHostProgram(input));
+    captured = observeAnalysis(() => analyzeHostProgram(input));
   }, ({ tir }) => tir.root.kind === "Block");
+  const result = succeed(captured.result);
   assert.deepEqual(reached, [["Block", 2]]);
   const chapter = result.modules.find(module => module.module === input.snapshot.entryPoint);
   const declaration = readyModuleStatements(readyModuleRoot(chapter.tree))
@@ -228,7 +226,7 @@ export async function checkNullableNominalReturn() {
   assert.deepEqual(conversions.map(row => row.value.operation.decision.operation.embedding.conversion).sort(),
     ["absence", "absence", "union-injection"]);
   assert.equal(body.mir.constants.filter(row => row.value.kind === "literal" && row.value.value.kind === "absence").length, 1);
-  const summary = result.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+  const summary = captured.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
   assert.equal(summary.returns, true);
   const origins = summary.arena.origins[summary.result];
   assert.equal(origins.kind, "complete");
@@ -249,8 +247,9 @@ export function checkProducedNullableReturn(kind) {
       return null;
     }
   `, ["make"]);
-  const result = succeed(analyzeHostProgram(input));
-  const summary = result.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";make];function;0]"));
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  succeed(result);
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";make];function;0]"));
   assert.equal(summary.returns, true);
   const value = summary.arena.origins[summary.result];
   assert.equal(value.kind, "complete");

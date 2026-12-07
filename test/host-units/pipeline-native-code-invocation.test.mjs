@@ -4,6 +4,7 @@ import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
@@ -23,9 +24,9 @@ function stages(input) {
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const analyzed = analyzeTypedSource(input, typed.value, account);
+  const { result: analyzed, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
-  return { captured: captured.value, typed: typed.value, analyzed: analyzed.value };
+  return { captured: captured.value, typed: typed.value, analyzed: analyzed.value, inventory };
 }
 
 test("native code delivered to one physical formal invokes only the reached capture-free child", async () => {
@@ -41,8 +42,7 @@ test("native code delivered to one physical formal invokes only the reached capt
       return first || second;
     }
   `, ["main"]));
-  const { captured, analyzed } = stages(input);
-  const { inventory } = analyzed;
+  const { captured, inventory } = stages(input);
   const module = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [held, main] = module.tree.statements.nodes;
   const through = held.members.nodes[1];
@@ -105,13 +105,13 @@ export function main(): float64 {
       ...snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 9007199254740991 },
   } }, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) });
-  const { captured, analyzed } = stages(input);
+  const { captured, analyzed, inventory } = stages(input);
   const checked = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [, , square, tagged, , , pick, run] = checked.tree.statements.nodes;
   const map = tagged.members.nodes[1];
   const callbacks = run.body.statements.nodes.slice(0, 2).map(statement =>
     statement.declarationList.declarations.nodes[0].initializer.expression.arguments.nodes[0].tsonic.body);
-  const edges = analyzed.inventory.dependencies;
+  const edges = inventory.dependencies;
   const reached = edges.filter(edge => edge.reason === "code" && edge.at.body === map.tsonic.body);
   assert.deepEqual(reached.map(edge => edge.target.execution.instance.body), callbacks);
   assert.equal(reached[0].dependent.instance.bindings.bindings.classBindings[0].type
@@ -152,12 +152,12 @@ const directSource = `
 test("the actual receiverless callable supplies its callback formal without assuming the callable environment", async () => {
   const fixture = await loadFrontFixture();
   const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", directSource, ["main"]));
-  const { captured, analyzed } = stages(input);
+  const { captured, analyzed, inventory } = stages(input);
   const checked = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [, through, main] = checked.tree.statements.nodes;
   const returned = main.body.statements.nodes[0].expression;
   const callbacks = [returned.left, returned.right].map(row => row.arguments.nodes[1].tsonic.body);
-  const direct = analyzed.inventory.dependencies.filter(edge => edge.reason === "code" && edge.at.body === through.tsonic.body);
+  const direct = inventory.dependencies.filter(edge => edge.reason === "code" && edge.at.body === through.tsonic.body);
   assert.deepEqual(direct.map(edge => edge.target.execution.instance.body), callbacks);
   assert.equal(direct.every(edge => edge.dependent.environment.receiver === null
     && edge.dependent.environment.formals[0].kind === "code" && edge.dependent.environment.formals[0].formal === 1), true);

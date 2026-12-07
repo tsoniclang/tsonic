@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { loadFrontFixture, navigationCapture } from "./front/checked-module.mjs";
+import { observeAnalysis } from "./analysis-observations.mjs";
 import { analyzeHostProgram } from "../../../packages/host/dist/pipeline/index.js";
 
 const limits = {
@@ -52,14 +53,13 @@ export async function analyzeOptionalSource(source, dependencies = {}, entries =
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source, ...dependencies },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     externalEntries: entries.map(name => ({ module: entry, name })) });
-  return analyzeHostProgram({ snapshot, extensions: fixture.front.createCheckerExtensions([]), limits });
+  return observeAnalysis(() => analyzeHostProgram({ snapshot, extensions: fixture.front.createCheckerExtensions([]), limits }));
 }
 
 export async function checkOptionalDefault(mode) {
-  const program = await analyzeOptionalSource(mode === "null" ? explicitNull : choose + "\n" + calls[mode], {}, ["call", "choose"]);
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(mode === "null" ? explicitNull : choose + "\n" + calls[mode], {}, ["call", "choose"]);
   assert.equal(program.kind, "ok", program.kind === "ok" ? undefined : JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
-  assert.ok(index.dependencyInventory);
   const active = modules.flatMap(module => module.bodies).filter(body => body.kind === "selected" && body.tir.root.kind === "Block");
   const callee = active.find(body => body.tir.params.length === 1);
   const caller = active.find(body => body.tir.params.length === 0);
@@ -98,7 +98,7 @@ export async function checkOptionalDefault(mode) {
   assert.ok(initialized);
   const entry = callee.mir.blocks[initialized.block].terminator;
   assert.equal(entry.kind === "call" && entry.callee.kind === "body" && entry.callee.instance.body === formal.initializer, provided === 0);
-  const bodyEdges = index.dependencyInventory.dependencies;
+  const bodyEdges = inventory.dependencies;
   assert.equal(bodyEdges.some(edge => edge.dependent.instance.body === caller.instance.body && edge.reason === "initializer"
     && edge.target.kind === "body" && edge.target.execution.instance.body === formal.initializer), provided === 0);
 
@@ -137,11 +137,11 @@ export async function checkOptionalDefault(mode) {
       assert.equal(statement.value.operand.kind, "place");
     }
   }
-  const callerSummary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const callerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   const returned = callerSummary.arena.origins[callerSummary.result];
   assert.deepEqual(returned.producers, []);
   assert.equal(returned.includesAbsence, absence);
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.provided === provided
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.provided === provided
     && row.key.execution.instance.body === callee.instance.body);
   assert.ok(summary);
   const result = summary.arena.origins[summary.result];

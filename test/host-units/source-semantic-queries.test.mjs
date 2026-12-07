@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -301,7 +302,7 @@ test("a generator returning its opaque sent value keeps resume and consumer retu
   for (const channel of ["unknown", "any"]) {
     const input = await buildNativeInt32Input(fixture, `export function* stream(output:Native):Generator<Native,${channel},${channel}> {return yield output;}`,
       true, ["stream"], {}, suspensionLibrary());
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
@@ -312,7 +313,7 @@ test("a generator returning its opaque sent value keeps resume and consumer retu
       assert.deepEqual(body.mir.blocks[target].terminator.value, { kind: "place", place });
     }
     assert.notEqual(term.destination, term.return.destination);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
     const origins = summary.arena.origins[summary.result];
     assert.equal(origins.includesAbsence, true);
     const sources = origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
@@ -348,7 +349,7 @@ test("a generator returning its opaque sent value keeps resume and consumer retu
 test("a selected generator publishes a direct yield with its actual operand, resume value and consumer return", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = await directGeneratorInput();
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
@@ -376,7 +377,7 @@ test("a selected generator publishes a direct yield with its actual operand, res
   assert.notEqual(step.destination, step.return.destination);
   const block = mir.blocks.find(row => row.terminator === step).id;
   const facts = selected.facts.find(row => row.execution.provided === 2);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body && row.key.execution.provided === 2);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body && row.key.execution.provided === 2);
   assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
   const edges = await suspensionEdges(mir, facts.execution, input.limits.dataflow);
   assert.equal(edges.every(edge => edge.block === block), true);
@@ -419,9 +420,9 @@ test("reached suspension retains its live input and distinguishes an empty event
   assert.equal(capture.kind, "ok");
   const typed = typeSourceBarrier(input, capture.value, account);
   assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, account);
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { facts, mir, summaries } = analysis.value;
+  const { facts, mir } = analysis.value;
   const selected = [...facts.values()].filter(row => typed.value.bodies.get(fixture.types.instanceKey(row.execution.instance)).generator);
   assert.equal(selected.length, 3);
   for (const value of selected) {
@@ -429,7 +430,7 @@ test("reached suspension retains its live input and distinguishes an empty event
     const key = fixture.types.instanceKey(execution.instance);
     const body = typed.value.bodies.get(key);
     const graph = mir.get(key);
-    const summary = [...summaries.values()].find(answer => answer.value.key?.execution === execution).value;
+    const summary = summaries.find(answer => answer.key.execution === execution);
     const [lowered] = graph.blocks.filter(block => block.terminator.kind === "yield");
     assert.ok(lowered);
     if (body.owner.endsWith(";unreachable]")) {
@@ -460,13 +461,13 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
     const input = await buildNativeInt32Input(fixture, `
       export function* bare(output:Native):Generator<undefined,Native,boolean> { yield; return output; }
     `, true, ["bare"], {}, suspensionLibrary());
-    const result = analyzeHostProgram(input);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
     const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
     assert.equal(block.terminator.operand, null);
     assert.equal(body.tir.root.statements.nodes[0].expression.expression, null);
-    assert.equal(result.value.index.summaries.find(row => row.key.kind === "body"
+    assert.equal(summaries.find(row => row.key.kind === "body"
       && row.key.execution === body.facts[0].execution).suspends, true);
   });
   await tester.test("finally reads the original flag on resume, consumer return and carried failure", async () => {
@@ -640,7 +641,7 @@ test("an unopened named array rest retains one authored tail formal without acqu
   const description = captured.value.descriptions.get(checked.params[1].declaration);
   assert.equal(description.definition, checked.params[1].declaration);
   assert.equal(description.parent, checked.owner);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const published = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const instances = published.bodies.filter(row => row.instance.body === checked.body);
@@ -656,7 +657,7 @@ test("an unopened named array rest retains one authored tail formal without acqu
   assert.equal(rest.kind, "rest");
   assert.equal(rest.type, selected.tsonic.storage);
   assert.equal(terms[rest.type].kind, "array");
-  assert.equal(output.value.index.summaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
+  assert.equal(outputSummaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
 });
 
 test("external native rest uses one incoming array at both fixed counts", async () => {
@@ -2534,7 +2535,7 @@ test("a native code value keeps its actual creator through argument transport wi
   const account = createAccount(selected.limits.dataflow);
   const typed = typeSourceBarrier(selected, capture.value, account);
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const analysis = analyzeTypedSource(selected, typed.value, account);
+  const { result: analysis, inventory } = observeAnalysis(() => analyzeTypedSource(selected, typed.value, account));
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const { facts, mir } = analysis.value;
   const selectedBody = instance => typed.value.bodies.get(fixture.types.instanceKey(instance));
@@ -2559,7 +2560,7 @@ test("a native code value keeps its actual creator through argument transport wi
     assert.deepEqual(actual.tir, code.at);
     assert.deepEqual(actual.value, { kind: "closure", captures: [], instance: { body: code.creator, bindings: { kind: "parametric" } } });
     const bound = decoded.arena.boundProducers.find(row => row.producer === code.id);
-    const [edge] = analysis.value.inventory.dependencies.filter(row => row.reason === "dispatch"
+    const [edge] = inventory.dependencies.filter(row => row.reason === "dispatch"
       && row.at.body === calls[index].tir.body && row.at.node === calls[index].tir.node);
     assert.equal(selectedBody(edge.target.execution.instance).owner.endsWith("/bind]"), true);
     const argument = applied[index].arguments[0];
@@ -6631,9 +6632,9 @@ test("native string addition and compound assignment retain their operands, resu
         failure: allocationFailure === "abort" ? "abort" : "unwind" });
     }
     assert.deepEqual(selections[0].operands, [expression.left.tsonic.convertedType, expression.right.tsonic.convertedType]);
-    const analysis = analyzeTypedSource(input, ready.value, account);
+    const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, ready.value, account));
     assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-    const { mir, facts, summaries } = analysis.value;
+    const { mir, facts } = analysis.value;
     const factsRow = [...facts.values()].find(row => row.execution.instance.body === accumulate.body);
     const graph = mir.get(fixture.types.instanceKey(factsRow.execution.instance));
     const computed = factsRow.arena.producers.filter(row => row.kind === "immutable-operation-result");
@@ -6648,13 +6649,12 @@ test("native string addition and compound assignment retain their operands, resu
       assert.equal(term.unwind.kind === "abort", allocationFailure === "abort");
       assert.equal(row.path, null);
     }
-    const summary = [...summaries.values()].map(answer => answer.value)
-      .find(row => row.key.kind === "body" && row.key.execution.instance.body === accumulate.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === accumulate.body);
     const returned = summary.arena.origins[summary.result].producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
     assert.deepEqual(returned.map(row => [row.kind, row.at?.node]), [["immutable-operation-result", protectedStatement.finallyBlock.statements.nodes[0].expression.id]]);
     const resultKinds = name => {
       const body = bodies.find(row => row.owner.endsWith(`;${name}]`));
-      const answer = [...summaries.values()].map(row => row.value).find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
+      const answer = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
       return answer.arena.origins[answer.result].producers.map(bound => answer.arena.producers[answer.arena.boundProducers[bound].producer].kind).sort();
     };
     assert.deepEqual(resultKinds("forward"), ["immutable-call-result"]);
@@ -6682,10 +6682,10 @@ test("forming a source handle returns its bound value independently of its compu
     const account = createAccount(input.limits.dataflow);
     const typed = typeSourceBarrier(input, captured.value, account);
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const analysis = analyzeTypedSource(input, typed.value, account);
+    const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
     assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-    const { summaries, mir } = analysis.value;
-    const selected = name => [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
+    const { mir } = analysis.value;
+    const selected = name => summaries.find(value => value.key.kind === "body"
       && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(`;${name}]`));
     const computation = selected("build");
     assert.equal(computation.returns, finite);
@@ -6730,10 +6730,9 @@ test("escaping handles of one suspended body retain their separate supplied and 
     assert.equal(captured.kind, "ok");
     const typed = typeSourceBarrier(input, captured.value, account);
     assert.equal(typed.kind, "ok");
-    const analyzed = analyzeTypedSource(input, typed.value, account);
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
     assert.equal(analyzed.kind, "ok");
-    const { summaries } = analyzed.value;
-    const actual = [...summaries.values()].map(answer => answer.value).filter(summary => summary.key.kind === "body");
+    const actual = summaries.filter(summary => summary.key.kind === "body");
     const selected = name => actual.filter(summary => typed.value.bodies.get(fixture.types.instanceKey(summary.key.execution.instance)).owner.endsWith(";" + name + "]"));
     const maker = structuredClone(selected("make")[0]);
     const read = selected("read").map(summary => summary.key.execution).sort((left, right) => left.provided - right.provided);
@@ -6770,10 +6769,9 @@ test("a suspended static write belongs only to the escaping handle's correspondi
     assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
     const typed = typeSourceBarrier(input, capture.value, account);
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const analyzed = analyzeTypedSource(input, typed.value, account);
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const { summaries } = analyzed.value;
-    const caller = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
+    const caller = summaries.find(value => value.key.kind === "body"
       && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
     const { cells, points, rows } = caller.initialization;
     assert.deepEqual(cells.map(id => caller.arena.cells[id].role.declaration.definition.endsWith(";written]")), [true]);
@@ -7016,10 +7014,9 @@ test("escaped cell needs keep the sibling write at the original read and the act
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, account);
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { summaries } = analysis.value;
-  const selected = name => [...summaries.values()].map(answer => answer.value).find(value =>
+  const selected = name => summaries.find(value =>
     value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";" + name + "]"));
   for (const [name, kind] of [["make", "drive-cell-need"], ["relay", "drive-cell-need"], ["observe", "need"]]) {
     const parsed = structuredClone(selected(name));
@@ -7070,10 +7067,9 @@ test("a fresh ordinary call result cannot supply either exit of a suspended hand
     const account = createAccount(input.limits.dataflow);
     const typed = typeSourceBarrier(input, captured.value, account);
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const analyzed = analyzeTypedSource(input, typed.value, account);
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const { summaries } = analyzed.value;
-    const summary = [...summaries.values()].map(answer => answer.value).find(value =>
+    const summary = summaries.find(value =>
       value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
     const producer = summary.arena.producers.find(row => row.kind === "created-call-result");
     const bound = summary.arena.boundProducers.find(row => row.producer === producer.id);

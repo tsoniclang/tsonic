@@ -11,7 +11,7 @@ function originValue(arena, origins) {
 }
 
 export async function checkOptionalReferenceDefault() {
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(
     "export function select(fallback: string, value: string | undefined = fallback): string | undefined { return value; }\n"
     + "export function omit(fallback: string, supplied: string): string | undefined { return select(fallback); }\n"
     + "export function present(fallback: string, supplied: string): string | undefined { return select(fallback, supplied); }\n"
@@ -39,7 +39,7 @@ export async function checkOptionalReferenceDefault() {
   assert.equal(converted.role, "initialization");
   assert.equal(converted.operation.decision.operation.embedding.conversion, "union-injection");
   const capture = { absence: false, actors: [{ kind: "capture", index: 0, path: null }] };
-  const initializerSummary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === initializer.facts[0].execution);
+  const initializerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution === initializer.facts[0].execution);
   assert.deepEqual(originValue(initializerSummary.arena, initializerSummary.result), capture);
 
   assert.deepEqual(callee.mir.entries.map(entry => entry.provided), [2, 1]);
@@ -56,7 +56,6 @@ export async function checkOptionalReferenceDefault() {
   const absent = { absence: true, actors: [] };
   const callers = active.filter(body => body !== callee && body.tir.root.kind === "Block");
   assert.equal(callers.length, 3);
-  assert.ok(index.dependencyInventory);
   const exits = [];
   for (const caller of callers) {
     const call = caller.tir.root.statements.nodes[0].expression;
@@ -74,7 +73,7 @@ export async function checkOptionalReferenceDefault() {
     const operation = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id).terminator;
     assert.deepEqual(operation.arguments.map(argument => argument.kind), provided === 1 ? ["value", "omitted"] : ["value", "value"]);
     const facts = caller.facts[0];
-    const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+    const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
     assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target),
       [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     assert.deepEqual(edges.filter(edge => edge.reason === "initializer").map(edge => edge.target),
@@ -89,7 +88,7 @@ export async function checkOptionalReferenceDefault() {
       assert.equal(value.kind, "provided");
       assert.deepEqual(originValue(facts.arena, value.origins), expected);
     }
-    const summary = index.summaries.find(summary => summary.key.kind === "body"
+    const summary = summaries.find(summary => summary.key.kind === "body"
       && summary.key.execution.instance.body === caller.instance.body && summary.key.execution.provided === 2);
     assert.deepEqual(originValue(summary.arena, summary.result), expected);
     assert.deepEqual(summary.retention.map(row => [row.source, row.into]), summary.arena.origins[summary.result].producers

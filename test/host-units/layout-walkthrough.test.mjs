@@ -244,14 +244,15 @@ test("the early enum producer observes the two actual layout descriptors, includ
     events.push({ kind: "flow" });
     return converge(...args);
   };
-  let result;
+  let observed;
   try {
-    result = analyzeHostProgram(input);
+    observed = observeAnalysis(() => analyzeHostProgram(input));
   } finally {
     pipelineWiring.metadata.observeLayout = observe;
     pipelineWiring.liveness.analyzeStorageUse = liveness;
     pipelineWiring.summaries.convergeComponent = converge;
   }
+  const { result, inventory } = observed;
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   assert.equal(events.some(event => event.kind === "flow"), true);
   assert.equal(events.some(event => event.kind === "liveness"), true);
@@ -283,7 +284,7 @@ test("the early enum producer observes the two actual layout descriptors, includ
     ["Bytes.Padded", ["floating", "float64", 0x4020000000000000n]],
     ["Bytes.Stride", ["floating", "float64", 0x4020000000000000n]],
   ]));
-  assert.equal(index.dependencyInventory.operations.some(operation => operation.kind === "body" &&
+  assert.equal(inventory.operations.some(operation => operation.kind === "body" &&
     decodeBodyId(operation.execution.instance.body).value.role === "enum-member-initializer"), false);
 });
 
@@ -721,3 +722,4 @@ test("a real early evaluator work cut escapes unchanged without entering geometr
   assert.equal(diagnostic.source, "evaluate");
   assert.deepEqual(diagnostic.arguments, [{ kind: "text", value: "evaluation.maximumSteps" }, { kind: "number", value: 0 }]);
 });
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";

@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
 
@@ -33,7 +34,7 @@ export async function checkHeldFieldBinding() {
   const actualField = fieldOf(child, 0);
   const oppositeField = fieldOf(decoy, 0);
   assert.notEqual(actualField, oppositeField);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   for (const [callable, guardedCase] of [[required, false], [guarded, true]]) {
@@ -65,7 +66,7 @@ export async function checkHeldFieldBinding() {
     const places = selected.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
     assert.deepEqual(places.filter(row => row.base.tir.node === receiver.id).map(row => row.base.projection.member.decision.primary), [sourceField]);
     assert.deepEqual(places.filter(row => row.base.tir.node === element.id).map(row => row.base.projection.member.decision.primary), [actualField]);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
     const projected = summary.parameters[0].reads.paths.map(path => summary.arena.projections[path]);
     const leaf = projected.find(row => row.projection.member.decision.primary === actualField);
     assert.ok(leaf, "the actual input owns the selected nested read");

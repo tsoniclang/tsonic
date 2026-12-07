@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { capturedCauses } from "./fixtures/captured-causes.mjs";
@@ -845,7 +846,7 @@ test("selected native layout geometry reaches verified Program through the real 
   const dependent = `const inner = ${descriptor("8")}; export const width = measure(${descriptor("measure(inner)")});`;
   for (const [text, expectedLayouts, expectedConstants] of [[named, 1, 3], [inline, 1, 3], [dependent, 2, 6]]) {
     const input = makeInput(text, baseline);
-    const result = analyzeHostProgram(input);
+    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const data = index.metadata.find(record => record.kind === "data-layout");
@@ -870,7 +871,7 @@ test("selected native layout geometry reaches verified Program through the real 
     assert.deepEqual([observations[0].operation, observations[0].value], ["size", 8n]);
     assert.equal(layouts.some(layout => isDeepStrictEqual(layout.key, observations[0].layout.metadata)
       && layout.root === observations[0].layout.layout), true);
-    assert.equal(index.dependencyInventory.operations.every(operation => operation.kind === "body"), true);
+    assert.equal(resultInventory.operations.every(operation => operation.kind === "body"), true);
   }
   const opaque = analyzeHostProgram(makeInput(`export const width = measure(${descriptor("8", "false")});`, baseline));
   assert.equal(opaque.kind, "refused");
@@ -1467,9 +1468,9 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     pipelineWiring.summaries.convergeComponent = converge;
   }
 
-  const published = analyzeHostProgram(callInput);
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(callInput));
   assert.equal(published.kind, "ok");
-  const declaredSummary = published.value.index.summaries.find(row => row.key.kind === "declared");
+  const declaredSummary = publishedSummaries.find(row => row.key.kind === "declared");
   assert.equal(declaredSummary.key.execution.request.definition, chosen.tsonic.definition);
   assert.equal(declaredSummary.key.execution.request.bindings.kind, "instantiated");
   assert.equal(declaredSummary.key.execution.provided, 1);
@@ -1496,9 +1497,9 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     assert.equal(selection.guarantee, claimed.value.nativeGuaranteeOf(chosen.tsonic.definition));
     assert.equal(selection.guarantee?.statement ?? null, chosenStatement);
     assert.equal(selection.execution.request.definition, chosen.tsonic.definition);
-    const completed = analyzeHostProgram(input);
+    const { result: completed, summaries: completedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(completed.kind, "ok");
-    const declared = completed.value.index.summaries.find(row => row.key.kind === "declared");
+    const declared = completedSummaries.find(row => row.key.kind === "declared");
     assert.equal(declared.arena.origins[declared.result].kind, chosenStatement === null ? "open" : "complete");
     assert.equal(declared.returns && declared.unwinds, true);
   }

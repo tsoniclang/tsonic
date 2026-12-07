@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 import assert from "node:assert/strict";
 import { constructedNativeCells, constructedNativeRelations } from "./fixtures/native-cells.mjs";
@@ -510,7 +511,7 @@ test("returned Program applies the guarantee only at its selected overload of an
   assert.equal(captured.value.nativeGuaranteeOf(peerString)?.statement === foreign.data.declaredSummaries[0], true);
   assert.equal(captured.value.nativeGuaranteeOf(string), null);
   assert.equal(captured.value.nativeGuaranteeOf(peerBoolean), null);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   assert.equal(index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
@@ -520,7 +521,7 @@ test("returned Program applies the guarantee only at its selected overload of an
     assert.equal(chapter?.tree.kind, "checked-root");
     assert.deepEqual(chapter.bodies, []);
   }
-  const declared = index.summaries.filter(summary => summary.key.kind === "declared");
+  const declared = resultSummaries.filter(summary => summary.key.kind === "declared");
   assert.equal(declared.length, 3);
   assert.deepEqual(new Set(declared.map(summary => summary.key.execution.request.definition)), new Set([boolean, string, peerBoolean]));
   const bool = { kind: "primitive", primitive: "bool" };

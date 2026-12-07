@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
@@ -41,7 +42,7 @@ test("an authored overload family survives Program publication without an activa
     export function pick(value: boolean, other?: boolean): boolean { return value; }
   `;
   const input = analysisInput(fixture, "sdk-minimal", source);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
@@ -59,7 +60,7 @@ test("an authored overload family survives Program publication without an activa
   const implementationBodies = index.bodies.filter(body => body.owner === implementation.node.tsonic.definition);
   assert.equal(implementationBodies.length, 1);
   assert.equal(implementationBodies[0].kind, "template");
-  assert.equal(index.dependencyInventory.operations.length, 1);
+  assert.equal(resultInventory.operations.length, 1);
 
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
@@ -473,7 +474,7 @@ test("verified enum evaluation publishes named numeric and text constants withou
   const input = analysisInput(fixture, "sdk-minimal", 'export enum Code { Start=2, End=Start+3, Next }'
     + 'export enum Word { Yes="yes" } export enum State { Pending, Done }'
     + 'export enum Code { Other=8, OneMore } export enum Empty {}');
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
@@ -502,7 +503,7 @@ test("verified enum evaluation publishes named numeric and text constants withou
       assert.deepEqual(record.value.value, { numerator: expected, denominator: 1n, negativeZero: false });
     }
   }
-  assert.equal(index.dependencyInventory.operations.length, 1, "only the actual module initializer is a runtime operation");
+  assert.equal(resultInventory.operations.length, 1, "only the actual module initializer is a runtime operation");
   const bounded = { ...input, limits: { ...input.limits, evaluation: { ...input.limits.evaluation, maximumSteps: 0 } } };
   const refused = analyzeHostProgram(bounded);
   assert.equal(refused.kind, "refused");

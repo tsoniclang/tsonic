@@ -9,7 +9,7 @@ import type { HostAnalysisInputs } from "./contract.js";
 import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { BodyFacts, Summary } from "../ir-facts/contract.js";
+import type { BodyFacts } from "../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../ir-facts/index.js";
 
 function fail(message: string): never {
@@ -21,7 +21,7 @@ const compareText = (left: string, right: string): number => left < right ? -1 :
 export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourceBarrier,
   analysis: AnalysisBarrier, account: DataflowAccount): Result<HostProgram> {
   const unit = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
-  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
+  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
   if (setup !== null) return analysisStop(setup, unit);
   const { source } = typed;
   const bodies: BodyRecord[] = [];
@@ -111,15 +111,6 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         signature: signature.id, kind: request.endpoint });
     }
   }
-  const summaryRows: Summary[] = [];
-  const summaryAnswers = analysis.summaries.values();
-  for (let position = 0; position < analysis.summaries.size; position += 1) {
-    const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-    if (stop !== null) return analysisStop(stop, unit);
-    const answer = summaryAnswers.next();
-    if (answer.done || "kind" in answer.value.value) return fail("Publication uses only actual completed stable summary answers.");
-    summaryRows.push(answer.value.value);
-  }
   modules.sort((left, right) => compareText(left.module, right.module));
   const selectedNativeFactsKey = nativeFactsKey(inputs.snapshot.nativeFacts);
   const index: ProgramIndex = {
@@ -135,8 +126,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       return { module: module.module, package: decoded.value.package, items, exports: module.exports,
         bindings: module.bindings, checkerDiagnostics: module.checkerDiagnostics };
     }), types: viewTypes(source.types), signatures: [...signatures.values()],
-    bodies, dependencyInventory: analysis.inventory, metadata: analysis.metadata, constants: analysis.constants,
-    summaries: summaryRows,
+    bodies, metadata: analysis.metadata, constants: analysis.constants,
     diagnostics: orderDiagnostics(typed.database.diagnostics()),
     initialization: analysis.initialization,
   };

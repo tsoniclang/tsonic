@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -240,7 +241,7 @@ for (const [operator, definition] of [
       `export type Select<Key extends "done" | "next"> = ${definition};
        export function done(value: Select<"done">): boolean { return value; }
        export function next(value: Select<"next">): string { return value; }`, ["done", "next"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok");
     assert.deepEqual(result.diagnostics, []);
     const { index, modules } = result.value;
@@ -258,7 +259,7 @@ for (const [operator, definition] of [
       assert.deepEqual(index.types.terms[body.tir.completion], expected[ordinal]);
       assert.equal(body.mir.blocks.some(block => block.terminator.kind === "return"), true);
       assert.deepEqual(body.facts.map(facts => facts.execution.provided), [1]);
-      const summary = index.summaries.find(row => row.key.kind === "body"
+      const summary = resultSummaries.find(row => row.key.kind === "body"
         && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(body.facts[0].execution));
       assert.equal(summary?.returns, true);
       assert.equal(summary?.unwinds, false);

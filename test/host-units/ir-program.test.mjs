@@ -468,7 +468,7 @@ test("Program publishes the actual ready arenas, operations and default entries"
   assert.equal(accepted.kind, "ok");
   const { index, modules } = accepted.value;
   assert.equal(index.types === typeProduct.viewTypes(checked.value.types), true);
-  assert.equal(index.dependencyInventory === analyzed.value.inventory, true);
+  assert.equal("dependencyInventory" in index || "summaries" in index, false);
   assert.equal(index.initialization === analyzed.value.initialization, true);
   const main = modules.find(module => module.module === input.snapshot.entryPoint);
   assert.equal(main.tree === typed.value.modules.get(main.module).tree, true);

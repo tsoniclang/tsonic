@@ -22,7 +22,7 @@ export async function checkOptionalNoInitializer() {
     [declaration, true, null], [declaration + call(""), true, 0],
     [declaration + call("undefined"), true, 1], [required + call("undefined"), false, 1],
   ]) {
-    const program = await analyzeOptionalSource(source, {}, provided === null ? ["pass"] : ["pass", "call"]);
+    const { result: program, summaries, inventory } = await analyzeOptionalSource(source, {}, provided === null ? ["pass"] : ["pass", "call"]);
     assert.equal(program.kind, "ok");
     const { index, modules } = program.value;
     const active = modules.flatMap(module => module.bodies).filter(body => body.kind === "selected" && body.tir.root.kind === "Block");
@@ -62,7 +62,7 @@ export async function checkOptionalNoInitializer() {
       const missing = callee.facts.find(row => row.execution.provided === 0);
       assert.ok(missing);
       assert.deepEqual(missing.arena.contexts[0].arguments, [{ kind: "omitted" }]);
-      const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === missing.execution);
+      const summary = summaries.find(row => row.key.kind === "body" && row.key.execution === missing.execution);
       const returned = summary.arena.origins[summary.result];
       assert.equal(returned.includesAbsence, true);
       assert.deepEqual(returned.producers, []);
@@ -73,8 +73,7 @@ export async function checkOptionalNoInitializer() {
     }
     assert.ok(module.bodies.every(body => body.tir.root.kind === "SourceFile" || body.tir.root.kind === "Block"),
       "no initializer body is synthesized");
-    assert.ok(index.dependencyInventory);
-    const edges = index.dependencyInventory.dependencies;
+    const edges = inventory.dependencies;
     assert.equal(edges.some(edge => edge.reason === "initializer"), false);
     if (provided === null) continue;
     const caller = active.find(body => body.tir.params.length === 0);
@@ -89,7 +88,7 @@ export async function checkOptionalNoInitializer() {
     const [slot] = applied.arguments;
     assert.deepEqual(edges.filter(edge => edge.dependent.instance.body === caller.instance.body && edge.reason === "call")
       .map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.arena.origins[summary.result].includesAbsence, true);
     if (provided === 0) {
       assert.deepEqual(selected.decision.parameters, [{ kind: "omitted", parameter: 0, type: formal.type }]);
@@ -139,7 +138,7 @@ export async function checkOptionalNoInitializer() {
   assert.deepEqual(rejectedCall.tsonic.application.value.resolvedSignature, { kind: "unavailable", reason: "checker-error",
     causes: [{ kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: original } }] });
 
-  const refused = await analyzeOptionalSource(missingSource);
+  const { result: refused } = await analyzeOptionalSource(missingSource);
   assert.equal(refused.kind, "refused");
   assert.deepEqual(refused.diagnostics, missingRaw.checkerDiagnostics);
   assert.deepEqual(refused.diagnostics.map(row => row.code), [{ kind: "checker", number: 2554, rendered: "TS2554" }]);
@@ -149,7 +148,7 @@ export async function checkOptionalNoInitializer() {
 }
 
 export async function checkOptionalReferenceNoInitializer() {
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(
     "export function pass(value?: string): string | undefined { return value; }\n"
     + "export function omit(): string | undefined { return pass(); }\n"
     + "export function absent(): string | undefined { return pass(undefined); }\n"
@@ -202,11 +201,10 @@ export async function checkOptionalReferenceNoInitializer() {
   for (const facts of callee.facts) {
     const [slot] = facts.arena.contexts[0].arguments;
     assert.equal(slot.kind, facts.execution.provided === 0 ? "omitted" : "provided");
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
     checkValue(summary.arena, summary.result, facts.execution.provided === 1);
   }
-  assert.ok(index.dependencyInventory);
-  const edges = index.dependencyInventory.dependencies;
+  const edges = inventory.dependencies;
   assert.equal(edges.some(edge => edge.reason === "initializer"), false);
   const dispositions = [];
   for (const caller of bodies.filter(body => body !== callee && body.tir.root.kind === "Block")) {
@@ -239,7 +237,7 @@ export async function checkOptionalReferenceNoInitializer() {
       assert.equal(source.tsonic.conversion.operation.decision.operation.embedding.conversion, hasReference ? "union-injection" : "absence");
       checkValue(facts.arena, slot.origins, hasReference);
     }
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.key.execution.provided, hasReference ? 1 : 0);
     const retained = checkValue(summary.arena, summary.result, hasReference);
     assert.deepEqual(summary.retention.map(row => [row.source, row.into]), retained.map(bound => [bound, { kind: "return" }]));

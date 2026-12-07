@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { readyModuleRoot, readyModuleStatements } from "./chapter-syntax.mjs";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
@@ -82,7 +83,7 @@ export async function checkStaticUpdates() {
     const nativeFacts = { ...input.snapshot.nativeFacts, integerOverflow: ["decrement", "increment"]
       .map(operation => ({ carrier: "int64", operation, result: "int64", law })) };
     const active = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
-    const result = analyzeHostProgram(active);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(active));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -141,7 +142,7 @@ export async function checkStaticUpdates() {
       assert.deepEqual(write.value, { kind: "use", operand: next }, label);
       assert.equal(final.terminator.kind, "return", label);
       assert.deepEqual(final.terminator.value, postfix ? old : next, label);
-      const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+      const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
       assert.deepEqual(summary.contentsOnReturn.map(row => summary.arena.cells[row.target].role.declaration.definition),
         [resolution.declaration.owner], label);
     }
@@ -172,7 +173,7 @@ export async function checkQualifiedStaticRead() {
   for (const fromImport of [false, true]) {
     const provider = moduleOf(fromImport ? "provider" : "main");
     const selected = { ...input, snapshot: snapshot(fromImport, "export const state: boolean = true;") };
-    const result = analyzeHostProgram(selected);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(selected));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const { entries, external } = index.initialization;
@@ -191,7 +192,7 @@ export async function checkQualifiedStaticRead() {
     const load = reader.mir.blocks.flatMap(block => block.statements).find(statement => statement.tir.node === read.id
       && statement.kind === "assign" && statement.value.kind === "use");
     assert.deepEqual(load.value.operand, { kind: "place", place: places[0].id });
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === reader.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === reader.instance.body);
     const [need] = summary.initialization.points.filter(point => point.kind === "need");
     assert.deepEqual(need.witness, { read: { kind: "body", value: { body: reader.instance.body, node: read.id } }, via: [] });
     assert.deepEqual(summary.arena.cells[need.cell].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "item", value: declaration } } });

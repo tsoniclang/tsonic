@@ -9,6 +9,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 
 const sources = `
   function selected(value: Native | null = 40): Native | null { return value; }
@@ -34,15 +35,15 @@ test("WT-4 integer literal injection preserves the actual supplied and omitted e
   const fixture = await loadFrontFixture();
   const input = await nativeInt32Input(fixture, sources, true,
     ["direct", "one", "nullValue", "undefinedValue", "omitted"]);
-  const completed = analyzeHostProgram(input);
+  const { result: completed, inventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(completed.kind, "ok", completed.diagnostics[0]?.message);
-  const { modules, index: { types, dependencyInventory } } = completed.value;
+  const { modules, index: { types } } = completed.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = selectedOwner(fixture, chapter, "selected");
   assert.deepEqual(selected.facts.map(row => row.execution.provided).sort(), [0, 1]);
   const defaultBody = selected.tir.params[0].tsonic.initializer;
   assert.ok(defaultBody);
-  const edges = dependencyInventory.dependencies;
+  const edges = inventory.dependencies;
   const defaultEdges = edges.filter(row => row.dependent.instance.body === selected.tir.body
     && row.target.kind === "body" && row.target.execution.instance.body === defaultBody);
   assert.deepEqual(defaultEdges.map(row => row.dependent.provided), [0]);

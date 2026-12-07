@@ -5,7 +5,7 @@ import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../di
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import type { BodyFacts, BodyObservations, DependencyInventory, ParameterSlot, Summary,
+import type { BodyFacts, BodyObservations, ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -35,11 +35,9 @@ function fail(message: string): never {
 }
 
 export interface AnalysisBarrier {
-  readonly inventory: DependencyInventory;
   readonly mir: ReadonlyMap<string, MirBody>;
   readonly observations: ReadonlyMap<string, BodyObservations>;
   readonly facts: ReadonlyMap<string, BodyFacts>;
-  readonly summaries: ReadonlyMap<string, SummaryAnswer>;
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly initialization: ProgramInitialization;
@@ -731,6 +729,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   if (planGrowth !== null) return analysisStop(planGrowth, unit);
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
-  return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries,
+  return { kind: "ok", diagnostics, value: { mir, observations, facts,
     constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization } };
 }

@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
 
@@ -73,7 +74,7 @@ export async function checkHeldReferenceArgument() {
     assert.deepEqual(views(createAccount(input.limits.dataflow), "field"), { kind: "complete", value: null });
     if (saved) assert.deepEqual(views(createAccount(input.limits.dataflow), "initializer"), { kind: "complete", value: null });
 
-    const compiled = analyzeHostProgram(input);
+    const { result: compiled, summaries: compiledSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
     const chapter = compiled.value.modules.find(row => row.module === module.module);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === body.body);
@@ -97,7 +98,7 @@ export async function checkHeldReferenceArgument() {
         assert.equal(load.mir.blocks.filter(block => block.terminator.kind === "check").length, 1);
       }
     }
-    const summary = compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
+    const summary = compiledSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
     const readPaths = summary.parameters[0].reads.paths.map(path => summary.arena.projections[path]);
     const nested = readPaths.find(row => row.projection.member.decision.primary === field(actual, "flag"));
     assert.ok(nested, "the caller owns the actual reached child field read");
@@ -110,7 +111,7 @@ export async function checkHeldReferenceArgument() {
     if (chain) {
       const { applyValueOrigins } = await import("../../../packages/host/dist/ir-facts/apply-values.js");
       const facts = selected.facts[0];
-      const source = compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === placed.body);
+      const source = compiledSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === placed.body);
       const callBlock = selected.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body"
         && row.terminator.callee.instance.body === placed.body);
       const context = facts.arena.contexts.find(row => row.captures.length === 1 && "origins" in row.captures[0]);

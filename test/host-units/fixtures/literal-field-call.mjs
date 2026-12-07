@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
 
@@ -77,7 +78,7 @@ export async function checkLiteralFieldCall(kind = "text") {
       { kind: "complete", value: null });
   }
 
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selectedFormal = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === formal.tsonic.body);
@@ -95,7 +96,7 @@ export async function checkLiteralFieldCall(kind = "text") {
   assert.equal(call.arguments[0].operand.kind, "place");
 
   assert.equal(call.arguments[0].passing, "by-value");
-  const callerSummary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tsonic.body);
+  const callerSummary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tsonic.body);
   const reads = callerSummary.parameters[0].reads;
   assert.equal(reads.kind, "complete");
   assert.deepEqual(reads.paths.map(path => callerSummary.arena.projections[path].projection.member.decision.primary), [callerField]);

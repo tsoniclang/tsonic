@@ -1,8 +1,8 @@
 import type { Diagnostic } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
 import type { HirModuleBinding, HirModuleExport } from "../ir-hir/contract.js";
-import type { ArtifactBindings, BodyInstance, ConstValue, ConstantReference, Execution, TypeTable } from "../ir-types/contract.js";
-import type { DependencyInventory, MetadataRecord, ModuleStaticCellRef, Summary } from "../ir-facts/contract.js";
+import type { ArtifactBindings, BodyInstance, ConstValue, ConstantReference, DeclarationRequest, Execution, TypeTable } from "../ir-types/contract.js";
+import type { MetadataRecord } from "../ir-facts/contract.js";
 
 export interface PackageExport {
   readonly specifier: string;
@@ -62,7 +62,7 @@ export interface ResolvedExternalEntry {
   readonly module: ModuleId;
   readonly name: string;
   readonly definitions: readonly [DefId, ...DefId[]];
-  readonly storage: readonly ModuleStaticCellRef[];
+  readonly storage: readonly DeclarationRequest[];
 }
 
 export interface ProgramInitialization {
@@ -80,9 +80,7 @@ export interface ProgramIndex {
   readonly types: TypeTable;
   readonly signatures: readonly SignatureRecord[];
   readonly bodies: readonly BodyRecord[];
-  readonly dependencyInventory: DependencyInventory;
   readonly metadata: readonly MetadataRecord[];
-  readonly summaries: readonly Summary[];
   readonly constants: readonly ConstantRecord[];
   readonly diagnostics: readonly Diagnostic[];
   readonly initialization: ProgramInitialization;

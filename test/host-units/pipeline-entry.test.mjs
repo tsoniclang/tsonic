@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { readyDefaultRoot, readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
 import { createAccount as createDataflowAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -280,7 +281,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   } });
   const work = 129002;
   const records = 17518;
-  const result = run(work, records);
+  const { result, summaries } = observeAnalysis(() => run(work, records));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
@@ -325,7 +326,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
     assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), [[0, 0, 0], [1, 0, 1], [2, 1, null]]);
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
-  checkFormalFieldRequirements(result.value, 3, 0);
+  checkFormalFieldRequirements(summaries, 3, 0);
   const { measureHostAnalysis } = await import("./fixtures/front/analysis-input.mjs");
   const { work: exactWork, entries: exactRecords } = await measureHostAnalysis(input);
   assert.equal(run(exactWork, exactRecords).kind, "ok");
@@ -516,9 +517,9 @@ test("native tuple absence belongs to its actual projected value, not the produc
     export function whole(flag: boolean): readonly [null, boolean] { return [null, flag] as const; }
   `, ["mixed", "identity", "supplied", "leaf", "whole"]);
   const native = input.snapshot.nativeFacts;
-  const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: {
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: {
     ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }],
-  } } });
+  } } }));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
@@ -546,7 +547,7 @@ test("native tuple absence belongs to its actual projected value, not the produc
   }
   for (const [name, expected] of [["leaf", true], ["whole", false]]) {
     const body = bodyOf(name);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
     assert.equal(summary.returns, true);
     const origins = summary.arena.origins[summary.result];
     assert.deepEqual([origins.producers, origins.includesAbsence], [[], expected]);
@@ -563,9 +564,9 @@ test("inferred nested binding constructs the native read tuple rather than the s
     export function annotated(flag: boolean): null { const [[absent, other]]: readonly [readonly [null, boolean]] = [[null, flag]]; return absent; }
   `, ["plain", "asserted", "hole", "annotated"]);
   const nativeFacts = input.snapshot.nativeFacts;
-  const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: {
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: {
     ...nativeFacts, carrierHolding: [...nativeFacts.carrierHolding, { carrier: "tuple", holding: "in-place" }],
-  } } });
+  } } }));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
@@ -586,7 +587,7 @@ test("inferred nested binding constructs the native read tuple rather than the s
     assert.equal(tuple.readonly, name === "annotated", name);
     assert.equal(outerTuple.elements[ordinal].type, inner.tsonic.type, name);
     assert.deepEqual(tuple.elements.map(slot => slot.kind), ["required", "required"], name);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
     assert.equal(summary.returns, true, name);
     assert.equal(summary.arena.origins[summary.result].includesAbsence, true, name);
   }
@@ -1078,11 +1079,11 @@ test("projected reference reads retain their root and checked presence removes o
   ]) {
     const input = analysisInput(fixture, "sdk-minimal",
       `export function read(holder: { child: ${carrier} }): boolean { ${body} }`, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && row.key.execution.instance.body === selected.instance.body && row.key.execution.provided === 1);
     const [holder] = summary.parameters;
     assert.deepEqual(holder.slot, { kind: "parameter", index: 0 });
@@ -1125,12 +1126,12 @@ test("projected formal Origins survive summary publication without caller-local 
       return false;
     }
   `, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
   const body = selected.facts.find(row => row.execution.provided === 2).arena;
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === selected.instance.body && row.key.execution.provided === 2).arena;
   assert.equal(body.producers.some(row => row.kind === "local"), true);
   assert.equal(summary.producers.some(row => row.kind === "local"), false);
@@ -1159,7 +1160,7 @@ test("a pure call or a descendant write preserves the actual parent presence gua
         return false;
       }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
@@ -1167,7 +1168,7 @@ test("a pure call or a descendant write preserves the actual parent presence gua
     const checks = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "check");
     assert.equal(checks.length, count);
     if (count === 2) {
-      const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+      const summary = resultSummaries.find(row => row.key.kind === "body"
         && row.key.execution.instance.body === selected.instance.body);
       assert.deepEqual(summary.parameters[0].writes.paths, [1]);
       assert.equal(summary.arena.projections[1].parent, 0);
@@ -1261,7 +1262,7 @@ test("selected reference-call writes distinguish the guarded cell from siblings 
         return false;
       }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", write);
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -1273,7 +1274,7 @@ test("selected reference-call writes distinguish the guarded cell from siblings 
     const [child, flag, other] = mapping.view.fields;
     const checks = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "check");
     assert.equal(checks.length, 1);
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
     const [written] = summary.parameters[0].writes.paths;
     assert.equal(summary.parameters[0].writes.paths.length, 1, write);
     const projected = summary.arena.projections[written];
@@ -1403,7 +1404,7 @@ test("a write-only optional reference field records absence on the actual receiv
         record.field = ${absence};
       }
     `, ["clear"]);
-    const published = analyzeHostProgram(input);
+    const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
     const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
@@ -1422,7 +1423,7 @@ test("a write-only optional reference field records absence on the actual receiv
     assert.notDeepEqual(statement.value, { kind: "use", operand: { kind: "place", place: place.id } });
     assert.equal(assignment.right.tsonic.type, mir.constants.find(row => row.value.kind === "literal"
       && row.value.value.kind === "absence").type);
-    const summary = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body);
+    const summary = publishedSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body);
     const parameter = summary.parameters[0];
     assert.deepEqual(parameter.reads.paths, []);
     assert.equal(parameter.writes.paths.length, 1);
@@ -1466,7 +1467,7 @@ test("verified Typed object bindings retain a native absence split and their sep
   assert.equal(child.completion, right.tsonic.storage);
   assert.deepEqual(child.captures.map(row => row.local), [left.tsonic.declaration.local]);
 
-  const published = analyzeHostProgram(input);
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   const { index, modules } = published.value;
   const module = modules.find(module => module.module === input.snapshot.entryPoint);
@@ -1492,7 +1493,7 @@ test("verified Typed object bindings retain a native absence split and their sep
   assert.equal(present.terminator.kind, "goto");
   assert.equal(mir.blocks[absent.next].terminator.target, present.terminator.target);
   assert.equal(mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.tir.node === right.id).length, 1);
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === enclosing.body);
+  const summary = publishedSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === enclosing.body);
   assert.deepEqual(summary.parameters[0].reads.paths.map(path => summary.arena.projections[path].projection.member.decision.key.value).sort(),
     ["first", "second"]);
 
@@ -1510,7 +1511,7 @@ test("an always-present destructured field has no placed default execution edge"
         return flag;
       }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -1519,7 +1520,7 @@ test("an always-present destructured field has no placed default execution edge"
     const binding = enclosing.tir.root.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes[0];
     assert.equal(binding.tsonic.role, "field-binding");
     assert.equal(binding.tsonic.present !== null, optional);
-    const edges = index.dependencyInventory.dependencies.filter(row => row.dependent.instance.body === enclosing.tir.body);
+    const edges = resultInventory.dependencies.filter(row => row.dependent.instance.body === enclosing.tir.body);
     const terminators = enclosing.mir.blocks.map(block => block.terminator).filter(row => row.kind === "switch" || row.kind === "call");
     if (!optional) {
       assert.deepEqual(edges, []);
@@ -1554,17 +1555,17 @@ test("installed ES2024 publishes a qualified scalar indexed write and read withi
     const account = createTypedAccount(bounded);
     const typed = typeSourceBarrier(bounded, checked.value, account);
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const analyzed = analyzeTypedSource(bounded, typed.value, account);
+    const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(bounded, typed.value, account));
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
     const before = InvocationAccount.stateOf(account).work;
     const result = publishHostProgram(bounded, typed.value, analyzed.value, account);
-    return { result, publicationWork: InvocationAccount.stateOf(account).work - before, typed: typed.value, analyzed: analyzed.value };
+    return { result, summaries, publicationWork: InvocationAccount.stateOf(account).work - before, typed: typed.value, analyzed: analyzed.value };
   };
   const installed = publish(input.limits.dataflow.maximumWork);
   const smaller = { ...input, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
     libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts"]), externalEntries: input.snapshot.contributions.externalEntries }) };
   const modulesOf = run => run.snapshot.source.input.packages.modules.map(row => row.id).sort();
-  const evidence = (result, run) => {
+  const evidence = ({ result, summaries }, run) => {
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     assert.deepEqual(result.value.modules.map(chapter => chapter.module).sort(), modulesOf(run));
     const chapter = result.value.modules.find(row => row.module === run.snapshot.entryPoint);
@@ -1585,15 +1586,15 @@ test("installed ES2024 publishes a qualified scalar indexed write and read withi
     const [facts] = selected.facts;
     assert.equal(facts.execution.provided, 2);
     assert.deepEqual(facts.arena.projections.map(row => row.projection), [{ kind: "index", constant: 0n }, { kind: "index", constant: 1n }]);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body);
     const [array] = summary.parameters;
     assert.deepEqual(array, { slot: { kind: "parameter", index: 0 }, reads: { kind: "complete", paths: [1] }, writes: { kind: "complete", paths: [0] } });
     return { body, decisions };
   };
-  const actual = evidence(installed.result, input);
-  assert.deepEqual(actual, evidence(analyzeHostProgram(smaller), smaller));
+  const actual = evidence(installed, input);
+  assert.deepEqual(actual, evidence(observeAnalysis(() => analyzeHostProgram(smaller)), smaller));
   const minimal = analysisInput(fixture, "sdk-minimal", source, ["exchange"]);
-  assert.deepEqual(actual, evidence(analyzeHostProgram(minimal), minimal));
+  assert.deepEqual(actual, evidence(observeAnalysis(() => analyzeHostProgram(minimal)), minimal));
   assert.deepEqual(actual.decisions.map(({ node, ...decision }) => decision), [
     { text: "0", carrier: "array", holding: "by-reference", key: "int64", read: null, write: "bool", failure: "unwind", writeCheck: "before-value" },
     { text: "1", carrier: "array", holding: "by-reference", key: "int64", read: "bool", write: null, failure: "unwind", writeCheck: null },
@@ -1782,7 +1783,7 @@ test("only the omitted generic binding owns its ready default and required entry
     externalEntries: ["omitted", "supplied", "inferred"].map(name => ({ module: input.snapshot.entryPoint, name })),
     otherPackages: [{ root, name: "dependency", modules: { "index.ts": ["source",
       "export function choose<T>(value:T, other:T=value):T { return other; }", false] } }] });
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(row => row.module === module);
@@ -1805,7 +1806,7 @@ test("only the omitted generic binding owns its ready default and required entry
   assert.equal(initializer[0].tir.root === formal.initializer.root, true);
   assert.equal(index.types.signatures[initializer[0].tir.signature].result, formal.tsonic.storage);
   assert.deepEqual(initializer[0].mir.entries.map(entry => entry.provided), [0]);
-  assert.equal(index.dependencyInventory.dependencies.some(edge => edge.reason === "initializer"
+  assert.equal(resultInventory.dependencies.some(edge => edge.reason === "initializer"
     && edge.target.kind === "body" && sameInstance(edge.target.execution.instance, initializer[0].instance)), true);
 });
 
@@ -2681,7 +2682,7 @@ test("real public Host analysis retains an omitted initializer's actual captured
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function choose(a:boolean,b:boolean=(a=true)):boolean{return a;}", ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -2691,7 +2692,7 @@ test("real public Host analysis retains an omitted initializer's actual captured
   assert.notEqual(child, undefined);
   assert.equal(child.tir.root, readyDefaultRoot(caller.tir.params[1]));
   assert.deepEqual(child.tir.captures, [{ local: caller.tir.params[0].tsonic.local, capture: "captured-location" }]);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === child.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === child.instance.body);
   assert.notEqual(summary, undefined);
   assert.equal(summary.writes.length, 1);
   assert.deepEqual(summary.contentsOnReturn, summary.writes);
@@ -2709,7 +2710,7 @@ test("real public Host analysis transports a captured string replacement through
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function choose(a:string,replacement:string,b:string=(a=replacement)):string{return a;}", ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const caller = main.bodies.find(body => body.kind === "selected" && body.tir.params.length === 3);
@@ -2719,7 +2720,7 @@ test("real public Host analysis transports a captured string replacement through
   const source = caller.tir.params[1].tsonic.local;
   const replacement = child.tir.captures.findIndex(row => row.local.body === source.body && row.local.local === source.local);
   assert.equal(replacement >= 0, true);
-  const childSummary = result.value.index.summaries.find(row => row.key.kind === "body"
+  const childSummary = resultSummaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === child.instance.body);
   assert.equal(childSummary !== undefined, true);
   assert.equal(childSummary.writes.length, 1);
@@ -2731,7 +2732,7 @@ test("real public Host analysis transports a captured string replacement through
   assert.deepEqual(childSummary.arena.producers[bound.producer], { id: bound.producer, kind: "capture", index: replacement, path: null });
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [2, 3]);
   for (const facts of caller.facts) {
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
     const origins = summary.arena.origins[summary.result];
     assert.equal(origins.kind, "complete");
     assert.equal(origins.producers.length, 1);
@@ -2777,7 +2778,7 @@ test("real public AnalyzeHostProgram closes the exported float64 add and every a
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", undefined, ["add"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.diagnostics.some(diagnostic => diagnostic.severity === "error"), false);
   const { index, modules } = result.value;
@@ -2790,8 +2791,8 @@ test("real public AnalyzeHostProgram closes the exported float64 add and every a
   assert.equal(selected.length, 2, "actual module execution and exported function execution are both present");
   assert.equal(selected.every(body => body.instance.bindings.kind === "instantiated"), true);
   assert.equal(module.bodies.filter(body => body.kind === "template").length, 2);
-  assert.equal(index.dependencyInventory.operations.length, 2);
-  assert.equal(index.summaries.length, 2);
+  assert.equal(resultInventory.operations.length, 2);
+  assert.equal(resultSummaries.length, 2);
   const add = selected.find(body => body.tir.params.length === 2);
   assert.notEqual(add, undefined);
   assert.deepEqual(add.mir.entries.map(entry => entry.provided), [2]);
@@ -3055,7 +3056,7 @@ test("real public Host analysis reads a declared structural field through its ac
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export type Box = { flag: boolean; }; export function read(box: Box): boolean { return box.flag; }\n", ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3076,7 +3077,7 @@ test("real public Host analysis reads a declared structural field through its ac
   const held = caller.mir.places[place.base.place];
   assert.equal(caller.mir.locals[held.base.local].role.kind, "temporary");
   assert.equal(caller.mir.blocks.flatMap(block => block.statements).filter(statement => statement.kind === "assign" && statement.place === held.id).length, 1);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const [parameter] = summary.parameters;
   assert.equal(parameter.reads.kind, "complete");
   assert.deepEqual(parameter.writes, { kind: "complete", paths: [] });
@@ -3102,7 +3103,7 @@ test("a bound source class field retains its own receiver through an annotated a
       return value.flag;
     }
   `, ["write"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index } = result.value;
   const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
@@ -3118,7 +3119,7 @@ test("a bound source class field retains its own receiver through an annotated a
   assert.deepEqual(read.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
   assert.deepEqual(write.location, read.location);
   assert.equal(write.primary, read.primary);
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
   assert.deepEqual(summary.parameters.map(parameter => parameter.writes.paths.length), [1, 0, 0]);
   const [path] = summary.parameters[0].writes.paths;
   const projection = summary.arena.projections[path].projection;
@@ -3201,7 +3202,7 @@ test("a written ordinary field updates the referent and carries its exact parame
     }
     export function forward(other: Box, box: Box, value: boolean): boolean { return write(other, box, value); }
   `, ["forward"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -3213,7 +3214,7 @@ test("a written ordinary field updates the referent and carries its exact parame
     assert.ok(body);
     const facts = body.facts.find(row => row.execution.provided === 3);
     assert.ok(facts);
-    const summary = index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
     assert.deepEqual(summary.parameters.map(parameter => parameter.writes.paths.length), [0, 1, 0]);
     const [path] = summary.parameters[1].writes.paths;
@@ -3242,7 +3243,7 @@ test("a conditional field assignment retains the same qualified read and write p
     export type Box = { flag: boolean };
     export function update(box: Box, value: boolean): boolean { return box.flag ||= value; }
   `, ["update"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -3254,7 +3255,7 @@ test("a conditional field assignment retains the same qualified read and write p
   assert.equal(selection.read, expression.left.tsonic.access.read);
   assert.equal(selection.write, expression.left.tsonic.access.storage);
   const facts = body.facts.find(row => row.execution.provided === 2);
-  const summary = index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   const [field] = summary.parameters[0].writes.paths;
   assert.deepEqual(summary.parameters[0].reads.paths, [field]);
@@ -3275,7 +3276,7 @@ test("an immutable ordinary object alias reads the field of the original referen
   const source = "export type Box = { flag: boolean };"
     + "export function read(other: Box, value: Box): boolean { const alias = value; return alias.flag; }";
   const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const bodies = result.value.modules.find(module => module.module === input.snapshot.entryPoint).bodies;
   const caller = bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
@@ -3288,7 +3289,7 @@ test("an immutable ordinary object alias reads the field of the original referen
   assert.deepEqual(caller.mir.locals[capturePlace.base.local].role, { kind: "parameter", index: 1 });
   const chosen = caller.tir.root.statements.nodes.at(-1).expression;
   assert.equal(chosen.expression.text, "alias");
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   assert.equal(summary.parameters.length, 2);
   assert.deepEqual(summary.parameters[0].reads, { kind: "complete", paths: [] });
   const selected = summary.parameters[1];
@@ -3361,7 +3362,7 @@ test("a copied reference captured by a detached initializer preserves its value 
   const source = "export type Box = { flag: boolean }; "
     + "export function read(box: Box): boolean { const alias = box; const second = alias; return second.flag; }";
   const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const bodies = result.value.modules.find(module => module.module === input.snapshot.entryPoint).bodies;
   const caller = bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
@@ -3378,7 +3379,7 @@ test("a copied reference captured by a detached initializer preserves its value 
   assert.deepEqual(Object.keys(subject).sort(), ["index", "origins"]);
   const [context] = facts.arena.contexts.filter(value => "origins" in (value.captures[0] ?? {}));
   assert.deepEqual(context.captures, [{ index: 0, origins: facts.arena.contexts[0].arguments[0].origins }]);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   assert.equal(summary.parameters[0].reads.paths.length, 1);
   assert.deepEqual(summary.parameters[0].writes, { kind: "complete", paths: [] });
 });
@@ -3390,13 +3391,13 @@ for (const annotation of [": Box", ""]) test(`a mutable reference slot${annotati
     + "export function swap(before: Box, after: Box, value: boolean): boolean { "
     + `let alias${annotation} = before; alias = after; alias.flag = (alias = before, value); return alias.flag; }`;
   const input = analysisInput(fixture, "sdk-minimal", source, ["swap"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const body = modules.find(module => module.module === input.snapshot.entryPoint).bodies.find(row =>
     row.kind === "selected" && row.tir.params.length === 3);
   const facts = body.facts.find(row => row.execution.provided === 3);
-  const summary = index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary.parameters.length, 3);
   const [field] = summary.parameters[1].writes.paths;
@@ -3461,7 +3462,7 @@ test("applied field reads follow the actual forwarded object rather than the cal
     export function top(selected: Box, unused: Box): boolean { selected.flag; return forward(unused, selected); }`, ["top"]);
   const original = pipelineWiring.bodyAnalysis.analyzeBodyRound;
   let witness = null;
-  let result;
+  let observed;
   try {
     pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, round) => {
       if (round.tir.params.length === 2 && round.tir.root.statements.nodes.length === 1) {
@@ -3470,14 +3471,15 @@ test("applied field reads follow the actual forwarded object rather than the cal
       }
       return original(deps, round);
     };
-    result = analyzeHostProgram(input);
+    observed = observeAnalysis(() => analyzeHostProgram(input));
   } finally {
     pipelineWiring.bodyAnalysis.analyzeBodyRound = original;
   }
+  const { result } = observed;
   assert.equal(result.kind, "ok");
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const bodies = chapter.bodies.filter(row => row.kind === "selected" && row.tir.params.length !== 0);
-  const summaries = result.value.index.summaries.filter(row => row.key.kind === "body");
+  const summaries = observed.summaries.filter(row => row.key.kind === "body");
   const peek = bodies.find(row => row.tir.params.length === 1);
   const forward = bodies.find(row => row.tir.params.length === 2 && row.tir.root.statements.nodes.length === 1);
   const top = bodies.find(row => row.tir.params.length === 2 && row.tir.root.statements.nodes.length === 2);
@@ -3649,7 +3651,7 @@ test("real public Host analysis returns a string parameter with its actual entry
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function echo(value: string): string { return value; }\n", ["echo"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3659,7 +3661,7 @@ test("real public Host analysis returns a string parameter with its actual entry
   assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [1]);
   assert.equal(result.value.index.types.terms[callable.tir.params[0].type.tsonic.type].kind, "string");
   const facts = callable.facts[0];
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   assert.ok(summary);
   const returned = summary.arena.origins[summary.result];
   assert.equal(returned.kind, "complete");
@@ -3685,7 +3687,7 @@ test("real public Host analysis retains an authored thrown string and its actual
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function escape(value:string):never{throw value;}", ["escape"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const callable = main.bodies.find(body => body.kind === "selected" && body.tir.params.length === 1);
@@ -3694,7 +3696,7 @@ test("real public Host analysis retains an authored thrown string and its actual
   assert.equal(thrown !== undefined, true);
   assert.deepEqual(thrown.terminator.unwind, { kind: "escape" });
   const facts = callable.facts[0];
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, false);
@@ -3718,13 +3720,13 @@ test("real public Host analysis separates actual returned and thrown string form
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function choose(flag:boolean,left:string,right:string):string{if(flag){return left;}throw right;}", ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const callable = main.bodies.find(body => body.kind === "selected" && body.tir.params.length === 3);
   assert.equal(callable !== undefined, true);
   const facts = callable.facts[0];
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, true);
@@ -3753,7 +3755,7 @@ test("real public Host analysis retains an authored callee throw at its actual c
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function fail(value:string):string{throw value;}export function call(value:string):string{return fail(value);}", ["call"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const caller = main.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "call"));
@@ -3762,7 +3764,7 @@ test("real public Host analysis retains an authored callee throw at its actual c
   assert.equal(call.terminator.callee.kind, "direct");
   assert.deepEqual(call.terminator.unwind, { kind: "escape" });
   const facts = caller.facts[0];
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = resultSummaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, false);
@@ -3786,7 +3788,7 @@ test("real public Host analysis transports a string argument and return through 
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function pass(value: string): string { return value; } export function call(value: string): string { return pass(value); }\n", ["call"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -3800,7 +3802,7 @@ test("real public Host analysis transports a string argument and return through 
   assert.deepEqual(call.arguments.map(argument => [argument.kind, argument.passing]), [["value", "by-value"]]);
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1]);
   const facts = caller.facts[0];
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   assert.ok(summary);
   const origins = summary.arena.origins[summary.result];
   assert.equal(origins.kind, "complete");
@@ -3819,7 +3821,7 @@ test("real public Host analysis returns the second actual string-call argument r
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function second(left: string, right: string): string { return right; } export function call(left: string, right: string): string { return second(left, right); }\n", ["call"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -3828,7 +3830,7 @@ test("real public Host analysis returns the second actual string-call argument r
   const facts = caller.facts[0];
   const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
   assert.deepEqual(applied.arguments.map(argument => facts.arena.origins[argument.origins].producers), [[0], [1]]);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   const origins = summary.arena.origins[summary.result];
   assert.deepEqual(origins.producers, [1]);
   const bound = summary.arena.boundProducers[origins.producers[0]];
@@ -3864,7 +3866,7 @@ test("real public AnalyzeHostProgram closes supplied and omitted boolean-default
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function value(argument: boolean = true): boolean { return argument; }\n", ["value"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const module = result.value.modules.find(module => module.module === main);
@@ -3883,9 +3885,9 @@ test("real public AnalyzeHostProgram closes supplied and omitted boolean-default
   assert.equal(calls.length, 1);
   assert.equal(calls[0].terminator.callee.instance.body, initializer.instance.body);
   assert.equal(calls[0].terminator.tir.node, header.id);
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.dependent.instance.body === callable.instance.body
+  assert.equal(resultInventory.dependencies.some(edge => edge.dependent.instance.body === callable.instance.body
     && edge.dependent.provided === 0 && edge.target.kind === "body" && edge.target.execution.instance.body === initializer.instance.body), true);
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.dependent.instance.body === callable.instance.body
+  assert.equal(resultInventory.dependencies.some(edge => edge.dependent.instance.body === callable.instance.body
     && edge.dependent.provided === 1 && edge.target.kind === "body" && edge.target.execution.instance.body === initializer.instance.body), false);
 });
 
@@ -3893,7 +3895,7 @@ test("real public Host analysis retains the qualified outer parameter of a captu
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function select(a: boolean, b = a): boolean { return b; }\n", ["select"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3917,13 +3919,13 @@ test("real public Host analysis retains the qualified outer parameter of a captu
   assert.equal(mirCapture !== undefined, true);
   assert.deepEqual(mirCapture.source, callable.tir.params[0].tsonic.local);
   assert.equal(mirCapture.mode, "captured-location");
-  const childSummary = result.value.index.summaries.find(summary => summary.key.kind === "body"
+  const childSummary = resultSummaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === initializer.instance.body);
   assert.equal(childSummary !== undefined, true);
   const need = childSummary.initialization.points.find(point => point.kind === "need");
   assert.equal(need !== undefined, true);
   assert.deepEqual(need.witness.read, { kind: "body", value: { body: initializer.instance.body, node: initializer.tir.root.id } });
-  const callerSummaries = result.value.index.summaries.filter(summary => summary.key.kind === "body"
+  const callerSummaries = resultSummaries.filter(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === callable.instance.body);
   assert.deepEqual(callerSummaries.map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2]);
   assert.equal(callerSummaries.every(summary => summary.initialization.points.every(point => point.kind !== "need")), true,
@@ -3935,7 +3937,7 @@ test("real public Host analysis transports a captured string default through its
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function select(a: string, b = a): string { return b; }\n", ["select"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -3946,7 +3948,7 @@ test("real public Host analysis transports a captured string default through its
   assert.notEqual(child, undefined);
   assert.equal(child.tir.root, readyDefaultRoot(header));
   assert.deepEqual(child.tir.captures, [{ local: caller.tir.params[0].tsonic.local, capture: "captured-location" }]);
-  const summaryOf = (body, provided) => result.value.index.summaries.find(summary => summary.key.kind === "body"
+  const summaryOf = (body, provided) => resultSummaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === body && summary.key.execution.provided === provided);
   const producersOf = summary => summary.arena.origins[summary.result].producers.map(bound =>
     summary.arena.producers[summary.arena.boundProducers[bound].producer]);
@@ -3970,7 +3972,7 @@ test("real public Host analysis discharges chained captured defaults against the
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function chain(a: boolean, b = a, c = b): boolean { return c; }\n", ["chain"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3988,19 +3990,19 @@ test("real public Host analysis discharges chained captured defaults against the
     const capture = child.mir.locals.find(local => local.role.kind === "capture");
     assert.equal(capture !== undefined, true);
     assert.deepEqual(capture.source, source);
-    const summary = result.value.index.summaries.find(summary => summary.key.kind === "body"
+    const summary = resultSummaries.find(summary => summary.key.kind === "body"
       && summary.key.execution.instance.body === child.instance.body);
     assert.equal(summary !== undefined, true);
     const need = summary.initialization.points.find(point => point.kind === "need");
     assert.equal(need !== undefined, true);
     assert.deepEqual(need.witness.read, { kind: "body", value: { body: child.instance.body, node: child.tir.root.id } });
   }
-  const summaries = result.value.index.summaries.filter(summary => summary.key.kind === "body"
+  const summaries = resultSummaries.filter(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
   assert.deepEqual(summaries.map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2, 3]);
   assert.equal(summaries.every(summary => summary.initialization.points.every(point => point.kind !== "need")), true);
   for (const provided of [1, 2, 3]) {
-    const dependencies = result.value.index.dependencyInventory.dependencies.filter(edge => edge.reason === "initializer"
+    const dependencies = resultInventory.dependencies.filter(edge => edge.reason === "initializer"
       && edge.dependent.instance.body === caller.instance.body && edge.dependent.provided === provided);
     assert.equal(dependencies.length, 3 - provided);
   }
@@ -4018,7 +4020,7 @@ test("an omitted optional parameter runs its actual Boolean call and converts on
     export function suppliedUndefined(fail: boolean): boolean | null { return choose(fail, undefined); }
     export function suppliedFalse(fail: boolean): boolean | null { return choose(fail, false); }
   `, ["omitted", "suppliedNull", "suppliedUndefined", "suppliedFalse"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const main = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -4043,7 +4045,7 @@ test("an omitted optional parameter runs its actual Boolean call and converts on
   const [conversion] = initializer.mir.blocks[call.next].statements.filter(row => row.kind === "assign" && row.value.kind === "convert");
   assert.deepEqual(conversion.value.operand, { kind: "place", place: call.destination });
   assert.equal(conversion.value.to, choose.tir.completion);
-  const dependencies = index.dependencyInventory.dependencies;
+  const dependencies = resultInventory.dependencies;
   const defaults = dependencies.filter(row => row.reason === "initializer" && row.dependent.instance.body === choose.instance.body);
   assert.equal(defaults.length, 1);
   assert.equal(defaults[0].dependent.provided, 1);
@@ -4056,7 +4058,7 @@ test("an omitted optional parameter runs its actual Boolean call and converts on
     const [edge] = dependencies.filter(row => row.reason === "call" && row.dependent.instance.body === caller.instance.body);
     assert.equal(edge.target.execution.instance.body, choose.instance.body);
     assert.equal(edge.target.execution.provided, omitted ? 1 : 2);
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.returns, true);
     assert.equal(summary.unwinds, omitted);
   }
@@ -4076,7 +4078,7 @@ test("a default before a required formal does not turn a supplied absence into o
     export function suppliedValue(required: string, flag: boolean): boolean | null { return select(flag, required); }
   `;
   const input = analysisInput(fixture, "sdk-minimal", text, ["suppliedUndefined", "suppliedNull", "suppliedValue"]);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries, inventory: outputInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const { index, modules } = output.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -4087,11 +4089,11 @@ test("a default before a required formal does not turn a supplied absence into o
   const select = selected("select");
   const [before, , after] = select.tir.params;
   assert.deepEqual(select.mir.entries.map(entry => entry.provided), [3, 2]);
-  const edgesOf = body => index.dependencyInventory.dependencies.filter(row => row.dependent.instance.body === body);
+  const edgesOf = body => outputInventory.dependencies.filter(row => row.dependent.instance.body === body);
   assert.deepEqual(edgesOf(select.instance.body).filter(row => row.reason === "initializer")
     .map(row => [row.dependent.provided, row.target.execution.instance.body]), [[2, after.tsonic.initializer]]);
   assert.equal(before.initializer.kind, "checked-default");
-  assert.equal(index.summaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === before.tsonic.initializer), false);
+  assert.equal(outputSummaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === before.tsonic.initializer), false);
   assert.equal(module.bodies.some(row => row.kind === "selected" && row.instance.body === before.tsonic.initializer), false);
   const trailing = module.bodies.find(row => row.kind === "selected" && row.instance.body === after.tsonic.initializer);
   const { types } = index;
@@ -4104,7 +4106,7 @@ test("a default before a required formal does not turn a supplied absence into o
     assert.deepEqual(invocation.arguments.map(argument => argument.kind), ["value", "value", provided === 2 ? "omitted" : "value"]);
     const [edge] = edgesOf(body.instance.body).filter(row => row.reason === "call");
     assert.deepEqual(edge.target, { kind: "body", execution: { instance: select.instance, provided } });
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    const summary = outputSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     assert.equal(summary.returns, true);
     assert.equal(summary.unwinds, false);
     assert.equal(summary.arena.origins[summary.result].includesAbsence, absent);
@@ -4152,7 +4154,7 @@ test("a later default reads the current optional value in an earlier parameter, 
         changed: ${storage} = !flag ? (first = null) : first): ${storage} { return first; }
       export function maybeAbsent(input: ${carrier}, flag: boolean): ${storage} { return chooseOnBranch(input, flag, input); }
     `, ["defaulted", "suppliedNull", "suppliedUndefined", "suppliedValue", "storedAbsence", "bypassedWrite", "maybeAbsent"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -4160,7 +4162,7 @@ test("a later default reads the current optional value in an earlier parameter, 
       const declaration = readyModuleStatements(readyModuleRoot(module.tree)).find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
       return module.bodies.find(body => body.kind === "selected" && body.tir.owner === declaration.tsonic.definition);
     };
-    const summaryOf = (body, provided) => index.summaries.find(row => row.key.kind === "body"
+    const summaryOf = (body, provided) => resultSummaries.find(row => row.key.kind === "body"
       && row.key.execution.instance.body === body && row.key.execution.provided === provided);
     const choose = selected("choose");
     const earlier = choose.tir.params[1];
@@ -4174,7 +4176,7 @@ test("a later default reads the current optional value in an earlier parameter, 
     assert.equal(childResult.includesAbsence, false, "the actual caller binds the symbolic capture's absence");
     assert.equal(childSummary.initialization.points.some(point => point.kind === "need" && point.cell === location.cell), true);
     assert.equal(childSummary.retention.length, carrier === "string" ? 1 : 0);
-    const dependencies = index.dependencyInventory.dependencies;
+    const dependencies = resultInventory.dependencies;
     const checkResult = (summary, absent, includesSource) => {
       const origins = summary.arena.origins[summary.result];
       assert.equal(origins.includesAbsence, absent);
@@ -4256,7 +4258,7 @@ test(`real public Host publication orders all ${count + 1} default entries numer
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const parameters = Array.from({ length: count }, (_, index) => `argument${index}: boolean = true`).join(", ");
   const input = analysisInput(fixture, "sdk-minimal", `export function value(${parameters}): boolean { return argument0; }\n`, ["value"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4266,7 +4268,7 @@ test(`real public Host publication orders all ${count + 1} default entries numer
   assert.deepEqual(callable.mir.entries.map(entry => entry.provided), Array.from({ length: count + 1 }, (_, index) => count - index));
   assert.deepEqual(callable.facts.map(facts => facts.execution.provided), Array.from({ length: count + 1 }, (_, index) => index));
   for (let provided = 0; provided <= count; provided += 1) {
-    const dependencies = result.value.index.dependencyInventory.dependencies.filter(edge => edge.reason === "initializer"
+    const dependencies = resultInventory.dependencies.filter(edge => edge.reason === "initializer"
       && edge.dependent.instance.body === callable.instance.body && edge.dependent.provided === provided);
     assert.equal(dependencies.length, count - provided);
   }
@@ -4315,7 +4317,7 @@ test(`real public Host analysis executes an ${annotation === "" ? "inferred" : "
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function local(): boolean { const value${annotation} = true; return value; }\n`, ["local"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const module = result.value.modules.find(module => module.module === main);
@@ -4331,7 +4333,7 @@ test(`real public Host analysis executes an ${annotation === "" ? "inferred" : "
   assert.equal(callable.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"
     && block.terminator.callee.instance.body === initializer.instance.body
     && block.terminator.tir.node === declaration.id), true);
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.reason === "initializer"
+  assert.equal(resultInventory.dependencies.some(edge => edge.reason === "initializer"
     && edge.dependent.instance.body === callable.instance.body && edge.target.kind === "body"
     && edge.target.execution.instance.body === initializer.instance.body), true);
   if (annotation !== "") {
@@ -4356,7 +4358,7 @@ test("real public Host analysis discharges a body-local captured initializer thr
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function local(input: boolean): boolean { let a: boolean = input; const b: boolean = a; return b; }\n", ["local"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4378,7 +4380,7 @@ test("real public Host analysis discharges a body-local captured initializer thr
   assert.deepEqual(cell.occurrence.at, { kind: "node", node: { kind: "body", value: { body: caller.instance.body, node: declarations[0].id } } });
   assert.equal(caller.mir.blocks.some(block => block.statements.some(operation => operation.kind === "storage-live"
     && operation.local === local.id)), true);
-  const summary = result.value.index.summaries.find(summary => summary.key.kind === "body"
+  const summary = resultSummaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
   assert.notEqual(summary, undefined);
   assert.equal(summary.initialization.points.every(point => point.kind !== "need"), true);
@@ -4389,7 +4391,7 @@ test("real public Host analysis retains one current local cell across two distin
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function local(input: boolean): boolean { let a: boolean = input; const b: boolean = a; const c: boolean = a; return c; }\n", ["local"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4417,7 +4419,7 @@ test("real public Host analysis retains one current local cell across two distin
     assert.deepEqual(captured.local, source);
     assert.deepEqual(caller.mir.places[captured.place].base, cell.role);
   }
-  const summary = result.value.index.summaries.find(summary => summary.key.kind === "body"
+  const summary = resultSummaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
   assert.equal(summary !== undefined, true);
   assert.equal(summary.initialization.points.every(point => point.kind !== "need"), true);
@@ -4694,7 +4696,7 @@ test("real public Host analysis closes a direct zero-argument scalar call throug
   const { sameInstance } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function value(): boolean { return true; } export function read(): boolean { return value(); }\n", ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4710,7 +4712,7 @@ test("real public Host analysis closes a direct zero-argument scalar call throug
   assert.notEqual(callee, undefined);
   assert.notEqual(callee, caller);
   assert.equal(call.arguments.length, 0);
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.reason === "call"
+  assert.equal(resultInventory.dependencies.some(edge => edge.reason === "call"
     && sameInstance(edge.dependent.instance, caller.instance) && edge.dependent.provided === 0
     && edge.target.kind === "body" && sameInstance(edge.target.execution.instance, callee.instance)
     && edge.target.execution.provided === 0), true);
@@ -4735,14 +4737,14 @@ test("recursive executions publish one stable qualified component and no partial
   for (const [text, entry, expected] of [[finite, "fill", [[1, true, false]]], [never, "stay", [[0, false, false]]],
     [unwind, "own", [[2, false, true]]], [[left, right].join("\n"), "left", [[2, true, true], [2, true, true]]],
     [[right, left].join("\n"), "left", [[2, true, true], [2, true, true]]]]) {
-    const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, [entry]));
+    const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text, [entry])));
     assert.equal(result.kind, "ok");
-    const inventory = result.value.index.dependencyInventory;
+    const inventory = resultInventory;
     const recursive = inventory.components.find(component => component.members.some(member => component.rows.some(index =>
       inventory.dependencies[index].target.kind === "body"
       && executionKey(inventory.dependencies[index].target.execution) === executionKey(inventory.operations[member].execution))));
     const keys = recursive.members.map(index => executionKey(inventory.operations[index].execution));
-    const stable = result.value.index.summaries.filter(row => row.key.kind === "body" && keys.includes(executionKey(row.key.execution)));
+    const stable = resultSummaries.filter(row => row.key.kind === "body" && keys.includes(executionKey(row.key.execution)));
     assert.deepEqual(stable.map(row => [row.key.execution.provided, row.returns, row.unwinds]), expected);
   }
   const baseline = analysisInput(fixture, "sdk-minimal", both, ["both"]);
@@ -4756,8 +4758,8 @@ test("recursive executions publish one stable qualified component and no partial
     const account = createTypedAccount(input);
     const typed = typeSourceBarrier(input, source.value, account);
     assert.equal(typed.kind, "ok");
-    const result = analyzeTypedSource(input, typed.value, account);
-    return { result, database: typed.value.database, stop: accountFailure(account) };
+    const { result, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
+    return { result, inventory, database: typed.value.database, stop: accountFailure(account) };
   };
   const unitAt = (executions, execution) => ({ request: { query: "bodyFactsOf", key: executions[0] },
     position: { kind: "execution-result", execution } });
@@ -4772,7 +4774,7 @@ test("recursive executions publish one stable qualified component and no partial
     const actual = run(baseline);
     assert.equal(actual.result.kind, "ok");
     assert.equal(component.length, 2);
-    const complete = actual.result.value.inventory.operations.filter(operation => operation.kind === "body"
+    const complete = actual.inventory.operations.filter(operation => operation.kind === "body"
       && component.includes(executionKey(operation.execution))).map(operation => operation.execution);
     assert.deepEqual(complete.map(execution => execution.provided).sort(), [1, 2]);
     assert.equal(complete[0].instance.body, complete[1].instance.body);
@@ -4829,7 +4831,7 @@ test(`real public Host analysis closes ${count} fixed by-value scalar call argum
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -4841,7 +4843,7 @@ test(`real public Host analysis closes ${count} fixed by-value scalar call argum
     ({ kind: "argument", parameter, argument: parameter, component: null, passing: "by-value" })));
   assert.deepEqual(call.arguments.map(argument => [argument.kind, argument.passing]),
     Array.from({ length: count }, () => ["value", "by-value"]));
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.reason === "call"
+  assert.equal(resultInventory.dependencies.some(edge => edge.reason === "call"
     && edge.dependent.instance.body === caller.instance.body && edge.dependent.provided === count
     && edge.target.kind === "body" && edge.target.execution.instance.body === call.callee.resolution.activation.body
     && edge.target.execution.provided === count), true);
@@ -4853,7 +4855,7 @@ test(`real public Host analysis composes native boolean negation with a scalar c
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     `export function value(input: boolean): boolean { return input; } export function read(input: boolean): boolean { return ${expression}; }\n`, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -4872,7 +4874,7 @@ test(`real public Host analysis composes native boolean negation with a scalar c
     && statement.value.kind === "unary" && statement.value.operation.decision.operation.kind === "native-operator"
     && statement.value.operation.decision.operation.operator === "!"
     && statement.value.operation.decision.operation.carrier === "bool").length, 1);
-  assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.reason === "call"
+  assert.equal(resultInventory.dependencies.some(edge => edge.reason === "call"
     && edge.dependent.instance.body === caller.instance.body && edge.dependent.provided === 1
     && edge.target.kind === "body" && edge.target.execution.instance.body === call.callee.resolution.activation.body
     && edge.target.execution.provided === 1), true);
@@ -4886,16 +4888,16 @@ test("real public Host analysis closes a twelve-call dependency chain with every
   for (let index = 1; index <= links; index += 1)
     declarations.push(`export function value${index}(input: boolean): boolean { return value${index - 1}(input); }`);
   const input = analysisInput(fixture, "sdk-minimal", declarations.join("\n"), ["value12"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const selected = main.bodies.filter(body => body.kind === "selected");
   assert.equal(selected.length, links + 2);
   assert.equal(main.bodies.filter(body => body.kind === "template").length, links + 2);
-  assert.equal(result.value.index.dependencyInventory.operations.length, links + 2);
-  assert.equal(result.value.index.summaries.length, links + 2);
-  assert.equal(result.value.index.dependencyInventory.dependencies.filter(edge => edge.reason === "call").length, links);
+  assert.equal(resultInventory.operations.length, links + 2);
+  assert.equal(resultSummaries.length, links + 2);
+  assert.equal(resultInventory.dependencies.filter(edge => edge.reason === "call").length, links);
   assert.equal(selected.reduce((count, body) => count + body.mir.blocks.filter(block => block.terminator.kind === "call").length, 0), links);
   for (const body of selected) {
     assert.equal(body.facts.length, 1);
@@ -4914,7 +4916,7 @@ test("real public Host analysis preserves every repeated callee occurrence acros
   const input = analysisInput(fixture, "sdk-minimal",
     "export function value(input: boolean): boolean { return input; }\n"
     + "export function choose(input: boolean): boolean { if (value(!input)) { return !value(input); } return value(value(input)); }\n", ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -4937,7 +4939,7 @@ test("real public Host analysis preserves every repeated callee occurrence acros
       [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
   }
   assert.equal(targets.size, 1, "four actual call occurrences share one completed callee operation");
-  const inventory = result.value.index.dependencyInventory;
+  const inventory = resultInventory;
   const dependencies = inventory.dependencies.filter(edge => edge.reason === "call"
     && edge.dependent.instance.body === caller.instance.body);
   assert.equal(dependencies.length, 4);
@@ -4945,7 +4947,7 @@ test("real public Host analysis preserves every repeated callee occurrence acros
   assert.equal(dependencies.every(edge => edge.target.kind === "body"
     && targets.has(edge.target.execution.instance.body) && edge.target.execution.provided === 1), true);
   assert.equal(inventory.operations.length, 3);
-  assert.equal(result.value.index.summaries.length, 3);
+  assert.equal(resultSummaries.length, 3);
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1]);
 });
 
@@ -4962,7 +4964,7 @@ test("authored native faults take their selected abort, handler and call-unwind 
   for (const law of ["abort", "unwind"]) {
     const nativeFacts = { ...input.snapshot.nativeFacts, remainderSign: [{ carrier: "int64", sign: "dividend" }],
       remainderByZero: [{ carrier: "int64", law }] };
-    const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } }));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const selected = name => modules.flatMap(chapter => chapter.bodies).find(row => row.kind === "selected"
@@ -4973,7 +4975,7 @@ test("authored native faults take their selected abort, handler and call-unwind 
     const bound = selected("bound");
     assert.ok(remainder && direct && called && bound);
     for (const body of [remainder, direct, called, bound]) {
-      const summary = index.summaries.find(row => row.key.execution.instance.body === body.instance.body && row.key.execution.provided === 2);
+      const summary = resultSummaries.find(row => row.key.execution.instance.body === body.instance.body && row.key.execution.provided === 2);
       assert.ok(summary);
       assert.equal(summary.returns, true);
       assert.equal(summary.unwinds, law === "unwind" && body === remainder);
@@ -5127,7 +5129,7 @@ test("authored finally preserves call-thrown origins but does not publish an ove
     export function overrides(value: string, replacement: string): string {
       try { return fail(value); } finally { return replacement; }
     }`, ["escapes", "overrides"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const selected = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
   const named = name => selected.find(row => row.instance.body.includes(`;${name}];function;0]`));
@@ -5140,7 +5142,7 @@ test("authored finally preserves call-thrown origins but does not publish an ove
     const body = named(name);
     assert.ok(body);
     const facts = body.facts[0];
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
     assert.ok(summary);
     assert.equal(summary.unwinds, !overrides);
@@ -5168,7 +5170,7 @@ test("authored finally preserves call-thrown origins but does not publish an ove
 test("an authored unbound handler catches the actual call and ends only the exited lexical storage", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `
     function fail(value: boolean): void { throw value; }
     export function recover(flag: boolean): boolean {
       try {
@@ -5183,7 +5185,7 @@ test("an authored unbound handler catches the actual call and ends only the exit
     }
     export function propagate(value: string): string {
       try { throw value; } catch (error) { throw error; }
-    }`, ["recover", "nested", "propagate"]));
+    }`, ["recover", "nested", "propagate"])));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const selected = name => modules.flatMap(chapter => chapter.bodies).find(row => row.kind === "selected"
@@ -5192,7 +5194,7 @@ test("an authored unbound handler catches the actual call and ends only the exit
   const nested = selected("nested");
   const fail = selected("fail");
   assert.ok(recover && nested && fail);
-  const summaryOf = row => index.summaries.find(summary => summary.key.execution.instance.body === row.instance.body);
+  const summaryOf = row => summaries.find(summary => summary.key.execution.instance.body === row.instance.body);
   assert.deepEqual([recover, nested, fail].map(row => [summaryOf(row).returns, summaryOf(row).unwinds]),
     [[true, false], [true, false], [false, true]]);
   assert.equal(recover.mir.locals.some(local => local.role.kind === "exception"), false);
@@ -5241,7 +5243,7 @@ test("public argument calls execute left to right and never enter later operands
       return take(left(leftFails, first), right(rightFails, second));
     }
   `, ["run"]);
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -5253,7 +5255,7 @@ test("public argument calls execute left to right and never enter later operands
   const [left, right, take, run] = callables;
   const deps = { types: index.types, typeOf: id => index.types.terms[id], signatureOf: id => index.types.signatures[id],
     selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
-  const edges = index.dependencyInventory.dependencies.filter(edge => edge.reason === "call"
+  const edges = resultInventory.dependencies.filter(edge => edge.reason === "call"
     && edge.dependent.instance.body === run.instance.body);
   assert.equal(edges.length, 3);
   assert.deepEqual(new Set(edges.map(edge => edge.target.execution.instance.body)),
@@ -5291,7 +5293,7 @@ test("real public Host analysis joins a named import to its actual selected call
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     externalEntries: [{ module: input.snapshot.entryPoint, name: "read" }],
   });
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
@@ -5309,9 +5311,9 @@ test("real public Host analysis joins a named import to its actual selected call
   assert.equal(call.callee.kind, "direct");
   assert.equal(leaf.bodies.some(body => body.kind === "selected" && body.instance.body === call.callee.resolution.activation.body), true);
   assert.equal(main.bodies.some(body => body.instance.body === call.callee.resolution.activation.body), false);
-  const inventory = result.value.index.dependencyInventory;
+  const inventory = resultInventory;
   assert.equal(inventory.operations.length, 4);
-  assert.equal(result.value.index.summaries.length, 4);
+  assert.equal(resultSummaries.length, 4);
   const edges = inventory.dependencies.filter(edge => edge.reason === "call");
   assert.equal(edges.length, 1);
   assert.equal(edges[0].dependent.instance.body, caller.instance.body);
@@ -5336,7 +5338,7 @@ test(`real public Host analysis preserves the actual ${reexport ? "three-module 
   input.snapshot = fixture.projectSnapshot({ sourceFiles,
     externalEntries: [{ module: input.snapshot.entryPoint, name: "read" }],
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
-  const result = analyzeHostProgram(input);
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -5360,9 +5362,8 @@ test(`real public Host analysis preserves the actual ${reexport ? "three-module 
   assert.equal(call.callee.kind, "direct");
   assert.equal(leaf.bodies.some(body => body.kind === "selected" && body.instance.body === call.callee.resolution.activation.body), true);
   assert.equal(main.bodies.some(body => body.instance.body === call.callee.resolution.activation.body), false);
-  const inventory = result.value.index.dependencyInventory;
   assert.equal(inventory.operations.length, reexport ? 5 : 4);
-  assert.equal(result.value.index.summaries.length, inventory.operations.length);
+  assert.equal(summaries.length, inventory.operations.length);
   const edges = inventory.dependencies.filter(edge => edge.reason === "call");
   assert.equal(edges.length, 1);
   assert.equal(edges[0].dependent.instance.body, caller.instance.body);
@@ -5542,7 +5543,7 @@ export function read(value: ImportedFlag): ImportedFlag { return value; }`,
     "leaf.ts": "export type Flag = boolean;",
   }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
   externalEntries: [{ module: input.snapshot.entryPoint, name: "read" }] });
-  const program = analyzeHostProgram(input);
+  const { result: program, inventory: programInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok");
   const { index, modules } = program.value;
   const main = index.modules.find(module => module.module === input.snapshot.entryPoint);
@@ -5558,7 +5559,7 @@ export function read(value: ImportedFlag): ImportedFlag { return value; }`,
   assert.deepEqual(index.types.terms[alias.tsonic.type], { kind: "primitive", primitive: "bool" });
   assert.equal(leaf.bodies.some(body => body.kind === "selected"), false);
   assert.equal(index.initialization.modules.some(execution => execution.instance.body === root.instance.body), false);
-  assert.equal(index.dependencyInventory.dependencies.some(edge => edge.reason === "call"), false);
+  assert.equal(programInventory.dependencies.some(edge => edge.reason === "call"), false);
 });
 
 test("checked and published export tables retain a transitive type-only star's actual occurrence", async () => {
@@ -5692,7 +5693,7 @@ test("a cross-module omitted reference formal runs its actual placed default", a
     "provider.ts": "export function select(fallback: string, value: string | undefined = fallback): string | undefined { return value; }",
   }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
   externalEntries: [{ module: input.snapshot.entryPoint, name: "run" }] });
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const caller = result.value.modules.find(module => module.module === input.snapshot.entryPoint).bodies
     .find(body => body.kind === "selected" && body.tir.root.kind === "Block");
@@ -5709,14 +5710,14 @@ test("a cross-module omitted reference formal runs its actual placed default", a
   const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call"
     && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, target.instance));
   assert.deepEqual(call.arguments[1], { kind: "omitted" });
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const origin = summary.arena.origins[summary.result];
   assert.equal(origin.includesAbsence, false);
   assert.equal(origin.producers.length, 1);
   const producer = summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer];
   assert.equal(producer.kind, "parameter");
   assert.equal(producer.index, 0);
-  assert.deepEqual(result.value.index.dependencyInventory.dependencies.filter(edge =>
+  assert.deepEqual(resultInventory.dependencies.filter(edge =>
     edge.dependent.instance.body === caller.instance.body && edge.reason === "initializer").map(edge => edge.target),
   [{ kind: "body", execution: { instance: initializer.instance, provided: 0 } }]);
 });
@@ -5730,10 +5731,10 @@ test("module initialization publishes real static writes in runtime dependency o
     "main.ts": "import './foundation.js'; export const current: boolean = true;",
     "foundation.ts": "export const previous: boolean = false;",
   }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index } = result.value;
-  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+  const summaries = new Map(resultSummaries.map(row => [summaryKey(row.key), row]));
   const plan = index.initialization;
   assert.deepEqual(plan.modules.map(execution => {
     const body = fixture.ids.decodeBodyId(execution.instance.body).value;
@@ -6205,7 +6206,7 @@ test("a plain assignment writes the exact module static selected at the authored
     externalEntries: [{ module, name: "set" }],
   });
   const selected = { ...input, snapshot: snapshot("selected = replacement; other = replacement; return selected;") };
-  const result = analyzeHostProgram(selected);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(selected));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const [entry] = index.initialization.entries;
@@ -6222,7 +6223,7 @@ test("a plain assignment writes the exact module static selected at the authored
   assert.deepEqual(body.mir.places[store.place].base, { kind: "static", definition: destination.declaration.owner });
   const other = body.mir.places.find(place => place.base.kind === "static" && place.base.definition === second.expression.left.tsonic.resolution.declaration.owner);
   assert.equal(other.storage, body.mir.places[store.place].storage);
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
   assert.equal(summary.initialization.points.some(point => point.kind === "need"), false);
   assert.deepEqual(summary.contentsOnReturn.map(write => summary.arena.cells[write.target].role.declaration.definition).sort(),
     [destination.declaration.owner, other.base.definition].sort());
@@ -6933,9 +6934,9 @@ test("process-ending native addition initializes its result only on the normal e
     const input = analysisInput(fixture, "sdk-minimal", source, entries);
     const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
       integerOverflow: [{ carrier: "int64", operation: "add", result: "int64", law: "abort" }] } };
-    return { result: analyzeHostProgram({ ...input, snapshot }), input: { ...input, snapshot } };
+    return { ...observeAnalysis(() => analyzeHostProgram({ ...input, snapshot })), input: { ...input, snapshot } };
   };
-  const { result, input } = analyze("export function add(left = 1, right = 2) { return left + right; } export const sum = add();", ["add"]);
+  const { result, input, summaries } = analyze("export function add(left = 1, right = 2) { return left + right; } export const sum = add();", ["add"]);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -6949,7 +6950,7 @@ test("process-ending native addition initializes its result only on the normal e
   assert.deepEqual(invoke.operation.decision.execution, { kind: "invocation", writesStorage: false, failure: "abort" });
   assert.equal(returned.kind, "return");
   assert.deepEqual(returned.value, { kind: "place", place: invoke.destination });
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body
     && row.key.execution.provided === 2);
   const expression = selected.tir.root.statements.nodes[0].expression;
   for (const [position, operand] of invoke.operands.entries()) {
@@ -7321,14 +7322,14 @@ test("S-3 native throw retains the actual allocated class in the selected throwi
       return value;
     }
   `, true, ["risky"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const risky = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";risky]"));
   const allocation = risky.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator;
   const thrown = risky.mir.blocks.find(row => row.terminator.kind === "throw").terminator;
   assert.equal(thrown.unwind.kind, "escape");
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === risky.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === risky.instance.body);
   assert.equal(summary.returns, true);
   assert.equal(summary.unwinds, true);
   const origin = summary.arena.origins[summary.thrown];
@@ -7587,7 +7588,7 @@ test("a discarded class completion preserves its value and existing-storage effe
     function make(value: Native): Failure { saved = true; return new Failure(value); }
     export function run(value: Native): boolean { make(value); return saved; }
   `, true, ["run"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
@@ -7596,7 +7597,7 @@ test("a discarded class completion preserves its value and existing-storage effe
   const [facts] = caller.facts;
   assert.equal(facts.arena.cells.some(row => row.role.kind === "projected"), false);
   assert.equal(call.callee.kind, "direct");
-  const callee = result.value.index.summaries.find(row => row.key.kind === "body"
+  const callee = resultSummaries.find(row => row.key.kind === "body"
     && sameInstance(row.key.execution.instance, call.callee.resolution.activation));
   assert.equal(callee.contentsOnReturn.some(row => callee.arena.cells[row.target].role.kind === "static"), true);
   assert.deepEqual(callee.completionCells.map(row => row.exit), ["return"]);
@@ -7622,14 +7623,14 @@ test("a carried class payload returns the nominal reference written through its 
         } catch (error) { if (error instanceof Failure) return error.detail; throw error; }
       }
     `, true, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
     const [facts] = caller.facts;
     const initializer = name => caller.mir.blocks.map(row => row.terminator)
       .find(row => row.kind === "call" && row.callee.kind === "body" && row.callee.instance.body.endsWith(`;run/${name}];initializer;0]`));
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
     const value = summary.arena.origins[summary.result];
     assert.equal(value.kind, "complete");
@@ -7678,9 +7679,9 @@ test("one selected call retains distinct created return and unwind references th
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, capture.value, account);
   assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, account);
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analysis.kind, "ok");
-  const callee = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
+  const callee = summaries.find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === call.callee.resolution.activation.body);
   assert.deepEqual(callee.completionCells.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
   for (const completion of callee.completionCells) {
@@ -7689,7 +7690,7 @@ test("one selected call retains distinct created return and unwind references th
     const writes = completion.exit === "return" ? callee.contentsOnReturn : callee.contentsOnUnwind;
     assert.equal(writes.some(row => row.target === completion.cell), true);
   }
-  const selected = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
+  const selected = summaries.find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const subject = (origins, exit) => {
     const value = selected.arena.origins[origins];
@@ -9650,9 +9651,9 @@ test("inferred no-value signatures preserve each actual normal and unwind exit",
     export function escape(message: string) { throw message; }
     export function value(flag: boolean) { return flag; }
   `, ["empty", "early", "escape", "value"]);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
-  const { index: { types, summaries }, modules } = output.value;
+  const { index: { types }, modules } = output.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
   const declarations = readyModuleStatements(readyModuleRoot(module.tree));
   assert.equal(declarations.length, 4);
@@ -9846,13 +9847,13 @@ test("discarding a selected call result keeps its effects and both continuations
     function set(value: boolean): boolean { cell = value; return value; }
     export function through(value: boolean): boolean { (set(value), value); return cell; }
   `, ["through"]);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const module = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const through = readyModuleStatements(readyModuleRoot(module.tree)).at(-1);
   const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === through.tsonic.signatures[0].body);
   assert.equal(body.mir.blocks.find(block => block.terminator.kind === "call").terminator.destination, null);
-  const summary = output.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+  const summary = outputSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
   const [written] = summary.contentsOnReturn.map(row => summary.arena.cells[row.target].role);
   assert.equal(written.kind, "static");
   assert.equal(written.declaration.definition, body.tir.root.statements.nodes.at(-1).expression.tsonic.resolution.declaration.owner);
@@ -9866,7 +9867,7 @@ test("a destination-free never call unwinds without observing the later read", a
     const source = `function stop(message: string): ${completion} { ${action} }
       export function run(message: string): boolean { let unready: boolean; stop(message); return unready; }`;
     const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     if (completion !== "never") {
       assert.equal(result.kind, "refused");
       assert.equal(Object.hasOwn(result, "value"), false);
@@ -9882,7 +9883,7 @@ test("a destination-free never call unwinds without observing the later read", a
     const call = body.mir.blocks.find(block => block.terminator.kind === "call").terminator;
     assert.equal(call.destination, null);
     assert.deepEqual(call.unwind, { kind: "escape" });
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     assert.equal(summary.returns, false);
     assert.equal(summary.unwinds, true);
     const thrown = summary.arena.origins[summary.thrown];
@@ -9951,7 +9952,7 @@ test("destination-free void calls execute before continuation without a dummy ab
     function set(flag: boolean): void { selected = flag; }
     export function through(flag: boolean): boolean { set(flag); return selected; }
   `, ["through"]);
-  const effects = analyzeHostProgram(effectsInput);
+  const { result: effects, summaries: effectsSummaries } = observeAnalysis(() => analyzeHostProgram(effectsInput));
   assert.equal(effects.kind, "ok", JSON.stringify(effects.diagnostics));
   const effectModule = effects.value.modules.find(row => row.module === effectsInput.snapshot.entryPoint);
   const through = readyModuleStatements(readyModuleRoot(effectModule.tree)).find(node => node.kind === "FunctionDeclaration" && node.name.text === "through");
@@ -9961,7 +9962,7 @@ test("destination-free void calls execute before continuation without a dummy ab
   assert.deepEqual(effectBody.mir.constants, []);
   const selected = effectBody.tir.root.statements.nodes[1].expression.tsonic.resolution;
   assert.equal(selected.kind, "static");
-  const summary = effects.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === effectBody.instance.body);
+  const summary = effectsSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === effectBody.instance.body);
   const [written] = summary.contentsOnReturn.map(row => summary.arena.cells[row.target].role);
   assert.equal(written.kind, "static");
   assert.equal(written.declaration.definition, selected.declaration.owner);
@@ -10124,14 +10125,14 @@ test("authored backtick strings without substitutions retain cooked values throu
       instance: { body: tir.body, bindings: tir.bindings } });
     return result;
   };
-  let analysis;
+  let analyzed;
   try {
-    analysis = analyzeTypedSource(input, ready.value, account);
+    analyzed = observeAnalysis(() => analyzeTypedSource(input, ready.value, account));
   } finally {
     pipelineWiring.lowerMir.lowerToMir = lower;
   }
+  const { result: analysis, summaries } = analyzed;
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const summaries = [...analysis.value.summaries.values()].map(answer => answer.value);
   const types = viewTypes(checked.value.types);
   const module = ready.value.modules.get(input.snapshot.entryPoint);
   const bodyFor = name => {
@@ -10986,7 +10987,7 @@ test("two inferred callable groups verify the transitive initialization read at 
   const calls = " function read() { return wide; } export function forward() { return read(); } export const observed = forward();";
   const source = "const wide = 9_007_199_254_740_993;" + calls;
   const input = analysisInput(fixture, "sdk-minimal", source);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -11003,7 +11004,7 @@ test("two inferred callable groups verify the transitive initialization read at 
     assert.equal(selected.tir.completion, initializer.storage);
     assert.deepEqual(index.types.terms[selected.tir.completion], { kind: "primitive", primitive: "int64" });
   }
-  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+  const summaries = new Map(resultSummaries.map(row => [summaryKey(row.key), row]));
   const summary = summaries.get(summaryKey({ kind: "body", execution: { instance: initializerBody.instance, provided: 0 } }));
   const needs = summary.initialization.points.filter(point => point.kind === "need");
   assert.equal(needs.length, 1);
@@ -11060,13 +11061,13 @@ test("a re-exported initializer call establishes only its own module's same-spel
     import { prepare as otherWriter } from './other.js';
     ${owner}(false);
     export const observed: boolean = actual;`;
-  const run = name => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
+  const run = name => observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
     "main.ts": main(name),
     "bridge.ts": "export { state as pending, set as prepare } from './provider.js';",
     "provider.ts": "export let state: boolean; export function set(value: boolean): void { state = value; }",
     "other.ts": "export let state: boolean = true; export function prepare(value: boolean): void { state = value; }",
-  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) });
-  const result = run("writer");
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) }));
+  const { result, summaries: effects } = run("writer");
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const entry = moduleOf("main");
@@ -11085,7 +11086,7 @@ test("a re-exported initializer call establishes only its own module's same-spel
   assert.equal(next.kind, "call");
   assert.equal(next.callee.kind, "body");
   assert.equal(ownerOf(next.callee.instance.body), entry);
-  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+  const summaries = new Map(effects.map(row => [summaryKey(row.key), row]));
   const summaryOf = execution => summaries.get(summaryKey({ kind: "body", execution }));
   const summary = summaryOf(execution);
   const read = summaryOf({ instance: next.callee.instance, provided: 0 });
@@ -11104,7 +11105,7 @@ test("a re-exported initializer call establishes only its own module's same-spel
   assert.equal(summary.contentsOnReturn.some(row => row.target === written.id), true);
   assert.equal(summary.initialization.points.some(row => row.kind === "need" && row.cell === written.id), false);
 
-  const refused = run("otherWriter");
+  const { result: refused } = run("otherWriter");
   assert.equal(refused.kind, "refused");
   assert.equal(refused.diagnostics.length, 1);
   const [diagnostic] = refused.diagnostics;
@@ -11129,11 +11130,11 @@ test("module initialization transports an imported static read through genuinely
     const snapshot = declaration => fixture.projectSnapshot({ sourceFiles: {
       "main.ts": text, "provider.ts": `export const unrelated: boolean = true; ${declaration}`,
     }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
-    const current = analyzeHostProgram({ ...input, snapshot: snapshot("export const value: boolean = true;") });
+    const { result: current, summaries: currentSummaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: snapshot("export const value: boolean = true;") }));
     assert.equal(current.kind, "ok", JSON.stringify(current.diagnostics));
     const { index } = current.value;
     const [provider, consumer] = index.initialization.modules;
-    const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+    const summaries = new Map(currentSummaries.map(row => [summaryKey(row.key), row]));
     const summaryOf = execution => summaries.get(summaryKey({ kind: "body", execution }));
     const providerCells = summaryOf(provider).arena.cells;
     const summary = summaryOf(consumer);
@@ -11156,15 +11157,15 @@ test("module initialization transports an imported static read through genuinely
       ...Array.from({ length: hops }, () => moduleOf("main")), moduleOf("provider"),
     ]);
   }
-  const interrupted = analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
+  const { result: interrupted, summaries: interruptedEffects } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
     "main.ts": imports + "function stop(value: boolean): boolean { throw value; } "
       + "export const early: boolean = stop(true); export const later: boolean = selected;",
     "provider.ts": "export let value: boolean;",
-  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) });
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) }));
   assert.equal(interrupted.kind, "ok", JSON.stringify(interrupted.diagnostics));
   const index = interrupted.value.index;
   const consumer = index.initialization.modules.at(-1);
-  const summary = index.summaries.find(row => summaryKey(row.key) === summaryKey({ kind: "body", execution: consumer }));
+  const summary = interruptedEffects.find(row => summaryKey(row.key) === summaryKey({ kind: "body", execution: consumer }));
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
   assert.equal(summary.initialization.points.some(point => point.kind === "need"), false);
@@ -11186,16 +11187,16 @@ test("re-exported static storage is exposed by its declaring module even when a 
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }];
   const reExport = { module: moduleOf("bridge"), name: "exposed" };
   const localExport = { module: moduleOf("main"), name: "value" };
-  const run = (externalEntries, sources = sourceFiles) => analyzeHostProgram({ ...input,
-    snapshot: fixture.projectSnapshot({ sourceFiles: sources, libraries, externalEntries }) });
+  const run = (externalEntries, sources = sourceFiles) => observeAnalysis(() => analyzeHostProgram({ ...input,
+    snapshot: fixture.projectSnapshot({ sourceFiles: sources, libraries, externalEntries }) }));
   const keyOf = execution => ({ kind: "body", execution });
   for (const requests of [[reExport], [localExport, reExport]]) {
-    const result = run(requests);
+    const { result, summaries: effects } = run(requests);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index } = result.value;
     const [provider, , consumer] = index.initialization.modules;
     assert.equal(index.initialization.modules.length, 3);
-    const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+    const summaries = new Map(effects.map(row => [summaryKey(row.key), row]));
     const summaryOf = execution => summaries.get(summaryKey(keyOf(execution)));
     const exposureOf = (request, module, execution) => {
       const exposure = index.initialization.external.find(entry => entry.module === request.module && entry.name === request.name);
@@ -11204,8 +11205,8 @@ test("re-exported static storage is exposed by its declaring module even when a 
       const [declaration] = exposure.definitions;
       const [reference] = exposure.storage;
       assert.equal(fixture.ids.decodeDefId(declaration).value.module, module);
-      assert.deepEqual(reference.owner, { kind: "summary", key: keyOf(execution) });
-      const cell = summaryOf(execution).arena.cells[reference.cell];
+      assert.equal(reference.definition, declaration);
+      const cell = summaryOf(execution).arena.cells.find(row => row.role.kind === "static" && row.role.declaration === reference);
       assert.equal(cell.role.kind, "static");
       assert.equal(cell.role.declaration.definition, declaration);
       return declaration;
@@ -11218,7 +11219,7 @@ test("re-exported static storage is exposed by its declaring module even when a 
     assert.equal(summary.arena.cells[need.cell].role.declaration.definition, declaration);
     assert.equal(summary.contentsOnReturn.some(row => row.target === need.cell), false);
   }
-  const refused = run([reExport], { ...sourceFiles, "provider.ts": "export let value: boolean;" });
+  const { result: refused } = run([reExport], { ...sourceFiles, "provider.ts": "export let value: boolean;" });
   assert.equal(refused.kind, "refused");
   assert.equal(refused.diagnostics.length, 1);
   const [diagnostic] = refused.diagnostics;
@@ -11284,7 +11285,7 @@ test("one dependency body publishes both selected generic binding vectors and co
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.ts" }) },
     otherPackages: [{ root, name, modules: { "index.ts": ["source", dependency, false] } }] });
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   assert.deepEqual(result.diagnostics, []);
   const { index, modules } = result.value;
@@ -11306,7 +11307,7 @@ test("one dependency body publishes both selected generic binding vectors and co
     const type = index.types.terms[bound.type];
     assert.equal(type.kind, "primitive");
     primitives.set(type.primitive, bound);
-    const edges = index.dependencyInventory.dependencies.filter(edge => edge.reason === "call" && edge.target.kind === "body"
+    const edges = resultInventory.dependencies.filter(edge => edge.reason === "call" && edge.target.kind === "body"
       && fixture.types.sameInstance(edge.target.execution.instance, row.instance));
     assert.equal(edges.length, 1);
     assert.equal(edges[0].target.execution.provided, 1);
@@ -11431,7 +11432,7 @@ test("a dormant template verifies its checked applied generic signature and omis
     function pick<T>(value: T, other: T = value): T { return other; }
     export function dormant(value: boolean): boolean { return pick(value); }
   `);
-  const program = analyzeHostProgram(input);
+  const { result: program, inventory: programInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "template" && row.tir.root.kind === "Block"
@@ -11442,7 +11443,7 @@ test("a dormant template verifies its checked applied generic signature and omis
   assert.notEqual(call.callee.decision.completion.signature, call.callee.decision.api.signature);
   assert.equal(call.arguments[1].value.kind, "initializer");
   assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.root.kind !== "SourceFile"), false);
-  assert.equal(program.value.index.dependencyInventory.dependencies.some(edge => edge.target.kind === "body"
+  assert.equal(programInventory.dependencies.some(edge => edge.target.kind === "body"
     && edge.target.execution.instance.body === call.callee.activation.body), false);
 });
 
@@ -12171,7 +12172,7 @@ test("typed dependencies retain the exact call entry and default even when the n
     const text = "function leaf(input: boolean = true): boolean { return input; } "
       + `export function run(input: boolean): boolean { if (${taken}) return leaf(${omitted ? "" : "input"}); return input; }`;
     const input = analysisInput(fixture, "sdk-minimal", text, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -12183,7 +12184,7 @@ test("typed dependencies retain the exact call entry and default even when the n
     const run = selected("run");
     const call = run.tir.root.statements.nodes[0].thenStatement.expression;
     const provided = omitted ? 0 : 1;
-    assert.deepEqual(index.dependencyInventory.dependencies.filter(row => row.dependent.instance.body === run.instance.body
+    assert.deepEqual(resultInventory.dependencies.filter(row => row.dependent.instance.body === run.instance.body
       && row.at.node === call.id).map(row => [row.reason, row.target]), [
       ["call", { kind: "body", execution: { instance: leaf.instance, provided } }],
       ...(omitted ? [["initializer", { kind: "body", execution: {
@@ -12235,13 +12236,13 @@ test("external entries use the selected qualified declaration without activating
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     externalEntries: [{ module: input.snapshot.entryPoint, name: "selected" }],
   });
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
   const root = module.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "SourceFile");
   assert.equal(index.initialization.modules.some(row => row.instance.body === root.instance.body), true);
-  assert.deepEqual(index.dependencyInventory.dependencies.filter(row => row.reason === "activation"), []);
+  assert.deepEqual(resultInventory.dependencies.filter(row => row.reason === "activation"), []);
   for (const [name] of shapes) {
     const declaration = readyModuleStatements(readyModuleRoot(module.tree)).find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
     const offered = index.initialization.entries.filter(entry => entry.instance.body === declaration.tsonic.signatures[0].body);
@@ -12279,13 +12280,13 @@ test("the actual selected-call analysis admits its indices before growth and ret
   const fresh = (limits = {}) => createAccount({ maximumWork: 1000000, maximumResultEntries: 1000000, ...limits });
   const completeAccount = fresh();
   const typed = ready();
-  const complete = analyzeTypedSource(input, typed, completeAccount);
+  const { result: complete, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed, completeAccount));
   assert.equal(complete.kind, "ok");
   const checked = typed.source.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [described, callable] = checked.tree.statements.nodes;
-  assert.equal(complete.value.inventory.operations.some(row => row.kind === "body" &&
+  assert.equal(inventory.operations.some(row => row.kind === "body" &&
     fixture.ids.decodeBodyId(row.execution.instance.body).value.owner === described.tsonic.definition), false);
-  assert.equal(complete.value.inventory.operations.some(row => row.kind === "body" &&
+  assert.equal(inventory.operations.some(row => row.kind === "body" &&
     fixture.ids.decodeBodyId(row.execution.instance.body).value.owner === callable.tsonic.definition), true);
   const { entries, work } = InvocationAccount.stateOf(completeAccount);
   assert.equal(analyzeTypedSource(input, ready(), fresh({ maximumWork: work, maximumResultEntries: entries })).kind, "ok",

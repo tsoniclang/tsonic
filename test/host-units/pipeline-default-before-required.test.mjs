@@ -25,7 +25,7 @@ function checkedCall(fixture, text) {
 test("a later required formal blocks omission, and supplied absence needs the real native domain", async () => {
   const fixture = await loadFrontFixture();
   for (const [type, arguments_, hasAbsence] of [[nullable, "undefined, false", true], ["boolean", "false, false", false]]) {
-    const program = await analyzeOptionalSource(source(type, arguments_), {}, ["call"]);
+    const { result: program, summaries, inventory } = await analyzeOptionalSource(source(type, arguments_), {}, ["call"]);
     assert.equal(program.kind, "ok");
     const { index, modules } = program.value;
     const active = modules.flatMap(module => module.bodies).filter(body => body.kind === "selected" && body.tir.root.kind === "Block");
@@ -44,13 +44,12 @@ test("a later required formal blocks omission, and supplied absence needs the re
     assert.equal(modules.flatMap(module => module.bodies).some(row => row.kind === "selected" && row.instance.body === first.initializer), false);
     assert.deepEqual(callee.mir.entries.map(entry => entry.provided), [2]);
     assert.deepEqual(callee.facts.map(facts => facts.execution.provided), [2]);
-    assert.ok(index.dependencyInventory);
-    assert.equal(index.dependencyInventory.dependencies.some(edge => edge.reason === "initializer"), false);
+    assert.equal(inventory.dependencies.some(edge => edge.reason === "initializer"), false);
     const facts = caller.facts[0];
     const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
     assert.deepEqual(applied.arguments.map(row => row.kind), ["provided", "provided"]);
     assert.deepEqual(applied.arguments.map(row => facts.arena.origins[row.origins].includesAbsence), [hasAbsence, false]);
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.arena.origins[summary.result].includesAbsence, hasAbsence);
   }
 
@@ -88,7 +87,7 @@ test("a later required formal blocks omission, and supplied absence needs the re
   assert.deepEqual(callerBody.candidateLists[application.value.candidates.value].candidates, []);
   assert.deepEqual(application.value.resolvedSignature, { kind: "unavailable", reason: "checker-error",
     causes: [{ kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: originalRoot } }] });
-  const refused = await analyzeOptionalSource(missingSource);
+  const { result: refused } = await analyzeOptionalSource(missingSource);
   assert.equal(refused.kind, "refused");
   assert.deepEqual(refused.diagnostics, raw.checkerDiagnostics);
   assert.deepEqual(refused.diagnostics.map(diagnostic => diagnostic.code), [{ kind: "checker", number: 2554, rendered: "TS2554" }]);
@@ -98,7 +97,7 @@ test("a later required formal blocks omission, and supplied absence needs the re
   assert.equal(native.provided, 2);
   assert.equal(native.evidence.kind, "applicable");
   assert.deepEqual(native.diagnostics, []);
-  const program = await analyzeOptionalSource(invalid);
+  const { result: program } = await analyzeOptionalSource(invalid);
   assert.equal(program.kind, "refused");
   assert.equal(program.diagnostics.length, 1);
   const [diagnostic] = program.diagnostics;

@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -111,12 +112,6 @@ function fixtureBody(terminators, statementRows) {
   };
 }
 
-function parsedBody(terminators, statementRows) {
-  const body = fixtureBody(terminators, statementRows);
-  const parsed = structuredClone(body);
-  complete(parsed, { kind: "parsed", value: body }, "the actual merged MIR codec produces the complete typed input");
-  return parsed;
-}
 
 function operation() {
   return { decision: { kind: "selected", operation: { kind: "discard" }, operands: [identities.tyId(0)],
@@ -142,7 +137,7 @@ function resolution() {
 }
 
 test("the actual MIR graph admits each case row and target before reading either", () => {
-  const makeBody = () => parsedBody([{ kind: "switch", operand: { kind: "constant", constant: 0 },
+  const makeBody = () => fixtureBody([{ kind: "switch", operand: { kind: "constant", constant: 0 },
     targets: [{ constant: 0, target: 1 }, { constant: 1, target: 2 }], otherwise: 1 },
   { kind: "return", value: null }, { kind: "return", value: null }], [[], [], []]);
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
@@ -206,7 +201,7 @@ test("graphOfMir covers every terminator and every failure arm in declared order
     { kind: "invoke", ...invoke, unwind: { kind: "abort" } },
     { kind: "invoke", ...invoke, unwind: { kind: "none" } },
   ];
-  const body = parsedBody(terminators, terminators.map(() => []));
+  const body = fixtureBody(terminators, terminators.map(() => []));
   assert.deepEqual(product.graphOfMir(body, product.createAccount(limits)), {
     kind: "complete", value: { successors: [[1], [2, 3, 4], [4], [1], [1, 2], [1], [1, 2], [1], [1, 2], [1, 3], [1, 3, 2],
       [1, 3], [1, 3, 2], [], [2], [], [], [1], [1, 2], [1], [1], [1]],
@@ -225,7 +220,7 @@ test("all graph ports preserve their complete empty results at zero budgets", ()
   complete(product.naturalLoops(graph, 0, product.createAccount(zero)), { kind: "complete", value: [] }, "C2942 empty loops");
   complete(product.stronglyConnectedComponents(graph, product.createAccount(zero)),
     { kind: "complete", value: { components: [], componentOf: [] } }, "empty components");
-  complete(product.graphOfMir(parsedBody([], []), product.createAccount(limits)), { kind: "complete", value: { successors: [] } }, "empty typed MIR edge projection");
+  complete(product.graphOfMir(fixtureBody([], []), product.createAccount(limits)), { kind: "complete", value: { successors: [] } }, "empty typed MIR edge projection");
 });
 
 test("ordering preserves authored roots and successors rather than sorting the DFS", () => {
@@ -478,7 +473,7 @@ function unionBackwardTerminator(lattice) {
 }
 
 function chainBody(length) {
-  return parsedBody(Array.from({ length }, (unusedValue, index) => index + 1 < length
+  return fixtureBody(Array.from({ length }, (unusedValue, index) => index + 1 < length
     ? { kind: "goto", target: identities.blockId(index + 1) } : { kind: "return", value: null }),
   Array.from({ length }, () => []));
 }
@@ -534,7 +529,7 @@ test("a supplied count the body does not offer is an invariant failure, never bl
 });
 
 test("solve retains complete forward per-edge unions, statement order and unreachable bottom", () => {
-  const body = parsedBody([
+  const body = fixtureBody([
     { kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
       targets: [{ constant: identities.constId(1), target: identities.blockId(1) }], otherwise: identities.blockId(2) },
     { kind: "goto", target: identities.blockId(3) }, { kind: "goto", target: identities.blockId(3) },
@@ -558,7 +553,7 @@ test("solve retains complete forward per-edge unions, statement order and unreac
 });
 
 test("backward liveness passes exit boundary explicitly and reverses statements without post-join forcing", () => {
-  const body = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null },
+  const body = fixtureBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null },
     { kind: "return", value: null }], [[{ kind: "storage-live", local: identities.localId(0) },
     { kind: "storage-dead", local: identities.localId(0) }], [], []]);
   const lattice = finiteLattice();
@@ -583,7 +578,7 @@ test("backward liveness passes exit boundary explicitly and reverses statements 
 });
 
 test("all three actual statement arms pass through unchanged in forward or reverse order", () => {
-  const body = parsedBody([{ kind: "return", value: null }], [[
+  const body = fixtureBody([{ kind: "return", value: null }], [[
     { kind: "assign", place: identities.placeId(0), value: { kind: "use", operand: { kind: "constant", constant: identities.constId(0) } } },
     { kind: "storage-live", local: identities.localId(0) }, { kind: "storage-dead", local: identities.localId(0) },
   ]]);
@@ -599,7 +594,7 @@ test("all three actual statement arms pass through unchanged in forward or rever
 });
 
 test("backward preserves original duplicate successor slots and seeds each reachable exit independently", () => {
-  const body = parsedBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
+  const body = fixtureBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
     targets: [{ constant: identities.constId(1), target: identities.blockId(1) }], otherwise: identities.blockId(1) },
   { kind: "return", value: null }, { kind: "return", value: null }], [[], [], []]);
   const observed = [];
@@ -614,7 +609,7 @@ test("backward preserves original duplicate successor slots and seeds each reach
   complete(observed, [{ kind: "return", successors: [], boundaryState: 1 },
     { kind: "switch", successors: [{ target: identities.blockId(1), state: 1 },
       { target: identities.blockId(1), state: 1 }], boundaryState: null }], "complete actual successor order and multiplicity");
-  const exits = parsedBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
+  const exits = fixtureBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
     targets: [{ constant: identities.constId(1), target: identities.blockId(1) }], otherwise: identities.blockId(2) },
   { kind: "return", value: null }, { kind: "return", value: null }], [[], [], []]);
   complete(product.solve(exits, 0, scalarProblem("backward"), product.createAccount(limits)), { kind: "complete", value: {
@@ -632,12 +627,12 @@ async function authoredCleanupBody(statements, returns, unwinds) {
   const fixture = await loadFrontFixture();
   const source = `export function run(flag: boolean, other: boolean): boolean { ${statements} }`;
   const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
-  const published = analyzeHostProgram(input);
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", source);
   const selected = published.value.modules.find(chapter => chapter.module === input.snapshot.entryPoint).bodies
     .find(row => row.kind === "selected" && row.tir.root.kind === "Block");
   assert.ok(selected !== undefined, source);
-  const summary = published.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = publishedSummaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === selected.tir.body && row.key.execution.provided === 2);
   assert.deepEqual([summary?.returns, summary?.unwinds], [returns, unwinds], source);
   return selected.mir;
@@ -904,7 +899,7 @@ test("qualified transfer charges before reading each real statement slot in eith
 
 test("solve retains actual block and statement positions when the same native object occurs more than once", () => {
   const marker = { kind: "storage-live", local: identities.localId(0) };
-  const body = parsedBody([{ kind: "goto", target: identities.blockId(1) },
+  const body = fixtureBody([{ kind: "goto", target: identities.blockId(1) },
     { kind: "goto", target: identities.blockId(2) }, { kind: "return", value: null }], [[marker, marker], [marker], [marker]]);
   const shared = body.blocks[0].statements[0];
   body.blocks[0].statements[1] = shared;
@@ -953,7 +948,7 @@ test("solve retains actual block and statement positions when the same native ob
 });
 
 test("content equality stabilizes cycles, duplicate returned edges join, and missing contributions are bottom", () => {
-  const self = parsedBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
+  const self = fixtureBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
   const lattice = finiteLattice();
   let calls = 0;
   const problem = { direction: "forward", lattice, boundary: [1], statement: (unusedStatement, state) => state,
@@ -1004,8 +999,8 @@ test("solve exactly admits hand-derived work/result boundaries in both direction
 test("every supplied overflow site produces the closed state refusal, never completed bottom", () => {
   const single = chainBody(1);
   const chain = chainBody(2);
-  const self = parsedBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
-  const statement = parsedBody([{ kind: "return", value: null }], [[{ kind: "storage-live", local: identities.localId(0) }]]);
+  const self = fixtureBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
+  const statement = fixtureBody([{ kind: "return", value: null }], [[{ kind: "storage-live", local: identities.localId(0) }]]);
   const forward = scalarProblem("forward");
   const backward = scalarProblem("backward");
   const cases = [
@@ -1065,7 +1060,7 @@ test("generic undefined/null states are values, empty bodies invoke no callbacks
     const problem = { direction, boundary: -1, statement: unexpected, terminator: unexpected,
       lattice: { bottom: -1, overflow: -1, stateBound: 0, join: unexpected, equals: unexpected, isOverflow: unexpected } };
     // A body without blocks has no entry: there is no execution to solve, and no block stands in for one.
-    assert.throws(() => product.solve(parsedBody([], []), 0, problem, product.createAccount({ maximumWork: 0, maximumResultEntries: 0 })),
+    assert.throws(() => product.solve(fixtureBody([], []), 0, problem, product.createAccount({ maximumWork: 0, maximumResultEntries: 0 })),
       error => error instanceof Error && error.message.includes("the body offers no entry for the supplied count"), `${direction} empty domain`);
     const failure = new Error(`${direction} caller callback failed`);
     assert.throws(() => product.solve(chainBody(1), 0, { ...scalarProblem(direction), terminator: () => { throw failure; } }, product.createAccount(limits)),
@@ -1092,7 +1087,7 @@ test("a genuine sparse MIR statement row is a caller defect in both directions, 
   const terminators = [{ kind: "return", value: null }];
   const sparse = fixtureBody(terminators, [[]]);
   sparse.blocks[0].statements = new Array(1);
-  const present = parsedBody(terminators, [[{ kind: "storage-live", local: identities.localId(0) }]]);
+  const present = fixtureBody(terminators, [[{ kind: "storage-live", local: identities.localId(0) }]]);
   for (const direction of ["forward", "backward"]) {
     assert.throws(() => product.solve(sparse, 0, scalarProblem(direction), product.createAccount(limits)),
       { name: "TypeError", message: "statement 0 is missing" });
@@ -1211,11 +1206,11 @@ test("actual forward/backward example statement and edge transfers are monotone 
 });
 
 test("cycle-specific limit events cover actual repeated transfer and predecessor scheduling", () => {
-  const self = parsedBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
-  const mutual = parsedBody([{ kind: "goto", target: identities.blockId(1) },
+  const self = fixtureBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
+  const mutual = fixtureBody([{ kind: "goto", target: identities.blockId(1) },
     { kind: "goto", target: identities.blockId(0) }], [[], []]);
   const backward = { ...scalarProblem("backward"), boundary: -1 };
-  const generating = parsedBody([{ kind: "goto", target: identities.blockId(0) }],
+  const generating = fixtureBody([{ kind: "goto", target: identities.blockId(0) }],
     [[{ kind: "storage-live", local: identities.localId(0) }]]);
   const cases = [
     { body: self, problem: scalarProblem("forward"), work: 35, entry: [1], exit: [1] },
@@ -1234,7 +1229,7 @@ test("cycle-specific limit events cover actual repeated transfer and predecessor
 });
 
 test("priority requeue handles several queued ranks, bottom-edge removal and unreachable backward predecessors", () => {
-  const branching = parsedBody([
+  const branching = fixtureBody([
     { kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
       targets: [{ constant: identities.constId(1), target: identities.blockId(1) }], otherwise: identities.blockId(2) },
     { kind: "goto", target: identities.blockId(3) }, { kind: "goto", target: identities.blockId(0) },
@@ -1248,7 +1243,7 @@ test("priority requeue handles several queued ranks, bottom-edge removal and unr
     entry: [1, 1, 1, 1, 1, 1, 1], exit: [1, 1, 1, 1, 1, 1, 1], reachable: [true, true, true, true, true, true, true],
   } }, "rank heap requeues an earlier rank while preserving all pending ranks");
   const lattice = finiteLattice();
-  const changing = parsedBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
+  const changing = fixtureBody([{ kind: "switch", operand: { kind: "constant", constant: identities.constId(0) },
     targets: [{ constant: identities.constId(1), target: identities.blockId(0) }], otherwise: identities.blockId(1) },
   { kind: "goto", target: identities.blockId(0) }], [[], [{ kind: "storage-live", local: identities.localId(0) }]]);
   complete(product.solve(changing, 0, { direction: "forward", lattice, boundary: [],
@@ -1258,7 +1253,7 @@ test("priority requeue handles several queued ranks, bottom-edge removal and unr
         { target: identities.blockId(1), state }] }, product.createAccount(limits)), { kind: "complete", value: {
     entry: [[1], [1]], exit: [[1], [1]], reachable: [true, true],
   } }, "removing a previous bottom edge is still bottom, not a stale retained contribution");
-  const unreachable = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null },
+  const unreachable = fixtureBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null },
     { kind: "goto", target: identities.blockId(1) }], [[], [], []]);
   complete(product.solve(unreachable, 0, scalarProblem("backward"), product.createAccount(limits)), { kind: "complete", value: {
     entry: [1, 1, 0], exit: [1, 1, 0], reachable: [true, true, false],
@@ -1266,7 +1261,7 @@ test("priority requeue handles several queued ranks, bottom-edge removal and unr
 });
 
 test("work exhaustion bounds nonconverging caller transfers and never publishes a partial solution", () => {
-  const self = parsedBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
+  const self = fixtureBody([{ kind: "goto", target: identities.blockId(0) }], [[]]);
   const problem = { ...scalarProblem("forward"), lattice: { ...scalarProblem("forward").lattice,
     stateBound: Number.MAX_SAFE_INTEGER, join: (left, right) => Math.max(left, right) },
     terminator: (terminator, state) => [{ target: terminator.target, state: state + 1 }] };
@@ -1370,7 +1365,7 @@ test("the actual same account propagates original callback diagnostics before ev
     severity: "error", site: { kind: "none" }, source: "analyses/body", evidence: [],
     message: "The constructed callback refused its actual projection bound.", arguments: [], related: [], fix: null,
   }] });
-  const body = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }],
+  const body = fixtureBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }],
     [[{ kind: "storage-live", local: identities.localId(0) }], []]);
   for (const direction of ["forward", "backward"]) for (const phase of ["join", "equals", "isOverflow", "statement", "terminator"]) {
     const account = product.createAccount(limits);
@@ -1410,7 +1405,7 @@ test("the actual same account propagates original callback diagnostics before ev
 });
 
 test("a callback's actual charged work stops every later callback and preserves the original work stop", () => {
-  const body = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }],
+  const body = fixtureBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }],
     [[{ kind: "storage-live", local: identities.localId(0) }], []]);
   for (const direction of ["forward", "backward"]) for (const phase of ["join", "equals", "isOverflow", "statement", "terminator"]) {
     const account = product.createAccount(limits);
@@ -1434,7 +1429,7 @@ test("a callback's actual charged work stops every later callback and preserves 
 });
 
 test("graph projection charges every row and edge before output growth and respects a stopped invocation before input reads", () => {
-  const body = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }], [[], []]);
+  const body = fixtureBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }], [[], []]);
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     for (let maximum = 0; maximum < 3; maximum += 1) {
       const account = product.createAccount({ ...limits, [dimension]: maximum });

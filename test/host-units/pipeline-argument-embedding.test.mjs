@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { test } from "node:test";
@@ -34,7 +35,7 @@ async function inputs(source) {
 test("bare choose(false) embeds its actual literal in the selected formal and reaches the public supplied entry", async () => {
   const input = await inputs("export function choose(flag: boolean = true): boolean { return flag; }\n"
     + "export function call(): boolean { return choose(false); }");
-  const result = analyzeHostProgram(input);
+  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -83,8 +84,8 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   const [argumentSlot] = applied.arguments;
   assert.equal(argumentSlot.kind, "provided");
   assert.equal(facts.arena.origins[argumentSlot.origins].includesAbsence, false);
-  assert.ok(index.dependencyInventory);
-  const callerEdges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+  assert.ok(resultInventory);
+  const callerEdges = resultInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target),
     [{ kind: "body", execution: { instance: callee.instance, provided: 1 } }]);
   assert.equal(callerEdges.some(edge => edge.reason === "initializer"), false);

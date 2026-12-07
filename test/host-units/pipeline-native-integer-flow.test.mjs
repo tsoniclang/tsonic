@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
@@ -143,10 +144,10 @@ test("the counted generator's natural end supplies native absence, not its consu
   assert.deepEqual(mir.constants[natural.value.constant].value, { kind: "literal", value: { kind: "absence" } });
   assert.equal(mir.constants[natural.value.constant].type, source.completion);
   assert.equal(consumer.value.kind, "place");
-  const program = analyzeHostProgram(input);
+  const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
-  const summary = program.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === source.body);
+  const summary = programSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === source.body);
   const result = summary.arena.origins[summary.result];
   assert.equal(result.includesAbsence, true);
   assert.deepEqual(result.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].channel), ["return"]);

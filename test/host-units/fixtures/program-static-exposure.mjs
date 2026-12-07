@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readyModuleStatements } from "./chapter-syntax.mjs";
 import { analysisInput } from "./front/analysis-input.mjs";
 import { loadFrontFixture } from "./front/checked-module.mjs";
+import { observeAnalysis } from "./analysis-observations.mjs";
 
-function summariesOf(index, summaryKey) {
-  return new Map(index.summaries.map(summary => [summaryKey(summary.key), summary]));
+function summariesOf(summaries, summaryKey) {
+  return new Map(summaries.map(summary => [summaryKey(summary.key), summary]));
 }
 
 export async function checkSelectedStaticExposure() {
@@ -20,23 +21,20 @@ export async function checkSelectedStaticExposure() {
     "provider.ts": declaration,
   }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }], externalEntries: exposed ? [request] : [] });
   for (const declaration of ["export const selected: boolean = true;", "export let selected: boolean | undefined;"]) {
-    const current = analyzeHostProgram({ ...input, snapshot: snapshot(declaration, true) });
+    const { result: current, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: snapshot(declaration, true) }));
     assert.equal(current.kind, "ok", JSON.stringify(current.diagnostics));
     const { index } = current.value;
     const initialization = index.initialization;
     const [selection] = initialization.external;
     const [reference] = selection.storage;
     const [definition] = selection.definitions;
-    const lookup = summariesOf(index, summaryKey);
     assert.deepEqual({ module: selection.module, name: selection.name }, request);
     assert.equal(fixture.ids.decodeDefId(definition).value.module, moduleOf("provider"));
-    assert.equal(reference.owner.kind, "summary");
-    const { key } = reference.owner;
-    assert.equal(fixture.ids.decodeBodyId(key.execution.instance.body).value.role, "module");
-    assert.ok(initialization.modules.includes(key.execution));
-    const summary = lookup.get(summaryKey(key));
-    assert.equal(summary.arena.cells[reference.cell].role.declaration.definition, definition);
-    assert.equal(summary.contentsOnReturn.some(row => row.target === reference.cell), true);
+    assert.equal(reference.definition, definition);
+    const summary = summaries.find(row => row.key.kind === "body" && initialization.modules.includes(row.key.execution)
+      && row.arena.cells.some(cell => cell.role.kind === "static" && cell.role.declaration === reference));
+    const cell = summary.arena.cells.find(row => row.role.kind === "static" && row.role.declaration === reference);
+    assert.equal(summary.contentsOnReturn.some(row => row.target === cell.id), true);
     assert.deepEqual(initialization.entries, []);
   }
 
@@ -47,9 +45,10 @@ export async function checkSelectedStaticExposure() {
     && row.code.name === "TSONIC_STATIC_READ_BEFORE_INITIALIZATION");
   assert.equal(diagnostic?.message, "Exported static storage is not initialized on the returning module plan.");
   assert.equal(diagnostic?.site.kind, "source");
-  const hidden = analyzeHostProgram({ ...input, snapshot: { ...snapshot(unwritten, false), entryPoint: moduleOf("provider") } });
+  const { result: hidden, summaries: hiddenEffects } = observeAnalysis(() => analyzeHostProgram({ ...input,
+    snapshot: { ...snapshot(unwritten, false), entryPoint: moduleOf("provider") } }));
   assert.equal(hidden.kind, "ok", JSON.stringify(hidden.diagnostics));
-  const hiddenLookup = summariesOf(hidden.value.index, summaryKey);
+  const hiddenLookup = summariesOf(hiddenEffects, summaryKey);
   const hiddenModule = hidden.value.index.initialization.modules[0];
   const hiddenSummary = hiddenLookup.get(summaryKey({ kind: "body", execution: hiddenModule }));
   assert.deepEqual(hiddenSummary.initialization.cells, [0]);
@@ -77,14 +76,14 @@ export async function checkRepeatedStaticInitialization() {
     "provider.ts": "export let state: boolean = false; export function set(value: boolean): boolean { return state = value; }" },
     libraries: [{ name: "lib.es5.d.ts", text: front.sdk.barebonesLibContent }] });
   const input = { ...analysisInput(front, "sdk-minimal", source), snapshot };
-  const outcome = analyzeHostProgram(input);
+  const { result: outcome, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
   const { index } = outcome.value;
   const plan = index.initialization;
   assert.equal(plan.modules.length, 2);
   assert.deepEqual(plan.external, []);
   assert.deepEqual(plan.entries, []);
-  const lookup = summariesOf(index, summaryKey);
+  const lookup = summariesOf(summaries, summaryKey);
   const conditionRefusal = { kind: "refused", diagnostics: [] };
   const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
   const keyOf = execution => summaryKey({ kind: "body", execution });
@@ -136,15 +135,15 @@ export async function checkInterruptedModuleInitialization() {
   const input = analysisInput(fixture, "sdk-minimal");
   const provider = fixture.moduleOf(fixture.packageOf("/project"), "src/provider.ts");
   const mainText = "import './provider.js'; export let unset: boolean; export const read: boolean = unset;";
-  const run = providerText => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
+  const run = providerText => observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles: {
     "main.ts": mainText, "provider.ts": providerText,
-  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) });
-  const result = run("throw false; export const unreachable: boolean = true;");
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }) }));
+  const { result, summaries } = run("throw false; export const unreachable: boolean = true;");
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const [first, later] = index.initialization.modules;
   assert.equal(index.initialization.modules.length, 2);
-  const lookup = summariesOf(index, summaryKey);
+  const lookup = summariesOf(summaries, summaryKey);
   const summaryOf = execution => lookup.get(summaryKey({ kind: "body", execution }));
   const firstBody = modules.find(module => module.module === provider).bodies
     .find(body => body.kind === "selected" && body.instance.body === first.instance.body);
@@ -159,7 +158,7 @@ export async function checkInterruptedModuleInitialization() {
   assert.equal(summaryOf(first).returns, false);
   assert.equal(summaryOf(first).unwinds, true);
   assert.equal(summaryOf(later).initialization.points.some(point => point.kind === "need"), true);
-  const returning = run("export const flag: boolean = true;");
+  const { result: returning } = run("export const flag: boolean = true;");
   assert.equal(returning.kind, "refused");
   assert.equal(returning.diagnostics.length, 1);
   const [diagnostic] = returning.diagnostics;
@@ -167,7 +166,7 @@ export async function checkInterruptedModuleInitialization() {
   assert.deepEqual(diagnostic.site, { kind: "source", origin: { module: main, start: mainText.lastIndexOf("unset"), length: 5, derived: [] } });
 
   const providerText = "export let unseen: boolean; throw unseen;";
-  const thrownRead = run(providerText);
+  const { result: thrownRead } = run(providerText);
   assert.equal(thrownRead.kind, "refused");
   assert.equal(thrownRead.diagnostics.length, 1);
   assert.equal(thrownRead.diagnostics[0].code.name, "TSONIC_STATIC_READ_BEFORE_INITIALIZATION");

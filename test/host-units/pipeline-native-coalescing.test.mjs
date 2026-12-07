@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { measureHostAnalysis } from "./fixtures/front/analysis-input.mjs";
@@ -59,7 +60,7 @@ test("a native coalescing expression selects and reads the actual present carrie
 test("WT-4 preserves each selected entry and activates only its genuinely omitted defaults", async () => {
   const fixture = await loadFrontFixture();
   const input = await wt4Input(fixture);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries, inventory: outputInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
   const entry = input.snapshot.entryPoint;
   const body = readyBody(fixture, output.value, entry, "f");
@@ -68,7 +69,7 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   assert.deepEqual(body.mir.entries.map(row => row.provided).sort(), [0, 1, 2]);
   const [first, second] = body.tir.params.map(row => row.tsonic.initializer);
   assert.ok(first && second && first !== second);
-  const edges = output.value.index.dependencyInventory.dependencies;
+  const edges = outputInventory.dependencies;
   const counts = (owner, target, kind) => edges.filter(row => row.dependent.instance.body === owner
     && row.target.kind === "body" && row.target.execution.instance.body === target)
     .map(row => kind === "caller" ? row.dependent.provided : row.target.execution.provided).sort();
@@ -88,7 +89,7 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   const moduleEntry = output.value.index.initialization.modules.find(execution =>
     chapter.bodies.some(row => row.kind === "selected" && row.tir.body === execution.instance.body && row.tir.root.kind === "SourceFile"));
   assert.ok(moduleEntry);
-  const initialized = output.value.index.summaries.find(row => row.key.kind === "body"
+  const initialized = outputSummaries.find(row => row.key.kind === "body"
     && instanceKey(row.key.execution.instance) === instanceKey(moduleEntry.instance) && row.key.execution.provided === moduleEntry.provided);
   const seedCell = initialized.arena.cells.find(row => row.role.kind === "static" && row.role.declaration.definition === seed);
   assert.ok(seedCell);
@@ -106,7 +107,7 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   assert.deepEqual(body.mir.locals[body.mir.places[argument.place].base.local].source, earlier);
   for (const [owner, provided, written] of [[body.tir.body, 0, true], [body.tir.body, 1, false], [body.tir.body, 2, false],
     [first, 0, true], [second, 0, false], [next.tir.body, 0, true], [calls.tir.body, 0, true]]) {
-    const summary = output.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === owner
+    const summary = outputSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === owner
       && row.key.execution.provided === provided);
     assert.ok(summary);
     const changed = summary.contentsOnReturn.map(write => summary.arena.cells[write.target].role)

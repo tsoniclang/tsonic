@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { analyzeOptionalSource } from "./fixtures/optional-default.mjs";
 
 test("a required prefix and two optional formals keep authored evaluation and provided-count entry order", async () => {
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(
     "export function select(prefix: boolean, value?: boolean, tail?: boolean): boolean | undefined { return tail; }\n"
     + "export function one(): boolean | undefined { return select(false); }\n"
     + "export function two(): boolean | undefined { return select(false, undefined); }\n"
@@ -45,7 +45,6 @@ test("a required prefix and two optional formals keep authored evaluation and pr
     assert.deepEqual(constant.value, { kind: "literal", value: { kind: "absence" } });
   }
 
-  assert.ok(index.dependencyInventory);
   const callers = bodies.filter(body => body !== callee);
   assert.equal(callers.length, 3);
   assert.deepEqual(callers.map(body => body.tir.root.statements.nodes[0].expression.arguments.nodes.length).sort(), [1, 2, 3]);
@@ -67,7 +66,7 @@ test("a required prefix and two optional formals keep authored evaluation and pr
     assert.deepEqual(evaluations.map(statement => statement.tir.node), authoredNodes);
     assert.deepEqual(block.statements.filter(evaluatesArgument), evaluations);
     const facts = caller.facts[0];
-    const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
+    const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
     assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     assert.equal(edges.some(edge => edge.reason === "initializer"), false);
     const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 3);
@@ -90,7 +89,7 @@ test("a required prefix and two optional formals keep authored evaluation and pr
         assert.equal(facts.arena.origins[slots[position].origins].includesAbsence, position === 1);
       }
     }
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
     const returned = summary.arena.origins[summary.result];
     assert.deepEqual(returned.producers, []);
     assert.equal(returned.includesAbsence, provided !== 3);

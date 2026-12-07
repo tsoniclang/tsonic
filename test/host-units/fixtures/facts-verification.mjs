@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../../packages/host/dist/dataflow/account.js";
+import { observeAnalysis } from "./analysis-observations.mjs";
 
 export const conditionRefusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "constructed condition bound" },
   severity: "error", site: { kind: "none" }, source: null, evidence: [], message: "constructed condition bound", arguments: [], related: [], fix: null }] };
@@ -51,5 +52,6 @@ export async function analyzeProjectedCellInput(input) {
   const captured = ready(captureSourceBarrier(input));
   const account = createAccount(input.limits.dataflow);
   const typed = ready(typeSourceBarrier(input, captured, account));
-  return { typed, account, actual: ready(analyzeTypedSource(input, typed, account)) };
+  const { result, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed, account));
+  return { typed, account, actual: ready(result), summaries };
 }

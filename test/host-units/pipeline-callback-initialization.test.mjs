@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -25,7 +26,7 @@ test("WT-8 runEither credits the actual shared write on both reached callback al
     const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
     const [, , declaration, either, run] = checked.tree.statements.nodes;
     const rootRead = either.body.statements.nodes[1].expression;
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
     if (missing) {
       assert.equal(result.kind, "refused");
       assert.equal("value" in result, false);
@@ -36,10 +37,10 @@ test("WT-8 runEither credits the actual shared write on both reached callback al
     }
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const [first, second] = run.body.statements.nodes[0].expression.arguments.nodes.slice(1);
-    const edges = result.value.index.dependencyInventory.dependencies.filter(row => row.reason === "code" && row.at.body === either.tsonic.body);
+    const edges = resultInventory.dependencies.filter(row => row.reason === "code" && row.at.body === either.tsonic.body);
     assert.deepEqual(edges.map(row => row.target.execution.instance.body), [first.tsonic.body, second.tsonic.body]);
     assert.equal(edges.every(row => row.target.execution.provided === 0), true);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === either.tsonic.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === either.tsonic.body);
     const staticDefinition = declaration.declarationList.declarations.nodes[0].tsonic.declaration.definition;
     const cell = summary.arena.cells.find(row => row.role.kind === "static" && row.role.declaration.definition === staticDefinition);
     const returned = summary.initialization.points.findIndex(row => row.kind === "return");

@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
@@ -30,11 +31,11 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     const inputs = { snapshot, extensions, limits };
     const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
 
-    const result = analyzeHostProgram(inputs);
+    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(inputs));
     assert.equal(result.kind, "ok", result.kind === "ok" ? undefined : JSON.stringify(result.diagnostics));
     const module = result.value.modules.find(row => row.module === snapshot.entryPoint);
     const lowered = { types: result.value.index.types, bodies: module.bodies };
-    const inventory = result.value.index.dependencyInventory;
+    const inventory = resultInventory;
     assert.notEqual(inventory, null);
     const edges = inventory.dependencies;
     const selected = lowered.bodies.filter(body => body.kind === "selected" && body.tir.root.kind === "Block");

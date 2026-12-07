@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -199,7 +200,7 @@ for (const [access, sourceText] of accesses) {
 
   test(`authored declared ${access} access borrows its exact role and open receiver effects`, async () => {
     const input = analysisInput(fixture, "sdk-minimal", `${interfaceSource}\n${sourceText}`, ["use"]);
-    const program = analyzeHostProgram(input);
+    const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
     const roles = access === "read-write" ? ["getter", "setter"] : [access === "read" ? "getter" : "setter"];
     const selected = program.value.modules.flatMap(row => row.bodies)
@@ -211,7 +212,7 @@ for (const [access, sourceText] of accesses) {
       const provided = call.callee.role === "getter" ? 0 : 1;
       assert.equal(call.callee.endpoint.role, "api-signature");
       assert.equal(call.arguments.length, provided);
-      const declared = program.value.index.summaries.find(row => row.key.kind === "declared"
+      const declared = programSummaries.find(row => row.key.kind === "declared"
         && row.key.execution.request.definition === call.callee.endpoint.declaration);
       assert.equal(declared?.key.execution.provided, provided);
       assert.deepEqual(declared.parameters.map(row => row.slot.kind), provided === 0 ? ["receiver"] : ["receiver", "parameter"]);
@@ -377,9 +378,8 @@ test("a statically selected string key calls its producer and getter without ret
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, account);
+  const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analysis.kind, "ok");
-  const summaries = [...analysis.value.summaries.values()].map(row => row.value);
   const owner = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(`;${name}]`));
   const key = owner("key");
   const caller = owner("run");
@@ -407,9 +407,9 @@ test("a native string call can return its held argument or an immutable literal 
     function key(flag: boolean, held: string): string { if (flag) return held; return "value"; }
     export function run(flag: boolean, held: string): string { return key(flag, held); }
   `, ["run"]);
-  const published = analyzeHostProgram(input);
+  const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
-  const returned = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";run]"));
+  const returned = publishedSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";run]"));
   assert.ok(returned);
   const choices = returned.arena.origins[returned.result];
   assert.equal(choices.kind, "complete");
@@ -555,7 +555,7 @@ test("a base lexical call selects the overriding accessor for its actually const
     }
     export function run(flag: boolean): boolean { const item = new Derived(flag); return item.observed; }
   `, ["run"]);
-  const published = analyzeHostProgram(input);
+  const { result: published, inventory: publishedInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
   const selected = published.value.modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
   const lexical = selected.find(row => row.instance.body.includes(";Box/via]"));
@@ -564,7 +564,7 @@ test("a base lexical call selects the overriding accessor for its actually const
   const transfer = lexical.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "accessor");
   assert.equal(transfer?.callee.role, "getter");
   assert.equal(transfer.arguments.length, 0);
-  const dependencies = published.value.index.dependencyInventory.dependencies;
+  const dependencies = publishedInventory.dependencies;
   const reached = dependencies.find(row => row.reason === "getter" && row.at.body === lexical.instance.body && row.at.node === transfer.tir.node);
   assert.equal(reached?.target.kind, "body");
   assert.equal(types.sameInstance(reached.target.execution.instance, override.instance), true);
@@ -584,7 +584,7 @@ test("a directly inherited method uses the reached subclass for its lexical acce
     }
     export function run(flag: boolean): boolean { return new Derived(flag).via(); }
   `, ["run"]);
-  const published = analyzeHostProgram(input);
+  const { result: published, inventory: publishedInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
   const bodies = published.value.modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
   const caller = bodies.find(row => row.instance.body.includes(";run]"));
@@ -594,7 +594,7 @@ test("a directly inherited method uses the reached subclass for its lexical acce
   const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "virtual");
   const accessor = lexical.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "accessor");
   assert.ok(call && accessor);
-  const dependencies = published.value.index.dependencyInventory.dependencies;
+  const dependencies = publishedInventory.dependencies;
   const inherited = dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body && row.at.node === call.tir.node);
   const reached = dependencies.find(row => row.reason === "getter" && row.at.body === lexical.instance.body && row.at.node === accessor.tir.node);
   assert.equal(inherited?.target.kind, "body");
@@ -614,7 +614,7 @@ test("an inherited generic method binds the base parameters, not the derived rec
     class Derived extends Base<boolean> { constructor() { super(); } }
     export function run(flag: boolean): boolean { return new Derived().take(flag); }
   `, ["run"]);
-  const published = analyzeHostProgram(input);
+  const { result: published, inventory: publishedInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
   const { index, modules } = published.value;
   const bodies = modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
@@ -627,7 +627,7 @@ test("an inherited generic method binds the base parameters, not the derived rec
   assert.equal(parameter.parameter.includes(";Base/Item]"), true);
   assert.deepEqual(index.types.terms[parameter.type], { kind: "primitive", primitive: "bool" });
   const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.kind === "virtual");
-  const reached = index.dependencyInventory.dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body);
+  const reached = publishedInventory.dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body);
   assert.ok(call && reached && reached.target.kind === "body");
   assert.equal(types.sameInstance(reached.target.execution.instance, lexical.instance), true);
   assert.equal(reached.target.execution.environment?.receiver?.type, call.callee.slot.carrier);

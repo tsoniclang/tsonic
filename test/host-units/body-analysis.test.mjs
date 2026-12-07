@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Session } from "node:inspector";
@@ -190,11 +191,11 @@ test("a joined nested reference preserves both actual input subjects across a pr
         return false;
       }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     const fields = arena => {
       const child = arena.projections.find(row => row.parent === null && row.projection.kind === "field"
         && row.projection.member.decision.key.value === "child");
@@ -231,7 +232,7 @@ test("given callable values retain distinct incoming subjects without inventing 
       const saved: Callback = callback;
       return flag;
     }`, ["keep"]);
-  const analyzed = analyzeHostProgram(input);
+  const { result: analyzed, summaries: analyzedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const module = analyzed.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = module.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";keep]"));
@@ -248,13 +249,13 @@ test("given callable values retain distinct incoming subjects without inventing 
     assert.deepEqual(producer, { id: producer.id, path: null, kind: "parameter", index });
   }
   assert.equal(selected.tir.params[0].tsonic.storage, selected.tir.params[1].tsonic.storage);
-  const summary = analyzed.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const summary = analyzedSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   assert.deepEqual(summary.callbacks, []);
   const initializations = selected.mir.blocks.map(block => block.terminator)
     .filter(terminator => terminator.kind === "call" && terminator.callee.kind === "body");
   assert.equal(initializations.length, 1);
   const [initializer] = initializations;
-  assert.ok(analyzed.value.index.summaries.some(row => row.key.kind === "body"
+  assert.ok(analyzedSummaries.some(row => row.key.kind === "body"
     && sameInstance(row.key.execution.instance, initializer.callee.instance)));
 });
 
@@ -280,12 +281,10 @@ test("an authored indirect call retains the saved incoming callback and an open 
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const analyzed = analyzeTypedSource(input, typed.value, account);
+  const { result: analyzed, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const answer = [...analyzed.value.summaries.values()].find(row => row.value.key?.kind === "body"
-    && row.value.key.execution.instance.body.includes(";run];function;0]"));
-  assert.ok(answer);
-  const summary = answer.value;
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";run];function;0]"));
+  assert.ok(summary);
   const mir = [...analyzed.value.mir.values()].find(body => body.body === summary.key.execution.instance.body);
   assert.ok(mir);
   assert.deepEqual([summary.returns, summary.unwinds], [true, true]);
@@ -305,8 +304,7 @@ test("an authored indirect call retains the saved incoming callback and an open 
   assert.equal(summary.arena.boundaries.every(row => row.kind === "opaque-invocation"), true);
   assert.deepEqual(summary.parameters.map(row => row.writes.kind), ["open", "open", "complete"]);
   const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
-  const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
-    limit: "maximumConditionAlternatives", maximum: maximumConditionAlternatives, site: { kind: "none" }, unit: answer.unit })] };
+  const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
   assert.equal(mir.blocks.filter(block => block.terminator.kind === "call")
     .every(block => block.terminator.callee.kind === "indirect"), true);
   const staticProof = staticInitializationOf(summary, () => assert.fail("there is no static cell to read"),
@@ -330,7 +328,7 @@ test("the application kernel remaps a projected return onto the actual caller fi
       return true;
     }
   `, ["forward"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";forward];function;0]"));
@@ -342,7 +340,7 @@ test("the application kernel remaps a projected return onto the actual caller fi
   assert.equal(mapping.kind, "reference-argument");
   const [correspondence] = mapping.view.fields;
   assert.notEqual(correspondence.formal, correspondence.caller);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === activation.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === activation.body);
   const returned = summary.arena.origins[summary.result];
   assert.equal(returned.producers.length, 1);
   const formal = summary.arena.producers[summary.arena.boundProducers[returned.producers[0]].producer];
@@ -710,7 +708,7 @@ test("error taint follows the real edge and cell rather than suppressing an unre
     ["let clean: boolean; if (flag) { clean = true; fail(flag); } return clean;", "clean"],
   ]) {
     const text = `${definitions}export function inspect(flag: boolean): boolean { ${body} }`;
-    const result = await analyzeOptionalSource(text, {}, ["inspect"]);
+    const { result } = await analyzeOptionalSource(text, {}, ["inspect"]);
     assert.equal(result.kind, "refused", body);
     assert.deepEqual(result.diagnostics.map(diagnostic => [diagnostic.code.rendered, diagnostic.site.origin.start]),
       [text.lastIndexOf("broken"), ...(local === null ? [] : [text.lastIndexOf(local)])]
@@ -2186,9 +2184,9 @@ test("an offered prior or outside read pays its exact identity before any select
     interface External { get flag(): boolean; }
     export function read(value: External): boolean { return value.flag; }
   `, ["read"]);
-  const external = analyzeHostProgram(input);
+  const { result: external, summaries: externalSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(external.kind, "ok", JSON.stringify(external.diagnostics));
-  const declared = external.value.index.summaries.find(row => row.key.kind === "declared");
+  const declared = externalSummaries.find(row => row.key.kind === "declared");
   assert.ok(declared);
   assert.equal(declared.key.kind, "declared");
   let beforeDeclared;
@@ -2371,7 +2369,7 @@ test("WT-10: a saved field argument keeps its projected Origins across evaluatio
     }
   `, ["read"]);
   const reached = await checkActualBodyRoundCuts(() => {
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
@@ -2395,7 +2393,7 @@ test("WT-10: a saved field argument keeps its projected Origins across evaluatio
     assert.equal(source.kind, "place");
     assert.equal(source.projection.kind, "field");
     assert.equal(source.tir.node, copy.tir.node);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === body.facts[0].execution);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === body.facts[0].execution);
     const path = summary.parameters[0].reads.paths.map(id => summary.arena.projections[id]).find(row =>
       row.projection.kind === "field" && row.projection.member.decision.primary === source.projection.member.decision.primary);
     assert.equal(path?.parent, null);
@@ -2427,7 +2425,7 @@ test("WT-10 retains the earlier local or formal argument when a later operand re
     }
   `, ["localCopy", "formalCopy"]);
   const reached = await checkActualBodyRoundCuts(() => {
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     for (const [name, expectedRole, paths] of [["localCopy", "user", [["flag"], ["flag"]]],
@@ -2450,7 +2448,7 @@ test("WT-10 retains the earlier local or formal argument when a later operand re
       const base = mir.places[original].base;
       assert.equal(base.kind === "local" && mir.locals[base.local].role.kind === expectedRole, true, name);
       assert.equal(selectedCall.statements.findIndex(row => row.kind === "assign" && row.place === original) > copyAt, true, name);
-      const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
+      const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
       assert.deepEqual(summary.parameters.slice(0, 2).map(row => row.reads.paths.map(path =>
         summary.arena.projections[path].projection.member.decision.key.value)), paths, name);
     }
@@ -2471,7 +2469,7 @@ test("a placed binding default retains the captured reference at its actual earl
     }
   `, ["read"]);
   const reached = await checkActualBodyRoundCuts(() => {
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
@@ -2506,7 +2504,7 @@ test("a placed binding default retains the captured reference at its actual earl
     const next = mir.locals[replacementBase.local];
     assert.equal(next.role.kind, "capture");
     assert.notEqual(next.role.index, captured.role.index);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = resultSummaries.find(row => row.key.kind === "body"
       && executionKey(row.key.execution) === executionKey(facts.execution));
     const cell = summary.arena.cells.find(row => row.role.kind === "capture" && row.role.index === captured.role.index);
     const savedNeed = summary.initialization.points.find(row => row.kind === "field-need" && row.witness.via.length !== 0
@@ -2515,7 +2513,7 @@ test("a placed binding default retains the captured reference at its actual earl
     const callerFacts = caller.facts.find(row => row.execution.provided === 3);
     const actualCapture = placement.terminator.callee.captures[captured.role.index];
     assert.equal(actualCapture.capture, "captured-location");
-    const callerSummary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const callerSummary = resultSummaries.find(row => row.key.kind === "body"
       && executionKey(row.key.execution) === executionKey(callerFacts.execution));
     const placementNeed = callerSummary.initialization.points.find(row => row.kind === "field-need" && row.at.point.block === placement.id
       && row.at.point.statement === null && row.witness.via[0]?.key.execution.instance.body === placed.instance.body);
@@ -3232,7 +3230,7 @@ test("authored native scalar array effects retain the checked parameter and reac
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: stock,
     externalEntries: ["exchange", "compound", "guarded", "evaluated", "forwarded"].map(name => ({ module: moduleId, name })) });
   for (const arrayIndexFailure of ["unwind", "abort"]) {
-    const result = analyzeHostProgram({ ...defaults, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts, arrayIndexFailure } } });
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...defaults, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts, arrayIndexFailure } } }));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === snapshot.entryPoint);
@@ -3240,7 +3238,7 @@ test("authored native scalar array effects retain the checked parameter and reac
       const declaration = chapter.tree.root.statements.nodes.find(row => row.kind === "ready-callable" && row.node.name.text === name);
       return chapter.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.node.tsonic.signatures[0].body);
     };
-    const summaryOf = body => index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+    const summaryOf = body => resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
     for (const name of ["exchange", "compound"]) {
       const body = selected(name);
       const [facts] = body.facts;
@@ -3370,14 +3368,14 @@ test("repeated scalar field reads share a projection but retain separate read oc
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `export type Box = { flag: boolean; };
     export function read(box: Box): boolean { box.flag; return box.flag; }`, ["read"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
   const places = body.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
   assert.equal(places.length, 2);
   assert.notEqual(places[0].base.tir.node, places[1].base.tir.node);
-  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
   assert.deepEqual(summary.parameters[0].reads, { kind: "complete", paths: [0] });
   assert.deepEqual(summary.parameters[0].writes, { kind: "complete", paths: [] });
   assert.equal(summary.arena.projections.length, 1);
@@ -3626,7 +3624,7 @@ test("a module static destination is written only by a returning placed initiali
       observed = undefined;
       const source = returns ? "export const selected: boolean = true;"
         : "export function fail(value: boolean): boolean { throw value; } export const selected: boolean = fail(true);";
-      assert.equal((await analyzeOptionalSource(source)).kind, "ok");
+      assert.equal((await analyzeOptionalSource(source)).result.kind, "ok");
       assert.ok(observed);
       const { member, facts, summary } = observed;
       const [cell] = facts.arena.cells;
@@ -3678,7 +3676,7 @@ test("a module static destination is written only by a returning placed initiali
     }
     observed = undefined;
     assert.equal((await analyzeOptionalSource("export function fail(value: boolean): boolean { throw value; } "
-      + "export const z: boolean = true; export const a: boolean = fail(false); export const m: boolean = true;")).kind, "ok");
+      + "export const z: boolean = true; export const a: boolean = fail(false); export const m: boolean = true;")).result.kind, "ok");
     assert.ok(observed);
     const { summary } = observed;
     const cells = summary.arena.cells;
@@ -3694,7 +3692,7 @@ test("a module static destination is written only by a returning placed initiali
     assert.deepEqual(bind(summary).filter(row => row.cell !== null).map(row => row.cell.index), [2]);
     exerciseCuts();
     observed = undefined;
-    assert.equal((await analyzeOptionalSource("export let selected: boolean | undefined;")).kind, "ok");
+    assert.equal((await analyzeOptionalSource("export let selected: boolean | undefined;")).result.kind, "ok");
     assert.ok(observed);
     assert.deepEqual(observed.summary.initialization.cells, [0]);
     assert.deepEqual(observed.summary.contentsOnReturn.map(row => row.target), [0]);
@@ -3795,7 +3793,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     return converge(deps, input);
   };
   try {
-    const actual = await analyzeOptionalSource("export const state: boolean = true; "
+    const { result: actual } = await analyzeOptionalSource("export const state: boolean = true; "
       + "export function read(): boolean { if (state) return state; return state; }", {}, ["read"]);
     assert.equal(actual.kind, "ok");
     assert.ok(observed && owner);
@@ -3842,7 +3840,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     assert.throws(() => invoke({ ...owner, tir: { ...owner.tir, root: member.tir.root } }, ownNodes), /actual declaration root/);
     assert.throws(() => invoke(owner, new Map([[read.id, read]])), /actual declaration, storage and placed initializer/);
   } finally { pipelineWiring.summaries.convergeComponent = converge; }
-  const absence = await analyzeOptionalSource("export let first: undefined; export let second: undefined; "
+  const { result: absence } = await analyzeOptionalSource("export let first: undefined; export let second: undefined; "
     + "export function read(): undefined { first; return second; }", {}, ["read"]);
   assert.equal(absence.kind, "ok");
   const index = absence.value.index;
@@ -3865,10 +3863,10 @@ test("module static reads use one actual cell per declaration and preserve the d
   }
   await assert.rejects(() => analyzeOptionalSource("export let state: boolean | undefined; "
     + "export function read(): boolean | undefined { return state; }", {}, ["read"]), /actual incoming value contents/);
-  const authored = await analyzeOptionalSource("export let state: boolean; "
+  const { result: authored, summaries } = await analyzeOptionalSource("export let state: boolean; "
     + "export function replace(next: boolean): boolean { state = next; return state; }", {}, ["replace"]);
   assert.equal(authored.kind, "ok");
-  const written = authored.value.index.summaries.find(summary => summary.key.kind === "body"
+  const written = summaries.find(summary => summary.key.kind === "body"
     && summary.arena.cells.some(cell => cell.role.kind === "static") && summary.contentsOnReturn.length !== 0);
   const [effect] = written.contentsOnReturn;
   assert.equal(written.arena.cells[effect.target].role.kind, "static");
@@ -3880,20 +3878,20 @@ test("called static reads bind the complete declaration identity and preserve th
   const { staticCallInventory } = await import("../../packages/host/dist/analyses/body/static-calls.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { decodeBodyId } = await import("../../packages/host/dist/ids/index.js");
-  const ready = await analyzeOptionalSource("export const first: boolean = true; "
+  const { result: ready, summaries: readySummaries } = await analyzeOptionalSource("export const first: boolean = true; "
     + "export const copy: boolean = first; export const again: boolean = first;");
   assert.equal(ready.kind, "ok");
-  const imported = await analyzeOptionalSource("import { value } from './provider.js'; "
+  const { result: imported } = await analyzeOptionalSource("import { value } from './provider.js'; "
     + "function read(): boolean | undefined { return value; } export const copy: boolean | undefined = read();",
   { "provider.ts": "export const value: boolean = true;" });
   assert.equal(imported.kind, "ok");
-  const importedAbsence = await analyzeOptionalSource("import { value } from './provider.js'; export const copy: undefined = value;",
+  const { result: importedAbsence } = await analyzeOptionalSource("import { value } from './provider.js'; export const copy: undefined = value;",
     { "provider.ts": "export const value: undefined = undefined;" });
   assert.equal(importedAbsence.kind, "ok");
   const { index, modules } = ready.value;
   const actual = modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.root.kind === "SourceFile");
   const [facts] = actual.facts;
-  const source = index.summaries.find(row => row.key.kind === "body" && decodeBodyId(row.key.execution.instance.body).value.role === "initializer"
+  const source = readySummaries.find(row => row.key.kind === "body" && decodeBodyId(row.key.execution.instance.body).value.role === "initializer"
     && row.initialization.points.some(point => point.kind === "need"));
   const [borrowed] = source.arena.cells;
   assert.equal(borrowed.role.kind, "static");
@@ -3930,9 +3928,9 @@ test("called static reads bind the complete declaration identity and preserve th
       assert.equal(stop?.dimension, dimension);
     }
   }
-  const absent = await analyzeOptionalSource("export const first: undefined = undefined; export const copy: undefined = first;");
+  const { result: absent, summaries: absentSummaries } = await analyzeOptionalSource("export const first: undefined = undefined; export const copy: undefined = first;");
   assert.equal(absent.kind, "ok");
-  const absentSummary = absent.value.index.summaries.find(row => row.initialization.points.some(point => point.kind === "need")
+  const absentSummary = absentSummaries.find(row => row.initialization.points.some(point => point.kind === "need")
     && row.key.kind === "body" && decodeBodyId(row.key.execution.instance.body).value.role === "initializer");
   const absentType = absent.value.index.types.terms.findIndex(type => type.kind === "intrinsic" && type.intrinsic === "absence");
   const absentView = run(createAccount(limits), () => null, [], {
@@ -3972,7 +3970,7 @@ test("called static reads bind the complete declaration identity and preserve th
 for (const completion of ["boolean", "void"]) test(`called ${completion} writes retain one bound static per declaration and separate its two finite exits`, async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { decodeBodyId, decodeDefId } = await import("../../packages/host/dist/ids/index.js");
-  const result = await analyzeOptionalSource(
+  const { result, summaries } = await analyzeOptionalSource(
     "import { write } from './provider.js'; "
     + `function relay(flag: boolean, value: boolean): boolean { ${completion === "void" ? "write(flag, value); return value;" : "return write(flag, value);"} } `
     + "export const started: boolean = relay(true, true);",
@@ -3981,7 +3979,7 @@ for (const completion of ["boolean", "void"]) test(`called ${completion} writes 
       + `if (flag) { returned = value; return${completion === "void" ? "" : " value"}; } unwound = value; throw value; }` },
   );
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  const relay = result.value.index.summaries.find(row => row.key.kind === "body"
+  const relay = summaries.find(row => row.key.kind === "body"
     && decodeDefId(decodeBodyId(row.key.execution.instance.body).value.owner).value.segments.at(-1)?.name === "relay");
   assert.ok(relay);
   const nameOf = cell => decodeDefId(relay.arena.cells[cell].role.declaration.definition).value.segments.at(-1).name;
@@ -3996,7 +3994,7 @@ for (const completion of ["boolean", "void"]) test(`called ${completion} writes 
   }
   const caller = result.value.modules.flatMap(module => module.bodies).find(body =>
     body.kind === "selected" && body.instance.body === relay.key.execution.instance.body);
-  const callee = result.value.index.summaries.find(row => row.key.kind === "body"
+  const callee = summaries.find(row => row.key.kind === "body"
     && decodeDefId(decodeBodyId(row.key.execution.instance.body).value.owner).value.segments.at(-1)?.name === "write");
   const operation = caller.mir.blocks.find(block => block.terminator.kind === "call").terminator;
   assert.equal(operation.destination === null, completion === "void");
@@ -4027,7 +4025,7 @@ test("a real optional formal without an initializer distinguishes omitted absenc
 
 test("copied optional entries share the existing account and do not suppress actual reference retention", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries } = await analyzeOptionalSource(
     "export function copy(first: boolean | undefined, second: boolean | undefined): boolean | undefined { return first; }\n"
     + "export function keep(first: boolean | undefined, second: boolean | undefined, text: string): string { return text; }", {}, ["copy", "keep"]);
   assert.equal(program.kind, "ok");
@@ -4036,7 +4034,7 @@ test("copied optional entries share the existing account and do not suppress act
   const copy = active.find(body => body.tir.params.length === 2);
   const keep = active.find(body => body.tir.params.length === 3);
   assert.ok(copy && keep);
-  const summaryOf = body => index.summaries.find(row => row.key.kind === "body" && row.key.execution === body.facts[0].execution);
+  const summaryOf = body => summaries.find(row => row.key.kind === "body" && row.key.execution === body.facts[0].execution);
   assert.deepEqual(summaryOf(copy).retention, []);
   const kept = summaryOf(keep);
   assert.deepEqual(kept.retention.map(row => kept.arena.producers[kept.arena.boundProducers[row.source].producer].index), [2]);
@@ -5208,7 +5206,7 @@ test("placed initializers establish only the common qualified write on the actua
     ["unwind", unwind("(cell = true), stop()"), 1],
   ]) {
     const input = analysisInput(front, "sdk-minimal", source, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const owner = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
@@ -5227,7 +5225,7 @@ test("placed initializers establish only the common qualified write on the actua
       assert.equal(local.kind, "local");
       assert.deepEqual(owner.mir.locals[local.local].source, capture.local);
       callerCells.add(local.local);
-      const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+      const summary = resultSummaries.find(row => row.key.kind === "body"
         && sameInstance(row.key.execution.instance, call.callee.instance));
       assert.ok(summary);
       assert.equal(summary.returns, completion === "return");
@@ -5237,7 +5235,7 @@ test("placed initializers establish only the common qualified write on the actua
       assert.equal(summary.initialization.rows.some(row => row.point === point && row.cell === 0 && row.condition === 1), true);
     }
     assert.equal(callerCells.size, 1);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
     assert.equal(summary.initialization.points.some(point => point.kind === "need"), false);
   }
   for (const [source, readStart] of [
@@ -5533,12 +5531,12 @@ test("a finite applied exit joins aliased writes and keeps the old contents of e
         return first;
       }
     `, ["update"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const caller = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.params.length === 5);
     const graph = caller.mir;
     const { id, terminator: call } = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body");
-    const source = result.value.index.summaries.find(row => row.key.kind === "body"
+    const source = resultSummaries.find(row => row.key.kind === "body"
       && sameInstance(row.key.execution.instance, call.callee.instance) && row.key.execution.provided === 0);
     assert.equal(source.returns, exit === "return");
     assert.equal(source.unwinds, exit === "unwind");
@@ -5815,7 +5813,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
 
 test("a direct reference throw carries its original value through cleanup unless the finalizer returns", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
-  const result = await analyzeOptionalSource(`
+  const { result, summaries } = await analyzeOptionalSource(`
     export function escape(value: string, replacement: string): string {
       try { throw value; } finally { value = replacement; }
     }
@@ -5829,7 +5827,7 @@ test("a direct reference throw carries its original value through cleanup unless
       row.kind === "selected" && row.instance.body.includes(`;${name}];function;0]`));
     assert.ok(body);
     const [facts] = body.facts;
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = summaries.find(row => row.key.kind === "body"
       && executionKey(row.key.execution) === executionKey(facts.execution));
     assert.ok(summary);
     const operations = body.mir.blocks.map(block => block.terminator);
@@ -5925,18 +5923,19 @@ test("ordinary reference call results retain their actual producer through direc
       && block.terminator.callee.kind === "direct" && block.terminator.destination !== null)) rounds.push({ deps, round });
     return original(deps, round);
   };
-  let result;
+  let analyzed;
   try {
-    result = analyzeHostProgram(input);
+    analyzed = observeAnalysis(() => analyzeHostProgram(input));
   } finally {
     bodyAnalysis.analyzeBodyRound = original;
   }
+  const { result, summaries } = analyzed;
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const findOwner = name => chapter.tree.root.statements.nodes.find(slot => slot.kind === "ready-callable"
     && slot.node.name.text === name).node.tsonic.definition;
   const findBody = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === findOwner(name)).tir.body;
-  const summaryOf = name => result.value.index.summaries.find(row => row.key.kind === "body"
+  const summaryOf = name => summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === findBody(name));
   assert.equal(summaryOf("either").returns && summaryOf("either").unwinds, true);
   for (const name of ["direct", "placed", "saved", "unwind"]) {
@@ -6014,9 +6013,9 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const bounded = (maximumWork, maximumResultEntries) => analyzeHostProgram({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
-  const ample = bounded(140753, 18815);
+  const { result: ample, summaries: effects } = observeAnalysis(() => bounded(140753, 18815));
   assert.equal(ample.kind, "ok");
-  checkFormalFieldRequirements(ample.value, 7, 1);
+  checkFormalFieldRequirements(effects, 7, 1);
   const { work: maximumWork, entries: maximumRecords } = await measureHostAnalysis(input);
   const result = bounded(maximumWork, maximumRecords);
   assert.deepEqual(result, ample);
@@ -6037,7 +6036,7 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   ]) {
     const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(`;${name}];function;0]`));
     const [facts] = body.facts;
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+    const summary = effects.find(row => row.key.kind === "body"
       && executionKey(row.key.execution) === executionKey(facts.execution));
     const value = summary.arena.origins[summary.result];
     assert.equal(value.kind, "complete");
@@ -6127,10 +6126,10 @@ test("opaque native reference calls retain ordered referent effects and the actu
     providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
   });
   const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
-  const result = analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions });
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions }));
   assert.equal(result.kind, "ok");
   const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
-  const executing = result.value.index.summaries.filter(summary => summary.key.kind === "body" && summary.parameters.length === 1);
+  const executing = resultSummaries.filter(summary => summary.key.kind === "body" && summary.parameters.length === 1);
   assert.equal(executing.length, 2);
   let discardedCalls = 0;
   for (const summary of executing) {
@@ -6167,7 +6166,7 @@ test("opaque native reference calls retain ordered referent effects and the actu
     assert.equal(summary.returns && summary.unwinds, true);
   }
   assert.equal(discardedCalls, 1);
-  const alternatives = result.value.index.summaries.filter(summary => summary.key.kind === "body" && summary.parameters.length === 2);
+  const alternatives = resultSummaries.filter(summary => summary.key.kind === "body" && summary.parameters.length === 2);
   assert.equal(alternatives.length, 2);
   for (const summary of alternatives) {
     const value = summary.arena.origins[summary.result];
@@ -6728,7 +6727,7 @@ test("proof preserves original error origins and names genuine supplied cell-eve
 test("body initialization uses the actual counted-loop condition and paid transparent read path", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const program = await analyzeOptionalSource("export function run(flag: boolean): boolean { "
+  const { result: program } = await analyzeOptionalSource("export function run(flag: boolean): boolean { "
     + "for (; flag; ) { break; } return (flag = !flag, ((flag))); }", {}, ["run"]);
   assert.equal(program.kind, "ok");
   const { index, modules } = program.value;
@@ -6771,12 +6770,12 @@ test("the module proof checks each published static exposure and propagates orig
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { decodeDefId } = await import("../../packages/host/dist/ids/index.js");
   const source = "export const ready: boolean = true; export let first: boolean; export let second: boolean;";
-  const program = await analyzeOptionalSource(source);
+  const { result: program, summaries } = await analyzeOptionalSource(source);
   assert.equal(program.kind, "ok");
   const execution = program.value.index.initialization.modules[0];
   const record = program.value.modules.flatMap(module => module.bodies)
     .find(body => body.kind === "selected" && body.instance.body === execution.instance.body);
-  const summary = program.value.index.summaries.find(row => row.key.kind === "body"
+  const summary = summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === execution.instance.body);
   const declarations = record.tir.root.statements.nodes.flatMap(row => row.kind === "ready-statement" && row.node.kind === "VariableStatement"
     ? row.node.declarationList.declarations.nodes : []);
@@ -6847,10 +6846,10 @@ test("the module proof discharges a constructed static need only from an earlier
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const source = "import './first.js'; export const ready: boolean = true; export function read(value: boolean): boolean { return value; }";
-  const program = await analyzeOptionalSource(source, { "first.ts": "export const earlier: boolean = true;" }, ["read"]);
+  const { result: program, summaries: effects } = await analyzeOptionalSource(source, { "first.ts": "export const earlier: boolean = true;" }, ["read"]);
   assert.equal(program.kind, "ok");
   const [first, writer] = program.value.index.initialization.modules;
-  const summaries = new Map(program.value.index.summaries.map(row => [summaryKey(row.key), row]));
+  const summaries = new Map(effects.map(row => [summaryKey(row.key), row]));
   const store = summaries.get(summaryKey({ kind: "body", execution: writer }));
   const typed = program.value.modules.flatMap(module => module.bodies).find(body => body.kind === "selected" && body.tir.root.kind === "Block");
   const record = typed.facts[0];
@@ -7188,7 +7187,7 @@ test("actual nested callable source roots never traverse a separately owned body
 
 test("a module owns neither its nested callable headers nor their separately executing defaults", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
-  const program = await analyzeOptionalSource("export function child(flag: boolean = true): boolean { return flag; }", {}, ["child"]);
+  const { result: program, summaries } = await analyzeOptionalSource("export function child(flag: boolean = true): boolean { return flag; }", {}, ["child"]);
   assert.equal(program.kind, "ok");
   const [execution] = program.value.index.initialization.modules;
   const outer = program.value.modules.flatMap(module => module.bodies)
@@ -7199,7 +7198,7 @@ test("a module owns neither its nested callable headers nor their separately exe
   const selected = slot.node;
   const header = selected.parameters.nodes[0];
   assert.equal(header.initializer.kind, "ready-default");
-  const summary = program.value.index.summaries.find(row => row.key.kind === "body" && sameInstance(row.key.execution.instance, outer.instance));
+  const summary = summaries.find(row => row.key.kind === "body" && sameInstance(row.key.execution.instance, outer.instance));
   assert.equal(summary.returns, true, "the actual module returns without running a nested function/default");
   Object.defineProperty(header, "initializer", { get() { throw new Error("the outer module cannot read a child's default syntax"); } });
   const result = sourceOccurrences(outer.tir, createAccount(limits));

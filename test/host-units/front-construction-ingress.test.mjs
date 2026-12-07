@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -142,7 +143,7 @@ test("public implicit construction allocates one reference with its exact native
       export function make():Derived { return new Derived; }
     `, ["make"]);
     const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, allocationFailure } } };
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -164,7 +165,7 @@ test("public implicit construction allocates one reference with its exact native
     const producers = facts.arena.producers.filter(row => row.kind === "allocation");
     assert.equal(producers.length, 1);
     assert.deepEqual(producers[0].at, { kind: "node", node: { kind: "body", value: allocation.tir } });
-    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
     assert.ok(summary.returns);
     assert.equal(summary.unwinds, allocationFailure === "observable");
     const returned = summary.arena.origins[summary.result];
@@ -197,7 +198,7 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
           return result;
         }
       `, [`run_${name}`]);
-      const result = analyzeHostProgram(input);
+      const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
       assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
       const { index, modules } = result.value;
       const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -216,7 +217,7 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
       const projected = (arena, origins) => arena.origins[origins].producers
         .map(bound => arena.producers[arena.boundProducers[bound].producer]);
       assert.notEqual(call.destination, null);
-      const summary = index.summaries.find(row => row.key.kind === "body"
+      const summary = resultSummaries.find(row => row.key.kind === "body"
         && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
       const returned = projected(summary.arena, summary.result);
       assert.deepEqual(returned.map(row => row.kind).sort(), expected, name);
@@ -310,7 +311,7 @@ test("instance field placement uses the exact ready result and selected base ord
     `, ["make"]);
     const snapshot = { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, derivedFieldInitialization } };
     const input = { ...raw, snapshot };
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === snapshot.entryPoint);
@@ -355,7 +356,7 @@ test("instance field placement uses the exact ready result and selected base ord
       block = derived.mir.blocks[terminator.next];
     }
     assert.equal(block.terminator.kind, "return");
-    const returned = index.summaries.find(row => row.key.kind === "body" && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
+    const returned = resultSummaries.find(row => row.key.kind === "body" && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
     const returnedFields = returned.completionCells.map(row => {
       const member = returned.arena.projections[row.path].projection.member;
       const source = returned.arena.cells[row.cell].occurrence.source;
@@ -505,7 +506,7 @@ test("a non-returning instance field initializer does not store or activate late
     class C { first:boolean = fail(); later:boolean = true; }
     export function run():C { return new C(); }
   `, ["run"]);
-  const answer = analyzeHostProgram(input);
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(answer.kind, "ok", answer.diagnostics[0]?.message);
   const { index, modules } = answer.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -518,12 +519,12 @@ test("a non-returning instance field initializer does not store or activate late
   const first = caller.mir.blocks.find(block => block.terminator.kind === "call"
     && block.terminator.callee.kind === "construction" && block.terminator.callee.placement === 0);
   assert.deepEqual(first.terminator.callee.execution.instance, steps[0].initializer);
-  const failed = index.summaries.find(row => row.key.kind === "body"
+  const failed = answerSummaries.find(row => row.key.kind === "body"
     && instanceKey(row.key.execution.instance) === instanceKey(steps[0].initializer));
   assert.equal(failed.returns, false);
   assert.equal(failed.unwinds, true);
   assert.notEqual(steps[0].initializer.body, steps[1].initializer.body);
-  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const summary = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
 });

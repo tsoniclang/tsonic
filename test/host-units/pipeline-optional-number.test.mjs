@@ -5,7 +5,7 @@ import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { analyzeOptionalSource } from "./fixtures/optional-default.mjs";
 
 test("optional native number copies the selected float64 value and keeps supplied absence distinct from omission", async () => {
-  const program = await analyzeOptionalSource(
+  const { result: program, summaries, inventory } = await analyzeOptionalSource(
     "export function pass(value?: number): number | undefined { return value; }\n"
     + "export function omit(): number | undefined { return pass(); }\n"
     + "export function absent(): number | undefined { return pass(undefined); }\n"
@@ -47,7 +47,7 @@ test("optional native number copies the selected float64 value and keeps supplie
   const checkOrigins = (arena, id, absence) => {
     assert.deepEqual(arena.origins[id], { id, kind: "complete", producers: [], includesAbsence: absence });
   };
-  const summaryOf = (body, count) => index.summaries.find(row => row.key.kind === "body"
+  const summaryOf = (body, count) => summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === body.instance.body && row.key.execution.provided === count);
   const missing = summaryOf(callee, 0);
   checkOrigins(missing.arena, missing.result, true);
@@ -61,8 +61,7 @@ test("optional native number copies the selected float64 value and keeps supplie
   assert.deepEqual(supplied.arena.producers[bound.producer], { id: bound.producer, kind: "parameter", index: 0, path: null });
   assert.deepEqual(supplied.retention, [], "the optional formal symbol transports presence, not retained ownership");
 
-  assert.ok(index.dependencyInventory);
-  const edges = index.dependencyInventory.dependencies;
+  const edges = inventory.dependencies;
   assert.equal(edges.some(edge => edge.reason === "initializer"), false);
   const seen = [];
   for (const caller of selected.filter(body => body !== callee && body.tir.root.kind === "Block")) {
@@ -101,7 +100,7 @@ test("optional native number copies the selected float64 value and keeps supplie
 test("plain assignment to optional Float64 storage retains the exact selected literal and its injection", async () => {
   const source = "export function writeLocal(input: number): number | undefined { let cell: number | undefined = input; cell = (1.25); return cell; }\n";
   const expected = { numerator: 5n, denominator: 4n, negativeZero: false };
-  const program = await analyzeOptionalSource(source, {}, ["writeLocal"]);
+  const { result: program } = await analyzeOptionalSource(source, {}, ["writeLocal"]);
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
   const main = modules.find(module => module.tree.kind === "ready-root" && module.tree.root.statements.nodes.some(slot =>
@@ -152,7 +151,7 @@ test("bare numeric tokens preserve exact present binary64 inputs through verifie
   const values = new Map([["0", [0n, 1n]], ["0x0", [0n, 1n]], ["1.25", [5n, 4n]], ["9_007_199_254_740_994", [9007199254740994n, 1n]]]);
   const source = "\uFEFF// 😀\r\nexport function pass(value?: number): number | undefined { return value; }\r\n"
     + [...values.keys()].map((token, index) => `export function call${index}(): number | undefined { return pass(${token}); }`).join("\r\n");
-  const program = await analyzeOptionalSource(source, {}, [...values.keys()].map((_, index) => `call${index}`));
+  const { result: program } = await analyzeOptionalSource(source, {}, [...values.keys()].map((_, index) => `call${index}`));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
   assert.equal(index.nativeFactsKey, nativeFactsKey(nativeFactsFixture()));

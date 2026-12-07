@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -153,7 +154,7 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
     export function orderGrow(a:int32[],i:()=>int32):int32 { a[i()] += grow(a); return a[0]; }
     export function orderFixed(a:FixedArray<int32,4>,i:()=>int32):int32 { a[i()] += f(); return a[0]; }
     ${orderBody.replaceAll("Native", "int32")}`, ["orderGrow", "orderFixed", "order"], failure);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
@@ -176,7 +177,7 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   assert.equal(mir.places[operation.receiver.place].storage, applied.receiver.carrier);
   assert.equal(operation.arguments.length, 1);
   assert.notEqual(operation.arguments[0].operand.place, operation.receiver.place);
-  const summaries = result.value.index.summaries;
+  const summaries = resultSummaries;
   const declared = summaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === applied.callee.decision.api.declaration);
   assert.deepEqual(declared.parameters.map(row => row.slot), [{ kind: "receiver" }, { kind: "parameter", index: 0 }]);
   assert.equal(declared.key.execution.request.bindings.bindings.selfBindings[0].type, applied.receiver.carrier);

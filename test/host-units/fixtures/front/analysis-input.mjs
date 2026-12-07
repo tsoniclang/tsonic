@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { navigationCapture } from "./checked-module.mjs";
 
-export function checkFormalFieldRequirements(program, direct, forwarded) {
-  const needs = program.index.summaries.flatMap(row => row.initialization.points.filter(point => point.kind === "field-need"));
+export function checkFormalFieldRequirements(summaries, direct, forwarded) {
+  const needs = summaries.flatMap(row => row.initialization.points.filter(point => point.kind === "field-need"));
   for (const need of needs) {
     assert.deepEqual(need.subject, { kind: "parameter", index: 0 });
     assert.equal(need.witness.via.length, need.place === null ? 1 : 0);

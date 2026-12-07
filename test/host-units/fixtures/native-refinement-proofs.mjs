@@ -1,3 +1,4 @@
+import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { checkFormalFieldRequirements } from "./front/analysis-input.mjs";
@@ -79,7 +80,7 @@ export async function checkDocumentedRefinementWalkthrough() {
       return sum;
     }
   `, null);
-  const answer = analyzeHostProgram(input);
+  const { result: answer, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
@@ -94,7 +95,7 @@ export async function checkDocumentedRefinementWalkthrough() {
     [[index.id, "index"], [first.id, "refined"], [second.id, "refined"]]);
   assert.deepEqual(operations.filter(row => row.kind === "call" && row.callee.kind === "direct").map(row => row.tir.node),
     [pure.expression.id, clear.expression.id]);
-  checkFormalFieldRequirements(answer.value, 4, 0);
+  checkFormalFieldRequirements(summaries, 4, 0);
   await checkWalkthroughLimits(analyzeHostProgram, input, answer.value);
 }
 
@@ -104,7 +105,7 @@ export async function checkNativeRefinementWalkthrough() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   for (const replace of [false, true]) {
     const prepared = await nativeRefinementInput(fixture, replace);
-    const result = analyzeHostProgram(prepared);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(prepared));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === prepared.snapshot.entryPoint);
@@ -129,7 +130,7 @@ export async function checkNativeRefinementWalkthrough() {
       guard.thenStatement.statements.nodes[1].expression.right.expression.id,
       guard.thenStatement.statements.nodes[3].expression.right.expression.id,
     ]);
-    checkFormalFieldRequirements(result.value, 3, 0);
+    checkFormalFieldRequirements(summaries, 3, 0);
     await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value);
   }
 }
@@ -206,7 +207,7 @@ export async function checkNativeCountedLoopProofs() {
     const operands = { ...input, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts,
       integerOverflow: [...(nativeInvoke || additive ? [{ carrier: "int64", operation: "add", result: "int64", law: nativeInvoke ? "abort" : stepFailure ?? "wrap" }] : []),
         { carrier: "int64", operation: "increment", result: "int64", law: !additive && stepFailure !== null ? stepFailure : "wrap" }] } } };
-    const result = analyzeHostProgram(operands);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(operands));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
@@ -261,7 +262,7 @@ export async function checkNativeCountedLoopProofs() {
     }
     if (writeProjection !== null) {
       const call = selected.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct").terminator;
-      const summary = result.value.index.summaries.find(row => row.key.kind === "body" &&
+      const summary = resultSummaries.find(row => row.key.kind === "body" &&
         row.key.execution.instance.body === call.callee.resolution.activation.body && row.key.execution.provided === 1);
       const [effect] = summary.parameters;
       assert.equal(effect.writes.kind, "complete");
@@ -304,7 +305,7 @@ export async function checkSavedExtentReceivers() {
       externalEntries: [{ module: input.snapshot.entryPoint, name: "read" }] });
     const nativeFacts = { ...captured.nativeFacts,
       integerOverflow: [{ carrier: "int64", operation: "increment", result: "int64", law: "wrap" }] };
-    const result = analyzeHostProgram({ ...input, snapshot: { ...captured, nativeFacts } });
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...captured, nativeFacts } }));
     assert.equal(result.kind, "ok", `${name}: ${JSON.stringify(result.diagnostics)}`);
     const chapter = result.value.modules.find(row => row.module === captured.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
@@ -324,7 +325,7 @@ export async function checkSavedExtentReceivers() {
     const access = occurrences.value.get(checked.tir.node);
     assert.equal(access.kind, "ElementAccessExpression");
     assert.equal(access.expression.text, body.match(/\b(values|saved)\[i\]/u)?.[1]);
-    const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.provided === 0
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.provided === 0
       && sameInstance(row.key.execution.instance, copy.callee.instance));
     assert.ok(summary);
     const returned = summary.arena.origins[summary.result];
@@ -408,7 +409,7 @@ export async function checkCapturedFieldRefinement() {
         return false;
       }
     `, ["read"]);
-    const published = analyzeHostProgram(input);
+    const { result: published, summaries: publishedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
     const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.statements?.nodes[0]?.kind === "IfStatement");
@@ -422,7 +423,7 @@ export async function checkCapturedFieldRefinement() {
     const [capture] = call.callee.captures;
     assert.deepEqual([capture.capture, capture.local], ["captured-location", source]);
     assert.equal(body.mir.locals[body.mir.places[capture.place].base.local].source.local, source.local);
-    const effect = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.provided === 0
+    const effect = publishedSummaries.find(row => row.key.kind === "body" && row.key.execution.provided === 0
       && sameInstance(row.key.execution.instance, call.callee.instance));
     const [capturedEffect] = effect.captures;
     assert.deepEqual([effect.writes.length, capturedEffect.index, capturedEffect.writes],
@@ -486,7 +487,7 @@ export async function checkNativeFieldRefinement() {
         ${branch}
       }
     `, ["read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
@@ -501,7 +502,7 @@ export async function checkNativeFieldRefinement() {
     const invocation = selected.mir.blocks.find(block => block.terminator.kind === "call" &&
       block.terminator.tir.node === call.expression.id);
     assert.ok(invocation);
-    const effects = result.value.index.summaries.find(row =>
+    const effects = resultSummaries.find(row =>
       row.key.kind === "body" && row.key.execution.instance.body === invocation.terminator.callee.resolution.activation.body);
     const paths = effects.parameters[0].writes.paths;
     assert.deepEqual(paths.map(path => effects.arena.projections[path].projection.member.decision.key.value),
