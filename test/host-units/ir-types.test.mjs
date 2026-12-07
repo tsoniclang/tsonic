@@ -2423,6 +2423,31 @@ test("symbolic merged parameters require the complete independently verified and
   }
 });
 
+test("optional publication and generic substitution retain each absence-admitting top without a wrapper", () => {
+  const interner = createTypeInterner();
+  const parameter = parameterDeclaration(owner, 0);
+  const add = term => insertFixtureType(product, interner, term);
+  const generic = add({ kind: "param", parameter });
+  const wrapper = add({ kind: "optional", value: generic });
+  const absent = add({ kind: "intrinsic", intrinsic: "absence" });
+  for (const intrinsic of ["any", "unknown"]) {
+    const top = add({ kind: "intrinsic", intrinsic });
+    const length = viewTypes(interner).terms.length;
+    assert.equal(add({ kind: "optional", value: top }), top);
+    assert.equal(add({ kind: "union", members: [absent, top] }), top);
+    const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: top }] };
+    assert.deepEqual(substitute(interner, [wrapper], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [top] });
+    assert.equal(viewTypes(interner).terms.length, length);
+    assert.deepEqual(readType(interner, top), { kind: "intrinsic", intrinsic });
+    const table = { terms: [{ kind: "intrinsic", intrinsic }, { kind: "optional", value: 0 }], signatures: [] };
+    const admitted = product.admitTypeTable(table, fixtureTypeAdmission());
+    assert.deepEqual(admitted, { kind: "invalid", violations: [violation("canonical-representative", typeSite(1), "terms")] });
+  }
+  assert.deepEqual(readType(interner, wrapper), { kind: "optional", value: generic });
+  const object = add({ kind: "intrinsic", intrinsic: "object" });
+  assert.deepEqual(readType(interner, add({ kind: "optional", value: object })), { kind: "optional", value: object });
+});
+
 test("union, intersection, optional and member normalization is complete and does not mutate issued rows", () => {
   const interner = createTypeInterner();
   const integer = insertFixtureType(product, interner, primitive);

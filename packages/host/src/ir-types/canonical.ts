@@ -100,6 +100,7 @@ export function normalizeType<Stop extends LimitStop>(term: TypeTerm, read: (typ
       const selected = read(term.value);
       if (selected.kind === "resource-limit" || selected.kind === "refused") return selected;
       if (selected.kind === "optional") return term.value;
+      if (selected.kind === "intrinsic" && (selected.intrinsic === "any" || selected.intrinsic === "unknown")) return term.value;
       if (selected.kind === "intrinsic" && (selected.intrinsic === "absence" || selected.intrinsic === "void" || selected.intrinsic === "never"))
         return emit({ kind: "intrinsic", intrinsic: "absence" });
       return emit(term);

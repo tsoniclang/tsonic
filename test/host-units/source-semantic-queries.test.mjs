@@ -6688,6 +6688,37 @@ test("a bundled well-known class key retains one value decision without a runtim
   assert.equal(printModuleBodies(index, decodedChapter.value), chapterText);
 });
 
+test("bundled Iterable close retains its actual optional formal after applying an absence-admitting type", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const [application, intrinsic] of [["Iterable<boolean>", "any"], ["Iterable<boolean,unknown,boolean>", "unknown"]]) {
+    const input = analysisInput(fixture, "es2024",
+      `export function consume(input:${application}):boolean{for(const value of input) return value; return false;}`, ["consume"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { modules, types } = captured.value;
+    const module = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = module.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration");
+    const original = owner.body.statements.nodes[0].tsonic.iteration.value.mechanism.execution;
+    assert.equal(original.close.kind, "optional");
+    const observed = fixture.types.readSignature(types, original.close.call.signature);
+    assert.equal(observed.parameters.length, 1);
+    const [formal] = observed.parameters;
+    assert.deepEqual([formal.kind, formal.acceptsOmission, fixture.types.readType(types, formal.type)],
+      ["optional", true, { kind: "intrinsic", intrinsic }]);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const selected = [...typed.value.bodies.values()].find(body => body.owner === owner.tsonic.definition && body.bindings.kind === "instantiated");
+    const plan = selected.root.statements.nodes[0].tsonic;
+    assert.equal(plan.role, "iterator");
+    assert.equal(plan.calls.close.optional, true);
+    assert.equal(plan.calls.close.call.signature, observed.id);
+    assert.equal(plan.calls.close.call.endpoint.declaration, original.close.call.declaration.owner);
+  }
+});
+
 test("selected iterator verifies the exact calls and each reached result arm in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
