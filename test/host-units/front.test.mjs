@@ -1482,9 +1482,8 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const [publishedCaller] = callers;
   const publishedCall = publishedCaller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct").terminator;
   assert.equal(publishedCall.callee.resolution.decision.api.declaration, declaredSummary.key.execution.request.definition);
-  const boundaries = publishedCaller.facts[0].arena.boundaries.filter(row => row.kind === "opaque-invocation"
-    && row.at.kind === "node" && row.at.node.kind === "body" && row.at.node.value.node === publishedCall.tir.node);
-  assert.equal(boundaries.length, 1);
+  assert.equal(publishedCall.callee.resolution.activation, null);
+  assert.equal(publishedCall.arguments.length, 1);
 
   const siblingGuarantee = { ...guarantee, identity: signatures[0].identity };
   for (const [declarations, chosenStatement] of [[[siblingGuarantee], null], [[siblingGuarantee, guarantee], guarantee]]) {

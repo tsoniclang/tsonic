@@ -1,5 +1,5 @@
 import type { ErrorValue, Result, UnitRequest, UnitResult } from "../diag/contract.js";
-import type { AnalyzeBodyRound, BodyRoundEnvironment, BodyRoundValue } from "../analyses/body/contract.js";
+import type { AnalyzeBodyRound, BodyRoundEnvironment } from "../analyses/body/contract.js";
 import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import type { BodyId, DefId, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
@@ -115,7 +115,7 @@ export interface StableBody {
   readonly execution: Execution;
   readonly key: string;
   readonly identity: string;
-  readonly result: UnitResult<BodyRoundValue | ErrorValue>;
+  readonly result: UnitResult<Summary | ErrorValue>;
 }
 
 export type ConvergeComponent = (deps: ConvergenceDeps, input: ConvergenceInput) => DataflowResult<readonly StableBody[]>;

@@ -70,7 +70,7 @@ function selectedArray(input) {
   const selected = chapter.bodies.filter(row => row.kind === "selected"
     && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
   assert.equal(selected.length, 1);
-  assert.equal(selected[0].facts.length, 1);
+  assert.equal(selected[0].mir.entries.length, 1);
   return selected[0];
 }
 

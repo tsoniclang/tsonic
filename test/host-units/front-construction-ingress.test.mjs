@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -161,7 +161,7 @@ test("public implicit construction allocates one reference with its exact native
     assert.equal(allocation.unwind.kind, allocationFailure === "abort" ? "abort" : "escape");
     assert.equal(selected.mir.places[allocation.destination].storage, plan.receiver.storage);
     assert.deepEqual(selected.mir.blocks[allocation.next].terminator.value, { kind: "place", place: allocation.destination });
-    const [facts] = selected.facts;
+    const [facts] = bodySummaries(resultSummaries, selected.instance);
     const producers = facts.arena.producers.filter(row => row.kind === "allocation");
     assert.equal(producers.length, 1);
     assert.deepEqual(producers[0].at, { kind: "node", node: { kind: "body", value: allocation.tir } });
@@ -241,7 +241,7 @@ test("written construction and super apply the exact provided entry on one physi
     export function supplied():Derived { return new Derived(false); }
     export function omitted():Base { return new Base(); }
   `, ["supplied", "omitted"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -259,11 +259,7 @@ test("written construction and super apply the exact provided entry on one physi
     assert.equal(call.arguments.length, 1);
     assert.equal(call.arguments[0].kind, provided === 0 ? "omitted" : "value");
     assert.equal(call.destination, null);
-    const [facts] = row.facts;
-    const context = facts.arena.contexts.find(row => row.receiver !== null && row.arguments.length === 1);
-    assert.notEqual(context.receiver, null);
-    assert.equal(context.arguments[0].kind, provided === 0 ? "omitted" : "provided");
-    return { block, call, facts, context, target: bodyOf(call.callee.execution.instance) };
+    return { block, call, target: bodyOf(call.callee.execution.instance) };
   };
   const roots = selected.filter(row => row.tir.root.kind === "Block"
     && row.tir.root.statements.nodes[0]?.expression?.kind === "NewExpression");
@@ -277,10 +273,11 @@ test("written construction and super apply the exact provided entry on one physi
     assert.equal(allocation.terminator.destination, verified.call.receiver.place);
     assert.equal(allocation.terminator.next, verified.block.id);
     assert.deepEqual(row.mir.blocks[verified.call.next].terminator.value, verified.call.receiver);
-    const origins = verified.facts.arena.origins[verified.context.receiver];
+    const [summary] = bodySummaries(resultSummaries, row.instance);
+    const origins = summary.arena.origins[summary.result];
     assert.equal(origins.producers.length, 1);
-    const bound = verified.facts.arena.boundProducers[origins.producers[0]];
-    assert.equal(verified.facts.arena.producers[bound.producer].kind, "allocation");
+    const bound = summary.arena.boundProducers[origins.producers[0]];
+    assert.equal(summary.arena.producers[bound.producer].kind, "allocation");
     if (provided === 0) {
       const entry = verified.target.mir.entries.find(entry => entry.provided === 0);
       const initializer = verified.target.mir.blocks[entry.block].terminator;
@@ -324,7 +321,7 @@ test("instance field placement uses the exact ready result and selected base ord
     const order = derivedFieldInitialization === "before-base" ? [derivedClass, baseClass, null] : [baseClass, null, derivedClass];
     assert.equal(derived.mir.blocks.some(block => block.terminator.kind === "class-allocate"), false);
     const baseCall = derived.tir.root.statements.nodes[0].expression;
-    const [facts] = derived.facts;
+    const [facts] = bodySummaries(resultSummaries, derived.instance);
     let block = derived.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "construction"
       && block.terminator.callee.placement === 0);
     let physical = null;

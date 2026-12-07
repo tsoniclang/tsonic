@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { readyDefaultRoot, readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
 import { createAccount as createDataflowAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -69,7 +69,7 @@ test("an explicitly selected inline tuple initializes the authored binding desti
   const native = input.snapshot.nativeFacts;
   const withHolding = (holding, source = input) => ({ ...source, snapshot: { ...source.snapshot,
     nativeFacts: { ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding }] } } });
-  const completed = analyzeHostProgram(withHolding("in-place"));
+  const { result: completed, summaries: completedSummaries } = observeAnalysis(() => analyzeHostProgram(withHolding("in-place")));
   assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
   const chapter = completed.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = chapter?.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
@@ -82,7 +82,7 @@ test("an explicitly selected inline tuple initializes the authored binding desti
   const places = body.mir.places.filter(place => place.base.kind === "place" && place.base.projection.kind === "element");
   assert.deepEqual(places.map(place => [place.base.tir.node, place.base.place, place.base.projection.index]),
     elements.map((element, index) => [element.id, producer[0].terminator.destination, index]));
-  const facts = body.facts.find(row => row.execution.provided === 1);
+  const facts = bodySummaries(completedSummaries, body.instance).find(row => row.key.execution.provided === 1);
   assert.ok(facts);
   for (const [position, place] of places.entries()) {
     assert.equal(body.mir.blocks.some(block => block.statements.some(statement => statement.kind === "assign"
@@ -300,7 +300,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
       const selectedDefault = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === slot.tsonic.initializer);
       assert.equal(slot.initializer.kind, "ready-default");
       assert.equal(slot.initializer.root === selectedDefault?.tir.root, true);
-      assert.deepEqual(selectedDefault.facts.map(row => row.execution.provided), [0]);
+      assert.deepEqual(bodySummaries(summaries, selectedDefault.instance).map(row => row.key.execution.provided), [0]);
       assert.ok(split);
       const [absence] = split.terminator.targets;
       assert.deepEqual(body.mir.constants[absence.constant].value, { kind: "literal", value: { kind: "absence" } });
@@ -382,7 +382,7 @@ test("a selected generic conditional field binding owns the exact initializer un
     function target<T>(source: Box): boolean { const { seed, value = !seed } = source; return value; }
     export function run(source: Box): boolean { return target<boolean>(source); }
   `, ["run"]);
-  const program = analyzeHostProgram(input);
+  const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.lexicalBindings.methodBindings.length === 1
@@ -393,7 +393,7 @@ test("a selected generic conditional field binding owns the exact initializer un
   const expected = { body: slot.tsonic.initializer, bindings: selected.instance.bindings };
   const child = chapter.bodies.find(row => row.kind === "selected" && sameInstance(row.instance, expected));
   assert.equal(child?.tir.root === slot.initializer.root, true);
-  assert.deepEqual(child.facts.map(row => row.execution.provided), [0]);
+  assert.deepEqual(bodySummaries(programSummaries, child.instance).map(row => row.key.execution.provided), [0]);
   const split = selected.mir.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === slot.id);
   const call = selected.mir.blocks[split.terminator.targets[0].target].terminator;
   assert.equal(call.kind, "call");
@@ -531,17 +531,20 @@ test("native tuple absence belongs to its actual projected value, not the produc
     const body = bodyOf(name);
     const call = body.tir.root.statements.nodes[0].expression;
     const [spread] = call.arguments.nodes;
-    const facts = body.facts[0];
     const mapping = call.tsonic.application.decision.callee.decision.parameters;
     assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), [[0, 0, 0], [1, 0, 1]]);
-    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
-    assert.deepEqual(applied.arguments.map(row => facts.arena.origins[row.origins].includesAbsence), [true, false]);
+    const operation = body.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id).terminator;
+    const [slot, sibling] = operation.arguments.map(row => result.value.index.types.terms[body.mir.places[row.operand.place].storage]);
+    if (name === "identity") assert.deepEqual(slot, { kind: "intrinsic", intrinsic: "absence" });
+    else assert.equal(slot.kind, "optional");
+    assert.deepEqual(sibling, { kind: "primitive", primitive: "bool" });
     const conversion = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "convert");
     if (name === "identity") assert.equal(conversion, undefined);
     else {
       const place = body.mir.places[conversion.value.operand.place];
       assert.deepEqual(place.base.projection, { kind: "element", index: 0 });
       assert.equal(place.base.tir.node, spread.id);
+      assert.deepEqual(result.value.index.types.terms[place.storage], { kind: "intrinsic", intrinsic: "absence" });
       assert.equal(conversion.value.operation.decision.operation.embedding.conversion, "absence");
     }
   }
@@ -1130,20 +1133,12 @@ test("projected formal Origins survive summary publication without caller-local 
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
-  const body = selected.facts.find(row => row.execution.provided === 2).arena;
-  const summary = resultSummaries.find(row => row.key.kind === "body"
-    && row.key.execution.instance.body === selected.instance.body && row.key.execution.provided === 2).arena;
-  assert.equal(body.producers.some(row => row.kind === "local"), true);
-  assert.equal(summary.producers.some(row => row.kind === "local"), false);
-  const projected = arena => arena.boundProducers.find(row => arena.producers[row.producer].path === 0);
-  const bodyRef = projected(body);
-  const summaryRef = projected(summary);
-  assert.ok(summaryRef.id < bodyRef.id);
-  assert.ok(summaryRef.producer < bodyRef.producer);
-  assert.equal(summary.producers[summaryRef.producer].index, 0);
-  const original = body.origins.find(row => row.producers.includes(bodyRef.id));
-  assert.deepEqual(summary.origins[original.id].producers, [summaryRef.id]);
-  assert.deepEqual(original.producers, [bodyRef.id]);
+  const summary = bodySummaries(resultSummaries, selected.instance).find(row => row.key.execution.provided === 2);
+  assert.equal(summary.arena.producers.some(row => row.kind === "local"), false);
+  const [outer, inner] = summary.parameters[0].reads.paths.map(id => summary.arena.projections[id]);
+  assert.equal(outer.projection.member.decision.key.value, "child");
+  assert.equal(inner.projection.member.decision.key.value, "flag");
+  assert.equal(inner.parent, outer.id);
 });
 
 test("a pure call or a descendant write preserves the actual parent presence guard", async () => {
@@ -1334,7 +1329,7 @@ test("generic reference effects retain the caller field scope, not the selected 
       }
       ${generic ? `export function entry(holder: ${holding}, token: boolean): boolean { return read(holder, token); }` : ""}
     `, [generic ? "entry" : "read"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
@@ -1348,7 +1343,7 @@ test("generic reference effects retain the caller field scope, not the selected 
     const own = caller.tir.lexicalBindings;
     assert.equal(own.methodBindings.length, generic ? 1 : 0);
     assert.equal(own.methodBindings.some(binding => binding.parameter === calleeBinder.parameter), false);
-    const facts = caller.facts.find(row => row.execution.provided === 2);
+    const facts = bodySummaries(resultSummaries, caller.instance).find(row => row.key.execution.provided === 2);
     const fields = facts.arena.projections.filter(row => row.projection.kind === "field" && row.projection.member.decision.primary === child.caller);
     assert.equal(fields.length, 1, "the read guard and the applied effect name the same physical field");
     assert.deepEqual(fields[0].projection.member.decision.bindings, alias ? { ...own, methodBindings: [] } : own);
@@ -1371,7 +1366,7 @@ test("the same generic field declaration invalidates the caller under a differen
       }
       export function entry(record: ${shape}, token: string): boolean { return consume(record, token, true); }
     `, ["entry"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";consume];function;0]")
@@ -1388,7 +1383,7 @@ test("the same generic field declaration invalidates the caller under a differen
     const [field] = decision.parameters[0].view.fields;
     assert.equal(field.formal, field.caller);
     assert.equal(field.formalType, field.callerType);
-    const facts = caller.facts.find(row => row.execution.provided === 3);
+    const facts = bodySummaries(resultSummaries, caller.instance).find(row => row.key.execution.provided === 3);
     const paths = facts.arena.projections.filter(row => row.projection.kind === "field" && row.projection.member.decision.primary === field.caller);
     assert.deepEqual(paths.map(row => row.projection.member.decision.bindings.methodBindings), [[own]]);
     assert.equal(terms.filter(term => term.kind === "check").length, 1);
@@ -1583,10 +1578,9 @@ test("installed ES2024 publishes a qualified scalar indexed write and read withi
     assert.deepEqual(checks.map(check => check.tir), occurrences.map(node => ({ body, node: node.id })));
     assert.equal(selected.mir.blocks[checks[0].next].statements.some(row => row.kind === "assign" && row.place === checks[0].place), true);
     assert.deepEqual(selected.mir.blocks[checks[1].next].terminator.value, { kind: "place", place: checks[1].place });
-    const [facts] = selected.facts;
-    assert.equal(facts.execution.provided, 2);
-    assert.deepEqual(facts.arena.projections.map(row => row.projection), [{ kind: "index", constant: 0n }, { kind: "index", constant: 1n }]);
     const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body);
+    assert.equal(summary.key.execution.provided, 2);
+    assert.deepEqual(summary.arena.projections.map(row => row.projection), [{ kind: "index", constant: 0n }, { kind: "index", constant: 1n }]);
     const [array] = summary.parameters;
     assert.deepEqual(array, { slot: { kind: "parameter", index: 0 }, reads: { kind: "complete", paths: [1] }, writes: { kind: "complete", paths: [0] } });
     return { body, decisions };
@@ -1718,7 +1712,7 @@ test("two concrete uses of an executable foreign generic retain their own select
       externalEntries: ["first", "second"].map(name => ({ module: input.snapshot.entryPoint, name })),
       otherPackages: [{ root, name: "dependency", modules: { "index.ts": ["source",
         "export function echo<T>(value:T):T { const copy:T = value; return copy; }", false] } }] });
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === module);
@@ -1749,7 +1743,7 @@ test("two concrete uses of an executable foreign generic retain their own select
       assert.equal(signature.result, binding.type);
       assert.equal(row.tir.params[0].tsonic.storage, binding.type);
       assert.deepEqual(row.mir.entries.map(entry => entry.provided), [1]);
-      assert.deepEqual(row.facts.map(facts => facts.execution), [{ instance: row.instance, provided: 1 }]);
+      assert.deepEqual(bodySummaries(resultSummaries, row.instance).map(facts => facts.key.execution), [{ instance: row.instance, provided: 1 }]);
       const initializer = chapter.bodies.find(candidate => candidate.kind === "selected"
         && candidate.instance.body !== row.instance.body && candidate.tir.root.kind === "Identifier"
         && candidate.tir.completion === binding.type);
@@ -2701,7 +2695,7 @@ test("real public Host analysis retains an omitted initializer's actual captured
   assert.equal(returned >= 0, true);
   assert.deepEqual(summary.initialization.rows.filter(row => row.point === returned),
     [{ point: returned, cell: null, condition: 0 }, { point: returned, cell: 0, condition: 1 }]);
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2]);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2]);
   assert.deepEqual(caller.mir.entries.map(entry => entry.provided).toSorted(), [1, 2]);
 });
 
@@ -2730,15 +2724,15 @@ test("real public Host analysis transports a captured string replacement through
   assert.equal(written.producers.length, 1);
   const bound = childSummary.arena.boundProducers[written.producers[0]];
   assert.deepEqual(childSummary.arena.producers[bound.producer], { id: bound.producer, kind: "capture", index: replacement, path: null });
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [2, 3]);
-  for (const facts of caller.facts) {
-    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [2, 3]);
+  for (const facts of bodySummaries(resultSummaries, caller.instance)) {
+    const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.key.execution);
     const origins = summary.arena.origins[summary.result];
     assert.equal(origins.kind, "complete");
     assert.equal(origins.producers.length, 1);
     const value = summary.arena.boundProducers[origins.producers[0]];
     assert.equal(summary.arena.producers[value.producer].kind, "parameter");
-    assert.equal(summary.arena.producers[value.producer].index, facts.execution.provided === 2 ? 1 : 0);
+    assert.equal(summary.arena.producers[value.producer].index, facts.key.execution.provided === 2 ? 1 : 0);
     assert.deepEqual(value.bindings, caller.mir.bindings.bindings);
   }
 });
@@ -2796,7 +2790,7 @@ test("real public AnalyzeHostProgram closes the exported float64 add and every a
   const add = selected.find(body => body.tir.params.length === 2);
   assert.notEqual(add, undefined);
   assert.deepEqual(add.mir.entries.map(entry => entry.provided), [2]);
-  assert.equal(add.facts.length, 1);
+  assert.equal(bodySummaries(resultSummaries, add.instance).length, 1);
   assert.equal(add.mir.blocks.some(block => block.statements.some(statement => statement.kind === "assign"
     && statement.value.kind === "binary" && statement.value.operation.decision.operation.kind === "floating-arithmetic"
     && statement.value.operation.decision.operation.operator === "+"
@@ -3212,10 +3206,10 @@ test("a written ordinary field updates the referent and carries its exact parame
   for (const name of ["write", "forward"]) {
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === callables.get(name));
     assert.ok(body);
-    const facts = body.facts.find(row => row.execution.provided === 3);
+    const facts = bodySummaries(resultSummaries, body.instance).find(row => row.key.execution.provided === 3);
     assert.ok(facts);
     const summary = resultSummaries.find(row => row.key.kind === "body"
-      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
     assert.deepEqual(summary.parameters.map(parameter => parameter.writes.paths.length), [0, 1, 0]);
     const [path] = summary.parameters[1].writes.paths;
     assert.equal(summary.arena.projections[path].projection.kind, "field");
@@ -3254,9 +3248,9 @@ test("a conditional field assignment retains the same qualified read and write p
   const selection = expression.left.tsonic.selection.decision.decision;
   assert.equal(selection.read, expression.left.tsonic.access.read);
   assert.equal(selection.write, expression.left.tsonic.access.storage);
-  const facts = body.facts.find(row => row.execution.provided === 2);
+  const facts = bodySummaries(resultSummaries, body.instance).find(row => row.key.execution.provided === 2);
   const summary = resultSummaries.find(row => row.key.kind === "body"
-    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
   const [field] = summary.parameters[0].writes.paths;
   assert.deepEqual(summary.parameters[0].reads.paths, [field]);
   assert.deepEqual(summary.parameters[0].writes.paths, [field]);
@@ -3372,13 +3366,13 @@ test("a copied reference captured by a detached initializer preserves its value 
   assert.equal(callee.tir.root.text, "alias");
   const captured = callee.mir.locals.find(row => row.role.kind === "capture");
   assert.equal(captured.mode, "captured-value");
-  const [facts] = caller.facts;
-  const [nested] = callee.facts;
+  const [nested] = bodySummaries(resultSummaries, callee.instance);
   assert.deepEqual(nested.arena.cells, []);
   const subject = nested.arena.contexts[0].captures[0];
   assert.deepEqual(Object.keys(subject).sort(), ["index", "origins"]);
-  const [context] = facts.arena.contexts.filter(value => "origins" in (value.captures[0] ?? {}));
-  assert.deepEqual(context.captures, [{ index: 0, origins: facts.arena.contexts[0].arguments[0].origins }]);
+  const copied = caller.mir.places[operation.callee.captures[0].place];
+  assert.equal(copied.base.kind, "local");
+  assert.equal(caller.tir.locals[caller.mir.locals[copied.base.local].source.local].name, "alias");
   const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   assert.equal(summary.parameters[0].reads.paths.length, 1);
   assert.deepEqual(summary.parameters[0].writes, { kind: "complete", paths: [] });
@@ -3396,9 +3390,9 @@ for (const annotation of [": Box", ""]) test(`a mutable reference slot${annotati
   const { index, modules } = result.value;
   const body = modules.find(module => module.module === input.snapshot.entryPoint).bodies.find(row =>
     row.kind === "selected" && row.tir.params.length === 3);
-  const facts = body.facts.find(row => row.execution.provided === 3);
+  const facts = bodySummaries(resultSummaries, body.instance).find(row => row.key.execution.provided === 3);
   const summary = resultSummaries.find(row => row.key.kind === "body"
-    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
   assert.equal(summary.parameters.length, 3);
   const [field] = summary.parameters[1].writes.paths;
   const selected = summary.arena.projections[field].projection.member.decision;
@@ -3426,14 +3420,14 @@ test("one actual invocation retains both capture modes without assigning a cell 
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const source = "export function run(left: boolean): boolean { let current: boolean = left; "
     + "const saved = left; const output = saved === current; return output; }";
-  const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source, ["run"]));
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source, ["run"])));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const selected = result.value.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
   const nested = selected.find(row => row.tir.root.kind === "BinaryExpression");
   assert.deepEqual(nested.tir.captures.map(row => row.capture), ["captured-value", "captured-location"]);
   assert.deepEqual(nested.mir.locals.filter(row => row.role.kind === "capture").map(row => row.mode),
     ["captured-value", "captured-location"]);
-  const arena = nested.facts[0].arena;
+  const arena = bodySummaries(resultSummaries, nested.instance)[0].arena;
   assert.deepEqual(arena.cells.map(cell => [cell.id, cell.role]), [[0, { kind: "capture", index: 1 }]]);
   const [copied, borrowed] = arena.contexts[0].captures;
   assert.equal(copied.index, 0);
@@ -3443,12 +3437,9 @@ test("one actual invocation retains both capture modes without assigning a cell 
   const call = caller.mir.blocks.map(block => block.terminator).find(row => row.kind === "call"
     && row.callee.kind === "body" && row.callee.instance.body === nested.instance.body);
   assert.deepEqual(call.callee.captures.map(row => row.capture), ["captured-value", "captured-location"]);
-  const context = caller.facts[0].arena.contexts.find(value => value.captures.length === 2);
-  assert.ok("origins" in context.captures[0] && !("cell" in context.captures[0]));
-  const cell = caller.facts[0].arena.cells[context.captures[1].cell];
   const place = caller.mir.places[call.callee.captures[1].place];
   assert.equal(place.base.kind, "local");
-  assert.deepEqual(cell.role, { kind: "local", local: place.base.local });
+  assert.deepEqual(caller.mir.locals[place.base.local].source, nested.tir.captures[1].local);
 });
 
 test("applied field reads follow the actual forwarded object rather than the callee formal index", async () => {
@@ -3497,14 +3488,13 @@ test("applied field reads follow the actual forwarded object rather than the cal
     assert.deepEqual(summary.arena.origins[summary.result].producers, []);
   }
   for (const [caller, callee, slot, actual] of [[forward, peek, 0, 1], [top, forward, 1, 0]]) {
-    const [facts] = caller.facts;
     const call = caller.mir.blocks.map(block => block.terminator).find(row => row.kind === "call"
       && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, callee.instance));
-    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === call.arguments.length);
-    const argument = applied.arguments[slot];
-    assert.equal(argument.kind, "provided");
-    const [bound] = facts.arena.origins[argument.origins].producers;
-    assert.equal(facts.arena.producers[facts.arena.boundProducers[bound].producer].index, actual);
+    const argument = call.arguments[slot];
+    assert.equal(argument.kind, "value");
+    assert.equal(call.callee.resolution.decision.parameters[slot].argument, slot);
+    const source = caller.tir.root.statements.nodes.at(-1).expression.arguments.nodes[slot].tsonic.resolution;
+    assert.deepEqual(source.local, caller.tir.params[actual].tsonic.local);
   }
   assert.equal(witness !== null, true);
   const { sourceObjectHolding, source, storage, scalar } = witness;
@@ -3547,7 +3537,7 @@ test(`real public Host analysis retains ${form} boolean negation as its selected
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function negate(flag: boolean): boolean { return ${value}; }\n`, ["negate"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3561,7 +3551,7 @@ test(`real public Host analysis retains ${form} boolean negation as its selected
     && statement.value.kind === "unary" && statement.value.operation.decision.operation.kind === "native-operator"
     && statement.value.operation.decision.operation.operator === "!"
     && statement.value.operation.decision.operation.carrier === "bool").length, unaryCount);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [1]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1]);
 });
 
 test("real public Host analysis selects the native Boolean carrier for actual literal negation", async () => {
@@ -3658,10 +3648,10 @@ test("real public Host analysis returns a string parameter with its actual entry
   const module = result.value.modules.find(module => module.module === main);
   const callable = module.bodies.find(body => body.kind === "selected" && body.tir.params.length === 1);
   assert.equal(callable !== undefined, true);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [1]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1]);
   assert.equal(result.value.index.types.terms[callable.tir.params[0].type.tsonic.type].kind, "string");
-  const facts = callable.facts[0];
-  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const facts = bodySummaries(resultSummaries, callable.instance)[0];
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.key.execution);
   assert.ok(summary);
   const returned = summary.arena.origins[summary.result];
   assert.equal(returned.kind, "complete");
@@ -3677,7 +3667,7 @@ test("real public Host analysis returns a string parameter with its actual entry
   assert.equal(summary.retention[0].source, returned.producers[0]);
   assert.deepEqual(summary.retention[0].into, { kind: "return" });
   assert.equal(summary.retention[0].at.kind, "body");
-  assert.deepEqual(summary.retention[0].at.execution, facts.execution);
+  assert.deepEqual(summary.retention[0].at.execution, facts.key.execution);
   const returnedAt = callable.mir.blocks.find(block => block.terminator.kind === "return");
   assert.deepEqual(summary.retention[0].at.point, { block: returnedAt.id, statement: null });
   assert.equal(summary.retention[0].at.edge, null);
@@ -3695,9 +3685,9 @@ test("real public Host analysis retains an authored thrown string and its actual
   const thrown = callable.mir.blocks.find(block => block.terminator.kind === "throw");
   assert.equal(thrown !== undefined, true);
   assert.deepEqual(thrown.terminator.unwind, { kind: "escape" });
-  const facts = callable.facts[0];
+  const facts = bodySummaries(resultSummaries, callable.instance)[0];
   const summary = resultSummaries.find(row => row.key.kind === "body"
-    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
@@ -3725,9 +3715,9 @@ test("real public Host analysis separates actual returned and thrown string form
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const callable = main.bodies.find(body => body.kind === "selected" && body.tir.params.length === 3);
   assert.equal(callable !== undefined, true);
-  const facts = callable.facts[0];
+  const facts = bodySummaries(resultSummaries, callable.instance)[0];
   const summary = resultSummaries.find(row => row.key.kind === "body"
-    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, true);
   assert.equal(summary.unwinds, true);
@@ -3763,9 +3753,9 @@ test("real public Host analysis retains an authored callee throw at its actual c
   const call = caller.mir.blocks.find(block => block.terminator.kind === "call");
   assert.equal(call.terminator.callee.kind, "direct");
   assert.deepEqual(call.terminator.unwind, { kind: "escape" });
-  const facts = caller.facts[0];
+  const facts = bodySummaries(resultSummaries, caller.instance)[0];
   const summary = resultSummaries.find(row => row.key.kind === "body"
-    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
   assert.equal(summary !== undefined, true);
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
@@ -3778,7 +3768,7 @@ test("real public Host analysis retains an authored callee throw at its actual c
   assert.deepEqual(summary.arena.producers[bound.producer], { id: bound.producer, kind: "parameter", index: 0, path: null });
   assert.deepEqual(bound.bindings, caller.mir.bindings.bindings);
   assert.deepEqual(summary.retention.map(row => ({ source: row.source, at: row.at, into: row.into })), [{
-    source: bound.id, at: { kind: "body", execution: facts.execution,
+    source: bound.id, at: { kind: "body", execution: facts.key.execution,
       point: { block: call.id, statement: null }, edge: null }, into: { kind: "throw" },
   }]);
 });
@@ -3800,9 +3790,9 @@ test("real public Host analysis transports a string argument and return through 
   const callee = selected.find(body => fixture.types.sameInstance(body.instance, call.callee.resolution.activation));
   assert.equal(callee !== undefined, true);
   assert.deepEqual(call.arguments.map(argument => [argument.kind, argument.passing]), [["value", "by-value"]]);
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1]);
-  const facts = caller.facts[0];
-  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1]);
+  const facts = bodySummaries(resultSummaries, caller.instance)[0];
+  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.key.execution);
   assert.ok(summary);
   const origins = summary.arena.origins[summary.result];
   assert.equal(origins.kind, "complete");
@@ -3827,10 +3817,7 @@ test("real public Host analysis returns the second actual string-call argument r
   const main = result.value.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"));
   const caller = main.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "call"));
   assert.equal(caller !== undefined, true);
-  const facts = caller.facts[0];
-  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
-  assert.deepEqual(applied.arguments.map(argument => facts.arena.origins[argument.origins].producers), [[0], [1]]);
-  const summary = resultSummaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const [summary] = bodySummaries(resultSummaries, caller.instance);
   const origins = summary.arena.origins[summary.result];
   assert.deepEqual(origins.producers, [1]);
   const bound = summary.arena.boundProducers[origins.producers[0]];
@@ -3845,7 +3832,7 @@ test("real public Host analysis uses a selected native boolean negation as its b
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "export function choose(flag: boolean, a: number, b: number): number { if (!flag) return a; else return b; }\n", ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -3859,14 +3846,14 @@ test("real public Host analysis uses a selected native boolean negation as its b
     && statement.value.kind === "unary" && statement.value.operation.decision.operation.kind === "native-operator"
     && statement.value.operation.decision.operation.operator === "!"
     && statement.value.operation.decision.operation.carrier === "bool").length, 1);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [3]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [3]);
 });
 
 test("real public AnalyzeHostProgram closes supplied and omitted boolean-default entries with their genuine initializer execution", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function value(argument: boolean = true): boolean { return argument; }\n", ["value"]);
-  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result, inventory: resultInventory, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const module = result.value.modules.find(module => module.module === main);
@@ -3874,8 +3861,8 @@ test("real public AnalyzeHostProgram closes supplied and omitted boolean-default
   const callable = selected.find(body => body.tir.params.length === 1);
   assert.notEqual(callable, undefined);
   assert.deepEqual(callable.mir.entries.map(entry => entry.provided), [1, 0]);
-  assert.equal(callable.facts.length, 2);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [0, 1]);
+  assert.equal(bodySummaries(resultSummaries, callable.instance).length, 2);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [0, 1]);
   const header = callable.tir.params[0];
   const initializer = selected.find(body => body.instance.body === header.tsonic.initializer);
   assert.notEqual(initializer, undefined);
@@ -3908,7 +3895,7 @@ test("real public Host analysis retains the qualified outer parameter of a captu
   assert.notEqual(initializer, undefined);
   assert.equal(initializer.tir.root === readyDefaultRoot(header), true);
   assert.deepEqual(initializer.tir.captures, [{ local: callable.tir.params[0].tsonic.local, capture: "captured-location" }]);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [1, 2]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2]);
   const calls = callable.mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].terminator.callee.instance.body, initializer.instance.body);
@@ -3957,7 +3944,7 @@ test("real public Host analysis transports a captured string default through its
   assert.deepEqual(producersOf(childSummary).map(producer => [producer.kind, producer.index]), [["capture", 0]]);
   assert.deepEqual(childSummary.initialization.points.find(point => point.kind === "need").witness.read,
     { kind: "body", value: { body: child.instance.body, node: child.tir.root.id } });
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2]);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2]);
   for (const provided of [1, 2]) {
     const summary = summaryOf(caller.instance.body, provided);
     assert.notEqual(summary, undefined);
@@ -3980,7 +3967,7 @@ test("real public Host analysis discharges chained captured defaults against the
   const caller = module.bodies.find(body => body.kind === "selected" && body.tir.params.length === 3);
   assert.equal(caller !== undefined, true);
   assert.deepEqual(caller.mir.entries.map(entry => entry.provided), [3, 2, 1]);
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2, 3]);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2, 3]);
   for (const index of [1, 2]) {
     const header = caller.tir.params[index];
     const child = module.bodies.find(body => body.kind === "selected" && body.instance.body === header.tsonic.initializer);
@@ -4258,7 +4245,7 @@ test(`real public Host publication orders all ${count + 1} default entries numer
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const parameters = Array.from({ length: count }, (_, index) => `argument${index}: boolean = true`).join(", ");
   const input = analysisInput(fixture, "sdk-minimal", `export function value(${parameters}): boolean { return argument0; }\n`, ["value"]);
-  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result, inventory: resultInventory, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4266,7 +4253,7 @@ test(`real public Host publication orders all ${count + 1} default entries numer
   const callable = module.bodies.find(body => body.kind === "selected" && body.tir.params.length === count);
   assert.notEqual(callable, undefined);
   assert.deepEqual(callable.mir.entries.map(entry => entry.provided), Array.from({ length: count + 1 }, (_, index) => count - index));
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), Array.from({ length: count + 1 }, (_, index) => index));
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), Array.from({ length: count + 1 }, (_, index) => index));
   for (let provided = 0; provided <= count; provided += 1) {
     const dependencies = resultInventory.dependencies.filter(edge => edge.reason === "initializer"
       && edge.dependent.instance.body === callable.instance.body && edge.dependent.provided === provided);
@@ -4283,7 +4270,7 @@ test(`real public Host analysis closes a scalar boolean ${form} branch with both
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function choose(flag: boolean, a: number, b: number): number { ${statements} }\n`, ["choose"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   assert.equal(result.value.modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
@@ -4293,14 +4280,14 @@ test(`real public Host analysis closes a scalar boolean ${form} branch with both
   assert.equal(callable.tir.root.statements.nodes[0].kind, "IfStatement");
   assert.equal(callable.mir.blocks.filter(block => block.terminator.kind === "switch").length, 1);
   assert.equal(callable.mir.blocks.filter(block => block.terminator.kind === "return").length, 2);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [3]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [3]);
 });
 
 test("real public Host analysis closes an inferred null default with the single native absence type", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function value(argument = null) { return argument; }\n", ["value"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const module = result.value.modules.find(module => module.module === main);
@@ -4309,7 +4296,7 @@ test("real public Host analysis closes an inferred null default with the single 
   const parameter = result.value.index.types.signatures[callable.tir.signature].parameters[0];
   assert.deepEqual(result.value.index.types.terms[parameter.type], { kind: "intrinsic", intrinsic: "absence" });
   assert.deepEqual(callable.mir.entries.map(entry => entry.provided), [1, 0]);
-  assert.deepEqual(callable.facts.map(facts => facts.execution.provided), [0, 1]);
+  assert.deepEqual(bodySummaries(resultSummaries, callable.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [0, 1]);
 });
 
 for (const annotation of [": boolean", ""])
@@ -4317,7 +4304,7 @@ test(`real public Host analysis executes an ${annotation === "" ? "inferred" : "
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function local(): boolean { const value${annotation} = true; return value; }\n`, ["local"]);
-  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result, inventory: resultInventory, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok");
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const module = result.value.modules.find(module => module.module === main);
@@ -4329,7 +4316,7 @@ test(`real public Host analysis executes an ${annotation === "" ? "inferred" : "
   assert.notEqual(initializer, undefined);
   assert.equal(initializer.tir.root === declaration.initializer, true);
   assert.equal(selected.length, 3);
-  assert.equal(callable.facts.length, 1);
+  assert.equal(bodySummaries(resultSummaries, callable.instance).length, 1);
   assert.equal(callable.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"
     && block.terminator.callee.instance.body === initializer.instance.body
     && block.terminator.tir.node === declaration.id), true);
@@ -4373,11 +4360,10 @@ test("real public Host analysis discharges a body-local captured initializer thr
   assert.deepEqual(child.tir.captures, [{ local: source, capture: "captured-location" }]);
   const local = caller.mir.locals.find(local => local.source?.body === source.body && local.source.local === source.local);
   assert.notEqual(local, undefined);
-  const facts = caller.facts[0];
-  const cell = facts.arena.cells.find(cell => cell.role.kind === "local" && cell.role.local === local.id);
-  assert.equal(cell !== undefined && cell.occurrence.kind === "declared", true);
   assert.equal(caller.tir.locals[source.local].declaration.value.node, declarations[0].id);
-  assert.deepEqual(cell.occurrence.at, { kind: "node", node: { kind: "body", value: { body: caller.instance.body, node: declarations[0].id } } });
+  const call = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"
+    && block.terminator.callee.instance.body === child.instance.body).terminator;
+  assert.equal(caller.mir.places[call.callee.captures[0].place].base.local, local.id);
   assert.equal(caller.mir.blocks.some(block => block.statements.some(operation => operation.kind === "storage-live"
     && operation.local === local.id)), true);
   const summary = resultSummaries.find(summary => summary.key.kind === "body"
@@ -4403,12 +4389,7 @@ test("real public Host analysis retains one current local cell across two distin
   const source = declarations[0].name.tsonic.declaration.local;
   const local = caller.mir.locals.find(local => local.source?.body === source.body && local.source.local === source.local);
   assert.equal(local !== undefined, true);
-  const facts = caller.facts[0];
-  const cells = facts.arena.cells.filter(cell => cell.role.kind === "local" && cell.role.local === local.id);
-  assert.equal(cells.length, 1);
-  const cell = cells[0];
   assert.equal(caller.tir.locals[source.local].declaration.value.node, declarations[0].id);
-  assert.deepEqual(cell.occurrence, { kind: "declared", at: { kind: "node", node: { kind: "body", value: { body: caller.instance.body, node: declarations[0].id } } } });
   const children = declarations.slice(1).map(declaration => declaration.tsonic.initializer);
   const calls = caller.mir.blocks.filter(block => block.terminator.kind === "call"
     && block.terminator.callee.kind === "body" && children.includes(block.terminator.callee.instance.body));
@@ -4417,7 +4398,7 @@ test("real public Host analysis retains one current local cell across two distin
     const [captured] = block.terminator.callee.captures;
     assert.equal(captured.capture, "captured-location");
     assert.deepEqual(captured.local, source);
-    assert.deepEqual(caller.mir.places[captured.place].base, cell.role);
+    assert.deepEqual(caller.mir.places[captured.place].base, { kind: "local", local: local.id });
   }
   const summary = resultSummaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
@@ -4502,7 +4483,7 @@ test("independent analysis roots retain their own errors and a dependent transpo
       const body = module.bodies.find(body => body.bindings.kind === "instantiated" && body.body === declaration.tsonic.signatures[0].body);
       const instance = { body: body.body, bindings: body.bindings };
       const key = executionKey({ instance, provided: 0 });
-      return { request: { query: "bodyFactsOf", key }, position: { kind: "execution-result", execution: key } };
+      return { request: { query: "bodySummaryOf", key }, position: { kind: "execution-result", execution: key } };
     };
     const result = analyzeTypedSource(input, ready.value, account);
     assert.equal(result.kind, "refused");
@@ -4592,7 +4573,7 @@ test("converged execution errors at one source site retain distinct provided-cou
     } });
   }
   for (const provided of [0, 1]) {
-    const request = { query: "bodyFactsOf", key: executionKey({ instance, provided }) };
+    const request = { query: "bodySummaryOf", key: executionKey({ instance, provided }) };
     const read = selected.root.statements.nodes.at(-1).expression;
     const originUnit = { request, position: { kind: "execution-source-node", execution: request.key,
       node: { body: selected.body, node: read.id } } };
@@ -4629,7 +4610,7 @@ test("one execution retains each independent own-storage read at its actual answ
     const owner = typed.value.modules.get(input.snapshot.entryPoint);
     const declaration = readyModuleStatements(readyModuleRoot(owner.tree))[0];
     const selected = owner.bodies.find(row => row.bindings.kind === "instantiated" && row.body === declaration.tsonic.signatures[0].body);
-    const request = { query: "bodyFactsOf", key: executionKey({ instance: { body: selected.body, bindings: selected.bindings }, provided: 1 }) };
+    const request = { query: "bodySummaryOf", key: executionKey({ instance: { body: selected.body, bindings: selected.bindings }, provided: 1 }) };
     const expectedSites = ["first", "second"].map(name => ({ module: input.snapshot.entryPoint,
       start: text.lastIndexOf(name), length: name.length, derived: [] })).sort((left, right) => left.start - right.start);
     const result = analyzeTypedSource(input, typed.value, account);
@@ -4761,7 +4742,7 @@ test("recursive executions publish one stable qualified component and no partial
     const { result, inventory } = observeAnalysis(() => analyzeTypedSource(input, typed.value, account));
     return { result, inventory, database: typed.value.database, stop: accountFailure(account) };
   };
-  const unitAt = (executions, execution) => ({ request: { query: "bodyFactsOf", key: executions[0] },
+  const unitAt = (executions, execution) => ({ request: { query: "bodySummaryOf", key: executions[0] },
     position: { kind: "execution-result", execution } });
   try {
     pipelineWiring.summaries.convergeComponent = (deps, input) => {
@@ -4900,8 +4881,8 @@ test("real public Host analysis closes a twelve-call dependency chain with every
   assert.equal(resultInventory.dependencies.filter(edge => edge.reason === "call").length, links);
   assert.equal(selected.reduce((count, body) => count + body.mir.blocks.filter(block => block.terminator.kind === "call").length, 0), links);
   for (const body of selected) {
-    assert.equal(body.facts.length, 1);
-    assert.deepEqual(body.facts.map(facts => facts.execution.provided), [body.tir.params.length]);
+    assert.equal(bodySummaries(resultSummaries, body.instance).length, 1);
+    assert.deepEqual(bodySummaries(resultSummaries, body.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [body.tir.params.length]);
     for (const block of body.mir.blocks) if (block.terminator.kind === "call") {
       const call = block.terminator;
       assert.equal(call.callee.kind, "direct");
@@ -4948,7 +4929,7 @@ test("real public Host analysis preserves every repeated callee occurrence acros
     && targets.has(edge.target.execution.instance.body) && edge.target.execution.provided === 1), true);
   assert.equal(inventory.operations.length, 3);
   assert.equal(resultSummaries.length, 3);
-  assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1]);
+  assert.deepEqual(bodySummaries(resultSummaries, caller.instance).map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1]);
 });
 
 test("authored native faults take their selected abort, handler and call-unwind continuations", async () => {
@@ -5141,9 +5122,9 @@ test("authored finally preserves call-thrown origins but does not publish an ove
   for (const [name, overrides] of [["escapes", false], ["overrides", true]]) {
     const body = named(name);
     assert.ok(body);
-    const facts = body.facts[0];
+    const facts = bodySummaries(resultSummaries, body.instance)[0];
     const summary = resultSummaries.find(row => row.key.kind === "body"
-      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
     assert.ok(summary);
     assert.equal(summary.unwinds, !overrides);
     assert.equal(summary.returns, overrides);
@@ -6547,7 +6528,7 @@ test("WT-10 follows actual native && and || edges without removing explicit fiel
       return false;
     }
   `, ["branch", "exclusion", "mutation", "conditional", "whileLoop", "forLoop"]);
-  const output = analyzeHostProgram(input);
+  const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const chapter = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
   for (const name of ["branch", "exclusion", "mutation", "conditional", "whileLoop", "forLoop"]) {
@@ -6556,7 +6537,7 @@ test("WT-10 follows actual native && and || edges without removing explicit fiel
       && body.mir.places[term.place].base.projection.kind === "refined");
     assert.equal(checks.length, 1, name);
     const [check] = checks;
-    const facts = body.facts.find(row => row.execution.provided === body.tir.params.length);
+    const facts = bodySummaries(outputSummaries, body.instance).find(row => row.key.execution.provided === body.tir.params.length);
     const [statement] = body.tir.root.statements.nodes;
     const logic = statement.kind === "ForStatement" ? statement.condition
       : statement.kind === "ReturnStatement" ? statement.expression.condition : statement.expression;
@@ -7480,11 +7461,11 @@ test("a saved caught operand retains the exact incoming unwind value", async () 
       try { return risky(value); } catch (second) { void second; return value; }
     }
   `, true, ["inspect"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";inspect]"));
-  const [facts] = selected.facts;
+  const [facts] = bodySummaries(resultSummaries, selected.instance);
   const calls = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call");
   assert.equal(calls.length, 2);
   const sites = calls.map(call => {
@@ -7533,15 +7514,10 @@ test("S-3 publishes the actual caught field and preserves a held payload through
   const [branch, rethrow] = body.tir.root.statements.nodes[0].catchClause.block.statements.nodes;
   const field = branch.thenStatement.expression.left;
   assert.equal(field.expression.tsonic.narrowing?.kind, "class-narrowed");
-  const [facts] = body.facts;
   assert.equal(body.mir.places.some(place => place.base.kind === "place" && place.base.tir.node === field.id
     && place.base.projection.kind === "field"), true);
-  const application = facts.arena.cells.find(row => row.role.kind === "projected" && row.occurrence.source.kind === "application");
-  assert.equal(application.role.anchor.kind, "held");
-  const bound = facts.arena.boundProducers[application.role.anchor.producer];
-  const producer = facts.arena.producers[bound.producer];
   const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
-  assert.deepEqual([producer.kind, producer.exit, producer.at], ["created-call-result", "unwind", call.tir]);
+  assert.equal(call.unwind.kind, "handler");
   assert.equal(body.mir.blocks.some(row => row.terminator.kind === "throw" && row.terminator.tir.node === rethrow.id
     && row.terminator.operand.place === call.unwind.exception), true);
   const subtraction = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "binary").value;
@@ -7558,8 +7534,9 @@ test("S-3 publishes the actual caught field and preserves a held payload through
       catch (error) { if (error instanceof Failure) return error.code; throw error; }
     }
   `, "run");
-  const passed = forwarded.facts[0].arena.cells.find(row => row.role.kind === "projected" && row.occurrence.source.kind === "application");
-  assert.equal(passed.occurrence.source.summary.execution.instance.body.endsWith(";forward];function;0]"), true);
+  const passed = forwarded.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.equal(passed.callee.resolution.activation.body.endsWith(";forward];function;0]"), true);
+  assert.equal(passed.unwind.kind, "handler");
 
   const { body: cleanup } = await analyze(`
     class Failure { constructor(public code: Native) {} }
@@ -7594,7 +7571,7 @@ test("a discarded class completion preserves its value and existing-storage effe
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
   const call = caller.mir.blocks.find(row => row.terminator.kind === "call").terminator;
   assert.equal(call.destination, null);
-  const [facts] = caller.facts;
+  const [facts] = bodySummaries(resultSummaries, caller.instance);
   assert.equal(facts.arena.cells.some(row => row.role.kind === "projected"), false);
   assert.equal(call.callee.kind, "direct");
   const callee = resultSummaries.find(row => row.key.kind === "body"
@@ -7627,11 +7604,11 @@ test("a carried class payload returns the nominal reference written through its 
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const [facts] = caller.facts;
+    const [facts] = bodySummaries(resultSummaries, caller.instance);
     const initializer = name => caller.mir.blocks.map(row => row.terminator)
       .find(row => row.kind === "call" && row.callee.kind === "body" && row.callee.instance.body.endsWith(`;run/${name}];initializer;0]`));
     const summary = resultSummaries.find(row => row.key.kind === "body"
-      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.key.execution));
     const value = summary.arena.origins[summary.result];
     assert.equal(value.kind, "complete");
     assert.equal(value.includesAbsence, false);
@@ -9670,7 +9647,7 @@ test("inferred no-value signatures preserve each actual normal and unwind exit",
     assert.equal(returned.length, position === 2 ? 0 : 1);
     assert.equal(returned.every(terminator => (terminator.value !== null) === isValue), true);
     const summary = summaries.find(row => row.key.kind === "body"
-      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(body.facts[0].execution));
+      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(bodySummaries(summaries, body.instance)[0].key.execution));
     assert.equal(summary.returns, position !== 2);
     assert.equal(summary.unwinds, position === 1 || position === 2);
     if (position === 1) {
@@ -11382,7 +11359,7 @@ test("dependency defaults are opened only by the selected provided counts", asyn
       extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.ts" }) },
       externalEntries: [{ module: input.snapshot.entryPoint, name: "run" }],
       otherPackages: [{ root, name, modules: { "index.ts": ["source", dependency, false] } }] });
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     if (broken && expected.includes(0)) {
       assert.equal(result.kind, "refused");
       assert.deepEqual(result.diagnostics.map(row => row.code.rendered), ["TS2304"]);
@@ -11393,7 +11370,7 @@ test("dependency defaults are opened only by the selected provided counts", asyn
     const chapter = result.value.modules.find(row => row.module === module);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 2);
     assert.deepEqual(selected.mir.entries.map(entry => entry.provided), expected);
-    assert.deepEqual(selected.facts.map(row => row.execution.provided).sort((left, right) => right - left), expected);
+    assert.deepEqual(bodySummaries(resultSummaries, selected.instance).map(row => row.key.execution.provided).sort((left, right) => right - left), expected);
     for (const formal of selected.tir.params) {
       const initializer = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === formal.tsonic.initializer);
       assert.equal(formal.initializer.kind, expected.includes(0) ? "ready-default" : "checked-default");
@@ -11509,7 +11486,7 @@ test("initialization follows the runtime dependency graph, not the compilation r
     for (const name of ["unused", "types"])
       assert.equal(index.modules.some(module => module.module === moduleOf(name)), true, "compilation modules still publish");
     assert.equal(index.modules.some(module => module.module === declarative.id), true);
-    assert.equal(index.bodies.some(body => body.module === declarative.id && body.kind === "selected"), false);
+    assert.equal(result.value.modules.find(chapter => chapter.module === declarative.id).bodies.some(body => body.kind === "selected"), false);
 
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");

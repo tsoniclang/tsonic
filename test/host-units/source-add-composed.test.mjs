@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
@@ -57,7 +57,7 @@ test("an authored overload family survives Program publication without an activa
     assert.equal(header.node.tsonic.signatures[0].role, "advertised");
     assert.equal(header.node.tsonic.signatures[0].body, null);
   }
-  const implementationBodies = index.bodies.filter(body => body.owner === implementation.node.tsonic.definition);
+  const implementationBodies = chapter.bodies.filter(body => body.tir.owner === implementation.node.tsonic.definition);
   assert.equal(implementationBodies.length, 1);
   assert.equal(implementationBodies[0].kind, "template");
   assert.equal(resultInventory.operations.length, 1);
@@ -112,7 +112,7 @@ test("an exported alias retains each actual overload endpoint across the Program
   assert.deepEqual(finalEndpoints.map(row => row.role), ["advertised", "advertised", "api-body"]);
   assert.deepEqual(finalEndpoints, before.tree.root.statements.nodes.slice(0, 3).map(row => row.node.tsonic.signatures[0]));
   for (const endpoint of finalEndpoints) assert.equal(index.types.signatures[endpoint.signature].declaration, endpoint.declaration);
-  assert.deepEqual(index.bodies.filter(row => definitions.includes(row.owner)).map(row => [row.kind, row.owner]),
+  assert.deepEqual(chapter.bodies.filter(row => definitions.includes(row.tir.owner)).map(row => [row.kind, row.tir.owner]),
     [["template", family.implementation]]);
   const checkedChapter = captured.value.modules.find(row => row.module.module === original).module;
   assert.deepEqual(chapter.callableFamilies, checkedChapter.callableFamilies);
@@ -338,7 +338,7 @@ test("named receiver fields retain the bound declaration, by-reference place and
     export function text(box: Box<string>): string { return box.value; }
     export function other(box: Other<boolean>): boolean { return box.value; }
   `, ["flag", "text", "other"]);
-  const result = analyzeHostProgram(input);
+  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const [box, other] = chapter.tree.root.statements.nodes.map(slot => slot.node);
@@ -361,7 +361,7 @@ test("named receiver fields retain the bound declaration, by-reference place and
       arguments: [decision.read], facet: "instance", extent: null });
     assert.deepEqual(decision.bindings.classBindings, [{ kind: "bound",
       parameter: definition.typeParameters.nodes[0].tsonic.parameter.declaration, type: decision.read }]);
-    const [facts] = selected.facts;
+    const [facts] = bodySummaries(resultSummaries, selected.instance);
     const [projection] = facts.arena.projections;
     assert.equal(facts.arena.projections.length, 1);
     assert.equal(projection.projection.kind, "field");
@@ -492,7 +492,7 @@ test("verified enum evaluation publishes named numeric and text constants withou
     assert.equal(record.reference.context, "enum-member");
     assert.equal("initializer" in record.reference, false);
     assert.equal(record.reference.bindings.kind, "instantiated");
-    const published = index.bodies.filter(body => body.owner === member.tsonic.definition);
+    const published = chapter.bodies.filter(body => body.tir.owner === member.tsonic.definition);
     assert.equal(published.length, member.initializer === null ? 0 : 1);
     assert.equal(published.every(body => body.kind === "template"), true);
     if (typeof expected === "string") {

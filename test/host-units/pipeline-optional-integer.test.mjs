@@ -9,7 +9,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 
 const sources = `
   function selected(value: Native | null = 40): Native | null { return value; }
@@ -35,12 +35,12 @@ test("WT-4 integer literal injection preserves the actual supplied and omitted e
   const fixture = await loadFrontFixture();
   const input = await nativeInt32Input(fixture, sources, true,
     ["direct", "one", "nullValue", "undefinedValue", "omitted"]);
-  const { result: completed, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result: completed, inventory, summaries: completedSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(completed.kind, "ok", completed.diagnostics[0]?.message);
   const { modules, index: { types } } = completed.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = selectedOwner(fixture, chapter, "selected");
-  assert.deepEqual(selected.facts.map(row => row.execution.provided).sort(), [0, 1]);
+  assert.deepEqual(bodySummaries(completedSummaries, selected.instance).map(row => row.key.execution.provided).sort(), [0, 1]);
   const defaultBody = selected.tir.params[0].tsonic.initializer;
   assert.ok(defaultBody);
   const edges = inventory.dependencies;

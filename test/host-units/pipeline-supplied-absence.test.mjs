@@ -53,14 +53,10 @@ function observe(inventory, caller, callee, provided) {
   assert.ok(mir);
   assert.equal(mir.callee.kind, "direct");
   assert.equal(mir.arguments.length, 1);
-  const facts = caller.facts.find(row => row.execution.provided === 0);
-  assert.ok(facts);
   const execution = { kind: "body", execution: { instance: callee.instance, provided } };
-  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === mir.arguments.length);
-  const [slot] = applied.arguments;
   const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [execution]);
-  return { call, decision, mir, facts, slot, edges };
+  return { call, decision, mir, edges };
 }
 
 for (const annotated of [false, true]) test(`public choose(null) supplies native absence to the ${annotated ? "annotated" : "inferred"} formal without invoking its default`, async () => {
@@ -91,8 +87,6 @@ export function callWithoutArgument() { return choose(); }`, ["callWithNull", "c
   assert.equal(operand.kind, "constant");
   assert.deepEqual(supplied.mir.constants[operand.constant],
     { id: operand.constant, type: literal.tsonic.type, value: { kind: "literal", value: { kind: "absence" } } });
-  assert.equal(actual.slot.kind, "provided");
-  assert.equal(actual.facts.arena.origins[actual.slot.origins].includesAbsence, true);
   assert.equal(actual.edges.some(edge => edge.reason === "initializer"), false);
 
   const missing = observe(inventory, omitted, callee, 0);
@@ -100,7 +94,6 @@ export function callWithoutArgument() { return choose(); }`, ["callWithNull", "c
   assert.notEqual(initializer, null);
   assert.deepEqual(missing.decision.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer }]);
   assert.deepEqual(missing.mir.arguments, [{ kind: "omitted" }]);
-  assert.deepEqual(missing.slot, { kind: "omitted" });
   assert.equal(missing.edges.some(edge => edge.reason === "initializer" && edge.target.kind === "body"
     && edge.target.execution.instance.body === initializer), true);
   for (const provided of [0, 1]) {
@@ -118,7 +111,7 @@ export function choose(flag: boolean = true): boolean { return flag; }
 export function call(): boolean { const undefined: boolean = false; return choose(undefined); }`, ["call"]);
   assert.equal(callers.length, 1);
   const caller = callers[0];
-  const { call, mir, facts, slot, edges } = observe(inventory, caller, callee, 1);
+  const { call, mir, edges } = observe(inventory, caller, callee, 1);
   const argument = call.arguments.nodes[0];
   const declaration = caller.tir.root.statements.nodes[0].declarationList.declarations.nodes[0];
   assert.equal(argument.kind, "Identifier");
@@ -127,8 +120,6 @@ export function call(): boolean { const undefined: boolean = false; return choos
   const initializer = module.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.initializer);
   assert.equal(initializer?.tir.root.kind, "FalseKeyword");
   assert.equal(mir.arguments[0].kind, "value");
-  assert.equal(slot.kind, "provided");
-  assert.equal(facts.arena.origins[slot.origins].includesAbsence, false);
   assert.equal(edges.some(edge => edge.reason === "initializer" && edge.target.kind === "body"
     && edge.target.execution.instance.body === callee.tir.params[0].tsonic.initializer), false);
 });

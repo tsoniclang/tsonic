@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -7,7 +7,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
-import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
+import { instanceKey, sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -92,16 +92,16 @@ test("two concrete arguments reach different implementations through one physica
   const fields = summary.initialization.points.filter(row => row.kind === "field-need");
   assert.ok(fields.length > 0);
   assert.equal(fields.every(row => row.subject.kind === "parameter" && row.subject.index === 0 && row.witness.via.length === 1), true);
-  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result, inventory: resultInventory, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === through.tsonic.body);
   assert.deepEqual(selected.mir.entries.map(row => row.provided), [1]);
-  assert.equal(selected.facts.length, 2);
+  assert.equal(bodySummaries(resultSummaries, selected.instance).length, 2);
   const virtual = selected.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === at).terminator;
   assert.equal(virtual.callee.kind, "virtual");
   assert.equal(virtual.callee.slot.decision.api.declaration, shape.members.nodes[0].tsonic.definition);
-  assert.equal(selected.facts.every(row => row.execution.environment?.formals?.[0]?.formal === 0), true);
+  assert.equal(bodySummaries(resultSummaries, selected.instance).every(row => row.key.execution.environment?.formals?.[0]?.formal === 0), true);
   const contextual = resultInventory.dependencies.filter(row => row.reason === "dispatch"
     && row.dependent.instance.body === through.tsonic.body);
   assert.equal(contextual.length, 2);
@@ -122,15 +122,13 @@ test("a constructed receiver applies the exact selected virtual execution and pu
     edge.at.body === caller.tir.body && edge.at.node === call.id);
   assert.deepEqual(related.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
     [["dispatch", callee.tir.body, 1]]);
-  const facts = caller.facts.find(row => row.execution.provided === 1);
-  const [context] = facts.arena.contexts.filter(row => row.receiver !== null && row.arguments.length === 1);
-  const [receiver] = facts.arena.origins[context.receiver].producers;
-  const producer = facts.arena.producers[facts.arena.boundProducers[receiver].producer];
-  assert.equal(producer.kind, "allocation");
+  const allocations = caller.mir.blocks.filter(row => row.terminator.kind === "class-allocate");
+  assert.equal(allocations.length, 2);
+  assert.equal(block.terminator.receiver.place, allocations[1].terminator.destination);
+  assert.notEqual(block.terminator.receiver.place, allocations[0].terminator.destination);
   const supplied = block.terminator.arguments[0].operand;
   assert.equal(supplied.kind, "place");
-  assert.equal(context.arguments.length, 1);
-  assert.equal(context.arguments[0].kind, "provided");
+  assert.equal(block.terminator.arguments.length, 1);
 });
 
 test("a factory receiver takes its virtual target from the actual returned allocation", async () => {
@@ -143,7 +141,7 @@ test("a factory receiver takes its virtual target from the actual returned alloc
     function make(flag: boolean): Box { return (new Box(flag)); }
     export function run(flag: boolean): boolean { return make(flag).read(); }
   `, ["run"]);
-  const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+  const { result, inventory: resultInventory, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const factory = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";make]"));
@@ -156,12 +154,13 @@ test("a factory receiver takes its virtual target from the actual returned alloc
   assert.deepEqual(dependencies.map(edge => [edge.reason, edge.at.node, edge.target.execution.instance.body]).sort(), [
     ["call", callee.id, factory.tir.body], ["dispatch", actual.id, reader.tir.body],
   ]);
-  const facts = caller.facts[0];
-  const [applied] = facts.arena.contexts.filter(row => row.receiver !== null);
-  const bound = facts.arena.origins[applied.receiver].producers[0];
-  const producer = facts.arena.producers[facts.arena.boundProducers[bound].producer];
-  assert.equal(producer.kind, "created-call-result");
-  assert.deepEqual(producer.at, { body: caller.tir.body, node: callee.id });
+  const operations = caller.mir.blocks.map(row => row.terminator);
+  const create = operations.find(row => row.kind === "call" && row.tir.node === callee.id);
+  const read = operations.find(row => row.kind === "call" && row.tir.node === actual.id);
+  assert.deepEqual(read.receiver, { kind: "place", place: create.destination });
+  const [constructed] = bodySummaries(resultSummaries, factory.instance);
+  assert.deepEqual(constructed.arena.origins[constructed.result].producers.map(bound =>
+    constructed.arena.producers[constructed.arena.boundProducers[bound].producer].kind), ["allocation"]);
 
   const borrowed = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `
     class Box { read(): boolean { return true; } }
@@ -224,7 +223,7 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const select = summary.arena.projections[path].projection.member;
   assert.equal(select.decision.primary, placed.base.projection.field.owner);
   const { projectedFields } = await import("../../packages/host/dist/analyses/body/projected-fields.js");
-  const facts = caller.facts.find(row => row.execution.provided === 0);
+  const facts = bodySummaries(resultSummaries, caller.instance).find(row => row.key.execution.provided === 0);
   const actualPath = facts.arena.projections.find(row => row.projection.kind === "field"
     && row.projection.member.decision.primary === select.decision.primary).id;
   const account = createAccount(input.limits.dataflow);
@@ -286,17 +285,18 @@ test("distinct reached classes share a physical constructor entry without sharin
   assert.equal(edges.length, 3);
   assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.environment.receiver.bindings.selfBindings.at(-1).owner),
     [left.tsonic.definition, right.tsonic.definition]);
-  const program = analyzeHostProgram(input);
+  const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === checked.module);
   const selected = chapter.bodies.filter(row => row.kind === "selected" && row.instance.body === body);
   assert.equal(selected.length, 1);
   const [constructor] = selected;
   assert.deepEqual(constructor.mir.entries.map(row => row.provided), [1]);
-  assert.deepEqual(constructor.facts.map(row => row.execution.provided), [1, 1, 1]);
-  assert.equal(constructor.facts[0].execution.environment, undefined);
-  const finalClasses = constructor.facts.slice(1).map(row => {
-    const { type, bindings } = row.execution.environment.receiver;
+  assert.deepEqual(bodySummaries(programSummaries, constructor.instance).map(row => row.key.execution.provided), [1, 1, 1]);
+  const executions = bodySummaries(programSummaries, constructor.instance).map(row => row.key.execution);
+  assert.equal(executions.filter(row => row.environment === undefined).length, 1);
+  const finalClasses = executions.filter(row => row.environment !== undefined).map(row => {
+    const { type, bindings } = row.environment.receiver;
     assert.equal(bindings.selfBindings.at(-1).type, type);
     return program.value.index.types.terms[type].definition;
   });
@@ -415,17 +415,18 @@ test("virtual writes use the receiver allocated directly or returned by its actu
       function make(): Box { return new Box(); }
       export function run(): boolean { return (${receiver}).set(); }
     `, ["run"]);
-    const result = analyzeHostProgram(input);
+    const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
     const [call] = body.mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "virtual");
-    const [facts] = body.facts;
-    const application = facts.arena.cells.find(row => row.occurrence.kind === "projected"
-      && row.occurrence.point.block === call.id && row.occurrence.source.kind === "application");
-    assert.equal(application.role.anchor.kind, "held");
-    const bound = facts.arena.boundProducers[application.role.anchor.producer];
-    assert.equal(facts.arena.producers[bound.producer].kind, receiver === "make()" ? "created-call-result" : "allocation");
+    const setter = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";Box/set]"));
+    const contents = bodySummaries(resultSummaries, setter.instance).flatMap(summary => summary.contentsOnReturn.map(row =>
+      summary.arena.cells[row.target]));
+    assert.equal(contents.some(cell => cell.role.kind === "projected" && cell.occurrence.source.kind === "write"), true);
+    const created = body.mir.blocks.map(row => row.terminator).find(row => receiver === "make()"
+      ? row.kind === "call" && row.callee.kind === "direct" : row.kind === "class-allocate");
+    assert.deepEqual(call.terminator.receiver, { kind: "place", place: created.destination });
   }
 });
 
@@ -1005,11 +1006,10 @@ test("a field read after a branch uses the reaching object, not the formal's ori
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const { result: analysis, summaries } = observeAnalysis(() => analyzeTypedSource(input, typed.value, meter));
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
-  const owner = [...analysis.value.facts.values()].find(facts => facts.execution.instance.body === callable.tsonic.body);
-  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution === owner.execution);
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === callable.tsonic.body);
   const point = summary.initialization.points.find(row => row.kind === "field-need");
   assert.deepEqual(point.subject, { kind: "parameter", index: 1 });
-  const mir = analysis.value.mir.get(instanceKey(owner.execution.instance));
+  const mir = analysis.value.mir.get(instanceKey(summary.key.execution.instance));
   assert.notEqual(point.at.point.block, mir.entries[0].block);
   assert.deepEqual(point.witness.read.value, { body: callable.tsonic.body, node: callable.body.statements.nodes[1].thenStatement.expression.id });
 });
@@ -1241,14 +1241,9 @@ test("discarding a factory return does not spend its escaping handle's first dri
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const observer = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
       assert.equal(suspensionCount(program, base), 0);
-      const fact = observer.facts.find(row => row.execution.provided === 0);
-      const result = fact.arena.producers.find(row => row.kind === "returned-handle");
-      assert.ok(result);
-      const binding = fact.arena.boundProducers.find(row => row.producer === result.id);
-      const call = observer.mir.blocks[result.block].terminator;
-      assert.equal(call.kind, "call");
-      assert.equal(call.tir.node, result.at.node);
-      assert.ok(fact.arena.contexts[binding.context]);
+      const factory = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";make]"));
+      const call = observer.mir.blocks.map(row => row.terminator).find(row => row.kind === "call"
+        && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, factory.instance));
       assert.equal(call.destination, null);
     }
   }
@@ -1396,17 +1391,13 @@ test("a factory returns the handle formed in its own execution, not a new handle
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
       const body = selected("observe");
-      const observer = body.facts.find(row => row.execution.provided === 0);
       const expected = label === "never driven" ? 0 : label === "same handle twice" || label === "same factory twice" ? 2 : 1;
       assert.equal(suspensionCount(program, base), expected, label + ": " + timing);
-      const formed = observer.arena.producers.filter(row => row.kind === "returned-handle");
-      assert.equal(formed.length, label === "same factory twice" ? 2 : 1);
       const relay = selected("relay");
-      for (const row of formed) {
-        const call = body.mir.blocks[row.block].terminator;
-        assert.equal(call.callee.kind, "direct");
-        assert.deepEqual(call.callee.resolution.activation, relay.instance);
-      }
+      const formed = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call"
+        && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, relay.instance));
+      assert.equal(formed.length, label === "same factory twice" ? 2 : 1);
+      assert.equal(formed.every(row => row.destination !== null), true);
     }
   }
 });

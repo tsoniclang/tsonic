@@ -237,7 +237,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (round.kind !== "complete") return round;
       const result = round.value;
       if (result.kind === "refused") return refuseAccount(account, result);
-      if (!("facts" in result.value)) for (let index = 0; index < result.emissions.length; index += 1) {
+      if ("kind" in result.value) for (let index = 0; index < result.emissions.length; index += 1) {
         const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (admitted !== null) return admitted;
         const emission = result.emissions[index];
@@ -261,14 +261,14 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (member?.result.kind !== "ok") throw new TypeError("Only actual round outcomes can enter convergence.");
       const before = prior?.[position];
       const { value } = member.result;
-      if ("facts" in value) {
+      if (!("kind" in value)) {
         if (before === undefined || !("kind" in before.read) || before.read.kind !== "prior-summary") unchanged = false;
         else {
-          const equal = summaryEquals(before.read.summary, value.summary, account);
+          const equal = summaryEquals(before.read.summary, value, account);
           if (equal.kind !== "complete") return equal;
           if (!equal.value) unchanged = false;
         }
-        next.push({ read: { kind: "prior-summary", summary: value.summary }, keys: [] });
+        next.push({ read: { kind: "prior-summary", summary: value }, keys: [] });
         continue;
       }
       const setup = chargeResultEntries(account, 3);

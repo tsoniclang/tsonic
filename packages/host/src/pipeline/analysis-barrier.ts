@@ -5,7 +5,7 @@ import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../di
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import type { BodyFacts, BodyObservations, ParameterSlot, Summary,
+import type { BodyObservations, ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -37,7 +37,6 @@ function fail(message: string): never {
 export interface AnalysisBarrier {
   readonly mir: ReadonlyMap<string, MirBody>;
   readonly observations: ReadonlyMap<string, BodyObservations>;
-  readonly facts: ReadonlyMap<string, BodyFacts>;
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly initialization: ProgramInitialization;
@@ -59,7 +58,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
 
 function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrier | DiagnosedTypedSource, account: DataflowAccount): Result<AnalysisBarrier> {
   const unit: UnitRequest = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
-  const setup = chargeResultEntries(account, 4);
+  const setup = chargeResultEntries(account, 3);
   if (setup !== null) return analysisStop(setup, unit);
   const { source } = typed;
   const observationRanges = new Map<BodyId, CheckedBodyNodeRange[]>();
@@ -72,7 +71,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   const mir = new Map<string, MirBody>();
   const observations = new Map<string, { readonly instance: BodyInstance; readonly rows: ObservationFact[] }>();
   let observationDemands: ObservationDemand[] | null = null;
-  const facts = new Map<string, BodyFacts>();
   const summaries = new Map<string, SummaryAnswer>();
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
   const safety: Query<SourceSemanticInputs, BodyInstance, ErrorValue | null, SourceSemanticWitness, DeclaredSignatureErrorData> = {
@@ -284,14 +282,12 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     }
     componentKeys.push(first);
   }
-  interface PublishedBody {
-    readonly key: string;
+  interface StableBodyAnswer {
     readonly summaryKey: string;
-    readonly facts: BodyFacts | null;
     readonly answer: SummaryAnswer;
   }
-  const bodyFactsOf: Query<SourceSemanticInputs, string, readonly PublishedBody[], SourceSemanticWitness, DeclaredSignatureErrorData> = {
-    name: "bodyFactsOf", keyData: key => key, answerPolicy: { kind: "refusal-only" },
+  const bodySummaryOf: Query<SourceSemanticInputs, string, readonly StableBodyAnswer[], SourceSemanticWitness, DeclaredSignatureErrorData> = {
+    name: "bodySummaryOf", keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: (context, key) => {
       const index = componentIndices.get(key);
       const component = index === undefined ? undefined : components.value.components[index];
@@ -523,7 +519,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       const endings: UnitAnswerPosition[] = [];
       const diagnostics: Diagnostic[] = [];
       const emissions: UnitDiagnostic[] = [];
-      const published: PublishedBody[] = [];
+      const published: StableBodyAnswer[] = [];
       for (let position = 0; position < result.value.length; position += 1) {
         const read = chargeWork(account, 1) ?? chargeResultEntries(account, 7);
         if (read !== null) return analysisStop(read, unit);
@@ -538,11 +534,11 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         for (const entry of row.result.emissions) emissions.push(entry);
         const value = row.result.value;
         const answerPosition: UnitAnswerPosition = {
-          position: { kind: "execution-result", execution: row.key }, error: "facts" in value ? null : value,
+          position: { kind: "execution-result", execution: row.key }, error: "kind" in value ? value : null,
         };
         endings.push(answerPosition);
-        published.push({ key: row.key, summaryKey: row.identity, facts: "facts" in value ? value.facts : null,
-          answer: { value: "facts" in value ? value.summary : value, unit: { request: requested, position: answerPosition.position } } });
+        published.push({ summaryKey: row.identity, answer: { value,
+          unit: { request: requested, position: answerPosition.position } } });
       }
       for (const ending of endings) positions.push(ending);
       return { kind: "ok", value: published, diagnostics, emissions, positions };
@@ -660,12 +656,11 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     }
     const key = componentKeys[index];
     if (key === null || key === undefined) return fail("A component requires its actual first complete execution key.");
-    const result = typed.database.run(bodyFactsOf, key);
+    const result = typed.database.run(bodySummaryOf, key);
     if (result.kind === "refused") return refusedAfterConvergence(result);
     for (const row of result.value) {
       summaries.set(row.summaryKey, row.answer);
-      if (row.facts !== null) facts.set(row.key, row.facts);
-      else errorValued = true;
+      if ("kind" in row.answer.value) errorValued = true;
     }
   }
   if (errorValued) return refusedAfterConvergence();
@@ -729,6 +724,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   if (planGrowth !== null) return analysisStop(planGrowth, unit);
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
-  return { kind: "ok", diagnostics, value: { mir, observations, facts,
+  return { kind: "ok", diagnostics, value: { mir, observations,
     constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization } };
 }

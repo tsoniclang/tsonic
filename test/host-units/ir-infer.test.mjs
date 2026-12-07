@@ -130,8 +130,8 @@ test("authored native callable offers use the first fit and retain the physical 
 
     }
     assert.equal(decision.advertised.declaration === third.tsonic.definition, false);
-    assert.equal(result.value.index.bodies.some(row => row.owner === first.tsonic.definition || row.owner === second.tsonic.definition
-      || row.owner === third.tsonic.definition), false);
+    assert.equal(result.value.modules.some(chapter => chapter.bodies.some(row => row.tir.owner === first.tsonic.definition
+      || row.tir.owner === second.tsonic.definition || row.tir.owner === third.tsonic.definition)), false);
   }
 });
 

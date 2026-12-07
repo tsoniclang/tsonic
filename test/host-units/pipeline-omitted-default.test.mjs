@@ -65,18 +65,12 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     assert.deepEqual(invocation[0].target, { kind: "body", execution: { instance: callee.instance, provided } });
     assert.equal(edges.some(edge => edge.dependent.instance.body === caller.instance.body
       && edge.target.kind === "body" && edge.target.execution.instance.body === formal.initializer), provided === 0);
-    const facts = caller.facts[0];
-    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
-    const [slot] = applied.arguments;
     if (provided === 0) {
-      assert.deepEqual(slot, { kind: "omitted" });
       assert.deepEqual(application.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer: initializer.instance.body }]);
       assert.deepEqual(application.arguments, [{ kind: "omitted", parameter: 0, value: { kind: "initializer", instance: initializer.instance } }]);
       assert.deepEqual(actual.arguments, [{ kind: "omitted" }]);
       assert.equal(caller.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"), false);
     } else {
-      assert.equal(slot.kind, "provided");
-      assert.equal(facts.arena.origins[slot.origins].includesAbsence, false);
       const variable = caller.tir.root.statements.nodes[0].declarationList.declarations.nodes[0];
       const supplied = lowered.bodies.find(body => body.kind === "selected" && body.instance.body === variable.tsonic.initializer);
       assert.equal(supplied.tir.root.kind, "FalseKeyword");
@@ -85,10 +79,7 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
       assert.equal(actual.arguments[0].kind, "value");
     }
     assert.deepEqual(callee.mir.entries.map(row => row.provided), [provided]);
-    assert.deepEqual(callee.facts.map(row => row.execution.provided), [provided]);
     const [entry] = callee.mir.entries;
-    const [entryFacts] = callee.facts;
-    assert.equal(entryFacts.arena.contexts[0].arguments[0].kind, provided === 0 ? "omitted" : "provided");
     const terminator = callee.mir.blocks[entry.block].terminator;
     assert.equal(terminator.kind === "call" && terminator.callee.kind === "body" && terminator.callee.instance.body === formal.initializer,
       provided === 0, "only an actual omitted entry executes the initializer");

@@ -40,21 +40,25 @@ function assertDeliveredAllocations(program, module) {
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
   const allocations = caller.mir.blocks.map(row => row.terminator).filter(term => term.kind === "class-allocate");
   const views = viewStatements(caller.mir);
-  const [facts] = caller.facts;
-  const [selected] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
+  const selected = caller.mir.blocks.map(row => row.terminator).find(term => term.kind === "call" && term.arguments.length === 2);
   assert.equal(views.length, 2);
   assert.equal(allocations.length, 2);
   assert.notEqual(allocations[0].tir.node, allocations[1].tir.node);
+  const statements = caller.mir.blocks.flatMap(row => row.statements);
   for (const [position, argument] of selected.arguments.entries()) {
-    assert.equal(argument.kind, "provided");
-    const origins = facts.arena.origins[argument.origins];
-    assert.equal(origins.kind, "complete");
-    assert.equal(origins.producers.length, 1);
-    assert.equal(origins.includesAbsence, false);
-    const bound = facts.arena.boundProducers[origins.producers[0]];
-    const producer = facts.arena.producers[bound.producer];
-    assert.equal(producer.kind, "allocation");
-    assert.deepEqual(producer.at, { kind: "node", node: { kind: "body", value: allocations[position].tir } });
+    const view = views[position];
+    assert.deepEqual(argument, { kind: "value", passing: "by-value", operand: { kind: "place", place: view.place } });
+    let source = view.value.operand.place;
+    const seen = new Set();
+    while (source !== allocations[position].destination) {
+      assert.equal(seen.has(source), false, "a saved operand must lead to this argument's allocation");
+      seen.add(source);
+      const writes = statements.filter(row => row.kind === "assign" && row.place === source);
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].value.kind, "use");
+      assert.equal(writes[0].value.operand.kind, "place");
+      source = writes[0].value.operand.place;
+    }
   }
 }
 

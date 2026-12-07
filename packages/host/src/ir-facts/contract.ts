@@ -17,7 +17,7 @@ export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
 export type { CallbackExchange, CaptureEffect, EffectPaths, EscapeTarget, ParameterEffect,
   Summary, SummaryAnswer, SummaryCompletion, SummaryRelations, SummaryCompletionCell, SummaryRetention, SummaryWrite } from "./summary-data.js";
-import type { ProjectionPath, RelationalArena } from "./arena-data.js";
+import type { ProjectionPath } from "./arena-data.js";
 export type { BoundProducer, CallResultOrigin, CaptureBinding, CaptureLocation, CapturedValue, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueArgument, ValueContext } from "./arena-data.js";
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
@@ -146,11 +146,6 @@ export interface BodyObservations {
   readonly rows: readonly ObservationFact[];
 }
 
-
-export interface BodyFacts {
-  readonly execution: Execution;
-  readonly arena: RelationalArena;
-}
 
 export interface ExecutionDispatchSelection {
   readonly target: SummaryKey;

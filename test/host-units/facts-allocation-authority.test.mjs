@@ -3,6 +3,7 @@ import test from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
+import { sourceOccurrences } from "../../packages/host/dist/analyses/body/source.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -25,25 +26,21 @@ test("allocation producers retain their own lowered native array start", async (
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const { facts, mir: graphs } = analyzed.value;
+  const { mir: graphs } = analyzed.value;
   const samples = [];
-  for (const value of facts.values()) {
-    const allocation = value.arena.producers.find(row => row.kind === "allocation");
-    if (allocation === undefined) continue;
-    const { execution } = value;
-    const key = instanceKey(execution.instance);
-    const mir = graphs.get(key);
-    const tir = typed.value.bodies.get(key);
-    assert.equal(allocation.at.kind, "node");
-    assert.equal(allocation.at.node.kind, "body");
-    assert.equal(allocation.at.node.value.body, execution.instance.body);
+  for (const tir of typed.value.bodies.values()) {
+    const mir = graphs.get(instanceKey(tir));
+    const start = mir?.blocks.find(row => row.terminator.kind === "array-start");
+    if (start === undefined) continue;
     assert.equal(tir.root.kind, "Block");
-    assert.ok(mir);
-    assert.equal(mir.blocks.some(block => block.terminator.kind === "array-start" &&
-      block.terminator.tir.node === allocation.at.node.value.node), true);
-    samples.push({ execution, allocation });
+    assert.equal(start.terminator.tir.body, tir.body);
+    const nodes = sourceOccurrences(tir, createAccount(input.limits.dataflow));
+    assert.equal(nodes.kind, "complete");
+    assert.equal(nodes.value.get(start.terminator.tir.node).kind, "ArrayLiteralExpression");
+    assert.equal(mir.blocks[start.terminator.next].statements.some(row => row.kind === "array-finish" && row.start === start.id), true);
+    samples.push(tir.body);
   }
   assert.equal(samples.length, 2);
   const [first, second] = samples;
-  assert.notEqual(first.execution.instance.body, second.execution.instance.body);
+  assert.notEqual(first, second);
 });

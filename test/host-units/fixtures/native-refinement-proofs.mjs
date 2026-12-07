@@ -361,7 +361,7 @@ export async function checkSavedProjectionWithPlacedCaptures() {
   assert.deepEqual(result.diagnostics, []);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
-  const { mir, facts: [facts] } = body;
+  const { mir } = body;
   const operations = mir.blocks.map(row => row.terminator);
   const captures = operations.flatMap(row => row.kind === "call" && row.callee.kind === "body" ? row.callee.captures : []);
   assert.deepEqual(captures.map(row => row.capture), ["captured-location", "captured-value"]);
@@ -370,7 +370,6 @@ export async function checkSavedProjectionWithPlacedCaptures() {
   const source = mir.locals[changed.local].source;
   assert.equal(source.body, body.tir.body);
   assert.equal(body.tir.locals[source.local].name, "changed");
-  assert.deepEqual(facts.arena.cells.map(row => row.role), [{ kind: "local", local: changed.local }]);
 
   const call = operations.find(row => row.kind === "call" && row.callee.kind === "direct" &&
     row.callee.resolution.activation.body.includes(";effect];function;0]"));
@@ -386,8 +385,6 @@ export async function checkSavedProjectionWithPlacedCaptures() {
   assert.equal(projection.kind, "place");
   assert.equal(projection.projection.kind, "field");
   assert.equal(projection.projection.member.decision.key.value, "part");
-  assert.equal(facts.arena.projections.some(row => row.projection.kind === "field"
-    && row.projection.member.decision.primary === projection.projection.member.decision.primary), true);
 }
 
 export async function checkCapturedFieldRefinement() {

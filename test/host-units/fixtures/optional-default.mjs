@@ -104,15 +104,10 @@ export async function checkOptionalDefault(mode) {
 
   const actual = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id)?.terminator;
   assert.equal(actual?.callee.kind, "direct");
-  const facts = caller.facts.find(row => row.execution.provided === 0);
-  assert.ok(facts);
   assert.deepEqual(actual.callee.resolution.activation, callee.instance);
-  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
-  const [slot] = applied.arguments;
   if (provided === 0) {
     assert.deepEqual(selected.decision.parameters, [{ kind: "default", parameter: 0, initializer: formal.initializer }]);
     assert.deepEqual(actual.arguments, [{ kind: "omitted" }]);
-    assert.deepEqual(slot, { kind: "omitted" });
   } else {
     const argument = call.arguments.nodes[0];
     assert.equal(argument.kind, mode === "null" ? "NullKeyword" : "Identifier");
@@ -120,9 +115,6 @@ export async function checkOptionalDefault(mode) {
     const statement = conversion(caller, argument, formal, parameter, "argument", absence ? "absence" : "union-injection");
     assert.equal(actual.arguments[0].kind, "value");
     assert.deepEqual(actual.arguments[0].operand, { kind: "place", place: statement.place });
-    assert.equal(slot.kind, "provided");
-    assert.equal(facts.arena.origins[slot.origins].includesAbsence, absence);
-    assert.deepEqual(facts.arena.origins[slot.origins].producers, []);
     if (absence) {
       assert.deepEqual(index.types.terms[argument.tsonic.type], { kind: "intrinsic", intrinsic: "absence" });
       if (mode === "supplied") assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
@@ -137,7 +129,7 @@ export async function checkOptionalDefault(mode) {
       assert.equal(statement.value.operand.kind, "place");
     }
   }
-  const callerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const callerSummary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const returned = callerSummary.arena.origins[callerSummary.result];
   assert.deepEqual(returned.producers, []);
   assert.equal(returned.includesAbsence, absence);

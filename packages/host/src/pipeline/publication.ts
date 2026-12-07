@@ -3,14 +3,12 @@ import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result } from "../diag/contract.js";
 import { orderDiagnostics, throwInvariant } from "../diag/index.js";
 import { decodeModuleId } from "../ids/index.js";
-import type { BodyRecord, HostProgram, ModuleBodies, ProgramIndex, SignatureRecord } from "../ir-program/contract.js";
-import { executionKey, instanceKey, nativeFactsKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
+import type { HostProgram, ModuleBodies, ProgramIndex, SignatureRecord } from "../ir-program/contract.js";
+import { instanceKey, nativeFactsKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { BodyFacts } from "../ir-facts/contract.js";
-import { admitSummaryIdentity } from "../ir-facts/index.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
@@ -21,10 +19,9 @@ const compareText = (left: string, right: string): number => left < right ? -1 :
 export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourceBarrier,
   analysis: AnalysisBarrier, account: DataflowAccount): Result<HostProgram> {
   const unit = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
-  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
+  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
   if (setup !== null) return analysisStop(setup, unit);
   const { source } = typed;
-  const bodies: BodyRecord[] = [];
   const modules: ModuleBodies[] = [];
   const signatures = new Map<string, SignatureRecord>();
   for (const module of typed.modules.values()) {
@@ -37,44 +34,18 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       const tir = module.bodies[position];
       if (tir === undefined) return fail("A completed typed chapter retains dense body rows.");
       if (typed.constantEntriesOf(tir) !== null || tir.bindings.kind === "instantiated" && typed.layoutOnly(tir)) continue;
-      const rows = chargeResultEntries(account, 3);
+      const rows = chargeResultEntries(account, 2);
       if (rows !== null) return analysisStop(rows, unit);
       const instance = { body: tir.body, bindings: tir.bindings };
-      const common = { instance, module: module.module, owner: tir.owner, root: tir.root.id };
       if (tir.bindings.kind === "parametric") {
-        bodies.push({ ...common, kind: "template" });
         published.push({ kind: "template", instance, tir });
       } else {
         const identity = instanceKey(instance);
         const mir = analysis.mir.get(identity);
         const observations = analysis.observations.get(identity);
-        const entries = typed.required.entriesByInstance.get(identity);
-        if (mir === undefined || observations === undefined || entries === undefined)
+        if (mir === undefined || observations === undefined)
           return fail("A selected publication requires its actual lowered MIR and completed observations.");
-        const inventory = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-        if (inventory !== null) return analysisStop(inventory, unit);
-        const facts: BodyFacts[] = [];
-        for (let position = entries.provided.length - 1; position >= 0; position -= 1) {
-          const row = chargeWork(account, 1);
-          if (row !== null) return analysisStop(row, unit);
-          const provided = entries.provided[position];
-          const ordinals = provided === undefined ? undefined : entries.operationOrdinals.get(provided);
-          if (ordinals === undefined) return fail("The selected entry retains its actual demanded executions.");
-          const count = typeof ordinals === "number" ? 1 : ordinals.length;
-          for (let index = 0; index < count; index += 1) {
-            const paid = (index === 0 ? null : chargeWork(account, 1)) ?? chargeResultEntries(account, 1);
-            if (paid !== null) return analysisStop(paid, unit);
-            const ordinal = typeof ordinals === "number" ? ordinals : ordinals[index];
-            const operation = ordinal === undefined ? undefined : typed.required.operations[ordinal];
-            if (operation?.kind !== "body") return fail("A body entry requires an actual reached body execution.");
-            const work = admitSummaryIdentity(operation, account);
-            if (work !== null) return analysisStop(work, unit);
-            facts.push(analysis.facts.get(executionKey(operation.execution))
-              ?? fail("A selected execution requires its actual stable Facts projection."));
-          }
-        }
-        bodies.push({ ...common, kind: "selected" });
-        published.push({ kind: "selected", instance, tir, mir, observations, facts });
+        published.push({ kind: "selected", instance, tir, mir, observations });
       }
       const placed = typed.placedSignatureOf(instance);
       if (placed === null) return fail("Each published TIR body needs its actual placed signature answer.");
@@ -126,9 +97,8 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       return { module: module.module, package: decoded.value.package, items, exports: module.exports,
         bindings: module.bindings, checkerDiagnostics: module.checkerDiagnostics };
     }), types: viewTypes(source.types), signatures: [...signatures.values()],
-    bodies, metadata: analysis.metadata, constants: analysis.constants,
-    diagnostics: orderDiagnostics(typed.database.diagnostics()),
+    metadata: analysis.metadata, constants: analysis.constants,
     initialization: analysis.initialization,
   };
-  return { kind: "ok", diagnostics: index.diagnostics, value: { index, modules } };
+  return { kind: "ok", diagnostics: orderDiagnostics(typed.database.diagnostics()), value: { index, modules } };
 }

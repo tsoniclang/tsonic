@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 import { nativeInt32Input } from "./native-int32-input.mjs";
@@ -68,7 +68,7 @@ export async function checkNativeArrayFacts() {
   const start = selected.mir.blocks.find(block => block.terminator.kind === "array-start");
   const completed = selected.mir.blocks.flatMap(block => block.statements).find(row => row.kind === "array-finish");
   assert.equal(completed.start, start.id);
-  const [facts] = selected.facts;
+  const [facts] = bodySummaries(answerSummaries, selected.instance);
   const allocations = facts.arena.producers.filter(producer => producer.kind === "allocation");
   assert.equal(allocations.length, 1);
   assert.deepEqual(allocations[0].at, { kind: "node", node: { kind: "body", value: start.terminator.tir } });
@@ -136,7 +136,7 @@ export async function checkPlacedArrayReturn() {
   const nativeFacts = { ...before, integerOverflow: [
     { carrier: "int32", operation: "add", result: "int32", law: "wrap" }, ...before.integerOverflow,
   ] };
-  const answer = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  const { result: answer, summaries: answerSummaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } }));
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.filter(row => row.kind === "selected");
@@ -182,19 +182,14 @@ export async function checkPlacedArrayReturn() {
   ]);
   assert.equal(steps[0].operand.kind, "constant");
   assert.equal(steps[2].operand.kind, "place");
-  const inside = initializer.facts.flatMap(row => row.arena.producers).filter(row => row.kind === "allocation");
+  const inside = bodySummaries(answerSummaries, initializer.instance).flatMap(row => row.arena.producers).filter(row => row.kind === "allocation");
   assert.equal(inside.length, 1);
   assert.deepEqual(inside[0].at.node.value, stage.terminator.tir);
   const application = selected.flatMap(row => row.mir.blocks.map(block => ({ row, block }))).find(({ block }) =>
     block.terminator.kind === "call" && block.terminator.callee.kind === "body"
     && block.terminator.callee.instance.body === initializer.tir.body);
   assert.ok(application);
-  const [caller] = application.row.facts;
-  assert.equal(caller.arena.producers.some(row => row.kind === "allocation"), false);
-  const returned = caller.arena.producers.find(row => row.kind === "created-call-result" && row.at.node === application.block.terminator.tir.node);
-  assert.ok(returned);
-  assert.deepEqual(returned.at, application.block.terminator.tir);
-  assert.deepEqual(returned.callee, { kind: "direct", definition: initializer.tir.owner });
+  assert.equal(application.row.mir.blocks.some(row => row.terminator.kind === "array-start"), false);
   assert.notEqual(application.block.terminator.destination, null);
 }
 
@@ -225,26 +220,33 @@ export async function checkNativeArrayAlternatives() {
   const chosen = selected.find(row => row.tir.owner === signature);
   assert.ok(chosen);
   const summary = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === chosen.tir.body);
-  const [facts] = initializer.facts;
-  const outcome = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === initializer.tir.body);
+  const [outcome] = bodySummaries(answerSummaries, initializer.instance);
   const result = outcome.arena.origins[outcome.result];
   assert.equal(result.producers.length, 2);
   const kinds = result.producers.map(bound => {
-    const producer = facts.arena.producers[facts.arena.boundProducers[bound].producer];
+    const producer = outcome.arena.producers[outcome.arena.boundProducers[bound].producer];
     return producer.kind;
   });
   assert.deepEqual(kinds, ["capture", "created-call-result"]);
   assert.equal(result.includesAbsence, false);
-  const [context] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === call.arguments.length);
+  const callerEntry = outcome.arena.contexts[0];
+  const [array, ...scalars] = call.arguments;
+  assert.equal(array.kind, "value");
+  const arrayCapture = initializer.mir.locals[initializer.mir.places[array.operand.place].base.local].role;
+  assert.equal(arrayCapture.kind, "capture");
+  const retained = callerEntry.captures[arrayCapture.index];
+  const borrowed = outcome.arena.origins.find(row => row.producers.length === 1 && row.producers[0] === retained.location).id;
+  const context = { id: 1, receiver: null, captures: [], arguments: [borrowed, ...scalars.map(() => 0)]
+    .map(origins => ({ kind: "provided", origins })) };
   const entries = summary.arena.boundProducers.flatMap(bound => {
     const producer = summary.arena.producers[bound.producer];
     return producer.kind === "parameter" ? [{ formal: bound.id, actual: context.arguments[producer.index].origins }] : [];
   });
   const point = { block: initializer.mir.blocks.find(row => row.terminator === call).id, statement: null };
-  const at = { execution: facts.execution, point };
+  const at = { execution: outcome.key.execution, point };
   const unknownEffect = { kind: "refused", diagnostics: [] };
   assert.deepEqual(summary.arena.cells, []);
-  const applied = applySummary({ summary, callee: summary.key, at, context: context.id, caller: facts.arena, entries,
+  const applied = applySummary({ summary, callee: summary.key, at, context: context.id, caller: { ...outcome.arena, contexts: [callerEntry, context] }, entries,
     cells: [], events: [], eventBindings: [] }, { account: createAccount(input.limits.dataflow),
     maximumOriginAlternatives: 32, maximumConditionAlternatives: 32, originRefusal: unknownEffect, conditionRefusal: unknownEffect });
   assert.equal(applied.kind, "complete");
@@ -255,7 +257,7 @@ export async function checkNativeArrayAlternatives() {
   assert.equal(offered.kind, "complete");
   const proof = { ...offered.value, producer: result.producers[1] };
   assert.equal(admitCreatedCompletion({ account: createAccount(input.limits.dataflow) }, proof, "return", summary, reference, at, context.id), true);
-  assert.equal(admitCreatedCompletion({ account: createAccount(input.limits.dataflow) }, proof, "return", summary, reference, at, facts.arena.contexts[0].id), false);
+  assert.equal(admitCreatedCompletion({ account: createAccount(input.limits.dataflow) }, proof, "return", summary, reference, at, callerEntry.id), false);
   const stopped = createAccount({ ...input.limits.dataflow, maximumWork: 0 });
   const unread = new Proxy(reference, { get() { assert.fail("An unpaid returned origin must remain unread."); } });
   assert.equal(admitCreatedCompletion({ account: stopped }, proof, "return", summary, unread, at, context.id) === accountFailure(stopped), true);
@@ -304,7 +306,7 @@ export async function checkBorrowedNativeArrayReturn() {
     const producer = summary.arena.producers[summary.arena.boundProducers[id].producer];
     return [producer.kind, producer.index, producer.path];
   }), [["parameter", 0, null]]);
-  const [facts] = caller.facts;
+  const [facts] = bodySummaries(answerSummaries, caller.instance);
   assert.equal(facts.arena.producers.some(row => row.kind === "allocation" || row.kind === "created-call-result"), false);
   const completed = answerSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tir.body);
   assert.deepEqual(completed.arena.origins[completed.result].producers.map(id => {

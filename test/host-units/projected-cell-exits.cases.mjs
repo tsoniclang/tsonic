@@ -50,17 +50,14 @@ export async function checkReceiverFieldExits() {
     assert.deepEqual(selected.completionCells, []);
     const program = succeed(publishHostProgram(input, typed, actual, account));
     const caller = program.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const [facts] = caller.facts;
-    const projected = facts.arena.cells.find(cell => cell.role.kind === "projected" && cell.occurrence.source.kind === "application");
-    const { source, point } = projected.occurrence;
-    const call = caller.mir.blocks[point.block].terminator;
+    const call = caller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "construction").terminator;
     const read = caller.mir.blocks[call.next].terminator;
     assert.equal(call.callee.kind, "construction");
     assert.equal(read.callee.kind, "virtual");
     assert.deepEqual(call.receiver, read.receiver);
-    assert.equal(source.cell, id);
-    assert.equal(source.summary.execution.instance.body, selected.key.execution.instance.body);
-    assert.equal(facts.arena.producers[facts.arena.boundProducers[projected.role.anchor.producer].producer].kind, "allocation");
+    assert.equal(call.callee.execution.instance.body, selected.key.execution.instance.body);
+    const allocated = caller.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator;
+    assert.deepEqual(read.receiver, { kind: "place", place: allocated.destination });
   }
 }
 
@@ -82,8 +79,6 @@ export async function checkReturningField() {
     assert.equal(projected.role.anchor.value, value);
     const elected = succeed(publishHostProgram(input, typed, actual, account));
     const live = elected.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
-    assert.equal(live.some(body => body.facts.some(facts => facts.arena.cells.some(row => row.role.kind === "projected"
-      && row.occurrence.source.kind === "application"))), true);
     assert.equal(live.some(body => body.mir.blocks.some(({ terminator }) => terminator.kind === "return"
       && terminator.value?.kind === "place" && body.mir.places[terminator.value.place].base.projection?.kind === "field")), true);
   }
@@ -175,11 +170,12 @@ export async function checkCrossedProvided() {
     assert.deepEqual(execution.contentsOnUnwind, []);
   }
   const final = succeed(publishHostProgram(input, typed, actual, account));
-  const projections = final.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected")
-    .flatMap(body => body.facts).flatMap(facts => facts.arena.cells)
-    .filter(cell => cell.role.kind === "projected" && cell.role.anchor.kind === "held");
-  assert.equal(new Set(projections.map(cell => cell.occurrence.source.summary.execution.provided)).size, 2);
-  assert.equal(new Set(projections.map(cell => cell.role.anchor.producer)).size, 2, "the separate actual returned values do not alias");
+  const calls = final.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected")
+    .flatMap(body => body.mir.blocks.map(block => block.terminator))
+    .filter(row => row.kind === "call" && row.callee.kind === "direct"
+      && row.callee.resolution.activation?.body === first.key.execution.instance.body);
+  assert.deepEqual(calls.map(row => row.arguments[0].kind).toSorted(), ["omitted", "value"]);
+  assert.equal(new Set(calls.map(row => row.destination)).size, 2, "the separate actual returned values do not alias");
 }
 
 export async function checkMissingWrite() {
@@ -194,8 +190,8 @@ export async function checkProjectedRoundCuts() {
     const { actual, summaries } = await stage(input);
     const factory = factoryOf(summaries);
     assert.equal(factory.contentsOnReturn.length, 1);
-    assert.equal([...actual.facts.values()].some(facts => facts.arena.cells.some(row =>
-      row.role.kind === "projected" && row.occurrence.source.kind === "application")), true);
+    assert.equal([...actual.mir.values()].some(body => body.places.some(row => row.base.kind === "place"
+      && row.base.projection.kind === "field")), true);
   }, ({ tir }) => tir.root.kind === "Block");
   assert.deepEqual(reached.toSorted(), [["Block", 1], ["Block", 1]]);
 }

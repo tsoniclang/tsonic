@@ -11,7 +11,7 @@ export async function checkActualBodyRoundCuts(produce, selected) {
   try {
     pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, input) => {
       const result = analyze(deps, input);
-      if (selected(input) && result.kind === "complete" && result.value.kind === "ok" && "facts" in result.value.value) {
+      if (selected(input) && result.kind === "complete" && result.value.kind === "ok" && !("kind" in result.value.value)) {
         actual.set(executionKey(input.execution), { deps, input, pair: result.value.value });
       }
       return result;
@@ -26,7 +26,7 @@ export async function checkActualBodyRoundCuts(produce, selected) {
     const run = account => {
       const result = analyze({ ...deps, account }, input);
       if (result.kind !== "complete") return result;
-      assert.equal(result.value.kind === "ok" && "facts" in result.value.value, true, key);
+      assert.equal(result.value.kind === "ok" && !("kind" in result.value.value), true, key);
       const replayed = result.value.value;
       return { kind: "complete", value: isDeepStrictEqual(replayed, expected) };
     };

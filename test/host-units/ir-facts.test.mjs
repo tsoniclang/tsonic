@@ -92,20 +92,19 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       }
       const prefix = [
         'import { applySummary, summaryEquals } from "./packages/host/src/ir-facts/index.js";',
-        'import type { BodyFacts, Summary, MetadataRecord, DependencyInventory, SummaryApplicationInput, SummaryApplicationLimits } from "./packages/host/src/ir-facts/contract.js";',
+        'import type { Summary, MetadataRecord, DependencyInventory, SummaryApplicationInput, SummaryApplicationLimits } from "./packages/host/src/ir-facts/contract.js";',
         'import type { DataflowAccount } from "./packages/host/src/dataflow/contract.js";',
         "declare const account: DataflowAccount; declare const input: SummaryApplicationInput; declare const limits: SummaryApplicationLimits;",
-        "declare const facts: BodyFacts; declare const summary: Summary; declare const metadata: MetadataRecord; declare const graph: DependencyInventory;",
-        "void [applySummary(input, limits), summaryEquals(summary, summary, account), facts, metadata, graph];",
+        "declare const summary: Summary; declare const metadata: MetadataRecord; declare const graph: DependencyInventory;",
+        "void [applySummary(input, limits), summaryEquals(summary, summary, account), metadata, graph];",
       ].join("\n");
       const cases = [
         ["all-ports", "", []],
         ["summary-readonly", "summary.result = summary.result;", [2540]],
         ["metadata-readonly", "metadata.key.definition = metadata.key.definition;", [2540]],
         ["inventory-readonly", "graph.dependencies = [];", [2540]],
-        ["producer-vector-readonly", "facts.arena.producers.push(facts.arena.producers[0]);", [2339]],
-        ["removed-liveness-report", "void facts.liveness;", [2339]],
-        ["removed-refinement-report", "void facts.refinements;", [2339]],
+        ["producer-vector-readonly", "summary.arena.producers.push(summary.arena.producers[0]);", [2339]],
+        ["removed-body-report", 'import type { BodyFacts } from "./packages/host/src/ir-facts/contract.js"; export type Report = BodyFacts;', [2305]],
       ];
       const results = [];
       for (const [name, statement, expected] of cases) {

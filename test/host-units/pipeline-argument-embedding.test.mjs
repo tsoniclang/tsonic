@@ -79,11 +79,6 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.equal(conversions[0].value.operand.kind, "constant");
   assert.deepEqual(caller.mir.constants[conversions[0].value.operand.constant].value,
     { kind: "literal", value: { kind: "boolean", value: false } });
-  const facts = caller.facts[0];
-  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
-  const [argumentSlot] = applied.arguments;
-  assert.equal(argumentSlot.kind, "provided");
-  assert.equal(facts.arena.origins[argumentSlot.origins].includesAbsence, false);
   assert.ok(resultInventory);
   const callerEdges = resultInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target),

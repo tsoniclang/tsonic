@@ -4,7 +4,7 @@ import type { CheckedPhase, DefaultInitializerOwner, Expression, HirCallableFami
 import type { DeferredInvocation, EmbedInput, PlacedSignature, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { CompletedConversionDecision, TirApplication, TirBody, TirChapterTree, TirReadyReadAdmission, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
-import type { BodyFacts, BodyObservations } from "../ir-facts/contract.js";
+import type { BodyObservations } from "../ir-facts/contract.js";
 import type { ProgramWork } from "./work.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { SpecializationLimits } from "./work-data.js";
@@ -12,7 +12,7 @@ import type { ProgramIndex } from "./data.js";
 export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
 export type {
-  BodyRecord, ConstantRecord, DefinitionNode, ModuleRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
+  ConstantRecord, DefinitionNode, ModuleRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
   ResolvedExternalEntry, SignatureRecord,
 } from "./data.js";
 
@@ -21,8 +21,7 @@ export type PublishedBody = {
   readonly tir: TirBody;
 } & (
   | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mir: MirBody; readonly observations: BodyObservations;
-      readonly facts: readonly BodyFacts[] }
+  | { readonly kind: "selected"; readonly mir: MirBody; readonly observations: BodyObservations }
 );
 
 export interface ModuleBodies {

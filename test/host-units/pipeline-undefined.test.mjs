@@ -36,11 +36,7 @@ function checkCall(inventory, caller, callee, provided) {
   const mir = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id)?.terminator;
   assert.equal(mir?.callee.kind, "direct");
   assert.equal(mir.arguments.length, 1);
-  const facts = caller.facts.find(row => row.execution.provided === caller.tir.params.length);
-  assert.ok(facts);
   const target = { kind: "body", execution: { instance: callee.instance, provided } };
-  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === mir.arguments.length);
-  const [slot] = applied.arguments;
   const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
   assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [target]);
   const initializer = callee.tir.params[0].tsonic.initializer;
@@ -49,14 +45,12 @@ function checkCall(inventory, caller, callee, provided) {
     && edge.target.execution.instance.body === initializer), provided === 0);
   if (provided === 0) {
     assert.deepEqual(mir.arguments, [{ kind: "omitted" }]);
-    assert.deepEqual(slot, { kind: "omitted" });
     assert.deepEqual(application.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer }]);
   } else {
     assert.equal(mir.arguments[0].kind, "value");
-    assert.equal(slot.kind, "provided");
     assert.deepEqual(application.arguments, [{ kind: "provided", parameter: 0, expression: call.arguments.nodes[0].id }]);
   }
-  return { argument: call.arguments.nodes[0], operand: mir.arguments[0].operand, facts, slot };
+  return { argument: call.arguments.nodes[0], operand: mir.arguments[0].operand };
 }
 
 test("actual global undefined remains an Identifier and supplies native absence, unlike an omitted argument", async () => {
@@ -115,7 +109,6 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.deepEqual(constant, { id: actual.operand.constant, type: actual.argument.tsonic.type,
     value: { kind: "literal", value: { kind: "absence" } } });
   assert.deepEqual(index.types.terms[constant.type], { kind: "intrinsic", intrinsic: "absence" });
-  assert.equal(actual.facts.arena.origins[actual.slot.origins].includesAbsence, true);
 
   const missing = published(bodyOf("omitted"));
   assert.ok(missing);

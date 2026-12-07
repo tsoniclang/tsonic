@@ -228,13 +228,12 @@ for (const [access, sourceText] of accesses) {
     assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
     const analysis = analyzeTypedSource(input, typed.value, account);
     assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
-    const actual = [...analysis.value.facts.values()].find(row => row.execution.instance.body === selected.instance.body);
-    assert.ok(actual);
-    const boundaries = actual.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
-    const [getter, setter] = boundaries;
-    assert.deepEqual(boundaries.map(row => row.callee.role), roles);
-    assert.equal(getter.at.node, setter.at.node);
-    assert.notEqual(getter.callee.block, setter.callee.block);
+    const graph = [...analysis.value.mir.values()].find(row => row.body === selected.instance.body);
+    const operations = graph.blocks.filter(row => row.terminator.kind === "call" && row.terminator.callee.kind === "accessor");
+    const [getter, setter] = operations;
+    assert.deepEqual(operations.map(row => row.terminator.callee.role), roles);
+    assert.equal(getter.terminator.tir.node, setter.terminator.tir.node);
+    assert.notEqual(getter.id, setter.id);
   });
 }
 
@@ -387,12 +386,11 @@ test("a statically selected string key calls its producer and getter without ret
   const produced = key.arena.producers[key.arena.boundProducers[key.arena.origins[key.result].producers[0]].producer];
   assert.deepEqual([produced.kind, produced.path, produced.text], ["immutable-string", null, "value"]);
   const graph = [...analysis.value.mir.values()].find(body => body.body === caller.key.execution.instance.body);
-  const facts = [...analysis.value.facts.values()].find(row => row.execution.instance.body === caller.key.execution.instance.body);
   const call = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct");
-  assert.ok(call && facts);
+  assert.ok(call);
   assert.equal(call.terminator.destination, null);
   assert.equal(graph.blocks[call.terminator.next].terminator.callee.role, "getter");
-  assert.equal(facts.arena.producers.some(row => row.kind === "immutable-call-result" && row.at.node === call.terminator.tir.node), false);
+  assert.equal(caller.arena.producers.some(row => row.kind === "immutable-call-result" && row.at.node === call.terminator.tir.node), false);
   assert.equal(key.arena.producers.some(row => row.kind === "allocation"), false);
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);

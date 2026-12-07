@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
 
@@ -110,19 +110,24 @@ export async function checkHeldReferenceArgument() {
 
     if (chain) {
       const { applyValueOrigins } = await import("../../../packages/host/dist/ir-facts/apply-values.js");
-      const facts = selected.facts[0];
+      const facts = bodySummaries(compiledSummaries, selected.instance)[0];
       const source = compiledSummaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === placed.body);
       const callBlock = selected.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body"
         && row.terminator.callee.instance.body === placed.body);
-      const context = facts.arena.contexts.find(row => row.captures.length === 1 && "origins" in row.captures[0]);
-      const forwarded = facts.arena.contexts.find(row => row.id > context.id && row.arguments.length === 1).arguments[0].origins;
-      const captured = context.captures[0].origins;
+      const pathOrigins = definition => {
+        const path = facts.arena.projections.find(row => row.projection.kind === "field" && row.projection.member.decision.primary === definition);
+        const bound = facts.arena.boundProducers.find(row => facts.arena.producers[row.producer].path === path.id);
+        return facts.arena.origins.find(row => row.producers.length === 1 && row.producers[0] === bound.id).id;
+      };
+      const captured = pathOrigins(direct(outer));
+      const forwarded = pathOrigins(part);
       assert.notEqual(captured, forwarded);
+      const context = { id: facts.arena.contexts.length, receiver: null, arguments: [], captures: [{ index: 0, origins: captured }] };
       const entries = source.arena.boundProducers.map(row => ({
         formal: row.id, actual: source.arena.producers[row.producer].path === null ? captured : forwarded,
       }));
-      const application = { summary: source, callee: source.key, at: { execution: facts.execution, point: { block: callBlock.id, statement: null } },
-        context: context.id, caller: facts.arena, entries };
+      const application = { summary: source, callee: source.key, at: { execution: facts.key.execution, point: { block: callBlock.id, statement: null } },
+        context: context.id, caller: { ...facts.arena, contexts: [...facts.arena.contexts, context] }, entries };
       const limits = () => ({ account: createAccount(input.limits.dataflow), maximumOriginAlternatives: input.limits.analyses.maximumOriginAlternatives,
         refusal: { kind: "refused", diagnostics: [] } });
       assert.equal(applyValueOrigins(application, limits()).kind, "complete");

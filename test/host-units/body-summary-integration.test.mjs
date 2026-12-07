@@ -54,20 +54,19 @@ test("real LowerMir output is discovered, scheduled and analyzed in one runtime 
   assert.equal(result.value.length, 1);
   const terminal = result.value[0].result;
   assert.equal(terminal.kind, "ok");
-  assert.equal("facts" in terminal.value, true);
-  const pair = terminal.value;
-  assert.equal(pair.facts.arena, pair.summary.arena);
-  assert.equal(pair.summary.returns, true);
-  assert.equal(pair.summary.parameters.length, 2);
+  const summary = terminal.value;
+  assert.equal(summary.key.execution, current.execution);
+  assert.equal(summary.returns, true);
+  assert.equal(summary.parameters.length, 2);
   assert.equal(current.mir.blocks.some(row => row.statements.some(statement => statement.kind === "assign")), true);
-  assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }]);
+  assert.deepEqual(summary.initialization.points, [{ kind: "return" }]);
   assert.deepEqual(terminal.positions, [{ position: { kind: "result" }, error: null }]);
   assert.deepEqual(terminal.diagnostics, []);
   assert.equal(remainingWork(account) < before, true);
   const proof = proveInitialization({ account, unit: { query: "initializationProof", key: "integrated.scalar.add" },
     summaryOf: key => {
-      assert.deepEqual(key, pair.summary.key);
-      return { value: pair.summary, unit: { request: current.unit, position: { kind: "result" } } };
+      assert.deepEqual(key, summary.key);
+      return { value: summary, unit: { request: current.unit, position: { kind: "result" } } };
     } }, { modules: [], entries: [current.execution], storage: [] });
   assert.equal(proof.kind, "complete");
   assert.equal(proof.value.kind, "ok");

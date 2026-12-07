@@ -140,7 +140,7 @@ test("constructed convergence unit borrows terminal original error result and ru
 
 test("private convergence cannot stabilize a propagated ground whose actual detector disappeared", () => {
   const selected = executionKey(execution);
-  const unit = { query: "bodyFactsOf", key: selected };
+  const unit = { query: "bodySummaryOf", key: selected };
   const source = node => ({ request: unit, position: { kind: "execution-source-node", execution: selected,
     node: { body: execution.instance.body, node } } });
   const tentative = source(2);

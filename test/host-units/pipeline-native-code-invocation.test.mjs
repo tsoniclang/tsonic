@@ -56,18 +56,20 @@ test("native code delivered to one physical formal invokes only the reached capt
   assert.equal(edges.every(edge => edge.dependent.provided === 1 && edge.target.execution.provided === 1
     && edge.dependent.environment.formals[0].kind === "code" && edge.dependent.environment.formals[0].formal === 0
     && edge.target.execution.instance.bindings.kind === "instantiated"), true);
-  const program = analyzeHostProgram(input);
+  const { result: program, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === through.tsonic.body);
   assert.deepEqual(body.mir.entries.map(row => row.provided), [1]);
-  assert.equal(body.facts.length, 2);
+  const executions = summaries.filter(row => row.key.kind === "body" && row.key.execution.instance.body === through.tsonic.body)
+    .map(row => row.key.execution);
+  assert.equal(executions.length, 2);
   const call = body.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === occurrence.id).terminator;
   assert.equal(call.callee.kind, "indirect");
   assert.equal(call.callee.operand.kind, "place");
-  assert.equal(body.facts.every(row => edges.some(edge =>
-    fixture.types.executionKey(edge.dependent) === fixture.types.executionKey(row.execution)
-    && edge.target.execution.instance.body === row.execution.environment.formals[0].reached.instance.body)), true);
+  assert.equal(executions.every(execution => edges.some(edge =>
+    fixture.types.executionKey(edge.dependent) === fixture.types.executionKey(execution)
+    && edge.target.execution.instance.body === execution.environment.formals[0].reached.instance.body)), true);
 });
 
 test("WT-2 publishes both bound generic callbacks and its independently reached interface implementation", async () => {
@@ -125,7 +127,7 @@ export function main(): float64 {
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const enforced = chapter.bodies.filter(row => row.kind === "selected" && row.instance.body === map.tsonic.body);
   assert.equal(enforced.length, 2);
-  assert.equal(enforced.every(row => row.facts.length === 1 && row.mir.blocks.some(block =>
+  assert.equal(enforced.every(row => row.mir.entries.length === 1 && row.mir.blocks.some(block =>
     block.terminator.kind === "call" && block.terminator.callee.kind === "indirect")), true);
   const overloads = run.body.statements.nodes.slice(0, 2).flatMap(statement => {
     const declaration = statement.declarationList.declarations.nodes[0];

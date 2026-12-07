@@ -43,12 +43,9 @@ test("a later required formal blocks omission, and supplied absence needs the re
     assert.equal(callee.tir.params[0].initializer.root.kind, "TrueKeyword");
     assert.equal(modules.flatMap(module => module.bodies).some(row => row.kind === "selected" && row.instance.body === first.initializer), false);
     assert.deepEqual(callee.mir.entries.map(entry => entry.provided), [2]);
-    assert.deepEqual(callee.facts.map(facts => facts.execution.provided), [2]);
     assert.equal(inventory.dependencies.some(edge => edge.reason === "initializer"), false);
-    const facts = caller.facts[0];
-    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
-    assert.deepEqual(applied.arguments.map(row => row.kind), ["provided", "provided"]);
-    assert.deepEqual(applied.arguments.map(row => facts.arena.origins[row.origins].includesAbsence), [hasAbsence, false]);
+    const call = caller.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+    assert.deepEqual(call.arguments.map(row => row.kind), ["value", "value"]);
     const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.arena.origins[summary.result].includesAbsence, hasAbsence);
   }

@@ -187,8 +187,6 @@ export type AdmitGuarantees = (
   definitionOfExport: (identity: LibraryExportIdentity) => DefId | null,
 ) => Result<readonly AdmittedNativeGuarantee[]>;
 
-export type LibraryRolesOf = (libraries: BoundLibraries, role: LibraryRole) => readonly LibraryRoleBinding[];
-export type LibraryRoleOf = (libraries: LibraryCatalogue, identity: LibraryExportIdentity) => LibraryRole | null;
 export type LibraryExportKey = (identity: LibraryExportIdentity) => string;
 
 export type LibraryRule =

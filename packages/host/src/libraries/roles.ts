@@ -1,10 +1,10 @@
 import type { DefId, LibraryExportIdentity } from "../ids/contract.js";
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { LibraryRole, LibraryRoleEntry } from "../snapshot/contract.js";
+import type { LibraryRoleEntry } from "../snapshot/contract.js";
 import type { BoundLibraries, LibraryCatalogue, LibraryRoleBinding } from "./contract.js";
 import type { CatalogueIndex } from "./verify-catalogue.js";
-import { catalogueIndex, compareExports, compareText, exportKey, moduleKey } from "./verify-catalogue.js";
+import { catalogueIndex, compareExports, exportKey, moduleKey } from "./verify-catalogue.js";
 
 function roleDiagnostic(identity: LibraryExportIdentity): Diagnostic {
   const name = "TSONIC_LIBRARY_ROLE_BINDING_INVALID";
@@ -53,24 +53,4 @@ export function bindIndexedRoles(catalogue: LibraryCatalogue, index: CatalogueIn
   const first = diagnostics[0];
   return first === undefined ? { kind: "ok", value: { sources: catalogue.sources, sourceRoles }, diagnostics: [] }
     : { kind: "refused", diagnostics: [first, ...diagnostics.slice(1)] };
-}
-
-export function roleOf(catalogue: LibraryCatalogue, identity: LibraryExportIdentity): LibraryRole | null {
-  const key = exportKey(identity);
-  let role: LibraryRole | null = null;
-  for (const source of catalogue.sources) {
-    for (const module of source.modules) {
-      for (const entry of module.roles) {
-        if (exportKey(entry.identity) !== key) continue;
-        if (role !== null) throw new TypeError(`libraries: duplicate role identity ${key}`);
-        role = entry.role;
-      }
-    }
-  }
-  return role;
-}
-
-export function rolesOf(libraries: BoundLibraries, role: LibraryRole): readonly LibraryRoleBinding[] {
-  return libraries.sourceRoles.filter(entry => entry.role === role)
-    .sort((left, right) => compareExports(left.identity, right.identity) || compareText(left.definition, right.definition));
 }

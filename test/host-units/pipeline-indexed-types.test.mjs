@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -258,9 +258,9 @@ for (const [operator, definition] of [
       assert.deepEqual(index.types.terms[body.tir.params[0].type.tsonic.type], expected[ordinal]);
       assert.deepEqual(index.types.terms[body.tir.completion], expected[ordinal]);
       assert.equal(body.mir.blocks.some(block => block.terminator.kind === "return"), true);
-      assert.deepEqual(body.facts.map(facts => facts.execution.provided), [1]);
+      assert.deepEqual(bodySummaries(resultSummaries, body.instance).map(facts => facts.key.execution.provided), [1]);
       const summary = resultSummaries.find(row => row.key.kind === "body"
-        && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(body.facts[0].execution));
+        && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(bodySummaries(resultSummaries, body.instance)[0].key.execution));
       assert.equal(summary?.returns, true);
       assert.equal(summary?.unwinds, false);
     }
