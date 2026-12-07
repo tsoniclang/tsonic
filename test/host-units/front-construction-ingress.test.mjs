@@ -213,23 +213,18 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
       assert.equal(initializer.tir.root.kind, name === "fresh" ? "NewExpression" : name === "borrowed" ? "Identifier" : "CallExpression");
       assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "class-allocate"), false);
       assert.equal(initializer.mir.blocks.filter(row => row.terminator.kind === "class-allocate").length, name === "fresh" ? 1 : 0);
-      const [facts] = caller.facts;
       const projected = (arena, origins) => arena.origins[origins].producers
         .map(bound => arena.producers[arena.boundProducers[bound].producer]);
-      const write = facts.origins.writes.find(row => row.point.block === block.id && row.point.statement === null);
-      assert.ok(write, name);
-      const stored = projected(facts.arena, write.values[0].origins);
-      assert.deepEqual(stored.map(row => row.kind).sort(), expected, name);
-      const created = stored.find(row => row.kind === "created-call-result");
-      if (name !== "borrowed") {
-        assert.deepEqual(created.at, call.tir);
-        assert.deepEqual(created.callee, { kind: "direct", definition: initializer.tir.owner });
-      } else assert.equal(facts.arena.producers.some(row => row.kind === "created-call-result"), false);
+      assert.notEqual(call.destination, null);
       const summary = index.summaries.find(row => row.key.kind === "body"
         && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
       const returned = projected(summary.arena, summary.result);
       assert.deepEqual(returned.map(row => row.kind).sort(), expected, name);
-      assert.deepEqual(returned.find(row => row.kind === "created-call-result"), created, name);
+      const created = returned.find(row => row.kind === "created-call-result");
+      if (name !== "borrowed") {
+        assert.deepEqual(created.at, call.tir);
+        assert.deepEqual(created.callee, { kind: "direct", definition: initializer.tir.owner });
+      } else assert.equal(summary.arena.producers.some(row => row.kind === "created-call-result"), false);
     }
   }, ({ tir }) => tir.root.kind === "Block" && tir.root.statements.nodes[0]?.kind === "VariableStatement");
   assert.equal(reached.length, 3);
@@ -356,11 +351,6 @@ test("instance field placement uses the exact ready result and selected base ord
         if (owner === derivedClass) assert.deepEqual(type.value, { kind: "boolean", value: true });
         else assert.deepEqual(type, { kind: "primitive", primitive: "bool" });
         assert.equal(terminator.callee.execution.provided, 0);
-        const write = facts.origins.writes.find(write => write.point.block === block.id && write.point.statement === null);
-        assert.equal(write.operation, "initialization");
-        assert.equal(write.destination, "member");
-        const incoming = facts.arena.contexts[0].receiver;
-        assert.deepEqual(write.targets, facts.arena.origins[incoming].producers);
       }
       block = derived.mir.blocks[terminator.next];
     }
@@ -533,7 +523,6 @@ test("a non-returning instance field initializer does not store or activate late
   assert.equal(failed.returns, false);
   assert.equal(failed.unwinds, true);
   assert.notEqual(steps[0].initializer.body, steps[1].initializer.body);
-  assert.equal(caller.facts[0].origins.writes.some(row => row.node === expression.id && row.destination === "member"), false);
   const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
@@ -977,11 +966,9 @@ test("a parameter property keeps the actual constructor formal through independe
     const [constructor] = declaration.members.nodes;
     const row = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === constructor.tsonic.body);
     const [property] = row.tir.params;
-    const facts = row.facts.find(facts => facts.execution.provided === 2);
-    const write = facts.origins.writes.find(write => write.node === property.id);
-    assert.equal(write.operation, "initialization");
-    assert.equal(write.destination, "member");
-    assert.deepEqual(write.targets.map(target => facts.arena.producers[facts.arena.boundProducers[target].producer].kind), ["receiver"]);
+    const store = row.mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign" && statement.tir.node === property.id
+      && row.mir.places[statement.place].base.projection?.kind === "initialization-field");
+    assert.equal(row.mir.places[store.place].base.projection.placement, "formal");
     assert.equal(property.id, constructor.parameters.nodes[0].id);
     assert.equal(property.tsonic.receiverField, placement);
   }

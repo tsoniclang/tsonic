@@ -259,12 +259,8 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 fixed storage keeps one bo
   const call = events.findIndex(event => event.kind === "call" && event.node === assignment.right.id);
   const store = events.findIndex(event => event.kind === "assign" && event.record.place === guards[0].record.place);
   assert.ok(events.indexOf(indexCalls[0]) < guard && guard < call && call < store);
-  const [facts] = ready.facts;
-  const writes = facts.origins.writes.filter(row => row.destination === "element");
+  const writes = events.filter(event => event.kind === "assign" && event.record.place === guards[0].record.place);
   assert.equal(writes.length, 1);
-  assert.deepEqual(writes[0].targets, []);
-  assert.equal(writes[0].operation, "mutation");
-  assert.deepEqual(mir.blocks[writes[0].point.block].statements[writes[0].point.statement].place, guards[0].record.place);
   const rejected = walk(mir, { decide: event => event.block === guards[0].block && event.kind === "check" ? "unwind" : "normal" });
   assert.equal(rejected.end, failure);
   assert.equal(rejected.events.some(event => event.kind === "assign" && event.record.place === guards[0].record.place), false);

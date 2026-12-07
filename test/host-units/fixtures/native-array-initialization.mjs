@@ -71,10 +71,6 @@ export async function checkNativeArrayFacts() {
   const allocations = facts.arena.producers.filter(producer => producer.kind === "allocation");
   assert.equal(allocations.length, 1);
   assert.deepEqual(allocations[0].at, { kind: "node", node: { kind: "body", value: start.terminator.tir } });
-  const bound = facts.arena.boundProducers.find(row => row.producer === allocations[0].id);
-  const written = facts.origins.writes.find(row => row.node === completed.tir.node && row.operation === "initialization");
-  assert.ok(written);
-  assert.deepEqual(facts.arena.origins[written.values[0].origins].producers, [bound.id]);
   const summary = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
   assert.ok(summary.arena.boundProducers.some(row => row.producer === allocations[0].id));
   assert.equal(summary.unwinds, true);
@@ -198,10 +194,7 @@ export async function checkPlacedArrayReturn() {
   assert.ok(returned);
   assert.deepEqual(returned.at, application.block.terminator.tir);
   assert.deepEqual(returned.callee, { kind: "direct", definition: initializer.tir.owner });
-  const bound = caller.arena.boundProducers.find(row => row.producer === returned.id);
-  const store = caller.origins.writes.find(row => row.point.block === application.block.id && row.point.statement === null);
-  assert.ok(store);
-  assert.deepEqual(caller.arena.origins[store.values[0].origins].producers, [bound.id]);
+  assert.notEqual(application.block.terminator.destination, null);
 }
 
 export async function checkNativeArrayAlternatives() {
@@ -312,10 +305,9 @@ export async function checkBorrowedNativeArrayReturn() {
   }), [["parameter", 0, null]]);
   const [facts] = caller.facts;
   assert.equal(facts.arena.producers.some(row => row.kind === "allocation" || row.kind === "created-call-result"), false);
-  const stored = facts.origins.writes.find(row => row.point.block === block.id && row.point.statement === null);
-  assert.ok(stored);
-  assert.deepEqual(facts.arena.origins[stored.values[0].origins].producers.map(id => {
-    const producer = facts.arena.producers[facts.arena.boundProducers[id].producer];
+  const completed = answer.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tir.body);
+  assert.deepEqual(completed.arena.origins[completed.result].producers.map(id => {
+    const producer = completed.arena.producers[completed.arena.boundProducers[id].producer];
     return [producer.kind, producer.path];
   }), [["capture", null]]);
 }

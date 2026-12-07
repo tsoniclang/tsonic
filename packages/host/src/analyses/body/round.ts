@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
-import type { BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
+import type { BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { InitializationWitness } from "../../ir-facts/contract.js";
 import type { ReferenceArgumentView } from "../../ir-types/contract.js";
@@ -18,11 +18,11 @@ import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallCaptureTransport, CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
-import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
+import { bindReceivedEffects, calleeValueRole, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
-import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
+import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundary, openCallTransport } from "./open-calls.js";
@@ -1191,7 +1191,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
-  const writes: WriteFact[] = [];
   const callbacks: Extract<CallbackExchange, { readonly kind: "known" }>[] = [];
   const retention: ValueRetention[] = [];
   let suspends = false;
@@ -1692,15 +1691,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const observed = projectionEffects.observe("write", projection, held, boundProducers, producers);
           if (observed !== null) return observed;
         }
-        const growth = chargeResultEntries(account, 3);
-        if (growth !== null) return growth;
-        const selection = source.value.get(statement.tir.node);
-        const stored = selection?.kind === "BinaryExpression" && selection.tsonic.role === "assignment"
-          && selection.tsonic.calculation === null ? { body: statement.tir.body, node: selection.right.id } : statement.tir;
-        writes.push({ point: { block: block.id, statement: position }, node: statement.tir.node,
-          operation: projection.kind === "field" && projection.initializes === true ? "initialization" : "mutation",
-          destination: projection.kind === "field" ? "member" : "element", targets: held.producers, owner: null,
-          values: [{ source: stored, origins: incoming, reason: null }], boundaries: [] });
       } else if (buildFacts && statement.kind === "assign") {
         const value = statement.value;
         const tuple = value.kind === "aggregate" && value.aggregate.kind === "tuple";
@@ -1714,28 +1704,20 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           projections, referenceRead, currentFields, codeValue, block.id, position);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
-        const storeWork = chargeResultEntries(account, 3);
-        if (storeWork !== null) return storeWork;
-        const storedOrigins = originsOf(place);
+        const staticTarget = staticCell(local);
+        const storedOrigins = capture === undefined && staticTarget === null ? empty : originsOf(place);
         if (typeof storedOrigins !== "number") return storedOrigins;
         if (capture !== undefined) {
           const retained = recordCellWrite(deps, capture.cell, storedOrigins, cellWrites, values.value, admitUnion);
           if (retained !== null) return retained;
-          const target = chargeResultEntries(account, 1);
-          if (target !== null) return target;
           const escaped = retainValue(deps, execution, statement, { block: block.id, statement: position },
             { kind: "capture", index: capture.index, path: null }, storedOrigins, arena, retention, copiedEntries);
           if (escaped !== null) return escaped;
         }
-        const staticTarget = staticCell(local);
         if (staticTarget !== null) {
           const retained = recordCellWrite(deps, staticTarget, storedOrigins, cellWrites, values.value, admitUnion);
           if (retained !== null) return retained;
         }
-        writes.push({ point: { block: block.id, statement: position }, node: statement.tir.node,
-          operation: capture !== undefined || assigned.written.has(local) ? "mutation" : "initialization", destination: "binding",
-          targets: capture === undefined ? [] : [capture.location], owner: null,
-          values: [{ source: statement.tir, origins: storedOrigins, reason: null }], boundaries: [] });
       }
       if (buildFacts && statement.kind !== "assign" && (hasReference || hasOptional)) {
         const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
@@ -1748,16 +1730,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           (first, second) => disjointAllocations(deps, arena, currentOrigins[first], currentOrigins[second]));
         if (next.kind !== "complete") return next;
         currentFields = next.value;
-      }
-      if (buildFacts && statement.kind === "array-finish") {
-        const growth = chargeResultEntries(account, 3);
-        if (growth !== null) return growth;
-        const place = arrayDestination(mir, statement.start);
-        const origins = originsOf({ kind: "place", place });
-        if (typeof origins !== "number") return origins;
-        writes.push({ point: { block: block.id, statement: position }, node: statement.tir.node, operation: "initialization",
-          destination: "binding", targets: [], owner: null,
-          values: [{ source: statement.tir, origins, reason: null }], boundaries: [] });
       }
       const next = transferAssigned(mir, statement, assigned, account, storageSlots);
       const transferStop = accountFailure(account);
@@ -2149,14 +2121,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         ?? retainCallCaptures(deps, input, terminator, point, applied.value, capturedLocals,
           arena, retention, copiedEntries, boundary);
       if (captureRetention !== null) return captureRetention;
-      let callThrown = empty;
-      const thrownProducer = createdUnwind?.producer ?? immutableOf(terminator, "unwind")?.producer ?? null;
-      if (summary.unwinds) {
-        const value = appliedOrigins(deps, values.value, applied.value.thrown, admitUnion, boundary, thrownProducer);
-        if (typeof value !== "number") return value;
-        callThrown = value;
-      }
       if (summary.unwinds && terminator.unwind.kind === "escape") {
+        const thrownProducer = createdUnwind?.producer ?? immutableOf(terminator, "unwind")?.producer ?? null;
+        const callThrown = appliedOrigins(deps, values.value, applied.value.thrown, admitUnion, boundary, thrownProducer);
+        if (typeof callThrown !== "number") return callThrown;
         const fields = localFields === null || receiverApplication === null ? null
           : localFields.apply(currentFields, receiverApplication.receiver, receiverApplication, applied.value, arena, "unwind",
             value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
@@ -2211,7 +2179,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (growth !== null) return growth;
         cellWrites.set(target.cell, joined);
       }
-      let callResult = empty;
       let returnedProducer: CompletionImage = createdReturn?.producer ?? immutableOf(terminator, "return")?.producer ?? null;
       if (received !== null) {
         const effects = terminator.destination === null ? null : bindReceivedEffects(deps, received, applied.value, cellLocals, null);
@@ -2220,67 +2187,32 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
         if (saved !== null) return saved;
         returnedProducer = receivedImage(deps, received, applied.value, returnedProducer);
-      } else if (terminator.destination === null && applied.value.result.callee.length !== 0) {
-        const ready = createdCompletionSource(deps, terminator, summary, "return", "discarded");
-        if (ready.kind !== "complete") return ready;
-        if (ready.value === null) return bodyFrontier("A discarded reference result retains its actual completed value producer.");
-        for (const subject of applied.value.result.callee) {
-          const valid = admitCreatedCompletion(deps, ready.value, "return", summary, subject, applied.value.at, applied.value.context);
-          if (typeof valid !== "boolean") return valid;
-          if (!valid) return bodyFrontier("A discarded reference result retains its exact selected normal completion.");
-        }
-        const producer = rememberCompleted(terminator, block.id, ready.value, "origin-only");
-        if (typeof producer !== "number") return producer;
-        returnedProducer = producer;
-      }
-      if (hasReference || hasOptional || returnedProducer !== null || applied.value.result.includesAbsence) {
-        const result = appliedOrigins(deps, values.value, applied.value.result, admitUnion, boundary, returnedProducer);
-        if (typeof result !== "number") return result;
-        callResult = result;
-      }
-      if (summary.returns && flow !== null) {
-        const localDestination = fieldInitialization ? null : terminator.destination;
-        const descriptor = chargeResultEntries(account, localDestination === null ? 0 : 1);
-        if (descriptor !== null) return descriptor;
-        const destination = localDestination === null ? null : rootSlot(mir, localDestination, storageSlots);
-        const next = applyExitContents(deps, terminator, applied.value, cellLocals, "return", flow.value.exit[block.id], values.value,
-          admitUnion, destination === null ? null : { local: destination, tracked: false }, boundary, returnedProducer, arena,
-          receiverApplication);
-        if (next.kind !== "complete") return next;
-        currentOrigins = next.value.origins;
       }
       if (summary.returns && fieldInitialization) {
-        const pay = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
+        const pay = chargeWork(account, 1);
         if (pay !== null) return pay;
         const target = receiver === null ? undefined : arena.origins[receiver];
         if (target?.kind !== "complete" || target.includesAbsence || target.producers.length === 0)
           return bodyFrontier("A placed field initialization requires its actual initialized reference receiver.");
-        writes.push({ point, node: terminator.tir.node, operation: "initialization", destination: "member", targets: target.producers,
-          owner: null, values: [{ source: terminator.tir, origins: callResult, reason: null }], boundaries: [] });
       } else if (summary.returns && terminator.destination !== null) {
         const local = rootSlot(mir, terminator.destination, storageSlots);
         const capture = capturedLocals.get(local);
+        const staticTarget = staticCell(local);
+        if (capture === undefined && staticTarget === null) continue;
+        const callResult = hasReference || hasOptional || returnedProducer !== null || applied.value.result.includesAbsence
+          ? appliedOrigins(deps, values.value, applied.value.result, admitUnion, boundary, returnedProducer) : empty;
+        if (typeof callResult !== "number") return callResult;
         if (capture !== undefined) {
           const retained = recordCellWrite(deps, capture.cell, callResult, cellWrites, values.value, admitUnion);
           if (retained !== null) return retained;
-          const target = chargeResultEntries(account, 1);
-          if (target !== null) return target;
           const escaped = retainValue(deps, execution, terminator, point, { kind: "capture", index: capture.index, path: null },
             callResult, arena, retention, copiedEntries);
           if (escaped !== null) return escaped;
         }
-        const staticTarget = staticCell(local);
         if (staticTarget !== null) {
           const retained = recordCellWrite(deps, staticTarget, callResult, cellWrites, values.value, admitUnion);
           if (retained !== null) return retained;
         }
-        const write = chargeResultEntries(account, 3);
-        if (write !== null) return write;
-        const origins = originsOf({ kind: "place", place: terminator.destination });
-        if (typeof origins !== "number") return origins;
-        writes.push({ point, node: terminator.tir.node, operation: capture !== undefined || assigned.written.has(local) ? "mutation" : "initialization",
-          destination: "binding", targets: capture === undefined ? [] : [capture.location], owner: null,
-          values: [{ source: terminator.tir, origins, reason: null }], boundaries: [] });
       }
       continue;
     }
@@ -2351,13 +2283,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       operandIndex += 1;
     }
     if (!buildFacts) continue;
-    if (terminator.kind === "invoke") {
-      const storeWork = (immutableOperations === null ? null : chargeWork(account, 1)) ?? chargeResultEntries(account, 3);
-      if (storeWork !== null) return storeWork;
-      writes.push({ point: { block: block.id, statement: null }, node: terminator.tir.node,
-        operation: "initialization", destination: "binding", targets: [], owner: null,
-        values: [{ source: terminator.tir, origins: immutableOperations?.get(block.id) ?? empty, reason: null }], boundaries: [] });
-    }
     const event = terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate";
     if (event) {
       const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 4);
@@ -2641,7 +2566,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (write.kind !== "complete") return write;
     captureEffects.push({ index, reads: read.value, writes: write.value });
   }
-  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes } },
+  const value: BodyRoundValue = { facts: { execution, arena },
     summary: { ...summary, parameters: effects, captures: captureEffects } };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

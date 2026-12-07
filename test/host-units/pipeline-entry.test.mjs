@@ -1410,30 +1410,18 @@ test("a write-only optional reference field records absence on the actual receiv
     assert.ok(body);
     const { mir, tir } = body;
     const assignment = tir.root.statements.nodes[0].expression;
-    const facts = body.facts.find(row => row.execution.provided === 1);
-    assert.ok(facts);
-    const writes = facts.origins.writes.filter(row => row.destination === "member");
-    assert.equal(writes.length, 1);
-    const [write] = writes;
-    assert.equal(write.node, assignment.id);
-    const statement = mir.blocks[write.point.block].statements[write.point.statement];
-    assert.equal(statement.kind, "assign");
-    assert.equal(statement.tir.node, assignment.id);
+    const stores = mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "assign" && row.tir.node === assignment.id
+      && mir.places[row.place].base.projection?.kind === "field");
+    assert.equal(stores.length, 1);
+    const [statement] = stores;
     const place = mir.places[statement.place];
     assert.equal(place.base.kind, "place");
     assert.equal(place.base.projection.kind, "field");
     assert.equal(place.base.projection.member.decision.key.value, "field");
     assert.equal(place.base.projection.member.decision.read, null);
     assert.notDeepEqual(statement.value, { kind: "use", operand: { kind: "place", place: place.id } });
-    assert.equal(write.targets.length, 1);
-    const receiver = facts.arena.boundProducers[write.targets[0]];
-    const producer = facts.arena.producers[receiver.producer];
-    assert.deepEqual({ kind: producer.kind, index: producer.index, path: producer.path },
-      { kind: "parameter", index: 0, path: null });
-    const [stored] = write.values;
-    assert.deepEqual(stored.source, { body: tir.body, node: assignment.right.id });
-    assert.deepEqual(facts.arena.origins[stored.origins], { id: stored.origins, kind: "complete", producers: [], includesAbsence: true });
-    assert.deepEqual(write.boundaries, []);
+    assert.equal(assignment.right.tsonic.type, mir.constants.find(row => row.value.kind === "literal"
+      && row.value.value.kind === "absence").type);
     const summary = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body);
     const parameter = summary.parameters[0];
     assert.deepEqual(parameter.reads.paths, []);
@@ -2712,10 +2700,6 @@ test("real public Host analysis retains an omitted initializer's actual captured
   assert.equal(returned >= 0, true);
   assert.deepEqual(summary.initialization.rows.filter(row => row.point === returned),
     [{ point: returned, cell: null, condition: 0 }, { point: returned, cell: 0, condition: 1 }]);
-  const mutations = child.facts[0].origins.writes.filter(row => row.targets.length !== 0);
-  assert.equal(mutations.length, 1);
-  assert.equal(mutations[0].operation, "mutation");
-  assert.deepEqual(mutations[0].targets, [child.facts[0].arena.contexts[0].captures[0].location]);
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2]);
   assert.deepEqual(caller.mir.entries.map(entry => entry.provided).toSorted(), [1, 2]);
 });
@@ -3140,7 +3124,6 @@ test("a bound source class field retains its own receiver through an annotated a
   const projection = summary.arena.projections[path].projection;
   assert.equal(projection.kind, "field");
   assert.equal(projection.member.decision.primary, read.primary);
-  assert.equal(instance.facts[0].origins.writes.some(row => row.destination === "member"), true);
 
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
@@ -3242,16 +3225,8 @@ test("a written ordinary field updates the referent and carries its exact parame
     const selection = assignment.left.tsonic.selection.decision.decision;
     assert.equal(selection.read, null);
     assert.equal(selection.write, assignment.left.tsonic.access.storage);
-    const [event] = facts.origins.writes.filter(row => row.destination === "member");
-    assert.equal(event.operation, "mutation");
-    assert.equal(event.node, assignment.id);
-    assert.deepEqual(event.values.map(value => value.source), [{ body: body.instance.body, node: assignment.right.id }]);
-    assert.deepEqual(event.targets.map(target => {
-      const producer = facts.arena.producers[facts.arena.boundProducers[target].producer];
-      return [producer.kind, producer.index, producer.path];
-    }), [["parameter", 1, null]]);
-    const statement = body.mir.blocks[event.point.block].statements[event.point.statement];
-    assert.equal(statement.kind, "assign");
+    const statement = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.tir.node === assignment.id
+      && body.mir.places[row.place].base.projection?.kind === "field");
     assert.equal(body.mir.places[statement.place].base.projection.kind, "field");
     assert.deepEqual(summary.parameters[1].reads.paths, [path]);
     const returnRead = body.tir.root.statements.nodes.at(-1).expression;
@@ -3285,11 +3260,13 @@ test("a conditional field assignment retains the same qualified read and write p
   assert.deepEqual(summary.parameters[0].reads.paths, [field]);
   assert.deepEqual(summary.parameters[0].writes.paths, [field]);
   assert.deepEqual(summary.parameters[1].writes.paths, []);
-  const [event] = facts.origins.writes.filter(row => row.destination === "member");
-  const statement = body.mir.blocks[event.point.block].statements[event.point.statement];
+  const store = body.mir.blocks.find(row => row.statements.some(operation => operation.kind === "assign"
+    && operation.tir.node === expression.id && body.mir.places[operation.place].base.projection?.kind === "field"));
+  const statement = store.statements.find(operation => operation.kind === "assign"
+    && operation.tir.node === expression.id && body.mir.places[operation.place].base.projection?.kind === "field");
   assert.equal(body.mir.blocks.some(block => block.statements.some(row => row.kind === "assign"
     && row.value.kind === "use" && row.value.operand.kind === "place" && row.value.operand.place === statement.place)), true);
-  assert.equal(body.mir.blocks.some(block => block.terminator.kind === "switch" && block.id !== event.point.block), true);
+  assert.equal(body.mir.blocks.some(block => block.terminator.kind === "switch" && block !== store), true);
 });
 
 test("an immutable ordinary object alias reads the field of the original reference without becoming a formal", async () => {
@@ -3434,11 +3411,8 @@ for (const annotation of [": Box", ""]) test(`a mutable reference slot${annotati
   assert.deepEqual(summary.parameters.map(parameter => parameter.writes), [
     { kind: "complete", paths: [] }, { kind: "complete", paths: [field] }, { kind: "complete", paths: [] },
   ]);
-  const [event] = facts.origins.writes.filter(row => row.destination === "member");
-  assert.equal(event.targets.length, 1);
-  const producer = facts.arena.producers[facts.arena.boundProducers[event.targets[0]].producer];
-  assert.deepEqual([producer.kind, producer.index, producer.path], ["parameter", 1, null]);
-  const assignment = body.mir.blocks[event.point.block].statements[event.point.statement];
+  const assignment = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign"
+    && body.mir.places[row.place].base.projection?.kind === "field");
   const place = body.mir.places[assignment.place].base;
   assert.equal(place.kind, "place");
   const holder = body.mir.places[place.place].base;
@@ -6975,7 +6949,6 @@ test("process-ending native addition initializes its result only on the normal e
   assert.deepEqual(invoke.operation.decision.execution, { kind: "invocation", writesStorage: false, failure: "abort" });
   assert.equal(returned.kind, "return");
   assert.deepEqual(returned.value, { kind: "place", place: invoke.destination });
-  const facts = selected.facts.find(row => row.execution.provided === 2);
   const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body
     && row.key.execution.provided === 2);
   const expression = selected.tir.root.statements.nodes[0].expression;
@@ -6985,10 +6958,8 @@ test("process-ending native addition initializes its result only on the normal e
     assert.equal(base.kind, "local");
     assert.deepEqual(selected.mir.locals[base.local].role, { kind: "parameter", index: position });
   }
-  const writes = facts.origins.writes.filter(row => row.node === expression.id);
-  assert.equal(writes.length, 1);
-  assert.deepEqual(writes[0].point, { block: block.id, statement: null });
-  assert.deepEqual(facts.arena.origins[writes[0].values[0].origins], { id: writes[0].values[0].origins, kind: "complete",
+  assert.equal(invoke.tir.node, expression.id);
+  assert.deepEqual(summary.arena.origins[summary.result], { id: summary.result, kind: "complete",
     producers: [], includesAbsence: false });
   assert.equal(summary.returns, true);
   assert.equal(summary.unwinds, false);

@@ -663,7 +663,8 @@ test("reference stores change the reached field without changing an earlier load
       assert.equal(producer.path, null);
       return producer.index;
     }), expected);
-    assert.equal(caller.facts[0].origins.writes.some(row => row.operation === "mutation" && row.destination === "member"), true);
+    assert.equal(caller.mir.blocks.some(row => row.statements.some(statement => statement.kind === "assign"
+      && caller.mir.places[statement.place].base.projection?.kind === "field")), true);
   }
 });
 

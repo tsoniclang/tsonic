@@ -1,14 +1,14 @@
 
 import type {
-  BlockId, BoundProducerId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
-  OpenBoundaryId, OriginsId, PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId,
+  BlockId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
+  PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, ReferenceArgumentView } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { Condition, ConditionLimits } from "./conditions-data.js";
-import type { MirPoint, SummaryKey } from "./relations-data.js";
+import type { SummaryKey } from "./relations-data.js";
 import type { EscapeTarget, Summary } from "./summary-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { ExecutionDependencyReason } from "./dependency-data.js";
@@ -74,41 +74,10 @@ export type ProjectCallFields = (account: DataflowAccount, paths: readonly Proje
   view: ReferenceArgumentView | null, bindings: CallFieldBindings,
   apply: (field: MemberSelection) => DataflowStop | null) => DataflowResult<boolean>;
 
-export interface WrittenOrigins {
-  readonly source: NodeRef | null;
-  readonly origins: OriginsId;
-  readonly reason: WrittenOriginsReason | null;
-}
-
-export interface WrittenOriginsReason {
-  readonly kind: "value-source-unproven";
-  readonly detail: string;
-}
-
-// A write and an escape are executed operations: identified and ordered by position, with the node as the source
-// occurrence (S2-23).
-export interface WriteFact {
-  readonly point: MirPoint;
-  readonly node: NodeId;
-  readonly operation: "initialization" | "mutation";
-  readonly destination: "binding" | "member" | "element" | "pointer";
-  readonly targets: readonly BoundProducerId[];
-  readonly owner: BoundProducerId | null;
-  readonly values: readonly WrittenOrigins[];
-  readonly boundaries: readonly OpenBoundaryId[];
-}
-
 export type SummaryIdentity = (key: SummaryKey) => string;
 export type DependencyReasonData = (role: ExecutionDependencyReason) => KeyData;
 export type SummaryPositionKey = (at: SummaryPosition) => string;
 export type EscapeTargetKey = (target: EscapeTarget, account: DataflowAccount) => DataflowResult<string>;
-
-export interface OriginFacts {
-  readonly writes: readonly WriteFact[];
-}
-
-
-
 
 export interface MetadataKey {
   readonly definition: DefId;
@@ -181,7 +150,6 @@ export interface BodyObservations {
 export interface BodyFacts {
   readonly execution: Execution;
   readonly arena: RelationalArena;
-  readonly origins: OriginFacts;
 }
 
 export interface ExecutionDispatchSelection {

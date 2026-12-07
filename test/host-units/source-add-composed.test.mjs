@@ -369,7 +369,7 @@ test("named receiver fields retain the bound declaration, by-reference place and
     assert.deepEqual(place.base.projection.member.decision, decision);
     assert.equal(selected.mir.blocks.some(block => block.terminator.kind === "return"
       && block.terminator.value?.kind === "place" && block.terminator.value.place === place.id), true);
-    assert.equal(facts.origins.writes.some(write => write.place === place.id), false);
+    assert.equal(selected.mir.blocks.some(row => row.statements.some(statement => statement.kind === "assign" && statement.place === place.id)), false);
   }
 
   const checked = captureSourceBarrier(input);

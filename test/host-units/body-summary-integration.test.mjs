@@ -59,7 +59,7 @@ test("real LowerMir output is discovered, scheduled and analyzed in one runtime 
   assert.equal(pair.facts.arena, pair.summary.arena);
   assert.equal(pair.summary.returns, true);
   assert.equal(pair.summary.parameters.length, 2);
-  assert.equal(pair.facts.origins.writes.length > 0, true);
+  assert.equal(current.mir.blocks.some(row => row.statements.some(statement => statement.kind === "assign")), true);
   assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }]);
   assert.deepEqual(terminal.positions, [{ position: { kind: "result" }, error: null }]);
   assert.deepEqual(terminal.diagnostics, []);

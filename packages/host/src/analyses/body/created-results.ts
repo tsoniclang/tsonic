@@ -373,7 +373,7 @@ export function calleeValueRole(summary: Summary, producer: Producer | undefined
 }
 
 export function createdCompletionSource<Exit extends Completion>(deps: BodyRoundDeps, call: Call, summary: Summary,
-  exit: Exit, wanted: CreatedCompletionSource<Exit>["origin"] | "discarded"): DataflowResult<CreatedCompletionSource<Exit> | null> {
+  exit: Exit, origin: CreatedCompletionSource<Exit>["origin"]): DataflowResult<CreatedCompletionSource<Exit> | null> {
   const { account } = deps;
   const setup = chargeWork(account, 1);
   if (setup !== null) return setup;
@@ -384,7 +384,6 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
   if (result?.id !== selected) return bodyFrontier("A selected reference call retains its actual finite completion.");
   const alternatives = result.producers;
   let created: Set<BoundProducerId> | null = null;
-  let origin: CreatedCompletionSource<Exit>["origin"] | null = null;
   for (let index = 0; index < alternatives.length; index += 1) {
     const work = chargeWork(account, 2);
     if (work !== null) return work;
@@ -395,15 +394,13 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
     const source = summary.arena.producers[bound.producer];
     const kind = isCreatedProducer(summary, source) ? "created-call-result"
       : isImmutableAt(summary.key.execution.instance.body, source) ? "immutable-call-result" : null;
-    if (kind === null || wanted !== "discarded" && kind !== wanted) continue;
-    if (origin !== null && origin !== kind) return bodyFrontier("A selected native result must retain compatible backing on its actual completion.");
-    origin = kind;
+    if (kind !== origin) continue;
     const retained = chargeResultEntries(account, created === null ? 2 : 1);
     if (retained !== null) return retained;
     created ??= new Set();
     created.add(identity);
   }
-  if (created === null || origin === null) return { kind: "complete", value: null };
+  if (created === null) return { kind: "complete", value: null };
   const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (qualified !== null) return qualified;
   const selectedBindings = summary.key.execution.instance.bindings;

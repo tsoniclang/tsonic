@@ -362,7 +362,7 @@ test("discarding an expression still requires its reached accessor effects", () 
   }
 });
 
-test("a native string key retains its immutable value through the actual call without allocating", async () => {
+test("a statically selected string key calls its producer and getter without retaining an unused result", async () => {
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
@@ -392,13 +392,14 @@ test("a native string key retains its immutable value through the actual call wi
   assert.ok(call && facts);
   assert.equal(call.terminator.destination, null);
   assert.equal(graph.blocks[call.terminator.next].terminator.callee.role, "getter");
-  const forwarded = facts.arena.producers.find(row => row.kind === "immutable-call-result" && row.at.node === call.terminator.tir.node);
-  assert.ok(forwarded);
-  assert.deepEqual([forwarded.kind, forwarded.at, forwarded.exit], ["immutable-call-result", call.terminator.tir, "return"]);
+  assert.equal(facts.arena.producers.some(row => row.kind === "immutable-call-result" && row.at.node === call.terminator.tir.node), false);
   assert.equal(key.arena.producers.some(row => row.kind === "allocation"), false);
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
-  assert.equal(published.value.index.summaries.some(row => row.arena.producers.some(producer => producer.kind === "immutable-call-result")), true);
+  const selected = published.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected"
+    && row.instance.body === caller.key.execution.instance.body);
+  const access = selected.tir.root.statements.nodes[0].expression;
+  assert.deepEqual(access.tsonic.selection.decision.decision.key, { kind: "text", value: "value" });
 });
 
 test("a native string call can return its held argument or an immutable literal without claiming either is allocated", () => {
