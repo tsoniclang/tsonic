@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readyDefaultRoot, readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
 import { createAccount as createDataflowAccount } from "../../packages/host/dist/dataflow/index.js";
+import { sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput, callableEndWork, checkFormalFieldRequirements, sdkMinimalComputedNameWork } from "./fixtures/front/analysis-input.mjs";
@@ -201,12 +202,9 @@ test("fixed and empty call spreads keep their authored component and later-value
     const [spread, later] = call.arguments.nodes;
     const operations = body.mir.blocks.map(row => row.terminator).filter(terminator => terminator.kind === "call");
     assert.deepEqual(operations.map(row => row.tir.node), [spread.expression.id, later.id, call.id]);
-    const facts = body.facts.find(row => row.execution.provided === 1);
-    assert.ok(facts);
-    const transport = facts.origins.invocations.find(row => row.node === call.id).alternatives[0].arguments;
-    assert.deepEqual(transport.map(row => [row.parameterIndex, row.authoredIndex]), count === 0 ? [[0, 1]] : [[0, 0], [1, 0], [2, 1]]);
-    assert.deepEqual(transport.map(row => row.projection === null ? null : facts.arena.projections[row.projection].projection),
-      [...Array.from({ length: count }, (_, index) => ({ kind: "index", constant: BigInt(index) })), null]);
+    const mapping = call.tsonic.application.decision.callee.decision.parameters;
+    assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), count === 0
+      ? [[0, 1, null]] : [[0, 0, 0], [1, 0, 1], [2, 1, null]]);
     assert.equal((operations[0].destination === null), count === 0, "an empty spread evaluates without reserving an unused tuple result");
   }
 });
@@ -323,11 +321,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
     assert.equal(body.mir.blocks[sequence[0].next].terminator === sequence[1], true);
     assert.equal(body.mir.blocks[sequence[1].next].terminator === sequence[2], true);
     assert.notEqual(sequence[0].destination, null);
-    const executionFacts = body.facts.find(row => row.execution.provided === 1);
-    const transport = executionFacts.origins.invocations.find(row => row.node === invocation.id).alternatives[0].arguments;
-    assert.deepEqual(transport.map(row => [row.parameterIndex, row.authoredIndex]), [[0, 0], [1, 0], [2, 1]]);
-    assert.deepEqual(transport.map(row => row.projection === null ? null : executionFacts.arena.projections[row.projection].projection),
-      [{ kind: "index", constant: 0n }, { kind: "index", constant: 1n }, null]);
+    const mapping = invocation.tsonic.application.decision.callee.decision.parameters;
+    assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), [[0, 0, 0], [1, 0, 1], [2, 1, null]]);
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
   checkFormalFieldRequirements(result.value, 3, 0);
@@ -503,8 +498,6 @@ test("a finite spread of a checked tuple literal constructs its one product befo
         path: [{ kind: "tuple-element", index: 1 }] });
       assert.deepEqual(proof.steps[0].to.path, [{ kind: "parameter", signature: selected.completion.signature, index: 1 }]);
     }
-    const transport = body.facts[0].origins.invocations.find(row => row.node === call.id).alternatives[0].arguments;
-    assert.deepEqual(transport.map(row => [row.parameterIndex, row.authoredIndex]), [[0, 0], [1, 0], [2, 1]]);
   }
 });
 
@@ -538,10 +531,10 @@ test("native tuple absence belongs to its actual projected value, not the produc
     const call = body.tir.root.statements.nodes[0].expression;
     const [spread] = call.arguments.nodes;
     const facts = body.facts[0];
-    const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-    assert.deepEqual(alternative.arguments.map(({ parameterIndex, authoredIndex, actual, projection }) => [
-      parameterIndex, authoredIndex, facts.arena.origins[actual].includesAbsence, facts.arena.projections[projection].projection,
-    ]), [[0, 0, true, { kind: "index", constant: 0n }], [1, 0, false, { kind: "index", constant: 1n }]]);
+    const mapping = call.tsonic.application.decision.callee.decision.parameters;
+    assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), [[0, 0, 0], [1, 0, 1]]);
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
+    assert.deepEqual(applied.arguments.map(row => facts.arena.origins[row.origins].includesAbsence), [true, false]);
     const conversion = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "convert");
     if (name === "identity") assert.equal(conversion, undefined);
     else {
@@ -878,8 +871,6 @@ test("a conditional finite spread evaluates only its selected tuple before the f
   assert.equal(call.tir.node, outer.id);
   assert.deepEqual(call.arguments.map(row => row.operand), [...projected.map(row => row.place), join.terminator.destination]
     .map(place => ({ kind: "place", place })));
-  const transport = body.facts[0].origins.invocations.find(row => row.node === outer.id).alternatives[0].arguments;
-  assert.deepEqual(transport.map(row => [row.parameterIndex, row.authoredIndex]), [[0, 0], [1, 0], [2, 1]]);
 });
 
 test("a finite tuple spread uses the actual instantiated slots of a generic literal", async () => {
@@ -3531,10 +3522,10 @@ test("applied field reads follow the actual forwarded object rather than the cal
   }
   for (const [caller, callee, slot, actual] of [[forward, peek, 0, 1], [top, forward, 1, 0]]) {
     const [facts] = caller.facts;
-    const invocation = facts.origins.invocations.find(row => row.alternatives.some(alternative =>
-      alternative.summary.kind === "body" && alternative.summary.execution.instance.body === callee.instance.body));
-    const [applied] = invocation.alternatives;
-    const argument = facts.arena.contexts[applied.context].arguments[slot];
+    const call = caller.mir.blocks.map(block => block.terminator).find(row => row.kind === "call"
+      && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, callee.instance));
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === call.arguments.length);
+    const argument = applied.arguments[slot];
     assert.equal(argument.kind, "provided");
     const [bound] = facts.arena.origins[argument.origins].producers;
     assert.equal(facts.arena.producers[facts.arena.boundProducers[bound].producer].index, actual);
@@ -3797,9 +3788,6 @@ test("real public Host analysis retains an authored callee throw at its actual c
   assert.equal(call.terminator.callee.kind, "direct");
   assert.deepEqual(call.terminator.unwind, { kind: "escape" });
   const facts = caller.facts[0];
-  const invocation = facts.origins.invocations[0].alternatives[0];
-  const argument = facts.arena.contexts[0].arguments[0].origins;
-  assert.equal(invocation.thrown, argument);
   const summary = result.value.index.summaries.find(row => row.key.kind === "body"
     && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary !== undefined, true);
@@ -3864,12 +3852,11 @@ test("real public Host analysis returns the second actual string-call argument r
   const caller = main.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "call"));
   assert.equal(caller !== undefined, true);
   const facts = caller.facts[0];
-  const invocation = facts.origins.invocations[0].alternatives[0];
-  assert.deepEqual(invocation.arguments.map(argument => facts.arena.origins[argument.actual].producers), [[0], [1]]);
+  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
+  assert.deepEqual(applied.arguments.map(argument => facts.arena.origins[argument.origins].producers), [[0], [1]]);
   const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   const origins = summary.arena.origins[summary.result];
   assert.deepEqual(origins.producers, [1]);
-  assert.deepEqual(facts.arena.origins[invocation.result].producers, [1]);
   const bound = summary.arena.boundProducers[origins.producers[0]];
   assert.equal(summary.arena.producers[bound.producer].kind, "parameter");
   assert.equal(summary.arena.producers[bound.producer].index, 1);
@@ -5745,15 +5732,14 @@ test("a cross-module omitted reference formal runs its actual placed default", a
   assert.equal(initializer?.tir.root.kind, "Identifier");
   assert.equal(initializer.tir.root.text, "fallback");
   assert.equal(initializer.tir.root.origin.module, provider);
-  const [facts] = caller.facts;
-  const [invocation] = facts.origins.invocations;
-  const [alternative] = invocation.alternatives;
-  assert.deepEqual(alternative.summary, { kind: "body", execution: { instance: target.instance, provided: 1 } });
-  assert.equal(alternative.arguments[1].kind, "omitted");
-  const origin = facts.arena.origins[alternative.result];
+  const call = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call"
+    && row.callee.kind === "direct" && sameInstance(row.callee.resolution.activation, target.instance));
+  assert.deepEqual(call.arguments[1], { kind: "omitted" });
+  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const origin = summary.arena.origins[summary.result];
   assert.equal(origin.includesAbsence, false);
   assert.equal(origin.producers.length, 1);
-  const producer = facts.arena.producers[facts.arena.boundProducers[origin.producers[0]].producer];
+  const producer = summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer];
   assert.equal(producer.kind, "parameter");
   assert.equal(producer.index, 0);
   assert.deepEqual(result.value.index.dependencyInventory.dependencies.filter(edge =>
@@ -7008,7 +6994,7 @@ test("process-ending native addition initializes its result only on the normal e
   assert.equal(summary.unwinds, false);
   assert.deepEqual(summary.contentsOnUnwind, []);
   assert.equal(summary.initialization.points.some(point => point.kind === "unwind"), false);
-  assert.equal(facts.origins.invocations.some(row => row.node === expression.id), false);
+  assert.equal(selected.mir.blocks.some(row => row.terminator.kind === "call" && row.terminator.tir.node === expression.id), false);
 
   const table = index.types;
   for (const [left, expected] of [[9007199254740993n, 9007199254740994n], [9223372036854775807n, null]]) {
@@ -7638,13 +7624,9 @@ test("a discarded class completion preserves its value and existing-storage effe
   assert.equal(call.destination, null);
   const [facts] = caller.facts;
   assert.equal(facts.arena.cells.some(row => row.role.kind === "projected"), false);
-  const invocation = facts.origins.invocations.find(row => row.node === call.tir.node).alternatives[0];
-  const value = facts.arena.origins[invocation.result];
-  assert.equal(value.producers.length, 1);
-  const producer = facts.arena.producers[facts.arena.boundProducers[value.producers[0]].producer];
-  assert.deepEqual([producer.kind, producer.exit, producer.at], ["created-call-result", "return", call.tir]);
+  assert.equal(call.callee.kind, "direct");
   const callee = result.value.index.summaries.find(row => row.key.kind === "body"
-    && row.key.execution.instance.body === invocation.summary.execution.instance.body);
+    && sameInstance(row.key.execution.instance, call.callee.resolution.activation));
   assert.equal(callee.contentsOnReturn.some(row => callee.arena.cells[row.target].role.kind === "static"), true);
   assert.deepEqual(callee.completionCells.map(row => row.exit), ["return"]);
 });
@@ -12238,9 +12220,7 @@ test("typed dependencies retain the exact call entry and default even when the n
       } }]] : []),
     ]);
     const calls = run.mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id);
-    const [facts] = run.facts;
     assert.equal(calls.length, taken ? 1 : 0);
-    assert.equal(facts.origins.invocations.filter(row => row.node === call.id).length, taken ? 1 : 0);
   }
 });
 

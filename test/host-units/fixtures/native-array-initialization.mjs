@@ -241,14 +241,13 @@ export async function checkNativeArrayAlternatives() {
   });
   assert.deepEqual(kinds, ["capture", "created-call-result"]);
   assert.equal(result.includesAbsence, false);
-  const invocation = facts.origins.invocations.find(row => row.node === call.tir.node);
-  const [alternative] = invocation.alternatives;
-  const context = facts.arena.contexts[alternative.context];
+  const [context] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === call.arguments.length);
   const entries = summary.arena.boundProducers.flatMap(bound => {
     const producer = summary.arena.producers[bound.producer];
     return producer.kind === "parameter" ? [{ formal: bound.id, actual: context.arguments[producer.index].origins }] : [];
   });
-  const at = { execution: facts.execution, point: invocation.point };
+  const point = { block: initializer.mir.blocks.find(row => row.terminator === call).id, statement: null };
+  const at = { execution: facts.execution, point };
   const unknownEffect = { kind: "refused", diagnostics: [] };
   assert.deepEqual(summary.arena.cells, []);
   const applied = applySummary({ summary, callee: summary.key, at, context: context.id, caller: facts.arena, entries,

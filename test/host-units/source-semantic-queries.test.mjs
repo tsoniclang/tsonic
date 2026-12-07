@@ -523,22 +523,18 @@ test("selected source rest calls stage the actual array before transfer and reta
     assert.ok(invoked);
     const actual = invoked.terminator.arguments.at(-1);
     assert.deepEqual(actual, { kind: "value", passing: "by-value", operand: { kind: "place", place: start.terminator.place } });
-    const alternative = selected.facts[0].origins.invocations.find(row => row.point.block === invoked.id).alternatives[0];
-    const context = selected.facts[0].arena.contexts[alternative.context];
+    const context = selected.facts[0].arena.contexts.find(row => row.id !== 0 && row.arguments.length === invoked.terminator.arguments.length
+      && row.arguments.at(-1).kind === "provided");
     assert.equal(context.arguments.at(-1).kind, "provided");
-    if (start.terminator.range === null) empty = { selected, alternative, invoked };
-    else range = { selected, alternative, invoked, start, context };
+    if (start.terminator.range === null) empty = { selected, invoked };
+    else range = { selected, invoked, start };
   }
   assert.ok(empty);
   assert.ok(range);
-  assert.equal(empty.alternative.summary.execution.provided, 0);
-  assert.deepEqual(empty.alternative.arguments.map(row => [row.kind, row.parameterIndex]), [["omitted", 0]]);
-  assert.equal(range.alternative.summary.execution.provided, 1);
-  assert.deepEqual(range.alternative.arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
-    [[0, 0, false], [1, 1, false], [2, 1, true], [3, 1, false]]);
-  const symbolic = range.alternative.arguments[2];
-  assert.equal(range.selected.facts[0].arena.projections[symbolic.projection].projection.kind, "element");
-  assert.notEqual(symbolic.actual, range.context.arguments.at(-1).origins);
+  assert.deepEqual(empty.invoked.terminator.arguments.map(row => row.kind), ["omitted", "value"]);
+  assert.deepEqual(range.invoked.terminator.arguments.map(row => row.kind), ["value", "value"]);
+  const rest = range.invoked.terminator.callee.resolution.decision.parameters[1];
+  assert.deepEqual([rest.kind, rest.parameter, rest.arguments], ["array-rest", 1, [1, 2, 3]]);
   const backing = range.selected.mir.blocks[range.start.terminator.next];
   assert.equal(backing.statements[0]?.kind, "array-element");
   assert.equal(backing.statements[1]?.kind, "array-range");
@@ -718,15 +714,9 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
   const places = [fixed.value.operand, ...stages.map(row => row.operand)].map(operand => run.mir.places[operand.place].base);
   assert.deepEqual(places.map(place => place.projection.index), [0, 1, 2]);
   assert.equal(places.every(place => place.place === places[0].place), true);
-  const [entry] = run.facts;
-  const [invocation] = entry.origins.invocations;
-  const [selected] = invocation.alternatives;
-  assert.deepEqual(selected.arguments.filter(row => row.kind === "provided").map(row => [
-    row.authoredIndex, row.parameterIndex, entry.arena.projections[row.projection].projection.constant,
-  ]), [[0, 0, 0n], [0, 1, 1n], [0, 1, 2n]]);
-
   const callSyntax = run.tir.root.statements.nodes[0].expression;
   const application = callSyntax.tsonic.application.decision;
+  assert.deepEqual(application.arguments.map(row => [row.kind, row.parameter]), [["provided", 0], ["rest", 1]]);
   const [sourcePart] = application.arguments[1].parts;
   const limit = sourcePart.tuple.length + 1;
   for (const dimension of ["maximumWork", "maximumCreatedRecords"]) for (let cap = 0; cap <= limit; cap += 1) {
@@ -784,10 +774,8 @@ test("the split tuple tail precedes the reached range and its later mutation", a
   const receive = blocks[afterRange.terminator.next];
   assert.deepEqual(receive.statements.slice(0, 2).map(row => row.kind), ["array-element", "array-finish"]);
   assert.equal(receive.terminator.callee.resolution.decision.api.declaration.endsWith(";receive]"), true);
-  const [bodyFacts] = run.facts;
-  const receiving = bodyFacts.origins.invocations.find(row => row.node === receive.terminator.tir.node);
-  assert.deepEqual(receiving.alternatives[0].arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
-    [[0, 0, false], [0, 1, false], [1, 1, true], [2, 1, false]]);
+  const rest = receive.terminator.callee.resolution.decision.parameters[1];
+  assert.deepEqual([rest.kind, rest.parameter, rest.arguments], ["array-rest", 1, [0, 1, 2]]);
 });
 
 test("a selected generic rest proves the actual native element beneath the erased checker array", async () => {
@@ -6696,18 +6684,18 @@ test("forming a source handle returns its bound value independently of its compu
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
     const analysis = analyzeTypedSource(input, typed.value, account);
     assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-    const { summaries, mir, facts } = analysis.value;
+    const { summaries, mir } = analysis.value;
     const selected = name => [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
       && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(`;${name}]`));
     const computation = selected("build");
     assert.equal(computation.returns, finite);
     const caller = selected("observe");
     assert.equal(caller.returns, true);
-    assert.equal(mir.get(fixture.types.instanceKey(caller.key.execution.instance)).blocks[0].terminator.unwind.kind, "escape");
+    const graph = mir.get(fixture.types.instanceKey(caller.key.execution.instance));
+    const call = graph.blocks.find(row => row.terminator.kind === "call");
+    assert.equal(call.terminator.unwind.kind, "escape");
     assert.equal(caller.unwinds, true);
-    const actual = [...facts.values()].find(value => value.execution.instance.body === caller.key.execution.instance.body);
-    const [invocation] = actual.origins.invocations;
-    assert.equal(invocation.alternatives[0].resolution.decision.activation, policy);
+    assert.equal(call.terminator.callee.resolution.decision.activation, policy);
     const parsed = structuredClone(caller);
     const copied = parsed;
     const [identity] = copied.arena.origins[copied.result].producers;
@@ -6716,7 +6704,7 @@ test("forming a source handle returns its bound value independently of its compu
       [point.handle.owner, point.handle.producer, point.computation, point.exit]), ["return", "unwind"].map(exit =>
       [{ kind: "summary", key: copied.key }, identity, computation.key.execution, exit]));
     const producer = copied.arena.producers[bound.producer];
-    assert.deepEqual([producer.kind, producer.at.node, producer.block], ["handle-formation", invocation.node, invocation.point.block]);
+    assert.deepEqual([producer.kind, producer.at.node, producer.block], ["handle-formation", call.terminator.tir.node, call.id]);
     const [argument] = copied.arena.contexts[bound.context].arguments;
     assert.equal(argument.kind, "provided");
     assert.deepEqual(copied.arena.origins[argument.origins].producers.map(id =>
@@ -6904,12 +6892,13 @@ test("lazy handles start only on a possible first drive of that actual held valu
     const events = graph.blocks.filter(row => row.terminator.kind === "await");
     assert.equal(events.length, suspensions, statements);
     if (statements === "other=held;await other;await held;") {
-      const { invocations } = value.origins;
       const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
       const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
       const { verificationStops } = await import("./fixtures/facts-verification.mjs");
-      const formed = graph.blocks[invocations[0].point.block].terminator;
-      const bound = value.arena.origins[invocations[0].alternatives[0].result].producers[0];
+      const producer = value.arena.producers.find(row => row.kind === "handle-formation");
+      const formed = graph.blocks[producer.block].terminator;
+      assert.equal(formed.tir.node, producer.at.node);
+      const bound = value.arena.boundProducers.find(row => row.producer === producer.id).id;
       const [first, second] = events;
       const assignments = first.statements.filter(statement => statement.kind === "assign");
       assert.equal(assignments.length, 2);

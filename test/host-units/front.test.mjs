@@ -1475,13 +1475,15 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.equal(declaredSummary.key.execution.provided, 1);
   assert.equal(declaredSummary.arena.origins[declaredSummary.result].kind, "open");
   assert.equal(declaredSummary.returns && declaredSummary.unwinds, true);
-  const callers = published.value.modules.flatMap(module => module.bodies).filter(body => body.kind === "selected")
-    .flatMap(body => body.facts).filter(facts => facts.origins.invocations.length !== 0);
+  const callers = published.value.modules.flatMap(module => module.bodies).filter(body => body.kind === "selected"
+    && body.mir.blocks.some(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct"));
   assert.equal(callers.length, 1);
-  const [invocation] = callers[0].origins.invocations;
-  assert.deepEqual(invocation.alternatives[0].summary, declaredSummary.key);
-  assert.equal(invocation.boundaries.length, 1);
-  assert.equal(callers[0].arena.boundaries[invocation.boundaries[0]].kind, "opaque-invocation");
+  const [publishedCaller] = callers;
+  const publishedCall = publishedCaller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct").terminator;
+  assert.equal(publishedCall.callee.resolution.decision.api.declaration, declaredSummary.key.execution.request.definition);
+  const boundaries = publishedCaller.facts[0].arena.boundaries.filter(row => row.kind === "opaque-invocation"
+    && row.at.kind === "node" && row.at.node.kind === "body" && row.at.node.value.node === publishedCall.tir.node);
+  assert.equal(boundaries.length, 1);
 
   const siblingGuarantee = { ...guarantee, identity: signatures[0].identity };
   for (const [declarations, chosenStatement] of [[[siblingGuarantee], null], [[siblingGuarantee, guarantee], guarantee]]) {

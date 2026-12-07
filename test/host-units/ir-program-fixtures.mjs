@@ -146,7 +146,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   const arena = { cells: [], projections: [], producers: [], contexts: [], boundProducers: [], origins: [], boundaries: [] };
   const facts = {
     execution: { instance, provided: 0 }, arena,
-    origins: { writes: [], invocations: [] },
+    origins: { writes: [] },
   };
   const published = { kind: "selected", instance, tir, mir, observations: { instance, rows: [] }, facts: [facts] };
   const chapter = { kind: "ready-root", root: tree };

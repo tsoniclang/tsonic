@@ -1,9 +1,9 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../../dataflow/index.js";
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
-import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
-import type { ArgumentTransport, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
+import type { BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { InitializationWitness } from "../../ir-facts/contract.js";
 import type { ReferenceArgumentView } from "../../ir-types/contract.js";
@@ -25,7 +25,7 @@ import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./sou
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
-import { noCallBoundaries, noCallBoundary, openCallTransport } from "./open-calls.js";
+import { noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
 import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, interfaceReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
@@ -879,7 +879,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   let arrays: Map<BlockId, OriginsId> | null = null;
-  let restParts: Map<NodeId, OriginsId[]> | null = null;
   const firstScalarArray = producers.length;
   if (staged !== null && buildFacts) {
     const setup = chargeResultEntries(account, 1);
@@ -908,12 +907,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const origins = allocationAt(start.tir);
       if (typeof origins !== "number") return origins;
       arrays.set(block, origins);
-      if (packed !== null && packed.plan.operation.parts.length !== 0) {
-        const retain = chargeWork(account, 1) ?? chargeResultEntries(account, restParts === null ? 3 : 2);
-        if (retain !== null) return retain;
-        restParts ??= new Map();
-        restParts.set(start.tir.node, []);
-      }
     }
   }
   const endScalarArrays = producers.length;
@@ -1199,7 +1192,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const writes: WriteFact[] = [];
-  const invocations: InvocationFact[] = [];
   const callbacks: Extract<CallbackExchange, { readonly kind: "known" }>[] = [];
   const retention: ValueRetention[] = [];
   let suspends = false;
@@ -1465,27 +1457,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return { arguments: application.arguments, parameters: application.callee.decision.parameters,
       signature: application.callee.decision.completion.signature };
   };
-  const rememberRestPart = (start: BlockId, part: number, operand: MirOperand): DataflowStop | null => {
-    if (restParts === null) return null;
-    const paid = chargeWork(account, 1);
-    if (paid !== null) return paid;
-    const source = mir.blocks[start]?.terminator;
-    const parts = source?.kind === "array-start" ? restParts.get(source.tir.node) : undefined;
-    if (parts === undefined) return null;
-    const actual = originsOf(operand);
-    if (typeof actual !== "number") return actual;
-    const previous = parts[part];
-    if (previous === undefined) {
-      const retain = chargeResultEntries(account, 1);
-      if (retain !== null) return retain;
-      parts[part] = actual;
-    } else {
-      const joined = joinOrigins(deps, values.value, previous, actual, admitUnion);
-      if (typeof joined !== "number") return joined;
-      parts[part] = joined;
-    }
-    return null;
-  };
   const readCallArgument = (operation: Extract<MirTerminator, { readonly kind: "call" }>, sourceArguments: readonly TirArgument[],
     index: number, assigned: AssignedState, point: MirPoint, retain?: (operand: MirOperand) => DataflowStop | null): DataflowStop | null => {
     const selected = scalarArgument(deps, operation, index);
@@ -1692,10 +1663,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           { block: block.id, statement: position });
         if (result !== null) return result;
         index += 1;
-      }
-      if (buildFacts && statement.kind === "array-element") {
-        const stopped = rememberRestPart(statement.start, statement.part, statement.operand);
-        if (stopped !== null) return stopped;
       }
       const projection = statement.kind === "assign" ? projections?.places.get(statement.place) : undefined;
       let storedValue: OriginsId | null = null;
@@ -1999,10 +1966,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         ?? bounded("maximumRelationalReferencesPerBody", references, contextReferences);
       if (bound !== null) return bound;
       contextReferences += references;
-      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
+      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
       if (growth !== null) return growth;
       const arguments_: ValueArgument[] = [];
-      const transports: ArgumentTransport[] = [];
       const entryBindings: ValueEntryBinding[] = [];
       const captureOrigins = (place: PlaceId) => originsOf({ kind: "place", place });
       const parameterOrigins = (index: number, resolve: ResolveIncoming) => {
@@ -2027,17 +1993,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         entryBindings.push({ formal: bound.id, actual });
       }
       if (ordinaryCall || construction !== null) {
-        const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-        if (setup !== null) return setup;
-        const formals = new Map<number, ProducerId>();
-        for (const producer of summary.arena.producers) {
-          const formalWork = chargeWork(account, 1);
-          if (formalWork !== null) return formalWork;
-          if (producer.kind !== "parameter" || producer.path !== null) continue;
-          const row = chargeResultEntries(account, 1);
-          if (row !== null) return row;
-          formals.set(producer.index, producer.id);
-        }
         const actual = construction ?? sourceTransport(terminator);
         const signatureRead = chargeWork(account, 1);
         if (signatureRead !== null) return signatureRead;
@@ -2045,15 +2000,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const signatureStop = accountFailure(account);
         if (signatureStop !== null) return signatureStop;
         for (let index = 0; index < signature.parameters.length; index += 1) {
-          const argumentWork = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
+          const argumentWork = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
           if (argumentWork !== null) return argumentWork;
           const parameter = requirePresent(signature.parameters[index], { owner: "analyses/body", query: null, origin: terminator.origin,
             message: "An actual fixed call retains every selected signature parameter." });
-          const formal: ArgumentTransport["formal"] = { owner: { kind: "summary", key: summary.key },
-            producer: requirePresent(formals.get(index), { owner: "analyses/body", query: null, origin: terminator.origin,
-              message: "A selected scalar call retains its actual callee formal producer." }) };
           if (parameter.kind === "rest") {
-            const sourceArgument = actual.arguments[index];
             const selected = actual.parameters[index];
             if (selected?.kind !== "array-rest" || selected.parameter !== index)
               return bodyFrontier("A native rest entry requires the actual passed array ABI operand.");
@@ -2065,44 +2016,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const origins = originsOf(value.value);
             if (typeof origins !== "number") return origins;
             arguments_.push({ kind: "provided", origins });
-            if (selected.plan.operation.parts.length !== 0) {
-              const paid = chargeWork(account, 1);
-              if (paid !== null) return paid;
-              const parts = restParts?.get(terminator.tir.node);
-              if (parts === undefined || sourceArgument?.kind !== "rest") return bodyFrontier("A staged rest binding retains its own operands.");
-              let authored = 0;
-              for (let position = 0; position < selected.plan.operation.parts.length; position += 1) {
-                const paid = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-                if (paid !== null) return paid;
-                const part = selected.plan.operation.parts[position];
-                const selectedOrigins = parts[position];
-                let source = sourceArgument.parts[authored];
-                while (source?.kind === "spread" && source.tuple !== null && source.tuple.length === 0) {
-                  const reached = chargeWork(account, 1);
-                  if (reached !== null) return reached;
-                  source = sourceArgument.parts[++authored];
-                }
-                const authoredIndex = selected.arguments[authored];
-                if (authoredIndex === undefined || part === undefined || selectedOrigins === undefined || source?.expression !== part.source.node)
-                  return bodyFrontier("A staged rest binding must keep each actual operand from its evaluation point.");
-                let projection: ProjectionPathId | null = null;
-                const component = part.kind === "element" ? part.component : null;
-                if (part.kind === "spread" || component !== null) {
-                  if (projectionEffects === null) {
-                    const growth = chargeResultEntries(account, 2);
-                    if (growth !== null) return growth;
-                    projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
-                      arena.projections, admitRelations, admitDepth, callBindings);
-                  }
-                  const projected = projectionEffects.remember(component === null ? { kind: "element" } : { kind: "index", constant: BigInt(component) }, null);
-                  if (typeof projected !== "number") return projected;
-                  projection = projected;
-                }
-                transports.push({ kind: "provided", authoredIndex, parameter: parameter.declaration, parameterIndex: index,
-                  repeated: part.kind === "spread", passing: "by-value", actual: selectedOrigins, formal, projection });
-                if (component === null || source.kind !== "spread" || source.tuple?.length === component + 1) authored += 1;
-              }
-            }
             continue;
           }
           if (index >= provided) {
@@ -2110,7 +2023,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (sourceArgument?.kind !== "omitted" || sourceArgument.parameter !== index)
               return bodyFrontier("An omitted formal retains its exact selected omitted disposition.");
             arguments_.push({ kind: "omitted" });
-            transports.push({ kind: "omitted", parameter: parameter.declaration, parameterIndex: index, formal });
             continue;
           }
           const readResult = readCallArgument(terminator, actual.arguments, index, assigned, point, argument => {
@@ -2120,23 +2032,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
               || mapping.parameter !== index || mapping.passing !== "by-value")
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
-            let projection: ProjectionPathId | null = null;
-            if (mapping.component !== null) {
-              if (projectionEffects === null) {
-                const growth = chargeResultEntries(account, 2);
-                if (growth !== null) return growth;
-                projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
-                  arena.projections, admitRelations, admitDepth, callBindings);
-              }
-              const retained = projectionEffects.remember({ kind: "index", constant: BigInt(mapping.component) }, null);
-              if (typeof retained !== "number") return retained;
-              projection = retained;
-            }
             const origins = originsOf(argument);
             if (typeof origins !== "number") return origins;
             arguments_.push({ kind: "provided", origins });
-            transports.push({ kind: "provided", authoredIndex: mapping.argument, parameter: parameter.declaration, parameterIndex: index,
-              repeated: false, passing: "by-value", actual: origins, formal, projection });
             return null;
           });
           if (readResult !== null) return readResult;
@@ -2166,10 +2064,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       contexts[context] = { id: context, receiver, arguments: arguments_, captures: environment.value };
       if (formed !== null) {
         if (terminator.callee.kind !== "direct") return bodyFrontier("A qualified handle retains its actual source application.");
-        const keep = chargeWork(account, 2) ?? chargeResultEntries(account, 5);
-        if (keep !== null) return keep;
-        invocations.push({ node: terminator.tir.node, point, kind: "call", alternatives: [{ resolution: terminator.callee.resolution,
-          context, arguments: transports, result: held?.origins ?? empty, thrown: empty, summary: summary.key }], boundaries: noCallBoundaries });
         if (terminator.callee.resolution.decision.activation === "at-creation") {
           const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator, null);
           if (unmet !== null) return unmet;
@@ -2355,17 +2249,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (next.kind !== "complete") return next;
         currentOrigins = next.value.origins;
       }
-      if (terminator.callee.kind === "direct") {
-        const invocationWork = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
-        if (invocationWork !== null) return invocationWork;
-        const signature = deps.signatureOf(terminator.callee.resolution.decision.completion.signature);
-        const signatureStop = accountFailure(account);
-        if (signatureStop !== null) return signatureStop;
-        invocations.push({ node: terminator.tir.node, point, kind: signature.kind, alternatives: [{
-          resolution: terminator.callee.resolution, context, arguments: transports,
-          result: callResult,
-          thrown: callThrown, summary: summary.key }], boundaries: transport?.at(terminator) ?? noCallBoundaries });
-      }
       if (summary.returns && fieldInitialization) {
         const pay = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
         if (pay !== null) return pay;
@@ -2442,7 +2325,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     let operandIndex = 0;
     for (const operand of terminatorOperands(terminator)) {
       let site = source.value.get(terminator.tir.node);
-      let rangePart: number | null = null;
       if (terminator.kind === "array-start") {
         const work = chargeWork(account, 1);
         if (work !== null) return work;
@@ -2458,7 +2340,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const part = operation.parts[index];
           if (part?.kind !== "spread") continue;
           site = source.value.get(part.source.node);
-          rangePart = index;
           break;
         }
       } else if ((terminator.kind === "yield" || terminator.kind === "delegate") && site?.kind === "YieldExpression") site = site.expression ?? undefined;
@@ -2467,10 +2348,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const result = read(operand, site, assigned,
         { block: block.id, statement: null });
       if (result !== null) return result;
-      if (buildFacts && rangePart !== null) {
-        const retained = rememberRestPart(block.id, rangePart, operand);
-        if (retained !== null) return retained;
-      }
       operandIndex += 1;
     }
     if (!buildFacts) continue;
@@ -2764,7 +2641,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (write.kind !== "complete") return write;
     captureEffects.push({ index, reads: read.value, writes: write.value });
   }
-  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes, invocations } },
+  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes } },
     summary: { ...summary, parameters: effects, captures: captureEffects } };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

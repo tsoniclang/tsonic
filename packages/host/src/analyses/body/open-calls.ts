@@ -12,13 +12,11 @@ type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type ReadCallBoundary = (reference: OpenBoundaryRef) => OpenBoundaryId | DataflowStop;
 
 export const noCallBoundary: ReadCallBoundary = () => bodyFrontier("BodyAnalysis requires the actual created or open call-result Origins producer.");
-export const noCallBoundaries: readonly OpenBoundaryId[] = [];
 
 interface CallBoundaryRows {
   readonly kind: "applied";
   readonly context: ValueContextId;
   readonly subject: ProducerId;
-  readonly ids: OpenBoundaryId[];
   readonly mapped: Map<OpenBoundaryId, OpenBoundaryId>;
 }
 
@@ -86,7 +84,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     if (input.mir.bindings.kind !== "instantiated") return bodyFrontier("An executed call retains the caller's actual concrete binding environment.");
     const reserve = previous === undefined && settled === null ? 1 : 0;
     const room = admit((previous === undefined ? 2 : 1) + reserve, 1)
-      ?? chargeResultEntries(account, 4 + (previous === undefined ? 7 : 0) + (calls === null ? 1 : 0) + reserve);
+      ?? chargeResultEntries(account, 3 + (previous === undefined ? 6 : 0) + (calls === null ? 1 : 0) + reserve);
     if (room !== null) return room;
     let rows = previous;
     if (rows === undefined) {
@@ -103,7 +101,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" });
       const context = settled ?? reserveContext();
       producers.push({ id, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
-      rows = { kind: "applied", context, subject: id, ids: [], mapped: new Map() };
+      rows = { kind: "applied", context, subject: id, mapped: new Map() };
       calls ??= new Map();
       calls.set(operation, rows);
     }
@@ -111,7 +109,6 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     boundaries.push({ id, kind: source.kind, at: { kind: "node", node: { kind: "body", value: operation.tir } },
       subject: rows.subject, owner: null, bindings: input.mir.bindings.bindings, context: rows.context, detail: source.detail });
     rows.mapped.set(reference.boundary, id);
-    rows.ids.push(id);
     return id;
   }
   function value(operation: Call, readResult: () => "scalar" | "reference" | "optional" | DataflowStop, empty: OriginsId,
@@ -276,10 +273,6 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     valueAt: (operation: Call): ValueBoundaryRows | null => {
       const row = calls?.get(operation);
       return row?.kind === "value" ? row : null;
-    },
-    at: (operation: Call): readonly OpenBoundaryId[] => {
-      const row = calls?.get(operation);
-      return row?.kind === "applied" ? row.ids : noCallBoundaries;
     },
     retainEffects: (applied: AppliedSummary, arena: RelationalArena, readBoundary: ReadCallBoundary): DataflowStop | null => {
       for (let position = 0; position < applied.parameters.length; position += 1) {

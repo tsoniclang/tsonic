@@ -248,7 +248,6 @@ test("given callable values retain distinct incoming subjects without inventing 
     assert.deepEqual(producer, { id: producer.id, path: null, kind: "parameter", index });
   }
   assert.equal(selected.tir.params[0].tsonic.storage, selected.tir.params[1].tsonic.storage);
-  assert.deepEqual(facts.origins.invocations, []);
   const summary = analyzed.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   assert.deepEqual(summary.callbacks, []);
   const initializations = selected.mir.blocks.map(block => block.terminator)
@@ -352,9 +351,8 @@ test("the application kernel remaps a projected return onto the actual caller fi
   assert.equal(summary.arena.projections[formal.path].projection.member.decision.primary, correspondence.formal);
 
   const [facts] = caller.facts;
-  const invocation = facts.origins.invocations.find(row => row.node === call.tir.node);
-  const [alternative] = invocation.alternatives;
-  const held = facts.arena.contexts[alternative.context].arguments[0].origins;
+  const context = facts.arena.contexts.find(row => row.id !== 0 && row.arguments.length === call.arguments.length);
+  const held = context.arguments[0].origins;
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok");
   const account = createAccount(limits);
@@ -874,17 +872,18 @@ test("a located capture passed by value preserves its root read before the actua
     return { value: targetPair.summary, unit: { request: target.deps.unit, position: { kind: "result" } } };
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  const invocation = pair.facts.origins.invocations[0];
+  const call = current.input.mir.blocks.find(row => row.terminator.kind === "call");
   const need = pair.summary.initialization.points.find(point => point.kind === "need");
   assert.equal(need !== undefined, true, "passing scalar content does not erase the incoming cell's read obligation");
   assert.equal(need.cell, 0);
-  assert.deepEqual(need.at.point, invocation.point);
+  assert.deepEqual(need.at.point, { block: call.id, statement: null });
   assert.deepEqual(need.witness.read, { kind: "body", value: program.nodeRef("capture-argument") });
   assert.deepEqual(need.witness.via, [], "this body's actual argument read is not invented as a callee read");
-  const argument = invocation.alternatives[0].arguments[0];
-  assert.equal(pair.facts.arena.origins[argument.actual].kind, "complete");
-  assert.deepEqual(pair.facts.arena.origins[argument.actual].producers, [], "scalar value origins do not contain its location subject");
-  assert.deepEqual(pair.facts.arena.contexts[invocation.alternatives[0].context].captures, [],
+  const context = pair.facts.arena.contexts.find(row => row.id !== 0 && row.arguments.length === 1);
+  const actual = context.arguments[0].origins;
+  assert.equal(pair.facts.arena.origins[actual].kind, "complete");
+  assert.deepEqual(pair.facts.arena.origins[actual].producers, [], "scalar value origins do not contain its location subject");
+  assert.deepEqual(context.captures, [],
     "a by-value formal is not a capture or a caller-cell alias");
   assert.equal(pair.summary.arena.cells.length, 1);
   assert.equal(pair.summary.arena.boundProducers.length, 1);
@@ -1349,7 +1348,6 @@ test("an omitted actual boolean default calls its separately analyzed scalar ini
   assert.equal(calls.length, 1);
   assert.equal(calls[0].terminator.callee.kind, "body");
   assert.equal(sameInstance(calls[0].terminator.callee.instance, initializer.execution.instance), true);
-  assert.equal(pair.facts.origins.invocations.length, 0, "a placed body call fabricates no surface invocation alternative");
   const supplied = fixture(program, internal, 1);
   checkedPair(supplied, analyzeBodyRound(supplied.deps, supplied.input));
 });
@@ -1603,15 +1601,12 @@ test("a real selected zero-argument direct call reads the actual selected target
     return { value: childPair.summary, unit: completed };
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  assert.equal(pair.facts.origins.invocations.length, 1);
   checkSignatureStops(current);
-  const invocation = pair.facts.origins.invocations[0];
-  const operation = current.input.mir.blocks[invocation.point.block].terminator;
+  const operation = current.input.mir.blocks.find(row => row.terminator.kind === "call").terminator;
   assert.equal(operation.kind, "call");
   assert.equal(operation.callee.kind, "direct");
-  assert.equal(invocation.alternatives[0].resolution, operation.callee.resolution);
   assert.equal(sameInstance(operation.callee.resolution.activation, target.execution.instance), true);
-  assert.deepEqual(invocation.alternatives[0].arguments, []);
+  assert.deepEqual(operation.arguments, []);
   assert.deepEqual(pair.summary.callbacks, []);
   for (const activation of ["at-creation", "when-first-driven"]) {
     const altered = { ...operation, callee: { ...operation.callee, resolution: { ...selected,
@@ -1647,7 +1642,6 @@ test("a real selected zero-argument direct call reads the actual selected target
   discarded.deps.account = discardedAccount;
   discarded.input = { ...discarded.input, mir: discardedMir, ...discardedStorage.value };
   const discardPair = checkedPair(discarded, analyzeBodyRound(discarded.deps, discarded.input));
-  assert.equal(discardPair.facts.origins.invocations.length, 1);
   assert.equal(discardPair.facts.origins.writes.length, 0);
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let complete = false;
@@ -1681,23 +1675,16 @@ test("real fixed by-value scalar arguments retain selected formals, source reads
     return { value: childPair.summary, unit: completed };
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  const invocation = pair.facts.origins.invocations[0];
+  const block = current.input.mir.blocks.find(row => row.terminator.kind === "call");
+  const operation = block.terminator;
   checkSignatureStops(current);
-  const alternative = invocation.alternatives[0];
-  const transport = alternative.arguments[0];
-  assert.equal(transport.parameter, TABLE.signatures[child.tir.signature].parameters[0].declaration);
-  assert.equal(transport.parameterIndex, 0);
-  assert.equal(transport.authoredIndex, 0);
-  assert.equal(transport.passing, "by-value");
-  assert.equal(transport.repeated, false);
-  assert.equal(transport.projection, null);
-  assert.equal(pair.facts.arena.contexts[alternative.context].arguments[0].origins, transport.actual);
-  assert.equal(transport.formal.owner.kind, "summary");
-  assert.equal(executionKey(transport.formal.owner.key.execution), executionKey(target.execution));
-  const formal = childPair.summary.arena.producers[transport.formal.producer];
+  assert.deepEqual(operation.callee.resolution.decision.parameters, [mapped(0, 0)]);
+  assert.equal(operation.arguments[0].passing, "by-value");
+  const context = pair.facts.arena.contexts.find(row => row.id !== 0 && row.arguments.length === 1);
+  const formal = childPair.summary.arena.producers.find(row => row.kind === "parameter" && row.index === 0);
   assert.equal(formal.kind, "parameter");
   assert.equal(formal.index, 0);
-  assert.equal(pair.facts.arena.contexts[0].arguments[0].origins, transport.actual);
+  assert.equal(pair.facts.arena.contexts[0].arguments[0].origins, context.arguments[0].origins);
   assert.equal(pair.summary.parameters[0].reads.kind, "complete");
   assert.deepEqual(pair.summary.parameters[0].reads.paths, []);
   for (const maximum of [1, 2]) {
@@ -1707,7 +1694,6 @@ test("real fixed by-value scalar arguments retain selected formals, source reads
     assert.equal(result.kind, maximum === 1 ? "refused" : "complete");
     if (result.kind !== "complete") assert.equal(result, accountFailure(account));
   }
-  const operation = current.input.mir.blocks[invocation.point.block].terminator;
   for (const argument of [{ kind: "omitted" }, { ...operation.arguments[0], passing: "move" }])
     assert.throws(() => callSummary(current.deps, current.input.mir, { ...operation, arguments: [argument] }), /actual selected argument/);
   const nodes = sourceOccurrences(current.input.tir, createAccount(limits)).value;
@@ -1735,8 +1721,8 @@ test("real fixed by-value scalar arguments retain selected formals, source reads
     } finally { syntax.tsonic = annotation; }
   }
   for (const node of [9999, program.tir.root.id]) assert.throws(() => analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, { ...current.input,
-    mir: { ...current.input.mir, blocks: current.input.mir.blocks.map(block => block.id !== invocation.point.block ? block
-      : { ...block, terminator: { ...block.terminator, tir: { ...block.terminator.tir, node } } }) } }), /actual source application/);
+    mir: { ...current.input.mir, blocks: current.input.mir.blocks.map(row => row !== block ? row
+      : { ...row, terminator: { ...row.terminator, tir: { ...row.terminator.tir, node } } }) } }), /actual source application/);
   for (const kind of ["NewExpression"]) {
     syntax.kind = kind;
     syntax.tsonic = { ...annotation, application: { kind: "deferred" } };
@@ -1750,7 +1736,7 @@ test("real fixed by-value scalar arguments retain selected formals, source reads
     unit: completed, value: { ...childPair.summary, arena: { ...childPair.summary.arena,
       producers: [...childPair.summary.arena.producers, unrelatedProducer] } } }) }, current.input);
   assert.equal(extra.kind, "complete");
-  assert.equal(extra.value.value.facts.origins.invocations[0].alternatives[0].arguments[0].formal.producer, formal.id,
+  assert.deepEqual(extra.value.value.facts.arena.contexts, pair.facts.arena.contexts,
     "an unused producer row does not become a formal or change the selected parameter relation");
   const unwrittenName = "body-round.direct.argument.unwritten";
   const builder = builders(unwrittenName);
@@ -1817,18 +1803,18 @@ test("an omitted reference formal is initialized by its real body, with no ficti
     return { value: result.summary, unit };
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  const invocation = pair.facts.origins.invocations[0];
-  const selectedCall = invocation.alternatives[0];
+  const call = current.input.mir.blocks.find(row => row.terminator.kind === "call");
+  const operation = call.terminator;
+  const point = { block: call.id, statement: null };
   const supplied = pair.facts.arena.contexts[0].arguments[0];
   assert.equal(supplied.kind, "provided");
-  assert.deepEqual(pair.facts.arena.contexts[selectedCall.context].arguments, [supplied, { kind: "omitted" }, { kind: "omitted" }]);
-  assert.equal(selectedCall.arguments[1].kind, "omitted");
-  assert.deepEqual(Object.keys(selectedCall.arguments[1]).sort(), ["formal", "kind", "parameter", "parameterIndex"]);
+  assert.deepEqual(pair.facts.arena.contexts.find(row => row.arguments.length === 3).arguments,
+    [supplied, { kind: "omitted" }, { kind: "omitted" }]);
+  assert.deepEqual(operation.arguments.slice(1), [{ kind: "omitted" }, { kind: "omitted" }]);
   assert.equal(pair.summary.result, supplied.origins);
   assert.deepEqual(result.summary.arena.contexts[0].arguments[1], { kind: "omitted" });
   assert.deepEqual(result.summary.arena.boundProducers.map(row => result.summary.arena.producers[row.producer].index), [0]);
 
-  const operation = current.input.mir.blocks[invocation.point.block].terminator;
   const deps = { ...current.deps, account: createAccount(limits) };
   assert.throws(() => scalarArgument(deps, operation, 1), /actual selected argument/);
   const retained = TABLE.signatures[program.tir.signature];
@@ -1873,7 +1859,7 @@ test("an omitted reference formal is initialized by its real body, with no ficti
     }
     assert.equal(complete, true);
   }
-  const syntax = sourceOccurrences(current.input.tir, createAccount(limits)).value.get(invocation.node);
+  const syntax = sourceOccurrences(current.input.tir, createAccount(limits)).value.get(operation.tir.node);
   const args = syntax.tsonic.application.decision.arguments;
   for (const wrong of [undefined, { ...args[1], parameter: 0 }]) {
     const original = args[1];
@@ -1887,7 +1873,7 @@ test("an omitted reference formal is initialized by its real body, with no ficti
     ...result.summary.arena.boundProducers, { id: 1, producer: 1, context: 0, bindings: EMPTY_BINDINGS },
   ] } };
   const state = current.input.mir.locals.map(() => supplied.origins);
-  assert.throws(() => callValueEffects(deps, current.input, operation, invocation.point, invented, pair.facts.arena,
+  assert.throws(() => callValueEffects(deps, current.input, operation, point, invented, pair.facts.arena,
     operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
     () => assert.fail("An omitted formal cannot request a projected value."), null, null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false),
@@ -1905,10 +1891,10 @@ test("WT1's real two-argument add call keeps both actual selected formal identit
     return { value: child.summary, unit: { request: target.deps.unit, position: { kind: "result" } } };
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  const alternative = pair.facts.origins.invocations[0].alternatives[0];
-  assert.deepEqual(alternative.arguments.map(row => [row.authoredIndex, row.parameterIndex, row.formal.producer]), [[0, 0, 0], [1, 1, 1]]);
-  assert.deepEqual(alternative.arguments.map(row => row.parameter), TABLE.signatures[programs.add.tir.signature].parameters.map(row => row.declaration));
-  assert.deepEqual(pair.facts.arena.contexts[alternative.context].arguments.map(slot => slot.origins), alternative.arguments.map(row => row.actual));
+  const operation = current.input.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.deepEqual(operation.callee.resolution.decision.parameters, [mapped(0, 0), mapped(1, 1)]);
+  assert.deepEqual(operation.arguments.map(slot => [slot.kind, slot.passing]), [["value", "by-value"], ["value", "by-value"]]);
+  assert.equal(pair.facts.arena.contexts.find(row => row.arguments.length === 2).arguments.every(slot => slot.kind === "provided"), true);
   assert.deepEqual(child.summary.parameters.map(row => [row.reads, row.writes]), [0, 1].map(() => [
     { kind: "complete", paths: [] }, { kind: "complete", paths: [] }]));
 });
@@ -2136,7 +2122,9 @@ test("actual call continuations honor no-return, existing local writes and relat
 test("an offered prior or outside read pays its exact identity before any selected signature demand", async () => {
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { admitSummaryIdentity } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { declaredInvocationFixture } = await import("./fixtures/program-invocations.mjs");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { current, childPair, initializer, operation, unit } = defaultRound();
   const summary = childPair.summary;
   const entry = initializer.input.mir.entries.find(row => row.provided === initializer.execution.provided);
@@ -2196,7 +2184,14 @@ test("an offered prior or outside read pays its exact identity before any select
     assert.strictEqual(exact.result.value, selected);
     assert.deepEqual(exact.reads, expectations);
   }
-  const declared = declaredInvocationFixture().summary;
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+    interface External { get flag(): boolean; }
+    export function read(value: External): boolean { return value.flag; }
+  `, ["read"]);
+  const external = analyzeHostProgram(input);
+  assert.equal(external.kind, "ok", JSON.stringify(external.diagnostics));
+  const declared = external.value.index.summaries.find(row => row.key.kind === "declared");
+  assert.ok(declared);
   assert.equal(declared.key.kind, "declared");
   let beforeDeclared;
   let crossedReads;
@@ -2243,7 +2238,6 @@ test("private ordinary least validates the actual entry and does not read either
   assert.equal(actual.kind, "complete");
   assert.equal(actual.value.value.summary.returns, false);
   assert.equal(actual.value.value.summary.unwinds, false);
-  assert.deepEqual(actual.value.value.facts.origins.invocations, []);
 });
 
 test("a real selected float64 add produces complete BodyFacts and its whole stable Summary projection", () => {
@@ -2964,7 +2958,6 @@ test("an actual escaping authored callee throw binds its value and retention to 
   assert.equal(pair.summary.unwinds, true);
   assert.equal(pair.summary.thrown, argument);
   assert.equal(pair.summary.result, 0);
-  assert.equal(pair.facts.origins.invocations[0].alternatives[0].thrown, argument);
   assert.equal(pair.summary.retention[0].source, pair.summary.arena.origins[pair.summary.thrown].producers[0]);
   assert.deepEqual(pair.summary.retention.map(row => ({ at: row.at, into: row.into })), [{
     at: { kind: "body", execution: current.execution, point: { block: call.id, statement: null }, edge: null }, into: { kind: "throw" },
@@ -3076,15 +3069,13 @@ test("an actual both-exit callee keeps returned and thrown arguments distinct at
     current.related = [target];
     current.deps.summaryOf = () => ({ value: summary, unit: { request: target.deps.unit, position: { kind: "result" } } });
     const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-    const call = pair.facts.origins.invocations[0];
+    const call = current.input.mir.blocks.find(row => row.terminator.kind === "call");
     const arguments_ = pair.facts.arena.contexts[0].arguments.map(slot => slot.origins);
     const thrown = arguments_[sameValue ? 1 : 2];
     assert.equal(pair.summary.returns && pair.summary.unwinds, true);
     assert.equal(pair.summary.result, arguments_[1]);
     assert.equal(pair.summary.thrown, thrown);
-    assert.equal(call.alternatives[0].result, arguments_[1]);
-    assert.equal(call.alternatives[0].thrown, thrown);
-    assert.deepEqual(pair.summary.retention.find(row => row.into.kind === "throw").at.point, call.point);
+    assert.deepEqual(pair.summary.retention.find(row => row.into.kind === "throw").at.point, { block: call.id, statement: null });
     assert.deepEqual(pair.summary.retention.find(row => row.into.kind === "return").at.point,
       { block: current.input.mir.blocks.find(row => row.terminator.kind === "return").id, statement: null });
     assert.deepEqual(pair.summary.retention.map(row => [row.source, row.into.kind]),
@@ -3367,7 +3358,6 @@ test("a selected reference-held fixed array transports its actual read and write
   }
   const call = caller.input.mir.blocks.find(row => row.terminator.kind === "call");
   assert.equal(call.terminator.arguments[0].passing, "by-value");
-  assert.deepEqual(pair.facts.origins.invocations[0].point, { block: call.id, statement: null });
   checkSignatureStops(caller);
   const expected = structuredClone(pair);
   const run = account => {
@@ -4829,9 +4819,9 @@ test("a genuine reference call transports its selected argument and result throu
   current.related = [target];
   current.deps.summaryOf = () => ({ value: targetPair.summary, unit: { request: target.deps.unit, position: { kind: "result" } } });
   const copied = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  const call = copied.facts.origins.invocations[0].alternatives[0];
-  assert.deepEqual(copied.facts.arena.origins[call.arguments[0].actual].producers, [0]);
-  assert.deepEqual(copied.facts.arena.origins[call.result].producers, [0]);
+  const context = copied.facts.arena.contexts.find(row => row.id !== 0 && row.arguments.length === 1);
+  assert.deepEqual(copied.facts.arena.origins[context.arguments[0].origins].producers, [0]);
+  assert.deepEqual(copied.summary.arena.origins[copied.summary.result].producers, [0]);
   assert.equal(copied.facts.arena.boundProducers.length, 1);
   assert.deepEqual(copied.facts.arena.cells, []);
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
@@ -4857,9 +4847,8 @@ test("actual reference call return and overwrite use callee formal bindings rath
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   const origins = pair.summary.arena.origins[pair.summary.result];
   assert.deepEqual(origins.producers, [1], "the second actual argument, not the destination's old entry or first argument");
-  const call = pair.facts.origins.invocations[0].alternatives[0];
-  assert.deepEqual(call.arguments.map(row => pair.facts.arena.origins[row.actual].producers), [[0], [1]]);
-  assert.deepEqual(pair.facts.arena.origins[call.result].producers, [1]);
+  const context = pair.facts.arena.contexts.find(row => row.id !== 0 && row.arguments.length === 2);
+  assert.deepEqual(context.arguments.map(row => pair.facts.arena.origins[row.origins].producers), [[0], [1]]);
   assert.deepEqual(pair.summary.retention.map(row => row.source), [1]);
   assert.deepEqual(pair.facts.arena.cells, []);
   checkSignatureStops(current);
@@ -4975,7 +4964,6 @@ test("the direct least round evaluates its supplied argument without applying ei
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.value.summary.returns, false);
   assert.equal(selected.value.value.summary.unwinds, false);
-  assert.deepEqual(selected.value.value.facts.origins.invocations, []);
   const syntax = sourceOccurrences(current.input.tir, createAccount(limits)).value.get(operation.tir.node);
   const application = selectedSourceApplication(syntax);
   assert.ok(application);
@@ -5025,7 +5013,7 @@ test("the direct least round evaluates its supplied argument without applying ei
   assert.deepEqual(effects.terminator(noContinuation, boundary, account, point.block), []);
   const prior = checkedPair(current, stable);
   assert.equal(prior.summary.returns, true);
-  assert.equal(prior.facts.origins.invocations.length, pair.facts.origins.invocations.length);
+  assert.deepEqual(prior.summary.arena.origins[prior.summary.result], pair.summary.arena.origins[pair.summary.result]);
 });
 
 test("a private mutual round transports an actual prior detector to both stable execution results", async () => {
@@ -5729,8 +5717,7 @@ test("unsupported projections, parameter writes and external retention remain ex
   const { projectionEffects } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
   const { current, pair, operation, point, summary } = referenceRound("body-round.reference-effects");
   const arena = pair.facts.arena;
-  const [alternative] = pair.facts.origins.invocations[0].alternatives;
-  const context = alternative.context;
+  const context = arena.contexts.find(row => row.id !== 0 && row.arguments.length === 1).id;
   const entries = [{ formal: 0, actual: arena.contexts[context].arguments[0].origins }];
   const apply = value => {
     const deps = { ...current.deps, account: createAccount(limits) };
@@ -6076,11 +6063,7 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
     if (name === "forward") {
       assert.equal(calls.length, 1);
       const [call] = calls;
-      const [invocation] = facts.origins.invocations;
       assert.equal(call.callee.kind, "direct");
-      assert.equal(facts.origins.invocations.length, 1);
-      assert.equal(invocation.node, call.tir.node);
-      assert.deepEqual(originFields(facts.arena, invocation.alternatives[0].result), ["value"]);
       continue;
     }
     if (name !== "fallback") {
@@ -6180,9 +6163,9 @@ test("opaque native reference calls retain ordered referent effects and the actu
     const actual = summary.arena.boundaries[value.boundaries[0]];
     assert.equal(actual.kind, "opaque-invocation");
     const facts = selected.facts.find(row => row.execution.provided === summary.key.execution.provided);
-    const returning = facts.origins.invocations.find(row => row.node === returned.tir.node);
+    const returning = facts.arena.boundaries.find(row => row.kind === "opaque-invocation" && row.at.node.value.node === returned.tir.node);
     assert.ok(returning);
-    const invoked = facts.arena.contexts[returning.alternatives[0].context];
+    const invoked = facts.arena.contexts[returning.context];
     assert.deepEqual(summary.arena.contexts[actual.context], { ...invoked, id: actual.context });
     assert.notEqual(actual.context, 0);
     assert.deepEqual(actual.at, { kind: "node", node: { kind: "body", value: returned.tir } });
@@ -6249,8 +6232,8 @@ test("Origins rows are interned by complete payload within their actual arena, n
   const keys = rows.map(row => JSON.stringify([row.kind, row.producers, row.includesAbsence,
     row.kind === "open" ? row.boundaries : []]));
   assert.equal(new Set(keys).size, rows.length, "solve iterations and final call replay publish each Origins payload once");
-  const alternative = pair.facts.origins.invocations[0].alternatives[0];
-  assert.equal(alternative.result, alternative.arguments[0].actual, "actual entry passthrough reuses its original Origins ID");
+  assert.equal(pair.summary.result, pair.facts.arena.contexts[0].arguments[0].origins,
+    "actual entry passthrough reuses its original Origins ID");
   const source = [{ id: 0, kind: "complete", producers: [0], includesAbsence: false },
     { id: 1, kind: "open", producers: [0], includesAbsence: false, boundaries: [0] },
     { id: 2, kind: "open", producers: [0], includesAbsence: false, boundaries: [1] },
@@ -6295,7 +6278,7 @@ test("Origins rows are interned by complete payload within their actual arena, n
       assert.equal(retain, false, "an existing payload admits alternatives without reserving a new relational row");
       return null;
     });
-  assert.equal(result, alternative.result);
+  assert.equal(result, pair.summary.result);
   assert.equal(actual.rows.length, count);
 });
 
@@ -6347,7 +6330,6 @@ test("actual constant arguments coexist with reference transport and genuine unr
   current.input = { ...current.input, mir, ...storage.value };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.deepEqual(pair.summary.arena.origins[pair.summary.result].producers, [0]);
-  assert.equal(pair.facts.origins.invocations.length, 1);
 });
 
 test("reference captured contents remain a distinct incoming producer from formal reference values", () => {

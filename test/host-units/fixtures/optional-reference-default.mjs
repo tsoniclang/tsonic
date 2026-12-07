@@ -74,27 +74,21 @@ export async function checkOptionalReferenceDefault() {
     const operation = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id).terminator;
     assert.deepEqual(operation.arguments.map(argument => argument.kind), provided === 1 ? ["value", "omitted"] : ["value", "value"]);
     const facts = caller.facts[0];
-    const [alternative] = facts.origins.invocations.find(row => row.node === call.id).alternatives;
-    assert.deepEqual(alternative.summary, { kind: "body", execution: { instance: callee.instance, provided } });
     const edges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
-    assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target), [alternative.summary]);
+    assert.deepEqual(edges.filter(edge => edge.reason === "call").map(edge => edge.target),
+      [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     assert.deepEqual(edges.filter(edge => edge.reason === "initializer").map(edge => edge.target),
       provided === 1 ? [{ kind: "body", execution: { instance: initializer.instance, provided: 0 } }] : []);
-    const [prefix, value] = facts.arena.contexts[alternative.context].arguments;
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
+    const [prefix, value] = applied.arguments;
     assert.equal(prefix.kind, "provided");
     assert.deepEqual(originValue(facts.arena, prefix.origins), fallbackValue);
-    const suffix = alternative.arguments[1];
-    assert.equal(suffix.parameter, optional.declaration);
     if (provided === 1) {
       assert.deepEqual(value, { kind: "omitted" });
-      assert.equal(suffix.kind, "omitted");
-      assert.equal(Object.hasOwn(suffix, "actual"), false);
     } else {
-      assert.equal(suffix.kind, "provided");
-      assert.deepEqual(value, { kind: "provided", origins: suffix.actual });
+      assert.equal(value.kind, "provided");
       assert.deepEqual(originValue(facts.arena, value.origins), expected);
     }
-    assert.deepEqual(originValue(facts.arena, alternative.result), expected);
     const summary = index.summaries.find(summary => summary.key.kind === "body"
       && summary.key.execution.instance.body === caller.instance.body && summary.key.execution.provided === 2);
     assert.deepEqual(originValue(summary.arena, summary.result), expected);

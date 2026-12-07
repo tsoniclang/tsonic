@@ -79,16 +79,14 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.deepEqual(caller.mir.constants[conversions[0].value.operand.constant].value,
     { kind: "literal", value: { kind: "boolean", value: false } });
   const facts = caller.facts[0];
-  const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-  assert.deepEqual(alternative.summary.execution, { instance: callee.instance, provided: 1 });
-  assert.equal(alternative.arguments[0].kind, "provided");
-  assert.equal(alternative.arguments[0].authoredIndex, 0);
-  assert.deepEqual(facts.arena.contexts[alternative.context].arguments,
-    [{ kind: "provided", origins: alternative.arguments[0].actual }]);
-  assert.equal(facts.arena.origins[alternative.arguments[0].actual].includesAbsence, false);
+  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+  const [argumentSlot] = applied.arguments;
+  assert.equal(argumentSlot.kind, "provided");
+  assert.equal(facts.arena.origins[argumentSlot.origins].includesAbsence, false);
   assert.ok(index.dependencyInventory);
   const callerEdges = index.dependencyInventory.dependencies.filter(edge => edge.dependent.instance.body === caller.instance.body);
-  assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target), [alternative.summary]);
+  assert.deepEqual(callerEdges.filter(edge => edge.reason === "call").map(edge => edge.target),
+    [{ kind: "body", execution: { instance: callee.instance, provided: 1 } }]);
   assert.equal(callerEdges.some(edge => edge.reason === "initializer"), false);
   assert.deepEqual(callerEdges.filter(edge => edge.reason === "activation"), []);
 });

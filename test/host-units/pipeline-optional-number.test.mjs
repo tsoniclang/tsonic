@@ -72,32 +72,25 @@ test("optional native number copies the selected float64 value and keeps supplie
     const provided = call.arguments.nodes.length;
     const mir = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id).terminator;
     const facts = caller.facts[0];
-    const [invocation] = facts.origins.invocations.find(row => row.node === call.id).alternatives;
-    const [slot] = facts.arena.contexts[invocation.context].arguments;
-    const [transport] = invocation.arguments;
-    assert.deepEqual(invocation.summary, { kind: "body", execution: { instance: callee.instance, provided } });
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+    const [slot] = applied.arguments;
     assert.deepEqual(edges.filter(edge => edge.dependent.instance.body === caller.instance.body && edge.reason === "call")
-      .map(edge => edge.target), [invocation.summary]);
-    assert.equal(transport.parameter, formal.declaration);
+      .map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     if (argument === undefined) {
       seen.push("omitted");
       assert.deepEqual(mir.arguments, [{ kind: "omitted" }]);
       assert.deepEqual(slot, { kind: "omitted" });
-      assert.equal(transport.kind, "omitted");
-      assert.equal(Object.hasOwn(transport, "actual"), false);
     } else {
       seen.push(hasValue ? "present" : "supplied-absence");
-      assert.equal(transport.kind, "provided");
       assert.equal(mir.arguments[0].kind, "value");
       assert.equal(mir.arguments[0].passing, "by-value");
-      assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
+      assert.equal(slot.kind, "provided");
       assert.equal(argument.tsonic.convertedType, formal.type);
       assert.equal(argument.tsonic.conversion.operation.decision.operation.embedding.conversion, hasValue ? "union-injection" : "absence");
       if (hasValue) assert.equal(argument.tsonic.type, payload);
       else assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
-      checkOrigins(facts.arena, transport.actual, !hasValue);
+      checkOrigins(facts.arena, slot.origins, !hasValue);
     }
-    checkOrigins(facts.arena, invocation.result, !hasValue);
     const summary = summaryOf(caller, hasValue ? 1 : 0);
     checkOrigins(summary.arena, summary.result, !hasValue);
     assert.deepEqual(summary.retention, []);
@@ -193,10 +186,11 @@ test("bare numeric tokens preserve exact present binary64 inputs through verifie
     assert.deepEqual(caller.mir.constants[conversion.value.operand.constant].value, { kind: "literal", value: { kind: "number", token, value: exact } });
     assert.deepEqual(block.terminator.arguments, [{ kind: "value", passing: "by-value", operand: { kind: "place", place: conversion.place } }]);
     const facts = caller.facts[0];
-    const [invocation] = facts.origins.invocations.find(row => row.node === call.id).alternatives;
-    assert.deepEqual(invocation.summary, { kind: "body", execution: { instance: callee.instance, provided: 1 } });
-    assert.deepEqual(facts.arena.origins[invocation.result], { id: invocation.result, kind: "complete", producers: [], includesAbsence: false });
-    assert.equal(facts.arena.contexts[invocation.context].arguments[0].kind, "provided");
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+    assert.equal(applied.arguments[0].kind, "provided");
+    const origins = facts.arena.origins[applied.arguments[0].origins];
+    assert.equal(origins.kind, "complete");
+    assert.equal(origins.includesAbsence, false);
   }
   assert.deepEqual(seen.sort(), [...values.keys()].sort());
 });

@@ -94,10 +94,7 @@ export async function checkLiteralFieldCall(kind = "text") {
   assert.deepEqual(binding.view.fields.map(field => [field.caller, field.formal, field.parent]), fields);
   assert.equal(call.arguments[0].operand.kind, "place");
 
-  const [facts] = selected.facts;
-  const invoke = facts.origins.invocations.find(row => row.node === call.tir.node);
-  const [argument] = invoke.alternatives[0].arguments;
-  assert.deepEqual([argument.authoredIndex, argument.parameterIndex, argument.passing, argument.projection], [0, 0, "by-value", null]);
+  assert.equal(call.arguments[0].passing, "by-value");
   const callerSummary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tsonic.body);
   const reads = callerSummary.parameters[0].reads;
   assert.equal(reads.kind, "complete");

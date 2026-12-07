@@ -1244,9 +1244,11 @@ test("discarding a factory return does not spend its escaping handle's first dri
       const result = fact.arena.producers.find(row => row.kind === "returned-handle");
       assert.ok(result);
       const binding = fact.arena.boundProducers.find(row => row.producer === result.id);
-      const received = fact.origins.invocations.find(row => row.point.block === result.block && row.node === result.at.node);
-      assert.deepEqual(fact.arena.origins[received.alternatives[0].result].producers, [binding.id]);
-      assert.equal(observer.mir.blocks[result.block].terminator.destination, null);
+      const call = observer.mir.blocks[result.block].terminator;
+      assert.equal(call.kind, "call");
+      assert.equal(call.tir.node, result.at.node);
+      assert.ok(fact.arena.contexts[binding.context]);
+      assert.equal(call.destination, null);
     }
   }
 });

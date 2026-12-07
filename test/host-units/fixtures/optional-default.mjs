@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { loadFrontFixture, navigationCapture } from "./front/checked-module.mjs";
-import { summaryKey } from "../../../packages/host/dist/ir-facts/index.js";
 import { analyzeHostProgram } from "../../../packages/host/dist/pipeline/index.js";
 
 const limits = {
@@ -107,16 +106,13 @@ export async function checkOptionalDefault(mode) {
   assert.equal(actual?.callee.kind, "direct");
   const facts = caller.facts.find(row => row.execution.provided === 0);
   assert.ok(facts);
-  const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-  assert.deepEqual(alternative.summary, { kind: "body", execution: { instance: callee.instance, provided } });
-  const transport = alternative.arguments[0];
-  const slot = facts.arena.contexts[alternative.context].arguments[0];
-  assert.equal(transport.parameter, formal.declaration);
+  assert.deepEqual(actual.callee.resolution.activation, callee.instance);
+  const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+  const [slot] = applied.arguments;
   if (provided === 0) {
     assert.deepEqual(selected.decision.parameters, [{ kind: "default", parameter: 0, initializer: formal.initializer }]);
     assert.deepEqual(actual.arguments, [{ kind: "omitted" }]);
     assert.deepEqual(slot, { kind: "omitted" });
-    assert.equal(transport.kind, "omitted");
   } else {
     const argument = call.arguments.nodes[0];
     assert.equal(argument.kind, mode === "null" ? "NullKeyword" : "Identifier");
@@ -124,11 +120,9 @@ export async function checkOptionalDefault(mode) {
     const statement = conversion(caller, argument, formal, parameter, "argument", absence ? "absence" : "union-injection");
     assert.equal(actual.arguments[0].kind, "value");
     assert.deepEqual(actual.arguments[0].operand, { kind: "place", place: statement.place });
-    assert.equal(transport.kind, "provided");
-    assert.equal(transport.authoredIndex, 0);
-    assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
-    assert.equal(facts.arena.origins[transport.actual].includesAbsence, absence);
-    assert.deepEqual(facts.arena.origins[transport.actual].producers, []);
+    assert.equal(slot.kind, "provided");
+    assert.equal(facts.arena.origins[slot.origins].includesAbsence, absence);
+    assert.deepEqual(facts.arena.origins[slot.origins].producers, []);
     if (absence) {
       assert.deepEqual(index.types.terms[argument.tsonic.type], { kind: "intrinsic", intrinsic: "absence" });
       if (mode === "supplied") assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
@@ -143,12 +137,12 @@ export async function checkOptionalDefault(mode) {
       assert.equal(statement.value.operand.kind, "place");
     }
   }
-  assert.equal(facts.arena.origins[alternative.result].includesAbsence, absence);
   const callerSummary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
   const returned = callerSummary.arena.origins[callerSummary.result];
   assert.deepEqual(returned.producers, []);
   assert.equal(returned.includesAbsence, absence);
-  const summary = index.summaries.find(row => summaryKey(row.key) === summaryKey(alternative.summary));
+  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.provided === provided
+    && row.key.execution.instance.body === callee.instance.body);
   assert.ok(summary);
   const result = summary.arena.origins[summary.result];
   assert.equal(result.includesAbsence, false);

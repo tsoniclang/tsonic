@@ -47,15 +47,11 @@ test("a later required formal blocks omission, and supplied absence needs the re
     assert.ok(index.dependencyInventory);
     assert.equal(index.dependencyInventory.dependencies.some(edge => edge.reason === "initializer"), false);
     const facts = caller.facts[0];
-    const [invocation] = facts.origins.invocations;
-    const [alternative] = invocation.alternatives;
-    assert.deepEqual(alternative.summary, { kind: "body", execution: { instance: callee.instance, provided: 2 } });
-    assert.deepEqual(alternative.arguments.map(row => [row.kind, row.parameter, row.authoredIndex]),
-      [["provided", first.declaration, 0], ["provided", later.declaration, 1]]);
-    assert.deepEqual(facts.arena.contexts[alternative.context].arguments,
-      alternative.arguments.map(row => ({ kind: "provided", origins: row.actual })));
-    assert.deepEqual(alternative.arguments.map(row => facts.arena.origins[row.actual].includesAbsence), [hasAbsence, false]);
-    assert.equal(facts.arena.origins[alternative.result].includesAbsence, hasAbsence);
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
+    assert.deepEqual(applied.arguments.map(row => row.kind), ["provided", "provided"]);
+    assert.deepEqual(applied.arguments.map(row => facts.arena.origins[row.origins].includesAbsence), [hasAbsence, false]);
+    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    assert.equal(summary.arena.origins[summary.result].includesAbsence, hasAbsence);
   }
 
   const missingSource = source(nullable, "undefined");

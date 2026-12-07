@@ -65,25 +65,16 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     assert.equal(edges.some(edge => edge.dependent.instance.body === caller.instance.body
       && edge.target.kind === "body" && edge.target.execution.instance.body === formal.initializer), provided === 0);
     const facts = caller.facts[0];
-    const alternative = facts.origins.invocations.find(row => row.node === call.id).alternatives[0];
-    const transport = alternative.arguments[0];
-    const slot = facts.arena.contexts[alternative.context].arguments[0];
-    assert.equal(alternative.arguments.length, 1);
-    assert.equal(alternative.summary.execution.provided, provided);
-    assert.equal(transport.parameter, formal.declaration);
-    assert.equal(transport.parameterIndex, 0);
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+    const [slot] = applied.arguments;
     if (provided === 0) {
       assert.deepEqual(slot, { kind: "omitted" });
-      assert.deepEqual(Object.keys(transport).sort(), ["formal", "kind", "parameter", "parameterIndex"]);
-      assert.equal(transport.kind, "omitted");
       assert.deepEqual(application.callee.decision.parameters, [{ kind: "default", parameter: 0, initializer: initializer.instance.body }]);
       assert.deepEqual(application.arguments, [{ kind: "omitted", parameter: 0, value: { kind: "initializer", instance: initializer.instance } }]);
       assert.deepEqual(actual.arguments, [{ kind: "omitted" }]);
       assert.equal(caller.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"), false);
     } else {
-      assert.equal(transport.kind, "provided");
-      assert.equal(transport.authoredIndex, 0);
-      assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
+      assert.equal(slot.kind, "provided");
       assert.equal(facts.arena.origins[slot.origins].includesAbsence, false);
       const variable = caller.tir.root.statements.nodes[0].declarationList.declarations.nodes[0];
       const supplied = lowered.bodies.find(body => body.kind === "selected" && body.instance.body === variable.tsonic.initializer);

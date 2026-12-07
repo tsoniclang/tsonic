@@ -85,21 +85,17 @@ export async function checkOptionalNoInitializer() {
     const mir = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === expression.id).terminator;
     assert.equal(mir.callee.kind, "direct");
     const facts = caller.facts[0];
-    const invocation = facts.origins.invocations[0].alternatives[0];
-    const transport = invocation.arguments[0];
-    const slot = facts.arena.contexts[invocation.context].arguments[0];
-    assert.deepEqual(invocation.summary, { kind: "body", execution: { instance: callee.instance, provided } });
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+    const [slot] = applied.arguments;
     assert.deepEqual(edges.filter(edge => edge.dependent.instance.body === caller.instance.body && edge.reason === "call")
-      .map(edge => edge.target), [invocation.summary]);
-    assert.equal(facts.arena.origins[invocation.result].includesAbsence, true);
-    assert.equal(transport.parameter, formal.declaration);
+      .map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
+    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    assert.equal(summary.arena.origins[summary.result].includesAbsence, true);
     if (provided === 0) {
       assert.deepEqual(selected.decision.parameters, [{ kind: "omitted", parameter: 0, type: formal.type }]);
       assert.deepEqual(arguments_, [{ kind: "omitted", parameter: 0, value: { kind: "absence" } }]);
       assert.deepEqual(mir.arguments, [{ kind: "omitted" }]);
       assert.deepEqual(slot, { kind: "omitted" });
-      assert.equal(transport.kind, "omitted");
-      assert.equal(Object.hasOwn(transport, "actual"), false);
       omitted = { index, caller, mir, formal, header };
     } else {
       const argument = expression.arguments.nodes[0];
@@ -107,9 +103,8 @@ export async function checkOptionalNoInitializer() {
       assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
       assert.deepEqual(arguments_, [{ kind: "provided", parameter: 0, expression: argument.id }]);
       assert.equal(mir.arguments[0].kind, "value");
-      assert.equal(transport.kind, "provided");
-      assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
-      assert.equal(facts.arena.origins[transport.actual].includesAbsence, true);
+      assert.equal(slot.kind, "provided");
+      assert.equal(facts.arena.origins[slot.origins].includesAbsence, true);
       const embedding = argument.tsonic.conversion.operation.decision.operation.embedding;
       assert.equal(embedding.conversion, "absence");
       assert.deepEqual(embedding.proof.steps[0].to, { root: { kind: "item", value: {
@@ -222,13 +217,10 @@ export async function checkOptionalReferenceNoInitializer() {
     assert.deepEqual(selected.callee.activation, callee.instance);
     const mir = caller.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === call.id).terminator;
     const facts = caller.facts[0];
-    const [invocation] = facts.origins.invocations.find(row => row.node === call.id).alternatives;
-    const [transport] = invocation.arguments;
-    const [slot] = facts.arena.contexts[invocation.context].arguments;
-    assert.deepEqual(invocation.summary, { kind: "body", execution: { instance: callee.instance, provided } });
+    const [applied] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 1);
+    const [slot] = applied.arguments;
     assert.deepEqual(edges.filter(edge => edge.dependent.instance.body === caller.instance.body && edge.reason === "call")
-      .map(edge => edge.target), [invocation.summary]);
-    assert.equal(transport.parameter, formal.declaration);
+      .map(edge => edge.target), [{ kind: "body", execution: { instance: callee.instance, provided } }]);
     const hasReference = source?.tsonic.resolution.kind === "local";
     if (source === undefined) {
       dispositions.push("omitted");
@@ -236,22 +228,17 @@ export async function checkOptionalReferenceNoInitializer() {
       assert.deepEqual(selected.arguments, [{ kind: "omitted", parameter: 0, value: { kind: "absence" } }]);
       assert.deepEqual(mir.arguments, [{ kind: "omitted" }]);
       assert.deepEqual(slot, { kind: "omitted" });
-      assert.equal(transport.kind, "omitted");
-      assert.equal(Object.hasOwn(transport, "actual"), false);
     } else {
       dispositions.push(hasReference ? "present" : "supplied-absence");
       assert.deepEqual(selected.arguments, [{ kind: "provided", parameter: 0, expression: source.id }]);
       assert.equal(mir.arguments[0].kind, "value");
-      assert.equal(transport.kind, "provided");
-      assert.equal(transport.authoredIndex, 0);
-      assert.deepEqual(slot, { kind: "provided", origins: transport.actual });
+      assert.equal(slot.kind, "provided");
       assert.deepEqual(source.tsonic.resolution, hasReference ? { kind: "local", local: caller.tir.params[0].tsonic.local }
         : { kind: "intrinsic-value", intrinsic: "undefined" });
       assert.equal(source.tsonic.convertedType, formal.type);
       assert.equal(source.tsonic.conversion.operation.decision.operation.embedding.conversion, hasReference ? "union-injection" : "absence");
-      checkValue(facts.arena, transport.actual, hasReference);
+      checkValue(facts.arena, slot.origins, hasReference);
     }
-    checkValue(facts.arena, invocation.result, hasReference);
     const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.key.execution.provided, hasReference ? 1 : 0);
     const retained = checkValue(summary.arena, summary.result, hasReference);

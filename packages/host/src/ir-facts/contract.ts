@@ -1,10 +1,10 @@
 
 import type {
   BlockId, BoundProducerId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
-  OpenBoundaryId, OriginsId, PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
+  OpenBoundaryId, OriginsId, PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, PassingMode, ReferenceArgumentView } from "../ir-types/contract.js";
-import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, ReferenceArgumentView } from "../ir-types/contract.js";
+import type { MemberSelection } from "../ir-tir/contract.js";
 
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { Condition, ConditionLimits } from "./conditions-data.js";
@@ -17,7 +17,7 @@ export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
 export type { CallbackExchange, CaptureEffect, EffectPaths, EscapeTarget, ParameterEffect,
   Summary, SummaryAnswer, SummaryCompletion, SummaryRelations, SummaryCompletionCell, SummaryRetention, SummaryWrite } from "./summary-data.js";
-import type { ProducerRef, ProjectionPath, RelationalArena } from "./arena-data.js";
+import type { ProjectionPath, RelationalArena } from "./arena-data.js";
 export type { BoundProducer, CallResultOrigin, CaptureBinding, CaptureLocation, CapturedValue, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueArgument, ValueContext } from "./arena-data.js";
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
@@ -98,45 +98,13 @@ export interface WriteFact {
   readonly boundaries: readonly OpenBoundaryId[];
 }
 
-export type ArgumentTransport = {
-  readonly parameter: DefId;
-  readonly parameterIndex: number;
-  readonly formal: ProducerRef;
-} & ({ readonly kind: "omitted" } | {
-  readonly kind: "provided";
-  readonly authoredIndex: number;
-  readonly repeated: boolean;
-  readonly passing: PassingMode;
-  readonly actual: OriginsId;
-  readonly projection: ProjectionPathId | null;
-});
-
 export type SummaryIdentity = (key: SummaryKey) => string;
 export type DependencyReasonData = (role: ExecutionDependencyReason) => KeyData;
 export type SummaryPositionKey = (at: SummaryPosition) => string;
 export type EscapeTargetKey = (target: EscapeTarget, account: DataflowAccount) => DataflowResult<string>;
 
-export interface InvocationAlternative {
-  readonly resolution: ResolvedCallee;
-  readonly context: ValueContextId;
-  readonly arguments: readonly ArgumentTransport[];
-  readonly result: OriginsId;
-  readonly thrown: OriginsId;
-  readonly summary: SummaryKey;
-}
-
-export interface InvocationFact {
-  readonly node: NodeId;
-  readonly point: MirPoint;
-  readonly kind: "call" | "construct" | "getter" | "setter" | "native-callback";
-  readonly alternatives: readonly InvocationAlternative[];
-  readonly boundaries: readonly OpenBoundaryId[];
-}
-
-
 export interface OriginFacts {
   readonly writes: readonly WriteFact[];
-  readonly invocations: readonly InvocationFact[];
 }
 
 

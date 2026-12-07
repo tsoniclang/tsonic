@@ -41,15 +41,13 @@ function assertDeliveredAllocations(program, module) {
   const allocations = caller.mir.blocks.map(row => row.terminator).filter(term => term.kind === "class-allocate");
   const views = viewStatements(caller.mir);
   const [facts] = caller.facts;
-  const invocation = facts.origins.invocations.find(row => row.alternatives.some(alternative => alternative.arguments.length === 2));
-  const [selected] = invocation.alternatives;
+  const [selected] = facts.arena.contexts.filter(row => row.id !== 0 && row.arguments.length === 2);
   assert.equal(views.length, 2);
   assert.equal(allocations.length, 2);
   assert.notEqual(allocations[0].tir.node, allocations[1].tir.node);
   for (const [position, argument] of selected.arguments.entries()) {
     assert.equal(argument.kind, "provided");
-    assert.equal(argument.authoredIndex, position);
-    const origins = facts.arena.origins[argument.actual];
+    const origins = facts.arena.origins[argument.origins];
     assert.equal(origins.kind, "complete");
     assert.equal(origins.producers.length, 1);
     assert.equal(origins.includesAbsence, false);
