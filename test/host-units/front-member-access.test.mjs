@@ -57,10 +57,6 @@ test("authored callable families retain independent header declarations and the 
   assert.equal(checked.bodies.length, 3);
   assert.equal(implementation.tsonic.signatures[0].role, "api-body");
   assert.equal(implementation.tsonic.signatures[0].body, implementation.tsonic.body);
-  const printed = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(printed);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
-  assert.equal(fixture.hir.printHir(decoded.value), printed);
   for (const bad of [
     [{ ...families[0], headers: [second.tsonic.definition, first.tsonic.definition] }, families[1]],
     [{ ...families[0], headers: [first.tsonic.definition, first.tsonic.definition] }, families[1]],
@@ -181,10 +177,6 @@ test("authored function and constructor types publish their own annotations with
   const { checked, interner } = lower();
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
   assert.equal(checked.bodies.length, 1);
-  const text = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(fixture.hir.printHir(decoded.value), text);
   for (const [position, family] of ["calls", "constructs"].entries()) {
     const original = raw.tree.statements.nodes[position].type;
     const actual = checked.tree.statements.nodes[position].type;
@@ -196,7 +188,6 @@ test("authored function and constructor types publish their own annotations with
     assert.equal(signature.declaration, definition);
     assert.equal(actual.parameters.nodes[0].tsonic.parent, definition);
     assert.equal(actual.parameters.nodes[0].tsonic.initializer, null);
-    assert.equal(decoded.value.tree.statements.nodes[position].type.tsonic.definition, definition);
   }
 });
 
@@ -228,13 +219,10 @@ test("a selected native property write captures its own type and exact receiver 
   assert.deepEqual(annotation.place.value.read, { kind: "unavailable", reason: "not-provided", causes: [] });
   assert.deepEqual(fixture.types.readType(interner, annotation.place.value.write.value), { kind: "primitive", primitive: "bool" });
 
-  const text = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(fixture.hir.printHir(decoded.value), text);
-  const copiedTarget = decoded.value.tree.statements.nodes[1].body.statements.nodes[0].expression;
+  const decoded = structuredClone(checked);
+  const copiedTarget = decoded.tree.statements.nodes[1].body.statements.nodes[0].expression;
   copiedTarget.left.tsonic.place.value.base = { kind: "receiver", node: copiedTarget.right.id };
-  assert.equal(fixture.verifyChecked(decoded.value, interner).some(row => row.rule === "place-access-base-in-receiver"), true);
+  assert.equal(fixture.verifyChecked(decoded, interner).some(row => row.rule === "place-access-base-in-receiver"), true);
 });
 
 test("a declaration-only computed name never gains an executing property selection", async () => {

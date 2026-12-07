@@ -80,10 +80,8 @@ test("a later required formal blocks omission, and supplied absence needs the re
   assert.deepEqual(raw.types.candidates[rejected.candidates].candidates, []);
   const checked = lowerSingleCheckedModule(fixture.front, deps, raw);
   assert.equal(checked.kind, "ok");
-  const decoded = fixture.hir.parseHir(fixture.hir.printHir(checked.value));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(fixture.verifyChecked(decoded.value, interner), []);
-  const caller = decoded.value.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "call");
+  assert.deepEqual(fixture.verifyChecked(checked.value, interner), []);
+  const caller = checked.value.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "call");
   const call = caller.body.statements.nodes[0].expression;
   assert.equal(call.id, rejected.invocation.node);
   assert.equal(call.arguments.nodes.length, 1);
@@ -91,7 +89,7 @@ test("a later required formal blocks omission, and supplied absence needs the re
   assert.equal(application.kind, "available");
   assert.deepEqual(application.value.arguments, [{ kind: "value", expression: call.arguments.nodes[0].id }]);
   assert.equal(application.value.candidates.kind, "available");
-  const callerBody = decoded.value.bodies.find(body => body.body === caller.tsonic.body);
+  const callerBody = checked.value.bodies.find(body => body.body === caller.tsonic.body);
   assert.deepEqual(callerBody.candidateLists[application.value.candidates.value].candidates, []);
   assert.deepEqual(application.value.resolvedSignature, { kind: "unavailable", reason: "checker-error",
     causes: [{ kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: originalRoot } }] });

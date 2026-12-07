@@ -326,10 +326,6 @@ test("a selected overload keeps its own header and separate actual implementatio
   assert.equal(pending.deferred.invocation.rule, "authored-candidate");
   assert.equal(pending.deferred.invocation.input.implementation, family.implementation);
   assert.equal("candidates" in pending.deferred.invocation.input, false);
-  const templateWire = irTir.printTir(template.tir);
-  const templateImage = irTir.parseTir(templateWire);
-  assert.equal(templateImage.kind, "parsed");
-  assert.equal(irTir.printTir(templateImage.value), templateWire);
   assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.owner === foreign.implementation), false);
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
@@ -482,12 +478,7 @@ test("Typed tuple bindings preserve the actual producer and reject same-carrier 
   assert.deepEqual([first, second].map(node => node.tsonic.declaration.local.local), [1, 2]);
   assert.equal(first.tsonic.storage, second.tsonic.storage);
   assert.equal(selected.locals.length, 3);
-  const bytes = irTir.printTir(selected);
-  assert.match(bytes, /tsonic=TypedPatternVariable\(\)/u);
-  const decoded = irTir.parseTir(bytes);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(irTir.printTir(decoded.value), bytes);
-  assert.notEqual(irTir.parseTir(bytes.replace("TypedPatternVariable()", "TypedPatternVariable(storage=t:0)")).kind, "parsed");
+  assert.deepEqual(declaration.tsonic, { role: "destructuring" });
   const proof = typed.value.verifierOf(input.snapshot.entryPoint);
   assert.deepEqual(verifyBody(proof, selected), []);
   const crossed = structuredClone(selected);
@@ -626,9 +617,6 @@ test("an enum read keeps its verified member and value carrier through Program p
     assert.deepEqual(verifyBody(context, consumer).map(finding => finding.rule), expected, resolution.kind);
   }
   consumer.root.left.tsonic = original;
-  const text = irTir.printTir(consumer);
-  assert.match(text, /enum-member\(/u);
-  assert.equal(isDeepStrictEqual(irTir.parseTir(text), { kind: "parsed", value: consumer }), true);
 
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
@@ -673,9 +661,6 @@ test("a qualified enum constant uses its actual declaration qualifier rather tha
   access.expression.tsonic = { ...qualifier, nominal: other.tsonic.definition };
   assert.equal(verifyBody(context, consumer).some(finding => finding.rule === "enum-reference-exact"), true);
   access.expression.tsonic = qualifier;
-  const text = irTir.printTir(consumer);
-  assert.match(text, /enum-qualifier/u);
-  assert.equal(isDeepStrictEqual(irTir.parseTir(text), { kind: "parsed", value: consumer }), true);
 
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
@@ -723,7 +708,6 @@ test("a qualified enum constant crosses an actual import binding without borrowi
 test("initial and predecessor-derived enum types carry their authored value sources", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printHir, parseHir } = await import("../../packages/host/dist/ir-hir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export enum Chain { Zero, One=Zero+1, Two, Three=Two+1 }");
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
@@ -734,10 +718,6 @@ test("initial and predecessor-derived enum types carry their authored value sour
   assert.deepEqual(one.tsonic.valueSource, oneSource);
   assert.equal(two.tsonic.valueSource === one.tsonic.valueSource, true);
   assert.deepEqual(three.tsonic.valueSource, { definition: three.tsonic.declaration.definition, body: three.tsonic.initializer });
-  const text = printHir(source.module.module);
-  const parsed = parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printHir(parsed.value), text);
 
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
@@ -934,11 +914,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
       : verifier.bindingScopesOf(target, subject, visit) };
   assert.deepEqual(verifyBody(selectedVerifier, actualExecution), [], "the actual selected execution body passes the typed-body barrier");
   assert.deepEqual(verifyChapter(selectedVerifier, selectedPublication), [], "the canonical publication retains both template and selected execution once");
-  const text = irTir.printTir(actualExecution);
-  const parsed = irTir.parseTir(text);
-  assert.equal(isDeepStrictEqual(parsed, { kind: "parsed", value: actualExecution }), true,
-    "selected headers and their syntax references survive the one TIR codec");
-  assert.equal(text.includes("TirParam("), false, "the superseded scalar parameter form is not emitted");
   const candidateVerifier = candidate => ({ ...selectedVerifier,
     module: { ...selectedPublication, bodies: selectedPublication.bodies.map(body => body === actualExecution ? candidate : body) },
     bodyOf: instance => instance.body === selected.body

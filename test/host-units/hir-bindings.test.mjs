@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDeepStrictEqual } from "node:util";
 import { createModuleBindingViews, resolveModuleBinding, resolveModuleExport } from "../../packages/host/dist/ir-hir/index.js";
 import { encodeBodyId, encodeDefId, encodeModuleId, encodePackageId, nodeId } from "../../packages/host/dist/ids/index.js";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -188,13 +187,9 @@ test("real checked aliases retain the actual B1 inventories in HIR", async () =>
   assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   assert.equal(actual.checked.exports === actual.exports.entries, true, "checked exports retain the actual ready B1 inventory");
   assert.equal(actual.checked.bindings === actual.exports.bindings, true, "checked bindings retain the actual nearest rows");
-  const text = fixture.hir.printHir(actual.checked);
-  const parsed = fixture.hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, actual.checked), true, "HIR preserves complete binding targets and occurrence ownership");
   const empty = structuredClone(actual.checked);
   empty.exports[0].target = { kind: "declarations", definitions: [] };
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(empty)).kind, "invalid-text", "empty declaration groups are not a replacement binding form");
+  assert.equal(fixture.verifyChecked(empty, actual.interner).some(finding => finding.rule === "definition-reference"), true);
   const missing = structuredClone(actual.checked);
   missing.bindings = [];
   assert.equal(fixture.verifyChecked(missing, actual.interner).some(violation => violation.rule === "binding-capture-owner"), true,
@@ -297,9 +292,6 @@ test("real B1 cross-module aliases retain every nearest binding hop and star/mod
   });
   for (const current of checked) {
     assert.deepEqual(fixture.verifyChecked(current, deps.types, checked), []);
-    const parsed = fixture.hir.parseHir(fixture.hir.printHir(current));
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(isDeepStrictEqual(parsed.value, current), true, "checked cross-module bindings round-trip without selecting a representative");
   }
   const namespaceModule = checked.find(current => current.module === sourceModules.get("namespace.ts"));
   assert.equal(namespaceModule.items.filter(item => item.definition === namespaceDefinition.definition).length, 1,

@@ -228,7 +228,7 @@ export async function checkOptionalEmbedding() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
@@ -266,11 +266,6 @@ export async function checkOptionalEmbedding() {
       const read = returned.expression;
       const resolution = read.tsonic.resolution;
       assert.deepEqual(resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
-      const printed = printTir(body.tir);
-      const decoded = parseTir(printed);
-      assert.equal(decoded.kind, "parsed");
-      assert.deepEqual(decoded.value.root.statements.nodes[0].expression.tsonic.resolution, resolution);
-      assert.equal(printTir(decoded.value), printed);
       const captured = captureSourceBarrier(input);
       assert.equal(captured.kind, "ok");
       const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
@@ -315,7 +310,7 @@ export async function checkLabelledTransfers() {
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
   const { evaluate } = await import("../../../packages/host/dist/evaluate/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const input = analysisInput(fixture, "sdk-minimal", `
     export function advance(flag: boolean, again: boolean, keep: boolean): boolean {
@@ -377,12 +372,11 @@ export async function checkLabelledTransfers() {
     const name = declaration.name.text;
     const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.signatures[0].body);
     const original = [...typed.value.bodies.values()].find(row => row.body === body.instance.body && row.bindings.kind === "instantiated");
-    const parsed = parseTir(printTir(original));
-    assert.equal(parsed.kind, "parsed");
-    const decodedVerifier = { ...verifier, module: { ...verifier.module,
-      bodies: verifier.module.bodies.map(row => row === original ? parsed.value : row) } };
-    assert.deepEqual(verifyTir(decodedVerifier, parsed.value), []);
-    const { labels, transfers } = transferNodes(parsed.value.root, name);
+    const independent = structuredClone(original);
+    const independentVerifier = { ...verifier, module: { ...verifier.module,
+      bodies: verifier.module.bodies.map(row => row === original ? independent : row) } };
+    assert.deepEqual(verifyTir(independentVerifier, independent), []);
+    const { labels, transfers } = transferNodes(independent.root, name);
     for (const [occurrence, owner] of [...labels.map(label => [label, label]), ...transfers]) {
       const target = { body: body.instance.body, node: owner.id };
       assert.deepEqual(occurrence.tsonic.target, target);
@@ -396,7 +390,7 @@ export async function checkLabelledTransfers() {
       for (const fields of [[transfer], [transfer.label], [transfer, transfer.label]]) {
         const saved = fields.map(field => field.tsonic);
         for (const field of fields) field.tsonic = { ...field.tsonic, target: crossed };
-        assert.equal(verifyTir(decodedVerifier, parsed.value).some(row => row.rule === "node-reference" && row.site.node === transfer.id), true);
+        assert.equal(verifyTir(independentVerifier, independent).some(row => row.rule === "node-reference" && row.site.node === transfer.id), true);
         for (const [index, field] of fields.entries()) field.tsonic = saved[index];
       }
       const crossedSource = structuredClone(verifier.source);
@@ -404,7 +398,7 @@ export async function checkLabelledTransfers() {
       const [[checkedTransfer]] = transferNodes(sourceBody.root, name).transfers;
       const sourceCallable = crossedSource.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === name);
       checkedTransfer.label.tsonic = sourceCallable.parameters.nodes[0].name.tsonic;
-      const findings = verifyTir({ ...decodedVerifier, source: crossedSource }, parsed.value);
+      const findings = verifyTir({ ...independentVerifier, source: crossedSource }, independent);
       assert.equal(findings.some(row => row.rule === "node-reference" && row.site.node === transfer.id), true);
     }
     const literal = value => ({ kind: "boolean", type: body.tir.completion, value });

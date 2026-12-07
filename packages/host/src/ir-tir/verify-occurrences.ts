@@ -8,8 +8,8 @@ import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, Membe
 import type { BindingScope, BodyInstance, TypeComponent, TypeEvidence, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, optionalValueDomainOf, readLexicalTypeSupport } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirApplication, TirBody, TirMemberOccurrence, TirModule, TirNode, TirProtocol, TirReadyReadAdmission, TirRule, TirTypedSyntax, TypedBodyTemplate, TypedOperation, TypedPhase, TypedValue } from "./contract.js";
-import type { TirLayouts, TirReference, TirRecordAssociation, TirRecordLayout, TirScalarValue, TirTypedWork, TirValuePath } from "./text-layouts.js";
-import { enterTirInline, roleSyntaxReference, tirPathText } from "./text-layouts.js";
+import type { TirVisitPlans, TirReference, TirRecordAssociation, TirScalarValue, TirTypedWork, TirValuePath } from "./visit-layouts.js";
+import { enterTirInline, roleSyntaxReference, tirPathText } from "./visit-layouts.js";
 import { requirePresent } from "../diag/index.js";
 import { callArgumentOperation } from "./argument-operation.js";
 
@@ -26,7 +26,6 @@ export const sameLocalReference = (left: LocalRef | null, right: LocalRef | null
 
 export interface TirRecordVisit {
   readonly type: string;
-  readonly layout: TirRecordLayout;
   readonly value: object;
   readonly association: TirRecordAssociation | null;
   readonly bindingOwner: DefId | null;
@@ -78,7 +77,7 @@ type TirVisitWork =
       readonly members: TirMemberCursor | null };
 
 export const inspectTirStructure = (
-  subject: TirBody | TirModule, layouts: TirLayouts, stopBefore: ReadonlySet<NodeId>,
+  subject: TirBody | TirModule, layouts: TirVisitPlans, stopBefore: ReadonlySet<NodeId>,
 ): TirStructure => {
   const body = "root" in subject;
   const root = body ? subject.root : subject.tree.root;
@@ -155,7 +154,7 @@ export const inspectTirStructure = (
           nodes.push(value.syntax);
           pending.push({ kind: "syntax-exit", value: value.syntax });
         }
-        records.push({ type: value.type, layout: value.layout, value: value.value, association: value.association, bindingOwner,
+        records.push({ type: value.type, value: value.value, association: value.association, bindingOwner,
           node, syntax: work.role?.kind === "formal" ? work.role.node : value.syntax,
           role: work.role?.kind === "formal" ? null : work.role, phase: work.phase, path: work.path });
         const association = value.association;
@@ -179,7 +178,7 @@ export const inspectTirStructure = (
         const fields = value.fields();
         for (let position = fields.length - 1, field = fields[position]; field !== undefined; field = fields[--position]) {
           pending.push({ kind: "value", value: field.work, node, phase: work.phase || field.name === "tsonic",
-            path: { parent: work.path, field: field.name }, ownerType: value.layout.label, bindingOwner, role: null, members });
+            path: { parent: work.path, field: field.name }, ownerType: value.type, bindingOwner, role: null, members });
         }
         break;
       }
@@ -249,7 +248,15 @@ interface TirInitializerUse {
   readonly activation: BodyInstance | null;
 }
 
-export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirSemanticInventory => {
+export function* tirStructureSyntax(structure: TirStructure): Generator<TirTypedSyntax> {
+  for (const { syntax, role } of structure.records) {
+    if (role !== null) yield role;
+    else if (syntax !== null) yield syntax.kind === "Parameter" ? { kind: "formal", node: syntax }
+      : { kind: "ordinary", node: syntax };
+  }
+}
+
+export const collectTirSemantics = (syntax: Iterable<TirTypedSyntax>, body: BodyId): TirSemanticInventory => {
   const applications: TirApplicationUse[] = [];
   const operations: { value: TypedOperation; node: TirNode }[] = [];
   const protocols: { value: TirProtocol; node: TirNode; ordinal: number | null }[] = [];
@@ -271,12 +278,12 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
   const template = (value: TypedBodyTemplate | null, node: TirOccurrenceSite): void => {
     if (value !== null) templates.push({ value, node });
   };
-  for (const { syntax: node, role } of structure.records) {
-    if (role !== null) {
-      template(role.node.tsonic.template, role.node);
+  for (const entry of syntax) {
+    if (entry.kind === "module-root" || entry.kind === "ready-callable") {
+      template(entry.node.tsonic.template, entry.node);
       continue;
     }
-    if (node === null) continue;
+    const node = entry.node;
     const phase = node.tsonic;
     if (phase === null) continue;
     const value = typedValueOf(node);

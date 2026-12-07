@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDeepStrictEqual } from "node:util";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 
@@ -63,9 +62,6 @@ test("actual declared type aliases lower member types, qualified origins and met
   assert.equal(callable.kind, "callable");
   assert.equal(callable.calls.length, 1);
   assert.equal(table.signatures[callable.calls[0]].declaration, origins.get("method"));
-  const parsed = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, checked), true, "the actual checked member tree round-trips unchanged");
 });
 
 test("actual generic and nested member annotations retain their genuine parameter and containing declaration identities", async () => {
@@ -136,9 +132,6 @@ test("actual declared accessors retain separate checked endpoints, read/write ty
     assert.equal(signature.owner.value.owner, accessor.tsonic.definition);
     assert.equal(signature.owner.value.node, accessor.id);
   }
-  const parsed = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(isDeepStrictEqual(parsed.value, checked), true, "actual getter/setter syntax and endpoint records survive the HIR codec");
   const aliasSyntax = raw.tree.statements.nodes[0];
   const unread = new Proxy({}, { get() { assert.fail("an executing accessor payload is never read as a bodyless declaration"); } });
   for (const [changed, message] of [

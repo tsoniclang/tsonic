@@ -26,15 +26,8 @@ test("Checked calls retain the actual authored offer order separately from the c
     assert.deepEqual(application.value.authoredOffers, { declarations: headers, selected: index });
     assert.equal(application.value.resolvedSignature.value, headers[index].signature);
   }
-  const printed = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(printed);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
-  assert.equal(fixture.hir.printHir(decoded.value), printed);
-  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], undefined, checked), []);
-  const offerStart = printed.indexOf(", authoredOffers=HirAuthoredOffers(");
-  const offerEnd = printed.indexOf(", selected=0)", offerStart);
-  assert.equal(offerStart >= 0 && offerEnd > offerStart, true);
-  assert.equal(fixture.hir.parseHir(printed.slice(0, offerStart) + printed.slice(offerEnd + ", selected=0)".length)).kind, "invalid-text");
+  const decoded = structuredClone(checked);
+  assert.deepEqual(fixture.verifyChecked(decoded, interner, [], undefined, checked), []);
 
   const selected = raw.calls[1];
   const [earlier, later] = selected.declarationOrder.value;
@@ -47,7 +40,7 @@ test("Checked calls retain the actual authored offer order separately from the c
       /applicable call.*actual ordered declaration offers/u);
   }
 
-  const decodedCalls = fixture.hir.indexSyntaxTree(decoded.value.tree).filter(node => node.kind === "CallExpression");
+  const decodedCalls = fixture.hir.indexSyntaxTree(decoded.tree).filter(node => node.kind === "CallExpression");
   const receipt = decodedCalls[1].tsonic.application.value;
   const initial = receipt.authoredOffers;
   const crossed = { declaration: peer.tsonic.definition, signature: peer.tsonic.signatures[0].signature };
@@ -59,13 +52,13 @@ test("Checked calls retain the actual authored offer order separately from the c
     null,
   ]) {
     receipt.authoredOffers = changed;
-    assert.equal(fixture.verifyChecked(decoded.value, interner, [], undefined, checked)
+    assert.equal(fixture.verifyChecked(decoded, interner, [], undefined, checked)
       .some(finding => finding.rule === "candidate-original-order"), true);
   }
   receipt.authoredOffers = initial;
   const capturedApplication = decodedCalls[1].tsonic.application;
   decodedCalls[1].tsonic.application = { kind: "unavailable", reason: "not-provided", causes: [] };
-  assert.equal(fixture.verifyChecked(decoded.value, interner, [], undefined, checked)
+  assert.equal(fixture.verifyChecked(decoded, interner, [], undefined, checked)
     .some(finding => finding.rule === "candidate-original-order"), true);
   decodedCalls[1].tsonic.application = capturedApplication;
 
@@ -98,12 +91,11 @@ test("Checked calls retain the actual authored offer order separately from the c
     work: count => admit(count, 0), retain: count => admit(0, count),
   });
   assert.equal(admitted.kind, "complete");
-  const projected = fixture.hir.parseHir(fixture.hir.printHir(copied.value.module));
-  assert.equal(projected.kind, "parsed", projected.kind === "invalid-text" ? projected.message : undefined);
-  assert.deepEqual(fixture.verifyChecked(projected.value, admitted.types, [], undefined, copied.value.module), []);
-  const projectedCalls = fixture.hir.indexSyntaxTree(projected.value.tree).filter(node => node.kind === "CallExpression");
+  const projected = copied.value.module;
+  assert.deepEqual(fixture.verifyChecked(projected, admitted.types, [], undefined, copied.value.module), []);
+  const projectedCalls = fixture.hir.indexSyntaxTree(projected.tree).filter(node => node.kind === "CallExpression");
   projectedCalls[1].tsonic.application.value.authoredOffers = initial;
-  assert.equal(fixture.verifyChecked(projected.value, admitted.types, [], undefined, copied.value.module)
+  assert.equal(fixture.verifyChecked(projected, admitted.types, [], undefined, copied.value.module)
     .some(finding => finding.rule === "candidate-original-order"), true);
 
   const { createTypeConversion, signatureOf } = await import("../../packages/host/dist/front/type-conversion.js");
@@ -174,15 +166,14 @@ test("an imported alias keeps the actual qualified advertised declarations in th
   const calls = fixture.hir.indexSyntaxTree(caller.tree).filter(node => node.kind === "CallExpression");
   for (const call of calls)
     assert.deepEqual(call.tsonic.application.value.authoredOffers, { declarations: declared, selected: 1 });
-  const decoded = fixture.hir.parseHir(fixture.hir.printHir(caller));
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
-  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [library], undefined, caller), []);
-  const [left, right] = fixture.hir.indexSyntaxTree(decoded.value.tree)
+  const decoded = structuredClone(caller);
+  assert.deepEqual(fixture.verifyChecked(decoded, interner, [library], undefined, caller), []);
+  const [left, right] = fixture.hir.indexSyntaxTree(decoded.tree)
     .filter(node => node.kind === "CallExpression").map(node => node.tsonic.application.value);
   assert.equal(left.resolvedSignature.value, right.resolvedSignature.value);
   assert.notEqual(left.candidates.value, right.candidates.value);
   left.candidates = right.candidates;
-  assert.equal(fixture.verifyChecked(decoded.value, interner, [library], undefined, caller)
+  assert.equal(fixture.verifyChecked(decoded, interner, [library], undefined, caller)
     .some(finding => finding.rule === "candidate-original-order"), true);
 });
 
@@ -328,13 +319,11 @@ test("a checked method application retains its own receiver, original offer, and
       capturedBindings: [], selfBindings: [{ kind: "bound", owner: owner.tsonic.definition, type }],
     } });
   }
-  const printed = fixture.hir.printHir(checked);
-  const reread = fixture.hir.parseHir(printed);
-  assert.equal(reread.kind, "parsed");
+  const reread = structuredClone(checked);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const verify = () => fixture.verifyChecked(reread.value, interner, [], scopes.bindingScopeOf, checked);
+  const verify = () => fixture.verifyChecked(reread, interner, [], scopes.bindingScopeOf, checked);
   assert.deepEqual(verify(), []);
-  const alternate = reread.value.tree.statements.nodes[1].body.statements.nodes[0].expression;
+  const alternate = reread.tree.statements.nodes[1].body.statements.nodes[0].expression;
   const sourceReceiver = alternate.tsonic.application.value.receiver;
   alternate.tsonic.application.value.receiver = calls[1].tsonic.application.value.receiver;
   assert.deepEqual(verify().map(row => [row.rule, row.detail[0].value]),
@@ -343,7 +332,7 @@ test("a checked method application retains its own receiver, original offer, and
   assert.deepEqual(verify().map(row => [row.rule, row.detail[0].value]),
     [["node-reference", "a call must retain its actual checked receiver occurrence"]]);
   alternate.tsonic.application.value.receiver = sourceReceiver;
-  const rereadBody = reread.value.bodies.find(row => row.body === checkedBody.body);
+  const rereadBody = reread.bodies.find(row => row.body === checkedBody.body);
   const rereadCandidate = rereadBody.candidateLists[alternate.tsonic.application.value.candidates.value].candidates[0];
   const firstClassArgument = rereadCandidate.bindings.value.classBindings[0];
   firstClassArgument.type = rereadCandidate.bindings.value.classBindings[1].type;
@@ -404,11 +393,9 @@ test("selected interface calls retain their original lexical fragments independe
       selfBindings: [{ kind: "bound", owner: declaration.tsonic.definition, type: operand.tsonic.value.views.read.value }],
     } });
   }
-  const printed = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(printed);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  const decoded = checked;
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked), []);
+  assert.deepEqual(fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked), []);
   const qualified = first.application.receiverBindings;
   const attempt = qualifier => {
     const crossed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.candidates[0] !== first
@@ -494,13 +481,12 @@ test("a local callable type retains its actual captured lexical scope without ac
     classBindings: [], methodBindings: [], selfBindings: [],
     capturedBindings: checkedOwner.typeParameters.nodes.map(node => ({ kind: "rigid", parameter: node.tsonic.parameter.declaration })),
   } });
-  const decoded = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  const decoded = structuredClone(checked);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked), []);
-  const decodedFormal = decoded.value.tree.statements.nodes[0].parameters.nodes[0].type;
+  assert.deepEqual(fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked), []);
+  const decodedFormal = decoded.tree.statements.nodes[0].parameters.nodes[0].type;
   decodedFormal.tsonic.signatures = checkedPeer.type.tsonic.signatures;
-  assert.equal(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).some(finding =>
+  assert.equal(fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked).some(finding =>
     finding.rule === "candidate-endpoints" && finding.detail[0]?.value === "a callable type retains its actual checked signature without an execution body"), true);
   const lower = lexicalCallee => lowerSingleCheckedModule(fixture.front, {
     ...fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source), exportsOf: () => exports,
@@ -662,9 +648,6 @@ export function fromType(): boolean { return select<Flag>(); }
       }
     }
   }
-  const decoded = hir.parseHir(hir.printHir(checked.value));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(decoded.value, checked.value);
   const table = types.viewTypes(interner);
   const authoredHeaders = new Map(captured.flatMap(entry => entry.definitions.rows.map(row => [row.definition, row.node])));
   assert.deepEqual(types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: () => null,

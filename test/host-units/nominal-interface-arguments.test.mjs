@@ -4,7 +4,7 @@ import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { classInterfaceOf } from "../../packages/host/dist/decls/index.js";
 import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
+import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { createTypePublicationWork, instanceKey, nativeFactsKey, readType, typePublicationRefusalOf, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { usedPublicationRecords, usedPublicationWork } from "../../packages/host/dist/ir-types/work.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
@@ -84,9 +84,6 @@ test("independent Typed and MIR verification reject a crossed interface declarat
   const body = [...typed.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
   const verification = typed.verifierOf(input.snapshot.entryPoint);
   const useTypes = candidate => verifyTir(candidate, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-  const decoded = parseTir(printTir(body));
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printTir(decoded.value), printTir(body));
   assert.deepEqual(useTypes(verification).violations, []);
   const chapter = checked.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const named = name => chapter.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name.text === name);

@@ -1,5 +1,5 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
+import type { Diagnostic, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, Signature, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
@@ -1005,8 +1005,6 @@ export type TirSite =
 // The structural key of a member selection: every field of its decision and of its selected getter and setter callees.
 // Equal key data are equal selections. Total over a record whose lists have holes: a hole is projected as null.
 export type MemberSelectionKey = (member: MemberSelection) => KeyData;
-export type PrintTir = (body: TirBody) => string;
-export type ParseTir = (text: string) => TextParseResult<TirBody>;
 export type TirReadyRead =
   | { readonly kind: "prior" | "row" }
   | { readonly kind: "retain-publication-entry" }

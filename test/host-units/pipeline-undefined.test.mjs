@@ -6,9 +6,9 @@ import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js";
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
 import { decodeBodyId } from "../../packages/host/dist/ids/index.js";
-import { indexSyntaxTree, parseHir, printHir, verifyHir } from "../../packages/host/dist/ir-hir/index.js";
+import { indexSyntaxTree, verifyHir } from "../../packages/host/dist/ir-hir/index.js";
 
-import { parseTir, printTir, verifyTir as verifyTirOperation } from "../../packages/host/dist/ir-tir/index.js";
+import { verifyTir as verifyTirOperation } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
@@ -71,9 +71,7 @@ function checkLinkedOpposites(inputs, source, hir, supplied, shadow, authored, s
     const reference = forged.root.statements.nodes[0].expression.arguments.nodes[0];
     assert.equal(reference.id, node.id);
     reference.tsonic.resolution = resolution;
-    const decoded = parseTir(printTir(forged));
-    assert.equal(decoded.kind, "parsed");
-    const violations = verifyTir(input, decoded.value);
+    const violations = verifyTir(input, forged);
     assert.deepEqual(violations.filter(row => row.rule === "intrinsic-value-use").map(row => row.site),
       [{ kind: "node", module: hir.module, node: node.id }]);
     return forged;
@@ -157,10 +155,6 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.equal(shadowed.kind, "Identifier");
   assert.equal(shadowed.tsonic.resolution.kind, "local");
   assert.deepEqual(shadowed.tsonic.value.views.read, authored.tsonic.value.views.read);
-  const checkedText = printHir(hir);
-  const decodedHir = parseHir(checkedText);
-  assert.equal(decodedHir.kind, "parsed");
-  assert.equal(printHir(decodedHir.value), checkedText);
 
   const program = analyzeHostProgram(inputs);
   assert.equal(program.kind, "ok", program.kind === "ok" ? undefined : JSON.stringify(program.diagnostics));

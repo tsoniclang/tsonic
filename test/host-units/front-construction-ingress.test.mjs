@@ -9,7 +9,6 @@ test("authored allocation and both super branches retain exact construction plac
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { walkSyntaxTree } = await import("../../packages/host/dist/ir-hir/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyConstruction } = await import("../../packages/host/dist/ir-tir/verify-construction.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const source = `
@@ -70,13 +69,6 @@ test("authored allocation and both super branches retain exact construction plac
       assert.equal(plan.decision.execution.kind, "base-initialization");
       assert.deepEqual(roles(plan), ordered(checked(writtenField, writtenField), provided));
       assert.deepEqual(context.types.terms[plan.decision.execution.completion], { kind: "intrinsic", intrinsic: "void" });
-    }
-    for (const body of [implicit.body, explicit.body, ctor]) {
-      const text = printTir(body);
-      const decoded = parseTir(text);
-      assert.equal(decoded.kind, "parsed");
-      assert.equal(printTir(decoded.value), text);
-      assert.equal(parseTir(text.replace("TypedClassConstruction(", "TypedApplication(")).kind, "invalid-text");
     }
     const actual = captured.value.checked.bodies.get(implicit.body.body);
     const nodes = new Map(walkSyntaxTree(actual.root, []).map(node => [node.id, node]));
@@ -161,7 +153,6 @@ test("actual generic construction syntax distinguishes absent arguments from aut
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Pair<Left, Right> {}
     export function absent(): Pair<boolean, string> { return new Pair<boolean, string>; }
@@ -180,16 +171,7 @@ test("actual generic construction syntax distinguishes absent arguments from aut
     assert.equal(expression.typeArguments.nodes.length, 2);
     assert.equal(expression.tsonic.classConstruction.decision.target.kind, "implicit");
     assert.equal(expression.tsonic.classConstruction.arguments.length, 0);
-    const text = printTir(body);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed");
-    const constructed = decoded.value.root.statements.nodes[0].expression;
-    assert.equal(constructed.arguments === null, expression.arguments === null);
-    assert.equal(constructed.arguments?.nodes.length, expression.arguments?.nodes.length);
-    assert.equal(constructed.typeArguments.nodes.length, 2);
-    assert.equal(printTir(decoded.value), text);
-    assert.equal(parseTir(text.replace("TypedClassConstruction(", "TypedApplication(")).kind, "invalid-text");
-    spellings.add(constructed.arguments === null ? "absent" : "empty");
+    spellings.add(expression.arguments === null ? "absent" : "empty");
   }
   assert.deepEqual(spellings, new Set(["absent", "empty"]));
 });
@@ -765,16 +747,14 @@ test("authored instance receivers retain polymorphic Self through Checked and ve
     assert.equal(fixture.types.readSignature(interner, endpoint.signature).receiver, null);
     assert.equal(checked.bodies.find(row => row.body === endpoint.body).params.some(parameter => parameter.role === "this"), false);
   }
-  const print = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(print);
-  assert.equal(decoded.kind, "parsed");
+  const decoded = structuredClone(checked);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const verify = source => fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, source);
+  const verify = source => fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, source);
   assert.deepEqual(verify(checked), []);
-  const constructor = decoded.value.tree.statements.nodes[0].members.nodes[1];
+  const constructor = decoded.tree.statements.nodes[0].members.nodes[1];
   const crossed = constructor.body.statements.nodes[0].expression.left.expression;
   crossed.tsonic.value.views.read = { kind: "available", value: peerSelf };
-  for (const independent of [checked, decoded.value])
+  for (const independent of [checked, decoded])
     assert.equal(verify(independent).some(row => row.rule === "definition-reference"
       && row.detail[0].value === "a polymorphic receiver must retain its actual enclosing instance class and checked occurrence"), true);
 
@@ -881,7 +861,7 @@ test("a specialized class body lowers its physical receiver without an authored 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { instantiate, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyClassReceiver } = await import("../../packages/host/dist/ir-tir/verify-class.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
@@ -917,12 +897,6 @@ test("a specialized class body lowers its physical receiver without an authored 
     const admitted = reader.module.bodies.find(row => row.body === id && row.bindings.kind === "parametric");
     const verify = candidate => verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(candidate);
     assert.deepEqual(verify(admitted), { kind: "complete", violations: [] });
-    const bodyText = printTir(admitted);
-    assert.equal(bodyText.startsWith("TirClassBody(classReceiver="), true);
-    assert.equal(parseTir(bodyText.replace("classReceiver=", "wrong=")).kind, "invalid-text");
-    const decoded = parseTir(bodyText);
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(decoded.value.classReceiver, admitted.classReceiver);
     const { classReceiver, ...withoutReceiver } = admitted;
     for (const candidate of [withoutReceiver, { ...admitted, classReceiver: { ...classReceiver,
       declaration: { owner: other.tsonic.definition, node: other.id } } }]) {
@@ -1047,15 +1021,13 @@ test("Checked heritage rejects another same-shaped class and a crossed availabil
     class Peer extends Other<boolean> {}
     class OtherApplication extends Base<string> {}
   `);
-  const text = fixture.hir.printHir(checked);
   const verify = (replace) => {
-    const decoded = fixture.hir.parseHir(text);
-    assert.equal(decoded.kind, "parsed");
-    const [, , owner, peer, otherApplication] = decoded.value.tree.statements.nodes;
+    const decoded = structuredClone(checked);
+    const [, , owner, peer, otherApplication] = decoded.tree.statements.nodes;
     const selected = owner.heritageClauses.nodes[0].types.nodes[0];
     const crossed = peer.heritageClauses.nodes[0].types.nodes[0];
     replace(selected, crossed, otherApplication.heritageClauses.nodes[0].types.nodes[0]);
-    return fixture.verifyChecked(decoded.value, interner, [], undefined, checked).map(row => row.detail[0].value);
+    return fixture.verifyChecked(decoded, interner, [], undefined, checked).map(row => row.detail[0].value);
   };
   assert.deepEqual(verify(() => {}), []);
   assert.deepEqual(verify((selected, crossed) => { selected.tsonic.type = crossed.tsonic.type; }),
@@ -1103,12 +1075,11 @@ test("unavailable class bases retain their original checker errors through the c
   });
   assert.deepEqual(facts.map(({ diagnostic }) => diagnostic.code.rendered), ["TS2304", "TS2507", "TS2507"]);
   assert.equal(new Set(facts.map(({ diagnostic }) => diagnostic)).size, 3);
-  const decoded = fixture.hir.parseHir(fixture.hir.printHir(module));
-  assert.equal(decoded.kind, "parsed");
+  const decoded = structuredClone(module);
   const scopes = fixture.hir.deriveDeclarationScopes(module, fixture.hir.indexSyntaxTree(module.tree));
-  const verify = () => fixture.verifyChecked(decoded.value, source.types, [], scopes.bindingScopeOf, module);
+  const verify = () => fixture.verifyChecked(decoded, source.types, [], scopes.bindingScopeOf, module);
   assert.deepEqual(verify(), []);
-  const [first, , second] = decoded.value.tree.statements.nodes;
+  const [first, , second] = decoded.tree.statements.nodes;
   const original = first.heritageClauses.nodes[0].types.nodes[0];
   const crossed = second.heritageClauses.nodes[0].types.nodes[0];
   original.tsonic.type = crossed.tsonic.type;
@@ -1207,7 +1178,7 @@ test("a parameter property keeps the actual constructor formal through independe
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
@@ -1234,11 +1205,6 @@ test("a parameter property keeps the actual constructor formal through independe
       assert.deepEqual(body.params.map(formal => formal.id), constructor.parameters.nodes.map(formal => formal.id));
       assert.equal(property.tsonic.receiverField, placement);
       assert.equal(ordinary.tsonic.receiverField, undefined);
-      const bytes = printTir(body);
-      const decoded = parseTir(bytes);
-      assert.equal(decoded.kind, "parsed");
-      assert.equal(printTir(decoded.value), bytes);
-      assert.equal(decoded.value.params[0].tsonic.receiverField, placement);
       const { receiverField, ...withoutProperty } = property.tsonic;
       const crossed = { ...body, params: [
         { ...property, tsonic: withoutProperty }, { ...ordinary, tsonic: { ...ordinary.tsonic, receiverField } },
@@ -1598,23 +1564,19 @@ test("Checked super preserves its direct applied base, original constructor and 
   }
   assert.notEqual(calls[0].tsonic.application.value.candidates.value, calls[1].tsonic.application.value.candidates.value);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const printed = fixture.hir.printHir(checked);
-  const decoded = fixture.hir.parseHir(printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.ok(printed.includes("targetClass="));
-  assert.equal(fixture.hir.parseHir(printed.replace("targetClass=", "allocated=")).kind, "invalid-text");
-  const verify = source => fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, source);
+  const decoded = structuredClone(checked);
+  const verify = source => fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, source);
   assert.deepEqual(verify(checked), []);
-  const byId = new Map(fixture.hir.indexSyntaxTree(decoded.value.tree).map(node => [node.id, node]));
+  const byId = new Map(fixture.hir.indexSyntaxTree(decoded.tree).map(node => [node.id, node]));
   const chosen = byId.get(calls[0].id);
   const twin = byId.get(calls[2].id);
   const crossed = twin.tsonic.application.value;
   const chosenApplication = chosen.tsonic.application.value;
   chosenApplication.selection = crossed.selection;
   chosenApplication.resolvedSignature = crossed.resolvedSignature;
-  const chosenOwner = decoded.value.bodies.find(body => body.body === child.members.nodes[0].tsonic.body);
+  const chosenOwner = decoded.bodies.find(body => body.body === child.members.nodes[0].tsonic.body);
   chosenOwner.candidateLists[chosenApplication.candidates.value].candidates[0].appliedSignature = crossed.resolvedSignature;
-  for (const separate of [checked, decoded.value]) assert.equal(verify(separate).some(row => row.rule === "candidate-endpoints"
+  for (const separate of [checked, decoded]) assert.equal(verify(separate).some(row => row.rule === "candidate-endpoints"
     && row.detail[0].value === "a base initializer must retain its direct checked base, original constructor and void result"), true);
 });
 
@@ -1765,22 +1727,19 @@ test("inherited Checked construction preserves the original constructor independ
   assert.equal(implicitTerminal.declaration, null);
   assert.deepEqual(implicitTerminal.owner, { kind: "item", value: implicitSelection.originalOwner });
 
-  const text = fixture.hir.printHir(checked);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
   const verify = change => {
-    const decoded = fixture.hir.parseHir(text);
-    assert.equal(decoded.kind, "parsed");
-    const application = decoded.value.tree.statements.nodes[5].body.statements.nodes[0].expression.tsonic.application.value;
+    const decoded = structuredClone(checked);
+    const application = decoded.tree.statements.nodes[5].body.statements.nodes[0].expression.tsonic.application.value;
     assert.deepEqual(application.selection, explicitSelection);
     change(application);
-    return fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).map(row => row.rule);
+    return fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked).map(row => row.rule);
   };
   assert.deepEqual(verify(() => {}), []);
   assert.deepEqual(verify(application => { application.selection = null; }), ["candidate-endpoints"]);
   assert.deepEqual(verify(({ selection }) => { selection.originalSignature = selection.offer; }), ["candidate-endpoints"]);
   assert.deepEqual(verify(({ selection }) => { selection.offer = selection.originalSignature; }), ["candidate-endpoints"]);
   assert.deepEqual(verify(({ selection }) => { selection.originalOwner = implicitSelection.originalOwner; }), ["candidate-endpoints"]);
-  assert.equal(fixture.hir.parseHir(text.replace("selection=HirConstructSelection", "authoredOffers=HirConstructSelection")).kind !== "parsed", true);
 });
 
 test("a decoded construction cannot borrow a resolved constructor and class from another invocation", async () => {
@@ -1791,18 +1750,16 @@ test("a decoded construction cannot borrow a resolved constructor and class from
     export function left(value: boolean) { return new Left(value); }
     export function right(value: boolean) { return new Right(value); }
   `);
-  const text = fixture.hir.printHir(checked);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
   const verify = change => {
-    const decoded = fixture.hir.parseHir(text);
-    assert.equal(decoded.kind, "parsed");
-    const [, , left, right] = decoded.value.tree.statements.nodes;
+    const decoded = structuredClone(checked);
+    const [, , left, right] = decoded.tree.statements.nodes;
     const first = left.body.statements.nodes[0].expression;
     const second = right.body.statements.nodes[0].expression;
     const listOf = (owner, application) =>
-      decoded.value.bodies.find(body => body.body === owner.tsonic.body).candidateLists[application.candidates.value];
+      decoded.bodies.find(body => body.body === owner.tsonic.body).candidateLists[application.candidates.value];
     change(first, second, listOf(left, first.tsonic.application.value), listOf(right, second.tsonic.application.value));
-    return fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).map(row => [row.rule, row.detail[0].value]);
+    return fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked).map(row => [row.rule, row.detail[0].value]);
   };
   const failure = [["candidate-endpoints", "a construction must retain its actual checked class result and selected signature"]];
   assert.deepEqual(verify(() => {}), []);
@@ -2034,9 +1991,8 @@ test("Checked class predicates retain the exact authored operand and nominal dec
     export function isFailure(value: unknown): boolean { return value instanceof Failure; }
     export function isPeer(value: unknown): boolean { return value instanceof Peer; }
   `);
-  const decoded = fixture.hir.parseHir(fixture.hir.printHir(checked));
-  assert.equal(decoded.kind, "parsed");
-  for (const artifact of [checked, decoded.value]) {
+  const decoded = structuredClone(checked);
+  for (const artifact of [checked, decoded]) {
     const [failure, peer, failureTest, peerTest] = artifact.tree.statements.nodes;
     assert.notEqual(failure.tsonic.definition, peer.tsonic.definition);
     for (const [callable, target] of [[failureTest, failure], [peerTest, peer]]) {

@@ -1,5 +1,5 @@
 import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, TextParseResult, UnitRef, Violation } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, UnitRef, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
 import type { TypeBinding, TypeTerm } from "../ir-types/contract.js";
@@ -5218,42 +5218,9 @@ export type HirSite =
   | { readonly kind: "node"; readonly node: SourceNodeRef }
   | { readonly kind: "body"; readonly body: BodyId };
 
-export type PrintHir = (module: HirModule) => string;
-export type ParseHir = (text: string) => TextParseResult<HirModule>;
 
 export type CheckedUnopenedDeclaration =
   | FunctionDeclaration<CheckedPhase> | InterfaceDeclaration<CheckedPhase> | TypeAliasDeclaration<CheckedPhase>;
-
-export interface CheckedWireRequest {
-  readonly role: "source-file" | "unopened-declaration" | "expression" | "layout-descriptor" | "layout-selector";
-  readonly ordinal: number;
-  readonly offset: number;
-}
-
-export interface CheckedWireImage {
-  readonly sourceFileOf: (ordinal: number) => SourceFile<CheckedPhase> | null;
-  readonly declarationOf: (ordinal: number) => CheckedUnopenedDeclaration | null;
-  readonly expressionOf: (ordinal: number) => Expression<CheckedPhase> | null;
-  readonly layoutDescriptorOf: (ordinal: number) => ObjectLiteralExpression<CheckedPhase> | null;
-  readonly layoutSelectorOf: (ordinal: number) => ArrowFunction<CheckedPhase> | null;
-}
-
-export interface ParsedCheckedDeclarations {
-  readonly end: number;
-  readonly finish: (requests: readonly CheckedWireRequest[]) => TextParseResult<ClosedCheckedDeclarations>;
-}
-
-export interface ClosedCheckedDeclarations {
-  readonly materialize: () => CheckedWireImage;
-}
-
-export interface PrintedCheckedDeclarations {
-  readonly text: string;
-  readonly wireOf: (node: HirNode) => number | undefined;
-}
-
-export type ParseCheckedDeclarations = (text: string, offset: number) => TextParseResult<ParsedCheckedDeclarations>;
-export type PrintCheckedDeclarations = (roots: readonly HirNode[]) => PrintedCheckedDeclarations;
 
 export interface HirDeclarationScopes {
   readonly module: HirModule;

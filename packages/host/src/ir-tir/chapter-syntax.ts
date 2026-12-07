@@ -4,7 +4,7 @@ import type { InvariantFailure } from "../diag/contract.js";
 import type { NodeList, SyntaxChildSlot } from "../ir-hir/contract.js";
 import { iterateFunctionHeaderSlots, iterateSourceFileHeaderSlots, iterateSyntaxChildSlots, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { LayoutBindingOf, LayoutObservationOf, RawValueTypeOf } from "./contract.js";
-import type { IsLayoutOperandBody, LayoutArgumentSlots, TirFieldOffsetArguments, TirLayoutArguments, TirLayoutArgumentSlot, TirTypedSyntax } from "./contract.js";
+import type { IsLayoutOperandBody, LayoutArgumentSlots, TirFieldOffsetArguments, TirLayoutArguments, TirLayoutArgumentSlot } from "./contract.js";
 import type { AdmitDefaultInitializer, BodyOccurrenceSlots, ChapterStatementSyntax, ChapterSyntaxSlots, DefaultInitializerSlot, DefaultInitializerSyntax, IndexChapterSyntax, ReadChapterSyntaxSlot, TirBodySyntaxOf, TirChapterSyntax, TirChapterSyntaxSlot, TirDefaultInitializer, TirDefaultInitializerRead, TirModuleStatement, TypedPhase } from "./contract.js";
 
 const missingChild: InvariantFailure = { owner: "ir-tir", query: null, origin: null,
@@ -139,14 +139,15 @@ export const readChapterSyntaxSlot: ReadChapterSyntaxSlot = slot => {
   }
 };
 
-function* syntaxSlots(subject: TirTypedSyntax, layout: LayoutArgumentSlots): Generator<TirChapterSyntaxSlot> {
+export const chapterSyntaxSlots: ChapterSyntaxSlots = function* (subject) {
   switch (subject.kind) {
     case "ordinary":
     case "formal":
       yield* iterateSyntaxChildSlots<TypedPhase, TirChapterSyntaxSlot>(subject.node, ordinarySlot,
         parameter => [defaultInitializerSlot(parameter)], (call, field) => {
           const arguments_ = call.arguments;
-          return "kind" in arguments_ ? layout(arguments_) : listSlots(field, arguments_, node => ({ kind: "ordinary", node }));
+          if (!("kind" in arguments_)) return listSlots(field, arguments_, node => ({ kind: "ordinary", node }));
+          return arguments_.kind === "field-offset-quote" ? fieldOffsetSlots(arguments_) : [layoutDescriptorSlot(arguments_)];
         });
       return;
     case "module-root":
@@ -159,11 +160,7 @@ function* syntaxSlots(subject: TirTypedSyntax, layout: LayoutArgumentSlots): Gen
         field => [{ kind: "syntax", fields: [field], read: () => ({ kind: "ordinary", node: subject.node.body }) }]);
       return;
   }
-}
-
-export const chapterSyntaxSlots: ChapterSyntaxSlots = subject => syntaxSlots(subject,
-  args => args.kind === "field-offset-quote" ? fieldOffsetSlots(args) : [layoutDescriptorSlot(args)]);
-export const chapterTransportSlots: ChapterSyntaxSlots = subject => syntaxSlots(subject, layoutArgumentSlots);
+};
 
 export const tirBodySyntaxOf: TirBodySyntaxOf = node =>
   node.kind === "SourceFile" ? { kind: "module-root", node } : { kind: "ordinary", node };

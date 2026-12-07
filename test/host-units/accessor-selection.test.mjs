@@ -617,12 +617,6 @@ test("a named bracket accessor evaluates the actual key once between its receive
 
   const capture = captureSourceBarrier(input);
   assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
-  const hir = fixture.hir;
-  const checked = capture.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const encoded = hir.printHir(checked);
-  const parsed = hir.parseHir(encoded);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(hir.printHir(parsed.value), encoded);
   const typed = typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,

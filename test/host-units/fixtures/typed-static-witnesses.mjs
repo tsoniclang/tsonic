@@ -227,7 +227,7 @@ export async function checkStaticUpdates() {
 export async function checkQualifiedStaticRead() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const freshAdmission = await tirFixtureAdmission();
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
@@ -271,10 +271,6 @@ export async function checkQualifiedStaticRead() {
     const [need] = summary.initialization.points.filter(point => point.kind === "need");
     assert.deepEqual(need.witness, { read: { kind: "body", value: { body: reader.instance.body, node: read.id } }, via: [] });
     assert.deepEqual(summary.arena.cells[need.cell].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "item", value: declaration } } });
-    const typedText = printTir(reader.tir);
-    const parsedTir = parseTir(typedText);
-    assert.equal(parsedTir.kind, "parsed");
-    assert.equal(printTir(parsedTir.value), typedText);
     if (fromImport) {
       const captured = captureSourceBarrier(selected);
       assert.equal(captured.kind, "ok");

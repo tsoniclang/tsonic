@@ -4043,7 +4043,6 @@ for (const argument of ["flag", "(callback = peer, flag)"]) test(`MIR indirect c
   const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `type Callback = (value: boolean) => boolean;
     export function run(callback: Callback, peer: Callback, flag: boolean): boolean { peer(flag); return callback(${argument}); }`, ["run"]);
   const checked = captureSourceBarrier(input);
@@ -4059,10 +4058,6 @@ for (const argument of ["flag", "(callback = peer, flag)"]) test(`MIR indirect c
   assert.equal("activation" in selected.callee, false);
   assert.equal(typed.value.required.operations.some(row => row.kind === "declared" &&
     row.execution.request.definition === selected.callee.decision.api.declaration), false);
-  const text = printTir(body);
-  const decoded = parseTir(text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printTir(decoded.value) === text, true);
 
   const interner = checked.value.types;
   const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),

@@ -54,7 +54,6 @@ test("an ambient module retains its actual ordered members without granting an e
   assert.deepEqual(module.bodies.map(body => body.root.kind), ["SourceFile"]);
   assert.deepEqual(selected.type.tsonic.referencedDefinitions, [entry.tsonic.definition]);
   assert.deepEqual(distinct.type.tsonic.referencedDefinitions, [otherEntry.tsonic.definition]);
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
   const crossed = { ...shapes, tsonic: { ...shapes.tsonic, members: [select.tsonic.definition, otherEntry.tsonic.definition] } };
   const tree = { ...module.tree, statements: { ...module.tree.statements, nodes: [crossed, other, selected, distinct] } };
   const changed = { ...module, tree, bodies: module.bodies.map(body => ({ ...body, root: tree })) };
@@ -79,7 +78,6 @@ test("an exact intrinsic alias marker round trips but cannot close an executable
   assert.equal(selected.kind, "literal");
   assert.deepEqual(selected.value, { kind: "string", value: "MIXED" });
   assert.deepEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table });
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
   const verify = alias => verifyTypeReferences(table, [{ type: identity(alias), site: { kind: "local", body: module.bodies[0].body, local: 0 } }],
     [], { spent: 0, maximum: 1000, exhausted: false });
   assert.deepEqual(verify(ordinary), []);

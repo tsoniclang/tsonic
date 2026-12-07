@@ -522,11 +522,10 @@ test("a finite spread of a checked tuple literal constructs its one product befo
       assert.deepEqual(proof.steps[0].to.path, [{ kind: "parameter", signature: selected.completion.signature, index: 1 }]);
     }
     if (name === "converted") {
-      const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
       const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
       const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
       for (const [print, parse, value] of [
-        [printTir, parseTir, body.tir], [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
+        [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
       ]) {
         const text = print(value);
         const decoded = parse(text);
@@ -1019,7 +1018,7 @@ test("an optional reference store retains the qualified field and the single nat
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
   for (const absence of ["null", "undefined"]) {
@@ -1037,10 +1036,6 @@ test("an optional reference store retains the qualified field and the single nat
     const proof = selected.value.verifierOf(input.snapshot.entryPoint);
     const verify = body => verifyTir(proof, tirReadyReadAdmission(createTypedAccount(input)))(body);
     assert.deepEqual(verify(candidate), { kind: "complete", violations: [] });
-    const text = printTir(candidate);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printTir(decoded.value), text);
     const assignment = candidate.root.statements.nodes[0].expression;
     const operation = assignment.right.tsonic.conversion.operation.decision.operation;
     assert.equal(operation.embedding.conversion, "absence");
@@ -1087,7 +1082,7 @@ test("a nested held field reaches Typed IR through both independently selected s
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { indexSyntaxTree } = await import("../../packages/host/dist/ir-hir/index.js");
-  const { verifyTir, parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function read(first: { child: { flag: boolean } }, other: { child: { flag: boolean } }): boolean {
@@ -1108,10 +1103,6 @@ test("a nested held field reaches Typed IR through both independently selected s
     [["child", "by-reference"], ["flag", "by-reference"]]);
   assert.equal(through[0].read, leaf.expression.tsonic.convertedType);
   assert.deepEqual(verifyTir(proof, tirReadyReadAdmission(createTypedAccount(input)))(body), { kind: "complete", violations: [] });
-  const text = printTir(body);
-  const parsed = parseTir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printTir(parsed.value), text);
 
   const properties = Array.from(indexSyntaxTree(proof.source.tree)).filter(node => node.kind === "PropertySignature" && node.name.text === "flag");
   const sameName = properties.find(node => node.tsonic.declaration.definition !== through[1].primary);
@@ -1301,7 +1292,7 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     function pure(formal: { sibling: boolean; child: { flag: boolean } | null }): boolean { return true; }
@@ -1334,7 +1325,7 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const facts = selected.facts.find(row => row.execution.provided === 1);
   assert.deepEqual(facts.refinements.refinements.map(row => [row.kind, row.guards]), [["proven", [guard.expression.id]]]);
   const { index } = result.value;
-  for (const [value, print, parse] of [[selected.tir, printTir, parseTir], [selected.mir, printMir, parseMir]]) {
+  for (const [value, print, parse] of [[selected.mir, printMir, parseMir]]) {
     const text = print(value);
     const decoded = parse(text);
     assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
@@ -1616,7 +1607,7 @@ test("verified Typed object bindings retain a native absence split and their sep
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -1648,10 +1639,6 @@ test("verified Typed object bindings retain a native absence split and their sep
   assert.equal(child.root === right.initializer.root, true);
   assert.equal(child.completion, right.tsonic.storage);
   assert.deepEqual(child.captures.map(row => row.local), [left.tsonic.declaration.local]);
-  const text = printTir(enclosing);
-  const parsed = parseTir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printTir(parsed.value), text);
   const damaged = structuredClone(enclosing);
   damaged.root.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes[1].tsonic.present = null;
   const proof = result.value.verifierOf(input.snapshot.entryPoint);
@@ -2912,10 +2899,6 @@ test("the source barrier keeps a checked struct marker distinct from an unmarked
   }
   markers(fieldCall).application = original;
   checkedApplication.resolvedSignature = originalSignature;
-  const text = fixture.hir.printHir(module);
-  const parsed = fixture.hir.parseHir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(fixture.hir.printHir(parsed.value), text);
 });
 
 test("real public Host analysis retains an omitted initializer's actual captured boolean mutation", async () => {
@@ -3252,7 +3235,6 @@ test("declaration-only non-null syntax retains the authored wrapper without a ru
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const source = "export interface Shape { [((choice!)!)]: boolean; }";
   const input = { ...analysisInput(fixture, "sdk-minimal", source), snapshot: fixture.projectSnapshot({
     sourceFiles: { "main.ts": source },
@@ -3283,9 +3265,6 @@ test("declaration-only non-null syntax retains the authored wrapper without a ru
       [original, written] = [original.expression, written.expression];
     }
     assert.deepEqual(kinds, ["ParenthesizedExpression", "NonNullExpression", "ParenthesizedExpression", "NonNullExpression", "Identifier"]);
-    const parsed = parseTir(printTir(body));
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printTir(parsed.value), printTir(body));
   }
 });
 
@@ -5908,7 +5887,6 @@ test("checked and published export tables retain a transitive type-only star's a
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { checkedSourceViews } = await import("../../packages/host/dist/pipeline/checked-inputs.js");
-  const { parseHir, printHir } = await import("../../packages/host/dist/ir-hir/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   input.snapshot = fixture.projectSnapshot({ sourceFiles: {
     "main.ts": "export * from './types.js';",
@@ -5932,9 +5910,6 @@ test("checked and published export tables retain a transitive type-only star's a
   assert.deepEqual(root.target, leaf.target);
   assert.deepEqual(checkedOf("types").exports[0], root);
   for (const name of ["values", "mixed"]) assert.deepEqual(checkedOf(name).exports[0], leaf);
-  const decoded = parseHir(printHir(checkedOf("main")));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(decoded.value.exports, [root]);
   const actual = analyzeHostProgram(input);
   assert.equal(actual.kind, "ok");
   assert.deepEqual(actual.value.index.modules.find(row => row.module === input.snapshot.entryPoint).exports, [root]);
@@ -7767,7 +7742,7 @@ test("a selected class predicate reads the original caught value with one MIR op
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
@@ -7808,7 +7783,7 @@ test("a selected class predicate reads the original caught value with one MIR op
   assert.deepEqual(tests[0].value.operation.decision, decision);
   assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "throw"
     && row.terminator.operand.place === call.unwind.exception && row.terminator.unwind.kind === "escape"), true);
-  for (const [value, print, parse] of [[caller.tir, printTir, parseTir], [caller.mir, printMir, parseMir]]) {
+  for (const [value, print, parse] of [[caller.mir, printMir, parseMir]]) {
     const text = print(value);
     const decoded = parse(text);
     assert.equal(decoded.kind, "parsed");
@@ -7855,7 +7830,7 @@ test("a narrowed catch field read checks its original local with the selected cl
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { internType, instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const prepared = await nativeInt32Input(fixture, `
@@ -7887,9 +7862,6 @@ test("a narrowed catch field read checks its original local with the selected cl
     assert.equal(rethrow.expression.tsonic.narrowing, null);
     const verifier = typed.value.verifierOf(input.snapshot.entryPoint);
     const verify = candidate => verifyTir(verifier, tirReadyReadAdmission(createTypedAccount(input)))(candidate);
-    const decoded = parseTir(printTir(body));
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printTir(decoded.value), printTir(body));
     assert.deepEqual(verify(body).violations, []);
     const crossed = structuredClone(body);
     const crossedView = crossed.root.statements.nodes[0].catchClause.block.statements.nodes[0].thenStatement.expression.expression;
@@ -8472,7 +8444,6 @@ test("authored native local updates return the correct snapshot and store only o
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function preUp(value = 1) { return ++value; }
     export function postUp(value = 1) { return value++ + value; }
@@ -8506,11 +8477,8 @@ test("authored native local updates return the correct snapshot and store only o
       const update = postfix ? returned.left : returned;
       const label = `${law} ${position}`;
       const mir = parseMir(printMir(body.mir));
-      const tir = parseTir(printTir(body.tir));
       assert.equal(mir.kind, "parsed", label);
-      assert.equal(tir.kind, "parsed", label);
       assert.equal(printMir(mir.value), printMir(body.mir), label);
-      assert.equal(printTir(tir.value), printTir(body.tir), label);
       assert.equal(update.kind, postfix ? "PostfixUnaryExpression" : "PrefixUnaryExpression", label);
       assert.equal(update.operand.tsonic.access.kind, "read-write", label);
       const type = body.tir.completion;
@@ -8663,7 +8631,7 @@ test("unlabelled break and continue retain their own loop and native successor",
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir: verifyTirOperation } = await import("../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { evaluate, resumeEvaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -8692,14 +8660,12 @@ test("unlabelled break and continue retain their own loop and native successor",
   const verifier = typed.value.verifierOf(module.module);
   const typedBody = [...typed.value.bodies.values()].find(row => row.body === body.instance.body && row.bindings.kind === "instantiated");
   assert.deepEqual(verifyTir(verifier, typedBody), []);
-  const parsed = parseTir(printTir(typedBody));
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printTir(parsed.value), printTir(typedBody));
-  const decodedVerifier = { ...verifier, module: { ...verifier.module,
-    bodies: verifier.module.bodies.map(row => row === typedBody ? parsed.value : row) } };
-  assert.deepEqual(verifyTir(decodedVerifier, parsed.value).map(issue => [issue.rule, issue.site.node]),
+  const independent = structuredClone(typedBody);
+  const independentVerifier = { ...verifier, module: { ...verifier.module,
+    bodies: verifier.module.bodies.map(row => row === typedBody ? independent : row) } };
+  assert.deepEqual(verifyTir(independentVerifier, independent).map(issue => [issue.rule, issue.site.node]),
     typedBody.params.filter(formal => formal.initializer.kind === "ready-default").map(formal => ["nested-template-identity", formal.id]));
-  const outer = parsed.value.root.statements.nodes[1];
+  const outer = independent.root.statements.nodes[1];
   const inner = outer.statement.statements.nodes[0];
   const stop = inner.statement.statements.nodes[0];
   const next = outer.statement.statements.nodes[1].thenStatement;
@@ -8711,7 +8677,7 @@ test("unlabelled break and continue retain their own loop and native successor",
     [next, { body: next.tsonic.target.body, node: inner.id }], [next, { body: initializerId, node: outer.id }]]) {
     const original = transfer.tsonic;
     transfer.tsonic = { target: invalid };
-    const findings = verifyTir(decodedVerifier, parsed.value);
+    const findings = verifyTir(independentVerifier, independent);
     assert.equal(findings.some(issue => issue.rule === "node-reference" && issue.site.node === transfer.id), true);
     transfer.tsonic = original;
   }
@@ -10689,7 +10655,6 @@ test("authored backtick strings without substitutions retain cooked values throu
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const cases = [
     ["empty", "``", ""],
@@ -10701,11 +10666,6 @@ test("authored backtick strings without substitutions retain cooked values throu
   const input = analysisInput(fixture, "sdk-minimal", text, cases.flatMap(([name]) => [name, `${name}Quoted`]));
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
-  const checkedModule = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const checkedText = fixture.hir.printHir(checkedModule);
-  const decoded = fixture.hir.parseHir(checkedText);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(fixture.hir.printHir(decoded.value), checkedText);
   const account = createAccount(input.limits.dataflow);
   const ready = typeSourceBarrier(input, checked.value, account);
   assert.equal(ready.kind, "ok");
@@ -10766,10 +10726,6 @@ test("authored backtick strings without substitutions retain cooked values throu
     }
     assert.deepEqual(template.mir.constants, quoted.mir.constants, name);
     assert.equal(template.mir.blocks.some(block => block.terminator.kind === "call" || block.terminator.kind === "invoke"), false, name);
-    const serialized = printTir(template.tir);
-    const parsed = parseTir(serialized);
-    assert.equal(parsed.kind, "parsed", name);
-    assert.equal(printTir(parsed.value), serialized, name);
     const run = evaluate(deps, template.instance, template.mir, [], "compile-time",
       { query: "constValue", key: [template.instance, "compile-time"] });
     assert.equal(run.kind, "done", name);

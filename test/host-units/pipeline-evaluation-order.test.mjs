@@ -8,7 +8,7 @@ import { valueKind } from "../../packages/host/dist/analyses/body/values.js";
 import { nativeCarrierHoldingOf } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { parseMir, printMir } from "../../packages/host/dist/ir-mir/index.js";
-import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
+import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
@@ -169,9 +169,7 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   const fixed = body("orderFixed");
   assert.deepEqual(["f", "grow", "orderGrow", "orderFixed", "order"].map(name => body(name).mir.blocks.length),
     [1, 3, 6, 5, failure === "abort" ? 11 : 15]);
-  const syntax = parseTir(printTir(grow.tir));
-  assert.equal(syntax.kind, "parsed");
-  const call = syntax.value.root.statements.nodes[0].expression;
+  const call = grow.tir.root.statements.nodes[0].expression;
   const applied = call.tsonic.application.decision;
   const carrier = result.value.index.types.terms[applied.receiver.carrier];
   assert.equal(carrier.kind, "array");

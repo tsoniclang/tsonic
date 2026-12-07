@@ -75,7 +75,7 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const base = await buildNativeInt32Input(fixture, `
     function transport(handle:Promise<Native>):Promise<Native> {return handle;}
     async function fresh(handle:Promise<Native>):Promise<Native> {return await handle;}
@@ -104,10 +104,6 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
   assert.equal(body?.asynchronous, true);
   assert.equal(body.signature, fresh.decision.completion.signature);
   assert.deepEqual(verify(authority, caller), []);
-  const wire = printTir(caller);
-  const decoded = parseTir(wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printTir(decoded.value) === wire, true);
   for (const [callee, value] of [[ordinary, activation], [fresh, null], [fresh, activation === "at-creation" ? "when-first-driven" : "at-creation"]]) {
     const previous = callee.decision.activation;
     try {
@@ -584,7 +580,6 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
   const source = `
@@ -622,7 +617,7 @@ test("selected source rest calls stage the actual array before transfer and reta
     assert.equal(context.arguments.at(-1).kind, "provided");
     if (start.terminator.range === null) empty = { selected, alternative, invoked };
     else range = { selected, alternative, invoked, start, context };
-    for (const [parse, print, artifact] of [[parseMir, printMir, selected.mir], [parseTir, printTir, selected.tir],
+    for (const [parse, print, artifact] of [[parseMir, printMir, selected.mir],
       [parseFacts, printFacts, selected.facts[0]]]) {
       const text = print(artifact);
       const decoded = parse(text);
@@ -717,7 +712,6 @@ const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 test("class static access binds the declaring field and distinguishes name qualification from evaluation", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const elaborate = wiring.elaborate.elaborate;
   const recorded = [];
   tester.mock.method(wiring.elaborate, "elaborate", (deps, input) => {
@@ -725,10 +719,6 @@ test("class static access binds the declaring field and distinguishes name quali
     if (input.typing.kind !== "ready" || result.kind !== "ok" || input.instance.bindings.kind !== "parametric") return result;
     const decisions = input.typing.solution.constraints.filter(row => row.constraint.body === input.body.body && row.decision.kind === "member");
     if (decisions.length === 0) return result;
-    const tirText = printTir(result.value);
-    const parsedTir = parseTir(tirText);
-    assert.equal(parsedTir.kind, "parsed");
-    assert.equal(printTir(parsedTir.value), tirText);
     const root = result.value.root;
     assert.equal(root.kind, "Block");
     const [statement] = root.statements.nodes;
@@ -1686,7 +1676,6 @@ test("excluded executable expressions report only their authored outer Forms occ
 test("type-only import retains its actual declaration and leaves an excluded dependency unopened", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printHir, parseHir } = await import("../../packages/host/dist/ir-hir/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const root = "/project/node_modules/dependency";
   const dependency = fixture.moduleOf(fixture.packageOf(root), "index.ts");
@@ -1708,10 +1697,6 @@ test("type-only import retains its actual declaration and leaves an excluded dep
   const annotation = checked.tree.statements.nodes[0].type;
   assert.equal(annotation.kind, "ImportType");
   assert.deepEqual(annotation.tsonic.referencedDefinitions, [upstream.tsonic.definition]);
-  const checkedWire = printHir(checked);
-  const decodedHir = parseHir(checkedWire);
-  assert.equal(decodedHir.kind, "parsed");
-  assert.equal(printHir(decodedHir.value), checkedWire);
   const good = analyzeHostProgram(input);
   assert.equal(good.kind, "ok", JSON.stringify(good.diagnostics));
   const { index, modules } = good.value;
@@ -2111,7 +2096,6 @@ test("an authored overload retains its native argument payload in the wider impl
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifySelectedArgumentTransport } = await import("../../packages/host/dist/ir-tir/verify-applications.js");
   const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
@@ -2193,10 +2177,6 @@ test("an authored overload retains its native argument payload in the wider impl
   const rejected = verifyMir(crossed, context);
   assert.equal(rejected.kind, "complete");
   assert.equal(rejected.violations.some(row => row.rule === "operation-selected" && row.site.block === selectedCall.id), true);
-  const text = printTir(caller);
-  const decoded = parseTir(text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printTir(decoded.value), text);
   const complete = analyzeHostProgram(selected);
   assert.equal(complete.kind, "ok", complete.diagnostics[0]?.message);
   const chapter = complete.value.modules.find(row => row.module === selected.snapshot.entryPoint);
@@ -2226,7 +2206,7 @@ test("an unexecuted overload keeps a qualified wider result obligation rather th
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { forwardedOverloadOf, parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { forwardedOverloadOf } = await import("../../packages/host/dist/ir-tir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await buildNativeInt32Input(fixture, `
@@ -2254,10 +2234,6 @@ test("an unexecuted overload keeps a qualified wider result obligation rather th
   assert.equal(selection.parameters[0].injection.to, selection.completion.completion);
   assert.equal(selection.parameters[0].injection.alternative, invocation.tsonic.application.deferred.result);
   assert.equal(Object.hasOwn(selection, "result"), false);
-  const text = printTir(template);
-  const parsed = parseTir(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printTir(parsed.value), text);
   const actual = [...typed.value.bodies.values()].find(row => row.body === selection.api.body && row.bindings.kind === "instantiated");
   const authored = checked.value.checked.bodies.get(selection.api.body);
   const placement = fixture.types.readSignature(checked.value.types, actual.signature);
@@ -2278,10 +2254,6 @@ test("an unexecuted overload keeps a qualified wider result obligation rather th
   assert.deepEqual(bound.decision.callee.forwarding, offered.value.evidence);
   assert.equal(bound.decision.callee.decision.result, offered.value.result);
   assert.notEqual(bound.decision.callee.decision.completion.completion, offered.value.result);
-  const boundText = printTir(caller);
-  const decoded = parseTir(boundText);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printTir(decoded.value), boundText);
   assert.deepEqual(verify({ ...proof, advertised: placement }), { kind: "complete", value: null });
   const account = createAccount({ ...selected.limits.dataflow, maximumWork: 2 });
   const stopped = verify({ get selection() { assert.fail("unadmitted selection"); } }, account);
@@ -3141,9 +3113,7 @@ test("real bodyless call, method, construct and index formals retain definitions
     bindingScopesOf: visitBindingScopes(publication, bodyOf, owner => program.descriptions.get(owner).generics) };
   assert.equal(verifyChapter(verifier, publication).length, 0);
   assert.equal(verifyBody(verifier, module).length, 0);
-  const decoded = tir.parseTir(tir.printTir(module));
-  assert.equal(decoded.kind, "parsed");
-  assert.deepEqual(decoded.value.root.statements.nodes[1].node.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
+  assert.deepEqual(module.root.statements.nodes[1].node.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
   for (let index = 0; index < 4; index++) {
     const parameter = declaration.members.nodes[index].parameters.nodes[0];
     const local = parameter.tsonic.local;
@@ -3163,7 +3133,7 @@ test("real bodyless call, method, construct and index formals retain definitions
   assert.equal(empty.expression.tsonic.role, "declaration-name-expression");
   assert.equal(unresolved.expression.tsonic.role, "declaration-name-expression");
   assert.equal("type" in unresolved.expression.tsonic, false);
-  assert.deepEqual(decoded.value.root.statements.nodes[1].node.members.nodes[5].name.tsonic, unresolved.tsonic);
+  assert.deepEqual(module.root.statements.nodes[1].node.members.nodes[5].name.tsonic, unresolved.tsonic);
   const original = unresolved.tsonic;
   unresolved.tsonic = { kind: "declaration", key: { kind: "available", value: { kind: "text", value: "fabricated" } } };
   assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "occurrence-role"), true);
@@ -4512,7 +4482,6 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const tir = await import("../../packages/host/dist/ir-tir/index.js");
   const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
   const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(tir.parseTir(tir.printTir(typed.value)), { kind: "parsed", value: typed.value });
   const moduleSource = program.checked.bodies.find(candidate => candidate.root.kind === "SourceFile");
   const moduleGroup = program.inputs.groups.find(candidate => candidate.bodies.includes(moduleSource.body));
   const moduleSolved = program.database.run(program.queries.solutionOf, moduleGroup.id);
@@ -4821,7 +4790,6 @@ test("throwing an actual string formal retains the value channel without a retur
   const tir = await import("../../packages/host/dist/ir-tir/index.js");
   const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
   const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.equal(isDeepStrictEqual(tir.parseTir(tir.printTir(result.value)), { kind: "parsed", value: result.value }), true);
 });
 
 test("a numeric assignment with an already matching base retains one literal-fit flow at its authored destination", () => {
@@ -5723,7 +5691,6 @@ test("native range construction has one inferred or contextual carrier and an or
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyArrayConstruction } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const run = async (annotation, expression, grant = true) => {
     const source = `export function ranged(xs: Native[], value: Native): Native {
@@ -5764,10 +5731,6 @@ test("native range construction has one inferred or contextual carrier and an or
     assert.equal(plan.operands[1], range.expression.tsonic.convertedType);
     assert.deepEqual([plan.operands[0], plan.operands[2]], [result.element, result.element]);
     assert.deepEqual(plan.operation.parts.map(row => row.embedding?.kind ?? null), ["conversion", null, "identity"]);
-    const wire = printTir(body);
-    const parsed = parseTir(wire);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printTir(parsed.value), wire);
     const source = typed.value.sourceNodeOf({ kind: "body", value: { body: body.body, node: body.root.id } });
     const verify = (root, admit, facts = native) => {
       const found = [];
@@ -6125,7 +6088,6 @@ test("actual selected member constraints retain their checked origins and distin
 test("qualified static method applications retain the actual method binding without passing an instance receiver", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const box = `class Box<Item> {
     static choose<Value>(value:Value):Value { return value; }
   }`;
@@ -6160,13 +6122,6 @@ test("qualified static method applications retain the actual method binding with
     assert.equal(terminal.callee.resolution.decision.api.declaration, application.callee.decision.api.declaration);
     assert.deepEqual([terminal.callee.kind, terminal.receiver], ["direct", null]);
     assert.equal(terminal.tir.node, call.id);
-    const text = printTir(body.tir);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printTir(decoded.value) === text, true);
-    const bare = text.replace(`ClassCallQualifier(node=n:${application.receiver.node}, sequenceTerminal=null)`, `n:${application.receiver.node}`);
-    assert.notEqual(text, bare);
-    assert.equal(parseTir(bare).kind, "invalid-text");
   }
   assert.notEqual(chosen[0], chosen[1]);
   const held = analysisInput(fixture, "sdk-minimal", `${box}
@@ -6181,7 +6136,6 @@ test("qualified static method applications retain the actual method binding with
 test("a sequenced static class qualifier evaluates its prefix once before the argument", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box<T> { static choose<U>(value:U):U { return value; } }
     function first(fail:boolean, value:string):string { if (fail) throw value; return value; }
@@ -6234,13 +6188,6 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
     assert.equal(terminator.receiver, null);
   }
   assert.equal(row.mir.locals.some(local => result.value.index.types.terms[local.storage].facet === "value"), false);
-  for (const [text, parse, print] of [
-    [printTir(row.tir), parseTir, printTir],
-  ]) {
-    const decoded = parse(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(print(decoded.value) === text, true);
-  }
   const elaborate = wiring.elaborate.elaborate;
   const crossed = tester.mock.method(wiring.elaborate, "elaborate", (deps, request) => {
     const selected = elaborate(deps, request);
@@ -6461,7 +6408,6 @@ test("Rules joins actual class methods and accessor arms to their reached implem
 test("a bundled well-known class key retains one value decision without a runtime receiver lookup", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "es2024", `
     class Sample { [Symbol.iterator]():boolean { return true; } }
     export function run():boolean { return true; }
@@ -6483,11 +6429,6 @@ test("a bundled well-known class key retains one value decision without a runtim
   assert.equal(term.kind, "literal");
   assert.deepEqual(term.value, { kind: "unique-symbol", declaration: name.tsonic.key.declaration });
   assert.equal(selected.mir.blocks.some(block => block.terminator.tir.node === name.expression.id), false);
-  const bodyText = printTir(selected.tir);
-  const decoded = parseTir(bodyText);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
-  assert.equal(printTir(decoded.value), bodyText);
-  assert.deepEqual(keyOf(decoded.value).expression.tsonic, name.expression.tsonic);
 });
 
 test("bundled Iterable close retains its actual optional formal after applying an absence-admitting type", async () => {
@@ -6526,7 +6467,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
   const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
   const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
@@ -6683,11 +6624,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         assert.equal(plan.role, "iterator");
         assert.equal(plan.calls.next.signature, reached[1].signature);
         assert.deepEqual(plan.results, actual.resultArms);
-        const wire = printTir(body);
-        const decoded = parseTir(wire);
-        assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
-        assert.equal(printTir(decoded.value), wire);
-        assert.deepEqual(decoded.value.root.statements.nodes[0].tsonic, plan);
+        const priorPlan = structuredClone(plan);
         if (native) {
           const publication = fixture.types.exportTypes(types, input.limits.instantiation);
           assert.equal(publication.kind, "complete");
@@ -6747,7 +6684,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
             done: arm.done.kind === "read" ? { ...arm.done, member: rewriteRead(arm.done.member) } : arm.done,
             value: arm.value === null ? null : rewriteRead(arm.value),
           })));
-          assert.equal(printTir(body), wire);
+          assert.deepEqual(plan, priorPlan);
           assert.deepEqual(project(full.work, full.records).outcome, full.outcome);
           for (const [work, records] of [
             ...Array.from({ length: full.work }, (_, cap) => [cap, full.records]),
@@ -6803,7 +6740,7 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
   const { parseDependencyInventory, printDependencyInventory } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const verify = await tirFixtureBodyVerifier(verifyTir);
   for (const getters of [false, true]) {
     const members = getters ? "get done():false{return false;} get value():boolean{return true;}"
@@ -6831,9 +6768,6 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
     const calls = loop.tsonic.calls;
     assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.getter?.endpoint.body ?? null]),
       ["done", "value"].map((member, index) => [0, member, getters ? declarations[index].tsonic.body : null]));
-    const decodedBody = parseTir(printTir(caller));
-    assert.equal(decodedBody.kind, "parsed");
-    assert.deepEqual(decodedBody.value.root.statements.nodes.find(node => node.id === loop.id).tsonic.calls.reads, calls.reads);
     const authority = typed.value.verifierOf(input.snapshot.entryPoint);
     assert.deepEqual(verify(authority, caller), []);
     if (getters) {
@@ -8025,7 +7959,7 @@ test("indexed for-of publishes its actual native cursor, element binding and con
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "es5", `
     export function run(input: readonly boolean[]): boolean {
       outer: for (const value of input) {
@@ -8057,11 +7991,6 @@ test("indexed for-of publishes its actual native cursor, element binding and con
   assert.equal(cursor.kind, "primitive");
   assert.equal(cursor.primitive, input.snapshot.nativeFacts.arrayExtents.find(row => row.carrier === "array").result);
   assert.notEqual(plan.index.key, plan.index.read);
-  const wire = printTir(body);
-  const decoded = parseTir(wire);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
-  assert.equal(printTir(decoded.value), wire);
-  assert.deepEqual(decoded.value.root.statements.nodes[0].statement.tsonic, plan);
   const verify = await tirFixtureBodyVerifier(verifyTir);
   const authority = ready.value.verifierOf(input.snapshot.entryPoint);
   assert.deepEqual(verify(authority, body), []);
@@ -8192,7 +8121,7 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const mir = await import("../../packages/host/dist/ir-mir/index.js");
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -8231,7 +8160,6 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   assert.equal("activation" in slot.callee, false);
   assert.match(slot.callee.decision.api.declaration, /;Box\/read\]$/u);
   assert.notEqual(slot.callee.decision.api.body, null);
-  assert.deepEqual(parseTir(printTir(typed)), { kind: "parsed", value: typed });
 
   const itemOf = definition => {
     const reference = source.checked.declarationSourceOf(definition);

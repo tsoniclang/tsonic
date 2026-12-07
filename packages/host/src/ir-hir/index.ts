@@ -1,4 +1,4 @@
-import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, ParseHir, PrefixOperatorOf, PrintHir, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, VerifyHir, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
+import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, PrefixOperatorOf, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, VerifyHir, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
 import { childrenOfSyntax as children, iterateChildrenOfSyntax as iterateChildren, iterateSyntaxChildEdges as iterateEdges } from "./children.js";
 import type { IterateFunctionHeaderSlots, IterateParameterHeaderSlots, IterateSourceFileHeaderSlots, IterateSyntaxChildSlots,
   PrepareFunctionHeader, PrepareSourceFileHeader, PrepareSyntaxArgumentList, PrepareSyntaxStructure } from "./contract.js";
@@ -18,9 +18,6 @@ import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifie
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
-import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
-import { parseCheckedDeclarations as parseChecked, parseHir as parse } from "./parse.js";
-import { printCheckedDeclarations as printChecked, printHir as print } from "./print.js";
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf, verifyHir as verify } from "./verify.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyOrdinal,
@@ -133,10 +130,6 @@ export const unparenthesizedExpression: UnparenthesizedExpression = unparenthesi
 export const checkedResultLiteralOf: CheckedResultLiteralOf = resultLiteral;
 export const checkedContextualTupleAssertionOf: CheckedContextualTupleAssertionOf = contextualTupleAssertion;
 export const visitCheckedInferredTupleProducts: VisitCheckedInferredTupleProducts = visitInferredTupleProducts;
-export const parseHir: ParseHir = parse;
-export const printHir: PrintHir = print;
-export const parseCheckedDeclarations: ParseCheckedDeclarations = parseChecked;
-export const printCheckedDeclarations: PrintCheckedDeclarations = printChecked;
 export const verifyHir: VerifyHir = verify;
 export const deriveDeclarationScopes: DeriveDeclarationScopes = declarationScopes;
 export const readSyntaxBindingScope: ReadSyntaxBindingScope = syntaxBindingScope;

@@ -15,7 +15,7 @@ import type { IndexDecision } from "../ir-infer/contract.js";
 import { integerEmbeddingMatches, intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
-import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
+import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, tirStructureSyntax, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
 import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyNativeMethodSignature, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
@@ -24,7 +24,7 @@ import { sameSourceFileHeader } from "./syntax-compare-values.js";
 import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
 import { checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
-import { createTirLayouts } from "./text-model.js";
+import { createTirVisitPlans } from "./visit-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
 import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
 import { verifyConstruction } from "./verify-construction.js";
@@ -1039,8 +1039,18 @@ export const tirOperationsOf: TirOperationsOf = (input, instance) => {
   const body = input.bodyOf(instance);
   if (body === null) throw new TypeError("The operation inventory requires its actual verified typed body.");
   const boundary = readSourceBoundary(body.body, input.source, input.nodeOf);
-  const structure = inspectTirStructure(body, createTirLayouts(), boundary.nestedRoots);
-  return collectTirSemantics(structure, body.body).operations.map(({ value, node }) =>
+  const roots: TirTypedSyntax[] = body.params.map(node => ({ kind: "formal", node }));
+  roots.push(tirBodySyntaxOf(body.root));
+  const opens = (node: TirSyntaxOccurrence): boolean => node === body.root || !boundary.nestedRoots.has(node.id);
+  const visited = indexChapterSyntax(roots, function* (entry) {
+    if (opens(entry.node)) yield* chapterSyntaxSlots(entry);
+  }, () => true);
+  function* occurrences(): Generator<TirTypedSyntax> {
+    for (const entry of visited) {
+      if (entry.kind !== "checked" && entry.node.kind !== "ExcludedExpression" && opens(entry.node)) yield entry;
+    }
+  }
+  return collectTirSemantics(occurrences(), body.body).operations.map(({ value, node }) =>
     ({ operation: value, node: { body: body.body, node: node.id }, origin: node.origin }));
 };
 
@@ -1305,7 +1315,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   };
   const boundary = owner.kind === "chapter" ? readSourceBoundary(body.body, owner.input.source, input.nodeOf)
     : sourceBoundary(owner.input.execution.checked, { get: owner.input.source.bodyOf }, input.nodeOf);
-  const structure = inspectTirStructure(body, createTirLayouts(), boundary.nestedRoots);
+  const structure = inspectTirStructure(body, createTirVisitPlans(), boundary.nestedRoots);
   const inventory = owner.kind === "chapter" ? verifySourcePreservation(body, owner.input.source, owner.input.module, boundary, emit)
     : verifySourcePairing(body, owner.input.source.module, { get: owner.input.source.nodeAt,
       has: node => owner.input.source.nodeAt(node) !== undefined }, boundary, null, emit);
@@ -1321,7 +1331,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   const classQualifier = sourceClassQualifierOf(input, admit);
   const names = verifyDeclarationNames(structure.nodes, inventory.sourceNodes, classQualifier, admit, emit);
   if (names !== null) return { kind: "resource-stop", stop: names };
-  const semantics = collectTirSemantics(structure, body.body);
+  const semantics = collectTirSemantics(tirStructureSyntax(structure), body.body);
   verifyBodyRecords(body, inventory.original, emit);
   if (inventory.original !== undefined) {
     const end = verifyBodyEnd(input, inventory.original, body, admit);
@@ -2492,7 +2502,7 @@ export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
     }
     stops.add(body.root.id);
   }
-  const structure = inspectTirStructure(module, createTirLayouts(), stops);
+  const structure = inspectTirStructure(module, createTirVisitPlans(), stops);
   for (const node of structure.excluded)
     emit("kind-children-shape", node, "An excluded source expression cannot occupy a Typed syntax slot.");
   const moduleNodes = chapterNodes(module, emit);

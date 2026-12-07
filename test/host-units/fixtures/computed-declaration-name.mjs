@@ -132,7 +132,6 @@ export async function checkParenthesizedComputedDeclarationNames() {
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
   const { verifyDeclarationNames } = await import("../../../packages/host/dist/ir-tir/verify-instances.js");
-  const { printTir, parseTir } = await import("../../../packages/host/dist/ir-tir/index.js");
   const source = 'export interface Shape { [( ("packed") )]: boolean; }'
     + 'export function echo(value: boolean): boolean { return ((value)); }';
   const input = analysisInput(fixture, "sdk-minimal", source, ["echo"]);
@@ -173,7 +172,6 @@ export async function checkParenthesizedComputedDeclarationNames() {
   assert.ok(template);
   assert.deepEqual(moduleBody.mir.constants, []);
   assert.equal(moduleBody.mir.blocks.every(block => block.statements.length === 0), true);
-  assert.deepEqual(parseTir(printTir(moduleBody.tir)), { kind: "parsed", value: moduleBody.tir });
   const projected = instantiate(index, { ...module, bodies: module.bodies.filter(row => row !== moduleBody) },
     { kind: "tir", body: template.instance.body }, moduleBody.instance.bindings.bindings, input.limits.instantiation);
   assert.equal(projected.kind, "instantiated");
@@ -200,7 +198,6 @@ export async function checkCallShapedComputedDeclarationName() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
-  const { parseTir, printTir } = await import("../../../packages/host/dist/ir-tir/index.js");
   const source = 'export interface Box { [(pick("field"))]: boolean; }'
     + 'export function identity(value: boolean): boolean { return value; }'
     + 'export function invoke(value: boolean): boolean { return identity(value); }';
@@ -258,7 +255,6 @@ export async function checkCallShapedComputedDeclarationName() {
     new Set([called.instance.body, caller.instance.body, moduleBody.instance.body]));
   assert.deepEqual(moduleBody.mir.constants, []);
   assert.equal(moduleBody.mir.blocks.every(block => block.statements.length === 0 && block.terminator.kind !== "call"), true);
-  assert.deepEqual(parseTir(printTir(moduleBody.tir)), { kind: "parsed", value: moduleBody.tir });
   const template = module.bodies.find(row => row.kind === "template" && row.instance.body === moduleBody.instance.body);
   assert.ok(template);
   const activationOf = body => readyModuleStatements(body.root)[2].body.statements.nodes[0].expression.tsonic.application.decision.callee.activation;

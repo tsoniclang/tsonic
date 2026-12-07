@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { indexSyntaxTree, parseHir, printHir } from "../../packages/host/dist/ir-hir/index.js";
+import { indexSyntaxTree } from "../../packages/host/dist/ir-hir/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { parseTir, printTir } from "../../packages/host/dist/ir-tir/index.js";
 import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
@@ -32,13 +31,6 @@ test("the checked native extent retains the exact mutable or readonly receiver d
       assert.deepEqual(checked.tsonic.selectedMember, captured.value.checked.declarationSourceOf(original).value, receiver);
       observations.push(original);
     }
-    const wire = printHir(module);
-    const parsed = parseHir(wire);
-    assert.equal(parsed.kind, "parsed", receiver);
-    assert.equal(printHir(parsed.value) === wire, true, receiver);
-    const copied = indexSyntaxTree(parsed.value.tree).find(node => node.kind === "PropertyAccessExpression");
-    assert.equal(copied.tsonic.role, role, receiver);
-    if (role === "array-extent") assert.deepEqual(copied.tsonic.selectedMember, checked.tsonic.selectedMember, receiver);
   }
   assert.notEqual(observations[0], observations[1]);
 });
@@ -90,7 +82,7 @@ test("a native extent reads the original receiver once and uses the independentl
     const place = body.mir.places[operand.place];
     assert.equal(place.base.kind, "local");
     assert.deepEqual(body.mir.locals[place.base.local].source, property.expression.tsonic.resolution.local);
-    for (const [write, read, value] of [[printTir, parseTir, body.tir], [printMir, parseMir, body.mir]]) {
+    for (const [write, read, value] of [[printMir, parseMir, body.mir]]) {
       const wire = write(value);
       const parsed = read(wire);
       assert.equal(parsed.kind, "parsed", receiver);
@@ -179,10 +171,6 @@ test("selected string extent preserves the primitive source, exact operand and U
     const sourceDeclaration = row.name.tsonic.origins.value[0].declaration;
     assert.deepEqual(row.tsonic.selectedMember, source.value.checked.declarationSourceOf(sourceDeclaration).value);
   }
-  const wire = printHir(module);
-  const decoded = parseHir(wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printHir(decoded.value) === wire, true);
   const other = captureSourceBarrier(analysisInput(fixture, "es5", `
     type Box = { readonly length: number };
     export function ordinary(box: Box): number { return box.length; }
@@ -215,7 +203,6 @@ test("selected string extent preserves the primitive source, exact operand and U
     const unit = { request: { query: "mirBody", key: instanceKey(identity) }, position: { kind: "result" } };
     const lowered = lowerToMir(lowerMirDeps(run, unit), actual, [], [count]);
     assert.equal(lowered.kind, "ok", name);
-    compareArtifact(actual, printTir, parseTir);
     const candidate = compareArtifact(lowered.value, printMir, parseMir);
     const verify = graph => verifyMir(graph, mirVerificationContext(run, actual, [count]));
     assert.deepEqual(verify(candidate), { kind: "complete", violations: [] }, name);

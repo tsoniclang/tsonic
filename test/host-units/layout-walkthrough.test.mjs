@@ -6,7 +6,7 @@ import { accountFailure, createAccount } from "../../packages/host/dist/dataflow
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
+import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -68,7 +68,6 @@ test("a target default carries its selected declaration and its own checked type
   const verify = () => fixture.verifyChecked(module, captured.value.types, otherModules,
     definition => captured.value.descriptions.get(definition)?.generics ?? null);
   assert.deepEqual(verify(), []);
-  assert.equal(fixture.hir.parseHir(fixture.hir.printHir(module)).kind, "parsed");
   const original = first.defaultValue;
   const retainedApplication = call.tsonic.application.value;
   const originalArguments = retainedApplication.typeArguments;
@@ -414,11 +413,6 @@ test("a selected named extent evaluates the actual immutable initializer through
     assert.equal(runtimeBodies.includes(prepared[0].result.value), false);
     const runtimeRead = runtimeBodies.find(row => row.root.kind === "Identifier" && row.root.text === "SIZE");
     assert.equal(runtimeRead.root.tsonic.resolution.kind, "static");
-    const extentBody = lowered.find(row => row.mir === extent.body).typed;
-    const text = printTir(extentBody);
-    const decoded = parseTir(text);
-    assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-    assert.equal(printTir(decoded.value), text);
 
     entered.length = 0;
     prepared.length = 0;

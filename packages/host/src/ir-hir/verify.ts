@@ -7,10 +7,10 @@ import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, Ch
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
 import { checkedExecutionChannelOf, checkedPromiseCompletionOf } from "./suspension-channels.js";
-import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./text-data.js";
+import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./visit-data.js";
 import { createHirIdentityPaths, hirLexicalBodyRanges, localSourceEntry, localSourceNode, sourceNodeExists, sourceNodeData, validHirIndex, verifyBindingVectors, verifyHirReferences } from "./verify-bindings.js";
 import type { HirBindingRequest, HirIdentityPaths } from "./verify-bindings.js";
-import { createHirSchema, verifyHirCaptures, verifyHirPlaces } from "./verify-captures.js";
+import { verifyHirCaptures, verifyHirPlaces } from "./verify-captures.js";
 import type { HirCaptureReaders } from "./verify-captures.js";
 import { syntaxChildEdges } from "./children.js";
 import { checkedParameterHeadersOf, hasOverloadEndpoints, readCallableTypeSignature, selectedEndpointRoleFaults } from "./endpoints.js";
@@ -1673,7 +1673,6 @@ function literalViolations(inventory: HirInventory, report: HirReport,
 }
 
 export const verifyHir: VerifyHir = (module, context) => {
-  const hirSchema = createHirSchema();
   const violations: Violation<HirRule, HirSite>[] = [];
   const report: HirReport = (rule, site, reason) => { violations.push({ rule, site, detail: [{ kind: "text", value: reason }] }); };
   const paths = createHirIdentityPaths(context);
@@ -1692,7 +1691,7 @@ export const verifyHir: VerifyHir = (module, context) => {
   const readers: HirCaptureReaders = {
     nodeOf: reference => sourceNodeData(reference, module, inventory, context, paths),
   };
-  verifyHirCaptures(inventory.entries, readers, report, hirSchema, requests);
+  verifyHirCaptures(inventory.entries, readers, report, requests);
   verifyHirPlaces(inventory, report);
   violations.push(...verifyBindingVectors(requests, context, reference => readers.nodeOf(reference)?.node ?? null));
   return (violations);

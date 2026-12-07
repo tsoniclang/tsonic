@@ -277,7 +277,7 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   for (const [tuple, formals, count, converts] of [
     ["[boolean, boolean]", "first: boolean, second: boolean, ", 2, false],
@@ -308,12 +308,6 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
     const target = application.callee.activation.body;
     assert.deepEqual(ready.required.operations.filter(row => row.kind === "body" && row.execution.instance.body === target)
       .map(row => row.execution.provided), [count + 1]);
-    const printed = printTir(selected);
-    assert.match(printed, /tsonic=FiniteCallSpread\(\)/u);
-    const decoded = parseTir(printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printTir(decoded.value), printed);
-    assert.notEqual(parseTir(printed.replace("FiniteCallSpread()", "FiniteCallSpread(protocol=null)")).kind, "parsed");
     if (count !== 0) {
       const crossed = structuredClone(selected);
       crossed.root.statements.nodes[0].expression.tsonic.application.decision.callee.decision.parameters[0].component = 1;
@@ -517,7 +511,7 @@ test("authored MIR: array destinations check at the selected time and reuse the 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "es2024", `
     function key() { return 0; }
@@ -566,15 +560,6 @@ test("authored MIR: array destinations check at the selected time and reuse the 
       const { expression } = body.root.statements.nodes[0];
       const index = name === "read" ? expression : expression.left;
       assert.equal(index.tsonic.index.holding, holding, name);
-      if (name === "read") {
-        const text = printTir(body);
-        const parsed = parseTir(text);
-        assert.equal(parsed.kind, "parsed");
-        assert.equal(parsed.value.root.statements.nodes[0].expression.tsonic.index.holding, holding);
-        const missingHolding = text.replace(`, holding="${holding}"`, "");
-        assert.notEqual(missingHolding, text);
-        assert.notEqual(parseTir(missingHolding).kind, "parsed");
-      }
       const sourceProof = ready.verifierOf(body.root.origin.module);
       assert.ok(sourceProof, name);
       const crossed = carrierHolding.map(row => row.carrier === "array"
