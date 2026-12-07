@@ -1169,8 +1169,19 @@ export const verifyRelationalArena = (
       boundary.owner !== null && (!validIndex(boundary.owner, arena.producers.length) || !Object.is(arena.producers[boundary.owner]?.id, boundary.owner))) {
       { const stop = report("producer-resolves", site, "A boundary retains its actual subject and optional mutation-owner producer."); if (stop !== null) return stop; }
     }
-    if (!validIndex(boundary.context, arena.contexts.length) || !Object.is(arena.contexts[boundary.context]?.id, boundary.context)) {
+    const contextId = boundary.context;
+    if (!validIndex(contextId, arena.contexts.length) || !Object.is(arena.contexts[contextId]?.id, contextId)) {
       { const stop = report("context-resolves", site, "A boundary retains its actual value context in the same arena."); if (stop !== null) return stop; }
+    } else if (boundary.kind === "opaque-invocation" && arena.producers[boundary.subject]?.kind === "open-call-result") {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const stop = readCanonical();
+      if (stop !== null) return stop;
+      const expected = canonical?.boundaries[index];
+      if (expected?.kind !== boundary.kind || expected.subject !== boundary.subject || !Object.is(expected.context, contextId)) {
+        const finding = report("context-resolves", site, "An opaque call boundary retains its own invocation and its actual value context.");
+        if (finding !== null) return finding;
+      }
     }
   }
   return { kind: "complete", violations, codeValues };

@@ -12,8 +12,8 @@ type Subjects = Pick<RelationalArena, "producers" | "boundProducers" | "origins"
 type SelectedCallback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
 export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly ValueContext[], handles: number, callbacks: readonly SelectedCallback[],
-  received: ReadonlyMap<BlockId, ReceivedHandles> | null, bindings: BoundProducer[], removedLocals: number):
-  DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[] }> {
+  received: ReadonlyMap<BlockId, ReceivedHandles> | null, bindings: BoundProducer[], removedLocals: number, boundaries: readonly OpenBoundary[]):
+  DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[]; readonly boundaries: readonly OpenBoundary[] }> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
   if (start !== null) return start;
@@ -71,7 +71,32 @@ export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly Val
     if (reserve !== null) return reserve;
     selected.push(id === callback.context ? callback : { ...callback, context: id });
   }
-  return { kind: "complete", value: { contexts, callbacks: selected } };
+  let mapped: OpenBoundary[] | null = null;
+  for (let position = 0; position < boundaries.length; position += 1) {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+    const boundary = boundaries[position];
+    if (boundary?.id !== position) return bodyFrontier("Summary boundaries retain the actual dense arena order.");
+    const original = boundary.context;
+    let id = original <= handles ? original : image.get(original);
+    if (id === undefined) {
+      const value = source[original];
+      if (value?.id !== original) return bodyFrontier("An opaque boundary retains its actual settled call context.");
+      id = valueContextId(contexts.length);
+      const keep = chargeResultEntries(account, id === original ? 2 : 3);
+      if (keep !== null) return keep;
+      contexts.push(id === original ? value : { ...value, id });
+      image.set(original, id);
+    }
+    if (id !== original) {
+      const room = chargeResultEntries(account, 1 + (mapped === null ? 1 + boundaries.length : 0))
+        ?? (mapped === null ? chargeWork(account, boundaries.length) : null);
+      if (room !== null) return room;
+      mapped ??= [...boundaries];
+      mapped[position] = { ...boundary, context: id };
+    }
+  }
+  return { kind: "complete", value: { contexts, callbacks: selected, boundaries: mapped ?? boundaries } };
 }
 
 interface LocalInterval {

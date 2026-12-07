@@ -1096,7 +1096,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (inputFields !== null && inputFields.kind !== "complete") return inputFields;
   const boundarySetup = hasOpenCalls ? chargeResultEntries(account, 3) : null;
   if (boundarySetup !== null) return boundarySetup;
-  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, admitRelations, firstScalarArray, endScalarArrays) : null;
+  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, contexts, admitRelations, firstScalarArray, endScalarArrays) : null;
   const values = valueOrigins(deps, originRows);
   if (values.kind !== "complete") return values;
   const firstLocalProducer = producers.length;
@@ -1901,7 +1901,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const readTarget = read(selected.operand, terminator.callee.resolution.operand, assigned, point);
         if (readTarget !== null) return readTarget;
         const actual = sourceTransport(terminator);
-        const contextRoom = !buildFacts ? null : admitRelations(1, terminator.arguments.length)
+        const contextRoom = !buildFacts ? null : admitRelations(0, terminator.arguments.length)
           ?? chargeResultEntries(account, 3 + 2 * terminator.arguments.length);
         if (contextRoom !== null) return contextRoom;
         const argumentOrigins: ValueArgument[] = [];
@@ -1932,8 +1932,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return bodyFrontier("An actual indirect call needs its settled open result and throw Origins.");
         const target = originsOf(selected.operand);
         if (typeof target !== "number") return target;
-        const context: ValueContext = { id: valueContextId(contexts.length), receiver: null, arguments: argumentOrigins, captures: [] };
-        contexts.push(context);
+        const context: ValueContext = { id: output.context, receiver: null, arguments: argumentOrigins, captures: [] };
+        contexts[context.id] = context;
         const retained = transport.retainValueCall({ operation: terminator, output, subject: target, signature: selected.signature.id,
           provided: selected.provided, at: { kind: "body", execution, point, edge: null }, context, firstLocalBound }, arena,
         (callback, frontier) => {
@@ -2067,8 +2067,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const receiverStop = checkProjectedReceiver(deps, terminator, summary, arena, receiver, receiverApplication);
       if (receiverStop !== null) return receiverStop;
       const references = contextArguments + (receiver === null ? 0 : 1);
+      const openContext = summary.arena.boundaries.length === 0 ? null : transport?.contextOf(terminator) ?? null;
+      if (openContext !== null && typeof openContext !== "number") return openContext;
       const bound = bounded("maximumRelationalRecordsPerBody", arena.cells.length + arena.boundProducers.length
-        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + lifetimeRecords + 1)
+        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + lifetimeRecords + (openContext === null ? 1 : 0))
         ?? bounded("maximumRelationalReferencesPerBody", references, contextReferences);
       if (bound !== null) return bound;
       contextReferences += references;
@@ -2233,7 +2235,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         continue;
       }
       if (held === undefined && terminator.destination !== null) return bodyFrontier("A handle formation retains its own bound context.");
-      const context = held?.context ?? valueContextId(contexts.length);
+      const context = held?.context ?? openContext ?? valueContextId(contexts.length);
       const environment = callCaptureBindings(deps, terminator, callCaptures, originsOf);
       if (environment.kind !== "complete") return environment;
       contexts[context] = { id: context, receiver, arguments: arguments_, captures: environment.value };
@@ -2321,7 +2323,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             });
         }, createdReturn, createdUnwind, immutable, received);
       if (applied.kind !== "complete") return applied;
-      const boundary = transport?.forCall(block.id, terminator, summary) ?? noCallBoundary;
+      const boundary = transport?.forCall(block.id, terminator, summary, context) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;
       const unmet = callNeeds(summary, applied.value.initialization, terminator, cellBindings, assigned, point, terminator, null);
       if (unmet !== null) return unmet;
@@ -2897,8 +2899,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
   }
   const summaryBindings = summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount));
-  const callbackImage = callbacks.length === 0 && formedHandles === null && receivedHandles === null ? null
-    : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects);
+  const summaryBoundaries = summarySubjects?.boundaries ?? boundaries;
+  const callbackImage = callbacks.length === 0 && formedHandles === null && receivedHandles === null && summaryBoundaries.length === 0 ? null
+    : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects, summaryBoundaries);
   if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
   const frontierRows = frontiers.length === 0 ? null : orderedRows(frontiers,
     (left, right) => left.node - right.node || left.subject - right.subject || left.context - right.context, account);
@@ -2907,7 +2910,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),
     producers: summarySubjects?.producers ?? (contexts.length === 1 ? producers : producers.slice(0, producers.length - localSubjects)),
     boundProducers: summaryBindings,
-    origins: summarySubjects?.origins ?? arena.origins, boundaries: summarySubjects?.boundaries ?? boundaries,
+    origins: summarySubjects?.origins ?? arena.origins, boundaries: callbackImage?.value.boundaries ?? summaryBoundaries,
     contexts: callbackImage?.value.contexts ?? [requirePresent(contexts[0],
       { owner: "analyses/body", query: null, origin: null, message: "A scalar boundary projection retains its actual entry context." })] };
   const summary: Summary = { key: { kind: "body", execution }, signature: tir.signature, arena: summaryArena,

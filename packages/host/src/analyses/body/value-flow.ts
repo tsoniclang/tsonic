@@ -856,7 +856,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (result.value.kind === "applied") {
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
           if (returned !== null) return outgoing;
-          const boundary = transport?.forCall(block, terminator, selected) ?? noCallBoundary;
+          const boundary = transport?.forCall(block, terminator, selected, null) ?? noCallBoundary;
           if (typeof boundary !== "function") return outgoing;
           if (selected.returns) {
             if (result.value.received !== null) {

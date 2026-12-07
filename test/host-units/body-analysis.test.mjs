@@ -314,6 +314,9 @@ test("an authored indirect call retains the saved incoming callback and an open 
     assert.equal(callback.signature, call.callee.resolution.decision.completion.signature);
     assert.equal(callback.provided, 1);
     assert.equal(summary.arena.origins[callback.thrown].kind, "open");
+    const thrown = summary.arena.origins[callback.thrown];
+    assert.deepEqual(thrown.boundaries.map(id => summary.arena.boundaries[id].context), [callback.context]);
+    assert.notEqual(callback.context, 0);
     assert.equal(summary.initialization.points.some(point => point.kind === "before" && point.at === callback.at), true);
     return subject.index;
   }), [1, 0]);
@@ -327,6 +330,15 @@ test("an authored indirect call retains the saved incoming callback and an open 
   const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
     limit: "maximumConditionAlternatives", maximum: maximumConditionAlternatives, site: { kind: "none" }, unit: answer.unit })] };
   const check = value => verifySummary(value, context, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  const heldContext = parsed.value.arena.boundaries[0].context;
+  for (const crossed of [0, parsed.value.arena.boundaries[1].context]) {
+    assert.notEqual(crossed, heldContext);
+    parsed.value.arena.boundaries[0].context = crossed;
+    const denied = check(parsed.value);
+    assert.equal(denied.kind, "complete");
+    assert.equal(denied.violations.some(row => row.rule === "summary-finite"), true);
+  }
+  parsed.value.arena.boundaries[0].context = heldContext;
   const exact = check(parsed.value);
   assert.equal(exact.kind, "complete");
   assert.deepEqual(exact.violations, []);
@@ -6472,6 +6484,12 @@ test("opaque native reference calls retain ordered referent effects and the actu
     const discarded = calls.find(call => call.destination === null);
     const actual = summary.arena.boundaries[value.boundaries[0]];
     assert.equal(actual.kind, "opaque-invocation");
+    const facts = selected.facts.find(row => row.execution.provided === summary.key.execution.provided);
+    const returning = facts.origins.invocations.find(row => row.node === returned.tir.node);
+    assert.ok(returning);
+    const invoked = facts.arena.contexts[returning.alternatives[0].context];
+    assert.deepEqual(summary.arena.contexts[actual.context], { ...invoked, id: actual.context });
+    assert.notEqual(actual.context, 0);
     assert.deepEqual(actual.at, { kind: "node", node: { kind: "body", value: returned.tir } });
     if (discarded !== undefined) {
       discardedCalls += 1;
