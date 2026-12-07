@@ -28,16 +28,25 @@ test("the Host package prepares source and hands off only the completed selected
       ...previous.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add"),
     ] };
     let handoffs = 0;
-    const options = input.snapshot.selection.target.options;
+    let selections = 0;
+    const { selection, ...snapshot } = input.snapshot;
+    const options = selection.target.options;
     const inputs = {
-      snapshot: { ...input.snapshot, source: prepared.value, nativeFacts }, limits: input.limits,
+      snapshot: { ...snapshot, source: prepared.value, nativeFacts,
+        get selection() {
+          selections += 1;
+          assert.equal(selections, 1, "the target must reuse the selection captured for analysis");
+          return selection;
+        },
+      }, limits: input.limits,
       extensions: input.extensions,
     };
     const emitted = { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
     const result = host.compilePreparedTarget(inputs, (program, selectedOptions) => {
       handoffs += 1;
       assert.equal(positive, true, "source refusal must not enter the target");
-      assert.equal(selectedOptions === options, true);
+      assert.deepEqual(selectedOptions, options);
+      assert.equal(selectedOptions === options, false);
       const actual = program.modules.find(chapter => chapter.module === input.snapshot.entryPoint);
       const total = program.index.initialization.external.find(entry => entry.name === "total");
       const body = actual.bodies.find(row => row.kind === "selected" && total.definitions.includes(row.tir.owner));
@@ -58,6 +67,7 @@ test("the Host package prepares source and hands off only the completed selected
       }), [20n, 22n]);
       return emitted;
     });
+    assert.equal(selections, 1);
     assert.equal(handoffs, positive ? 1 : 0);
     if (positive) {
       assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
