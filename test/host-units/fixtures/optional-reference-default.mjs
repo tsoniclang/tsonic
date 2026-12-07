@@ -39,8 +39,8 @@ export async function checkOptionalReferenceDefault() {
   assert.equal(converted.role, "initialization");
   assert.equal(converted.operation.decision.operation.embedding.conversion, "union-injection");
   const capture = { absence: false, actors: [{ kind: "capture", index: 0, path: null }] };
-  const initializerFacts = initializer.facts[0];
-  assert.deepEqual(originValue(initializerFacts.arena, initializerFacts.origins.subjects.find(row => row.role === "return").origins), capture);
+  const initializerSummary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === initializer.facts[0].execution);
+  assert.deepEqual(originValue(initializerSummary.arena, initializerSummary.result), capture);
 
   assert.deepEqual(callee.mir.entries.map(entry => entry.provided), [2, 1]);
   const entry = callee.mir.blocks[callee.mir.entries[1].block].terminator;
@@ -95,8 +95,6 @@ export async function checkOptionalReferenceDefault() {
       assert.deepEqual(originValue(facts.arena, value.origins), expected);
     }
     assert.deepEqual(originValue(facts.arena, alternative.result), expected);
-    const returned = facts.origins.subjects.find(row => row.role === "return");
-    assert.equal(returned.origins, alternative.result);
     const summary = index.summaries.find(summary => summary.key.kind === "body"
       && summary.key.execution.instance.body === caller.instance.body && summary.key.execution.provided === 2);
     assert.deepEqual(originValue(summary.arena, summary.result), expected);

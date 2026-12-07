@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
-import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
+import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { InitializationWitness } from "../../ir-facts/contract.js";
 import type { ReferenceArgumentView } from "../../ir-types/contract.js";
@@ -1200,11 +1200,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
-  const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
-  const readIndices = new Map<NodeId, Map<PlaceId, number>>();
-  let initializedCount = 0;
-  const reads: ReadOriginsFact[] = [];
-  const subjects: SubjectOriginsFact[] = [];
   const writes: WriteFact[] = [];
   const activations: BoundActivation[] = [];
   const invocations: InvocationFact[] = [];
@@ -1387,7 +1382,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return null;
   };
   const read = (operand: MirOperand, site: TirSyntaxOccurrence | NodeId | undefined, assigned: AssignedState, point: MirPoint): DataflowStop | null => {
-    const admission = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+    const admission = chargeWork(account, 1);
     if (admission !== null) return admission;
     if (operand.kind === "constant") return null;
     let witness = requirePresent(typeof site === "number" ? source.value.get(site) : site, {
@@ -1453,40 +1448,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (required !== null) return required;
         }
       }
-      const origins = originsOf(operand);
-      if (typeof origins !== "number") return origins;
-      let occurrences = initialized.get(node);
-      if (occurrences === undefined) {
-        const growth = chargeResultEntries(account, 1);
-        if (growth !== null) return growth;
-        occurrences = new Map<PlaceId, InitializationFact>();
-        initialized.set(node, occurrences);
-      }
-      const previous = occurrences.get(operand.place);
-      if (previous === undefined) {
-        const growth = chargeResultEntries(account, 3);
-        if (growth !== null) return growth;
-        initializedCount += 1;
-        occurrences.set(operand.place, { node, place: operand.place, assigned: present });
-        let indices = readIndices.get(node);
-        if (indices === undefined) { indices = new Map(); readIndices.set(node, indices); }
-        indices.set(operand.place, reads.length);
-        reads.push({ node, place: operand.place, origins });
-      } else {
-        const index = requirePresent(readIndices.get(node)?.get(operand.place), { owner: "analyses/body", query: null, origin: null,
-          message: "A repeated actual read retains its existing source-and-place row." });
-        const previousRead = requirePresent(reads[index], { owner: "analyses/body", query: null, origin: null,
-          message: "A repeated actual read retains its actual Origins row." });
-        const joined = joinOrigins(deps, values.value, previousRead.origins, origins, admitUnion);
-        if (typeof joined !== "number") return joined;
-        const growth = chargeResultEntries(account, 2);
-        if (growth !== null) return growth;
-        reads[index] = { ...previousRead, origins: joined };
-        occurrences.set(operand.place, { node, place: operand.place, assigned: previous.assigned && present });
-      }
     }
-    return cell !== null && buildFacts ? need(cell, point, { read: { kind: "body", value: { body: tir.body, node } }, via: [] },
-      assigned.written) : null;
+    if (cell === null || !buildFacts) return null;
+    const retained = chargeResultEntries(account, 2);
+    return retained ?? need(cell, point, { read: { kind: "body", value: { body: tir.body, node } }, via: [] }, assigned.written);
   };
   const sourceTransport = (operation: Extract<MirTerminator, { readonly kind: "call" }>): TirSelectedArguments => {
     const node = callSource(operation.tir);
@@ -2652,7 +2617,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const joined = joinOrigins(deps, values.value, resultOrigins, origins, admitUnion);
         if (typeof joined !== "number") return joined;
         resultOrigins = joined;
-        subjects.push({ node: terminator.tir.node, role: "return", path: null, origins });
         const retained = retainValue(deps, execution, terminator, { block: block.id, statement: null },
           { kind: "return" }, origins, arena, retention, copiedEntries);
         if (retained !== null) return retained;
@@ -2688,16 +2652,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
   }
   if (!buildFacts) return initializationError(deps, execution, directFailures, placedFailure, (causalNeed ?? solved.value.error)?.grounds ?? []);
-  const collection = chargeWork(account, initialized.size + initializedCount) ?? chargeResultEntries(account, initializedCount);
-  if (collection !== null) return collection;
-  const initializationRows: InitializationFact[] = [];
-  for (const occurrences of initialized.values()) for (const row of occurrences.values()) initializationRows.push(row);
-  const initialization = orderedRows(initializationRows, (left, right) => left.node - right.node || left.place - right.place, account);
-  if (initialization.kind !== "complete") return initialization;
-  const readRows = orderedRows(reads, (left, right) => left.node - right.node || left.place - right.place, account);
-  if (readRows.kind !== "complete") return readRows;
-  const subjectRows = orderedRows(subjects, (left, right) => left.node - right.node, account);
-  if (subjectRows.kind !== "complete") return subjectRows;
   const retained = collectRetainedValues(deps, retention);
   if (retained.kind !== "complete") return retained;
   const completion = chargeWork(account, boundarySlots.length + boundProducers.length)
@@ -2817,8 +2771,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (write.kind !== "complete") return write;
     captureEffects.push({ index, reads: read.value, writes: write.value });
   }
-  const value: BodyRoundValue = { facts: { execution, arena, initialization: { reads: initialization.value },
-    origins: { reads: readRows.value, subjects: subjectRows.value, writes, invocations, activations } },
+  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes, invocations, activations } },
     summary: { ...summary, parameters: effects, captures: captureEffects } };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

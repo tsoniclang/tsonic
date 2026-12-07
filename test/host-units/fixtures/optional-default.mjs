@@ -144,10 +144,10 @@ export async function checkOptionalDefault(mode) {
     }
   }
   assert.equal(facts.arena.origins[alternative.result].includesAbsence, absence);
-  const returned = facts.origins.subjects.find(row => row.role === "return");
-  assert.ok(returned);
-  assert.equal(returned.origins, alternative.result);
-  assert.deepEqual(facts.arena.origins[returned.origins].producers, []);
+  const callerSummary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  const returned = callerSummary.arena.origins[callerSummary.result];
+  assert.deepEqual(returned.producers, []);
+  assert.equal(returned.includesAbsence, absence);
   const summary = index.summaries.find(row => summaryKey(row.key) === summaryKey(alternative.summary));
   assert.ok(summary);
   const result = summary.arena.origins[summary.result];

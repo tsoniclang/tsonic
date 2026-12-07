@@ -2927,7 +2927,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, 
     .map(description => [description.definition, description]));
   const bindingScopeOf = definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required");
   const declarations = { modules, types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
-  const rulesDeps = { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
+  const rulesDeps = { types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
     callableFamilyOf: domain.callableFamilyOf,

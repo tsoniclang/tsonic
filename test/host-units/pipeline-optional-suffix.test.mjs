@@ -100,9 +100,9 @@ test("a required prefix and two optional formals keep authored evaluation and pr
         assert.equal(facts.arena.origins[transported.actual].includesAbsence, position === 1);
       }
     }
-    const returned = facts.origins.subjects.find(row => row.role === "return");
-    assert.equal(returned.origins, selected.result);
-    assert.deepEqual(facts.arena.origins[returned.origins].producers, []);
-    assert.equal(facts.arena.origins[returned.origins].includesAbsence, provided !== 3);
+    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    const returned = summary.arena.origins[summary.result];
+    assert.deepEqual(returned.producers, []);
+    assert.equal(returned.includesAbsence, provided !== 3);
   }
 });

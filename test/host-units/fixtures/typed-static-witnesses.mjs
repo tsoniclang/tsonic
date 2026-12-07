@@ -191,8 +191,6 @@ export async function checkQualifiedStaticRead() {
     const load = reader.mir.blocks.flatMap(block => block.statements).find(statement => statement.tir.node === read.id
       && statement.kind === "assign" && statement.value.kind === "use");
     assert.deepEqual(load.value.operand, { kind: "place", place: places[0].id });
-    const [facts] = reader.facts;
-    assert.ok(facts.origins.reads.some(fact => fact.node === read.id && fact.place === places[0].id));
     const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === reader.instance.body);
     const [need] = summary.initialization.points.filter(point => point.kind === "need");
     assert.deepEqual(need.witness, { read: { kind: "body", value: { body: reader.instance.body, node: read.id } }, via: [] });

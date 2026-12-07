@@ -145,10 +145,8 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   };
   const arena = { cells: [], projections: [], producers: [], contexts: [], boundProducers: [], origins: [], boundaries: [] };
   const facts = {
-    execution: { instance, provided: 0 }, arena, liveness: { stores: [], locals: [], bindings: [], captures: [] }, initialization: { reads: [] },
-    refinements: { refinements: [], integers: [], countedLoops: [] },
-    origins: { reads: [], subjects: [], writes: [], invocations: [],
-      activations: [] },
+    execution: { instance, provided: 0 }, arena,
+    origins: { writes: [], invocations: [], activations: [] },
   };
   const published = { kind: "selected", instance, tir, mir, observations: { instance, rows: [] }, facts: [facts] };
   const chapter = { kind: "ready-root", root: tree };

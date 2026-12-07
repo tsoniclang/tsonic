@@ -62,9 +62,10 @@ export async function checkOptionalNoInitializer() {
       const missing = callee.facts.find(row => row.execution.provided === 0);
       assert.ok(missing);
       assert.deepEqual(missing.arena.contexts[0].arguments, [{ kind: "omitted" }]);
-      const returned = missing.origins.subjects.find(row => row.role === "return");
-      assert.equal(missing.arena.origins[returned.origins].includesAbsence, true);
-      assert.deepEqual(missing.arena.origins[returned.origins].producers, []);
+      const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === missing.execution);
+      const returned = summary.arena.origins[summary.result];
+      assert.equal(returned.includesAbsence, true);
+      assert.deepEqual(returned.producers, []);
     } else {
       assert.equal(header.questionToken, null);
       assert.deepEqual(callee.mir.entries.map(entry => entry.provided), [1]);
@@ -206,7 +207,8 @@ export async function checkOptionalReferenceNoInitializer() {
   for (const facts of callee.facts) {
     const [slot] = facts.arena.contexts[0].arguments;
     assert.equal(slot.kind, facts.execution.provided === 0 ? "omitted" : "provided");
-    checkValue(facts.arena, facts.origins.subjects.find(row => row.role === "return").origins, facts.execution.provided === 1);
+    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+    checkValue(summary.arena, summary.result, facts.execution.provided === 1);
   }
   assert.ok(index.dependencyInventory);
   const edges = index.dependencyInventory.dependencies;
@@ -249,7 +251,6 @@ export async function checkOptionalReferenceNoInitializer() {
       assert.equal(source.tsonic.conversion.operation.decision.operation.embedding.conversion, hasReference ? "union-injection" : "absence");
       checkValue(facts.arena, transport.actual, hasReference);
     }
-    assert.equal(facts.origins.subjects.find(row => row.role === "return").origins, invocation.result);
     checkValue(facts.arena, invocation.result, hasReference);
     const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.equal(summary.key.execution.provided, hasReference ? 1 : 0);

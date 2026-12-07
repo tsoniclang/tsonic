@@ -126,12 +126,14 @@ test("a constructed receiver applies the exact selected virtual execution and pu
   const activation = facts.origins.activations.find(row => row.node === call.id && row.point.block === block.id);
   assert.equal(activation.point.statement, null);
   assert.deepEqual(activation.activation, callee.instance);
-  const at = facts.origins.reads.find(row => row.node === call.id && row.place === block.terminator.receiver.place);
   const context = facts.arena.contexts[activation.context];
-  assert.equal(context.receiver, at.origins);
+  const [receiver] = facts.arena.origins[context.receiver].producers;
+  const producer = facts.arena.producers[facts.arena.boundProducers[receiver].producer];
+  assert.equal(producer.kind, "allocation");
   const supplied = block.terminator.arguments[0].operand;
-  const readArgument = facts.origins.reads.find(row => row.node === call.arguments.nodes[0].id && row.place === supplied.place);
-  assert.deepEqual(context.arguments, [{ kind: "provided", origins: readArgument.origins }]);
+  assert.equal(supplied.kind, "place");
+  assert.equal(context.arguments.length, 1);
+  assert.equal(context.arguments[0].kind, "provided");
 });
 
 test("a factory receiver takes its virtual target from the actual returned allocation", async () => {
@@ -447,16 +449,12 @@ test("constructed fields carry their actual reference values through the selecte
     const { index } = result.value;
     const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
     const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
-    const [facts] = caller.facts;
-    const selectedRead = caller.tir.root.statements.nodes.at(-1).expression;
-    const record = facts.origins.reads.find(row => row.node === selectedRead.id);
     const actualFormals = (arena, value) => arena.origins[value].producers.map(id => {
       const producer = arena.producers[arena.boundProducers[id].producer];
       assert.equal(producer.kind, "parameter");
       assert.equal(producer.path, null);
       return producer.index;
     });
-    assert.deepEqual(actualFormals(facts.arena, record.origins), [0]);
     const escaped = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
     assert.deepEqual(actualFormals(escaped.arena, escaped.result), [0]);
     const constructor = chapter.bodies.find(row => row.kind === "selected" && row.mir.places.some(place =>
@@ -1115,8 +1113,6 @@ test("S-7 selects the native constructor and static initialization orders on the
     assert.equal(dependency.target.execution.instance.body, init.tsonic.body);
     const chapter = result.value.modules.find(module => module.module === checked.module);
     const instance = chapter.bodies.find(body => body.kind === "selected" && body.instance.body === dependency.target.execution.instance.body);
-    const [facts] = instance.facts;
-    assert.equal(facts.initialization.reads.some(row => row.node === expectedRead.id), true);
     const selected = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
     const read = selected.initialization.points.find(row => row.kind === "field-need");
     assert.deepEqual(read.witness.read, { kind: "body", value: { body: init.tsonic.body, node: expectedRead.id } });

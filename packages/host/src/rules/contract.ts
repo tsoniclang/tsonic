@@ -6,13 +6,11 @@ import type {
   MemoryEquivalentInput, OperationDecision, OperatorInput,
   CandidateSource, ReachedProtocolInput, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
 } from "../ir-infer/contract.js";
-import type { Libraries } from "../libraries/contract.js";
 import type { MemberSuspension } from "./member-pause.js";
 
 // No synchronous readers of members, signatures, attributes, constants or produced types: a rule's answers arrive in its
 // input (COMPONENTS §3 part 9).
 export interface RulesDeps {
-  readonly libraries: Libraries;
   readonly selectedNativeFacts: SelectedNativeFacts;
   readonly types: TypeInterner;
   readonly typeExpansion: TypeExpansionLimits;

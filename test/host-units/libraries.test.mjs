@@ -464,7 +464,7 @@ function providerEndpoints(fixture, source, packageId) {
   return endpoints.map(endpoint => endpoint.tsonic.definition);
 }
 
-test("admitted provider role readers retain the exact overloaded endpoint and disjoint foreign package", async () => {
+test("provider admission retains exact overloaded endpoints and disjoint foreign package authority", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { input, registrations: [first, foreign] } = providerEndpointInput(fixture, false);
@@ -473,15 +473,6 @@ test("admitted provider role readers retain the exact overloaded endpoint and di
   const [boolean, string] = providerEndpoints(fixture, captured.value, first.packageId);
   const [peerBoolean, peerString] = providerEndpoints(fixture, captured.value, foreign.packageId);
   assert.equal(new Set([boolean, string, peerBoolean, peerString]).size, 4);
-  const { libraries } = captured.value;
-  const [load] = product.libraryRolesOf(libraries, "load");
-  const [store, peerStore] = product.libraryRolesOf(libraries, "store");
-  for (const [actual, claim, definition] of [[load, first.data.roles[0], boolean],
-    [store, first.data.roles[1], string], [peerStore, foreign.data.roles[0], peerBoolean]]) {
-    assert.deepEqual(actual, { ...claim, definition });
-    assert.equal(libraries.sourceRoles.includes(actual), true, "the role reader borrows the original bound row");
-  }
-  assert.equal(product.libraryRoleOf(libraries, foreign.string), null);
   for (const [statement, declaration] of first.data.declaredSummaries.map((statement, index) =>
     [statement, [boolean, string][index]])) {
     const admitted = captured.value.nativeGuaranteeOf(declaration);

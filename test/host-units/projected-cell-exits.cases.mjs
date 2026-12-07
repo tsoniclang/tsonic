@@ -90,8 +90,8 @@ export async function checkReturningField() {
     const live = elected.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
     assert.equal(live.some(body => body.facts.some(facts => facts.arena.cells.some(row => row.role.kind === "projected"
       && row.occurrence.source.kind === "application"))), true);
-    assert.equal(live.some(body => body.facts.some(facts => facts.origins.reads.some(row =>
-      body.mir.places[row.place]?.base.projection?.kind === "field"))), true);
+    assert.equal(live.some(body => body.mir.blocks.some(({ terminator }) => terminator.kind === "return"
+      && terminator.value?.kind === "place" && body.mir.places[terminator.value.place].base.projection?.kind === "field")), true);
   }
 }
 

@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { encodeKey } from "../../packages/host/dist/ids/index.js";
 import { nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
-import { libraryExportKey, verifyAuthoredSummaries } from "../../packages/host/dist/libraries/index.js";
+import { libraryExportKey } from "../../packages/host/dist/libraries/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 
@@ -127,18 +126,17 @@ test("an actual zero-argument callable overload can admit a guarantee without an
   const valid = installedProviders(fixture, { callbacks: [zeroInputCallback] }, { claim: "callable" });
   const captured = captureSourceBarrier(valid.input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const [admitted] = captured.value.libraries.guarantees;
-  assert.equal(admitted.statement === valid.statement, true);
-  const { identity } = valid.statement;
-  const providerModule = captured.value.libraries.sources.flatMap(library => library.modules).find(module =>
-    libraryExportKey({ ...identity, module: module.identity }) === libraryExportKey(identity));
-  assert.ok(providerModule);
-  const callable = providerModule.exports.find(declaration => declaration.id === identity.exportId)
-    ?.signatures.find(signature => signature.id === identity.signatureId);
-  assert.equal(callable?.parameters.length, 1);
-  const formalType = providerModule.types[callable.parameters[0].type];
-  assert.equal(formalType.kind, "function");
-  assert.equal(formalType.signature.parameters.length, 0);
+  const admitted = [...captured.value.descriptions.keys()].map(captured.value.nativeGuaranteeOf)
+    .find(row => row?.statement === valid.statement);
+  assert.ok(admitted);
+  const declaration = captured.value.checked.declarationSourceOf(admitted.declaration);
+  const callable = captured.value.checked.nodeOf(declaration);
+  assert.equal(callable.parameters.nodes.length, 1);
+  const annotation = callable.parameters.nodes[0].type;
+  assert.equal(annotation.kind, "ParenthesizedType");
+  const formalType = annotation.type;
+  assert.equal(formalType.kind, "FunctionType");
+  assert.equal(formalType.parameters.nodes.length, 0);
   const caller = captured.value.modules.find(row => row.module.module === valid.input.snapshot.entryPoint).module;
   for (const site of callerSites(caller).sites) {
     assert.equal(site.tsonic.core.provider.kind, "available");
@@ -156,26 +154,4 @@ test("the registration rejects a zero-input callback claim on a Boolean formal",
   assert.deepEqual(result.diagnostics.map(row => [row.code.name, row.source, row.evidence]), [
     ["TSONIC_LIBRARY_SUMMARY_BINDING_INVALID", "libraries", [libraryExportKey(statement.identity)]],
   ]);
-});
-
-test("authored guarantees reject the noncallable callback claim at its exact slot", async () => {
-  const fixture = await loadFrontFixture();
-  const { input, statement } = installedProviders(fixture, {});
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { libraries } = captured.value;
-  const [guarantee] = libraries.guarantees;
-  assert.equal(guarantee.statement === statement, true);
-  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const provider = callerSites(module).sites[0].tsonic.core.provider;
-  assert.equal(provider.kind, "available");
-  assert.notEqual(provider.value, null);
-  assert.equal(guarantee.declaration, provider.value);
-  const identity = libraryExportKey(statement.identity);
-  assert.deepEqual(verifyAuthoredSummaries(libraries, [statement]), []);
-  const invalidClaim = { ...statement, callbacks: [zeroInputCallback] };
-  const findings = rows => rows.map(({ rule, site, detail }) =>
-    [rule, site.table, site.index, libraryExportKey(site.identity), detail.map(({ kind, value }) => [kind, value])]);
-  const expectedFinding = [["authored-summary-callback-formal-callable", "callback", 0, identity, [["text", encodeKey(0)]]]];
-  assert.deepEqual(findings(verifyAuthoredSummaries(libraries, [invalidClaim])), expectedFinding);
 });

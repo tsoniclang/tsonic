@@ -97,7 +97,6 @@ test("optional native number copies the selected float64 value and keeps supplie
       else assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
       checkOrigins(facts.arena, transport.actual, !hasValue);
     }
-    assert.equal(facts.origins.subjects.find(row => row.role === "return").origins, invocation.result);
     checkOrigins(facts.arena, invocation.result, !hasValue);
     const summary = summaryOf(caller, hasValue ? 1 : 0);
     checkOrigins(summary.arena, summary.result, !hasValue);

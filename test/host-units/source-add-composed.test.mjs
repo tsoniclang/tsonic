@@ -365,10 +365,11 @@ test("named receiver fields retain the bound declaration, by-reference place and
     assert.equal(facts.arena.projections.length, 1);
     assert.equal(projection.projection.kind, "field");
     assert.deepEqual(projection.projection.member.decision, decision);
-    const read = facts.origins.reads.find(row => row.node === access.id);
-    assert.ok(read);
-    assert.equal(selected.mir.places[read.place].base.kind, "place");
-    assert.equal(facts.origins.writes.some(write => write.place === read.place), false);
+    const place = selected.mir.places.find(row => row.base.kind === "place" && row.base.tir.node === access.id);
+    assert.deepEqual(place.base.projection.member.decision, decision);
+    assert.equal(selected.mir.blocks.some(block => block.terminator.kind === "return"
+      && block.terminator.value?.kind === "place" && block.terminator.value.place === place.id), true);
+    assert.equal(facts.origins.writes.some(write => write.place === place.id), false);
   }
 
   const checked = captureSourceBarrier(input);
@@ -677,7 +678,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const deps = pipeline.inferDepsOf({ typeWork, structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
-    rules: { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
+    rules: { types: interner,
       selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION },
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("the requested body is not in the ready module"),
     itemOf: definition => items.get(definition) ?? assert.fail("the requested declaration is not in the ready module"),

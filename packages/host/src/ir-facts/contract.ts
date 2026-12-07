@@ -67,16 +67,6 @@ export interface ExecutionStorageUse {
   readonly suspensionEdges: readonly SuspensionLiveEdge[];
 }
 
-export interface InitializationFact {
-  readonly node: NodeId;
-  readonly place: PlaceId;
-  readonly assigned: boolean;
-}
-
-export interface InitializationFacts {
-  readonly reads: readonly InitializationFact[];
-}
-
 export interface CallFieldBindings {
   readonly lexical: BindingVector;
   readonly scopeOf: (definition: DefId) => BindingScope | null;
@@ -85,19 +75,6 @@ export interface CallFieldBindings {
 export type ProjectCallFields = (account: DataflowAccount, paths: readonly ProjectionPath[], path: ProjectionPathId,
   view: ReferenceArgumentView | null, bindings: CallFieldBindings,
   apply: (field: MemberSelection) => DataflowStop | null) => DataflowResult<boolean>;
-
-export interface ReadOriginsFact {
-  readonly node: NodeId;
-  readonly place: PlaceId;
-  readonly origins: OriginsId;
-}
-
-export interface SubjectOriginsFact {
-  readonly node: NodeId;
-  readonly role: "input" | "value" | "member" | "return" | "receiver";
-  readonly path: ProjectionPathId | null;
-  readonly origins: OriginsId;
-}
 
 export interface WrittenOrigins {
   readonly source: NodeRef | null;
@@ -169,8 +146,6 @@ export interface BoundActivation {
 }
 
 export interface OriginFacts {
-  readonly reads: readonly ReadOriginsFact[];
-  readonly subjects: readonly SubjectOriginsFact[];
   readonly writes: readonly WriteFact[];
   readonly invocations: readonly InvocationFact[];
   readonly activations: readonly BoundActivation[];
@@ -247,14 +222,10 @@ export interface BodyObservations {
 }
 
 
-export interface ExecutionValues {
+export interface BodyFacts {
   readonly execution: Execution;
   readonly arena: RelationalArena;
   readonly origins: OriginFacts;
-}
-
-export interface BodyFacts extends ExecutionValues {
-  readonly initialization: InitializationFacts;
 }
 
 export interface ExecutionDispatchSelection {
