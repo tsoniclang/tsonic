@@ -767,6 +767,11 @@ export interface ExecutionDependencyCoverage {
   readonly count: number;
 }
 
+export interface DeclaredInputSlots {
+  readonly implicitReceiver: boolean;
+  readonly captures: number;
+}
+
 export interface FactsVerificationContext extends MetadataVerificationContext, ObservationVerificationContext {
   readonly limits: AnalysisLimits;
   readonly nativeFacts: SelectedNativeFacts;
@@ -778,10 +783,10 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly entryPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
-  readonly declaredReceiverOf: (definition: DefId) => "getter" | "setter" | "method" | null;
+  readonly declaredInputsOf: (key: Extract<SummaryKey, { readonly kind: "declared" }>) => DeclaredInputSlots | null;
   readonly diagnostics: readonly Diagnostic[];
   readonly bindingDependentOf: (definition: DefId) => boolean | null;
-  readonly captureCount: (key: SummaryKey) => number | null;
+  readonly captureCount: (key: Extract<SummaryKey, { readonly kind: "body" }>) => number | null;
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
   readonly executionValuesOf: (execution: Execution) => ExecutionValues | null;

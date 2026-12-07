@@ -251,6 +251,12 @@ for (const [access, sourceText] of accesses) {
     assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
     const analysis = analyzeTypedSource(input, typed.value, account);
     assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+    for (const entry of typed.value.required.declared.values()) {
+      const key = { kind: "declared", execution: entry.execution };
+      const reader = analysis.value.verification.declaredInputsOf;
+      assert.deepEqual(reader(structuredClone(key)), { implicitReceiver: true, captures: 0 });
+      assert.equal(reader({ ...key, execution: { ...entry.execution, provided: entry.execution.provided === 0 ? 1 : 0 } }), null);
+    }
     const actual = [...analysis.value.facts.values()].find(row => row.execution.instance.body === selected.instance.body);
     assert.ok(actual);
     const encoded = printFacts(actual);

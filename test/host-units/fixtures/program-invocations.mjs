@@ -77,7 +77,7 @@ export function declaredInvocationFixture() {
     ["bindingDependentOf", definition, false], ["declarationSourceOf", definition, { kind: "item", value: { owner: definition, node: 1 } }],
     ["declarationOf", definition, { scope, parameterCount: 0, endpoints: [endpoint] }],
     ["signatureIdOf", [definition, endpoint.role, 0, key.execution.request.bindings], signature],
-    ["captureCount", key, 0],
+    ["declaredInputsOf", key, { implicitReceiver: false, captures: 0 }],
     ["tirBindingScopesOf", { kind: "body", instance: template.instance }, new Array(4).fill(scope)],
     ["tirBindingScopesOf", { kind: "body", instance: selected.instance }, new Array(5).fill(scope)],
   ]) answers.set(encodeContextKey([reader, request]), value);

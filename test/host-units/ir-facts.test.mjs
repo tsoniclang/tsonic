@@ -393,7 +393,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const source = verification.declarationSourceOf(ready.execution.request.definition);
     assert.equal(source?.kind, "item");
     assert.equal(captured.value.checked.nodeOf(source)?.name.text, "isNaN");
-    assert.equal(verification.captureCount(summary.key), 0);
+    assert.deepEqual(verification.declaredInputsOf(summary.key), { implicitReceiver: false, captures: 0 });
+    assert.equal(verification.declaredInputsOf({ kind: "declared", execution: { ...ready.execution, provided: 0 } }), null);
     assert.deepEqual(summary.arena.cells, []);
     const verifySummary = value => completeVerification(product.verifySummary(value, verification,
       { account: verificationAccount(), conditionRefusal }));
@@ -717,7 +718,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       nominalOf: selected => { assert.equal(Object.values(definitions).includes(selected), true, "named nominal declaration inventory");
         return [definitions.layout, definitions.field].includes(selected) ? { kind: "declared", facets: ["instance", "value"] } : null; },
       bindingDependentOf: selected => { assert.equal(Object.values(definitions).includes(selected), true, "actual named dependence inventory"); return selected === definitions.missing ? null : false; },
-      declaredReceiverOf: () => null,
+      declaredInputsOf: () => null,
       captureCount: selected => { assert.equal(selected.kind === "body" && selected.execution.instance.body === body, true, "actual independent capture inventory"); return 0; },
       callbackSignaturesOf: (selected, index) => { const key = callbackKey(selected, index);
         assert.equal(callbackSignatures.has(key), true, "named actual callback signature inventory"); return callbackSignatures.get(key); },
@@ -2480,11 +2481,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const bodyPosition = key => ({ kind: "body", execution: key.execution, point: { block: 0, statement: null }, edge: null });
   const unknownExchange = (key, producer, constraint = null, signatures = [1], invocationOnly = false) => ({ kind: "unknown",
     subject: { owner: summaryOwner(key), producer }, boundary: { owner: summaryOwner(key), boundary: 0 }, signatures, constraint, invocationOnly });
-  const oneDeclaredCallback = (input, supplied) => {
+  const oneDeclaredCallback = (input, supplied, provided = 1, captures = 0) => {
     oneParameter(input, supplied);
-    input.key = { kind: "declared", execution: { request: { definition: definitions.f, endpoint: "api-signature", ordinal: 0, bindings: parametric() }, provided: 1 } };
+    input.key = { kind: "declared", execution: { request: { definition: definitions.f, endpoint: "api-signature", ordinal: 0, bindings: parametric() }, provided } };
     supplied.signatureRequests.set(signatureRequestKey(input.key.execution.request), 0);
-    supplied.context.captureCount = () => 0;
+    const entry = product.summaryKey(input.key);
+    const slots = { implicitReceiver: false, captures };
+    supplied.context.declaredInputsOf = key => product.summaryKey(key) === entry ? slots : null;
     supplied.types.terms.push({ kind: "callable", calls: [1], constructs: [] });
     supplied.types.signatures.push(signature(1, [parameter(definitions.capture)], null, definitions.callee));
     supplied.types.signatures[0].parameters[0].type = 3;
@@ -3558,9 +3561,9 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.result = 0;
     supplied.scopeRows.summary = [];
   };
-  const formalCallback = (input, supplied) => {
+  const formalCallback = (input, supplied, provided = 1) => {
     formalSummary(input, supplied);
-    oneDeclaredCallback(input, supplied);
+    oneDeclaredCallback(input, supplied, provided);
   };
   await summaryOpposite("a sparse declaration formal cannot become an actual callback parameter", formalCallback,
     (input, supplied) => { supplied.types.signatures[0].parameters = new Array(1); },
@@ -3578,7 +3581,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   }, (input, supplied) => { supplied.types.signatures[0].parameters = new Array(1); },
   [violation("cross-owner-qualified", summarySite(), "A retention target retains its actual declaration, formal, capture, path or boundary owner.")]);
   await summaryOpposite("a callback argument source resolves a different actual declaration formal", (input, supplied) => {
-    formalCallback(input, supplied); supplied.types.signatures[0].parameters.push(parameter(definitions.capture));
+    formalCallback(input, supplied, 2); supplied.types.signatures[0].parameters.push(parameter(definitions.capture));
     input.parameters.push({ slot: { kind: "parameter", index: 1 }, reads: completePaths(), writes: completePaths() });
     input.callbacks[0].constraint.inputs = [{ kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 1 }];
   }, (input, supplied) => {
@@ -3617,7 +3620,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     violation("callback-input-resolves", summarySite(), "An admitted rejection channel names an actual callback formal."),
   ]);
   await summaryOpposite("two callback parameters share the same complete signature set under opposite input orders", (input, supplied) => {
-    formalCallback(input, supplied);
+    formalCallback(input, supplied, 2);
     supplied.types.signatures.push(signature(2, [parameter(definitions.capture)], null, definitions.other));
     supplied.types.terms.push({ kind: "callable", calls: [1, 2], constructs: [] });
     supplied.types.signatures[0].parameters = [parameter(definitions.parameter, 4), parameter(definitions.capture, 4)];
@@ -3638,7 +3641,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     violation("callback-input-resolves", summarySite(), "An admitted rejection channel names an actual callback formal."),
   ]);
   await summaryOpposite("two equal-arity callback parameters retain distinct complete signature sets", (input, supplied) => {
-    formalCallback(input, supplied);
+    formalCallback(input, supplied, 2);
     supplied.types.signatures.push(signature(2, [parameter(definitions.capture)], null, definitions.other));
     supplied.types.terms.push({ kind: "callable", calls: [2], constructs: [] });
     supplied.types.signatures[0].parameters.push(parameter(definitions.capture, 4));
@@ -4772,12 +4775,11 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     equal(completeVerification(product.verifyMetadata(input, supplied.context, verificationAccount())), [], "full zero-sized geometry vector");
   });
   for (const timing of ["synchronous", "deferred"]) await suite.test(`complete callback effects ${timing} use independent actual signature and capture inventories`, () => {
-    const input = summary(); const supplied = setup(); oneDeclaredCallback(input, supplied);
+    const input = summary(); const supplied = setup(); oneDeclaredCallback(input, supplied, 1, 1);
     supplied.types.signatures[0].receiver = 0;
     supplied.types.signatures[1].parameters = [parameter(definitions.parameter), parameter(definitions.capture), parameter(definitions.other)];
     input.parameters.unshift({ slot: { kind: "receiver" }, reads: { kind: "open", paths: [0], boundaries: [0] }, writes: completePaths() });
     input.captures = [{ index: 0, reads: completePaths(), writes: { kind: "complete", paths: [1] } }];
-    supplied.tir.captures = [{ local: { body: otherBody, local: 0 }, capture: "captured-location" }]; supplied.context.captureCount = () => supplied.tir.captures.length;
     input.callbacks[0].constraint = { parameterIndex: 0, timing, rejection: 2, inputs: [{ kind: "receiver-element", parameterIndex: 0 }, { kind: "receiver-rejection", parameterIndex: 1 },
       { kind: "argument-element", parameterIndex: 2, sourceParameterIndex: 0 }] };
     input.retention = [{ at: { kind: "declared", execution: input.key.execution, source: itemRef(definitions.f) }, source: 0, into: { kind: "callback", at: { kind: "node", node: itemRef(definitions.f) } } }];
@@ -5789,7 +5791,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       input.signature = 1;
       supplied.types.signatures.push({ ...signature(1, [], null, definitions.callee), owner: clone(source) });
       supplied.signatureRequests.set(signatureRequestKey(input.key.execution.request), 1);
-      supplied.context.captureCount = () => 0;
+      const entry = product.summaryKey(input.key);
+      supplied.context.declaredInputsOf = key => product.summaryKey(key) === entry ? { implicitReceiver: false, captures: 0 } : null;
       supplied.context.declarationSourceOf = definition => definition === definitions.callee ? source : itemRef(definition);
       input.arena.producers[0].at = { kind: "node", node: clone(source) };
       input.arena.boundaries[0].at = { kind: "node", node: clone(source) };

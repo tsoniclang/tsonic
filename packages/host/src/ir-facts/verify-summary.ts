@@ -76,7 +76,12 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     if (output !== null) return output;
     violations.push({ rule, site: violation.site, detail: violation.detail });
   }
-  const capturedCount = context.captureCount(summary.key);
+  if (summary.key.kind === "declared") {
+    const read = chargeWork(account, 3);
+    if (read !== null) return read;
+  }
+  const declared = summary.key.kind === "declared" ? context.declaredInputsOf(summary.key) : null;
+  const capturedCount = summary.key.kind === "body" ? context.captureCount(summary.key) : declared?.captures ?? null;
   if (capturedCount === null || !Number.isSafeInteger(capturedCount) || capturedCount < 0 || Object.is(capturedCount, -0) || summary.captures.length !== capturedCount) {
     { const stop = report("captures-total", "A summary retains every location in the actual declaration capture inventory."); if (stop !== null) return stop; }
   }
@@ -104,27 +109,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     return null;
   };
-  let declaredReceiver = false;
-  if (summary.key.kind === "declared" && definition !== null && summary.key.execution.request.bindings.kind === "instantiated"
-    && summary.key.execution.request.bindings.bindings.selfBindings.length !== 0) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const role = context.declaredReceiverOf(definition);
-    if (role === "method") {
-      const check = chargeWork(account, 7);
-      if (check !== null) return check;
-      const { bindings } = summary.key.execution.request.bindings;
-      const self = bindings.selfBindings[0];
-      const element = bindings.classBindings[0];
-      const scope = context.bindingScopeOf(definition);
-      const carrier = self?.kind === "bound" ? context.types.terms[self.type] : undefined;
-      declaredReceiver = summary.key.execution.request.endpoint === "api-signature" && carrier?.kind === "array"
-        && scope?.selfOwners.length === 1 && scope.selfOwners[0] === self?.owner && bindings.selfBindings.length === 1
-        && scope.classParameters.length === 1 && bindings.classBindings.length === 1 && element?.kind === "bound"
-        && element.parameter === scope.classParameters[0] && element.type === carrier.element;
-    } else declaredReceiver = role === "getter" || role === "setter";
-  }
-  const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declaredReceiver;
+  const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declared?.implicitReceiver === true;
   const formalExists = (index: number): boolean => signature !== undefined &&
     validIndex(index, signature.parameters.length) && signature.parameters[index] !== undefined;
   let hasHandle = false;

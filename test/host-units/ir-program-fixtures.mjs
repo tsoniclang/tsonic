@@ -21,7 +21,7 @@ export function encodeContextKey([name, key]) {
       : [key.kind, instanceKey(key.instance)]; break;
     case "arenaOf": data = relationalOwnerKey(key); break;
     case "executionValuesOf": case "suspensionEvidenceOf": data = executionKey(key); break;
-    case "captureCount": data = summaryKey(key); break;
+    case "declaredInputsOf": case "captureCount": data = summaryKey(key); break;
     case "metadataOf": data = declarationInstanceKey(key); break;
     case "callbackSignaturesOf": data = [summaryKey(key[0]), key[1]]; break;
     case "signatureIdOf": data = [key[0], key[1], key[2], artifactBindingsData(key[3])]; break;
@@ -83,7 +83,7 @@ function contextFor(input, lookup) {
       bodyOwner: body => lookup("bodyOwner", body),
       signatureIdOf: request => lookup("signatureIdOf", [request.definition, request.endpoint, request.ordinal, request.bindings]),
       declarationSourceOf: definition => lookup("declarationSourceOf", definition),
-      declaredReceiverOf: () => null,
+      declaredInputsOf: key => lookup("declaredInputsOf", key),
       bindingScopeOf: definition => lookup("bindingScopeOf", definition),
       sourceBindingScopesOf: target => lookup("sourceBindingScopesOf", target),
       nominalOf: definition => lookup("nominalOf", definition),

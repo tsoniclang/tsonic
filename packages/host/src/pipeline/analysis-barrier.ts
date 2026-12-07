@@ -322,21 +322,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     entryPlacementAt: typed.required.entryPlacementAt,
     entryPlacementCoverage: typed.required.entryPlacementCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
-    declaredReceiverOf: definition => {
-      const source = sources.declarationSourceOf(definition);
-      const node = source === null ? null : sources.nodeOf(source);
-      if (node?.kind === "MethodSignature" && node.tsonic.definition === definition) return "method";
-      if (node?.kind !== "GetAccessor" && node?.kind !== "SetAccessor" || node.tsonic.definition !== definition
-        || node.body !== null) return null;
-      return node.kind === "GetAccessor" ? "getter" : "setter";
-    },
+    declaredInputsOf: key => declared?.get(summaryKey(key))?.inputs ?? null,
     diagnostics: source.modules.flatMap(module => module.module.checkerDiagnostics),
     bindingDependentOf: definition => bindingDependence.get(definition) ?? null,
-    captureCount: key => {
-      if (key.kind === "body") return readyBody(key.execution.instance).captures.length;
-      const ready = declared?.get(summaryKey(key));
-      return ready === undefined ? null : ready.guarantee?.statement.captures.length ?? 0;
-    },
+    captureCount: key => readyBody(key.execution.instance).captures.length,
     callbackSignaturesOf: () => null,
     executionValuesOf: execution => facts.get(executionKey(execution)) ?? null,
     suspensionEvidenceOf: execution => {

@@ -412,25 +412,30 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
         return mir === null || !validIndex(reference.local, mir.locals.length) || mir.locals[reference.local]?.id !== reference.local
           ? report("cell-role-resolves", "A local cell retains an actual local of its owning execution.") : null;
       }
-      const signature = owner.kind === "summary" ? owner.key.kind === "declared"
-        ? context.signatureIdOf(owner.key.execution.request) : context.tirBody(owner.key.execution.instance).signature
-        : context.tirBody(owner.execution.instance).signature;
+      const readyBody = execution === null ? null : context.tirBody(execution.instance);
+      const signature = owner.kind === "summary" && owner.key.kind === "declared"
+        ? context.signatureIdOf(owner.key.execution.request) : readyBody?.signature ?? null;
       const selected = signature === null || !validIndex(signature, context.types.signatures.length) ? undefined : context.types.signatures[signature];
-      if (reference.kind === "capture") {
-        const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
-        if (execution !== null) {
-          const read = chargeWork(account, 1);
-          if (read !== null) return read;
-          if (context.tirBody(execution.instance)?.captures[reference.index]?.capture === "captured-value")
+      let present: boolean;
+      if (reference.kind === "parameter") present = selected !== undefined && validIndex(reference.index, selected.parameters.length);
+      else if (reference.kind === "receiver" && selected?.receiver != null) present = true;
+      else if (owner.kind === "summary" && owner.key.kind === "declared") {
+        const read = chargeWork(account, 2) ?? admitSummaryIdentity(owner.key, account);
+        if (read !== null) return read;
+        const slots = context.declaredInputsOf(owner.key);
+        present = slots !== null && (reference.kind === "capture" ? validIndex(reference.index, slots.captures)
+          : selected !== undefined && slots.implicitReceiver);
+      } else {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        if (reference.kind === "capture") {
+          if (readyBody?.captures[reference.index]?.capture === "captured-value")
             return report("cell-role-resolves", "A copied capture has no incoming caller cell.");
-        }
+          const count = owner.kind === "summary" && owner.key.kind === "body" ? context.captureCount(owner.key) : readyBody?.captures.length;
+          present = validIndex(reference.index, count ?? 0);
+        } else present = selected !== undefined && readyBody?.classReceiver != null;
       }
-      return reference.kind === "receiver" ? selected === undefined || selected.receiver === null
-        ? report("cell-role-resolves", "A formal cell retains the actual receiver, parameter or capture inventory.") : null
-        : reference.kind === "parameter" ? selected === undefined || !validIndex(reference.index, selected.parameters.length)
-          ? report("cell-role-resolves", "A formal cell retains the actual receiver, parameter or capture inventory.") : null
-          : !validIndex(reference.index, owner.kind === "body" ? context.tirBody(owner.execution.instance).captures.length : context.captureCount(owner.key) ?? 0)
-            ? report("cell-role-resolves", "A formal cell retains the actual receiver, parameter or capture inventory.") : null;
+      return present ? null : report("cell-role-resolves", "A formal cell retains the actual receiver, parameter or capture inventory.");
     };
     if (role.kind === "created") {
       if (role.anchor.kind !== "result") {

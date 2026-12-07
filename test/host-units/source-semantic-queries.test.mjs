@@ -7133,7 +7133,13 @@ test("declared iterator result getters retain separate zero-provided entries at 
   const { required, bodies } = typed.value;
   const caller = [...bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
   const loop = caller.root.statements.nodes.find(node => node.kind === "ForOfStatement");
-  const edges = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && typeof edge.reason !== "string");
+  const selectedRoles = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && edge.target.kind === "declared");
+  assert.equal(selectedRoles.length, 4);
+  for (const edge of selectedRoles) {
+    const entry = required.declared.get(summaryKey(edge.target));
+    assert.deepEqual(entry.inputs, { implicitReceiver: true, captures: 0 });
+  }
+  const edges = selectedRoles.filter(edge => typeof edge.reason !== "string");
   assert.deepEqual(edges.map(edge => edge.reason), [{ arm: 0, member: "done" }, { arm: 0, member: "value" }]);
   for (const [position, edge] of edges.entries()) {
     assert.equal(edge.target.kind, "declared");

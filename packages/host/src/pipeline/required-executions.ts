@@ -5,7 +5,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedClosedClosureTemplateOf } from "../ir-hir/index.js";
-import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
+import type { DeclaredInputSlots, ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
@@ -31,6 +31,7 @@ type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
 type DeclaredPlacement = PlacedSignature & { readonly request: SignatureRequest };
 
 export type ReadyDeclaredExecution = DeclaredParameterTransport & {
+  readonly inputs: DeclaredInputSlots;
   readonly execution: DeclaredExecution;
   readonly placement: DeclaredPlacement;
   readonly source: SourceNodeRef;
@@ -231,7 +232,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (guarantee !== null && (checked === null || checked.core.provider.kind !== "available"
       || checked.core.provider.value !== guarantee.declaration))
       return fail("A selected native guarantee borrows its actual checked canonical declaration.");
-    const retain = chargeResultEntries(account, 4 + (declared === null ? 1 : 0)
+    const retain = chargeWork(account, guarantee === null ? 1 : 4) ?? chargeResultEntries(account, 5 + (declared === null ? 1 : 0)
       + (previousPlacement === undefined ? 4 : 0) + (declaredPlacements === null ? 1 : 0));
     if (retain !== null) return null;
     declared ??= new Map();
@@ -239,11 +240,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const placement = previousPlacement ?? { request, signature: actual };
     if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
     const ready: DeclaredExecution = { request: placement.request, provided };
+    const inputs = { implicitReceiver: kind !== "ordinary", captures: guarantee?.statement.captures.length ?? 0 };
     declared.set(identity, kind === "getter" || kind === "setter"
-      ? { kind, execution: ready, placement, source: site, scope, guarantee }
-      : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee,
+      ? { kind, execution: ready, placement, source: site, scope, guarantee, inputs }
+      : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee, inputs,
         application: transport !== null && "call" in transport ? transport : fail("An iterator retains its applied declared method.") }
-      : { kind, execution: ready, placement, source: site, scope, guarantee,
+      : { kind, execution: ready, placement, source: site, scope, guarantee, inputs,
         parameters: transport !== null && !("call" in transport) ? transport : fail("A selected declared call retains its actual parameters.") });
     return { kind: "declared", execution: ready };
   };

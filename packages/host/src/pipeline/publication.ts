@@ -21,7 +21,7 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, SuspensionEvidence,
+import type { BodyFacts, DeclaredInputSlots, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, SuspensionEvidence,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
@@ -328,7 +328,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       suspensionEvidence.set(executionKey(mapped.execution), { execution: mapped.execution, events: witnesses.events, handles: witnesses.handles });
     }
   }
-  let declaredCaptures: Map<string, number> | null = null;
+  let declaredInputs: Map<string, DeclaredInputSlots> | null = null;
   for (let position = 0; position < analysis.summaries.size; position += 1) {
     const stop = admit(1);
     if (stop !== null) return stop;
@@ -345,12 +345,12 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     const projected = projectExit({ kind: "summary", key: original.key }, { kind: "summary", key: mapped.key }, key);
     if (projected !== null) return projected;
     if (original.key.kind === "declared") {
-      const read = admitSummaryIdentity(original.key, account) ?? admit(declaredCaptures === null ? 2 : 1);
+      const read = admitSummaryIdentity(original.key, account) ?? admit(declaredInputs === null ? 2 : 1);
       if (read !== null) return read;
-      const captured = analysis.verification.captureCount(original.key);
-      if (captured === null || mapped.key.kind !== "declared") return fail("A final declared Summary requires its actual capture inventory.");
-      declaredCaptures ??= new Map();
-      declaredCaptures.set(key, captured);
+      const slots = analysis.verification.declaredInputsOf(original.key);
+      if (slots === null || mapped.key.kind !== "declared") return fail("A final declared Summary requires its actual receiver and capture inventory.");
+      declaredInputs ??= new Map();
+      declaredInputs.set(key, slots);
     } else if (typed.required.dispatchCoverage !== null || typed.required.entryPlacementCoverage !== null) {
       if (mapped.key.kind !== "body") return fail("The final execution retains its actual body effect identity.");
       const kept = admit(reachedExecutions === null ? 2 : 1);
@@ -481,8 +481,8 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       summaryOf: key => summaries.get(summaryKey(key)) ?? null,
       ...(analysis.verification.projectedExitOf === undefined ? {} : { projectedExitOf: (owner: RelationalOwner) => owner.kind === "body"
         ? projectedBodies?.get(executionKey(owner.execution)) ?? null : projectedSummaries?.get(summaryKey(owner.key)) ?? null }),
-      captureCount: key => key.kind === "body" ? bodyOf(key.execution.instance)?.captures.length ?? null
-        : declaredCaptures?.get(summaryKey(key)) ?? null,
+      captureCount: key => bodyOf(key.execution.instance)?.captures.length ?? null,
+      declaredInputsOf: key => declaredInputs?.get(summaryKey(key)) ?? null,
     },
   } };
 }
