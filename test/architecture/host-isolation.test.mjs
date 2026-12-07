@@ -550,7 +550,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
     ...["index.ts", "lower.ts", "state.ts", "model.ts", "operands.ts", "operations.ts", "control.ts", "condition.ts", "calls.ts", "bindings.ts", "accessors.ts", "array-initialization.ts", "class-construction.ts", "suspension.ts"].map(name => `${host}/lower-mir/${name}`),
     ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "integer-transfer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
     ...["index.ts", "materialize.ts"].map(name => `${host}/metadata/${name}`),
-    `${host}/orchestration/index.ts`].sort();
+    `${host}/orchestration/handoff.ts`, `${host}/orchestration/index.ts`].sort();
   assert.equal(JSON.stringify(inventory), JSON.stringify(expectedInventory), "the complete actual current root equals the explicit reviewed inventory");
   for (const module of modules) await context.test(module.name, async () => {
     const ownSources = inventory.filter(path => sourceOwner(hostCatalogue, path)?.name === module.name);

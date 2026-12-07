@@ -3,7 +3,7 @@ import type { ModuleId, PackageId } from "../ids/contract.js";
 import type { SelectedNativeFacts } from "../ir-types/contract.js";
 import type { HostProgram } from "../ir-program/contract.js";
 import type {
-  CheckerExtensions, CompilerLimits, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot, PreparedImportSource,
+  CheckerExtensions, CompilerLimits, HostAnalysisInputs, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot, PreparedImportSource,
 } from "../pipeline/contract.js";
 import type {
   Artifact,
@@ -70,6 +70,12 @@ export interface TargetArtifacts {
 export type TargetHandoff = (
   program: HostProgram,
   options: TargetOptions,
+) => Result<TargetArtifacts>;
+
+export type CompilePreparedTarget = (
+  inputs: HostAnalysisInputs,
+  options: TargetOptions,
+  handoff: TargetHandoff,
 ) => Result<TargetArtifacts>;
 
 export interface TargetFailure {
