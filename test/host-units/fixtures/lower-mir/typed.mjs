@@ -6,16 +6,8 @@ import { nativeFactsFixture } from "../native-facts.mjs";
 
 const selectedNativeFacts = nativeFactsFixture();
 export const MODULE = "M[P[p];m]";
-// Every definition and body identity a program names is recorded, so that the MIR verifier's context can answer for it.
-const KNOWN = new Set();
-const OWNERS = new Map();
-const ENDPOINTS = new Map();
-export const def = name => { const id = `D[${MODULE};${name}]`; KNOWN.add(id); return id; };
-export const bodyId = (name, role = "function", ordinal = 0) => {
-  const id = `B[${def(name)};${role};${ordinal}]`;
-  OWNERS.set(id, def(name));
-  return id;
-};
+export const def = name => `D[${MODULE};${name}]`;
+export const bodyId = (name, role = "function", ordinal = 0) => `B[${def(name)};${role};${ordinal}]`;
 export const PARAMETRIC = { kind: "parametric" };
 export const EMPTY_BINDINGS = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
 export const SELECTED_BINDINGS = { kind: "instantiated", bindings: EMPTY_BINDINGS };
@@ -107,28 +99,14 @@ export function nativeIndex(receiver, key, access, failure, facts = selectedNati
     : { kind: "read-write", storage, read: storage, narrowing: null, evidenceIndex: null } };
 }
 
-export const endpoint = (name, role, signatureId, withBody = true) => {
-  const made = { declaration: def(name), role, signature: signatureId, body: withBody ? bodyId(name) : null };
-  const family = ENDPOINTS.get(made.declaration) ?? [];
-  if (!family.some(other => other.role === made.role && other.signature === made.signature && other.body === made.body)) family.push(made);
-  ENDPOINTS.set(made.declaration, family);
-  return made;
-};
-const NO_SCOPE = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
+export const endpoint = (name, role, signatureId, withBody = true) =>
+  ({ declaration: def(name), role, signature: signatureId, body: withBody ? bodyId(name) : null });
 export function offeredEntries(signature) {
   const fixed = signature.parameters.filter(parameter => parameter.kind !== "rest");
   const entries = [fixed.length];
   for (let position = fixed.length - 1; position >= 0 && fixed[position].acceptsOmission; position -= 1) entries.push(position);
   return entries;
 }
-/** The context `verifyMir` needs for a graph lowered from `program`: its typed body, the type table, and the declarations and body owners the programs name. */
-export const verificationContext = program => ({
-  selectedNativeFacts: program.nativeFacts ?? selectedNativeFacts,
-  requiredEntries: offeredEntries(TABLE.signatures[program.tir.signature]),
-  limits: { maximumWork: 1000000 }, source: program.tir, bodyOf: program.bodyOf ?? (() => null), types: TABLE,
-  declarationOf: definition => KNOWN.has(definition) ? { scope: NO_SCOPE, parameterCount: 0, endpoints: ENDPOINTS.get(definition) ?? [] } : null,
-  bodyOwner: body => OWNERS.get(body) ?? null,
-});
 export const mapped = (parameter, argument, passing = "by-value") =>
   ({ kind: "argument", parameter, argument, component: null, passing });
 export const omittedMapping = (parameter, type) => ({ kind: "omitted", parameter, type });

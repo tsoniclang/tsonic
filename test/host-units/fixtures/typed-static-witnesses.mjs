@@ -10,7 +10,6 @@ export async function checkCompoundStaticAssignment() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
   const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { verifyOccurrenceOperation } = await import("../../../packages/host/dist/ir-tir/verify-occurrences.js");
@@ -85,19 +84,6 @@ export async function checkCompoundStaticAssignment() {
     const changedTir = { ...exact, root: { ...exact.root, statements: { ...exact.root.statements,
       nodes: [{ ...returned, expression: changedExpression }] } } };
     assert.equal(verifyTir(typed.value.verifierOf(module.module), changedTir).some(issue => issue.rule === "operation-type"), true);
-    const context = { selectedNativeFacts: nativeFacts, source: body.tir, requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided, types: index.types, limits: input.limits.mirVerification,
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-    for (const [original, crossed, rule] of [
-      [read, { ...read, value: { kind: "use", operand: { kind: "place", place: calculated } } }, "static-read-exact"],
-      [store, { ...store, place: calculated }, "static-write-exact"],
-    ]) {
-      const changed = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-        statements: block.statements.map(row => row === original ? crossed : row) })) };
-      const verified = verifyMir(changed, context);
-      assert.equal(verified.kind, "complete");
-      assert.equal(verified.violations.some(issue => issue.rule === rule), true);
-    }
   }
 }
 
@@ -106,7 +92,6 @@ export async function checkStaticUpdates() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
   const { verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
@@ -193,27 +178,6 @@ export async function checkStaticUpdates() {
       const wrongTir = { ...exact, root: { ...exact.root, statements: { ...exact.root.statements,
         nodes: [{ ...original, expression: crossedExpression }] } } };
       assert.equal(verifyTir(typed.value.verifierOf(module.module), wrongTir).some(issue => issue.rule === "operation-type"), true, label);
-      const context = { selectedNativeFacts: nativeFacts, source: body.tir, requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided, types: index.types,
-        limits: active.limits.mirVerification, declarationOf: typed.value.declarationOf,
-        bodyOwner: owner => fixture.ids.decodeBodyId(owner).value.owner,
-        bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-      for (const [originalRow, replacement, rule] of [
-        [read, { ...read, value: { kind: "use", operand: next } }, "static-read-exact"],
-        [write, { ...write, place: calculated }, "static-write-exact"],
-      ]) {
-        const wrongMir = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-          statements: block.statements.map(row => row === originalRow ? replacement : row) })) };
-        const verified = verifyMir(wrongMir, context);
-        assert.equal(verified.kind, "complete", label);
-        assert.equal(verified.violations.some(issue => issue.rule === rule), true, `${label} ${rule}`);
-      }
-      if (law === "abort") {
-        const wrongMir = { ...body.mir, blocks: body.mir.blocks.map(block => block === start
-          ? { ...block, terminator: { ...start.terminator, destination: storage.id } } : block) };
-        const verified = verifyMir(wrongMir, context);
-        assert.equal(verified.kind, "complete", label);
-        assert.equal(verified.violations.some(issue => issue.rule === "static-write-exact"), true, label);
-      }
     }
     const early = analysisInput(fixture, "sdk-minimal", `preUp(); ${source}`);
     const refused = analyzeHostProgram({ ...early, snapshot: { ...early.snapshot, nativeFacts } });
@@ -232,7 +196,6 @@ export async function checkQualifiedStaticRead() {
   const freshAdmission = await tirFixtureAdmission();
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -310,15 +273,6 @@ export async function checkQualifiedStaticRead() {
       checkedReturn.expression = { ...constant, id, parent, origin, loc, flags };
       const findings = verifyTir({ ...context, source: crossedSource }, reader.tir);
       assert.equal(findings.some(issue => issue.rule === "static-reference-exact" && issue.site.node === read.id), true);
-      const wrongLoad = { ...load, value: { kind: "use", operand: { kind: "place", place: load.place } } };
-      const wrongMir = { ...reader.mir, blocks: reader.mir.blocks.map(block => ({ ...block,
-        statements: block.statements.map(statement => statement === load ? wrongLoad : statement) })) };
-      const verified = verifyMir(wrongMir, { selectedNativeFacts: selected.snapshot.nativeFacts, source: reader.tir, requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(reader.instance))?.provided,
-        types: index.types, limits: selected.limits.mirVerification, declarationOf: typed.value.declarationOf,
-        bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner,
-        bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null });
-      assert.equal(verified.kind, "complete");
-      assert.equal(verified.violations.some(issue => issue.rule === "static-read-exact"), true);
     }
 
     const unwritten = "export let state: boolean;";

@@ -15,7 +15,7 @@ export async function checkOptionalNoInitializer() {
   assert.equal(written.initializer, null);
   assert.deepEqual(parameterOf(checked.tree).questionToken, written.questionToken);
   assert.ok(fixture.hir.indexSyntaxTree(checked.tree).every((node, position) => node.id === position));
-  assert.deepEqual(fixture.verifyChecked(roundTrip.value, interner), []);
+  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 
   let omitted;
   let requiredFormal;

@@ -5,9 +5,8 @@ import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-
 import { indexSyntaxTree } from "../../packages/host/dist/ir-hir/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
-import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
+import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { internType, instanceKey, nativeFactsKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
@@ -103,16 +102,13 @@ test("in-place native extent lowering borrows the original verified receiver pla
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
   const run = { selectedNativeFacts: nativeFacts, interner, table: viewTypes(interner), defs,
-    lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    lowering: inputs.limits.lowering, declarationOf: typed.value.declarationOf,
     bodyOwner: identity => source.value.checked.bodies.get(identity)?.owner ?? null,
     bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
   const provided = [2];
   const unit = { request: { query: "mirBody", key: instanceKey({ body: body.body, bindings: body.bindings }) }, position: { kind: "result" } };
   const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], provided);
   assert.equal(lowered.kind, "ok");
-  const verified = verifyMir(lowered.value, mirVerificationContext(run, body, provided));
-  assert.equal(verified.kind, "complete");
-  assert.deepEqual(verified.violations, []);
   const extents = lowered.value.blocks.flatMap(block => block.statements).filter(row =>
     row.kind === "assign" && row.value.kind === "unary" && row.value.operation.decision.operation.kind === "array-extent");
   assert.equal(extents.length, 2);
@@ -124,12 +120,7 @@ test("in-place native extent lowering borrows the original verified receiver pla
   assert.deepEqual(local.role, { kind: "parameter", index: 0 });
   assert.deepEqual(local.source, body.root.statements.nodes[0].expression.left.expression.tsonic.resolution.local);
   assert.notEqual(other.value.operand.place, extent.value.operand.place);
-  const crossed = { ...lowered.value, blocks: lowered.value.blocks.map(block => ({ ...block,
-    statements: block.statements.map(row => row === extent ? { ...row, value: { ...row.value, operand: other.value.operand } } : row),
-  })) };
-  const rejected = verifyMir(crossed, mirVerificationContext(run, body, provided));
-  assert.equal(rejected.kind, "complete");
-  assert.deepEqual(rejected.violations.map(row => row.rule), ["operation-selected"]);
+
 });
 
 test("selected string extent preserves the primitive source, exact operand and UTF-16 result", async () => {
@@ -181,7 +172,7 @@ test("selected string extent preserves the primitive source, exact operand and U
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
   const run = { selectedNativeFacts: nativeFacts, interner, table: viewTypes(interner), defs,
-    lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    lowering: inputs.limits.lowering, declarationOf: typed.value.declarationOf,
     bodyOwner: identity => source.value.checked.bodies.get(identity)?.owner ?? null,
     bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
   const compareArtifact = (value, print, parse) => {
@@ -198,8 +189,6 @@ test("selected string extent preserves the primitive source, exact operand and U
     const lowered = lowerToMir(lowerMirDeps(run, unit), actual, [], [count]);
     assert.equal(lowered.kind, "ok", name);
     const candidate = structuredClone(lowered.value);
-    const verify = graph => verifyMir(graph, mirVerificationContext(run, actual, [count]));
-    assert.deepEqual(verify(candidate), { kind: "complete", violations: [] }, name);
     const choice = candidate.blocks.flatMap(block => block.statements).filter(row =>
       row.kind === "assign" && row.value.kind === "unary" && row.value.operation.decision.operation.kind === "string-extent");
     assert.equal(choice.length, name === "literal" ? 1 : 2, name);
@@ -211,11 +200,6 @@ test("selected string extent preserves the primitive source, exact operand and U
     if (cross !== null) {
       assert.equal(typeof cross, "number", name);
       assert.notEqual(cross, selected.value.operand.place, name);
-      const altered = { ...candidate, blocks: candidate.blocks.map(block => ({ ...block,
-        statements: block.statements.map(row => row === selected
-          ? { ...row, value: { ...row.value, operand: { kind: "place", place: cross } } } : row),
-      })) };
-      assert.equal(verify(altered).violations.some(row => row.rule === "operation-selected"), true, name);
     } else {
       const result = evaluate({ types: run.table, typeOf: type => run.table.terms[type],
         signatureOf: signature => run.table.signatures[signature], selectedNativeFacts: nativeFacts, limits: inputs.limits.evaluation },

@@ -727,7 +727,7 @@ test("a real enum/layout cycle returns the first owner's refusal before converge
   }
 });
 
-test("the first static value demand lowers only its verified initializer", async () => {
+test("the first static value demand lowers only its selected initializer", async () => {
   const { create, baseline } = layoutInput(await loadFrontFixture());
   const source = `export const unrelated: boolean = true;
     export enum First { Item = 2 }
@@ -738,9 +738,9 @@ test("the first static value demand lowers only its verified initializer", async
   const events = [];
   const graphs = new Map();
   const safeBodies = new Set();
-  const run = (maximumSteps, mirVerification = baseline.limits.mirVerification) => {
+  const run = maximumSteps => {
     const input = create(source, { ...baseline, limits: { ...baseline.limits,
-      evaluation: { ...baseline.limits.evaluation, maximumSteps }, mirVerification } });
+      evaluation: { ...baseline.limits.evaluation, maximumSteps } } });
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");
     const account = createAccount(input.limits.dataflow);
@@ -780,17 +780,6 @@ test("the first static value demand lowers only its verified initializer", async
     assert.equal(cut.result.diagnostics.length, 1);
     assert.equal(cut.result.diagnostics[0] === stop, true);
     assert.deepEqual(events, [["lower", "First.Item"], ["evaluate", "First.Item"]]);
-
-    events.length = 0;
-    graphs.clear();
-    safeBodies.clear();
-    const unverified = run(baseline.limits.evaluation.maximumSteps, { maximumWork: 0 });
-    assert.equal(unverified.result.kind, "refused");
-    assert.equal("value" in unverified.result, false);
-    assert.deepEqual(unverified.result.diagnostics.map(row => row.arguments), [[
-      { kind: "text", value: "work" }, { kind: "number", value: 0 },
-    ]]);
-    assert.deepEqual(events, [["lower", "First.Item"]]);
 
     events.length = 0;
     graphs.clear();

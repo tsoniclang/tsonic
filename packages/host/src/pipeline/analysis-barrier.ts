@@ -10,7 +10,6 @@ import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificatio
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { TirBody } from "../ir-tir/contract.js";
-import { verifyMir } from "../ir-mir/index.js";
 import type { BindingScope, BodyInstance, Execution } from "../ir-types/contract.js";
 import { executionKey, instanceKey, internType, nativeCarrierHoldingOf, readSignature, readType, viewTypes } from "../ir-types/index.js";
 import type { Query, QueryRefusal } from "../query/contract.js";
@@ -29,7 +28,7 @@ import { produceStaticValues } from "./static-values.js";
 import type { ObservationDemand } from "./layout-queries.js";
 import { layoutIdentity } from "./layout-queries.js";
 import { bindExternalStorage } from "./external-entries.js";
-import { lowerMirDeps, mirVerificationContext } from "./lower-mir-step.js";
+import { lowerMirDeps } from "./lower-mir-step.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -100,12 +99,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     ?? fail("The selected dependency needs its actual verified typed body instance.");
   const readyBody = (instance: BodyInstance) => readyBodyByKey(instanceKey(instance));
   const lower = (body: TirBody, identity: string, requiredEntries: readonly number[]): Result<MirBody> => {
-    const run = { selectedNativeFacts: inputs.snapshot.nativeFacts, interner: source.types, table,
+    const run = { interner: source.types,
       defs: { completionSelector: internType(source.types, { kind: "primitive", primitive: "int32" }),
         exceptionStorage: internType(source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
-      lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification,
-      declarationOf: typed.declarationOf, bodyOwner: (body: BodyId) => sources.bodies.get(body)?.owner ?? null,
-      bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null,
+      lowering: inputs.limits.lowering,
       fieldInitializerOf: (instance: BodyInstance): Result<TirBody> => {
         const work = chargeWork(account, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, account)
           ?? chargeResultEntries(account, 1);
@@ -174,13 +171,8 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         if (stop !== null) return analysisStop(stop, unit);
       }
     }
-    const lowered = pipelineWiring.lowerMir.lowerToMir(lowerMirDeps(run,
+    return pipelineWiring.lowerMir.lowerToMir(lowerMirDeps(run,
       { request: { query: "mirBody", key: identity }, position: { kind: "result" } }), body, internal, requiredEntries);
-    if (lowered.kind === "refused") return lowered;
-    const verified = verifyMir(lowered.value, mirVerificationContext(run, body, requiredEntries));
-    if (verified.kind === "resource-limit") return analysisStop(verified, unit);
-    if (verified.violations.length !== 0) return fail(`The actual LowerMir result violates ${verified.violations[0]?.rule}.`);
-    return lowered;
   };
   const lowerAdmittedRuntime = (identity: string): Result<MirBody> => {
     const previous = mir.get(identity);

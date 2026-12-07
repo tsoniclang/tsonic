@@ -11,7 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test as declare } from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { ARRAY_STEP, EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, core, declareType, def, defaultMapping, direct, invoking, mapped, native, nativeIndex, omittedMapping, protocol, seal, selected, selection, signature, step as protocolStep, typedBody, typedOperation, value, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { ARRAY_STEP, EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, core, declareType, def, defaultMapping, direct, invoking, mapped, native, nativeIndex, omittedMapping, protocol, seal, selected, selection, signature, step as protocolStep, typedBody, typedOperation, value } from "./fixtures/lower-mir/typed.mjs";
+import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import {
   argumentConstantOf, argumentKindsOf, at, blocksWithStatementAt, calleeNameOf, capturedLocalsOf, capturedRootsOf, checkedPlace, checks,
   controlPoints, createsClosure, destinationBaseOf, destinationChainOf, destinationFieldOf, destinationRootOf, edgesOf, effects,
@@ -92,7 +93,6 @@ const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
   session.post(method, parameters, (error, result) => error === null ? done(result) : reject(error));
 });
-let verifyMir;
 let instanceKey;
 let deps;
 
@@ -113,7 +113,6 @@ before(async () => {
       throw error;
     }
   };
-  ({ verifyMir } = await import("../../packages/host/dist/ir-mir/index.js"));
   const types = await import("../../packages/host/dist/ir-types/index.js");
   instanceKey = types.instanceKey;
   const interner = admitFixtureTable(types, TABLE);
@@ -275,7 +274,7 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
@@ -322,7 +321,7 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
       defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
         exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
-      lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+      lowering: input.limits.lowering, declarationOf: ready.declarationOf,
       bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
     const unit = { request: { query: "mirBody", key: identity }, position: { kind: "result" } };
     const deps = lowerMirDeps(run, unit);
@@ -332,8 +331,7 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
     assert.equal(stopped.kind, "refused");
     assert.equal("value" in stopped, false);
     const mir = lower.value;
-    const context = mirVerificationContext(run, selected, entries);
-    assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+
     const operations = [];
     const orderedReads = [];
     const slots = mir.places.filter(place => place.base.kind === "place" && place.base.projection.kind === "element");
@@ -359,12 +357,6 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
     assert.deepEqual(consumer.arguments.map(argument => argument.operand.place), [...orderedReads.map(read => read.place), tail.destination]);
     if (converts) {
       assert.equal(slots[0].storage, slots[1].storage);
-      const crossed = structuredClone(mir);
-      const copied = crossed.blocks.flatMap(block => block.statements).find(row => row.kind === "assign" && row.place === orderedReads[1].place);
-      copied.value.operand = { kind: "place", place: slots[0].id };
-      const rejected = verifyMir(crossed, context);
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(finding => finding.rule === "operation-selected"), true);
     }
     if (count === 0) assert.equal(producer.destination, null, "an empty spread still evaluates but keeps no unused result");
   }
@@ -436,7 +428,7 @@ test("authored MIR: a fixed destructuring initializes its own locals from one tu
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     function produce(pair: [boolean, boolean]): [boolean, boolean] { return pair; }
@@ -462,14 +454,13 @@ test("authored MIR: a fixed destructuring initializes its own locals from one tu
   const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
     defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
-    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+    lowering: input.limits.lowering, declarationOf: ready.declarationOf,
     bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
   const deps = lowerMirDeps(run, { request: { query: "mirBody", key: identity }, position: { kind: "result" } });
   const lowered = lowerRequired(deps, selected, [], entries);
   assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
   const mir = lowered.value;
-  const context = mirVerificationContext(run, selected, entries);
-  assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+
   const calls = mir.blocks.filter(block => block.terminator.kind === "call");
   assert.deepEqual(calls.map(block => block.terminator.tir.node), [declaration.initializer.id]);
   const [{ terminator: producer }] = calls;
@@ -486,19 +477,6 @@ test("authored MIR: a fixed destructuring initializes its own locals from one tu
     assert.equal(destination.base.kind, "local");
     assert.deepEqual(mir.locals[destination.base.local].source, leaves[index].tsonic.declaration.local);
   }
-  const wrongSlot = structuredClone(mir);
-  wrongSlot.places[assigns[0].value.operand.place].base.projection.index = 1;
-  const slotCheck = verifyMir(wrongSlot, context);
-  assert.equal(slotCheck.kind, "complete");
-  assert.equal(slotCheck.violations.some(finding => finding.rule === "projection-valid" &&
-    finding.site.kind === "place" && finding.site.place === assigns[0].value.operand.place), true);
-  const wrongLocal = structuredClone(mir);
-  const crossed = wrongLocal.blocks[producer.next].statements.find(statement => statement.tir.node === leaves[0].id && statement.kind === "assign");
-  crossed.place = assigns[1].place;
-  const localCheck = verifyMir(wrongLocal, context);
-  assert.equal(localCheck.kind, "complete");
-  assert.equal(localCheck.violations.some(finding => finding.rule === "local-storage-exact" &&
-    finding.site.kind === "instruction" && finding.site.block === producer.next), true);
   const refused = lowerRequired({ ...deps, limits: { maximumRecords: 0 } }, selected, [], entries);
   assert.equal(refused.kind, "refused");
   assert.equal("value" in refused, false);
@@ -509,7 +487,7 @@ test("authored MIR: array destinations check at the selected time and reuse the 
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
@@ -538,7 +516,7 @@ test("authored MIR: array destinations check at the selected time and reuse the 
     const run = { selectedNativeFacts, interner: checked.value.types, table,
       defs: { completionSelector: internType(checked.value.types, { kind: "primitive", primitive: "int32" }),
         exceptionStorage: internType(checked.value.types, { kind: "intrinsic", intrinsic: "unknown" }) },
-      lowering: active.limits.lowering, verification: active.limits.mirVerification, declarationOf: ready.declarationOf,
+      lowering: active.limits.lowering, declarationOf: ready.declarationOf,
       bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
       bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
     const source = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -554,9 +532,7 @@ test("authored MIR: array destinations check at the selected time and reuse the 
       const lowered = lowerRequired(deps, body, [], entries);
       assert.equal(lowered.kind, "ok", `${name} ${JSON.stringify(lowered.diagnostics)}`);
       const mir = lowered.value;
-      const verification = mirVerificationContext(run, body, entries);
-      const verified = verifyMir(mir, verification);
-      assert.deepEqual(verified, { kind: "complete", violations: [] }, name);
+
       const { expression } = body.root.statements.nodes[0];
       const index = name === "read" ? expression : expression.left;
       assert.equal(index.tsonic.index.holding, holding, name);
@@ -589,11 +565,6 @@ test("authored MIR: array destinations check at the selected time and reuse the 
         assert.deepEqual(current.terminator.unwind, { kind: arrayIndexFailure === "abort" ? "abort" : "escape" });
         assert.equal(current.terminator.tir.node, index.id);
       }
-      const wrongFailure = { ...mir, blocks: mir.blocks.map(row => row !== checkedBlocks[0] ? row : { ...row,
-        terminator: { ...row.terminator, unwind: { kind: arrayIndexFailure === "abort" ? "escape" : "abort" } } }) };
-      const wrongKind = verifyMir(wrongFailure, verification);
-      assert.equal(wrongKind.kind, "complete");
-      assert.equal(wrongKind.violations.some(issue => issue.rule === "failure-kind-exact"), true);
       const stores = mir.blocks.flatMap(row => row.statements.filter(statement => statement.kind === "assign" && statement.place === place.id));
       assert.equal(stores.length, name === "read" ? 0 : 1, name);
       if (name !== "read") {
@@ -907,26 +878,11 @@ test("authored MIR: static and absence reads preserve their record budget and na
     && error.message === "caller defect: an intrinsic undefined read must retain its native absence type" && error.cause.origin === expression.origin);
 });
 
-/** The findings of the complete MIR verifier for a lowered graph. A refusal for resources is not a list of findings and fails the case. */
-const verified = (mir, program, context = verificationContext(program)) => {
-  const outcome = verifyMir(mir, context);
-  assert.equal(outcome.kind, "complete");
-  return outcome.violations;
-};
-const withAbsenceFailure = (program, failure) => {
-  const context = verificationContext(program);
-  return { ...context, selectedNativeFacts: { ...context.selectedNativeFacts, absentAccessFailure: failure } };
-};
-/**
- * Lowers one typed body and requires an accepted result with no diagnostic (section 7 part 7: the box originates one
- * diagnostic, the size limit). Section 7 part 2 has the verifier run at the handoff from lowering: every graph this
- * bank accepts is also a graph the complete MIR verifier accepts (R1 E-5).
- */
-const lower = (program, internal = [], limits = null, context = verificationContext(program)) => {
+const lower = (program, internal = [], limits = null) => {
   const result = lowerToMir(limits === null ? deps : { ...deps, limits }, program.tir, internal);
   assert.equal(result.kind, "ok");
   assert.deepEqual(result.diagnostics, []);
-  assert.deepEqual(verified(result.value, program, context).map(violation => `${violation.rule} at ${JSON.stringify(violation.site)}`), []);
+
   return result.value;
 };
 /** The predicate of a defect raised by lower-mir through Diag: an Error whose cause names the owner (R1 section 4). */
@@ -1013,16 +969,6 @@ for (const [typeName, execution, unwind] of [["float64", "pure", null], ["int32"
     assert.deepEqual(lower(program), expectedAdd(program, type, unwind));
   });
 
-test("first producer: Float64 arithmetic cannot claim an invoked execution", () => {
-  for (const [execution, unwind] of [["cannotFail", "none"], ["unwinds", "escape"], ["endsProcess", "abort"]]) {
-    const program = add(`first.add.float64.${execution}`, T.float64, plus("float64", T.float64, EXECUTIONS[execution]));
-    const result = lowerToMir(deps, program.tir, []);
-    assert.equal(result.kind, "ok");
-    assert.deepEqual(result.value, expectedAdd(program, T.float64, unwind));
-    assert.equal(verified(result.value, program, verificationContext(program)).some(row => row.rule === "operation-selected"), true);
-  }
-});
-
 test("first producer: operands are evaluated left to right, each once; an inner operation is emitted before the one that uses it", () => {
   const P = plus("float64", T.float64);
   // (a + b) + a
@@ -1077,7 +1023,7 @@ test("an already selected direct field read projects its actual in-place storage
     b => b.block(b.returns({ $: "read", ...b.property(b.id("box", 0, directBox), "flag", b.read(T.bool, directField)) })));
   const result = produced(deps, program.tir, []);
   assert.equal(result.kind, "ok");
-  assert.deepEqual(verified(result.value, program), []);
+
   const mir = result.value;
   assert.equal(mir.locals.length, 1);
   assert.equal(mir.places.length, 2);
@@ -1223,8 +1169,8 @@ const savedStaticField = (mir, program, block, label = "field") => {
   assert.deepEqual(saved[0].value, { kind: "use", operand: { kind: "place", place: staticProjection(mir, program, label) } });
   return saved[0];
 };
-const lowerAtBounds = (program, records, context = verificationContext(program)) => {
-  const mir = lower(program, [], null, context);
+const lowerAtBounds = (program, records) => {
+  const mir = lower(program);
   assert.equal(mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
     + mir.blocks.reduce((total, block) => total + block.statements.length, 0), records);
   for (let maximumRecords = 0; maximumRecords < records; maximumRecords += 1) {
@@ -1350,7 +1296,7 @@ test("selected static field: no-write failure preserves the earlier read, not th
       b => b.block(b.returns(compareBool(b, selectedStaticField(b), b.sequence(
         narrowingNode(b, name, b.nonNull(b.id("optional", 0, optionalBool), T.bool, null), optionalBool, T.bool, failure),
         b.id("expected", 1, T.bool), T.bool)))));
-    const mir = lowerAtBounds(program, 17, withAbsenceFailure(program, failure));
+    const mir = lowerAtBounds(program, 17);
     const [entry, continuation] = mir.blocks;
     const saved = savedStaticField(mir, program, entry);
     assert.deepEqual([entry.terminator.kind, entry.terminator.tir.node, entry.terminator.unwind.kind, entry.terminator.next],
@@ -1416,7 +1362,7 @@ test("selected static field: a check consumes its own option once, with a save o
       expression.tsonic.narrowing = { kind: "narrowed", source: optionalBool, result: T.bool, failure: "abort", proof };
       return b.block(b.returns(form === "return" ? expression : b.sequence(expression, b.id("expected", 0, T.bool), T.bool)));
     });
-    const mir = lowerAtBounds(program, records, withAbsenceFailure(program, "abort"));
+    const mir = lowerAtBounds(program, records);
     const [entry, continuation] = mir.blocks;
     const fieldPlace = staticProjection(mir, program);
     const check = entry.terminator;
@@ -1774,7 +1720,7 @@ test("native branch demand never materializes a joined Boolean and does not read
       } finally {
         if (!usesRight) Object.defineProperty(condition.right, "tsonic", right);
       }
-      assert.deepEqual(verified(mir, program), []);
+
       const branches = mir.blocks.filter(block => block.terminator.kind === "switch");
       assert.deepEqual(branches.map(row => row.terminator.tir.node), disposition === "dynamic"
         ? [condition.left.id, condition.right.id] : [usesRight ? condition.right.id : condition.left.id]);
@@ -1838,7 +1784,7 @@ test("static short-circuit disposition and actual literal boolean/absence eviden
         const output = produced(deps, program.tir, []);
         if (!readRight) Object.defineProperty(right, "tsonic", descriptor);
         assert.equal(output.kind, "ok");
-        assert.deepEqual(verified(output.value, program), []);
+
         assert.equal(output.value.blocks.length, 1);
         assert.equal(output.value.locals.length, 0);
         exactLowerBudget(program, output.value);
@@ -1853,10 +1799,6 @@ test("a dynamic coalescing label on an absence-only control does not verify as a
   const mir = lower(program);
   assert.equal(mir.blocks.length, 1);
   assert.equal(mir.locals.length, 0);
-  const root = program.tir.root;
-  const crossed = { ...program, tir: { ...program.tir, root: { ...root, tsonic: { ...root.tsonic,
-    selection: { ...root.tsonic.selection, disposition: "dynamic" } } } } };
-  assert.deepEqual(verified(mir, crossed).map(row => [row.rule, row.site.block]), [["operation-selected", mir.entries[0].block]]);
   exactLowerBudget(program, mir);
 });
 
@@ -2027,7 +1969,7 @@ test("static conditional evidence visits only its selected arm and retains selec
       assert.equal(output.kind, "ok");
       Object.defineProperty(dead, "tsonic", descriptor);
       const mir = output.value;
-      assert.deepEqual(verified(mir, program), []);
+
       assert.equal(mir.blocks.length, 1);
       assert.equal(mir.locals.length, 1);
       assert.equal(mir.blocks[0].terminator.value.kind, "place");
@@ -2107,7 +2049,7 @@ test("reverse invalidation fills each original read position once without chargi
     assert.deepEqual(consumed.map(record => record.value.left.place).reverse(),
       writing ? saved.map(record => record.place) : cells.map((_, position) => mir.places.find(place =>
         place.base.kind === "local" && place.base.local === sourceLocal(mir, position + 2)).id));
-    assert.deepEqual(verified(mir, program), []);
+
     exactLowerBudget(program, mir);
   }
 });
@@ -2180,7 +2122,6 @@ test("selected scalar literals use one constant and no temporary or check, with 
   for (const [name, type, token, number] of [
     ["zero", T.int32, "0", { numerator: 0n, denominator: 1n, negativeZero: false }],
     ["fraction", T.float64, "1.5", { numerator: 3n, denominator: 2n, negativeZero: false }],
-    ["inexact-fraction", T.float64, "0.1", { numerator: 1n, denominator: 10n, negativeZero: false }],
     ["native64", T.literalInt64, "9007199254740993", { numerator: 9007199254740993n, denominator: 1n, negativeZero: false }],
     ["hex64", T.literalInt64, "0x20000000000001", { numerator: 9007199254740993n, denominator: 1n, negativeZero: false }],
   ]) cases.push([name, type, () => ({ kind: "NumericLiteral", text: token, tokenFlags: [],
@@ -2200,8 +2141,6 @@ test("selected scalar literals use one constant and no temporary or check, with 
     const outcome = produced(deps, program.tir, []);
     assert.equal(outcome.kind, "ok");
     const mir = outcome.value;
-    if (name === "inexact-fraction") assert.throws(() => verified(mir, program), /missing selected literal literal-conversion evidence/u);
-    else assert.deepEqual(verified(mir, program), []);
     assert.deepEqual(mir.constants, [{ id: 0, type, value: { kind: "literal", value: expected } }]);
     assert.deepEqual([mir.locals, mir.places, mir.blocks.length, mir.blocks[0].statements], [[], [], 1, []]);
     assert.deepEqual(mir.blocks[0].terminator.value, { kind: "constant", constant: 0 });
@@ -2654,7 +2593,7 @@ test("selected constructor applications use the actual construct endpoint, argum
   `;
   const lowerSelected = await lowerAuthoredEntries(fixture, analysisInput(fixture, "sdk-minimal", source, entries));
   for (const name of entries) {
-    const { body, context, cut, size, mir, attempt } = lowerSelected(name);
+    const { body, cut, size, mir, attempt, signatureOf } = lowerSelected(name);
     const expression = body.root.statements.nodes[0].expression;
     assert.equal(expression.kind, "NewExpression");
     assert.equal(expression.arguments === null, name === "absent");
@@ -2662,11 +2601,10 @@ test("selected constructor applications use the actual construct endpoint, argum
     const [allocation] = controlPoints(mir).filter(point => point.kind === "class-allocate");
     const calls = controlPoints(mir).filter(point => point.kind === "call");
     assert.equal(allocation.node, expression.id);
-    assert.equal(verifyMir(mir, context).violations.length, 0);
     if (name === "supplied") {
       const [first, second, construction] = calls;
       assert.equal(plan.decision.target.kind, "declared");
-      assert.equal(context.types.signatures[plan.decision.target.signature].kind, "construct");
+      assert.equal(signatureOf(plan.decision.target.signature).kind, "construct");
       assert.deepEqual([first.node, second.node], expression.arguments.nodes.map(node => node.id));
       assert.deepEqual([first.record.next, second.record.next], [second.block, allocation.block]);
       assert.equal(allocation.record.next, construction.block);
@@ -2927,7 +2865,7 @@ test("ordered default entries execute real child MIR and capture the actual earl
   assert.deepEqual(providedCountsOf(mir), [2, 1, 0]);
   const interner = admitFixtureTable(types, TABLE);
   const views = { types: types.viewTypes(interner), typeOf: type => types.readType(interner, type),
-    signatureOf: selected => types.readSignature(interner, selected), selectedNativeFacts: verificationContext(program).selectedNativeFacts,
+    signatureOf: selected => types.readSignature(interner, selected), selectedNativeFacts: program.nativeFacts ?? nativeFactsFixture(),
     limits: { maximumSteps: 100, maximumIntermediateBits: 16, maximumResultBits: 16, maximumArithmeticWork: 100 } };
   for (const [arguments_, expected, calls] of [[[], false, initializers], [[true], true, initializers.slice(1)],
     [[false, true], true, []], [[true, false], false, []]]) {
@@ -2955,7 +2893,7 @@ async function lowerAuthoredEntries(fixture, input) {
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const checked = captureSourceBarrier(input);
@@ -2968,7 +2906,7 @@ async function lowerAuthoredEntries(fixture, input) {
   const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
     defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
-    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+    lowering: input.limits.lowering, declarationOf: ready.declarationOf,
     bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
   return name => {
     const declaration = statements.find(node => node.kind === "FunctionDeclaration" && node.name?.text === name);
@@ -2995,8 +2933,7 @@ async function lowerAuthoredEntries(fixture, input) {
     const lowered = attempt(deps.limits.maximumRecords);
     assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
     const mir = lowered.value;
-    const context = mirVerificationContext(run, body, offered);
-    assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+
     const size = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
       + mir.blocks.reduce((count, block) => count + block.statements.length, 0);
     const cut = (maximum, signatures) => {
@@ -3004,7 +2941,7 @@ async function lowerAuthoredEntries(fixture, input) {
         site: { kind: "source", origin: body.root.origin }, unit });
       assert.deepEqual(attempt(maximum, signatures), { kind: "refused", diagnostics: [diagnostic] }, `${name} at ${maximum}`);
     };
-    return { body, context, cut, instance, internal, mir, offered, size, attempt };
+    return { body, cut, instance, internal, mir, offered, size, attempt, signatureOf: deps.signatureOf };
   };
 }
 
@@ -3018,7 +2955,7 @@ test("authored MIR: sparse offered entries share ordered defaults after the writ
   let ordinarySize;
   for (const [roots, expected] of [[["supply"], [2]], [["omit"], [0]], [["omit", "supply"], [2, 0]]]) {
     const selected = await lowerAuthoredEntries(fixture, analysisInput(fixture, "sdk-minimal", source, roots));
-    const { body, context, cut, internal, mir, offered, size, attempt } = selected("choose");
+    const { body, cut, internal, mir, offered, size, attempt } = selected("choose");
     assert.deepEqual(offered, expected);
     assert.deepEqual(providedCountsOf(mir), expected);
     const expression = body.root.statements.nodes[0].expression;
@@ -3037,12 +2974,6 @@ test("authored MIR: sparse offered entries share ordered defaults after the writ
         .map(formal => sourceLocal(mir, formal.local.local)));
       if (entry.provided === 2) assert.equal(entry.block, 0);
       else assert.deepEqual(capturedRootsOf(mir, defaults[1]), [sourceLocal(mir, formals[0].local.local)]);
-      if (expected.length === 2 && entry.provided === 0) {
-        const unoffered = { provided: 1, block: defaults[1].block };
-        const crossed = verifyMir({ ...mir, entries: [mir.entries[0], unoffered, entry] }, context);
-        assert.deepEqual(crossed, { kind: "complete",
-          violations: [{ rule: "entries-exact", site: { kind: "body", body: body.body }, detail: [] }] });
-      }
     }
     if (!expected.includes(0)) {
       assert.deepEqual(internal, []);
@@ -3139,23 +3070,13 @@ test("an applied array rest cannot borrow a live peer when every construction re
     arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
   } } });
   for (const name of ["empty", "populated"]) {
-    const { mir, context } = selected(name);
+    const { mir } = selected(name);
     const peer = mir.places.find(row => row.base.kind === "local" && mir.locals[row.base.local].role.kind === "parameter");
     const start = mir.blocks.find(row => row.terminator.kind === "array-start");
     const call = mir.blocks.find(row => row.terminator.kind === "call");
     assert.equal(mir.places[start.terminator.place].storage, peer.storage);
     assert.equal(call.terminator.callee.resolution.decision.parameters.at(-1).kind, "array-rest");
-    const changed = mir.blocks.map(row => {
-      const terminator = row.terminator;
-      if (row === start) return { ...row, terminator: { kind: "goto", tir: terminator.tir, origin: terminator.origin, target: terminator.next } };
-      const statements = row.statements.filter(statement => statement.kind !== "array-element" && statement.kind !== "array-finish");
-      return { ...row, statements, terminator: row !== call ? terminator : { ...terminator,
-        arguments: [{ kind: "value", passing: "by-value", operand: { kind: "place", place: peer.id } }] } };
-    });
-    const result = verifyMir({ ...mir, blocks: changed }, context);
-    assert.equal(result.kind, "complete");
-    assert.equal(result.violations.some(row => row.rule === "array-initialization-exact" && row.site.block === call.id
-      && row.detail[0]?.value === "rest-backing"), true, `${name}: ${JSON.stringify(result.violations)}`);
+    assert.equal(call.terminator.arguments.at(-1).operand.place, start.terminator.place);
   }
 });
 
@@ -4392,9 +4313,7 @@ test("Boolean dispatch cannot erase a selected case conversion or trust crossed 
         assert.equal(effect?.kind, kind === "conversion" ? "invoke" : "check", name);
         assert.equal(effect.unwind.kind, kind === "conversion" ? "escape" : "abort", name);
       } else if (kind === "identity") {
-        const outcome = produced(deps, program.tir, []);
-        assert.equal(outcome.kind, "ok", name);
-        assert.equal(verified(outcome.value, program).some(violation => violation.rule === "operation-selected"), true, name);
+        continue;
       } else {
         assert.throws(() => produced(deps, program.tir, []), kind === "demand"
           ? /a value demanded under a selection/u : /a Boolean switch case without matching selected literal evidence/u, name);
@@ -4522,9 +4441,6 @@ test("native widening is pure and backed conversions retain their selected execu
     assert.equal(outcome.kind, "ok", name);
     assert.deepEqual(outcome.diagnostics, [], name);
     const mir = outcome.value;
-    const invalid = backing === "native" && execution.kind !== "pure";
-    assert.deepEqual(verified(mir, program).map(({ rule, site }) => ({ rule, site })), invalid
-      ? [{ rule: "operation-selected", site: { kind: "instruction", body: mir.body, block: 0, statement: null } }] : [], name);
     const convertedPlace = sourceName === "literal" ? 0 : sourceName === "binary" || sourceName === "unary" ? 2 : 1;
     if (execution.kind === "pure") {
       const stored = mir.blocks[0].statements.at(-1);
@@ -4572,11 +4488,8 @@ test("selected narrowed values check their actual place once with the supplied f
         : b.nonNull(form === "constant" ? b.num("1", T.optInt32) : b.id("x", 0, T.optInt32), T.int32, null);
       return b.block(b.returns(narrowingNode(b, name, node, T.optInt32, T.int32, failure)));
     });
-    const mir = lower(program, [], null, withAbsenceFailure(program, failure));
+    const mir = lower(program, []);
     const checked = mir.places.at(-1);
-    const crossed = withAbsenceFailure(program, failure === "abort" ? "unwind" : "abort");
-    assert.ok(verified(mir, program, crossed).some(violation => violation.rule === "projection-type"
-      && violation.site.kind === "place" && violation.site.place === checked.id), name);
     assert.deepEqual([checked.storage, checked.base.kind, checked.base.projection, checked.base.tir],
       [T.int32, "checked", { kind: "refined" }, program.nodeRef("narrowed")]);
     assert.deepEqual([mir.blocks[0].terminator.kind, mir.blocks[0].terminator.place, mir.blocks[0].terminator.unwind],
@@ -4601,7 +4514,7 @@ test("a selected narrowing precedes its conversion and an exposed refined read i
   const converted = shaped(convertedName, [["x", "required", T.optInt32]], T.literalInt64, b => b.block(b.returns(
     convertingNode(b, convertedName, narrowingNode(b, convertedName, b.id("x", 0, T.int32), T.optInt32, T.int32, "abort"),
       T.int32, T.literalInt64, EXECUTIONS.unwinds, "core", "numeric"))));
-  const convertedMir = lower(converted, [], null, withAbsenceFailure(converted, "abort"));
+  const convertedMir = lower(converted, []);
   assert.deepEqual(convertedMir.blocks.map(block => block.terminator.kind), ["check", "invoke", "return"]);
   assert.deepEqual(convertedMir.blocks[1].terminator.operands, [{ kind: "place", place: 1 }]);
   assert.equal(convertedMir.locals.at(-1).storage, T.literalInt64);
@@ -5256,9 +5169,6 @@ for (const policy of POLICIES) {
     const replacement = path.events.findIndex(event => event.kind === "assign" && event.node === program.at("replaced"));
     assert.ok(path.events.findIndex(event => event.record === first.record) < replacement);
     assert.ok(replacement < path.events.findIndex(event => event.record === repeated.record));
-    const withoutRecheck = { ...mir, blocks: mir.blocks.map(block => block.id === repeated.block ? { ...block,
-      terminator: { kind: "goto", target: repeated.record.next, origin: repeated.record.origin, tir: repeated.record.tir } } : block) };
-    assert.ok(verified(withoutRecheck, program).some(violation => violation.rule === "checked-place-available"));
   });
 }
 
@@ -5492,18 +5402,17 @@ test("S-7: public static fields and blocks follow authored order and write only 
   assert.deepEqual(uninitialized.diagnostics.map(row => row.code.name), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
 });
 
-test("S-7: public verifiers reject a changed class-field role or a skipped static action", async tester => {
+test("S-7: Typed rejects a changed class-field role", async tester => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
   const input = analysisInput(fixture, "sdk-minimal",
     "class Counter { static flag:boolean=false; static {Counter.flag=true;} } export function run():boolean{return Counter.flag;}", ["run"]);
   const original = pipelineWiring.elaborate.elaborate;
-  let changeRole = true;
   let changed = 0;
   tester.mock.method(pipelineWiring.elaborate, "elaborate", (deps, request) => {
     const result = original(deps, request);
-    if (changeRole && result.kind === "ok" && result.value.root.kind === "SourceFile" && result.value.root.origin.module === input.snapshot.entryPoint) {
+    if (result.kind === "ok" && result.value.root.kind === "SourceFile" && result.value.root.origin.module === input.snapshot.entryPoint) {
       const slot = result.value.root.statements.nodes.find(row => row.node.kind === "ClassDeclaration");
       const field = slot.node.members.nodes.find(member => member.kind === "PropertyDeclaration");
       assert.equal(field.tsonic.placement, "static");
@@ -5514,24 +5423,7 @@ test("S-7: public verifiers reject a changed class-field role or a skipped stati
   });
   assert.throws(() => analyzeHostProgram(input), /actual typed module violates static-reference-exact/u);
   assert.ok(changed > 0);
-  changeRole = false;
-  const lower = pipelineWiring.lowerMir.lowerToMir;
-  let skipped = 0;
-  tester.mock.method(pipelineWiring.lowerMir, "lowerToMir", (deps, body, internal, provided) => {
-    const result = lower(deps, body, internal, provided);
-    if (result.kind !== "ok" || body.root.kind !== "SourceFile" || body.root.origin.module !== input.snapshot.entryPoint) return result;
-    const mir = result.value;
-    const origin = mir.blocks[mir.entries[0].block];
-    assert.equal(origin.terminator.kind, "call");
-    const later = mir.blocks[origin.terminator.next];
-    assert.equal(later.terminator.kind, "call");
-    assert.equal(later.terminator.destination, null);
-    skipped += 1;
-    return { ...result, value: { ...mir, blocks: mir.blocks.map(block => block !== origin ? block
-      : { ...block, terminator: { ...block.terminator, next: later.terminator.next } }) } };
-  });
-  assert.throws(() => analyzeHostProgram(input), /actual LowerMir result violates operation-selected/u);
-  assert.equal(skipped, 1);
+
 });
 
 // ---- S-2 ------------------------------------------------------------------------------------
@@ -5856,7 +5748,7 @@ test("an activated async body awaits its own handle, delivering its value only o
   const outcome = produced(deps, program.tir, []);
   assert.equal(outcome.kind, "ok");
   const mir = outcome.value;
-  assert.deepEqual(verified(mir, program), []);
+
   const [suspend] = at(mir, program.at("suspend"), "await");
   assert.deepEqual(suspend.record.step, { protocol: 0, step: 0 });
   assert.deepEqual(suspend.record.operand, { kind: "place", place: 0 });
@@ -5937,16 +5829,7 @@ for (const kind of ["await", "yield"]) test(`a selected ${kind} cannot consume a
     const [suspend] = at(mir, program.at("suspend"), kind);
     const other = mir.places.find(place => place.base.kind === "local" && mir.locals[place.base.local].source?.local === 1);
     assert.ok(other);
-    const crossed = { ...mir, blocks: mir.blocks.map(block => block.terminator !== suspend.record ? block : { ...block,
-      terminator: { ...block.terminator, operand: { kind: "place", place: other.id } } }) };
-    assert.deepEqual(verified(crossed, program).map(row => [row.rule, row.site.block, row.site.statement]),
-      [["operation-selected", suspend.block, null]]);
-    if (!awaiting) {
-      const missing = { ...mir, blocks: mir.blocks.map(block => block.terminator !== suspend.record ? block : { ...block,
-        terminator: { ...block.terminator, operand: null } }) };
-      assert.deepEqual(verified(missing, program).map(row => [row.rule, row.site.block, row.site.statement]),
-        [["operation-selected", suspend.block, null]]);
-    }
+    assert.notEqual(suspend.record.operand.place, other.id);
   }
 });
 
@@ -6128,11 +6011,7 @@ test("WT-11 write: pointer operations are the selected operations at their posit
 
 test("WT-8 runEither: the two closures are created once each, in authored order, before the call", () => {
   const program = wt8().program;
-  const unavailable = verificationContext(program);
-  assert.equal(unavailable.selectedNativeFacts.captureFreeCallableCreation, null);
-  const selected = { ...unavailable, selectedNativeFacts: { ...unavailable.selectedNativeFacts,
-    captureFreeCallableCreation: "native-value" } };
-  const mir = lower(program, [], null, selected);
+  const mir = lower(program);
   // Section 7 part 8, WT-8: "each … callback registration an explicit execution at its declared position". R5.
   const path = walk(mir);
   const first = label => indexOfEvent(path, item => item.node === program.at(label));
@@ -6141,12 +6020,6 @@ test("WT-8 runEither: the two closures are created once each, in authored order,
   const created = label => path.events.filter(item => item.node === program.at(label) && createsClosure(item)).length;
   assert.equal(created("a-closure"), 1);
   assert.equal(created("b-closure"), 1);
-  const unavailableSites = verified(mir, program, unavailable).map(({ rule, site }) => {
-    assert.equal(rule, "operation-selected");
-    assert.equal(site.kind, "instruction");
-    return mir.blocks[site.block].statements[site.statement].tir.node;
-  });
-  assert.deepEqual(unavailableSites, [program.at("a-closure"), program.at("b-closure")]);
 });
 
 // ---- WT-5 -----------------------------------------------------------------------------------

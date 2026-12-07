@@ -30,7 +30,7 @@ const limits = {
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
   instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
-  lowering: { maximumRecords: 10000 }, mirVerification: { maximumWork: 100000 },
+  lowering: { maximumRecords: 10000 },
 };
 
 const intrinsic = { kind: "intrinsic-value", intrinsic: "undefined" };

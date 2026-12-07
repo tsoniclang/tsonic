@@ -519,8 +519,8 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       ...["common", "docs", "jsx", "statements", "types", "values"].map(name => `syntax-compare-${name}.ts`)].map(name => `${host}/ir-tir/${name}`),
     ...["capture-law.ts", "contribution-order.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "suspension.ts"]
       .map(name => `${host}/ir-infer/${name}`),
-    ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "operation-failure.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
-      "verify-accessor-results.ts", "verify-accessors.ts", "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
+    ...["completion.ts", "constant-projection.ts", "control.ts", "index.ts", "local-ownership.ts", "operation-failure.ts",
+      "project-values.ts", "storage-exposures.ts"].map(name => `${host}/ir-mir/${name}`),
     ...["canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts", "canonical-types.ts",
       "data.ts", "index.ts", "member-image.ts", "instantiate-phase.ts", "instantiate-syntax.ts", "instantiate-tir.ts",
       "instantiate-construction.ts", "instantiate-iterator.ts", "instantiate.ts", "program-values.ts", "syntax-arena.ts",
@@ -592,14 +592,12 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
     const rows = [
       ["removed-infer-document", [["ir-infer", "ParseConstraints"]],
         "export function read(parse: ParseConstraints) { return parse; }", 2305],
-      ["old-mir", [["ir-mir", "VerifyMir, MirBody"], ["ir-tir", "TirBody"], ["ir-types", "TypeOf, SignatureOf"]],
-        "export function read(verify: VerifyMir, body: MirBody, source: TirBody, typeOf: TypeOf, signatureOf: SignatureOf) { return verify(body, source, typeOf, signatureOf); }", 2554],
+      ["removed-mir-verifier", [["ir-mir", "VerifyMir"]],
+        "export type Removed = VerifyMir;", 2305],
       ["removed-decls-inputs-name", [["decls", "DeclsInputs"]],
         "export function read(deps: DeclsInputs) { return deps; }", 2305],
       ["removed-pipeline-error-data-alias", [["pipeline", "SemanticCycleErrorData"]],
         "export function read(data: SemanticCycleErrorData) { return data; }", 2305],
-      ["old-mir-context", [["ir-mir", "MirVerificationContext"]],
-        "export function read(context: MirVerificationContext) { const { bodyOwner, ...legacy } = context; void bodyOwner; const current: MirVerificationContext = legacy; return current; }", 2741],
       ["old-hir-body-path-context", [["ir-hir", "HirVerificationContext"]],
         "export function read(context: HirVerificationContext) { const { bodyPathOf, ...legacy } = context; void bodyPathOf; const current: HirVerificationContext = legacy; return current; }", 2741],
       ["old-hir-definition-path-context", [["ir-hir", "HirVerificationContext"]],
@@ -666,20 +664,18 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
         "export function read(bind: BindDeclaredSummary, input: DeclaredSummaryInput) { return bind(input); }", 2554],
       ["unsupported-schema", [["ir-program", "SupportedProgramSchema"]],
         "export const value: SupportedProgramSchema = 2;", 2322],
-      ...["block-terminator-total", "unwind-cleanup-complete", "suspension-return-cleanup", "effect-path-exact", "rvalue-effect-free"]
-        .map(rule => ["removed-" + rule, [["ir-mir", "MirRule"]], `export const value: MirRule = ${JSON.stringify(rule)};`, 2322]),
       ...["module", "definition"].map(kind => ["removed-tir-" + kind, [["ir-tir", "TirSite"]],
         `export const value: TirSite["kind"] = ${JSON.stringify(kind)};`, 2322]),
       ["removed-library-member-rule", [["libraries", "LibraryRule"]],
         'export const value: LibraryRule = "summary-binding-member-exact";', 2322],
     ];
     const positive = imports([
-      ["ir-mir", "VerifyMir, MirBody, MirVerificationContext, MirTerminator"],
+      ["ir-mir", "MirTerminator, VisitMirControlEdges"],
       ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SupportedProgramSchema, SignatureRecord, PublishedBody"],
       ["ir-types", "AdmitTypeTable, TypeTableAdmissionStop, TypeTableAdmissionWork, TypePublicationWork, TypeTable, TypePublicationResult, SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits"],
       ["ir-tir", "TypedBinding, TypedBindingElement, VerifyTir, VerifyTirModule, TirVerifierInput, TirModule, TirBody, TirSite, TirReadyReadAdmission"], ["libraries", "LibraryRoleVerificationContext"],
       ["ids", "LibraryExportIdentity, ModuleId, NodeId, BlockId, SigId"],
-    ]) + '\nexport function current<Stop extends TypeTableAdmissionStop>(verify: VerifyMir, body: MirBody, mir: MirVerificationContext, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], binding: TypedBinding, libraries: LibraryRoleVerificationContext, identity: LibraryExportIdentity, admitTable: AdmitTypeTable, table: TypeTable, typeWork: TypeTableAdmissionWork<Stop>, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nconst schema: SupportedProgramSchema = 1; const definition = libraries.definitionOfExport(identity);\nreturn { findings: verify(body, mir), before: problem.terminator(term, states, null, account, block), element, hole, schema, definition, interner: admitTable(table, typeWork), signature: record.signature };\n}\n';
+    ]) + '\nexport function current<Stop extends TypeTableAdmissionStop>(visit: VisitMirControlEdges, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], binding: TypedBinding, libraries: LibraryRoleVerificationContext, identity: LibraryExportIdentity, admitTable: AdmitTypeTable, table: TypeTable, typeWork: TypeTableAdmissionWork<Stop>, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nconst schema: SupportedProgramSchema = 1; const definition = libraries.definitionOfExport(identity);\nreturn { edges: visit(term, { kind: "targets", admit: () => null, visit: () => null }), before: problem.terminator(term, states, null, account, block), element, hole, schema, definition, interner: admitTable(table, typeWork), signature: record.signature };\n}\n';
     write("positive.mts", positive + '\nexport function currentPublication(result: TypePublicationResult) { return result.kind === "complete" ? [result.work, result.createdRecords] : null; }\nexport function currentTir<Stop extends object>(verifyBody: VerifyTir, verifyModule: VerifyTirModule, input: TirVerifierInput, body: TirBody, module: TirModule, admit: TirReadyReadAdmission<Stop>) { const outside = verifyModule(input, module, admit); return { body: verifyBody(input, admit)(body), outside: outside.kind === "complete" ? outside.violations.map(violation => [violation.site.module, violation.site.node]) : outside.stop }; }\nexport function currentTirSite(module: ModuleId, node: NodeId): TirSite { return { kind: "node", module, node }; }\nexport function currentProgramSignature(substitute: SubstituteSignature, interner: TypeInterner, artifact: PublishedBody, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [artifact.tir.signature], bindings, limits, "lexical", work); }\nexport function currentSelectedSignature(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [signature], bindings, limits, "selected", work); }\n');
     write("positive-hir-paths.mts", imports([["ir-hir", "HirVerificationContext, HirRule"], ["ids", "BodyId, DefId"]]) +
       '\nexport function current(context: HirVerificationContext, body: BodyId, definition: DefId) { const rule: HirRule = "identity-path-exact"; return { body: context.bodyPathOf(body), definition: context.definitionPathOf(definition), rule }; }\n');

@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { accountFailure, createAccount, refuseAccount, remainingWork } from "../../packages/host/dist/dataflow/index.js";
-import { verifyMir, visitMirControlEdges } from "../../packages/host/dist/ir-mir/index.js";
+import { visitMirControlEdges } from "../../packages/host/dist/ir-mir/index.js";
 import { instanceKey, internType, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
+import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -41,7 +41,7 @@ function independentBody(fixture, input) {
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
   const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner), defs,
-    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+    lowering: input.limits.lowering, declarationOf: ready.declarationOf,
     bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
   const selected = [...ready.bodies.values()].filter(row => row.bindings.kind === "instantiated" && row.root.kind === "Block");
   assert.equal(selected.length, 1);
@@ -53,7 +53,6 @@ function independentBody(fixture, input) {
   const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
   const result = lowerToMir(lowerMirDeps(run, unit), tir, [], entries);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  assert.deepEqual(verifyMir(result.value, mirVerificationContext(run, tir, entries)), { kind: "complete", violations: [] });
   return { body: result.value, execution: { instance, provided: entries[0] } };
 }
 

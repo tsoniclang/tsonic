@@ -1,10 +1,54 @@
 import type { InvariantFailure } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { ConstId } from "../ids/contract.js";
-import { constId } from "../ids/index.js";
-import type { ProjectMirConstantOrdinals } from "./contract.js";
+import type { ConstId, KeyData } from "../ids/contract.js";
+import { constId, encodeKey } from "../ids/index.js";
+import type { ArtifactBindings, LiteralValue } from "../ir-types/contract.js";
+import { artifactBindingsData, constantReferenceKey } from "../ir-types/index.js";
+import type { ConstantKeyOfMir, MirConstantValue, ProjectMirConstantOrdinals } from "./contract.js";
 
 const invariant = (message: string): InvariantFailure => ({ owner: "ir-mir", query: null, origin: null, message });
+
+function bindingsPresent(bindings: ArtifactBindings): boolean {
+  if (bindings.kind === "parametric") return true;
+  const vector = bindings.bindings;
+  for (const rows of [vector.classBindings, vector.methodBindings, vector.capturedBindings, vector.selfBindings])
+    for (const row of rows) if (row === undefined) return false;
+  return true;
+}
+
+function literalKey(value: LiteralValue): KeyData {
+  switch (value.kind) {
+    case "number": return { kind: "record", fields: [["kind", value.kind], ["token", value.token],
+      ["value", { kind: "record", fields: [["numerator", value.value.numerator], ["denominator", value.value.denominator],
+        ["negativeZero", value.value.negativeZero]] }]] };
+    case "bigint": return { kind: "record", fields: [["kind", value.kind], ["token", value.token], ["value", value.value]] };
+    case "string": case "boolean": return { kind: "record", fields: [["kind", value.kind], ["value", value.value]] };
+    case "absence": return { kind: "record", fields: [["kind", value.kind]] };
+    case "unique-symbol": return { kind: "record", fields: [["kind", value.kind], ["declaration", value.declaration]] };
+  }
+}
+
+export const constantKey: ConstantKeyOfMir = (type, value) => {
+  const selected = constantValueKey(value);
+  return selected === null ? null : encodeKey([type, selected]);
+};
+
+function constantValueKey(value: MirConstantValue): KeyData | null {
+  switch (value.kind) {
+    case "literal": return { kind: "record", fields: [["kind", value.kind], ["value", literalKey(value.value)]] };
+    case "definition": case "metadata": {
+      return !bindingsPresent(value.bindings) ? null : { kind: "record", fields: [["kind", value.kind],
+        ["definition", value.definition], ["bindings", artifactBindingsData(value.bindings)]] };
+    }
+    case "observation": return { kind: "record", fields: [["kind", value.kind], ["at", { kind: "record", fields: [["body", value.at.body], ["node", value.at.node]] }]] };
+    case "constant": {
+      const { reference } = value;
+      const bindings = reference.context === "enum-member" ? reference.bindings : reference.initializer.bindings;
+      return !bindingsPresent(bindings) ? null : { kind: "record", fields: [["kind", value.kind],
+        ["reference", constantReferenceKey(value.reference)]] };
+    }
+  }
+}
 
 export const projectMirConstantOrdinals: ProjectMirConstantOrdinals = (order, ops, missing) => {
   const ordered = order((left, right) => {

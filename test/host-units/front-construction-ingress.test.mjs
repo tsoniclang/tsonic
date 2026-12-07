@@ -282,7 +282,6 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
 test("written construction and super apply the exact provided entry on one physical receiver", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Base { constructor(value:boolean = true) {} }
@@ -333,14 +332,6 @@ test("written construction and super apply the exact provided entry on one physi
     assert.equal(origins.producers.length, 1);
     const bound = verified.facts.arena.boundProducers[origins.producers[0]];
     assert.equal(verified.facts.arena.producers[bound.producer].kind, "allocation");
-    const mir = { ...row.mir, blocks: row.mir.blocks.map(block => block !== verified.block ? block
-      : { ...block, terminator: { ...block.terminator, receiver: null } }) };
-    const refusal = verifyMir(mir, { source: row.tir, types: index.types, requiredEntries: [0],
-      selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification,
-      bodyOf: instance => bodyOf(instance)?.tir ?? null, declarationOf: () => null,
-      bodyOwner: body => selected.find(row => row.tir.body === body)?.tir.owner ?? null });
-    assert.equal(refusal.kind, "complete");
-    assert.ok(refusal.violations.some(value => value.rule === "call-receiver-exact"));
     if (provided === 0) {
       const entry = verified.target.mir.entries.find(entry => entry.provided === 0);
       const initializer = verified.target.mir.blocks[entry.block].terminator;
@@ -362,7 +353,6 @@ test("written construction and super apply the exact provided entry on one physi
 test("instance field placement uses the exact ready result and selected base order on one receiver", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   for (const derivedFieldInitialization of ["before-base", "after-base"]) {
     const raw = analysisInput(fixture, "sdk-minimal", `
@@ -431,14 +421,6 @@ test("instance field placement uses the exact ready result and selected base ord
       return member.decision.key.value;
     });
     assert.deepEqual(returnedFields.sort(), ["base", "own"]);
-    const peer = (firstField.owner === derivedClass ? baseClass : derivedClass).members.nodes.find(member => member.kind === "PropertyDeclaration");
-    const wrong = { ...derived.mir, places: derived.mir.places.map(place => place !== firstField.destination ? place
-      : { ...place, base: { ...place.base, projection: { ...place.base.projection, field: { owner: peer.tsonic.definition, node: peer.id } } } }) };
-    const checked = verifyMir(wrong, { source: derived.tir, types: index.types, requiredEntries: [1], selectedNativeFacts: snapshot.nativeFacts,
-      limits: input.limits.mirVerification, bodyOf: instance => bodyOf(instance)?.tir ?? null, declarationOf: () => null,
-      bodyOwner: body => module.bodies.find(row => row.kind === "selected" && row.tir.body === body)?.tir.owner ?? null });
-    assert.equal(checked.kind, "complete");
-    assert.ok(checked.violations.some(violation => violation.rule === "projection-valid" && violation.site.place === firstField.destination.id));
   }
 });
 
@@ -774,7 +756,6 @@ test("placed local initializers use the actual enclosing class receiver", async 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
@@ -831,13 +812,7 @@ test("placed local initializers use the actual enclosing class receiver", async 
     assert.equal(root.kind, "local");
     assert.equal(mir.locals[root.local].role.kind, "receiver");
   }
-  const context = { source: constructor, types, requiredEntries: [0], selectedNativeFacts: input.snapshot.nativeFacts,
-    limits: input.limits.mirVerification, bodyOf, declarationOf: typed.value.declarationOf,
-    bodyOwner: id => checked.bodies.get(id)?.owner ?? null };
-  assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
-  const crossed = { ...mir, blocks: mir.blocks.map(row => row === calls[0]
-    ? { ...row, terminator: { ...row.terminator, receiver: null } } : row) };
-  assert.equal(verifyMir(crossed, context).violations.some(row => row.rule === "call-receiver-exact"), true);
+
 });
 
 test("a specialized class body lowers its physical receiver without an authored formal or allocation", async () => {
@@ -1092,7 +1067,6 @@ test("a parameter property keeps the actual constructor formal through independe
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box { constructor(public flag: boolean, ordinary: boolean) {} }
     class Child extends Box {
@@ -1146,17 +1120,6 @@ test("a parameter property keeps the actual constructor formal through independe
       assert.equal(mir.locals[mir.places[base.place].base.local].role.kind, "receiver");
       const held = mir.locals[mir.places[action.value.operand.place].base.local].source;
       assert.deepEqual(held, property.tsonic.local);
-      const context = { source: body, types, bodyOf: reader.bodyOf, declarationOf: reader.declarationOf,
-        bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, requiredEntries: [2],
-        limits: input.limits.mirVerification, selectedNativeFacts: input.snapshot.nativeFacts };
-      const decodedMir = structuredClone(mir);
-      assert.deepEqual(verifyMir(decodedMir, context), { kind: "complete", violations: [] });
-      const missing = { ...mir, blocks: mir.blocks.map(row => row === block ? { ...row, statements: row.statements.slice(1) } : row) };
-      assert.equal(verifyMir(missing, context).violations.some(row => row.rule === "operation-selected"), true);
-      const crossedField = { ...mir, places: mir.places.map(place => place.id === action.place ? { ...place, base: {
-        ...base, projection: { ...base.projection, field: { owner: ordinary.tsonic.declaration, node: ordinary.id } },
-      } } : place) };
-      assert.equal(verifyMir(crossedField, context).violations.some(row => row.rule === "projection-valid"), true);
     }
   }
   const program = analyzeHostProgram(input);

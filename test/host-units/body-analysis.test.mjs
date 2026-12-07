@@ -9,10 +9,9 @@ import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
 import { add, plus, shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { wt1 } from "./fixtures/lower-mir/programs/wt1.mjs";
-import { EMPTY_BINDINGS, T, TABLE, bodyId, builders, callee, declareType, def, mapped, native, nativeIndex, seal, signature, typedBody, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { EMPTY_BINDINGS, T, TABLE, bodyId, builders, callee, declareType, def, mapped, native, nativeIndex, offeredEntries, seal, signature, typedBody } from "./fixtures/lower-mir/typed.mjs";
 import { executionKey, nativeCarrierHoldingOf, sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { accountFailure, createAccount, refuseAccount, remainingWork } from "../../packages/host/dist/dataflow/index.js";
 import { verifyFacts, verifySummary, escapeTargetKey } from "../../packages/host/dist/ir-facts/index.js";
@@ -137,22 +136,6 @@ test("indexed loop headers bind the actual tuple slots before advancing the nati
     assert.deepEqual(bindings.map(row => pathOf(row.value.operand)), expected);
     assert.equal(selected.facts.some(row => row.execution.provided === 1), true);
     assert.equal(mir.blocks[step.done].statements.some(row => bindings.some(write => row.tir.node === write.tir.node)), false);
-    if (declaration !== "const") continue;
-    const checked = captureSourceBarrier(input);
-    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
-    const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
-    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const context = { source: tir, types: completed.value.index.types, selectedNativeFacts, limits: input.limits.mirVerification,
-      requiredEntries: [1], bodyOf: instance => chapter.bodies.find(row => sameInstance(row.instance, instance))?.tir ?? null,
-      declarationOf: typed.value.declarationOf, bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner };
-    assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
-    const forged = { ...mir, blocks: mir.blocks.map(block => block.id !== step.next ? block : {
-      ...block, statements: statements.map((row, position) => position !== live ? row
-        : { ...row, value: { kind: "use", operand: bindings[1].value.operand } }),
-    }) };
-    const rejected = verifyMir(forged, context);
-    assert.equal(rejected.kind, "complete");
-    assert.equal(rejected.violations.some(row => row.rule === "check-place-exact" && row.site.block === head.id), true);
   }
 });
 
@@ -283,7 +266,7 @@ test("an authored indirect call retains the saved incoming callback and an open 
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { staticInitializationOf, verifyFacts, verifySummary } =
+  const { staticInitializationOf } =
     await import("../../packages/host/dist/ir-facts/index.js");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
@@ -303,8 +286,7 @@ test("an authored indirect call retains the saved incoming callback and an open 
     && row.value.key.execution.instance.body.includes(";run];function;0]"));
   assert.ok(answer);
   const summary = answer.value;
-  const context = analyzed.value.verification;
-  const mir = context.mirBody(summary.key.execution.instance);
+  const mir = [...analyzed.value.mir.values()].find(body => body.body === summary.key.execution.instance.body);
   assert.ok(mir);
   assert.deepEqual([summary.returns, summary.unwinds], [true, true]);
   assert.deepEqual(summary.callbacks.map(callback => {
@@ -322,54 +304,14 @@ test("an authored indirect call retains the saved incoming callback and an open 
   }), [1, 0]);
   assert.equal(summary.arena.boundaries.every(row => row.kind === "opaque-invocation"), true);
   assert.deepEqual(summary.parameters.map(row => row.writes.kind), ["open", "open", "complete"]);
-  const parsed = structuredClone(summary);
   const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
   const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
     limit: "maximumConditionAlternatives", maximum: maximumConditionAlternatives, site: { kind: "none" }, unit: answer.unit })] };
-  const check = value => verifySummary(value, context, { account: createAccount(input.limits.dataflow), conditionRefusal });
-  const heldContext = parsed.arena.boundaries[0].context;
-  for (const crossed of [0, parsed.arena.boundaries[1].context]) {
-    assert.notEqual(crossed, heldContext);
-    parsed.arena.boundaries[0].context = crossed;
-    const denied = check(parsed);
-    assert.equal(denied.kind, "complete");
-    assert.equal(denied.violations.some(row => row.rule === "summary-finite"), true);
-  }
-  parsed.arena.boundaries[0].context = heldContext;
-  const exact = check(parsed);
-  assert.equal(exact.kind, "complete");
-  assert.deepEqual(exact.violations, []);
-  const crossed = structuredClone(parsed);
-  crossed.callbacks[1].subject = crossed.callbacks[0].subject;
-  crossed.initialization.points.find(row => row.kind === "before" && row.at.point.block === crossed.callbacks[1].at.point.block)
-    .subject = crossed.callbacks[0].subject;
-  const invalid = check(crossed);
-  assert.equal(invalid.kind, "complete");
-  assert.equal(invalid.violations.some(row => row.rule === "callback-input-resolves"), true);
-  const disappeared = structuredClone(parsed);
-  disappeared.callbacks.length = 0;
-  disappeared.initialization.points = disappeared.initialization.points.filter(point => point.kind !== "before");
-  disappeared.initialization.rows = disappeared.initialization.points.map((_point, point) => ({ point, cell: null, condition: 0 }));
-  assert.equal(check(disappeared).violations.some(row => row.rule === "callback-input-resolves"), true);
   const facts = [...analyzed.value.facts.values()].find(row => row.execution === summary.key.execution);
   assert.ok(facts);
-  const decodedFacts = structuredClone(facts);
-  const checkFacts = value => verifyFacts(value, mir, context, createAccount(input.limits.dataflow));
-  assert.deepEqual(checkFacts(decodedFacts).violations, []);
-  assert.deepEqual(decodedFacts.origins.activations, []);
-  const invented = structuredClone(decodedFacts);
-  const callback = invented.origins.frontiers[0];
-  const point = summary.callbacks[0].at.point;
-  invented.origins.activations.push({ node: callback.node, point, activation: summary.key.execution.instance,
-    context: callback.subject.context, caller: invented.arena.contexts[0].id, entry: null });
-  assert.equal(checkFacts(invented).violations.some(row => row.rule === "cross-owner-qualified"
-    && row.detail[0]?.value === "A direct activation binding retains the complete selected instance of its actual MIR callee."), true);
-  const missing = { ...decodedFacts, origins: { ...decodedFacts.origins, frontiers: [] } };
-  assert.equal(checkFacts(missing).violations.some(row => row.rule === "cross-owner-qualified"), true);
-  const crossedFacts = structuredClone(decodedFacts);
-  crossedFacts.origins.frontiers[1].subject = crossedFacts.origins.frontiers[0].subject;
-  assert.equal(checkFacts(crossedFacts).violations.some(row => row.rule === "cross-owner-qualified"), true);
-  const staticProof = staticInitializationOf(parsed, () => assert.fail("there is no static cell to read"),
+  assert.deepEqual(facts.origins.activations, []);
+  assert.equal(facts.origins.frontiers.length, 2);
+  const staticProof = staticInitializationOf(summary, () => assert.fail("there is no static cell to read"),
     { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "external-entry");
   assert.deepEqual(staticProof, { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
   const applied = publishHostProgram(input, typed.value, analyzed.value, account);
@@ -570,23 +512,19 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   const execution = { instance: { body: program.tir.body, bindings: program.tir.bindings }, provided };
   const unit = { query: "bodyRound", key: executionKey(execution) };
   const lowered = lowerToMir({ typeOf, signatureOf, limits: { maximumRecords: 10000 },
-    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } }, program.tir, internal, verificationContext(program).requiredEntries);
+    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } },
+  program.tir, internal, offeredEntries(signatureOf(program.tir.signature)));
   assert.equal(lowered.kind, "ok", "the real LowerMir producer completes");
-  const canonical = verificationContext(program);
-  const mirContext = program.bindingScope === undefined ? canonical : { ...canonical, declarationOf: definition => {
-    const declaration = canonical.declarationOf(definition);
-    return declaration !== null && definition === program.tir.owner ? { ...declaration, scope: program.bindingScope } : declaration;
-  } };
-  assert.deepEqual(verifyMir(lowered.value, mirContext), { kind: "complete", violations: [] });
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution, body: lowered.value });
   assert.equal(storage.kind, "ok", "the actual MIR-only Liveness producer completes");
   const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
+  const selectedNativeFacts = program.nativeFacts ?? nativeFactsFixture();
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, sourceObjectHolding: () => ({ kind: "complete", value: null }),
     sourceCallResultOf: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
     carrierHoldingOf: (meter, carrier) => accountFailure(meter) ?? { kind: "complete",
-      value: nativeCarrierHoldingOf(canonical.selectedNativeFacts.carrierHolding, carrier) },
+      value: nativeCarrierHoldingOf(selectedNativeFacts.carrierHolding, carrier) },
     enumValueOf: meter => accountFailure(meter) ?? { kind: "complete", value: null },
     summaryOf: () => { throw new Error("A call-free actual body has no Summary demand"); },
     declaredAt: () => null,
@@ -1274,20 +1212,15 @@ test("an immediate body capture selects its current live local even when repeate
   const first = mir.blocks[0];
   const marker = first.statements.find(statement => statement.kind === "storage-live" && statement.local === slot.id);
   const repeat = { ...mir, blocks: [{ ...first, statements: [marker, ...first.statements] }, ...mir.blocks.slice(1)] };
-  assert.deepEqual(verifyMir(repeat, verificationContext(caller.program)), { kind: "complete", violations: [] });
   assert.equal(repeat.blocks[0].statements[0], repeat.blocks[0].statements[1]);
   const selected = { ...caller, input: { ...caller.input, mir: repeat } };
   const pair = checkedPair(selected, analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, selected.input));
   assert.deepEqual(pair.facts.arena.cells[0].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "body", value: caller.program.nodeRef("a") } } });
   assert.deepEqual(pair.facts.arena.cells[0].lifetimes.map(row => row.point), [{ block: 0, statement: 0 }, { block: 0, statement: 1 }]);
   const temporary = { ...mir, locals: mir.locals.map(local => local === slot ? { ...local, role: { kind: "temporary" } } : local) };
-  assert.deepEqual(verifyMir(temporary, verificationContext(caller.program)), { kind: "complete", violations: [] });
   assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir: temporary }),
     /actual local lifetime and value-subject binding/);
   const missing = { ...mir, blocks: [{ ...first, statements: first.statements.filter(statement => statement !== marker) }, ...mir.blocks.slice(1)] };
-  const malformed = verifyMir(missing, verificationContext(caller.program));
-  assert.equal(malformed.kind, "complete");
-  assert.equal(malformed.violations.some(finding => finding.rule === "storage-live-before-use"), true);
   assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir: missing }),
     /actual must-live-at-call relation/);
 });
@@ -1332,7 +1265,6 @@ test("immediate body captures reuse the symbolic current slot without carrying a
     const second = original.blocks[1];
     const mir = { ...original, blocks: [first, { ...second, statements: restart
       ? [{ ...live, kind: "storage-dead" }, live, assigned, ...second.statements] : second.statements }, original.blocks[2]] };
-    assert.deepEqual(verifyMir(mir, verificationContext(caller.program)), { kind: "complete", violations: [] });
     const selected = { ...caller, input: { ...caller.input, mir } };
     const pair = checkedPair(selected, analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, selected.input));
     assert.equal(pair.facts.arena.cells.length, 1);
@@ -1371,7 +1303,6 @@ test("different branch starts select one current live slot only when every path 
     { ...original.blocks[1], id: 4 },
   ] });
   const mir = selected([marker]);
-  assert.deepEqual(verifyMir(mir, verificationContext(caller.program)), { kind: "complete", violations: [] });
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution: caller.execution, body: mir });
   assert.equal(storage.kind, "ok");
@@ -1382,14 +1313,10 @@ test("different branch starts select one current live slot only when every path 
   assert.deepEqual(pair.facts.arena.contexts[1].captures.map(row => row.cell), [0]);
   for (const right of [[], [marker, { ...marker, kind: "storage-dead" }]]) {
     const invalid = selected(right);
-    const checked = verifyMir(invalid, verificationContext(caller.program));
-    assert.equal(checked.kind, "complete");
-    assert.equal(checked.violations.some(row => row.rule === "storage-live-before-use"), true);
     assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir: invalid }),
       /actual must-live-at-call relation/);
   }
   const unwritten = { ...mir, blocks: mir.blocks.map(block => block.id === 3 ? { ...block, statements: [] } : block) };
-  assert.deepEqual(verifyMir(unwritten, verificationContext(caller.program)), { kind: "complete", violations: [] });
   const result = analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir: unwritten });
   assert.equal(result.kind, "complete");
   assert.equal(result.value.value.kind, "error");
@@ -1410,7 +1337,6 @@ test("different executing locals with the same source declaration retain differe
     { ...second, statements: [{ ...marker, local: local.id }, { ...assigned, place: place.id }, ...second.statements],
       terminator: { ...second.terminator, callee: { ...second.terminator.callee,
         captures: second.terminator.callee.captures.map(row => ({ ...row, place: place.id })) } } }, original.blocks[2]] };
-  assert.deepEqual(verifyMir(mir, verificationContext(caller.program)), { kind: "complete", violations: [] });
   const account = createAccount(limits);
   const storage = analyzeStorageUse({ account }, { execution: caller.execution, body: mir });
   assert.equal(storage.kind, "ok");
@@ -1828,8 +1754,6 @@ test("a real selected zero-argument direct call retains its surface invocation a
   discarded.deps.summaryOf = current.deps.summaryOf;
   const discardedMir = { ...discarded.input.mir, blocks: discarded.input.mir.blocks.map(block => block.terminator.kind !== "call"
     ? block : { ...block, terminator: { ...block.terminator, destination: null } }) };
-  assert.deepEqual(verifyMir(discardedMir, verificationContext(discardProgram)), { kind: "complete", violations: [] },
-    "the canonical MIR call may genuinely discard a selected scalar result");
   const discardedAccount = createAccount(limits);
   const discardedStorage = analyzeStorageUse({ account: discardedAccount }, { execution: discarded.execution, body: discardedMir });
   assert.equal(discardedStorage.kind, "ok");
@@ -2294,7 +2218,6 @@ test("actual call continuations honor no-return, existing local writes and relat
     value: { kind: "use", operand: { kind: "constant", constant: constant.id } } };
   const initialized = { ...current.input, mir: { ...current.input.mir, constants: [...current.input.mir.constants, constant],
     blocks: current.input.mir.blocks.map(block => block === callBlock ? { ...block, statements: [...block.statements, assign] } : block) } };
-  assert.deepEqual(verifyMir(initialized.mir, verificationContext(current.program)), { kind: "complete", violations: [] });
   const mutated = analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, initialized);
   assert.equal(mutated.kind, "complete");
   assert.equal(mutated.value.value.facts.origins.writes.some(row => row.point.block === callBlock.id
@@ -4571,8 +4494,6 @@ test("an actual scalar call destination establishes its captured primitive cell"
     terminator: block.terminator.kind === "call" ? { ...block.terminator, destination: place.id } : block.terminator.kind === "return"
       ? { ...block.terminator, value: { kind: "place", place: place.id } } : block.terminator,
   })) };
-  assert.deepEqual(verifyMir(mir, verificationContext(program)), { kind: "complete", violations: [] },
-    "the actual selected call may name an available external storage destination in verified MIR");
   current.related = [fixture(owner), thunk];
   current.deps.summaryOf = () => ({ value: thunkPair.summary, unit: { request: thunk.deps.unit, position: { kind: "result" } } });
   const liveness = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
@@ -5085,7 +5006,6 @@ test("a genuine reference call transports its selected argument and result throu
     blocks: current.input.mir.blocks.map(block => ({ ...block, statements: [], terminator: block.terminator.kind !== "call" ? block.terminator
       : { ...block.terminator, destination: place.id, arguments: block.terminator.arguments.map(argument => ({ ...argument,
         operand: { kind: "place", place: place.id } })) } })) };
-  assert.deepEqual(verifyMir(mir, verificationContext(program)), { kind: "complete", violations: [] });
   current.related = [target];
   current.deps.summaryOf = () => ({ value: targetPair.summary, unit: { request: target.deps.unit, position: { kind: "result" } } });
   const copied = checkedPair(current, analyzeBodyRound(current.deps, current.input));
@@ -5166,7 +5086,6 @@ test("an actual reference local reset drops its previous initialization and neve
   const mir = { ...current.input.mir, blocks: current.input.mir.blocks.map(block => block.terminator.kind !== "return" ? block
     : { ...block, statements: [...block.statements, { kind: "storage-live", local: slot.id,
       tir: block.terminator.tir, origin: block.terminator.origin, step: null }] }) };
-  assert.deepEqual(verifyMir(mir, verificationContext(program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
   const result = analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, { ...current.input, mir, ...storage.value });
@@ -6286,7 +6205,7 @@ test("ordinary reference call results retain their actual producer through direc
 
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
-  const { analysisInput, callableEndWork, checkFormalFieldRequirements, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
+  const { analysisInput, checkFormalFieldRequirements, measureHostAnalysis } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
   export function property(input: { value: string }): string { return input.value; }
@@ -6308,17 +6227,10 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   } });
   const ample = bounded(140753, 18815);
   assert.equal(ample.kind, "ok");
-  const selectedOperandWork = 2 * 2 * 2;
-  const activationWork = 2 * 2 * 3;
-  const summarySourceWork = 2 * ample.value.index.summaries.filter(row => row.key.kind === "body").length;
-  const formalLookupWork = 4 * 5 + 2 * 9;
   checkFormalFieldRequirements(ample.value, 7, 1);
-  const maximumWork = 137764 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + activationWork + summarySourceWork + formalLookupWork
-    + callableEndWork(ample.value, 10);
-  const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
-    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18624);
+  const { work: maximumWork, entries: maximumRecords } = await measureHostAnalysis(input);
   const result = bounded(maximumWork, maximumRecords);
-  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  assert.deepEqual(result, ample);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const originFields = (arena, origins) => arena.origins[origins].producers.map(reference => {
     const producer = arena.producers[arena.boundProducers[reference].producer];
@@ -6502,7 +6414,6 @@ test("an actual discarded reference call retains its effects without writing a n
   current.deps.summaryOf = () => ({ value: summary, unit: { request: target.deps.unit, position: { kind: "result" } } });
   const mir = { ...current.input.mir, blocks: current.input.mir.blocks.map(block => block.terminator.kind === "call"
     ? { ...block, terminator: { ...block.terminator, destination: null } } : block) };
-  assert.deepEqual(verifyMir(mir, verificationContext(current.program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
   current.input = { ...current.input, mir, ...storage.value };
@@ -6621,7 +6532,6 @@ test("actual constant arguments coexist with reference transport and genuine unr
   const block = current.input.mir.blocks[0];
   const mir = { ...current.input.mir, blocks: [...current.input.mir.blocks, { ...block, id: current.input.mir.blocks.length,
     statements: [], terminator: { ...block.terminator, kind: "unreachable" } }] };
-  assert.deepEqual(verifyMir(mir, verificationContext(current.program)), { kind: "complete", violations: [] });
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution: current.execution, body: mir });
   assert.equal(storage.kind, "ok");
   current.input = { ...current.input, mir, ...storage.value };

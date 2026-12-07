@@ -10,7 +10,6 @@ import type { DataflowLimits } from "../dataflow/contract.js";
 import type { SummaryLimits } from "../summaries/contract.js";
 import type { MetadataLimits } from "../metadata/contract.js";
 import type { LowerMirLimits } from "../lower-mir/contract.js";
-import type { MirVerificationLimits } from "../ir-mir/contract.js";
 
 export type { CheckerExtensions } from "../front/contract.js";
 
@@ -25,7 +24,6 @@ export interface CompilerLimits {
   readonly metadata: MetadataLimits;
   readonly instantiation: InstantiationLimits;
   readonly lowering: LowerMirLimits;
-  readonly mirVerification: MirVerificationLimits;
 }
 
 export type PreparedImportSource = PreparedSource<SourcePreparationReceipt>;

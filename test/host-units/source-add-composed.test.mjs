@@ -927,9 +927,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const lowered = lower(run.lowering);
   assert.equal(lowered.kind, "ok", "the real typed function lowers without a handwritten graph");
   const mir = lowered.value;
-  const mirContext = lowerMirStep.mirVerificationContext(currentRun, actualExecution, [2]);
-  assert.equal(mirContext.selectedNativeFacts === snapshot.nativeFacts, true, "the caller forwards the same captured native facts record");
-  assert.deepEqual(irMir.verifyMir(mir, mirContext), { kind: "complete", violations: [] });
   assert.deepEqual(mir.entries.map(entry => entry.provided), [2], "the real execution entry keeps its provided count");
   assert.deepEqual(mir.locals.filter(local => local.role.kind === "parameter").map(local => local.source),
     actualFunction.params.map(parameter => parameter.tsonic.local));
@@ -943,8 +940,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     assert.equal(refused.diagnostics[0].code.kind, "host");
     assert.equal(refused.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   }
-  assert.deepEqual(irMir.verifyMir(mir, { ...mirContext, limits: { maximumWork: 0 } }),
-    { kind: "resource-limit", body: mir.body, dimension: "work", maximum: 0 });
   assert.equal(domain.nodeOf({ kind: "body", value: { body: functionBody.body, node: checked.tree.id } }), null,
     "a globally present node in another body's namespace is not accepted");
   assert.equal(domain.localExists({ body: moduleBody.body, local: functionBody.params[0].local }), false,

@@ -21,17 +21,15 @@ async function selectedArrayInput(fixture, source, entries) {
 export async function nativeArrayInitialization() {
   const fixture = await loadFrontFixture();
   const { createAccount } = await import("../../../packages/host/dist/dataflow/index.js");
-  const { verifyMir } = await import("../../../packages/host/dist/ir-mir/index.js");
-  const { instanceKey, internType, viewTypes } = await import("../../../packages/host/dist/ir-types/index.js");
+  const { instanceKey, internType } = await import("../../../packages/host/dist/ir-types/index.js");
   const { lowerToMir } = await import("../../../packages/host/dist/lower-mir/index.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../../packages/host/dist/pipeline/lower-mir-step.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
   const input = await selectedArrayInput(fixture, rangedSource + `
     export function plain(value: Native): Native { const values: Native[] = [later(value)]; return values.length; }
     export function empty(): Native { const values: Native[] = []; return values.length; }
   `, ["ranged", "plain", "empty"]);
-  const selectedNativeFacts = input.snapshot.nativeFacts;
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
@@ -40,9 +38,7 @@ export async function nativeArrayInitialization() {
   const interner = checked.value.types;
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
-  const run = { selectedNativeFacts, interner, table: viewTypes(interner), defs, lowering: input.limits.lowering,
-    verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
-    bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
+  const run = { interner, defs, lowering: input.limits.lowering };
   const selectedBodies = [...ready.bodies.values()].filter(row => row.bindings.kind === "instantiated" && row.root.kind === "Block");
   const ranged = selectedBodies.find(row => row.root.statements.nodes[0]?.kind === "TryStatement");
   const plain = [...ready.bodies.values()].find(row => row.bindings.kind === "instantiated"
@@ -57,11 +53,7 @@ export async function nativeArrayInitialization() {
     const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
     return lowerToMir(lowerMirDeps({ ...run, lowering: { maximumRecords } }, unit), tir, [], entries);
   };
-  const verify = (tir, body, maximumWork = input.limits.mirVerification.maximumWork) => {
-    const entries = ready.required.entriesByInstance.get(instanceKey({ body: tir.body, bindings: tir.bindings }))?.provided;
-    return verifyMir(body, mirVerificationContext({ ...run, verification: { maximumWork } }, tir, entries));
-  };
-  return { ranged, plain, empty, lower, verify };
+  return { ranged, plain, empty, lower };
 }
 
 export async function checkNativeArrayFacts() {
@@ -330,12 +322,11 @@ export async function checkBorrowedNativeArrayReturn() {
 }
 
 export async function checkNativeArrayLowering() {
-  const { ranged, plain, empty, lower, verify } = await nativeArrayInitialization();
+  const { ranged, plain, empty, lower } = await nativeArrayInitialization();
   for (const tir of [ranged, plain, empty]) {
     const lowering = lower(tir);
     assert.equal(lowering.kind, "ok", JSON.stringify(lowering.diagnostics));
     const body = lowering.value;
-    assert.deepEqual(verify(tir, body), { kind: "complete", violations: [] });
     const starts = body.blocks.filter(block => block.terminator.kind === "array-start");
     assert.equal(starts.length, 1);
     const [block] = starts;
@@ -379,45 +370,4 @@ export async function checkNativeArrayLowering() {
     assert.ok(exact < 500);
     assert.deepEqual(lower(tir, exact), lowering);
   }
-}
-
-export async function checkNativeArrayVerification() {
-  const { ranged, lower, verify } = await nativeArrayInitialization();
-  const lowering = lower(ranged);
-  assert.equal(lowering.kind, "ok", JSON.stringify(lowering.diagnostics));
-  const { value: body } = lowering;
-  const block = body.blocks.find(row => row.terminator.kind === "array-start");
-  const finish = body.blocks.find(row => row.statements.some(statement => statement.kind === "array-finish"));
-  const prefix = body.blocks[block.terminator.next];
-  const decoded = structuredClone(body);
-  assert.deepEqual(verify(ranged, decoded), { kind: "complete", violations: [] });
-  const reject = (mutate, reason) => {
-    const candidate = structuredClone(body);
-    mutate(candidate);
-    const result = verify(ranged, candidate);
-    assert.equal(result.kind, "complete");
-    assert.equal(result.violations.some(row => row.rule === "array-initialization-exact"
-      && row.detail[0].value === reason), true, JSON.stringify(result.violations));
-  };
-  reject(candidate => { candidate.blocks[block.id].terminator.range = null; }, "range");
-  reject(candidate => { candidate.blocks[block.id].terminator.extentFailure = { kind: "none" }; }, "failure");
-  reject(candidate => { candidate.blocks[prefix.id].statements.reverse(); }, "range-prefix");
-  reject(candidate => {
-    const last = candidate.blocks[finish.id].statements.findIndex(row => row.kind === "array-element" && row.part === 2);
-    assert.ok(last >= 0);
-    candidate.blocks[finish.id].statements.splice(last, 1);
-  }, "incomplete");
-  reject(candidate => {
-    const start = candidate.blocks[block.id].terminator;
-    const local = candidate.places[start.place].base.local;
-    candidate.blocks[finish.id].statements.unshift({ kind: "storage-live", origin: start.origin, tir: start.tir, local });
-  }, "ordinary-marker");
-  const partial = structuredClone(body);
-  const start = partial.blocks[block.id].terminator;
-  const scalar = partial.blocks[prefix.id].statements[0];
-  scalar.operand = { kind: "place", place: start.place };
-  const read = verify(ranged, partial);
-  assert.equal(read.kind, "complete");
-  assert.equal(read.violations.some(row => row.rule === "storage-live-before-use"), true);
-  assert.equal(verify(ranged, body, 0).kind, "resource-limit");
 }

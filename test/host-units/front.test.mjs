@@ -727,7 +727,6 @@ test("layout capture retains the same selected application and authored operands
     assert.equal(typed.value.required.operations.some(operation => operation.execution.instance.body === candidate.body), false);
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const interner = checked.value.types;
   const defs = { completionSelector: types.internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
@@ -737,11 +736,6 @@ test("layout capture retains the same selected application and authored operands
   assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
   assert.deepEqual(lowered.value.constants.map(row => row.value), [{ kind: "observation", at: { body: selected.body, node: observation.id } }]);
   assert.equal(lowered.value.blocks.some(row => row.terminator.kind === "call"), false);
-  const verified = verifyMir(lowered.value, { selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification,
-    source: selected, bodyOf: proof.bodyOf, types: types.viewTypes(interner), declarationOf: proof.declarationOf,
-    bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null, requiredEntries: [0] });
-  assert.deepEqual(verified.violations, []);
-
   const pairedInput = create("export const width = measure(make<boolean>({ datalayout: Abi, bytesize: 8, bytealignment: 8, stride: 8, fields: [] }))"
     + " + measure(make<boolean>({ datalayout: Abi, bytesize: 16, bytealignment: 8, stride: 16, fields: [] }));");
   const paired = pairedInput.snapshot;
@@ -1521,9 +1515,8 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.deepEqual(typed.value.database.stats(), stats);
 
   const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { bindDeclaredSummary } = await import("../../packages/host/dist/summaries/index.js");
   const { callSummary } = await import("../../packages/host/dist/analyses/body/calls.js");
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
@@ -1537,12 +1530,11 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const run = { selectedNativeFacts: callInput.snapshot.nativeFacts, interner, table: viewTypes(interner),
     defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
-    lowering: callInput.limits.lowering, verification: callInput.limits.mirVerification,
+    lowering: callInput.limits.lowering,
     declarationOf: typed.value.declarationOf, bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, bodyOf };
   const unit = { request: { query: "frontNativeCall", key: instanceKey(callerInstance) }, position: { kind: "result" } };
   const mir = lowerToMir(lowerMirDeps(run, unit), body, [], entries);
   assert.equal(mir.kind, "ok");
-  assert.deepEqual(verifyMir(mir.value, mirVerificationContext(run, body, entries)), { kind: "complete", violations: [] });
   const call = mir.value.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.tir.node === edge.at.node);
   assert.ok(call);
   const opaque = bindDeclaredSummary({ account, signature: ready.placement.signature, transport: ready,

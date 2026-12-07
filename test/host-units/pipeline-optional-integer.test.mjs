@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, nativeOptionalIntegerLiteralFitOf } from "../../packages/host/dist/ir-types/index.js";
@@ -140,14 +139,6 @@ test("independent Typed and MIR integer-literal conversion proofs reject a cross
   assert.equal(refusedTyped.kind, "complete");
   assert.equal(refusedTyped.violations.some(row => row.rule === "operation-type" && row.detail.some(detail =>
     detail.kind === "text" && detail.value.startsWith("Optional integer conversion requires"))), true);
-  const image = structuredClone(mir);
-  const mirProof = types => verifyMir(image, {
-    source: body, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null,
-    bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, declarationOf: ready.declarationOf,
-    types, selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification, requiredEntries: [0],
-  });
-  assert.deepEqual(mirProof(original.types).violations, []);
-  assert.equal(mirProof(changed).violations.some(row => row.rule === "operation-selected"), true);
   for (const token of ["2147483648", "1.5"]) {
     const nonFit = await nativeInt32Input(fixture,
       `export function direct(): Native | null { return ${token}; }`, true, ["direct"]);

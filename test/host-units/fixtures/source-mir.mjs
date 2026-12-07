@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
-import { verifyMir } from "../../../packages/host/dist/ir-mir/index.js";
 import { instanceKey } from "../../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../../packages/host/dist/pipeline/typed-barrier.js";
 
-export function checkedMir(input, name, provided) {
+export function sourceMir(input, name, provided) {
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
   const account = createAccount(input.limits.dataflow);
@@ -18,13 +17,6 @@ export function checkedMir(input, name, provided) {
   const analysis = analyzeTypedSource(input, ready, account);
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const mir = analysis.value.mir.get(instanceKey(body));
-  const decoded = structuredClone(mir);
-  const verify = (candidate, maximumWork = input.limits.mirVerification.maximumWork) => verifyMir(candidate, {
-    source: body, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null,
-    bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, declarationOf: ready.declarationOf,
-    types: ready.verifierOf(input.snapshot.entryPoint).types, selectedNativeFacts: input.snapshot.nativeFacts,
-    limits: { ...input.limits.mirVerification, maximumWork }, requiredEntries: [provided],
-  });
-  assert.deepEqual(verify(decoded).violations, []);
-  return { decoded, verify, body };
+  assert.equal(mir.entries.some(entry => entry.provided === provided), true);
+  return { mir, body };
 }

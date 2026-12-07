@@ -67,7 +67,6 @@ function contextFor(input, lookup) {
     selectedNativeFacts: input.context.selectedNativeFacts,
     resources: createProgramVerificationWork({ maximumCreatedRecords: input.context.limits.maximumCreatedRecords, maximumBindingVectorsPerArtifact: input.context.limits.maximumBindingVectorsPerArtifact, typeExpansion: input.context.limits.typeExpansion }, createAccount({ maximumWork: input.context.limits.maximumWork, maximumResultEntries: 1000000000 })),
     conditionRefusal,
-    mirVerification: input.context.mirVerification,
     modulePathOf: module => lookup("modulePathOf", module),
     definitionPathOf: definition => lookup("definitionPathOf", definition),
     tirOf: module => lookup("tirOf", module),
@@ -220,7 +219,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
     typeExpansion: { maximumDepth: 128, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } };
   const analysisLimits = { maximumProjectionDepth: 128,
     maximumOriginAlternatives: 128, maximumConditionAlternatives: 128, maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 };
-  return { index, module, context: contextFor({ index, context: { limits, analysisLimits, nativeFactsKey: index.nativeFactsKey, selectedNativeFacts, mirVerification: { maximumWork: 100000 },
+  return { index, module, context: contextFor({ index, context: { limits, analysisLimits, nativeFactsKey: index.nativeFactsKey, selectedNativeFacts,
     initialization: structuredClone(index.initialization) } }, lookup), tirInput, instance, definition, bodyId, answers: supplied, scope };
 }
 

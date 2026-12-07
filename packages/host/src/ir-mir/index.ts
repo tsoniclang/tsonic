@@ -1,18 +1,16 @@
 import type {
-  ConstantKeyOfMir, HasMirValueReadAt, IsMirCompletionControl, LocalOwnershipOfMir, MirDispatchRoleOf, PrepareMirExecutionGraph, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VerifyMir, VisitMirControlEdges, VisitMirStorageExposures,
+  ConstantKeyOfMir, HasMirValueReadAt, IsMirCompletionControl, LocalOwnershipOfMir, MirDispatchRoleOf, PrepareMirExecutionGraph, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VisitMirControlEdges, VisitMirStorageExposures,
 } from "./contract.js";
 import type { MirInvocationFailureOf } from "./contract.js";
 import { mirInvocationFailureOf as invocationFailure } from "./operation-failure.js";
 import { ownershipOfMode } from "./local-ownership.js";
-import { constantKey, verifyBody } from "./verify.js";
-import { projectMirConstantOrdinals as constantOrdinalProjection } from "./constant-projection.js";
+import { constantKey, projectMirConstantOrdinals as constantOrdinalProjection } from "./constant-projection.js";
 import { projectMirValues as valuesProjection } from "./project-values.js";
-import { isCompletionControl, visitControlEdges } from "./verify-control.js";
+import { isCompletionControl, visitControlEdges } from "./control.js";
 import { prepareExecutionGraph, transferCompletion } from "./completion.js";
 import { hasValueReadAt, visitStorageExposures } from "./storage-exposures.js";
 
 export const mirInvocationFailureOf: MirInvocationFailureOf = invocationFailure;
-export const verifyMir: VerifyMir = (body, context) => verifyBody(body, context);
 export const constantKeyOfMir: ConstantKeyOfMir = (type, value) => constantKey(type, value);
 export const localOwnershipOfMir: LocalOwnershipOfMir = ownershipOfMode;
 export const projectMirConstantOrdinals: ProjectMirConstantOrdinals = constantOrdinalProjection;

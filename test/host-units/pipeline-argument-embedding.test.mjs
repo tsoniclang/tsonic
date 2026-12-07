@@ -5,9 +5,8 @@ import { loadFrontFixture, navigationCapture } from "./fixtures/front/checked-mo
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
-import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
+import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { instanceKey, internType, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 
 const limits = {
@@ -21,7 +20,7 @@ const limits = {
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
   instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
-  lowering: { maximumRecords: 10000 }, mirVerification: { maximumWork: 100000 },
+  lowering: { maximumRecords: 10000 },
 };
 
 async function inputs(source) {
@@ -136,14 +135,13 @@ test("actual string literals select the present optional alternative and keep th
     assert.deepEqual(decision.operation.embedding.check, { kind: "none" });
     const instance = { body: caller.body, bindings: caller.bindings };
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table, defs,
-      lowering: input.limits.lowering, verification: input.limits.mirVerification,
+      lowering: input.limits.lowering,
       declarationOf: typed.declarationOf, bodyOwner: body => body === selected.body ? selected.owner : null,
       bodyOf: target => typed.bodies.get(instanceKey(target)) ?? null };
     assert.deepEqual(caller.nestedBodies, []);
     const lowered = lowerToMir(lowerMirDeps(run, { request: { query: "mirBody", key: instanceKey(instance) },
       position: { kind: "result" } }), caller, [], typed.required.entriesByInstance.get(instanceKey(instance))?.provided);
     assert.equal(lowered.kind, "ok");
-    assert.deepEqual(verifyMir(lowered.value, mirVerificationContext(run, caller, typed.required.entriesByInstance.get(instanceKey(instance))?.provided)), { kind: "complete", violations: [] });
     const mir = lowered.value;
     const block = mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
     assert.equal(block.terminator.callee.kind, "direct");

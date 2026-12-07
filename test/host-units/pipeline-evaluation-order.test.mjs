@@ -15,7 +15,6 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
-import { checkedMir } from "./fixtures/verified-source-mir.mjs";
 import { checkReachedProofCuts } from "./fixtures/dataflow-cuts.mjs";
 import { checks, readsField, readsPlace, storedRootOf, storesField, walk, writesOf } from "./fixtures/lower-mir/observe.mjs";
 
@@ -264,20 +263,6 @@ test("a store recheck is qualified by the actual successful guard, held operands
       return { kind: "complete", value: summary };
     } });
   checkReachedProofCuts(InvocationAccount.stateOf, run, [proof], "actual intervening extent effect");
-});
-
-test("a bound native call rejects swapping its evaluated receiver for its equal-carrier rest array", async () => {
-  const fixture = await loadFrontFixture();
-  const input = mutableMethodInput(fixture, "export function change(a:int32[]):int32 { a.push(0); return 1; }", ["change"], "abort");
-  const { decoded, verify } = checkedMir(input, "change", 1);
-  const changed = structuredClone(decoded);
-  const operation = changed.blocks.map(block => block.terminator).find(row => row.kind === "call");
-  const replacement = operation.arguments[0].operand;
-  assert.equal(replacement.kind, "place");
-  assert.notEqual(operation.receiver.place, replacement.place);
-  assert.equal(changed.places[operation.receiver.place].storage, changed.places[replacement.place].storage);
-  operation.receiver = replacement;
-  assert.ok(verify(changed).violations.some(row => row.rule === "operation-selected" || row.rule === "call-receiver-exact"));
 });
 
 test("a fixed index retains the original native element and each actual extent slot", async () => {

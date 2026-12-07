@@ -1,4 +1,4 @@
-import type { InvariantFailure, Violation } from "../diag/contract.js";
+import type { InvariantFailure } from "../diag/contract.js";
 import type {
   BlockId,
   BodyId,
@@ -13,11 +13,11 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode,
 } from "../ir-types/contract.js";
-import type { InferenceDeclaration, IteratorCallDecision, LogicalCapture } from "../ir-infer/contract.js";
+import type { IteratorCallDecision, LogicalCapture } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { FailureKind } from "../ir-infer/contract.js";
 
 export type MirInvocationFailureOf = (selected: TypedOperation) => FailureKind | null;
@@ -108,18 +108,6 @@ export type MirProjection =
 //   - The destination of a terminator is used after the terminator's own effect.
 //   - A checked place, or a place under one, is never the destination of a terminator: not of a result, not of an
 //     exception, not of the value a suspension returns with.
-// Cost of establishing this for one body. Each block and record is read once. The stable places available at a
-// point are a prefix of a list that is only appended to; an edge hands on that prefix without copying it, and a
-// block whose incoming edges all bring prefixes of one list reads through the shortest. Work beyond the record
-// count arises in two places: where the incoming edges bring different lists, each place on each of them is
-// counted once; and where a block must add to a list it does not end, or read a list whose places were made
-// available again elsewhere since, the prefix is copied. The worst case is the number of edges not continued
-// along times the number of stable checked places, which is quadratic when both grow with the body. That work is
-// charged to the body's one account (`MirVerificationLimits.maximumWork`): one unit for each place counted or
-// copied and for each incoming edge of a block not continued into. Making a place available stamps the locals
-// its index chain depends on; index chains share their prefixes, a chain node already stamped in the current stable or mutable
-// span ends the walk, and one unit is charged for each chain node stamped again in a later span of that kind. Lists are kept only until the block they were
-// handed to has been read.
 // A second check of the same place makes it available again. All checked places of one node have one parent and one
 // index: a later check re-resolves the place the first check resolved, through the same saved receiver and index.
 //
@@ -189,18 +177,6 @@ export interface MirStepRef {
 // mode, counts as handed out for graph law 3, and its markers are not judged; in a ready instance a null row is a
 // `capture-location-exact` finding.
 //
-// Storage liveness (`storage-live-before-use`): a record uses a local only where its storage is live on every path
-// from an entry. It is established by one forward fixed point over sets of live locals. A set is a tree of 32-local
-// words, with one object for each contents within a body's verification; a body of L locals has sets of
-// 1 + ceil(log2(L / 32)) levels (one level for L <= 32). Charged to the body's one account
-// (`MirVerificationLimits.maximumWork`): one unit for each set node entered by a marker's change (the building of the
-// entry set from the locals present on entry included), by a meet of two different sets, and by the lookup of a use
-// that depends on its block's start (one lookup for each local in each block); one unit for each block of a sweep
-// after the first; one unit for each outgoing edge of a block that is read again; one unit for each node of the empty
-// set of the body's width, charged before it is made. The locals each place reaches are found once per verification:
-// one unit for each place visited, one for each root local of a place on a local, one for each node where a union of
-// two different place sets differs; at a use, one unit for each node entered and one for each local visited when an
-// operand's set is enumerated.
 export type MirStatement = MirSite & (
   | { readonly kind: "assign"; readonly place: PlaceId; readonly value: MirRvalue; readonly step: MirStepRef | null }
   | { readonly kind: "array-element"; readonly start: BlockId; readonly part: number; readonly operand: MirOperand }
@@ -390,78 +366,6 @@ export interface MirBody {
   readonly result: TyId;
 }
 
-export type MirRule =
-  | "body-owner"
-  | "cross-owner-qualified"
-  | "local-id-dense"
-  | "constant-id-dense"
-  | "constant-unique"
-  | "place-id-dense"
-  | "block-id-dense"
-  | "entry-block-zero"
-  | "type-resolves"
-  | "type-closed"
-  | "bindings-complete"
-  | "origin-valid"
-  | "tir-node-resolves"
-  | "observation-source-exact"
-  | "place-root-resolves"
-  | "place-parent-precedes"
-  | "definition-resolves"
-  | "projection-valid"
-  | "projection-type"
-  | "operand-resolves"
-  | "constant-type"
-  | "metadata-constant-not-materialised"
-  | "assignment-type"
-  | "array-initialization-exact"
-  | "static-read-exact" | "static-write-exact"
-  | "operation-selected"
-  | "edge-target-resolves"
-  | "cleanup-control-exact"
-  | "switch-target-unique"
-  | "call-receiver-exact"
-  | "body-receiver-exact"
-  | "parameter-source-exact"
-  | "call-arguments-total"
-  | "argument-passing-exact"
-  | "call-destination-type"
-  | "accessor-path-exact"
-  | "exception-destination-type"
-  | "completion-selector-total"
-  | "storage-live-before-use"
-  | "capture-location-exact"
-  | "constants-order"
-  | "switch-targets-order"
-  | "failure-kind-exact"
-  | "check-place-exact"
-  | "check-place-single"
-  | "checked-place-available"
-  | "checked-place-destination"
-  | "suspension-admitted"
-  | "refined-under-check"
-  | "statement-pure"
-  | "index-operand-stable"
-  | "receiver-stable"
-  | "protocol-step-exact"
-  | "completion-branch-canonical"
-  | "entries-exact"
-  | "omission-admitted"
-  | "storage-marker-exact"
-  | "local-storage-exact"
-  | "effect-site-unique";
-
-export type MirViolationSite =
-  | { readonly kind: "body"; readonly body: BodyId }
-  | { readonly kind: "local"; readonly body: BodyId; readonly local: LocalId }
-  | { readonly kind: "constant"; readonly body: BodyId; readonly constant: ConstId }
-  | { readonly kind: "place"; readonly body: BodyId; readonly place: PlaceId }
-  | { readonly kind: "block"; readonly body: BodyId; readonly block: BlockId }
-  | { readonly kind: "instruction"; readonly body: BodyId; readonly block: BlockId; readonly statement: number | null };
-
-// The canonical key of a constant. A body's constants are unique by this key and listed in its order; a producer
-// emits constants in the order the verifier requires by using this one function. Null when the constant's bindings
-// are not complete.
 export type ConstantKeyOfMir = (type: TyId, value: MirConstantValue) => string | null;
 export interface MirCopyRefusal<Stop extends object> {
   readonly kind: "refused";
@@ -515,33 +419,3 @@ export type ProjectMirValues = <Stop extends object, Failure extends MirCopyRefu
 ) => MirValueProjection<Stop, Failure>;
 export type MirLocalOwnership = "body" | "external" | "undecided";
 export type LocalOwnershipOfMir = (mode: MirLocalStorageMode) => MirLocalOwnership;
-// The limit of one body's verification. Preparation and verification share the same account.
-// Source root and child slots, occurrence records, candidate inventory rows and control-edge walks
-// are admitted before their corresponding reads. Literal validation charges each rational remainder
-// and decimal factor attempt. Other passes use the units their law text states. The account starts
-// at zero for each body. `maximumWork` is the most it may reach. The caller sets it; there is no default.
-export interface MirVerificationLimits {
-  readonly maximumWork: number;
-}
-
-// The answer of the verifier for one body. `complete` carries every finding; an empty list is an accepted body.
-// `resource-limit` says that the body's account passed `maximum`: the body is neither accepted nor found
-// invalid, and no finding is reported for it.
-export type MirVerification =
-  | { readonly kind: "complete"; readonly violations: readonly Violation<MirRule, MirViolationSite>[] }
-  | { readonly kind: "resource-limit"; readonly body: BodyId; readonly dimension: "work"; readonly maximum: number };
-
-export interface MirVerificationContext {
-  readonly requiredEntries: readonly number[];
-  readonly selectedNativeFacts: SelectedNativeFacts;
-  readonly limits: MirVerificationLimits;
-  readonly source: TirBody;
-  readonly bodyOf: (instance: BodyInstance) => TirBody | null;
-  readonly types: TypeTable;
-  readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
-  readonly bodyOwner: (body: BodyId) => DefId | null;
-}
-export type VerifyMir = (
-  body: MirBody,
-  context: MirVerificationContext,
-) => MirVerification;

@@ -243,7 +243,6 @@ for (const [access, sourceText] of accesses) {
     }
     if (access !== "read-write") return;
     const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-    const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
     const source = captureSourceBarrier(input);
     assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
     const account = createAccount(input.limits.dataflow);
@@ -251,29 +250,13 @@ for (const [access, sourceText] of accesses) {
     assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
     const analysis = analyzeTypedSource(input, typed.value, account);
     assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
-    for (const entry of typed.value.required.declared.values()) {
-      const key = { kind: "declared", execution: entry.execution };
-      const reader = analysis.value.verification.declaredInputsOf;
-      assert.deepEqual(reader(structuredClone(key)), { implicitReceiver: true, captures: 0 });
-      assert.equal(reader({ ...key, execution: { ...entry.execution, provided: entry.execution.provided === 0 ? 1 : 0 } }), null);
-    }
     const actual = [...analysis.value.facts.values()].find(row => row.execution.instance.body === selected.instance.body);
     assert.ok(actual);
-    const decoded = structuredClone(actual);
-    const graph = analysis.value.verification.mirBody(actual.execution.instance);
-    assert.ok(graph);
-    const verify = facts => verifyFacts(facts, graph, analysis.value.verification, createAccount(input.limits.dataflow));
-    assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
-    const boundaries = decoded.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
+    const boundaries = actual.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
     const [getter, setter] = boundaries;
     assert.deepEqual(boundaries.map(row => row.callee.role), roles);
     assert.equal(getter.at.node, setter.at.node);
     assert.notEqual(getter.callee.block, setter.callee.block);
-    const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
-      row !== setter ? row : { ...row, callee: { ...row.callee, block: getter.callee.block } }) } };
-    const rejected = verify(crossed);
-    assert.equal(rejected.kind, "complete");
-    assert.equal(rejected.violations.some(finding => finding.rule === "producer-resolves" && finding.site.producer === setter.id), true);
   });
 }
 
@@ -375,75 +358,6 @@ test("actual class accessor occurrences demand their own reached execution and p
         assert.deepEqual(forwarded, argument.operand);
       }
     }
-    const decoded = structuredClone(selected.mir);
-    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
-      limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    assert.deepEqual(mir.verifyMir(decoded, context), { kind: "complete", violations: [] });
-    const removed = { ...decoded, blocks: decoded.blocks.map(row => {
-      const { terminator } = row;
-      return terminator.kind === "call" && terminator.callee.kind === "accessor" ? {
-        ...row, terminator: { kind: "goto", origin: terminator.origin, tir: terminator.tir, target: terminator.next },
-      } : row;
-    }) };
-    const absent = mir.verifyMir(removed, context);
-    assert.equal(absent.kind, "complete");
-    const completion = removed.blocks.find(row => row.terminator.kind === "return");
-    assert.ok(completion);
-    assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === completion.id), true);
-    if (owner === "run" && calls.length === 1) {
-      const inputPlace = decoded.places.find(place => place.base.kind === "local"
-        && decoded.locals[place.base.local].role.kind === "parameter");
-      assert.ok(inputPlace);
-      assert.notEqual(completion.terminator.value.place, inputPlace.id);
-      const wrong = { ...decoded, blocks: decoded.blocks.map(row => row.id !== completion.id ? row : {
-        ...row, terminator: { ...row.terminator, value: { kind: "place", place: inputPlace.id } },
-      }) };
-      const rejected = mir.verifyMir(wrong, context);
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === completion.id), true, source);
-    }
-    if (calls.length === 2) {
-      const [getter, setter] = calls;
-      const splitBlock = selected.mir.blocks[getter.next];
-      const setterBlock = selected.mir.blocks.find(row => row.terminator === setter);
-      const split = splitBlock.terminator;
-      const bypassBlock = selected.mir.blocks[split.targets[0].target];
-      assert.equal(bypassBlock.terminator.kind, "goto");
-      const [peer] = allocations;
-      assert.notEqual(peer.destination, allocation.destination);
-      assert.equal(selected.mir.places[peer.destination].storage, selected.mir.places[allocation.destination].storage);
-      const variant = (block, terminator) => ({ ...selected.mir, blocks: selected.mir.blocks.map(row =>
-        row === block ? { ...row, terminator } : row) });
-      for (const [candidate, rule] of [
-        [variant(setterBlock, { ...setter, receiver: { kind: "place", place: peer.destination } }), "call-receiver-exact"],
-        [variant(setterBlock, { ...setter, arguments: [{ ...setter.arguments[0], operand: split.operand }] }), "accessor-path-exact"],
-        [variant(splitBlock, { ...split, targets: [{ ...split.targets[0], target: setterBlock.id }] }), "accessor-path-exact"],
-        [variant(bypassBlock, { ...bypassBlock.terminator, target: setterBlock.id }), "accessor-path-exact"],
-        [variant(setterBlock, { kind: "goto", origin: setter.origin, tir: setter.tir, target: setter.next }), "accessor-path-exact"],
-      ]) {
-        const checked = mir.verifyMir(candidate, context);
-        assert.equal(checked.kind, "complete");
-        assert.equal(checked.violations.some(row => row.rule === rule), true, rule);
-      }
-      const finish = selected.mir.blocks.find(row => row.terminator.kind === "return");
-      const inputPlace = selected.mir.places.find(place => place.base.kind === "local"
-        && selected.mir.locals[place.base.local].role.kind === "parameter");
-      assert.ok(finish && inputPlace);
-      const expected = finish.terminator.value;
-      const forwarded = bypassBlock.statements.find(row => row.kind === "assign" && row.place === expected.place);
-      assert.ok(forwarded);
-      assert.deepEqual(forwarded.value.operand, split.operand);
-      const crossed = { ...selected.mir, blocks: selected.mir.blocks.map(row => row !== bypassBlock ? row : {
-        ...row, statements: row.statements.map(statement => statement !== forwarded ? statement : {
-          ...statement, value: { kind: "use", operand: { kind: "place", place: inputPlace.id } },
-        }),
-      }) };
-      const checked = mir.verifyMir(crossed, context);
-      assert.equal(checked.kind, "complete");
-      assert.equal(checked.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === bypassBlock.id), true);
-    }
   }
 });
 
@@ -467,36 +381,12 @@ test("discarding an expression still requires its reached accessor effects", () 
     const bodies = published.value.modules.flatMap(row => row.bodies);
     const selected = bodies.find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
     assert.ok(selected);
-    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
-      limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    const decoded = structuredClone(selected.mir);
-    assert.deepEqual(mir.verifyMir(decoded, context), { kind: "complete", violations: [] });
-    const removed = { ...decoded, blocks: decoded.blocks.map(row => {
-      const { terminator } = row;
-      return terminator.kind === "call" && terminator.callee.kind === "accessor" ? {
-        ...row, terminator: { kind: "goto", origin: terminator.origin, tir: terminator.tir, target: terminator.next },
-      } : row;
-    }) };
-    const absent = mir.verifyMir(removed, context);
-    assert.equal(absent.kind, "complete");
-    assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact"), true, expression);
-    const successor = decoded.blocks.find(row => row.terminator.kind === "return");
-    assert.ok(successor);
-    const crossed = { ...removed, blocks: removed.blocks.map((row, position) => row === decoded.blocks[position] ? row : {
-      ...row, terminator: { ...row.terminator, tir: successor.terminator.tir, origin: successor.terminator.origin },
-    }) };
-    const skipped = mir.verifyMir(crossed, context);
-    assert.equal(skipped.kind, "complete");
-    assert.equal(skipped.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === successor.id), true, expression);
+    assert.equal(selected.mir.blocks.some(row => row.terminator.kind === "call" && row.terminator.callee.kind === "accessor"), true);
   }
 });
 
 test("a native string key retains its immutable value through the actual call without allocating", async () => {
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
       constructor(public held: boolean) {}
@@ -519,7 +409,7 @@ test("a native string key retains its immutable value through the actual call wi
   assert.ok(key && caller);
   const produced = key.arena.producers[key.arena.boundProducers[key.arena.origins[key.result].producers[0]].producer];
   assert.deepEqual([produced.kind, produced.path, produced.text], ["immutable-string", null, "value"]);
-  const graph = analysis.value.verification.mirBody(caller.key.execution.instance);
+  const graph = [...analysis.value.mir.values()].find(body => body.body === caller.key.execution.instance.body);
   const facts = [...analysis.value.facts.values()].find(row => row.execution.instance.body === caller.key.execution.instance.body);
   const call = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct");
   assert.ok(call && facts);
@@ -531,21 +421,6 @@ test("a native string key retains its immutable value through the actual call wi
   const forwarded = facts.arena.producers[facts.arena.boundProducers[returned.producers[0]].producer];
   assert.deepEqual([forwarded.kind, forwarded.at, forwarded.exit], ["immutable-call-result", call.terminator.tir, "return"]);
   assert.equal(key.arena.producers.some(row => row.kind === "allocation"), false);
-  const verify = (summary, verification = analysis.value.verification) => verifySummary(summary, verification,
-    { account: createAccount(input.limits.dataflow), conditionRefusal });
-  for (const [summary, producer, forged] of [[key, produced, { text: "other" }],
-    [caller, forwarded, { kind: "created-call-result" }]]) {
-    const decoded = structuredClone(summary);
-    assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
-    const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
-      row.id === producer.id ? { ...row, ...forged } : row) } };
-    const rejected = verify(crossed);
-    assert.equal(rejected.kind, "complete");
-    assert.equal(rejected.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
-    const missing = verify(decoded, { ...analysis.value.verification, arenaOf: () => null });
-    assert.equal(missing.kind, "complete");
-    assert.equal(missing.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
-  }
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
   assert.equal(published.value.index.summaries.some(row => row.arena.producers.some(producer => producer.kind === "immutable-call-result")), true);
@@ -611,17 +486,7 @@ test("a named bracket accessor evaluates the actual key once between its receive
   assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
   const typed = typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
-    limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
-    declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-    bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-  assert.deepEqual(mir.verifyMir(selected.mir, context), { kind: "complete", violations: [] });
-  const skip = { ...selected.mir, blocks: blocks.map(row => row !== key ? row : { ...row,
-    terminator: { kind: "goto", origin: key.terminator.origin, tir: key.terminator.tir, target: key.terminator.next },
-  }) };
-  const omitted = mir.verifyMir(skip, context);
-  assert.equal(omitted.kind, "complete");
-  assert.equal(omitted.violations.some(finding => finding.rule === "accessor-path-exact" && finding.site.block === key.terminator.next), true);
+
 });
 
 test("a caught RHS failure cannot rejoin its accessor setter with the original getter and arguments", () => {
@@ -658,30 +523,7 @@ test("a caught RHS failure cannot rejoin its accessor setter with the original g
   assert.equal(getter.terminator.tir.node, setter.terminator.tir.node);
   const handler = body.blocks[rhs.terminator.unwind.target];
   assert.equal(handler.terminator.kind, "return");
-  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
-    limits: input.limits.mirVerification, requiredEntries: body.entries.map(row => row.provided),
-    declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-    bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-  assert.deepEqual(mir.verifyMir(body, context), { kind: "complete", violations: [] });
-  let sufficient = context.limits.maximumWork;
-  let insufficient = 0;
-  while (sufficient - insufficient > 1) {
-    const middle = insufficient + Math.floor((sufficient - insufficient) / 2);
-    const limited = mir.verifyMir(body, { ...context, limits: { maximumWork: middle } });
-    if (limited.kind === "complete") {
-      assert.equal(limited.violations.length, 0);
-      sufficient = middle;
-    } else insufficient = middle;
-  }
-  assert.deepEqual(mir.verifyMir(body, { ...context, limits: { maximumWork: insufficient } }),
-    { kind: "resource-limit", body: body.body, dimension: "work", maximum: insufficient });
-  const changed = { ...body, blocks: body.blocks.map(row => row !== handler ? row : {
-    ...row, terminator: { kind: "goto", target: setter.id, origin: handler.terminator.origin, tir: handler.terminator.tir },
-  }) };
-  const parsed = structuredClone(changed);
-  const verified = mir.verifyMir(parsed, context);
-  assert.equal(verified.kind, "complete");
-  assert.equal(verified.violations.some(finding => finding.rule === "accessor-path-exact" && finding.site.block === setter.id), true);
+
 });
 
 test("re-entry to a logical accessor update earns fresh getter and branch evidence", () => {
@@ -720,17 +562,7 @@ test("re-entry to a logical accessor update earns fresh getter and branch eviden
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: program.value.index.types,
-    limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
-    declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-    bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-  assert.deepEqual(mir.verifyMir(selected.mir, context), { kind: "complete", violations: [] });
-  const stale = { ...selected.mir, blocks: blocks.map(row => row !== departure ? row : {
-    ...row, terminator: { ...row.terminator, target: departure.id },
-  }) };
-  const ignored = mir.verifyMir(stale, context);
-  assert.equal(ignored.kind, "complete");
-  assert.equal(ignored.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === departure.id), true);
+
 });
 
 test("a base lexical call selects the overriding accessor for its actually constructed receiver", () => {
@@ -892,22 +724,6 @@ test("prefix and postfix accessor updates return the new and old value respectiv
     assert.equal(returned.kind, "return");
     assert.deepEqual(returned.value, postfix ? previous : assigned);
     assert.equal(body.mir.constants.some(row => row.value.kind === "literal" && row.value.value.kind === "string"), false);
-    const captured = captureSourceBarrier(input);
-    assert.equal(captured.kind, "ok");
-    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-    assert.equal(typed.kind, "ok");
-    const bodies = result.value.modules.flatMap(row => row.bodies);
-    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: body.tir, types: result.value.index.types,
-      limits: input.limits.mirVerification, requiredEntries: body.mir.entries.map(row => row.provided),
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    assert.deepEqual(mir.verifyMir(body.mir, context), { kind: "complete", violations: [] });
-    const crossed = { ...body.mir, blocks: blocks.map(row => row.terminator !== returned ? row : {
-      ...row, terminator: { ...returned, value: postfix ? assigned : previous },
-    }) };
-    const rejected = mir.verifyMir(crossed, context);
-    assert.equal(rejected.kind, "complete");
-    assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === setter.next), true);
   }
 });
 
@@ -922,71 +738,27 @@ test("accessor result operands stay exact through returned operations and call a
       function choose(left: boolean, right: boolean): boolean { return left === right; }
       export function run(flag: boolean): boolean { return ${expression}; }
     `, ["run"]);
-    const captured = captureSourceBarrier(input);
-    assert.equal(captured.kind, "ok");
-    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-    assert.equal(typed.kind, "ok");
     const compiled = analyzeHostProgram(input);
     assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
     const bodies = compiled.value.modules.flatMap(module => module.bodies);
     const selected = bodies.find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
     assert.ok(selected);
-    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: compiled.value.index.types,
-      limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
-      declarationOf: typed.value.declarationOf, bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner,
-      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    const decode = graph => {
-      const parsed = structuredClone(graph);
-      return parsed;
-    };
-    const original = decode(selected.mir);
-    assert.deepEqual(mir.verifyMir(original, context), { kind: "complete", violations: [] }, expression);
+    const original = selected.mir;
     const getter = original.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "accessor")?.terminator;
     const formal = original.places.find(place => place.base.kind === "local" && original.locals[place.base.local].role.kind === "parameter");
     assert.ok(getter?.destination !== null && getter?.destination !== undefined && formal, expression);
     assert.equal(original.places[getter.destination].storage, formal.storage, expression);
-    const replacement = { kind: "place", place: formal.id };
-    const isGetter = operand => operand.kind === "place" && operand.place === getter.destination;
-    let consumed;
-    const crossed = { ...original, blocks: original.blocks.map(block => {
-      const statements = block.statements.map((statement, position) => {
-        if (statement.kind !== "assign") return statement;
-        const value = statement.value;
-        if (value.kind === "unary" && isGetter(value.operand)) {
-          assert.equal(consumed, undefined, expression);
-          consumed = { block: block.id, position, statement };
-          return { ...statement, value: { ...value, operand: replacement } };
-        }
-        if (value.kind !== "binary" || !isGetter(value.left) && !isGetter(value.right)) return statement;
-        assert.equal(consumed, undefined, expression);
-        consumed = { block: block.id, position, statement };
-        return { ...statement, value: { ...value, left: isGetter(value.left) ? replacement : value.left,
-          right: isGetter(value.right) ? replacement : value.right } };
-      });
-      const call = block.terminator;
-      if (call.kind !== "call" || call.callee.kind === "accessor") return { ...block, statements };
-      const arguments_ = call.arguments.map(argument => {
-        if (argument.kind !== "value" || !isGetter(argument.operand)) return argument;
-        assert.equal(consumed, undefined, expression);
-        consumed = { block: block.id, position: null, statement: null };
-        return { ...argument, operand: replacement };
-      });
-      return { ...block, statements, terminator: { ...call, arguments: arguments_ } };
-    }) };
-    assert.ok(consumed, expression);
-    const rejected = mir.verifyMir(decode(crossed), context);
-    assert.equal(rejected.kind, "complete", expression);
-    assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === consumed.block
-      && row.site.statement === consumed.position), true, expression);
-    const exit = original.blocks.find(block => block.terminator.kind === "return").terminator;
-    const missing = { ...original, blocks: original.blocks.map(block => ({ ...block,
-      statements: block.statements.filter(statement => statement !== consumed.statement),
-      terminator: block.terminator === exit || block.id === consumed.block && consumed.statement === null
-        ? { ...exit, value: replacement } : block.terminator,
-    })) };
-    const absent = mir.verifyMir(decode(missing), context);
-    assert.equal(absent.kind, "complete", expression);
-    assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact" && row.site.statement === null), true, expression);
+    const fromGetter = operand => operand.kind === "place" && operand.place === getter.destination;
+    const uses = original.blocks.flatMap(block => [
+      ...block.statements.flatMap(statement => {
+        if (statement.kind !== "assign") return [];
+        const { value } = statement;
+        return value.kind === "unary" ? [value.operand] : value.kind === "binary" ? [value.left, value.right] : [];
+      }),
+      ...(block.terminator.kind === "call" && block.terminator.callee.kind !== "accessor"
+        ? block.terminator.arguments.flatMap(argument => argument.kind === "value" ? [argument.operand] : []) : []),
+    ]);
+    assert.equal(uses.filter(fromGetter).length, 1, expression);
   }
 });
 

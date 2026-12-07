@@ -4,12 +4,11 @@ import { createAccount, accountFailure, chargeWork, remainingWork } from "../../
 import { executionKey } from "../../packages/host/dist/ir-types/index.js";
 import { bodyOccurrenceSlots, indexChapterSyntax, tirBodySyntaxOf } from "../../packages/host/dist/ir-tir/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
-import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { analyzeBodyRound, proveInitialization } from "../../packages/host/dist/analyses/body/index.js";
 import { componentsOf, convergeComponent, dependenciesOf } from "../../packages/host/dist/summaries/index.js";
 import { add } from "./fixtures/lower-mir/programs/first.mjs";
-import { selected, T, TABLE, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { selected, T, TABLE } from "./fixtures/lower-mir/typed.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 
 const flowLimits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
@@ -33,7 +32,6 @@ function prepared(name) {
     defs: { completionSelector: T.int32, exceptionStorage: T.unknown },
     unit: { request: unit, position: { kind: "result" } } }, program.tir, [], [execution.provided]);
   assert.equal(lowered.kind, "ok");
-  assert.deepEqual(verifyMir(lowered.value, verificationContext(program)), { kind: "complete", violations: [] });
   const nodes = new Map();
   const roots = [tirBodySyntaxOf(program.tir.root), ...program.tir.params.map(node => ({ kind: "formal", node }))];
   const nested = new Set(program.tir.nestedBodies);

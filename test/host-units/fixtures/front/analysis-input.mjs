@@ -56,7 +56,7 @@ export function analysisInput(fixture, library, source = "export function add(a:
       summaries: { maximumIterationsPerComponent: 100, maximumComponentSize: 10000 },
       metadata: { maximumWork: 100000, maximumGeometryBits: 4096 },
       instantiation: { maximumWork: 1000000, maximumCreatedRecords: 1000000, maximumBindingVectorsPerArtifact: 1000, typeExpansion },
-      lowering: { maximumRecords: 1000000 }, mirVerification: { maximumWork: 1000000 },
+      lowering: { maximumRecords: 1000000 },
     },
   };
 }

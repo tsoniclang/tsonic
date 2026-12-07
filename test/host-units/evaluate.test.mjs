@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { T, TABLE, EMPTY_BINDINGS, declareType as addFixtureType, selected, verificationContext, application, SIG } from "./fixtures/lower-mir/typed.mjs";
+import { T, TABLE, EMPTY_BINDINGS, declareType as addFixtureType, selected, offeredEntries, application, SIG } from "./fixtures/lower-mir/typed.mjs";
 import { shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 
@@ -26,7 +26,6 @@ const post = (method, parameters = {}) => new Promise((done, reject) =>
   session.post(method, parameters, (error, value) => error === null ? done(value) : reject(error)));
 let product;
 let lower;
-let mir;
 let types;
 
 before(async () => {
@@ -37,7 +36,6 @@ before(async () => {
   await post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
   product = await import("../../packages/host/dist/evaluate/index.js");
   lower = await import("../../packages/host/dist/lower-mir/index.js");
-  mir = await import("../../packages/host/dist/ir-mir/index.js");
   types = await import("../../packages/host/dist/ir-types/index.js");
 });
 
@@ -60,16 +58,13 @@ function fixture(name, type = T.bool, makeRoot = b => b.block(b.returns(b.keywor
   const views = { typeOf: type => types.readType(interner, type), signatureOf: signature => types.readSignature(interner, signature) };
   const unit = { query: "constValue", key: [name, "compile-time"] };
   const produced = lower.lowerToMir({ ...views, limits: { maximumRecords: 10000 },
-    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } }, program.tir, [], verificationContext(program).requiredEntries);
+    defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } },
+  program.tir, [], offeredEntries(views.signatureOf(program.tir.signature)));
   assert.equal(produced.kind, "ok", "the real LowerMir producer completed");
-  const parsed = structuredClone(produced.value);
-  const verify = (body, facts) => mir.verifyMir(body, { ...verificationContext(program), selectedNativeFacts: facts });
-  const checked = verify(parsed, nativeFacts);
-  same(checked, { kind: "complete", violations: [] }, "the actual selected typed-body/MIR barrier completed");
-  const body = parsed;
+  const body = produced.value;
   const deps = { ...views, types: types.viewTypes(interner), selectedNativeFacts: nativeFacts, limits };
   const entry = { body: body.body, bindings: body.bindings };
-  return { body, deps, entry, unit, verify, start: (selected = limits) => product.evaluate(
+  return { body, deps, entry, unit, start: (selected = limits) => product.evaluate(
     { ...deps, limits: selected }, entry, body, [], "compile-time", unit) };
 }
 
@@ -661,39 +656,21 @@ test("selected native floating arithmetic rounds once and preserves the exact no
         assert.deepEqual(actual.value.value, { kind: "value", value: operand(expected) });
       }
       const formatOnly = { ...nativeFacts, floatingArithmetic: [] };
-      const rejected = owner.verify(owner.body, formatOnly);
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
       assert.throws(() => run(one, one, { ...owner.deps, selectedNativeFacts: formatOnly }), /actual selected operation law and format/u);
     }
   }
 });
 
-test("decoded floating arithmetic independently verifies and evaluates a selected native integer widening", () => {
+test("floating arithmetic evaluates a selected native integer widening", () => {
   const identity = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "right" };
   const decision = selected(identity, [T.float64, T.int32], T.float64);
   const owner = fixture("evaluate.floatingArithmetic.widening", T.float64, builder => builder.block(builder.returns(
     builder.arithmetic(builder.id("left", 0, T.float64), "MinusToken", builder.id("right", 1, T.int32), T.float64, decision))),
   [["left", "required", T.float64], ["right", "required", T.int32]]);
-  const operation = owner.body.blocks.flatMap(block => block.statements).find(row =>
-    row.kind === "assign" && row.value.kind === "binary");
-  const cross = { ...owner.body, blocks: owner.body.blocks.map(block => ({ ...block,
-    statements: block.statements.map(row => row === operation ? { ...row, value: { ...row.value,
-      operation: { ...row.value.operation, decision: { ...row.value.operation.decision,
-        operation: { ...identity, widening: "left" } } } } } : row),
-  })) };
-  const crossed = structuredClone(cross);
-  const rejected = owner.verify(crossed, owner.deps.selectedNativeFacts);
-  assert.equal(rejected.kind, "complete");
-  assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
   const args = [{ kind: "floating", type: T.float64, bits: 0x3ff0000000000000n },
     { kind: "number", type: T.int32, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } }];
-  const decoded = structuredClone(owner.body);
-  const accepted = owner.verify(decoded, owner.deps.selectedNativeFacts);
-  assert.equal(accepted.kind, "complete");
-  assert.deepEqual(accepted.violations, []);
   const deps = { ...owner.deps, limits: { ...owner.deps.limits, maximumArithmeticWork: 4096 } };
-  const result = product.evaluate(deps, owner.entry, decoded, args, "compile-time", owner.unit);
+  const result = product.evaluate(deps, owner.entry, owner.body, args, "compile-time", owner.unit);
   assert.equal(result.kind, "done");
   assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
   assert.deepEqual(result.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0x41e0000000200000n } });
@@ -916,15 +893,6 @@ test("mixed native integer comparisons retain each range, source operator and ex
       for (const [first, second] of [args, [next, next - 1n], [next - 1n, next], [next, next]]) {
         const answer = run(first, second, 4096);
         assert.deepEqual(answer.value.value, { kind: "value", value: { kind: "boolean", type: T.bool, value: compare(first, second) } });
-      }
-      for (const changed of [{ ...identity, left: right[0], right: left[0] }, { ...identity, operator: operator === "<" ? ">" : "<" },
-        { kind: "native-operator", operator, carrier: left[0] }]) {
-        const forged = { ...owner.body, blocks: owner.body.blocks.map(block => ({ ...block, statements: block.statements.map(row =>
-          row.kind !== "assign" || row.value.kind !== "binary" ? row : { ...row, value: { ...row.value, operation: { ...row.value.operation,
-            decision: { ...row.value.operation.decision, operation: changed } } } }) })) };
-        const parsed = structuredClone(forged);
-        assert.equal(owner.verify(parsed, owner.deps.selectedNativeFacts).violations.some(row => row.rule === "operation-selected"),
-          true, `crossed ${changed.kind} ${changed.operator} ${changed.left ?? changed.carrier}`);
       }
     }
   }

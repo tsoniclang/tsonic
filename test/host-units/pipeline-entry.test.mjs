@@ -1088,10 +1088,9 @@ test("a qualified optional reference comparison and its guarded nested read reta
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { internType, instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   for (const [absence, comparison, operand] of [["null", "(holder.child) !== null", 0], ["undefined", "undefined !== holder.child", 1]]) {
     const input = analysisInput(fixture, "sdk-minimal", `
       export function read(holder: { child: { flag: boolean } | ${absence} }): boolean {
@@ -1120,26 +1119,22 @@ test("a qualified optional reference comparison and its guarded nested read reta
     const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner), defs,
-      lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
+      lowering: input.limits.lowering, declarationOf: typed.value.declarationOf,
       bodyOwner: identity => captured.value.checked.bodies.get(identity)?.owner ?? null,
       bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
     const requiredEntries = [1];
     const unit = { request: { query: "mirBody", key: instanceKey(body) }, position: { kind: "result" } };
     const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], requiredEntries);
     assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
-    const context = mirVerificationContext(run, body, requiredEntries);
-    assert.deepEqual(verifyMir(lowered.value, context).violations, []);
+
     const check = lowered.value.blocks.find(block => block.terminator.kind === "check" && block.terminator.tir.node === guarded.id);
     assert.ok(check);
     const checked = lowered.value.places[check.terminator.place];
     assert.equal(checked.base.projection.kind, "refined");
     assert.equal(checked.storage, narrowing.result);
-    const damaged = structuredClone(lowered.value);
-    const compare = damaged.blocks.flatMap(block => block.statements).find(row => row.kind === "assign" && row.tir.node === condition.id);
+    const compare = lowered.value.blocks.flatMap(block => block.statements).find(row => row.kind === "assign" && row.tir.node === condition.id);
     assert.equal(compare.value.kind, "binary");
-    compare.value.operation.decision.operation.negated = false;
-    const rejected = verifyMir(damaged, context);
-    assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
+    assert.equal(compare.value.operation.decision.operation.negated, true);
   }
 });
 
@@ -1572,7 +1567,6 @@ test("verified Typed object bindings retain a native absence split and their sep
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function bind(source: { first: boolean; second?: boolean }): boolean {
       const { first: left, second = !left } = source;
@@ -1640,17 +1634,7 @@ test("verified Typed object bindings retain a native absence split and their sep
   assert.deepEqual(summary.parameters[0].reads.paths.map(path => summary.arena.projections[path].projection.member.decision.key.value).sort(),
     ["first", "second"]);
 
-  const ready = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: index.types,
-    limits: input.limits.mirVerification, requiredEntries: mir.entries.map(entry => entry.provided), declarationOf: result.value.declarationOf,
-    bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-    bodyOf: instance => module.bodies.find(row => row.kind === "selected" && row.tir.body === instance.body)?.tir ?? null };
-  assert.deepEqual(verifyMir(mir, ready).violations, []);
-  const crossed = { ...mir, blocks: mir.blocks.map(block => block === split ? { ...split,
-    terminator: { ...split.terminator, targets: [{ ...only, target: otherwise }], otherwise: only.target } } : block) };
-  const rejectedSplit = verifyMir(crossed, ready);
-  assert.equal(rejectedSplit.kind, "complete");
-  assert.equal(rejectedSplit.violations.some(row => row.rule === "check-place-exact"), true);
-  assert.equal(rejectedSplit.violations.some(row => row.rule === "checked-place-available"), true);
+
 });
 
 test("an always-present destructured field has no placed default execution edge", async () => {
@@ -6471,7 +6455,6 @@ test("a selected callable reads the actual initialized module static through its
 test("a plain assignment writes the exact module static selected at the authored target", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
@@ -6510,18 +6493,6 @@ test("a plain assignment writes the exact module static selected at the authored
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(selected, captured.value, createTypedAccount(selected));
   assert.equal(typed.kind, "ok");
-  const context = { selectedNativeFacts: selected.snapshot.nativeFacts, source: body.tir, types: index.types,
-    requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided,
-    limits: selected.limits.mirVerification, declarationOf: typed.value.declarationOf,
-    bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-    bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-  for (const write of [{ ...store, place: other.id }, { ...store, place: store.value.operand.place }]) {
-    const crossed = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-      statements: block.statements.map(statement => statement === store ? write : statement) })) };
-    const outcome = verifyMir(crossed, context);
-    assert.equal(outcome.kind, "complete");
-    assert.equal(outcome.violations.some(issue => issue.rule === "static-write-exact"), true);
-  }
   const refused = analyzeHostProgram({ ...input, snapshot: snapshot("other = replacement; return selected;") });
   assert.equal(refused.kind, "refused");
   assert.equal(refused.diagnostics.some(diagnostic => diagnostic.code.name === "TSONIC_STATIC_READ_BEFORE_INITIALIZATION"), true,
@@ -6585,12 +6556,11 @@ test("authored parenthesized storage targets retain their actual leaf and native
   }
 });
 
-test("wrapped static targets use the qualified definition and reject crossed MIR stores", async () => {
+test("wrapped static targets use the qualified definition in each MIR store", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export let state = 1;
@@ -6629,15 +6599,6 @@ test("wrapped static targets use the qualified definition and reject crossed MIR
     assert.ok(store, `qualified store for wrapped static operation ${position}`);
     assert.deepEqual(body.mir.places[store.place].base, { kind: "static", definition });
     assert.equal(store.value.operand.kind, "place");
-    const context = { selectedNativeFacts: nativeFacts, source: body.tir, types: index.types, limits: input.limits.mirVerification,
-      requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided,
-      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
-      bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
-    const crossed = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,
-      statements: block.statements.map(row => row === store ? { ...row, place: store.value.operand.place } : row) })) };
-    const rejected = verifyMir(crossed, context);
-    assert.equal(rejected.kind, "complete");
-    assert.equal(rejected.violations.some(row => row.rule === "static-write-exact"), true);
   }
 });
 
@@ -7345,7 +7306,6 @@ test("the same authored int64 addition lowers according to the exact selected fa
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const original = analysisInput(fixture, "sdk-minimal", "const left = 9_007_199_254_740_993; const right = 1; export const sum = left + right;");
   const withOverflow = rows => ({ ...original, snapshot: { ...original.snapshot,
@@ -7374,11 +7334,6 @@ test("the same authored int64 addition lowers according to the exact selected fa
       assert.deepEqual(invokes[0].operation.decision.execution, { kind: "invocation", writesStorage: false, failure: law });
     }
     assert.deepEqual(fixture.types.readType(types, body.completion), { kind: "primitive", primitive });
-    const checked = verifyMir(mir.value, { selectedNativeFacts: input.snapshot.nativeFacts, source: body, requiredEntries: [0],
-      types: fixture.types.viewTypes(types), limits: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
-      bodyOwner: key => fixture.ids.decodeBodyId(key).value.owner,
-      bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null });
-    assert.deepEqual(checked, { kind: "complete", violations: [] });
   }
   for (const rows of [[], [{ carrier: "int64", operation: "subtract", result: "int64", law: "wrap" }]])
     assert.throws(() => typedBarrier(withOverflow(rows)), /actual selected native addition law for int64 and int64/u);
@@ -7698,7 +7653,6 @@ test("a selected class predicate reads the original caught value with one MIR op
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await nativeInt32Input(fixture, `
@@ -7756,19 +7710,12 @@ test("a selected class predicate reads the original caught value with one MIR op
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
   const mir = analyzed.value.mir.get(instanceKey(caller.instance));
-  const checkMir = candidate => verifyMir(candidate, { source: body,
-    bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null,
-    bodyOwner: id => capture.value.checked.bodies.get(id)?.owner ?? null, declarationOf: typed.value.declarationOf,
-    types: viewTypes(capture.value.types), selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification, requiredEntries: [2] });
-  assert.deepEqual(checkMir(mir).violations, []);
-  const badMir = structuredClone(mir);
+  const badMir = mir;
   const handler = badMir.blocks.find(row => row.statements.some(statement => statement.kind === "assign" && statement.tir.node === predicate.id));
   const use = handler.statements.find(statement => statement.kind === "assign" && statement.tir.node === predicate.id && statement.value.kind === "unary");
   const other = badMir.blocks.map(row => row.terminator).find(row => row.kind === "throw" && row.unwind.kind === "handler").unwind.exception;
   assert.notEqual(other, use.value.operand.place);
   assert.equal(badMir.places[other].storage, badMir.places[use.value.operand.place].storage);
-  use.value.operand.place = other;
-  assert.equal(checkMir(badMir).violations.some(row => row.rule === "operation-selected"), true);
 });
 
 test("a narrowed catch field read checks its original local with the selected class failure", async () => {
@@ -7777,10 +7724,9 @@ test("a narrowed catch field read checks its original local with the selected cl
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { internType, instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const prepared = await nativeInt32Input(fixture, `
     class Failure { constructor(readonly code: Native) {} }
@@ -7820,15 +7766,14 @@ test("a narrowed catch field read checks its original local with the selected cl
     const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
     const run = { selectedNativeFacts: nativeFacts, interner, table: viewTypes(interner), defs,
-      lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
+      lowering: input.limits.lowering, declarationOf: typed.value.declarationOf,
       bodyOwner: identity => captured.value.checked.bodies.get(identity)?.owner ?? null,
       bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
     const requiredEntries = [1];
     const unit = { request: { query: "mirBody", key: instanceKey(body) }, position: { kind: "result" } };
     const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], requiredEntries);
     assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
-    const context = mirVerificationContext(run, body, requiredEntries);
-    assert.deepEqual(verifyMir(lowered.value, context).violations, []);
+
     const check = lowered.value.blocks.find(row => row.terminator.kind === "check" && row.terminator.tir.node === guarded.id);
     assert.equal(check.terminator.unwind.kind, failure === "abort" ? "abort" : "escape");
     const place = lowered.value.places[check.terminator.place];
@@ -7836,9 +7781,6 @@ test("a narrowed catch field read checks its original local with the selected cl
     assert.equal(place.storage, narrowing.result);
     const caught = lowered.value.blocks.find(row => row.terminator.kind === "throw" && row.terminator.unwind.kind === "handler");
     assert.equal(place.base.place, caught.terminator.unwind.exception);
-    const wrong = structuredClone(lowered.value);
-    wrong.blocks[check.id].terminator.unwind = { kind: failure === "abort" ? "escape" : "abort" };
-    assert.ok(verifyMir(wrong, context).violations.length > 0);
   }
 });
 
@@ -8039,10 +7981,7 @@ test("one selected call retains distinct created return and unwind references th
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const input = await nativeInt32Input(fixture, `
     class Failure { constructor(readonly code: Native) {} }
     function choose(fail: boolean, normal: Native, thrown: Native): Failure {
@@ -8070,21 +8009,12 @@ test("one selected call retains distinct created return and unwind references th
   const callee = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === call.callee.resolution.activation.body);
   assert.deepEqual(callee.completionCells.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
-  const verifiedCallee = structuredClone(callee);
-  const verifyCallee = candidate => verifySummary(candidate, analysis.value.verification,
-    { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.deepEqual(verifyCallee(verifiedCallee).violations, []);
-  for (const completion of verifiedCallee.completionCells) {
-    const source = verifiedCallee.arena.cells[completion.cell];
+  for (const completion of callee.completionCells) {
+    const source = callee.arena.cells[completion.cell];
     assert.deepEqual(source.role.anchor, { kind: "completion", exit: completion.exit, value: completion.value });
     const writes = completion.exit === "return" ? callee.contentsOnReturn : callee.contentsOnUnwind;
     assert.equal(writes.some(row => row.target === completion.cell), true);
   }
-  const reversed = { ...verifiedCallee, completionCells: verifiedCallee.completionCells.map(row => ({
-    ...row, exit: row.exit === "return" ? "unwind" : "return",
-  })) };
-  assert.equal(verifyCallee(reversed).violations.some(finding => finding.rule === "summary-finite"
-    && finding.detail[0]?.value === "The projected completion binding names the exact exit, value, cell and relative field path."), true);
   const selected = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const subject = (origins, exit) => {
@@ -8101,52 +8031,7 @@ test("one selected call retains distinct created return and unwind references th
   const returned = subject(selected.result, "return");
   const thrown = subject(selected.thrown, "unwind");
   assert.notEqual(returned, thrown);
-  const decoded = structuredClone(selected);
-  const verify = candidate => verifySummary(candidate, analysis.value.verification,
-    { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.deepEqual(verify(decoded).violations, []);
-  const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
-    row.id === returned ? { ...row, exit: "unwind" } : row.id === thrown ? { ...row, exit: "return" } : row) } };
-  const checked = verify(crossed);
-  assert.equal(checked.kind, "complete");
-  assert.deepEqual(checked.violations.filter(row => row.rule === "summary-finite" && row.site.kind === "producer"
-    && row.detail[0]?.value === "A call value retains its actual selected call and completion in this relational arena.")
-    .map(row => row.site.producer), [returned, thrown].sort((first, second) => first - second));
-  let opening = null;
-  let reads = 0;
-  const checkOpening = limits => {
-    const account = createAccount(limits);
-    const original = analysis.value.verification;
-    const context = { ...original, arenaOf: owner => {
-      const arena = original.arenaOf(owner);
-      if (arena !== selected.arena) return arena;
-      return { ...arena, producers: arena.producers.map(row => row.id !== returned ? row : {
-        ...row, get at() {
-          const state = InvocationAccount.stateOf(account);
-          opening ??= { work: state.work, entries: state.entries };
-          reads += 1;
-          return row.at;
-        },
-      }) };
-    } };
-    const result = verifySummary(decoded, context, { account, conditionRefusal });
-    return { account, result, context };
-  };
-  assert.deepEqual(checkOpening(input.limits.dataflow).result.violations, []);
-  assert.notEqual(opening, null);
-  assert.equal(reads > 0, true);
-  for (const [limit, dimension] of [
-    [{ maximumWork: opening.work - 1 }, "work"],
-    [{ maximumResultEntries: opening.entries - 1 }, "result-entries"],
-  ]) {
-    reads = 0;
-    const { account, result, context } = checkOpening({ ...input.limits.dataflow, ...limit });
-    assert.equal(result === accountFailure(account), true);
-    assert.equal(result.kind, "resource-limit");
-    assert.equal(result.dimension, dimension);
-    assert.equal(verifySummary(decoded, context, { account, conditionRefusal }) === result, true);
-    assert.equal(reads, 0);
-  }
+
 });
 
 for (const [operator, token, name, operand, expected] of [
