@@ -39,7 +39,6 @@ const runtimeNames = [
   "index",
   "instantiate-construction",
   "instantiate-facts",
-  "instantiate-iterator",
   "instantiate-phase",
   "instantiate-syntax",
   "instantiate-tir",
