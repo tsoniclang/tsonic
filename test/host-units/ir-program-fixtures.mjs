@@ -1,6 +1,6 @@
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { conditionRefusal } from "./fixtures/facts-verification.mjs";
-import { createProgramVerificationWork } from "../../packages/host/dist/ir-program/index.js";
+import { createSpecializationWork } from "../../packages/host/dist/ir-program/index.js";
 import assert from "node:assert/strict";
 import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, encodePackageId } from "../../packages/host/dist/ids/index.js";
 import { bindingTargetKey, declarationInstanceKey, libraryExportKey,
@@ -65,7 +65,7 @@ function contextFor(input, lookup) {
     initialization: input.context.initialization,
     nativeFactsKey: input.context.nativeFactsKey,
     selectedNativeFacts: input.context.selectedNativeFacts,
-    resources: createProgramVerificationWork({ maximumCreatedRecords: input.context.limits.maximumCreatedRecords, maximumBindingVectorsPerArtifact: input.context.limits.maximumBindingVectorsPerArtifact, typeExpansion: input.context.limits.typeExpansion }, createAccount({ maximumWork: input.context.limits.maximumWork, maximumResultEntries: 1000000000 })),
+    resources: createSpecializationWork({ maximumCreatedRecords: input.context.limits.maximumCreatedRecords, typeExpansion: input.context.limits.typeExpansion }, createAccount({ maximumWork: input.context.limits.maximumWork, maximumResultEntries: 1000000000 })),
     conditionRefusal,
     modulePathOf: module => lookup("modulePathOf", module),
     definitionPathOf: definition => lookup("definitionPathOf", definition),
@@ -148,10 +148,8 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
     execution: { instance, provided: 0 }, arena, liveness: { stores: [], locals: [], bindings: [], captures: [] }, initialization: { reads: [] },
     refinements: { refinements: [], integers: [], countedLoops: [] },
     origins: { points: [], reads: [], subjects: [], writes: [], escapes: [], invocations: [], callbacks: [],
-      activations: [], frontiers: [], constructions: [], instanceRegions: [], exitContents: { onReturn: [], onUnwind: [] } },
-    suspension: { suspensions: [] }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] },
-    rawLocations: [], fieldBindings: [], recordBindings: [], memoryBindings: [],
-    selectedMemoryDeclarations: [], closedArrays: [],
+      activations: [], frontiers: [], exitContents: { onReturn: [], onUnwind: [] } },
+    suspension: { suspensions: [] },
   };
   const published = { kind: "selected", instance, tir, mir, observations: { instance, rows: [] }, facts: [facts] };
   const chapter = { kind: "ready-root", root: tree };
@@ -215,7 +213,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
     nodeOf: node => lookup("nodeOf", node), localExists: local => lookup("localExists", local), diagnostics: [],
   };
   supplied.set(encodeContextKey(["tirOf", moduleId]), tirInput);
-  const limits = { maximumWork, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 8,
+  const limits = { maximumWork, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 128, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } };
   const analysisLimits = { maximumProjectionDepth: 128,
     maximumOriginAlternatives: 128, maximumConditionAlternatives: 128, maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 };

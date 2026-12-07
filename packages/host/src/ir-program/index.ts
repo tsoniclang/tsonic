@@ -1,7 +1,7 @@
-import type { CreateProgramVerificationWork, CreateTirReadyReadAdmission, SpecializeTir } from "./contract.js";
+import type { CreateSpecializationWork, CreateTirReadyReadAdmission, SpecializeTir } from "./contract.js";
 import { specializeTir as specialize } from "./instantiate.js";
-import { createProgramVerificationWork as createWork, tirReadyReadAdmission as createTirAdmission } from "./verification-work.js";
+import { createSpecializationWork as createWork, tirReadyReadAdmission as createTirAdmission } from "./specialization-work.js";
 
-export const createProgramVerificationWork: CreateProgramVerificationWork = createWork;
+export const createSpecializationWork: CreateSpecializationWork = createWork;
 export const tirReadyReadAdmission: CreateTirReadyReadAdmission = createTirAdmission;
 export const specializeTir: SpecializeTir = specialize;

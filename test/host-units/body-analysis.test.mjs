@@ -14,7 +14,7 @@ import { executionKey, nativeCarrierHoldingOf, sameInstance } from "../../packag
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { accountFailure, createAccount, refuseAccount, remainingWork } from "../../packages/host/dist/dataflow/index.js";
-import { verifyFacts, verifySummary, escapeTargetKey } from "../../packages/host/dist/ir-facts/index.js";
+import { escapeTargetKey } from "../../packages/host/dist/ir-facts/index.js";
 import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js";
 import { checkRepeatedStaticInitialization } from "./fixtures/program-static-exposure.mjs";
 import { checkActualBodyRoundCuts } from "./fixtures/body-round-cuts.mjs";
@@ -409,7 +409,6 @@ let unwrittenCause;
 let localSlotLifetimes;
 let solveStorageLive;
 let storageLiveLattice;
-let bodyNodes;
 let callSummary;
 let scalarArgument;
 let applyScalarCall;
@@ -439,13 +438,12 @@ let collectRetainedValues;
 const unexpectedExpandedApplication = () => assert.fail("An ordinary fixed argument does not request an expanded application.");
 
 test("projected cells retain their actual producer and finite exit", async suite => {
-  const { checkReturningField, checkCrossedReferent, checkProjectedWorkStop, checkReceiverFieldExits,
+  const { checkReturningField, checkCrossedReferent, checkReceiverFieldExits,
     checkCrossedProvided, checkMissingWrite, checkProjectedRoundCuts, checkNullableNominalReturn,
     checkProducedNullableReturn } = await import("./projected-cell-exits.cases.mjs");
   await suite.test("a direct or placed factory result transports its actual scalar field only on a complete returning edge", checkReturningField);
   await suite.test("an actual constructor receiver-field transfer separates the normal and unwind exits", checkReceiverFieldExits);
   await suite.test("the returned field cannot use a different allocated referent at the same Origins ordinal", checkCrossedReferent);
-  await suite.test("projected verification stops before opening the first unadmitted cell and reuses the original work stop", checkProjectedWorkStop);
   await suite.test("omitted and provided calls cannot substitute the other's projected exit evidence and unwind has no result", checkCrossedProvided);
   await suite.test("a write that misses a returning path does not initialize the actual caller's field", checkMissingWrite);
   await suite.test("actual projected producer and consumer retain their original stop at every Body work and entries cut", checkProjectedRoundCuts);
@@ -467,7 +465,6 @@ before(async () => {
   solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication, null, "immediate");
   ({ readLocal } = await import("../../packages/host/dist/analyses/body/places.js"));
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
-  ({ bodyNodes } = await import("../../packages/host/dist/ir-facts/verify-body-nodes.js"));
   const calls = await import("../../packages/host/dist/analyses/body/calls.js");
   ({ scalarArgument, applyScalarCall, bindCallInitialization, callValueEffects } = calls);
   callSummary = (deps, mir, operation, source = unexpectedExpandedApplication) => calls.callSummary(deps, mir, operation, source);
@@ -539,46 +536,7 @@ function checkedPair(current, result) {
   assert.equal(result.value.kind, "ok");
   const pair = result.value.value;
   assert.equal("facts" in pair, true, "a successful round has its genuine projection pair");
-  const ready = [current, ...(current.related ?? [])];
-  const nodes = new Map(ready.map(row => {
-    const source = sourceOccurrences(row.program.tir, createAccount(limits));
-    assert.equal(source.kind, "complete");
-    return [row.program.tir.body, source.value];
-  }));
   current.pair = pair;
-  const readyBody = instance => ready.find(row => sameInstance(row.execution.instance, instance));
-  const readyOwner = definition => ready.find(row => row.program.tir.owner === definition);
-  const context = { types: TABLE, limits: current.deps.limits, diagnostics: [],
-    tirBody: instance => readyBody(instance)?.program.tir ?? null,
-    mirBody: instance => readyBody(instance)?.input.mir ?? null,
-    dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
-    entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
-    bodyOwner: body => ready.find(row => row.program.tir.body === body)?.program.tir.owner ?? null,
-    definitionExists: definition => readyOwner(definition) !== undefined || ready.some(row =>
-      row.program.tir.params.some(header => header.tsonic.declaration === definition)),
-    declarationSourceOf: definition => definition === current.program.tir.owner ? { kind: "body", value: current.program.nodeRef(0) } : null,
-    bindingScopeOf: definition => readyOwner(definition) === undefined ? null : readyOwner(definition).bindingScope ?? scope,
-    sourceBindingScopesOf: () => { assert.fail("These actual scalar rounds have no definition-null source binding vectors."); }, nominalOf: () => null,
-    nodeExists: selected => selected.kind === "body" ? nodes.get(selected.value.body)?.has(selected.value.node) === true
-      : ready.some(row => row.program.tir.params.some(header => header.tsonic.declaration === selected.value.owner
-        && nodes.get(row.program.tir.body)?.has(selected.value.node) === true)),
-    localExists: local => ready.some(row => local.body === row.program.tir.body && row.program.tir.locals[local.local]?.id === local.local),
-    signatureIdOf: () => null, declaredInputsOf: () => null, bindingDependentOf: definition => readyOwner(definition)?.program.tir.dependence === "binding-dependent",
-    captureCount: key => key.kind === "body" ? readyBody(key.execution.instance)?.program.tir.captures.length ?? null : null,
-    callbackSignaturesOf: () => null, metadataOf: () => null, libraryExportExists: () => false, declaredSiteCount: () => null,
-    arenaOf: owner => owner.kind === "body" ? readyBody(owner.execution.instance)?.pair?.facts.arena ?? null
-      : owner.key.kind === "body" ? readyBody(owner.key.execution.instance)?.pair?.summary.arena ?? null : null,
-    summaryOf: key => key.kind === "body" ? readyBody(key.execution.instance)?.pair?.summary ?? null : null };
-  current.factsContext = context;
-  const account = createAccount(limits);
-  assert.deepEqual(verifyFacts(pair.facts, current.input.mir, context, account), { kind: "complete", violations: [] }, "the real Facts barrier accepts producer output");
-  const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
-    limit: "analysis.maximumConditionAlternatives", maximum: current.deps.limits.maximumConditionAlternatives,
-    site: { kind: "source", origin: current.program.tir.root.origin }, unit: { request: current.deps.unit, position: { kind: "result" } } })] };
-  assert.deepEqual(verifySummary(pair.summary, context, { account, conditionRefusal }),
-    { kind: "complete", violations: [] }, "the real complete Summary barrier accepts the same projection");
-  const factsText = structuredClone(pair.facts);
-  const summaryText = structuredClone(pair.summary);
   return pair;
 }
 
@@ -832,11 +790,6 @@ test("a real placed captured-location initializer discharges its root read again
   const exact = bind({ maximumWork: work, maximumResultEntries: entries }, true);
   assert.equal(isDeepStrictEqual(exact.result, bound.result), true, "exact binding caps preserve the result");
   assert.deepEqual(exact.reads, bound.reads);
-  const invalidOrigins = { ...pair.facts, arena: { ...pair.facts.arena, origins: pair.facts.arena.origins.map((row, index) =>
-    index === 0 ? { ...row, producers: [0] } : row) } };
-  const checked = verifyFacts(invalidOrigins, caller.input.mir, caller.factsContext, createAccount(limits));
-  assert.equal(checked.kind, "complete");
-  assert.equal(checked.violations.some(row => row.rule === "local-producer-location-only"), true);
   for (const qualified of [null, { body: child.tir.body, local: 0 }, { body: caller.program.tir.body, local: 999 }]) {
     const mir = { ...caller.input.mir, locals: caller.input.mir.locals.map(row => row.id === source ? { ...row, source: qualified } : row) };
     assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir }), /actual qualified source local/);
@@ -1434,9 +1387,6 @@ test("an omitted actual boolean default calls its separately analyzed scalar ini
   assert.equal(sameInstance(pair.facts.origins.activations[0].activation, initializer.execution.instance), true);
   assert.equal(pair.facts.origins.invocations.length, 0, "a placed body call fabricates no surface invocation alternative");
   assert.equal(pair.facts.initialization.reads.every(row => row.assigned), true);
-  assert.equal(pair.facts.refinements.integers.some(row => row.node === child.tir.root.id), false,
-    "a separate default's value occurrence belongs only to its own executing body");
-  assert.equal(childPair.facts.refinements.integers.some(row => row.node === child.tir.root.id), true);
   const supplied = fixture(program, internal, 1);
   checkedPair(supplied, analyzeBodyRound(supplied.deps, supplied.input));
 });
@@ -1659,12 +1609,6 @@ test("a literal-typed initialized local and its pure return conversion retain bo
   assert.equal(rows.every(row => row.assigned), true);
   assert.deepEqual(rows.map(row => current.input.mir.places[row.place].storage), [TRUE_LITERAL, T.bool]);
   assert.equal(pair.facts.origins.reads.filter(row => row.node === expression.id).length, 2);
-  for (const reads of [[...pair.facts.initialization.reads].reverse(), [...pair.facts.initialization.reads, rows[1]]]) {
-    const checked = verifyFacts({ ...pair.facts, initialization: { reads } }, current.input.mir, current.factsContext, createAccount(limits));
-    assert.equal(checked.kind, "complete");
-    assert.equal(checked.violations.some(row => row.rule === "initialization-order"), true,
-      "reversed or repeated exact (node,place) pairs remain invalid canonical facts");
-  }
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let complete = false;
     for (let maximum = 0; maximum < 10000; maximum += 1) {
@@ -1709,23 +1653,6 @@ test("a real selected zero-argument direct call retains its surface invocation a
   assert.equal(sameInstance(activation.activation, target.execution.instance), true);
   assert.deepEqual(invocation.alternatives[0].arguments, []);
   assert.deepEqual(pair.summary.callbacks, []);
-  assert.deepEqual(verifyFacts(pair.facts, current.input.mir, { ...current.factsContext,
-    bindingDependentOf: () => { assert.fail("An actual selected activation never substitutes a template dependence decision."); } }, createAccount(limits)),
-  { kind: "complete", violations: [] });
-  const template = { ...target.execution.instance, bindings: { kind: "parametric" } };
-  const wrongTemplate = verifyFacts({ ...pair.facts, origins: { ...pair.facts.origins,
-    invocations: [{ ...invocation, alternatives: [{ ...invocation.alternatives[0], resolution: { ...selected, activation: template } }] }] } },
-  current.input.mir, current.factsContext, createAccount(limits));
-  assert.equal(wrongTemplate.kind, "complete");
-  assert.equal(wrongTemplate.violations.some(row => row.rule === "summary-reference-exact"), true,
-    "a parametric template is not the genuine empty-binding selected body activation");
-  for (const invocations of [[], [{ ...invocation, alternatives: [{ ...invocation.alternatives[0], context: 0 }] }]]) {
-    const result = verifyFacts({ ...pair.facts, origins: { ...pair.facts.origins, invocations } }, current.input.mir,
-      current.factsContext, createAccount(limits));
-    assert.equal(result.kind, "complete");
-    assert.equal(result.violations.some(row => row.rule === "cross-owner-qualified"), true,
-      "a real direct operation cannot borrow a node-only or different-context alternative");
-  }
   for (const activation of ["at-creation", "when-first-driven"]) {
     const altered = { ...operation, callee: { ...operation.callee, resolution: { ...selected,
       decision: { ...selected.decision, activation } } } };
@@ -2365,7 +2292,6 @@ test("private ordinary least validates the actual entry and does not read either
 test("a real selected float64 add produces complete BodyFacts and its whole stable Summary projection", () => {
   const current = fixture(add("body-round.float-add", T.float64, plus("float64", T.float64)));
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
-  assert.equal(pair.facts.liveness, current.input.liveness, "the round borrows the once-produced actual Liveness family");
   assert.equal(pair.summary.arena, pair.facts.arena);
   assert.equal(pair.summary.parameters.length, 2);
   assert.deepEqual(pair.summary.arena.producers, [
@@ -2376,7 +2302,6 @@ test("a real selected float64 add produces complete BodyFacts and its whole stab
   assert.equal(pair.summary.unwinds, false);
   assert.equal(pair.facts.origins.writes.length > 0, true, "actual lowered assignments produce write observations");
   assert.equal(pair.facts.initialization.reads.length > 0, true, "actual parameter and result reads are analyzed");
-  assert.equal(pair.facts.refinements.integers.length > 0, true, "every selected value occurrence retains an explicit integer-proof disposition");
   const proof = proveInitialization({ account: createAccount(limits), unit: current.deps.unit,
     summaryOf: () => ({ value: pair.summary, unit: { request: current.deps.unit, position: { kind: "result" } } }) },
     { modules: [], entries: [current.execution], storage: [] });
@@ -2459,11 +2384,7 @@ test("native indexed places produce the selected element and the actual counted-
       assert.equal(tsonic.index.write, read.tsonic.type);
       assert.equal(tsonic.index.read, mode === "read-write" ? read.tsonic.type : null);
     }
-    const [facts] = selected.facts;
-    const branch = selected.tir.root.statements.nodes.find(row => row.kind === "ForStatement");
-    assert.equal(facts.refinements.countedLoops.length, mode === "loop" || mode === "replace" ? 1 : 0);
-    assert.deepEqual(facts.refinements.refinements, mode === "loop"
-      ? [{ kind: "proven", node: read.id, guards: [branch.condition.id] }] : []);
+    assert.equal(selected.mir.blocks.some(block => block.terminator.kind === "check" && block.terminator.tir.node === read.id), true);
   }
 });
 
@@ -2544,10 +2465,13 @@ test("WT-10: a saved field argument keeps its projected Origins across evaluatio
     assert.equal(path.projection.kind, "field");
     assert.equal(path.projection.member.decision.primary, source.projection.member.decision.primary);
     assert.equal(path.projection.member.decision.key.value, "part");
-    const [refinement] = facts.refinements.refinements;
-    assert.equal(facts.refinements.refinements.length, 1);
-    assert.equal(refinement.kind, "proven");
-    assert.equal(body.mir.blocks.some(({ terminator }) => terminator.kind === "check" && terminator.tir.node === refinement.node), true);
+    const occurrences = sourceOccurrences(body.tir, createAccount(limits));
+    assert.equal(occurrences.kind, "complete");
+    const returned = [...occurrences.value.values()].find(node => node.kind === "ReturnStatement"
+      && node.expression?.kind === "PropertyAccessExpression" && node.expression.name.text === "flag");
+    assert.ok(returned);
+    assert.equal(body.mir.blocks.some(({ terminator }) => terminator.kind === "check"
+      && terminator.tir.node === returned.expression.id), true);
   }, round => round.tir.body.includes(";read];function;0]") && round.execution.provided === 1);
   assert.deepEqual(reached, [["Block", 1]]);
 });
@@ -2773,10 +2697,6 @@ test("zero and every smaller supplied account refuse without partial successful 
   const sourceStop = sourceOccurrences(unread, sourceAccount);
   assert.equal(sourceStop.kind, "resource-limit");
   assert.equal(sourceOccurrences(unread, sourceAccount), sourceStop);
-  const factsAccount = createAccount({ ...limits, maximumWork: 0 });
-  const factsStop = bodyNodes(unread, factsAccount);
-  assert.equal(factsStop.kind, "resource-limit");
-  assert.equal(bodyNodes(unread, factsAccount), factsStop);
   const current = fixture(add("body-round.shared-account", T.float64, plus("float64", T.float64)));
   for (const maximumWork of [0, 1, 5, 30, 100]) {
     const account = createAccount({ ...limits, maximumWork });
@@ -2869,12 +2789,6 @@ test("actual selected capture entries distinguish a copied scalar value from an 
       assert.equal(pair.facts.initialization.reads[0].assigned, true);
       assert.equal(pair.summary.initialization.points.some(point => point.kind === "need"), false);
       assert.deepEqual(pair.summary.writes, []);
-      const alias = { ...pair.facts, arena: { ...pair.facts.arena, cells: [{ id: 0, role: { kind: "capture", index: 0 },
-        occurrence: { kind: "entry", execution: current.execution, local: captured.id }, lifetimes: [] }] } };
-      const rejected = verifyFacts(alias, current.input.mir, current.factsContext, createAccount(limits));
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(violation => violation.rule === "cell-role-resolves"
-        && violation.detail[0]?.value === "A copied capture has no incoming caller cell."), true);
     }
     for (const dimension of ["maximumWork", "maximumResultEntries"]) {
       let firstComplete = null;
@@ -3609,7 +3523,7 @@ test("placed calls apply read and write effects to the actual symbolic class rec
     const selected = result.value.find(row => row.execution === member.execution)?.result;
     assert.equal(selected?.kind, "ok");
     assert.ok(selected.value.summary);
-    observed = { ...selected.value, member, environment: deps.environment, verification: deps.verification, outside: component.outside };
+    observed = { ...selected.value, member, deps, outside: component.outside };
     return result;
   };
   try {
@@ -3618,7 +3532,7 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   } finally {
     pipelineWiring.summaries.convergeComponent = converge;
   }
-  const { member, summary, facts, environment, verification, outside } = observed;
+  const { member, summary, facts, deps, outside } = observed;
   const [receiver] = summary.parameters;
   assert.deepEqual(receiver.slot, { kind: "receiver" });
   assert.equal(receiver.reads.kind, "complete");
@@ -3631,10 +3545,10 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   assert.deepEqual(path.projection.member.decision.key, { kind: "text", value: "flag" });
   const origin = summary.arena.origins[summary.arena.contexts[0].receiver];
   assert.equal(summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer].kind, "receiver");
-  const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
-    dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
-    entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
-    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness, suspensionEdges: [] });
+  const run = account => analyzeBodyRound({ ...deps.environment, account, unit: member.unit,
+    dispatchAt: (at, role) => deps.dispatchAt?.(account, member.execution, at, role) ?? { kind: "complete", value: null },
+    entryPlacementAt: (at, entry) => deps.entryPlacementAt?.(account, member.execution, at, entry) ?? { kind: "complete", value: null },
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, suspensionEdges: [] });
   const complete = createAccount(input.limits.dataflow);
   assert.equal(run(complete).kind, "complete");
   const { work, entries } = InvocationAccount.stateOf(complete);
@@ -3677,7 +3591,7 @@ test("scalar fields of local allocations follow held references, not allocation 
     if (member !== undefined && result.kind === "complete") {
       const completed = result.value.find(row => row.execution === member.execution)?.result;
       if (completed?.kind === "ok" && completed.value.facts !== undefined)
-        observed = { member, facts: completed.value.facts, environment: deps.environment, verification: deps.verification, outside: component.outside };
+        observed = { member, facts: completed.value.facts, deps, outside: component.outside };
     }
     return result;
   };
@@ -3689,11 +3603,11 @@ test("scalar fields of local allocations follow held references, not allocation 
   }
   assert.equal(selected.result.kind, "ok", JSON.stringify(selected.result.diagnostics));
   assert.ok(observed);
-  const { member, facts, environment, verification, outside } = observed;
-  const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
-    dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
-    entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
-    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness, suspensionEdges: [] });
+  const { member, facts, deps, outside } = observed;
+  const replay = account => analyzeBodyRound({ ...deps.environment, account, unit: member.unit,
+    dispatchAt: (at, role) => deps.dispatchAt?.(account, member.execution, at, role) ?? { kind: "complete", value: null },
+    entryPlacementAt: (at, entry) => deps.entryPlacementAt?.(account, member.execution, at, entry) ?? { kind: "complete", value: null },
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, suspensionEdges: [] });
   const complete = createAccount(selected.input.limits.dataflow);
   const reproduced = replay(complete);
   assert.equal(reproduced.kind, "complete");
@@ -3782,7 +3696,7 @@ test("a module static destination is written only by a returning placed initiali
     return selected.answer;
   };
   const invoke = (account, mir = observed.member.mir) => analyzeBodyRound({ ...observed.environment, account,
-    unit: observed.member.unit, summaryOf: read }, { ...observed.member, mir, liveness: observed.facts.liveness, suspensionEdges: [] });
+    unit: observed.member.unit, summaryOf: read }, { ...observed.member, mir, suspensionEdges: [] });
   const bind = summary => {
     const cells = summary.initialization.cells.map(index => ({ kind: "cell", index }));
     const answer = bindInitialization({ caller: summary.arena, events: [],
@@ -3862,7 +3776,7 @@ test("a module static destination is written only by a returning placed initiali
       const nonScalar = { ...observed.environment, typeOf: type => type === place.storage ? { kind: "string" }
         : observed.environment.typeOf(type) };
       assert.throws(() => analyzeBodyRound({ ...nonScalar, account: createAccount(limits), unit: member.unit, summaryOf: read },
-        { ...member, liveness: facts.liveness, suspensionEdges: [] }), /non-scalar static content and retention producer/);
+        { ...member, suspensionEdges: [] }), /non-scalar static content and retention producer/);
     }
     observed = undefined;
     assert.equal((await analyzeOptionalSource("export function fail(value: boolean): boolean { throw value; } "
@@ -3991,7 +3905,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     const selected = actual.value.modules.flatMap(module => module.bodies)
       .find(body => body.kind === "selected" && body.instance.body === member.tir.body);
     const [facts] = selected.facts;
-    const members = { ...member, liveness: facts.liveness, suspensionEdges: [] };
+    const members = { ...member, suspensionEdges: [] };
     const summaryOf = key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer;
     const run = (account, changes = {}) => analyzeBodyRound({ ...deps.environment, summaryOf, unit: member.unit, account, ...changes }, members);
     const exact = createAccount(limits);
@@ -4042,7 +3956,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     typeOf: type => index.types.terms[type], signatureOf: signature => index.types.signatures[signature],
     staticModuleBindingsOf: () => index.initialization.modules[0].instance.bindings,
     summaryOf: () => assert.fail("a direct static read has no callee summary dependency"),
-  }, { execution: absenceFacts.execution, mir: absenceReader.mir, tir: absenceReader.tir, liveness: absenceFacts.liveness, suspensionEdges: [] });
+  }, { execution: absenceFacts.execution, mir: absenceReader.mir, tir: absenceReader.tir, suspensionEdges: [] });
   const exact = createAccount(limits);
   assert.equal(absenceCheck(exact).kind, "complete");
   const { entries } = InvocationAccount.stateOf(exact);
@@ -6913,11 +6827,6 @@ test("canonical source ordering and separated initializer boundaries borrow actu
   assert.equal(result.kind, "complete");
   assert.equal(result.value.get(header.id), selected);
   assert.equal([...result.value.values()].includes(initializer.root), false, "default execution is not callable semantic traversal");
-  const syntax = bodyNodes({ ...current.program.tir, params: [selected], nestedBodies: [initializer.body] }, createAccount(limits));
-  assert.equal(syntax.kind, "complete");
-  assert.equal(syntax.value.nodes.get(header.id), selected, "the canonical Facts domain retains actual owning selected headers");
-  assert.equal(syntax.value.nodes.get(selected.name.id), selected.name);
-  assert.equal([...syntax.value.nodes.values()].includes(initializer.root), false);
   const repeated = sourceOccurrences({ ...current.program.tir, params: [header, header] }, createAccount(limits));
   assert.equal(repeated.kind, "complete");
   assert.equal(repeated.value.get(header.id), header);
@@ -7291,7 +7200,7 @@ for (const first of ["boolean", "null"]) test(`inline tuple views with ${first} 
   assert.throws(() => run(work, entries, [crossed, projected[1]]), /actual required native slot/);
 });
 
-test("ready relation frontiers never fabricate projection, capture, absence or guard evidence", () => {
+test("ready relation frontiers never fabricate projection, capture or absence", () => {
   const current = fixture(add("body-round.ready-frontiers", T.float64, plus("float64", T.float64)));
   const run = input => analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, input);
   const capture = { local: { body: current.program.tir.body, local: 0 }, capture: "captured-location" };
@@ -7319,12 +7228,6 @@ test("ready relation frontiers never fabricate projection, capture, absence or g
       operation: { decision: { kind: "deferred" } } } } : statement) }));
   assert.throws(() => run({ ...current.input, mir: { ...current.input.mir, blocks: converting } }),
     /selected operation effect and Origins transport/);
-  const root = current.input.tir.root;
-  const returned = root.statements.nodes[0];
-  const expression = returned.expression;
-  const tir = { ...current.input.tir, root: { ...root, statements: { ...root.statements, nodes: [{ ...returned,
-    expression: { ...expression, tsonic: { ...expression.tsonic, narrowing: { kind: "unproved" } } } }] } } };
-  assert.throws(() => run({ ...current.input, tir }), /guard proof\/invalidation relation/);
 });
 
 test("the actual initialization lattice obeys intersection and equality with one original account", () => {
@@ -7451,7 +7354,6 @@ test("a module owns neither its nested callable headers nor their separately exe
   const selected = slot.node;
   const header = selected.parameters.nodes[0];
   assert.equal(header.initializer.kind, "ready-default");
-  assert.deepEqual(outer.facts[0].refinements.integers, [], "only the callee's unexecuted subtree contains values");
   const summary = program.value.index.summaries.find(row => row.key.kind === "body" && sameInstance(row.key.execution.instance, outer.instance));
   assert.equal(summary.returns, true, "the actual module returns without running a nested function/default");
   Object.defineProperty(header, "initializer", { get() { throw new Error("the outer module cannot read a child's default syntax"); } });
@@ -7461,10 +7363,6 @@ test("a module owns neither its nested callable headers nor their separately exe
   assert.equal(result.value.has(header.id), false);
   assert.equal(result.value.has(header.name.id), false);
   assert.equal(result.value.has(selected.body.id), false);
-  const syntax = bodyNodes(outer.tir, createAccount(limits));
-  assert.equal(syntax.kind, "complete");
-  assert.equal(syntax.value.nodes.has(header.id), false);
-  assert.equal(syntax.value.valueNodes.size, 0);
 });
 
 test("complete binding identity is paid before canonical serialization and no huge binding row follows refusal", () => {

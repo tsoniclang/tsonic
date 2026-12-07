@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
-import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
-import { createAccount } from "../../packages/host/dist/dataflow/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
-import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
@@ -16,24 +11,6 @@ test("ordered comparisons preserve both native integer domains and their operand
     export function left(n:Native):boolean { let wide=0; return wide<n; }
     export function right(n:Native):boolean { let wide=0; return n>wide; }
   `, true, ["left", "right"]);
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok");
-  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-  assert.equal(typed.kind, "ok");
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
-  const original = [...typed.value.bodies.values()].find(body => body.owner?.endsWith(";left]"));
-  const site = original.root.statements.nodes.at(-1).expression;
-  const decision = site.tsonic.operation.decision.decision;
-  const selected = decision.operation;
-  assert.deepEqual(verify(authority, original), []);
-  try {
-    for (const other of [{ ...selected, operator: ">" }, { ...selected, left: selected.right, right: selected.left },
-      { kind: "native-operator", operator: "<", carrier: selected.left }]) {
-      decision.operation = other;
-      assert.equal(verify(authority, original).some(row => row.rule === "operation-type"), true, other.kind);
-    }
-  } finally { decision.operation = selected; }
   const answer = analyzeHostProgram(input);
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const { types } = answer.value.index;

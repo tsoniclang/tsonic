@@ -7,9 +7,9 @@ import type { MirBody } from "../ir-mir/contract.js";
 import type { BodyFacts, BodyObservations } from "../ir-facts/contract.js";
 import type { ProgramWork } from "./work.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import type { ProgramVerificationLimits } from "./work-data.js";
+import type { SpecializationLimits } from "./work-data.js";
 import type { ProgramIndex } from "./data.js";
-export type { InstantiationLimits, ProgramVerificationLimits } from "./work-data.js";
+export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
 export type {
   BodyRecord, ConstantRecord, DefinitionNode, ModuleRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
@@ -39,10 +39,10 @@ export interface HostProgram {
 
 export type TirSpecializationStop = DataflowStop | {
   readonly kind: "resource-limit";
-  readonly dimension: "binding-vectors" | "work" | "created-records" | "type-depth" | "type-visits" | "union-members" | "intersection-members";
+  readonly dimension: "work" | "created-records" | "type-depth" | "type-visits" | "union-members" | "intersection-members";
   readonly maximum: number;
 };
-export type ProgramVerificationWork = ProgramWork;
+export type SpecializationWork = ProgramWork;
 export type TirSpecializationPlacement =
   | { readonly kind: "endpoint"; readonly template: PlacedSignature; readonly selected: PlacedSignature }
   | { readonly kind: "execution"; readonly template: PlacedSignature };
@@ -63,8 +63,8 @@ export interface TirSpecializationEvidence {
   readonly members: TirSpecializationMembers | null;
 }
 export type SpecializeTir = (template: TirBody, instance: BodyInstance, placement: TirSpecializationPlacement,
-  types: TypeInterner, resources: ProgramVerificationWork, evidence: TirSpecializationEvidence) =>
+  types: TypeInterner, resources: SpecializationWork, evidence: TirSpecializationEvidence) =>
   { readonly kind: "complete"; readonly value: TirBody; readonly defaults: readonly TirDefaultOwner[]; readonly members: TirSpecializationMembers | null }
   | TirSpecializationStop;
-export type CreateProgramVerificationWork = (limits: ProgramVerificationLimits, account: DataflowAccount) => ProgramVerificationWork;
+export type CreateSpecializationWork = (limits: SpecializationLimits, account: DataflowAccount) => SpecializationWork;
 export type CreateTirReadyReadAdmission = (account: DataflowAccount) => TirReadyReadAdmission<DataflowStop>;

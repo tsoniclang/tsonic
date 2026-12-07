@@ -99,7 +99,6 @@ export function declaredInvocationFixture() {
   index.bodies.find(row => row.kind === "selected").mirBlockCount = selected.mir.blocks.length;
   const facts = selected.facts[0];
   const alternative = { resolution, context: 0, arguments: [], result: 0, thrown: 0, summary: key };
-  facts.refinements.integers.push(...[typedCall, typedCallee].map(node => ({ node: node.id, range: null, nonnegative: false })));
   facts.arena.contexts.push({ id: 0, receiver: null, arguments: [], captures: [] });
   facts.arena.origins.push({ id: 0, kind: "complete", producers: [], includesAbsence: false });
   facts.origins.invocations.push({ node: call.id, point: { block: block.id, statement: null },

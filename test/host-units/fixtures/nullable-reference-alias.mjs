@@ -50,10 +50,6 @@ export async function checkNullableReferenceAliases() {
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
     const checks = selected.mir.blocks.filter(row => row.terminator.kind === "check");
     assert.equal(checks.length, 1, label);
-    const proof = selected.facts[0].refinements.refinements;
-    assert.equal(proof.length, 1, label);
-    assert.equal(proof[0].kind, "proven", label);
-    assert.equal(proof[0].node, checks[0].terminator.tir.node, label);
     const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.instance.body);
     const names = path => {
       const keys = [];

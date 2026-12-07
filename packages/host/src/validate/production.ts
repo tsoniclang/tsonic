@@ -56,7 +56,7 @@ export const checkSafety: SafetyDiagnostics = (deps, body, unit) => {
   const emissions: UnitDiagnostic[] = [];
   const positions: UnitAnswerPosition[] = [];
   let error: ErrorValue | null = null;
-  for (const occurrence of tirOperationsOf(deps.verification, { body: body.body, bindings: body.bindings })) {
+  for (const occurrence of tirOperationsOf(body, deps.source)) {
     const selected = occurrence.operation.decision.operation;
     if (selected.kind === "library" || selected.kind === "core")
       return throwInvariant({ owner: "validate", query: null, origin: occurrence.origin,
@@ -65,7 +65,7 @@ export const checkSafety: SafetyDiagnostics = (deps, body, unit) => {
       && selected.kind !== "pointer-write" && selected.kind !== "pointer-offset") continue;
     const scope = occurrence.operation.permissionScope;
     if (scope !== null) {
-      const source = deps.verification.nodeOf({ kind: "body", value: { body: body.body, node: scope } });
+      const source = deps.source.nodeOf({ kind: "body", value: { body: body.body, node: scope } });
       const phase = source?.tsonic;
       if (phase !== null && phase !== undefined && "core" in phase && phase.core.safety.kind === "available"
         && phase.core.safety.value?.family === "unsafe-context") continue;

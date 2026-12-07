@@ -1,4 +1,4 @@
-import type { CallArgumentOperation } from "./contract.js";
+import type { CallArgumentOperation, TupleArrayElementOperation } from "./contract.js";
 import { scalarEmbeddingOf } from "../ir-infer/index.js";
 
 export const callArgumentOperation: CallArgumentOperation = (selected, invocation, parameter) => {
@@ -20,4 +20,11 @@ export const callArgumentOperation: CallArgumentOperation = (selected, invocatio
       operands: [from], result: to, execution: { kind: "pure" },
     },
   };
+};
+
+export const tupleArrayElementOperation: TupleArrayElementOperation = (part, from, to) => {
+  if (part.kind !== "element" || part.component === null || part.embedding.kind !== "conversion"
+    || part.embedding.check.kind !== "none" || from === to) return null;
+  return { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", from, to, embedding: part.embedding },
+    operands: [from], result: to, execution: { kind: "pure" } } };
 };

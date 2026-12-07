@@ -701,58 +701,20 @@ test("Stage 3 preserves the actual mutable and readonly array declarations witho
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { verifyNativeArrayAnnotation } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const authority = typed.value.verifierOf(snapshot.entryPoint);
-  const moduleBody = authority.module.bodies.find(body => body.root === authority.module.tree.root);
-  assert.ok(moduleBody);
-  const verify = () => verifyTir(authority, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(moduleBody);
-  assert.deepEqual(verify(), { kind: "complete", violations: [] });
-  const [typedMutable, typedReadonly] = publishedStatements(authority.module);
-  for (const target of [typedReadonly.type, typedReadonly.type.type]) {
-    const original = target.tsonic.declarations;
-    target.tsonic.declarations = typedMutable.type.tsonic.declarations;
-    try {
-      const crossed = verify();
-      assert.equal(crossed.kind, "complete");
-      assert.equal(crossed.violations.some(row => row.rule === "cross-owner-qualified"
-        && row.detail.some(part => part.value === "native array annotation must retain its actual checked declaration evidence")), true);
-    } finally {
-      target.tsonic.declarations = original;
-    }
-    const actualType = target.tsonic.type;
-    for (const replacement of [typedMutable.type.tsonic.type, typedMutable.type.elementType.tsonic.type]) {
-      target.tsonic.type = replacement;
-      try {
-        const crossed = verify();
-        assert.equal(crossed.kind, "complete");
-        assert.equal(crossed.violations.some(row => row.rule === "type-closed"
-          && row.detail.some(part => part.value === "native array annotation must retain its actual checked array mode")), true);
-      } finally {
-        target.tsonic.type = actualType;
-      }
-    }
-  }
-  const target = typedReadonly.type;
-  const sourceAnnotation = authority.source.tree.statements.nodes[1].type;
-  const originalDeclarations = target.tsonic.declarations;
-  try {
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true,
-      get() { return assert.fail("The qualified declaration vector is unread before its admission."); } });
-    const header = createAccount({ maximumWork: 0, maximumResultEntries: 100 });
-    assert.equal(verifyNativeArrayAnnotation(target, sourceAnnotation, authority.types, tirReadyReadAdmission(header), assert.fail) === accountFailure(header), true);
-    const declarations = new Array(originalDeclarations.length);
-    Object.defineProperty(declarations, 0, { get() { return assert.fail("The qualified declaration is unread before its admission."); } });
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true, value: declarations });
-    const entry = createAccount({ maximumWork: 1, maximumResultEntries: 100 });
-    assert.equal(verifyNativeArrayAnnotation(target, sourceAnnotation, authority.types, tirReadyReadAdmission(entry), assert.fail) === accountFailure(entry), true);
-  } finally {
-    Object.defineProperty(target.tsonic, "declarations", { configurable: true, writable: true, value: originalDeclarations });
+  const chapter = typed.value.modules.get(snapshot.entryPoint);
+  const [typedMutable, typedReadonly] = publishedStatements(chapter);
+  const checked = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+  const [checkedMutable, checkedReadonly] = checked.tree.statements.nodes;
+  const actual = [typedMutable.type, typedReadonly.type.type];
+  const authored = [checkedMutable.type, checkedReadonly.type.type];
+  for (const [index, type] of actual.entries()) {
+    const original = captured.value.nativeArrayAnnotationOf(snapshot.entryPoint, authored[index].id);
+    assert.deepEqual(type.tsonic.declarations, original.declarations);
+    assert.equal(fixture.types.readType(captured.value.types, type.tsonic.type).readonly, index === 1);
   }
 });
 

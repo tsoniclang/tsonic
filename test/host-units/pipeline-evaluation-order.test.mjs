@@ -2,15 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
-import { boundsRechecksOf, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
-import { sourceOccurrences } from "../../packages/host/dist/analyses/body/source.js";
 import { valueKind } from "../../packages/host/dist/analyses/body/values.js";
 import { nativeCarrierHoldingOf } from "../../packages/host/dist/ir-types/index.js";
-import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
-import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -192,78 +187,20 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
     assert.equal(effect.writes.kind, "open");
     assert.ok(effect.writes.boundaries.some(id => summary.arena.boundaries[id].kind === "opaque-invocation"));
   }
-  for (const [selected, expected, status] of [[caller, 2, "may-change"], [body("order"), 2, "preserved"], [fixed, 1, null]]) {
+  for (const [selected, expected] of [[caller, 2], [body("order"), 2], [fixed, 1]]) {
     const access = selected.tir.root.statements.nodes[0].expression.left;
     const retained = checks(selected.mir, access.id);
     assert.equal(retained.length, expected);
     assert.ok(retained.every(row => row.record.place === retained[0].record.place));
-    const [facts] = selected.facts;
-    const rows = facts.refinements.refinements.filter(row => row.kind === "bounds-recheck" && row.node === access.id);
-    const place = retained[0].record.place;
-    assert.deepEqual(rows, status === null ? [] : [{ kind: "bounds-recheck", node: access.id,
-      guard: retained[0].block, check: retained[1].block, place, receiver: selected.mir.places[place].base.place,
-      index: access.argumentExpression.id, status }]);
+    const second = retained[1];
+    if (second === undefined) continue;
+    const rejected = walk(selected.mir, { decide: event =>
+      event.kind === "check" && event.block === second.block ? "unwind" : "normal" });
+    assert.equal(rejected.end, failure);
+    assert.equal(rejected.events.some(event => event.kind === "assign" && event.record.place === second.record.place), false);
   }
 });
 
-test("a store recheck is qualified by the actual successful guard, held operands and completed call effect", async () => {
-  const fixture = await loadFrontFixture();
-  const input = mutableMethodInput(fixture, `
-    function grow(a:int32[]):int32 { a.push(0); return 1; }
-    export function pure(a:int32[]):int32 { return 1; }
-    export function orderGrow(a:int32[],i:()=>int32):int32 { a[i()] += grow(a); return a[0]; }
-  `, ["orderGrow", "pure"], "unwind");
-  const account = () => createAccount(input.limits.dataflow);
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok");
-  const phases = account();
-  const typed = typeSourceBarrier(input, captured.value, phases);
-  assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, phases);
-  assert.equal(analysis.kind, "ok");
-  const { verification } = analysis.value;
-  const facts = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";orderGrow]"));
-  const mir = verification.mirBody(facts.execution.instance);
-  const tir = verification.tirBody(facts.execution.instance);
-  const decoded = structuredClone(facts);
-  const [proof] = decoded.refinements.refinements;
-  assert.equal(proof.status, "may-change");
-  const check = (rows, context = verification) => verifyFacts({ ...decoded, refinements: { ...decoded.refinements, refinements: rows } },
-    mir, context, account());
-  assert.deepEqual(check([proof]), { kind: "complete", violations: [] });
-  for (const rows of [[], [{ ...proof, status: "preserved" }], [{ ...proof, guard: proof.check }],
-    [{ ...proof, check: proof.guard }], [{ ...proof, receiver: proof.place }], [{ ...proof, index: proof.node }],
-    [{ ...proof, place: proof.receiver }], [proof, proof]]) {
-    const invalid = check(rows);
-    assert.equal(invalid.kind, "complete");
-    assert.equal(invalid.violations.some(row => row.rule === "index-bound-proof-exact"), true);
-  }
-  const sources = sourceOccurrences(tir, account());
-  assert.equal(sources.kind, "complete");
-  const grow = mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === tir.root.statements.nodes[0].expression.right.id);
-  const target = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";grow]"));
-  const summary = verification.summaryOf({ kind: "body", execution: target.execution });
-  assert.ok(summary);
-  const pure = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";pure]"));
-  const crossed = verification.summaryOf({ kind: "body", execution: pure.execution });
-  assert.ok(crossed);
-  let substitutions = 0;
-  const dishonest = check([{ ...proof, status: "preserved" }], { ...verification, summaryOf: key => {
-    const answer = verification.summaryOf(key);
-    if (answer !== summary) return answer;
-    substitutions += 1;
-    return crossed;
-  } });
-  assert.ok(substitutions > 0);
-  assert.equal(dishonest.kind, "complete");
-  assert.equal(dishonest.violations.some(row => row.rule === "index-bound-proof-exact"), true);
-  const run = active => boundsRechecksOf(active, mir, facts.execution.provided, { sourceOf: node => sources.value.get(node),
-    summaryAt: (block, call) => {
-      assert.equal(block === grow.id && call === grow.terminator, true);
-      return { kind: "complete", value: summary };
-    } });
-  checkReachedProofCuts(InvocationAccount.stateOf, run, [proof], "actual intervening extent effect");
-});
 
 test("a fixed index retains the original native element and each actual extent slot", async () => {
   const fixture = await loadFrontFixture();
@@ -409,17 +346,12 @@ test("the actual checked non-null operand, not an assertion by itself, determine
   const ready = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
     .find(row => row.kind === "selected" && row.tir.owner.endsWith(";increment]"));
   const bang = ready.tir.root.statements.nodes[0].expression.left.expression;
-  const [facts] = ready.facts;
-  assert.deepEqual(facts.refinements.refinements.map(row => [row.node, row.kind, row.guards]), [[bang.id, "unproven", []]]);
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok");
-  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-  assert.equal(typed.kind, "ok");
-  const body = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner === ready.tir.owner);
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
-  const verify = selectedNativeFacts => verifyTir({ ...context, selectedNativeFacts },
-    tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-  assert.deepEqual(verify(context.selectedNativeFacts).violations, []);
-  const crossed = verify({ ...context.selectedNativeFacts, absentAccessFailure: "abort" });
-  assert.equal(crossed.violations.some(row => row.rule === "refinement-destination"), true);
+  assert.equal(bang.tsonic.narrowing.failure, "unwind");
+  const [guard, extra] = checks(ready.mir, bang.id);
+  assert.ok(guard);
+  assert.equal(extra, undefined);
+  const rejected = walk(ready.mir, { decide: event =>
+    event.kind === "check" && event.block === guard.block ? "unwind" : "normal" });
+  assert.equal(rejected.end, "unwind");
+  assert.equal(rejected.events.some(event => storesField(ready.mir, event, "count")), false);
 });

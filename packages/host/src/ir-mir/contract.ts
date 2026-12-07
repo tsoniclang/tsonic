@@ -340,8 +340,6 @@ export interface MirStorageExposureVisitor<Stop> {
   readonly capture: (capture: MirClosureCapture, block: MirBlock, placed: Extract<MirTerminator, { readonly kind: "call" }> | null) => Stop | null;
 }
 export type VisitMirStorageExposures = <Stop>(body: MirBody, visitor: MirStorageExposureVisitor<Stop>) => Stop | null;
-export type HasMirValueReadAt = <Stop extends object>(body: MirBody, block: BlockId, statement: number | null, place: PlaceId,
-  admit: () => Stop | null) => { readonly kind: "complete"; readonly value: boolean } | Stop;
 export type IsMirCompletionControl = (terminator: MirTerminator) => boolean;
 
 export interface MirBlock extends MirSite {

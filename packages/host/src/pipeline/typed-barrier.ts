@@ -4,17 +4,16 @@ import type { BodyId, DefId, GroupId, ItemNodeRef, ModuleId, NodeRef, SourceNode
 import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
+import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirCallableFamily, HirNode, SourceFile } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, PlacedSignature } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
-import type { ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
-import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
-import type { ForwardedOverloadResult, StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirModule,
-  TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
-import { forwardedOverloadOf, layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
+import type { SpecializationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
+import { createSpecializationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
+import type { ForwardedOverloadResult, StaticStorageOf, TirBody, TirModule } from "../ir-tir/contract.js";
+import { forwardedOverloadOf, layoutBindingOf } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
 import type { Database, Query } from "../query/contract.js";
@@ -70,8 +69,8 @@ export interface ReadyTypedSource {
   readonly constantEntriesOf: (body: TirBody) => readonly number[] | null;
   readonly layoutOnly: (body: TirBody) => boolean;
   readonly signatureIdOf: (request: SignatureRequest) => PlacedSignature["signature"]["id"] | null;
-  readonly modules: ReadonlyMap<ModuleId, TirModule>;
-  readonly verifierOf: (module: ModuleId) => TirVerifierInput | null;
+  readonly modules: ReadonlyMap<ModuleId, TirModule & { readonly callableFamilies: readonly HirCallableFamily[] }>;
+  readonly checkedBodyOf: (body: BodyId) => HirBody | null;
   readonly sourceNodeOf: (node: SourceNodeRef) => HirNode | null;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly staticStorageOf: StaticStorageOf;
@@ -253,24 +252,12 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const stop = solve(body.body);
     if (stop !== null) return stop;
   }
-  type CompletedBody = { readonly body: TirBody; readonly placed: PlacedSignature; readonly members: TirSpecializationMembers | null;
-    scopes: readonly BindingScope[] | null };
+  type CompletedBody = { readonly body: TirBody; readonly placed: PlacedSignature; readonly members: TirSpecializationMembers | null };
   const bodies = new Map<string, CompletedBody>();
-  let privateGeometry: Map<TirBody, CompletedBody & TirPrivateExecution> | null = null;
-  const preparedGeometry = (): ReadonlyMap<TirBody, CompletedBody & TirPrivateExecution> | null => privateGeometry;
-  const retainSelected = (key: string, instance: BodyInstance, checked: HirBody, body: TirBody,
-    placed: PlacedSignature, members: TirSpecializationMembers | null): QueryRefusal | null => {
-    if (source.layoutOperands?.has(checked.body) !== true) {
-      bodies.set(key, { body, placed, members, scopes: null });
-      return null;
-    }
-    if (placed.request !== null) return fail("A geometry operand needs its actual execution-only placement.");
-    const room = chargeWork(account, 1) ?? chargeResultEntries(account, privateGeometry === null ? 2 : 1);
-    if (room !== null) return analysisStop(room, unit);
-    const execution = { body, instance, checked, placed, members, scopes: null };
-    (privateGeometry ??= new Map()).set(body, execution);
-    bodies.set(key, execution);
-    return null;
+  const retainSelected = (key: string, body: TirBody, placed: PlacedSignature, members: TirSpecializationMembers | null): void => {
+    if (source.layoutOperands?.has(body.body) === true && placed.request !== null)
+      return fail("A geometry operand needs its actual execution-only placement.");
+    bodies.set(key, { body, placed, members });
   };
   const refusedInstances = new Map<string, ElaborationNoResult>();
   const instanceResult = (key: string, missing: string): TirBody | ElaborationNoResult => {
@@ -328,35 +315,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const checkedInitializerOf = <Stop extends object>(item: ItemNodeRef, admit: (work: number, records: number) => Stop | null) =>
     checkedImmutableInitializerOf<Stop>({ admit, nodeOf: sources.nodeOf, parentOf: sources.parentOf,
       bodyOf: body => sources.bodies.get(body) ?? null }, item);
-  const immutableInitializerOf: TirInitializerSourceOf = (item, admit) => {
-    const proof = checkedInitializerOf(item, admit);
-    if (proof.kind === "resource-stop") return proof;
-    if (proof.value === null) return { kind: "complete", value: null };
-    const keep = admit(3, 1);
-    return keep === null ? { kind: "complete", value: { module: proof.value.declaration.origin.module,
-      declaration: proof.value.declaration, node: item.node, body: proof.value.body.body, root: proof.value.body.root } }
-      : { kind: "resource-stop", stop: keep };
-  };
-  let geometryInitializers: Map<DefId, TirInitializerSource> | null = null;
-  const readyGeometryInitializer: TirInitializerSourceOf = (item, admit) => {
-    const start = admit(1, 0);
-    if (start !== null) return { kind: "resource-stop", stop: start };
-    const owner = item.owner;
-    const read = admit(1 + owner.length, 0);
-    if (read !== null) return { kind: "resource-stop", stop: read };
-    const row = geometryInitializers?.get(owner);
-    return { kind: "complete", value: row?.node === item.node ? row : null };
-  };
-  const retainGeometryInitializer: TirInitializerSourceOf = (item, admit) => {
-    const ready = readyGeometryInitializer(item, admit);
-    if (ready.kind === "resource-stop" || ready.value !== null) return ready;
-    const proof = immutableInitializerOf(item, admit);
-    if (proof.kind === "resource-stop" || proof.value === null) return proof;
-    const keep = admit(1 + item.owner.length, geometryInitializers === null ? 2 : 1);
-    if (keep !== null) return { kind: "resource-stop", stop: keep };
-    (geometryInitializers ??= new Map()).set(item.owner, proof.value);
-    return proof;
-  };
   const emptyScope = (scope: BindingScope): boolean => scope.classParameters.length === 0 && scope.methodParameters.length === 0
     && scope.capturedParameters.length === 0 && scope.selfOwners.length === 0;
   const initializerOf = (item: ItemNodeRef): Result<BodyInstance | null> => {
@@ -623,7 +581,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
             return fail("Elaboration must preserve the actual completed body and its placed signature.");
           const members = publication.memberInventories.get(checked.body) ?? null;
           if (body.bindings.kind === "parametric") {
-            bodies.set(key, { body, placed, members, scopes: null });
+            bodies.set(key, { body, placed, members });
           } else {
             const { classBindings, methodBindings, capturedBindings, selfBindings } = body.bindings.bindings;
             if (template === null || template.body !== body.body || template.owner !== body.owner
@@ -633,10 +591,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               || scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0)
               return fail("A selected placement must use its verified template and actual complete empty scope.");
             const request = placed.request;
-            const stopped = retainSelected(key, instance, checked, body, request === null ? placed : {
+            retainSelected(key, body, request === null ? placed : {
               request: { ...request, bindings: body.bindings }, signature: placed.signature,
             }, members);
-            if (stopped !== null) return stopped;
           }
         }
       }
@@ -651,7 +608,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const hasTemplateError = refusedInstances.size !== 0
     || database.diagnostics().some(diagnostic => diagnostic.severity === "error")
     || elaborationDiagnostics.some(diagnostic => diagnostic.severity === "error");
-  let replayResources: ProgramVerificationWork | null = null;
+  let specializationWork: SpecializationWork | null = null;
   const readyReplay = <Value>(selected: RunResult<Value>): Result<Value> => {
     const stopped = typesRefusal();
     if (stopped !== null) return selected.kind === "refused" ? refusal(selected, stopped) : refusal(stopped);
@@ -718,8 +675,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (selected.kind === "refused") return refusal(selected);
           placement = { kind: "endpoint", template: template.placed, selected: { request: selectedRequest, signature: selected.value } };
         }
-        replayResources ??= createProgramVerificationWork(inputs.limits.instantiation, account);
-        const specialized = specializeTir(template.body, instance, placement, elaboration.types, replayResources, {
+        specializationWork ??= createSpecializationWork(inputs.limits.instantiation, account);
+        const specialized = specializeTir(template.body, instance, placement, elaboration.types, specializationWork, {
           members: template.members,
           replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit,
             body => sources.bodies.get(body) ?? null, inference, definition => {
@@ -823,8 +780,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           const key = instanceKey(requested);
           attachments.push({ key, complete: ready => pipelineWiring.elaborate.attachDefault(elaboration, owner, unopened, ready) });
         }
-        const stopped = retainSelected(key, instance, checked, specialized.value, placed, specialized.members);
-        if (stopped !== null) return stopped;
+        retainSelected(key, specialized.value, placed, specialized.members);
         return { kind: "ok", diagnostics: [], value: specialized.value };
       }
     }
@@ -946,90 +902,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const attached = slot.complete(ready.body);
     if (attached.kind === "refused") return refusal(attached);
   }
-  const scopesFrom = <Stop extends object>(fallbackOwner: () => DefId, visit: TirBindingOwnerVisit<Stop>): {
-    readonly kind: "complete"; readonly scopes: readonly BindingScope[];
-  } | { readonly kind: "resource-stop"; readonly stop: Stop } => {
-    const scopes: BindingScope[] = [];
-    const stop = visit(owner => {
-      const actual = owner ?? fallbackOwner();
-      scopes.push(scopeOf(actual));
-      return null;
-    });
-    return stop === null ? { kind: "complete", scopes } : { kind: "resource-stop", stop };
-  };
-  const semantic = (original: SourceModule["module"]): TirSemanticVerifierInput => ({
-    types: viewTypes(source.types), selectedNativeFacts: inputs.snapshot.nativeFacts,
-    bindingProjection: { interner: source.types, limits: inputs.limits.instantiation.typeExpansion },
-    declarationOf, declarationSourceOf: sources.declarationSourceOf, nominalOf: source.nominalOf,
-    nodeOf: sources.nodeOf, bindingOf: source.bindingOf, localExists: sources.localExists, staticStorageOf,
-    diagnostics: original.checkerDiagnostics, bodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
-    checkedBodyOf: body => ({ kind: "complete", value: sources.bodies.get(body) ?? null }),
-    immutableInitializerOf,
-    layoutAliasOf: layoutAliases === null ? null : aliasOf,
-    layoutOperandOf: instance => {
-      if (source.layoutOperands?.has(instance.body) !== true) return null;
-      const root = bodies.get(instanceKey(instance))?.body.root;
-      return root === undefined || root.kind === "Block" || root.kind === "SourceFile" ? null : root;
-    },
-    requiredEntriesOf: instance => {
-      const key = instanceKey(instance);
-      const runtime = required.value.entriesByInstance.get(key)?.provided;
-      if (runtime !== undefined || constantEntries === null) return runtime ?? null;
-      const body = bodies.get(key)?.body;
-      return body === undefined ? null : constantEntriesOf(body);
-    },
-    memberTableOf: (instance, occurrence) => occurrence.kind === "selection" && occurrence.ordinal === 0
-      ? bodies.get(instanceKey(instance))?.members?.get(occurrence.node)
-        ?? fail("A selected member needs its actual ready canonical member inventory.")
-      : fail("A constructed member needs its actual ready canonical inventory."),
-  });
-  const geometry = preparedGeometry();
-  if (geometry !== null) {
-    const executions = geometry.values();
-    for (let position = 0; position < geometry.size; position += 1) {
-      const stopped = chargeWork(account, 1);
-      if (stopped !== null) return verificationStop(stopped);
-      const row = executions.next();
-      if (row.done) return fail("Private geometry retains each actual Typed producer row.");
-      const execution = row.value;
-      const root = execution.checked.root;
-      const original = checkedModules.get(root.origin.module);
-      if (original === undefined) return fail("A private Typed execution needs its original qualified Checked source.");
-      const propertyRead = chargeWork(account, 1);
-      if (propertyRead !== null) return verificationStop(propertyRead);
-      const property = sources.parentOf(root);
-      if (property === null || property.kind !== "PropertyAssignment" && property.kind !== "ShorthandPropertyAssignment")
-        return fail("A private geometry operand needs its actual checked property.");
-      const descriptorRead = chargeWork(account, 1);
-      if (descriptorRead !== null) return verificationStop(descriptorRead);
-      const descriptor = sources.parentOf(property);
-      const quote = descriptor?.kind === "ObjectLiteralExpression" ? descriptor.tsonic : null;
-      if (descriptor === null || quote?.role !== "layout-quote")
-        return fail("A private geometry operand needs its actual checked layout quotation.");
-      const module = original.module.module;
-      let scopes: readonly BindingScope[] | null = null;
-      const input: TirPrivateVerifierInput = {
-        ...semantic(original.module), execution, immutableInitializerOf: retainGeometryInitializer,
-        selection: { kind: "geometry", call: quote.call, property: property.id, descriptor: descriptor.id },
-        source: { module, nodeAt: node => original.nodes[node], bodyOf: body => {
-          const candidate = sources.bodies.get(body);
-          return candidate?.root.origin.module === module ? candidate : undefined;
-        } },
-        bindingScopesOf: (instance, subject, visit) => {
-          if (instance.body !== execution.instance.body || instance.bindings !== execution.instance.bindings || subject !== execution.body)
-            return { kind: "complete", scopes: null };
-          const result = scopesFrom(() => execution.checked.owner, visit);
-          if (result.kind === "complete") scopes = result.scopes;
-          return result;
-        },
-      };
-      const verified = verifyTir(input, admit)(execution.body);
-      if (verified.kind === "resource-stop") return verificationStop(verified.stop);
-      if (verified.violations.length !== 0) return fail(`The actual private geometry body violates ${verified.violations[0]?.rule}.`);
-      execution.scopes = scopes ?? fail("A verified private Typed body retains its actual binding scopes.");
-    }
-  }
-  const modules = new Map<ModuleId, TirModule & { readonly bodies: TirBody[] }>();
+  const modules = new Map<ModuleId, TirModule & { readonly callableFamilies: readonly HirCallableFamily[]; readonly bodies: TirBody[] }>();
   for (const module of roots) {
     const own: TirBody[] = [];
     for (const checked of module.module.bodies) {
@@ -1038,68 +911,15 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     const root = bodies.get(instanceKey({ body: module.module.tree.tsonic.body, bindings: parametric }))?.body.root;
     if (root !== undefined && root.kind !== "SourceFile") return fail("The module initializer requires its actual SourceFile.");
-    modules.set(module.module.module, { module: module.module.module, tree: root === undefined
+    modules.set(module.module.module, { module: module.module.module, callableFamilies: module.module.callableFamilies, tree: root === undefined
       ? { kind: "checked-root", root: module.module.tree } : { kind: "ready-root", root }, bodies: own });
   }
   for (const { body } of bodies.values()) {
-    if (body.bindings.kind !== "instantiated" || geometry?.has(body) === true) continue;
+    if (body.bindings.kind !== "instantiated" || source.layoutOperands?.has(body.body) === true) continue;
     const module = modules.get(body.root.origin.module);
     if (module === undefined) return fail("A selected typed body requires its actual checked module.");
     module.bodies.push(body);
   }
-  const verifiers = new Map<ModuleId, TirVerifierInput>();
-  const prepareVerifier = (module: ModuleId): { readonly input: TirVerifierInput; readonly finish: () => void } | null => {
-    const original = checkedModules.get(module)?.module;
-    const typed = modules.get(module);
-    if (original === undefined || typed === undefined) return null;
-    let moduleScopes: readonly BindingScope[] | null = null;
-    const scopeRow = (instance: BodyInstance) => {
-      const row = bodies.get(instanceKey(instance));
-      return row?.body.root.origin.module === module ? row : null;
-    };
-    let scopeReader: TirVerifierInput["bindingScopesOf"] = (target, subject, visit) => {
-      if (target.kind === "module") {
-        if (target.module !== module || subject !== typed) return { kind: "complete", scopes: null };
-        if (moduleScopes !== null) return { kind: "complete", scopes: moduleScopes };
-        if (visit === null) return fail("An initial typed module scope requires its owned binding roles.");
-        const result = scopesFrom(() => fail("An unowned module binding needs its actual checked lexical owner."), visit);
-        if (result.kind === "complete") moduleScopes = result.scopes;
-        return result;
-      }
-      const row = scopeRow(target.instance);
-      if (row === null || row.body !== subject) return { kind: "complete", scopes: null };
-      if (row.scopes !== null) return { kind: "complete", scopes: row.scopes };
-      if (visit === null) return fail("An initial typed body scope requires its owned binding roles.");
-      const result = scopesFrom(() => bodyOf(target.instance.body).owner, visit);
-      if (result.kind === "complete") row.scopes = result.scopes;
-      return result;
-    };
-    const input: TirVerifierInput = { ...semantic(original), source: original, module: typed, immutableInitializerOf: readyGeometryInitializer,
-      bindingScopesOf: (target, subject, visit) => scopeReader(target, subject, visit) };
-    return { input, finish: () => {
-      scopeReader = target => ({ kind: "complete", scopes: target.kind === "module" ? target.module === module ? moduleScopes : null
-        : scopeRow(target.instance)?.scopes ?? null });
-    } };
-  };
-  for (const module of modules.values()) {
-    const prepared = prepareVerifier(module.module);
-    if (prepared === null) return fail("A published typed module needs its actual checked source verification input.");
-    const { input, finish } = prepared;
-    const checkedModule = verifyTirModule(input, module, admit);
-    if (checkedModule.kind === "resource-stop") return verificationStop(checkedModule.stop);
-    const violations = checkedModule.violations;
-    if (violations.length !== 0) return fail(`The actual typed module violates ${violations[0]?.rule}.`);
-    const verifyBody = verifyTir(input, admit);
-    for (const body of module.bodies) {
-      const checkedBody = verifyBody(body);
-      if (checkedBody.kind === "resource-stop") return verificationStop(checkedBody.stop);
-      const violations = checkedBody.violations;
-      if (violations.length !== 0) return fail(`The actual typed body violates ${violations[0]?.rule}.`);
-    }
-    finish();
-    verifiers.set(module.module, input);
-  }
-  const verifierOf = (module: ModuleId): TirVerifierInput | null => verifiers.get(module) ?? null;
   const namedInitializerOf = (instance: BodyInstance): Result<NamedInitializerDemand> => {
     const identity = admit({ kind: "artifact", instance });
     if (identity !== null) return analysisStop(identity, unit);
@@ -1187,22 +1007,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (cause.kind === "form") return { kind: "refused", diagnostics: cause.cut.diagnostics };
           return fail("An unavailable initializer needs its actual prior inference detector.");
         }
-        const body = result.value;
-        const execution = { body, instance, checked, placed };
-        const original = checkedModules.get(checked.root.origin.module);
-        if (original === undefined) return fail("A named initializer requires its actual enclosing Checked module.");
-        const base = semantic(original.module);
-        const verifier: TirPrivateVerifierInput = { ...base, execution,
-          bodyOf: requested => requested === instance ? body : base.bodyOf(requested),
-          selection: { kind: "initializer", declaration: declaration.value },
-          source: { module: original.module.module, nodeAt: node => original.nodes[node],
-            bodyOf: body => sources.bodies.get(body) },
-          bindingScopesOf: (request, subject, visit) => request.body !== instance.body || request.bindings !== instance.bindings || subject !== body
-            ? { kind: "complete", scopes: null } : scopesFrom(() => checked.owner, visit),
-        };
-        const verified = verifyTir(verifier, admit)(body);
-        if (verified.kind === "resource-stop") return analysisStop(verified.stop, unit);
-        if (verified.violations[0] !== undefined) return fail(`The actual private initializer violates ${verified.violations[0].rule}.`);
         return result;
       } } };
   };
@@ -1219,7 +1023,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     return null;
   };
-  const ready: ReadyTypedSource = { source, modules, verifierOf, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly, namedInitializerOf,
+  const ready: ReadyTypedSource = { source, modules, checkedBodyOf: body => sources.bodies.get(body) ?? null, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly, namedInitializerOf,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
     placedSignatureOf, signatureIdOf, required: required.value };
   if (diagnosed) {

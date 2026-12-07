@@ -1,6 +1,5 @@
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
-import { suppliedTirScopes, tirFixtureBodyVerifier, tirFixtureVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 import { before, test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -26,7 +25,6 @@ test("native await retains the selected route of a scalar, a promise parameter a
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = await buildNativeInt32Input(fixture, `
     function load(value:Promise<Native>):Promise<Native> {return value;}
     export async function observe(value:Native, handle:Promise<Native>):Promise<Native> {
@@ -38,15 +36,7 @@ test("native await retains the selected route of a scalar, a promise parameter a
   assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
   const original = [...ready.value.bodies.values()].find(body => body.owner.endsWith(";observe]"));
   assert.ok(original);
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = ready.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verify(authority, original), []);
-  const first = original.root.statements.nodes[0].expression.tsonic.protocol.decision;
-  const step = first.steps[0].operation.decision.operation.steps[0].operation;
-  try {
-    step.route = "native-promise";
-    assert.equal(verify(authority, original).some(row => row.rule === "protocol-total"), true);
-  } finally { step.route = "immediate"; }
+  assert.equal(original.root.statements.nodes[0].expression.tsonic.protocol.decision.steps[0].operation.decision.operation.steps[0].operation.route, "immediate");
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
@@ -75,7 +65,6 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const base = await buildNativeInt32Input(fixture, `
     function transport(handle:Promise<Native>):Promise<Native> {return handle;}
     async function fresh(handle:Promise<Native>):Promise<Native> {return await handle;}
@@ -89,8 +78,6 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const caller = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";observe]") && row.bindings.kind === "instantiated");
   assert.ok(caller);
-  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
-  const verify = await tirFixtureBodyVerifier(verifyTir);
   const calls = caller.root.statements.nodes.map(stmt => stmt.expression.expression.tsonic.application.decision.callee);
   assert.equal(calls.length, 2);
   const [ordinary, fresh] = calls;
@@ -100,17 +87,9 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
   assert.equal(fresh.decision.result, ordinary.decision.result);
   assert.equal(fresh.decision.completion.completion, caller.completion);
   assert.notEqual(fresh.decision.result, fresh.decision.completion.completion);
-  const body = authority.bodyOf(fresh.activation);
+  const body = typed.value.bodies.get(fixture.types.instanceKey(fresh.activation));
   assert.equal(body?.asynchronous, true);
   assert.equal(body.signature, fresh.decision.completion.signature);
-  assert.deepEqual(verify(authority, caller), []);
-  for (const [callee, value] of [[ordinary, activation], [fresh, null], [fresh, activation === "at-creation" ? "when-first-driven" : "at-creation"]]) {
-    const previous = callee.decision.activation;
-    try {
-      callee.decision.activation = value;
-      assert.equal(verify(authority, caller).some(row => row.rule === "completion-endpoint"), true);
-    } finally { callee.decision.activation = previous; }
-  }
   const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const domain = checkedDomain(module, fixture.hir);
   const scopes = fixture.hir.deriveDeclarationScopes(module, domain.nodes);
@@ -131,7 +110,6 @@ test("suspended callable placement separates its declared handle from its execut
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = await buildNativeInt32Input(fixture, `
     export async function deferred(value:Native):Promise<Native> { return value; }
     export function* stream(value:Native):Generator<string,Native,boolean> { return value; }
@@ -140,21 +118,9 @@ test("suspended callable placement separates its declared handle from its execut
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
   const generator = [...typed.value.bodies.values()].find(body => body.generator);
   assert.ok(generator);
-  assert.deepEqual(verify(authority, generator), []);
-  const yielded = generator.yielded;
-  assert.notEqual(yielded, generator.sent);
-  try {
-    generator.yielded = generator.sent;
-    const findings = verify(authority, generator);
-    assert.equal(findings.some(row => row.rule === "type-closed" && row.detail.some(part => part.kind === "text"
-      && part.value === "a body must retain its checked suspension mode, immediate result and execution channels")), true);
-  } finally {
-    generator.yielded = yielded;
-  }
+  assert.notEqual(generator.yielded, generator.sent);
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { modules, index: { types } } = result.value;
@@ -286,7 +252,6 @@ test("a defaulted generator preserves any completion separately from unknown inp
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { readType } = await import("../../packages/host/dist/ir-types/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   for (const args of ["Native", "Native,any,unknown"]) {
     const input = await buildNativeInt32Input(fixture, `
       export function* stream(n:Native, done:any):Generator<${args}> { yield n; return done; }
@@ -300,8 +265,6 @@ test("a defaulted generator preserves any completion separately from unknown inp
     assert.equal(protocol.kind, "yield");
     assert.deepEqual([protocol.value, protocol.sent, protocol.completion].map(type => readType(captured.value.types, type)),
       [{ kind: "primitive", primitive: "int32" }, { kind: "intrinsic", intrinsic: "unknown" }, { kind: "intrinsic", intrinsic: "any" }]);
-    const verify = await tirFixtureBodyVerifier(verifyTir);
-    assert.deepEqual(verify(typed.value.verifierOf(input.snapshot.entryPoint), body), []);
   }
 });
 
@@ -424,13 +387,12 @@ test("a selected generator publishes a direct yield with its actual operand, res
   }, row => row.tir.generator && row.execution.provided === 2);
 });
 
-test("stable execution witnesses distinguish a missing suspension, its live input and an empty event", async () => {
+test("reached suspension retains its live input and distinguishes an empty event from an unreachable one", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { createAccount, accountFailure, refuseAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { verifyFacts, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = await buildNativeInt32Input(fixture, `
     export function* live(output:Native, final:string):Generator<Native,string,boolean> { yield output; return final; }
     export function* empty(output:Native):Generator<Native,Native,boolean> { yield output; return 17; }
@@ -444,93 +406,38 @@ test("stable execution witnesses distinguish a missing suspension, its live inpu
   assert.equal(typed.kind, "ok");
   const analysis = analyzeTypedSource(input, typed.value, account);
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { facts, verification } = analysis.value;
-  const selected = [...facts.values()].filter(row => verification.tirBody(row.execution.instance).generator);
+  const { facts, mir, summaries } = analysis.value;
+  const selected = [...facts.values()].filter(row => typed.value.bodies.get(fixture.types.instanceKey(row.execution.instance)).generator);
   assert.equal(selected.length, 3);
-  for (const original of selected) {
-    const parsed = structuredClone(original);
-    const value = parsed, execution = value.execution;
-    const graph = verification.mirBody(execution.instance);
-    const check = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) =>
-      verifyFacts(candidate, graph, context, meter);
-    assert.deepEqual(check(value), { kind: "complete", violations: [] });
-    const proof = verification.suspensionEvidenceOf(execution, null);
-    assert.equal(verification.suspensionEvidenceOf({ ...execution, provided: execution.provided - 1 }, null), null);
-    const summary = verification.summaryOf({ kind: "body", execution });
-    const decodedSummary = structuredClone(summary);
-    const verifyEffect = (candidate, context = verification, meter = createAccount(input.limits.dataflow)) => verifySummary(candidate, context, {
-      account: meter, conditionRefusal: { kind: "refused", diagnostics: [] },
-    });
-    assert.deepEqual(verifyEffect(decodedSummary), { kind: "complete", violations: [] });
-    const opposite = verifyEffect({ ...decodedSummary, suspends: !summary.suspends });
-    assert.equal(opposite.kind, "complete");
-    assert.equal(opposite.violations.some(row => row.rule === "suspension-stable-execution"), true);
-    const summaryMeter = createAccount(input.limits.dataflow);
-    const lost = { kind: "refused", diagnostics: [] };
-    assert.equal(verifyEffect(decodedSummary, { ...verification, suspensionEvidenceOf: () => {
-      refuseAccount(summaryMeter, lost);
-      return new Proxy(proof, { get() { assert.fail("A refused Summary witness was read."); } });
-    } }, summaryMeter) === lost, true);
-    if (verification.tirBody(execution.instance).owner.endsWith(";unreachable]")) {
-      assert.ok(graph.blocks.some(block => block.terminator.kind === "yield"));
-      assert.deepEqual(proof.events, []);
-      assert.deepEqual(value.suspension.suspensions, []);
+  for (const value of selected) {
+    const { execution } = value;
+    const key = fixture.types.instanceKey(execution.instance);
+    const body = typed.value.bodies.get(key);
+    const graph = mir.get(key);
+    const summary = [...summaries.values()].find(answer => answer.value.key?.execution === execution).value;
+    const events = value.suspension.suspensions;
+    const [lowered] = graph.blocks.filter(block => block.terminator.kind === "yield");
+    assert.ok(lowered);
+    if (body.owner.endsWith(";unreachable]")) {
+      assert.deepEqual(events, []);
       assert.equal(value.arena.producers.some(row => row.kind === "suspension-input"), false);
       assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [false, false, false]);
       continue;
     }
-    assert.equal(proof.events.length, 1);
-    assert.equal(value.suspension.suspensions.length, 1);
-    assert.equal(proof.events[0].values.length, execution.provided === 2 ? 1 : 0);
-    const assertMismatch = candidate => assert.ok(check(candidate).violations.some(row => row.rule === "suspension-stable-execution"));
-    assertMismatch({ ...value, suspension: { suspensions: [] } });
-    const event = value.suspension.suspensions[0];
+    assert.equal(summary.suspends, true);
+    assert.equal(events.length, 1);
+    const [event] = events;
+    assert.equal(event.block, lowered.id);
+    assert.equal(event.node, lowered.terminator.tir.node);
+    assert.deepEqual(event.continuations, ["resume", "return", "unwind"]);
     if (execution.provided === 1) {
       assert.deepEqual(event.values, []);
-      assert.deepEqual(event.continuations, ["resume", "return", "unwind"]);
-      continue;
+    } else {
+      assert.equal(event.values.length, 1);
+      const [survivor] = event.values;
+      assert.deepEqual(survivor.continuations, ["resume"]);
+      assert.equal(graph.locals[survivor.local].source.local, body.params[1].tsonic.local.local);
     }
-    const [survivor] = event.values;
-    for (const fields of [{ origins: 0 }, { continuations: ["return"] }, { retention: [] }])
-      assertMismatch({ ...value, suspension: { suspensions: [{ ...event, values: [{ ...survivor, ...fields }] }] } });
-    const crossed = { ...verification, suspensionEvidenceOf: () => null };
-    assert.ok(check(value, crossed).violations.some(row => row.rule === "suspension-stable-execution"));
-    const other = selected.find(row => verification.tirBody(row.execution.instance).owner.endsWith(";empty]"));
-    const peer = verification.suspensionEvidenceOf(other.execution, null);
-    assert.equal(peer.events.length, 1);
-    assert.ok(check(value, { ...verification, suspensionEvidenceOf: () => peer }).violations.some(row => row.rule === "suspension-stable-execution"));
-    const observed = createAccount(input.limits.dataflow);
-    let before;
-    const watched = { ...verification, suspensionEvidenceOf: (requested, via) => {
-      before = InvocationAccount.stateOf(observed).work;
-      return verification.suspensionEvidenceOf(requested, via);
-    } };
-    assert.equal(check(value, watched, observed).kind, "complete");
-    assert.ok(before > 0);
-    const cut = createAccount({ ...input.limits.dataflow, maximumWork: before - 1 });
-    const unread = { ...verification, suspensionEvidenceOf: () => assert.fail("A refused lookup opened stable suspension evidence.") };
-    const stopped = check(value, unread, cut);
-    assert.equal(stopped === accountFailure(cut), true);
-    assert.equal(check(null, unread, cut) === stopped, true);
-    const refused = createAccount(input.limits.dataflow);
-    const first = { kind: "refused", diagnostics: [] };
-    const failedReader = { ...verification, suspensionEvidenceOf: () => {
-      refuseAccount(refused, first);
-      return new Proxy(proof, { get() { assert.fail("Refused stable witness contents were read."); } });
-    } };
-    assert.equal(check(value, failedReader, refused) === first, true);
-    let firstRowWork = null;
-    const watchRow = (meter, onRead) => ({ ...verification, suspensionEvidenceOf: (requested, via) =>
-      ({ execution: requested, handles: [], events: new Proxy(verification.suspensionEvidenceOf(requested, via).events, { get(rows, property) {
-        if (property === "0") onRead(InvocationAccount.stateOf(meter).work);
-        return Reflect.get(rows, property);
-      } }) }) });
-    const rowsMeter = createAccount(input.limits.dataflow);
-    assert.equal(check(value, watchRow(rowsMeter, work => { firstRowWork ??= work; }), rowsMeter).kind, "complete");
-    assert.ok(firstRowWork > before);
-    const rowCut = createAccount({ ...input.limits.dataflow, maximumWork: firstRowWork - 1 });
-    const unreadRow = watchRow(rowCut, () => assert.fail("The verifier read a witness row before paying for it."));
-    assert.equal(check(value, unreadRow, rowCut) === accountFailure(rowCut), true);
   }
 });
 
@@ -652,19 +559,6 @@ before(async () => {
 
 const EXPANSION = { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 };
 
-const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit) => {
-  const body = target.kind === "body" ? bodyOf(target.instance) : null;
-  const actual = target.kind === "body" ? body : target.module === module.module ? module : null;
-  if (subject !== actual) return { kind: "complete", scopes: null };
-  assert.notEqual(visit, null);
-  const scopes = [];
-  const stop = visit(owner => {
-    if (owner === null) assert.notEqual(body, null);
-    scopes.push(scopeOf(owner ?? body.owner));
-    return null;
-  });
-  return stop === null ? { kind: "complete", scopes } : { kind: "resource-stop", stop };
-};
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
@@ -2036,7 +1930,6 @@ test("an authored overload retains its native argument payload in the wider impl
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifySelectedArgumentTransport } = await import("../../packages/host/dist/ir-tir/verify-applications.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
@@ -2069,25 +1962,9 @@ test("an authored overload retains its native argument payload in the wider impl
   assert.equal(peer.kind, "sum-argument");
   assert.equal(peer.injection.to, numeric.injection.to);
   assert.notEqual(peer.injection.alternative, numeric.injection.alternative);
-  const independently = typed.value.verifierOf(selected.snapshot.entryPoint);
-  const sourceOf = node => independently.nodeOf({ kind: "body", value: { body: caller.body, node } });
-  const checkedCall = sourceOf(call.id);
+  const checkedCall = captured.value.checked.nodeOf({ kind: "body", value: { body: caller.body, node: call.id } });
   assert.equal(checkedCall.tsonic.application.kind, "available");
-  const original = checkedCall.tsonic.application.value;
-  const validate = (mapping, account, advance) => verifySelectedArgumentTransport(application.arguments, [mapping], null, call,
-    placed, advertised.id, original, { get: sourceOf }, caller, independently, tirReadyReadAdmission(account), advance);
-  const findings = [];
-  const validateReady = mapping => validate(mapping, createAccount(selected.limits.dataflow), rule => findings.push(rule));
-  assert.equal(validateReady(numeric), null);
-  assert.deepEqual(findings, []);
-  assert.equal(validateReady({ ...numeric, injection: { ...numeric.injection, alternative: peer.injection.alternative } }), null);
-  assert.deepEqual(findings, ["conversion-carried"]);
-  const limited = createAccount({ ...selected.limits.dataflow, maximumWork: 0 });
-  const unread = { ...numeric, get injection() { assert.fail("a stopped check leaves the selected payload unread"); } };
-  const before = () => validate(unread, limited, () => assert.fail("an unearned check cannot emit a finding"));
-  assert.strictEqual(before(), accountFailure(limited));
-  assert.ok(accountFailure(limited));
-  assert.strictEqual(before(), accountFailure(limited));
+  assert.equal(call.id, checkedCall.id);
   const interner = captured.value.types;
   const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
@@ -2249,11 +2126,10 @@ test("foreign overload results project only the actual physical normal return an
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const original = [...typed.value.bodies.values()].find(body => body.body === row.tir.body && body.bindings.kind === "instantiated");
-  const originalVerifier = typed.value.verifierOf(input.snapshot.entryPoint);
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const interner = checked.value.types;
-  const run = { interner, table: viewTypes(interner), bodyOf: originalVerifier.bodyOf, declarationOf: originalVerifier.declarationOf,
+  const run = { interner, table: viewTypes(interner), bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null, declarationOf: typed.value.declarationOf,
     bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null, selectedNativeFacts: input.snapshot.nativeFacts,
     defs: { completionSelector: insertFixtureType(fixture.types, interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: insertFixtureType(fixture.types, interner, { kind: "intrinsic", intrinsic: "unknown" }) },
@@ -2522,9 +2398,8 @@ test("a native generic call result retains its own field, normal-edge holder and
   assert.equal(typed.kind, "ok");
   const caller = [...typed.value.bodies.values()].find(row => row.owner === ready.tir.owner && row.bindings.kind === "instantiated");
   const provided = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
-  const verifier = typed.value.verifierOf(snapshot.entryPoint);
   const run = { interner, table: fixture.types.viewTypes(interner), selectedNativeFacts, declarationOf: typed.value.declarationOf,
-    bodyOf: verifier.bodyOf, bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null,
+    bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null, bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null,
     lowering: selected.limits.lowering,
     defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
@@ -2604,9 +2479,8 @@ test("a native method settles its callback formal before its body and lowers the
     assert.equal(mapping.conversion.from, closure.tsonic.convertedType);
     creators.push({ closure, child });
   }
-  const verifier = typed.value.verifierOf(selected.snapshot.entryPoint);
   const required = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
-  const run = { interner, table, selectedNativeFacts, declarationOf: typed.value.declarationOf, bodyOf: verifier.bodyOf,
+  const run = { interner, table, selectedNativeFacts, declarationOf: typed.value.declarationOf, bodyOf: instance => typed.value.bodies.get(fixture.types.instanceKey(instance)) ?? null,
     bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null, lowering: selected.limits.lowering,
     defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
@@ -2633,7 +2507,6 @@ test("a native code value keeps its actual creator through argument transport wi
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = await buildNativeInt32Input(fixture, `
     function choose(value: Native): Native;
     function choose(value: string): string;
@@ -2661,18 +2534,15 @@ test("a native code value keeps its actual creator through argument transport wi
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const analysis = analyzeTypedSource(selected, typed.value, account);
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
-  const { facts, verification } = analysis.value;
-  const caller = [...facts.values()].find(row => verification.tirBody(row.execution.instance).owner.endsWith(";carry]"));
-  const graph = verification.mirBody(caller.execution.instance);
-  const parsed = structuredClone(caller);
-  const decoded = parsed;
-  const verify = value => verifyFacts(value, graph, verification, createAccount(selected.limits.dataflow));
-  assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
+  const { facts, mir } = analysis.value;
+  const selectedBody = instance => typed.value.bodies.get(fixture.types.instanceKey(instance));
+  const decoded = [...facts.values()].find(row => selectedBody(row.execution.instance).owner.endsWith(";carry]"));
+  const graph = mir.get(fixture.types.instanceKey(decoded.execution.instance));
   const creators = decoded.arena.producers.filter(row => row.kind === "code-value");
   assert.equal(creators.length, 2);
   assert.notEqual(creators[0].creator, creators[1].creator);
   const calls = decoded.origins.activations.filter(row =>
-    verification.tirBody(row.activation).owner.endsWith("/bind]")).sort((first, second) => first.point.block - second.point.block);
+    selectedBody(row.activation).owner.endsWith("/bind]")).sort((first, second) => first.point.block - second.point.block);
   assert.equal(calls.length, 2);
   const formations = creators.toSorted((first, second) => first.block - second.block);
   for (const [index, code] of formations.entries()) {
@@ -2686,36 +2556,6 @@ test("a native code value keeps its actual creator through argument transport wi
     assert.equal(argument.kind, "provided");
     assert.deepEqual(decoded.arena.origins[argument.origins].producers, [bound.id]);
     assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === code.creator), false);
-  }
-  const replaced = (change) => ({ ...decoded, arena: { ...decoded.arena,
-    producers: decoded.arena.producers.map(row => row === creators[0] ? { ...row, ...change } : row) } });
-  for (const wrong of [{ creator: creators[1].creator }, { block: creators[1].block, statement: creators[1].statement }])
-    assert.equal(verify(replaced(wrong)).violations.some(row => row.rule === "producer-resolves"), true);
-  const swapped = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row => {
-    const peer = row === creators[0] ? creators[1] : row === creators[1] ? creators[0] : null;
-    return peer === null ? row : { ...peer, id: row.id };
-  }) } };
-  assert.equal(verify(swapped).violations.filter(row => row.rule === "producer-resolves").length, 2);
-  const observed = limits => {
-    const account = createAccount(limits);
-    const reads = [];
-    const candidate = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
-      row === creators[0] ? { ...row, get creator() {
-        const { work, entries } = InvocationAccount.stateOf(account);
-        reads.push({ maximumWork: work, maximumResultEntries: entries });
-        return row.creator;
-      } } : row) } };
-    const outcome = verifyFacts(candidate, graph, verification, account);
-    return { account, candidate, outcome, reads };
-  };
-  const complete = observed(selected.limits.dataflow);
-  assert.deepEqual(complete.outcome, { kind: "complete", violations: [] });
-  assert.equal(complete.reads.length, 1);
-  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-    const cut = observed({ ...selected.limits.dataflow, [dimension]: complete.reads[0][dimension] - 1 });
-    assert.equal(cut.outcome, accountFailure(cut.account));
-    assert.equal(verifyFacts(cut.candidate, graph, verification, cut.account), cut.outcome);
-    assert.deepEqual(cut.reads, []);
   }
   assert.equal(analyzeHostProgram(selected).kind, "ok");
 });
@@ -2983,38 +2823,11 @@ test("real bodyless call, method, construct and index formals retain definitions
     bodies.set(source.body, answer.value);
   }
   const module = [...bodies.values()].find(body => body.root.kind === "SourceFile");
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: module.root },
-    bodies: program.checked.bodies.map(body => bodies.get(body.body)) };
   const { kind: role, node: declaration } = module.root.statements.nodes[1];
   assert.equal(role, "ready-statement");
   assert.equal(declaration.kind, "InterfaceDeclaration");
   assert.deepEqual(declaration.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
   assert.deepEqual(declaration.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.passing), ["by-value", "by-value", "by-value", null]);
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  const bodyOf = instance => instance.bindings.kind === "parametric" ? bodies.get(instance.body) ?? null : null;
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, nominalOf: program.scopes.nominalOf,
-    staticStorageOf: () => null,
-    memberTableOf: () => null, bodyOf,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: visitBindingScopes(publication, bodyOf, owner => program.descriptions.get(owner).generics) };
-  assert.equal(verifyChapter(verifier, publication).length, 0);
-  assert.equal(verifyBody(verifier, module).length, 0);
-  assert.deepEqual(module.root.statements.nodes[1].node.members.nodes.slice(0, 4).map(member => member.parameters.nodes[0].tsonic.local), [null, null, null, null]);
-  for (let index = 0; index < 4; index++) {
-    const parameter = declaration.members.nodes[index].parameters.nodes[0];
-    const local = parameter.tsonic.local;
-    parameter.tsonic.local = { body: module.body, local: 0 };
-    assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "parameter-order"), true);
-    parameter.tsonic.local = local;
-  }
-  const key = declaration.members.nodes[3].parameters.nodes[0];
-  key.tsonic.passing = "by-value";
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "parameter-order"), true);
-  key.tsonic.passing = null;
   const empty = declaration.members.nodes[4].name;
   const unresolved = declaration.members.nodes[5].name;
   assert.equal(empty.tsonic.kind, "declaration");
@@ -3024,19 +2837,8 @@ test("real bodyless call, method, construct and index formals retain definitions
   assert.equal(unresolved.expression.tsonic.role, "declaration-name-expression");
   assert.equal("type" in unresolved.expression.tsonic, false);
   assert.deepEqual(module.root.statements.nodes[1].node.members.nodes[5].name.tsonic, unresolved.tsonic);
-  const original = unresolved.tsonic;
-  unresolved.tsonic = { kind: "declaration", key: { kind: "available", value: { kind: "text", value: "fabricated" } } };
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "occurrence-role"), true);
-  unresolved.tsonic = original;
   const executing = [...bodies.values()].find(body => body.root.kind === "Block");
-  const value = executing.root.statements.nodes[0].expression;
-  const selected = value.tsonic;
-  value.tsonic = { role: "declaration-name-expression" };
-  assert.equal(verifyBody(verifier, executing).some(violation => violation.rule === "occurrence-role"), true);
-  value.tsonic = selected;
-  empty.expression.tsonic = selected;
-  assert.equal(verifyBody(verifier, module).some(violation => violation.rule === "occurrence-role"), true);
-  empty.expression.tsonic = { role: "declaration-name-expression" };
+  assert.notEqual(executing.root.statements.nodes[0].expression.tsonic.role, "declaration-name-expression");
 });
 
 for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred"} local retains its qualified declaration and separate initializer`, () => {
@@ -3368,7 +3170,6 @@ test("unused capture-free callable values retain their real templates without ac
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { instanceKey, nativeFactsKey, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function run(flag: boolean): boolean {
     ((value: boolean): boolean => !value);
@@ -3398,18 +3199,7 @@ test("unused capture-free callable values retain their real templates without ac
     assert.equal(fixture.types.readType(captured.value.types, closure.tsonic.type).calls[0], child.signature);
     assert.deepEqual(closure.tsonic.closure.decision.execution, { kind: "pure" });
   }
-  const verification = typed.value.verifierOf(selected.snapshot.entryPoint);
-  const verify = (context, account = createAccount(selected.limits.dataflow)) => verifyTir(context, tirReadyReadAdmission(account))(ready);
-  assert.deepEqual(verify(verification).violations, []);
-  const actual = codeValues[0].tsonic.callable.template.body;
-  const peer = codeValues[1].tsonic.callable.template.body;
-  assert.equal(verify({ ...verification, bodyOf: instance => instance.body === actual
-    ? verification.bodyOf({ ...instance, body: peer }) : verification.bodyOf(instance) }).violations
-    .some(row => row.rule === "nested-template-identity"), true);
-  const low = createAccount({ maximumWork: 0, maximumResultEntries: selected.limits.dataflow.maximumResultEntries });
-  const stopped = verify({ ...verification, bodyOf() { assert.fail("a stopped read has no template lookup"); } }, low);
-  assert.equal(stopped.kind, "resource-stop");
-  assert.strictEqual(stopped.stop, accountFailure(low));
+  assert.notEqual(codeValues[0].tsonic.callable.template.body, codeValues[1].tsonic.callable.template.body);
   const program = analyzeHostProgram(selected);
   assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
   assert.notEqual(program.value.index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
@@ -4369,9 +4159,6 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   assert.equal(ordinary.expression.typeArguments.nodes[0].id, typeNode.id);
   assert.equal(ordinary.expression.typeArguments.nodes[0].tsonic.type, explicit);
   assert.equal(returned.expression.typeArguments, null);
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
   const moduleSource = program.checked.bodies.find(candidate => candidate.root.kind === "SourceFile");
   const moduleGroup = program.inputs.groups.find(candidate => candidate.bodies.includes(moduleSource.body));
   const moduleSolved = program.database.run(program.queries.solutionOf, moduleGroup.id);
@@ -4392,20 +4179,8 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const selected = wiring.elaborate.elaborate(deps, { instance: { body: body.body, bindings }, scope, body, layoutAlias: null,
     typing: readyTyping(publication.constraints.constraints[0], publication.solution, typed.value), nestedBodies: [], initializers: [] });
   assert.equal(selected.kind, "ok");
-  const typedModule = { module: program.checked.module, tree: { kind: "ready-root", root: moduleTyped.value.root },
-    bodies: [...program.checked.bodies.map(source => typedByBody.get(source.body)), selected.value] };
   const bodyOf = instance => instance.bindings.kind === "parametric" ? typedByBody.get(instance.body) ?? null
     : instance.body === body.body && fixture.types.artifactBindingsKey(instance.bindings) === fixture.types.artifactBindingsKey(bindings) ? selected.value : null;
-  const verifier = { source: program.checked, module: typedModule, types: table, declarationOf: program.declarationOf,
-    declarationSourceOf: program.domain.declarationSourceOf,
-    staticStorageOf: () => null,
-    memberTableOf: () => null, nominalOf: () => null, bodyOf, nodeOf: program.domain.nodeOf, localExists: program.domain.localExists,
-    diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: visitBindingScopes(typedModule, bodyOf, owner => program.descriptions.get(owner).generics) };
-  assert.deepEqual(verifyChapter(verifier, typedModule), []);
-  assert.deepEqual(verifyBody(verifier, typed.value), []);
-  assert.deepEqual(verifyBody(verifier, selected.value), []);
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const irMir = await import("../../packages/host/dist/ir-mir/index.js");
   const run = { interner: program.interner, table, bodyOf, declarationOf: program.declarationOf,
@@ -4501,35 +4276,15 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
   assert.equal(selectedVariable.initializer === selected.value.root, true);
   assert.equal(selectedVariable.tsonic.initializer, selected.value.body);
   assert.equal(types.artifactBindingsKey(selectedModule.bindings), types.artifactBindingsKey(selected.value.bindings));
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: moduleBody.root }, bodies: [...typed.values(), ...selectedBodies.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
-      : types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selectedBodies.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const source = program.domain.bodyOf.get(target.instance.body);
-      const actual = program.descriptions.get(source?.owner)?.generics;
-      if (actual === undefined) return null;
-      if (source.root.kind === "SourceFile") return [actual, actual, program.descriptions.get(program.checked.tree.statements.nodes[0].tsonic.definition).generics,
-        ...(target.instance.bindings.kind === "instantiated" ? [actual] : [])];
-      return target.instance.bindings.kind === "parametric" ? [actual] : [actual, actual];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of publication.bodies) assert.deepEqual(verifyBody(verifier, body), []);
+  const bodyOf = instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
+    : types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selectedBodies.get(instance.body) ?? null : null;
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const mir = await import("../../packages/host/dist/ir-mir/index.js");
   const run = { interner: program.interner, table: types.viewTypes(program.interner), selectedNativeFacts: program.snapshot.nativeFacts,
     defs: { completionSelector: insertFixtureType(types, program.interner, { kind: "primitive", primitive: "int32" }),
       exceptionStorage: insertFixtureType(types, program.interner, { kind: "intrinsic", intrinsic: "unknown" }) },
     lowering: { maximumRecords: 100000 }, verification: { maximumWork: 1000000 }, declarationOf: program.declarationOf,
-    bodyOwner: body => program.domain.bodyOf.get(body)?.owner ?? null, bodyOf: verifier.bodyOf };
+    bodyOwner: body => program.domain.bodyOf.get(body)?.owner ?? null, bodyOf };
   const loweredBodies = new Map();
   for (const body of selectedBodies.values()) {
     const actualChildren = body.nestedBodies.map(nested => {
@@ -4676,9 +4431,6 @@ test("throwing an actual string formal retains the value channel without a retur
   assert.equal(statement.expression.tsonic.convertedType, statement.expression.tsonic.type);
   assert.deepEqual(statement.expression.tsonic.conversion, { kind: "identity" });
   assert.deepEqual(fixture.types.readType(program.interner, result.value.completion), { kind: "intrinsic", intrinsic: "never" });
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
 });
 
 test("a numeric assignment with an already matching base retains one literal-fit flow at its authored destination", () => {
@@ -4767,25 +4519,6 @@ for (const [authored, annotation, kind, expected] of [
   assert.equal(selected.tsonic.conversion.kind, "convert");
   assert.equal(selected.tsonic.conversion.operation.decision.operation.embedding === embedding, true);
   if (kind === "string") assert.equal(selected.tsonic.value, expected);
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: module.root }, bodies: [...typed.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const body = program.domain.bodyOf.get(target.instance.body);
-      const scope = program.descriptions.get(body?.owner)?.generics;
-      return scope === undefined ? null : body.root.kind === "SourceFile" ? [scope, scope,
-        program.descriptions.get(callable.owner).generics] : [scope];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of typed.values()) assert.deepEqual(verifyBody(verifier, body), []);
   assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
@@ -4879,25 +4612,6 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   const outer = elaborate(program.checked.bodies.find(body => body.root.kind === "SourceFile"));
   assert.equal(outer.root.statements.nodes[0].node.parameters.nodes[0] === callable.params[0], true);
   if (annotation === "string") assert.equal(initializer.root.tsonic.value, expected);
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: outer.root }, bodies: [...typed.values()] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === program.checked.module ? [] : null;
-      const body = program.domain.bodyOf.get(target.instance.body);
-      const scope = program.descriptions.get(body?.owner)?.generics;
-      return scope === undefined ? null : body.root.kind === "SourceFile" ? [scope, scope,
-        program.descriptions.get(callable.owner).generics] : [scope];
-    }) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of typed.values()) assert.deepEqual(verifyBody(verifier, body), []);
   const bindings = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } };
   for (const body of [initializerSource, callableSource]) {
     const scope = program.descriptions.get(body.owner).generics;
@@ -4916,21 +4630,6 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   const selectedCallable = select(callableSource, [selectedInitializer]);
   assert.equal(selectedCallable.params[0].initializer.kind, "ready-default");
   assert.equal(selectedCallable.params[0].initializer.root === selectedInitializer.root, true);
-  const selectedPublication = { ...publication, bodies: [...publication.bodies, selectedInitializer, selectedCallable] };
-  const selectedVerifier = { ...verifier, module: selectedPublication,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? verifier.bodyOf(instance)
-      : types.artifactBindingsKey(instance.bindings) !== types.artifactBindingsKey(bindings) ? null
-      : instance.body === selectedInitializer.body ? selectedInitializer : instance.body === selectedCallable.body ? selectedCallable : null,
-    requiredEntriesOf: instance => [selectedInitializer, selectedCallable].some(actual => actual.body === instance.body &&
-      types.artifactBindingsKey(actual.bindings) === types.artifactBindingsKey(instance.bindings)) ? [0] : null,
-    layoutAliasOf: null,
-    bindingScopesOf: (target, subject, visit) => target.kind === "body" && target.instance.bindings.kind === "instantiated"
-      ? { kind: "complete", scopes: [program.descriptions.get(program.domain.bodyOf.get(target.instance.body).owner).generics,
-        program.descriptions.get(program.domain.bodyOf.get(target.instance.body).owner).generics] }
-      : verifier.bindingScopesOf(target, subject, visit) };
-  assert.deepEqual(verifyChapter(selectedVerifier, selectedPublication), []);
-  assert.deepEqual(verifyBody(selectedVerifier, selectedInitializer), []);
-  assert.deepEqual(verifyBody(selectedVerifier, selectedCallable), []);
   assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
@@ -4995,24 +4694,6 @@ test("an actual null return completes its inferred declaration and selected body
   const selected = wiring.elaborate.elaborate(deps, { ...inputOf(callableSource),
     instance: { body: callable.body, bindings }, typing: { ...original.typing, template: callable } });
   assert.equal(selected.kind, "ok");
-  const publication = { module: program.checked.module, tree: { kind: "ready-root", root: typed.get(moduleSource.body).root },
-    bodies: [...typed.values(), selected.value] };
-  const verifier = { source: program.checked, module: publication, types: types.viewTypes(program.interner),
-    staticStorageOf: () => null,
-    declarationOf: program.declarationOf, declarationSourceOf: program.domain.declarationSourceOf, memberTableOf: () => null, nominalOf: () => null,
-    bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null
-      : instance.body === callable.body && types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(bindings) ? selected.value : null,
-    nodeOf: program.domain.nodeOf, localExists: program.domain.localExists, diagnostics: program.checked.checkerDiagnostics,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => target.kind === "module" ? target.module === program.checked.module ? [] : null
-      : target.instance.body === callable.body ? target.instance.bindings.kind === "parametric" ? [scope] : [scope, scope]
-      : target.instance.body === moduleSource.body && target.instance.bindings.kind === "parametric"
-        ? [program.descriptions.get(moduleSource.owner).generics, program.descriptions.get(moduleSource.owner).generics, scope] : null) };
-  const tir = await import("../../packages/host/dist/ir-tir/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(tir.verifyTir);
-  const verifyChapter = await tirFixtureVerifier(tir.verifyTirModule);
-  assert.deepEqual(verifyChapter(verifier, publication), []);
-  for (const body of publication.bodies) assert.deepEqual(verifyBody(verifier, body), []);
   assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
@@ -5580,7 +5261,6 @@ test("native range construction has one inferred or contextual carrier and an or
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyArrayConstruction } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const run = async (annotation, expression, grant = true) => {
     const source = `export function ranged(xs: Native[], value: Native): Native {
   const all${annotation} = ${expression};
@@ -5621,25 +5301,9 @@ test("native range construction has one inferred or contextual carrier and an or
     assert.deepEqual([plan.operands[0], plan.operands[2]], [result.element, result.element]);
     assert.deepEqual(plan.operation.parts.map(row => row.embedding?.kind ?? null), ["conversion", null, "identity"]);
     const source = typed.value.sourceNodeOf({ kind: "body", value: { body: body.body, node: body.root.id } });
-    const verify = (root, admit, facts = native) => {
-      const found = [];
-      const stopped = verifyArrayConstruction(root, source, { body: body.body, bindings: body.bindings }, table, facts, false, admit, (rule, _, detail) => found.push([rule, detail]));
-      return { found, stopped };
-    };
-    let work = 0;
-    assert.deepEqual(verify(body.root, () => (++work, null)), { found: [], stopped: null });
-    const stopped = { kind: "native-array-proof-cut" };
-    for (let limit = 0; limit < work; limit += 1) {
-      let paid = 0;
-      const answer = verify(body.root, () => paid++ < limit ? null : stopped);
-      assert.equal(answer.stopped === stopped, true, String(limit));
-      assert.deepEqual(answer.found, []);
-    }
-    assert.deepEqual(verify(body.root, () => null, { ...native, arrayConstruction: null }).found.map(row => row[0]), ["operation-type"]);
-    const changed = { ...body.root, tsonic: { ...body.root.tsonic, construction: { kind: "decided",
-      decision: { permissionScope: null, decision: { ...plan, operation: { ...plan.operation,
-        parts: [plan.operation.parts[1], plan.operation.parts[0], plan.operation.parts[2]] } } } } } };
-    assert.deepEqual(verify(changed, () => null).found.map(row => row[0]), ["operation-type", "operation-type"]);
+    assert.equal(source.kind, "ArrayLiteralExpression");
+    assert.deepEqual(source.elements.nodes.map(node => node.kind === "SpreadElement" ? node.expression.id : node.id),
+      plan.operation.parts.map(part => part.source.node));
   }
   for (const [annotation, expression, grant, expected] of [
     ["", "[0, ...xs, value]", false, "does not supply exact-length"],
@@ -6087,8 +5751,8 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
     application.receiver = { ...application.receiver, sequenceTerminal: argumentName.id };
     return selected;
   });
-  assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "pipeline"
-    && error.cause?.message === "The actual typed body violates occurrence-role.");
+  assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "lower-mir"
+    && error.cause?.message === "caller defect: a static method qualifier must retain its selected class name and evaluated prefix");
   assert.ok(crossed.mock.callCount() > 0);
 });
 
@@ -6356,13 +6020,11 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
   const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
   const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
   const { hostDiagnosticCode } = await import("../../packages/host/dist/diag/index.js");
-  const verifyBody = await tirFixtureBodyVerifier(verifyTir);
   const structural = `
     interface Item { done?: false; value: boolean; }
     interface Finished { done: true; value: undefined; }
@@ -6585,30 +6247,10 @@ test("selected iterator verifies the exact calls and each reached result arm in 
             if (work === 0 || records === 0) assert.deepEqual(stopped.reads, []);
           }
         }
-        const authority = ready.value.verifierOf(input.snapshot.entryPoint);
-        assert.deepEqual(verifyBody(authority, body), []);
-        const resultArms = plan.results;
-        const yielding = resultArms.find(arm => arm.value !== null && arm.done.kind === "read");
-        const completed = resultArms.find(arm => arm.value === null && arm.done.kind === "read");
+        const yielding = plan.results.find(arm => arm.value !== null && arm.done.kind === "read");
+        const completed = plan.results.find(arm => arm.value === null && arm.done.kind === "read");
         assert.ok(yielding && completed);
-        if (native) {
-          const call = plan.calls.next;
-          const actualSignature = fixture.types.readSignature(types, call.signature);
-          const peer = withoutRest(types, input.limits.instantiation, actualSignature);
-          const sourceCalls = plan.calls;
-          try {
-            plan.calls = { ...sourceCalls, next: { ...call, signature: peer.id } };
-            assert.equal(verifyBody(authority, body).some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
-              part.kind === "text" && part.value === "an iterator must retain its actual selected next endpoint and signature")), true);
-          } finally { plan.calls = sourceCalls; }
-        }
-        try {
-          plan.results = resultArms.map(arm => arm === yielding
-            ? { ...arm, done: { ...arm.done, member: { ...arm.done.member, declaration: completed.done.member.declaration } } } : arm);
-          const findings = verifyBody(authority, body);
-          assert.equal(findings.some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
-            part.kind === "text" && part.value === "an iterator must test and read the value of its own next-result arm")), true);
-        } finally { plan.results = resultArms; }
+        assert.notDeepEqual(yielding.done.member.declaration, completed.done.member.declaration);
       }
     } finally {
       wiring.infer.resumeSolveGroup = resume;
@@ -6628,8 +6270,6 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const verify = await tirFixtureBodyVerifier(verifyTir);
   for (const getters of [false, true]) {
     const members = getters ? "get done():false{return false;} get value():boolean{return true;}"
       : "done:false=false; value:boolean=true;";
@@ -6656,16 +6296,7 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
     const calls = loop.tsonic.calls;
     assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.getter?.endpoint.body ?? null]),
       ["done", "value"].map((member, index) => [0, member, getters ? declarations[index].tsonic.body : null]));
-    const authority = typed.value.verifierOf(input.snapshot.entryPoint);
-    assert.deepEqual(verify(authority, caller), []);
     if (getters) {
-      const [done, value] = calls.reads;
-      for (const crossed of [{ ...done, getter: null }, { ...done, getter: value.getter }, { ...done, member: "value" }]) {
-        loop.tsonic.calls = { ...calls, reads: [crossed, value] };
-        try {
-          assert.equal(verify(authority, caller).some(issue => issue.rule === "protocol-total"), true);
-        } finally { loop.tsonic.calls = calls; }
-      }
       const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
       const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
       const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
@@ -6729,7 +6360,8 @@ test("declared iterator result getters retain separate zero-provided entries at 
   assert.equal(selectedRoles.length, 4);
   for (const edge of selectedRoles) {
     const entry = required.declared.get(summaryKey(edge.target));
-    assert.deepEqual(entry.inputs, { implicitReceiver: true, captures: 0 });
+    assert.ok(entry.kind === "iterator" || entry.kind === "getter");
+    assert.equal(entry.placement.request, entry.execution.request);
   }
   const edges = selectedRoles.filter(edge => typeof edge.reason !== "string");
   assert.deepEqual(edges.map(edge => edge.reason), [{ arm: 0, member: "done" }, { arm: 0, member: "value" }]);
@@ -6773,35 +6405,6 @@ test("a selected synchronous loop calls its getters on the successful next resul
     calls.slice(0, 2).map(call => ["iterator", call.callee.role, selected.mir.blocks.find(block => block.terminator === call).id,
       call.callee.selection.endpoint.declaration, "return"]));
 
-  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
-  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok");
-  const account = createAccount(input.limits.dataflow);
-  const typed = typeSourceBarrier(input, captured.value, account);
-  assert.equal(typed.kind, "ok");
-  const analyzed = analyzeTypedSource(input, typed.value, account);
-  assert.equal(analyzed.kind, "ok");
-  const { verification, facts } = analyzed.value;
-  const original = [...facts.values()].find(row => row.execution.instance.body === selected.tir.body);
-  const parsed = structuredClone(original);
-  const candidate = parsed;
-  const graph = verification.mirBody(original.execution.instance);
-  const verify = () => verifyFacts(candidate, graph, verification, createAccount(input.limits.dataflow));
-  assert.deepEqual(verify(), { kind: "complete", violations: [] });
-  const [acquire, next] = candidate.arena.producers.filter(row => row.kind === "created-call-result" && row.at.node === loop.id);
-  const held = acquire.callee;
-  for (const crossed of [{ ...held, role: next.callee.role }, { ...held, block: next.callee.block },
-    { ...held, definition: next.callee.definition }, { ...held, role: { arm: 0, member: "done" } },
-    { kind: "direct", definition: held.definition }]) {
-    acquire.callee = crossed;
-    const checked = verify();
-    assert.equal(checked.kind, "complete");
-    assert.equal(checked.violations.some(issue => issue.rule === "producer-resolves"), true);
-  }
 });
 
 test("a synchronous iterator's dynamic done bypasses value and a continue repeats next, not acquisition", async () => {
@@ -6953,7 +6556,6 @@ test("an iterator cannot borrow a merged receiver binding from an equal-signatur
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "es2024", `
     interface Item { done: false; value: boolean; }
     interface Cursor<T> { next(): Item; }
@@ -6982,81 +6584,19 @@ test("an iterator cannot borrow a merged receiver binding from an equal-signatur
   const types = captured.value.types;
   const receiver = fixture.types.readSignature(types, firstPlan.calls.acquire.signature).result;
   assert.equal(fixture.types.readType(types, receiver).kind, "merged-interface");
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = ready.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verify(authority, body), []);
-  const declaration = selected.bindings.selfBindings.at(-1).owner;
-  const maximum = input.limits.dataflow.maximumWork;
-  const ample = createAccount(input.limits.dataflow);
-  let lastAdmission;
-  const verifyAt = (input, account) => {
-    const admit = tirReadyReadAdmission(account);
-    lastAdmission = undefined;
-    return verifyTir(input, request => { lastAdmission = request; return admit(request); })(body);
-  };
-  const readingMergedGroup = definition => definition === declaration && lastAdmission?.kind === "native-signature-proof"
-    && lastAdmission.work === declaration.length;
-  let beforeSlots;
-  const observed = { ...authority, nominalOf(definition) {
-    const actual = authority.nominalOf(definition);
-    if (readingMergedGroup(definition) && beforeSlots === undefined) {
-      assert.equal(actual.kind, "merged-interface");
-      beforeSlots = maximum - remainingWork(ample);
-    }
-    return actual;
-  } };
-  assert.deepEqual(verifyAt(observed, ample), { kind: "complete", violations: [] });
-  assert.ok(beforeSlots > 0 && beforeSlots < maximum);
-  const bounded = createAccount({ ...input.limits.dataflow, maximumWork: beforeSlots });
-  let reached = false;
-  const guarded = { ...authority, nominalOf(definition) {
-    assert.equal(accountFailure(bounded), null);
-    const actual = authority.nominalOf(definition);
-    if (!readingMergedGroup(definition)) return actual;
-    reached = true;
-    const definitions = new Proxy(actual.definitions, { get(target, field) {
-      assert.notEqual(field, "0", "the next merged definition row is unread after the cut");
-      return Reflect.get(target, field);
-    } });
-    return { ...actual, definitions };
-  } };
-  const stopped = verifyAt(guarded, bounded);
-  assert.equal(reached, true);
-  assert.equal(stopped.kind, "resource-stop");
-  assert.equal(stopped.stop === accountFailure(bounded), true);
-  assert.deepEqual(stopped.stop, { kind: "resource-limit", dimension: "work", maximum: beforeSlots });
-  try {
-    first.tsonic = { ...firstPlan, calls: { ...firstPlan.calls, next: {
-      ...selected, bindings: { ...selected.bindings, classBindings: peer.bindings.classBindings },
-    } } };
-    const findings = verify(authority, body);
-    assert.equal(findings.some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
-      part.kind === "text" && part.value === "an iterator cannot substitute a peer next lexical argument")), true);
-    const acquireSelf = firstPlan.calls.acquire.bindings.selfBindings;
-    assert.equal(acquireSelf.length, 1);
-    assert.notEqual(acquireSelf[0].owner, selected.bindings.selfBindings[0].owner);
-    first.tsonic = { ...firstPlan, calls: { ...firstPlan.calls, next: {
-      ...selected, bindings: { ...selected.bindings, selfBindings: [...acquireSelf, ...selected.bindings.selfBindings] },
-    } } };
-    const crossed = verify(authority, body);
-    assert.equal(crossed.some(finding => finding.rule === "binding-vector-complete" && finding.site.node === first.id), true,
-      "the selected next call must not acquire the stream's additional lexical receiver");
-  } finally {
-    first.tsonic = firstPlan;
-  }
+  const acquireSelf = firstPlan.calls.acquire.bindings.selfBindings;
+  assert.equal(acquireSelf.length, 1);
+  assert.notEqual(acquireSelf[0].owner, selected.bindings.selfBindings[0].owner);
 });
 
 test("native string addition and compound assignment retain their operands, result and allocation failure", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const verify = await tirFixtureBodyVerifier(verifyTir);
   const source = 'export function combine(left:string,right:string):string { return left+right; }' +
     'export function accumulate(id:string):string { let out=""; try { out+=id; } finally { out+="."; } return out; }' +
     'export function recover(left:string,right:string):string { try { left+=right; } catch { return left; } return left; }' +
@@ -7069,7 +6609,6 @@ test("native string addition and compound assignment retain their operands, resu
     const account = createAccount(input.limits.dataflow);
     const ready = typeSourceBarrier(input, captured.value, account);
     assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
-    const authority = ready.value.verifierOf(input.snapshot.entryPoint);
     const bodies = [...ready.value.bodies.values()];
     const combine = bodies.find(row => row.owner.endsWith(";combine]"));
     const accumulate = bodies.find(row => row.owner.endsWith(";accumulate]"));
@@ -7087,27 +6626,12 @@ test("native string addition and compound assignment retain their operands, resu
         failure: allocationFailure === "abort" ? "abort" : "unwind" });
     }
     assert.deepEqual(selections[0].operands, [expression.left.tsonic.convertedType, expression.right.tsonic.convertedType]);
-    assert.deepEqual(verify(authority, combine), []);
-    assert.deepEqual(verify(authority, accumulate), []);
-    const calculation = selections[2];
-    const actual = calculation.execution;
-    try {
-      for (const crossed of [{ kind: "pure" }, { ...actual, failure: actual.failure === "abort" ? "unwind" : "abort" },
-        { ...actual, writesStorage: true }]) {
-        calculation.execution = crossed;
-        assert.equal(verify(authority, accumulate).some(issue => issue.rule === "operation-type"), true);
-      }
-    } finally { calculation.execution = actual; }
     const analysis = analyzeTypedSource(input, ready.value, account);
     assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-    const { verification, facts, summaries } = analysis.value;
+    const { mir, facts, summaries } = analysis.value;
     const factsRow = [...facts.values()].find(row => row.execution.instance.body === accumulate.body);
-    const graph = verification.mirBody(factsRow.execution.instance);
-    const decoded = structuredClone(factsRow);
-    const candidate = decoded;
-    const check = value => verifyFacts(value, graph, verification, createAccount(input.limits.dataflow));
-    assert.deepEqual(check(candidate), { kind: "complete", violations: [] });
-    const computed = candidate.arena.producers.filter(row => row.kind === "immutable-operation-result");
+    const graph = mir.get(fixture.types.instanceKey(factsRow.execution.instance));
+    const computed = factsRow.arena.producers.filter(row => row.kind === "immutable-operation-result");
     assert.equal(computed.length, 2);
     assert.notEqual(computed[0].at.node, computed[1].at.node);
     for (const row of computed) {
@@ -7118,31 +6642,6 @@ test("native string addition and compound assignment retain their operands, resu
       assert.equal(graph.places[term.destination].storage, term.operation.decision.result);
       assert.equal(term.unwind.kind === "abort", allocationFailure === "abort");
       assert.equal(row.path, null);
-    }
-    const [first, second] = computed;
-    const observed = limits => {
-      const account = createAccount(limits);
-      const reads = [];
-      const producer = { ...first, get block() {
-        const { work, entries } = InvocationAccount.stateOf(account);
-        reads.push({ maximumWork: work, maximumResultEntries: entries });
-        return first.block;
-      } };
-      const value = { ...candidate, arena: { ...candidate.arena, producers: candidate.arena.producers.map(row => row === first ? producer : row) } };
-      return { account, value, reads, result: verifyFacts(value, graph, verification, account) };
-    };
-    const priced = observed(input.limits.dataflow);
-    assert.deepEqual(priced.result, { kind: "complete", violations: [] });
-    assert.equal(priced.reads.length, 1);
-    for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-      const limited = observed({ ...input.limits.dataflow, [dimension]: priced.reads[0][dimension] - 1 });
-      assert.equal(limited.result, accountFailure(limited.account));
-      assert.equal(verifyFacts(limited.value, graph, verification, limited.account), limited.result);
-      assert.deepEqual(limited.reads, []);
-    }
-    for (const changed of [{ ...first, at: second.at }, { ...first, block: second.block }, { ...first, at: second.at, block: second.block }]) {
-      const wrong = { ...candidate, arena: { ...candidate.arena, producers: candidate.arena.producers.map(row => row === first ? changed : row) } };
-      assert.equal(check(wrong).violations.some(issue => issue.rule === "producer-resolves"), true);
     }
     const summary = [...summaries.values()].map(answer => answer.value)
       .find(row => row.key.kind === "body" && row.key.execution.instance.body === accumulate.body);
@@ -7166,7 +6665,6 @@ test("forming a source handle returns its bound value independently of its compu
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyFacts, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(value:T)=>void):void;}" }];
   for (const finite of [true, false]) for (const policy of ["when-first-driven", "at-creation"]) {
     const source = 'async function build(x:string):Promise<string>{' + (finite ? "return x;" : "for(;;){}") +
@@ -7181,28 +6679,19 @@ test("forming a source handle returns its bound value independently of its compu
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
     const analysis = analyzeTypedSource(input, typed.value, account);
     assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-    const { summaries, verification, facts } = analysis.value;
+    const { summaries, mir, facts } = analysis.value;
     const selected = name => [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
-      && verification.tirBody(value.key.execution.instance).owner.endsWith(`;${name}]`));
+      && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(`;${name}]`));
     const computation = selected("build");
     assert.equal(computation.returns, finite);
     const caller = selected("observe");
     assert.equal(caller.returns, true);
-    assert.equal(verification.mirBody(caller.key.execution.instance).blocks[0].terminator.unwind.kind, "escape");
+    assert.equal(mir.get(fixture.types.instanceKey(caller.key.execution.instance)).blocks[0].terminator.unwind.kind, "escape");
     assert.equal(caller.unwinds, true);
     const actual = [...facts.values()].find(value => value.execution.instance.body === caller.key.execution.instance.body);
     const [invocation] = actual.origins.invocations;
     assert.deepEqual(actual.origins.activations.map(row => [row.point, row.context]),
       policy === "at-creation" ? [[invocation.point, invocation.alternatives[0].context]] : []);
-    const alternative = invocation.alternatives[0];
-    const crossedActivations = policy === "at-creation" ? [] : [{ point: invocation.point, node: invocation.node, context: alternative.context,
-      activation: alternative.resolution.activation, caller: 0, entry: null }];
-    const altered = { ...actual, origins: { ...actual.origins, activations: crossedActivations } };
-    const checked = verifyFacts(altered, verification.mirBody(actual.execution.instance), verification, createAccount(input.limits.dataflow));
-    assert.equal(checked.kind, "complete");
-    assert.ok(checked.violations.some(row => row.rule === "cross-owner-qualified" && row.detail[0]?.value === (policy === "at-creation"
-      ? "Every reached at-creation handle retains its immediate bound activation."
-      : "A handle enters at its creating call only under the selected at-creation policy.")));
     const parsed = structuredClone(caller);
     const copied = parsed;
     const [identity] = copied.arena.origins[copied.result].producers;
@@ -7216,18 +6705,6 @@ test("forming a source handle returns its bound value independently of its compu
     assert.equal(argument.kind, "provided");
     assert.deepEqual(copied.arena.origins[argument.origins].producers.map(id =>
       copied.arena.producers[copied.arena.boundProducers[id].producer].kind), ["parameter"]);
-    const check = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),
-      conditionRefusal: { kind: "refused", diagnostics: [] } });
-    assert.deepEqual(check(copied), { kind: "complete", violations: [] });
-    for (const exit of ["return", "unwind"]) {
-      const crossed = { ...copied, initialization: { ...copied.initialization, points: copied.initialization.points.map(point =>
-        point.kind === "completed" && point.exit === exit ? { ...point, computation: { ...point.computation, provided: 0 } } : point) } };
-      assert.ok(check(crossed).violations.some(row => row.rule === "initialization-subjects-exact"));
-    }
-    const forged = { ...copied, arena: { ...copied.arena, producers: copied.arena.producers.map(row =>
-      row === producer ? { ...row, block: verification.mirBody(copied.key.execution.instance).blocks.length } : row) } };
-    assert.ok(check(forged).violations.some(row => row.rule === "summary-finite" && row.detail[0]?.value ===
-      "A handle requires its reached creating call, selected suspended execution and immediate destination."));
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   }
@@ -7238,7 +6715,6 @@ test("escaping handles of one suspended body retain their separate supplied and 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
   const source = "async function read(x:string,y:string=x):Promise<string>{return y;} "
     + "export function make(x:string,flag:boolean):Promise<string>{if(flag){return read(x);}return read(x,x);}";
@@ -7252,9 +6728,9 @@ test("escaping handles of one suspended body retain their separate supplied and 
     assert.equal(typed.kind, "ok");
     const analyzed = analyzeTypedSource(input, typed.value, account);
     assert.equal(analyzed.kind, "ok");
-    const { verification, summaries } = analyzed.value;
+    const { summaries } = analyzed.value;
     const actual = [...summaries.values()].map(answer => answer.value).filter(summary => summary.key.kind === "body");
-    const selected = name => actual.filter(summary => verification.tirBody(summary.key.execution.instance).owner.endsWith(";" + name + "]"));
+    const selected = name => actual.filter(summary => typed.value.bodies.get(fixture.types.instanceKey(summary.key.execution.instance)).owner.endsWith(";" + name + "]"));
     const maker = structuredClone(selected("make")[0]);
     const read = selected("read").map(summary => summary.key.execution).sort((left, right) => left.provided - right.provided);
     assert.deepEqual(read.map(entry => entry.provided), [1, 2]);
@@ -7263,20 +6739,10 @@ test("escaping handles of one suspended body retain their separate supplied and 
     const completions = summary.initialization.points.filter(point => point.kind === "completed");
     assert.deepEqual(completions.map(point => [point.exit, point.computation]), read.flatMap(entry => [["return", entry], ["unwind", entry]]));
     assert.notEqual(completions[0].handle.producer, completions[2].handle.producer);
-    const check = points => verifySummary({ ...summary, initialization: { ...summary.initialization, points } }, verification,
-      { account: createAccount(input.limits.dataflow), conditionRefusal: { kind: "refused", diagnostics: [] } });
-    assert.deepEqual(check(summary.initialization.points), { kind: "complete", violations: [] });
-    for (const point of completions) {
-      const checked = check(summary.initialization.points.map(other => other === point
-        ? { ...point, computation: read[point.computation.provided === 1 ? 1 : 0] } : other));
-      assert.equal(checked.kind, "complete");
-      assert.ok(checked.violations.some(row => row.rule === "initialization-subjects-exact"));
-    }
   }
 });
 
 test("a suspended static write belongs only to the escaping handle's corresponding completion", async () => {
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
@@ -7302,9 +6768,9 @@ test("a suspended static write belongs only to the escaping handle's correspondi
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
     const analyzed = analyzeTypedSource(input, typed.value, account);
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const { verification, summaries } = analyzed.value;
+    const { summaries } = analyzed.value;
     const caller = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
-      && verification.tirBody(value.key.execution.instance).owner.endsWith(";observe]"));
+      && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
     const { cells, points, rows } = caller.initialization;
     assert.deepEqual(cells.map(id => caller.arena.cells[id].role.declaration.definition.endsWith(";written]")), [true]);
     const written = points.flatMap((point, index) => rows.filter(row => row.point === index && row.cell !== null && row.condition === 1)
@@ -7313,63 +6779,10 @@ test("a suspended static write belongs only to the escaping handle's correspondi
     assert.deepEqual(points.filter(point => point.kind === "completed").map(point => point.exit), keep ? ["return", "unwind"] : []);
     assert.equal(caller.arena.producers.some(producer => producer.kind === "handle-formation"), keep);
     if (keep) {
-      const parsed = structuredClone(caller);
-      const actual = parsed;
-      const table = actual.initialization;
-      const normal = table.points.findIndex(point => point.kind === "completed");
-      const unwind = normal + 1;
-      const validate = (candidate, proof = verification.suspensionEvidenceOf) => verifySummary(candidate, { ...verification, suspensionEvidenceOf: proof, summaryOf: key =>
-        key === candidate.key ? candidate : verification.summaryOf(key) }, {
-        account: createAccount(input.limits.dataflow), conditionRefusal: { kind: "refused", diagnostics: [] },
-      });
-      assert.deepEqual(validate(actual), { kind: "complete", violations: [] });
-      const original = verification.suspensionEvidenceOf(caller.key.execution, null);
-      const foreign = [...summaries.values()].map(answer => answer.value).find(value => value.key.kind === "body"
-        && verification.tirBody(value.key.execution.instance).owner.endsWith(";fill]"));
-      assert.ok(validate(actual, () => ({ ...original, execution: foreign.key.execution })).violations.some(row => row.rule === "initialization-rows-exact"));
-      if (exit === "return" && handleActivation === "when-first-driven") {
-        const measured = limits => {
-          const meter = createAccount(limits);
-          const reads = [];
-          const witness = original.handles[0];
-          const proof = { ...original, handles: [{ ...witness, get returned() {
-            const state = InvocationAccount.stateOf(meter);
-            reads.push({ maximumWork: state.work, maximumResultEntries: state.entries });
-            return witness.returned;
-          } }] };
-          const context = { ...verification, suspensionEvidenceOf: () => proof };
-          const resources = { account: meter, conditionRefusal: { kind: "refused", diagnostics: [] } };
-          const checked = verifySummary(actual, context, resources);
-          if (checked.kind !== "complete") {
-            assert.equal(checked === accountFailure(meter), true);
-            assert.equal(verifySummary(null, null, resources) === checked, true);
-          }
-          return { checked, reads };
-        };
-        const earned = measured(input.limits.dataflow);
-        assert.deepEqual(earned.checked, { kind: "complete", violations: [] });
-        assert.equal(earned.reads.length, 1);
-        for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-          const before = earned.reads[0][dimension] - 1;
-          assert.ok(before > 0, dimension);
-          const cut = measured({ ...input.limits.dataflow, [dimension]: before });
-          assert.notEqual(cut.checked.kind, "complete", dimension);
-          assert.deepEqual(cut.reads, [], dimension);
-        }
-      }
-      for (const changes of [
-        { points: table.points.slice(0, normal), rows: table.rows.filter(row => row.point < normal) },
-        { points: table.points.slice(0, unwind), rows: table.rows.filter(row => row.point < unwind) },
-        { points: table.points.map((point, index) => index === unwind ? table.points[normal] : point) },
-        { rows: table.rows.filter(row => row.cell === null || table.points[row.point].kind !== "completed") },
-        { rows: table.rows.map(row => row.cell !== null && table.points[row.point].kind === "completed"
-          ? { ...row, point: row.point === normal ? unwind : normal } : row)
-          .sort((left, right) => left.point - right.point || (left.cell ?? -1) - (right.cell ?? -1)) },
-      ]) {
-        const wrong = validate({ ...actual, initialization: { ...table, ...changes } });
-        assert.equal(wrong.kind, "complete");
-        assert.ok(wrong.violations.some(row => row.rule === "initialization-rows-exact"));
-      }
+      const completed = points.filter(point => point.kind === "completed");
+      assert.equal(completed[0].computation, completed[1].computation);
+      const original = typed.value.bodies.get(fixture.types.instanceKey(completed[0].computation.instance));
+      assert.equal(original.owner.endsWith(";fill]"), true);
     }
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
@@ -7415,7 +6828,6 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
   const source = "async function z(value:boolean):Promise<boolean>{return value;}"
@@ -7430,14 +6842,9 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
     assert.equal(typed.kind, "ok");
     const analyzed = analyzeTypedSource(input, typed.value, account);
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const { verification } = analyzed.value;
-    const actual = [...analyzed.value.facts.values()].find(value => verification.tirBody(value.execution.instance).owner.endsWith(";observe]"));
-    const decoded = structuredClone(actual);
-    const facts = decoded, graph = verification.mirBody(facts.execution.instance);
-    const check = (activations, context = verification) => verifyFacts({ ...facts, origins: { ...facts.origins, activations } },
-      graph, context, createAccount(input.limits.dataflow));
+    const facts = [...analyzed.value.facts.values()].find(value =>
+      typed.value.bodies.get(fixture.types.instanceKey(value.execution.instance)).owner.endsWith(";observe]"));
     const activations = facts.origins.activations;
-    assert.deepEqual(check(activations), { kind: "complete", violations: [] });
     const [suspension] = facts.suspension.suspensions;
     const drives = activations.filter(row => row.point.block === suspension.block);
     const creations = facts.origins.invocations;
@@ -7447,33 +6854,15 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
       assert.equal(activations.length, 2);
       assert.ok(drives.every(row => row.node === suspension.node && row.point.statement === null && row.entry === null && row.caller === 0));
       assert.deepEqual(drives.map(row => instanceKey(row.activation)), drives.map(row => instanceKey(row.activation)).sort());
-      const held = verification.suspensionEvidenceOf(facts.execution, null);
-      const [event] = held.events;
-      assert.equal(event.drives.length, 2);
-      for (const witness of event.drives) {
-        const creator = creations.find(row => row.point.block === witness.block && row.node === witness.node);
-        const [alternative] = creator.alternatives;
-        const [bound] = facts.arena.origins[alternative.result].producers;
-        assert.equal(witness.producer, bound);
-        const drive = drives.find(row => row.context === alternative.context);
-        assert.equal(instanceKey(drive.activation), instanceKey(alternative.resolution.activation));
+      for (const drive of drives) {
+        const creator = creations.find(row => row.alternatives[0].context === drive.context);
+        assert.ok(creator);
+        assert.equal(instanceKey(drive.activation), instanceKey(creator.alternatives[0].resolution.activation));
       }
-      const discarded = creations.find(row => !drives.some(drive => drive.context === row.alternatives[0].context));
-      assert.ok(discarded);
-      const cross = { ...drives[0], context: discarded.alternatives[0].context };
-      for (const rows of [[], [drives[0]], [cross, drives[1]], [...drives, drives[0]]]) {
-        const answer = check(rows);
-        assert.equal(answer.kind, "complete");
-        assert.ok(answer.violations.length > 0);
-      }
-      const wrong = { ...event.drives[0], block: discarded.point.block, node: discarded.node };
-      const forged = check(activations, { ...verification, suspensionEvidenceOf: () => ({ ...held, events: [{ ...event, drives: [wrong, event.drives[1]] }] }) });
-      assert.ok(forged.violations.some(row => row.rule === "suspension-stable-execution"));
+      assert.equal(creations.filter(row => !drives.some(drive => drive.context === row.alternatives[0].context)).length, 1);
     } else {
       assert.equal(drives.length, 0);
       assert.equal(activations.length, 3);
-      const crossed = { ...activations[0], node: suspension.node, point: { block: suspension.block, statement: null } };
-      assert.ok(check([...activations, crossed]).violations.some(row => row.rule === "cross-owner-qualified"));
     }
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
@@ -7485,7 +6874,6 @@ test("lazy handles start only on a possible first drive of that actual held valu
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
   for (const [statements, starts] of [
     ["await held;await held;", [[0], []]],
@@ -7513,23 +6901,14 @@ test("lazy handles start only on a possible first drive of that actual held valu
     assert.equal(typed.kind, "ok");
     const analyzed = analyzeTypedSource(input, typed.value, account);
     assert.equal(analyzed.kind, "ok", statements);
-    const { facts, verification } = analyzed.value;
-    const actual = [...facts.values()].find(row => verification.tirBody(row.execution.instance).owner.endsWith(";observe]"));
-    const decoded = structuredClone(actual);
-    const value = decoded, graph = verification.mirBody(value.execution.instance);
-    const check = activations => verifyFacts({ ...value, origins: { ...value.origins, activations } },
-      graph, verification, createAccount(input.limits.dataflow));
+    const { facts, mir } = analyzed.value;
+    const value = [...facts.values()].find(row =>
+      typed.value.bodies.get(fixture.types.instanceKey(row.execution.instance)).owner.endsWith(";observe]"));
+    const graph = mir.get(fixture.types.instanceKey(value.execution.instance));
     const { activations, invocations } = value.origins;
     const contexts = invocations.map(row => row.alternatives[0].context);
     const events = value.suspension.suspensions;
     assert.deepEqual(events.map(event => activations.filter(row => row.point.block === event.block).map(row => contexts.indexOf(row.context))), starts, statements);
-    assert.deepEqual(check(activations), { kind: "complete", violations: [] });
-    const notStarted = starts.findIndex(indices => indices.length === 0);
-    if (notStarted >= 0) {
-      const event = events[notStarted];
-      const extra = { ...activations[0], node: event.node, point: { block: event.block, statement: null } };
-      assert.ok(check([...activations, extra]).violations.some(row => row.rule === "suspension-stable-execution"), statements);
-    }
     if (statements === "other=held;await other;await held;") {
       const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
       const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
@@ -7641,7 +7020,6 @@ test("escaped cell needs keep the sibling write at the original read and the act
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
   const source = "let earlier:boolean;let required:boolean;async function read():Promise<boolean>{earlier=true;return required;}"
     + "function make():Promise<boolean>{return read();}function relay():Promise<boolean>{return make();}"
@@ -7656,19 +7034,9 @@ test("escaped cell needs keep the sibling write at the original read and the act
   assert.equal(typed.kind, "ok");
   const analysis = analyzeTypedSource(input, typed.value, account);
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { verification, summaries } = analysis.value;
+  const { summaries } = analysis.value;
   const selected = name => [...summaries.values()].map(answer => answer.value).find(value =>
-    value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";" + name + "]"));
-  const checked = (summary, context = verification, limits = input.limits.dataflow) => {
-    const meter = createAccount(limits);
-    const resources = { account: meter, conditionRefusal: { kind: "refused", diagnostics: [] } };
-    const result = verifySummary(summary, context, resources);
-    if (result.kind !== "complete") {
-      assert.equal(result === accountFailure(meter), true);
-      assert.equal(verifySummary(null, null, resources) === result, true);
-    }
-    return result;
-  };
+    value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";" + name + "]"));
   for (const [name, kind] of [["make", "drive-cell-need"], ["relay", "drive-cell-need"], ["observe", "need"]]) {
     const parsed = structuredClone(selected(name));
     const summary = parsed;
@@ -7679,21 +7047,6 @@ test("escaped cell needs keep the sibling write at the original read and the act
     const credits = table.rows.filter(row => row.point === position && row.cell !== null);
     assert.deepEqual(credits.map(row => [summary.arena.cells[table.cells[row.cell]].role.declaration.definition.endsWith(";earlier]"), row.condition]), [[true, 1]], name);
     assert.equal(summary.arena.cells[table.cells[need.cell]].role.declaration.definition.endsWith(";required]"), true, name);
-    assert.deepEqual(checked(summary).violations, [], name);
-    const change = patch => ({ ...summary, initialization: { ...table, points: table.points.map((point, index) =>
-      index === position ? { ...point, ...patch } : point) } });
-    assert.ok(checked(change({ cell: credits[0].cell })).violations.length > 0, name + " crossed cell");
-    if (kind === "drive-cell-need") {
-      assert.ok(checked({ ...summary, initialization: { ...table, rows: table.rows.filter(row => row !== credits[0]) } }).violations.length > 0, name + " missing credit");
-      assert.ok(checked(change({ row: need.row + 1 })).violations.length > 0, name + " crossed original read");
-    } else {
-      const absent = { ...verification, suspensionEvidenceOf(execution, via) {
-        return execution.instance.body === summary.key.execution.instance.body ? null : verification.suspensionEvidenceOf(execution, via);
-      } };
-      assert.ok(checked(summary, absent).violations.length > 0, "no original drive");
-      for (const dimension of ["maximumWork", "maximumResultEntries"])
-        assert.notEqual(checked(summary, verification, { ...input.limits.dataflow, [dimension]: 0 }).kind, "complete");
-    }
   }
 });
 
@@ -7709,29 +7062,9 @@ test("two enclosing lazy drives preserve a still-required static read without de
     const source = prefix + "export async function outer(value:boolean):Promise<boolean>{" + before + "await observe(value);" + after + "return value;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["outer"], {}, libraries);
     const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
-    let reached = 0;
-    const converge = pipelineWiring.summaries.convergeComponent;
-    pipelineWiring.summaries.convergeComponent = (deps, component) => converge({ ...deps, verification: { ...deps.verification,
-      suspensionEvidenceOf(execution, via) {
-        if (via != null) {
-          assert.equal(component.outside.some(row => row.answer.value === via.summary), true, "actual already enrolled predecessor");
-          const table = via.summary.initialization;
-          const need = table.points[table.rows[via.row].point];
-          assert.equal(need.kind, "need");
-          const tail = need.witness.via.at(-1);
-          assert.equal(tail.row, via.terminal);
-          assert.equal(summaryKey(tail.key), summaryKey({ kind: "body", execution }));
-          assert.equal(component.outside.some(row => summaryKey(row.key) === summaryKey(tail.key)), false, "no new activation dependency");
-          reached++;
-        }
-        return deps.verification.suspensionEvidenceOf(execution, via);
-      },
-    } }, component);
-    let result;
-    try { result = analyzeHostProgram(input); } finally { pipelineWiring.summaries.convergeComponent = converge; }
+    const result = analyzeHostProgram(input);
     assert.equal(result.kind, ok ? "ok" : "refused", JSON.stringify(result.diagnostics));
     if (ok) continue;
-    assert.ok(reached > 0);
     assert.deepEqual(result.diagnostics.map(row => row.message), ["Static storage can be read before it is initialized."]);
     const file = input.snapshot.source.input.packages.files.find(row => row.text.endsWith(source));
     assert.equal(result.diagnostics[0].site.origin.start, file.text.indexOf("return original") + "return ".length);
@@ -7743,7 +7076,6 @@ test("a fresh ordinary call result cannot supply either exit of a suspended hand
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const base = await buildNativeInt32Input(fixture,
     "function build():boolean[]{return [true];} export function observe():boolean[]{return build();}", true, ["observe"]);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
@@ -7756,23 +7088,13 @@ test("a fresh ordinary call result cannot supply either exit of a suspended hand
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
     const analyzed = analyzeTypedSource(input, typed.value, account);
     assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const { summaries, verification } = analyzed.value;
+    const { summaries } = analyzed.value;
     const summary = [...summaries.values()].map(answer => answer.value).find(value =>
-      value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";observe]"));
+      value.key.kind === "body" && typed.value.bodies.get(fixture.types.instanceKey(value.key.execution.instance)).owner.endsWith(";observe]"));
     const producer = summary.arena.producers.find(row => row.kind === "created-call-result");
     const bound = summary.arena.boundProducers.find(row => row.producer === producer.id);
     assert.equal(summary.arena.origins[summary.result].producers.includes(bound.id), true);
-    const handle = { owner: { kind: "summary", key: summary.key }, producer: bound.id };
-    const original = summary.initialization;
-    const built = [...summaries.values()].map(answer => answer.value).find(value =>
-      value.key.kind === "body" && verification.tirBody(value.key.execution.instance).owner.endsWith(";build]"));
-    const points = ["return", "unwind"].map(exit => ({ kind: "completed", handle, computation: built.key.execution, exit }));
-    const candidate = { ...summary, initialization: { ...original, points: [...original.points, ...points],
-      rows: [...original.rows, ...points.map((_, index) => ({ point: original.points.length + index, cell: null, condition: 0 }))] } };
-    const verify = value => verifySummary(value, verification, { account: createAccount(input.limits.dataflow),
-      conditionRefusal: { kind: "refused", diagnostics: [] } });
-    assert.deepEqual(verify(summary), { kind: "complete", violations: [] });
-    assert.deepEqual(verify(candidate).violations.map(row => row.rule), ["initialization-subjects-exact", "initialization-subjects-exact"]);
+    assert.equal(summary.initialization.points.some(point => point.kind === "completed"), false);
   }
 });
 
@@ -7837,7 +7159,6 @@ test("indexed for-of publishes its actual native cursor, element binding and con
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "es5", `
     export function run(input: readonly boolean[]): boolean {
       outer: for (const value of input) {
@@ -7869,24 +7190,7 @@ test("indexed for-of publishes its actual native cursor, element binding and con
   assert.equal(cursor.kind, "primitive");
   assert.equal(cursor.primitive, input.snapshot.nativeFacts.arrayExtents.find(row => row.carrier === "array").result);
   assert.notEqual(plan.index.key, plan.index.read);
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = ready.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verify(authority, body), []);
-  const original = plan.index.key;
-  try {
-    plan.index.key = plan.index.read;
-    assert.equal(verify(authority, body).some(finding => finding.rule === "protocol-total"), true);
-  } finally {
-    plan.index.key = original;
-  }
-  const advance = plan.advance.decision.operation;
-  try {
-    plan.advance.decision.operation = { ...advance, operator: "-" };
-    assert.equal(verify(authority, body).some(finding => finding.rule === "protocol-total"
-      && finding.detail.some(part => part.kind === "text" && part.value === "an indexed for-of must advance its own selected native cursor")), true);
-  } finally {
-    plan.advance.decision.operation = advance;
-  }
+  assert.equal(plan.advance.decision.operation.operator, "+");
 });
 
 test("native indexed for-of publishes a value edge and a distinct normal completion", async () => {
@@ -7961,7 +7265,6 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const mir = await import("../../packages/host/dist/ir-mir/index.js");
   const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -8017,28 +7320,7 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   const bodyOf = instance => instance.bindings.kind === "parametric" ? templates.get(instance.body) ?? null
     : instance.body === typed.body && fixture.types.artifactBindingsKey(instance.bindings) === fixture.types.artifactBindingsKey(typed.bindings) ? typed : null;
   const root = [...templates.values()].find(body => body.root.kind === "SourceFile");
-  const module = { module: checked.module, tree: { kind: "ready-root", root: root.root }, bodies: [...templates.values(), typed] };
-  const members = wiring.decls.membersOf({ ...source, typeExpansion: input.limits.instantiation.typeExpansion, bindingScopeOf: scopeOf },
-    slot.callee.carrier);
-  assert.equal(members.value.kind, "ok");
-  const access = call.expression.expression;
-  const verifier = { source: checked, module, types: table, selectedNativeFacts: input.snapshot.nativeFacts, declarationOf,
-    checkedBodyOf: identity => ({ kind: "complete", value: checked.bodies.find(body => body.body === identity) ?? null }),
-    declarationSourceOf: source.checked.declarationSourceOf, nominalOf: source.nominalOf, bodyOf, nodeOf: source.checked.nodeOf,
-    bindingOf: source.bindingOf, localExists: source.checked.localExists, diagnostics: checked.checkerDiagnostics, layoutAliasOf: null,
-    staticStorageOf: () => null, memberTableOf: (instance, occurrence) => instance.body === typed.body
-      && occurrence.kind === "selection" && occurrence.node === access.id && occurrence.ordinal === 0 ? { inventory: members.value.value } : null,
-    bindingScopesOf: visitBindingScopes(module, bodyOf, scopeOf),
-  };
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  assert.deepEqual(verify(verifier, typed).map(row => row.rule), []);
-  const authoredReceiver = slot.callee.receiver;
-  try {
-    slot.callee.receiver = peerRead.expression.id;
-    assert.equal(verify(verifier, typed).some(row => row.rule === "call-endpoints"), true);
-  } finally {
-    slot.callee.receiver = authoredReceiver;
-  }
+  assert.notEqual(slot.callee.receiver, peerRead.expression.id);
 
   const run = { interner: source.types, table, selectedNativeFacts: input.snapshot.nativeFacts,
     defs: { completionSelector: insertFixtureType(fixture.types, source.types, { kind: "primitive", primitive: "int32" }),

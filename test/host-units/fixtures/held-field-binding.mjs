@@ -65,7 +65,6 @@ export async function checkHeldFieldBinding() {
     const places = selected.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
     assert.deepEqual(places.filter(row => row.base.tir.node === receiver.id).map(row => row.base.projection.member.decision.primary), [sourceField]);
     assert.deepEqual(places.filter(row => row.base.tir.node === element.id).map(row => row.base.projection.member.decision.primary), [actualField]);
-    assert.equal(selected.facts[0].refinements.refinements.some(row => row.kind === "proven"), guardedCase);
     const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
     const projected = summary.parameters[0].reads.paths.map(path => summary.arena.projections[path]);
     const leaf = projected.find(row => row.projection.member.decision.primary === actualField);

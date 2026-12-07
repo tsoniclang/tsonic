@@ -115,7 +115,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
   const { createProjectionInventory, followingProjection, orderProjection, projectRead, projectRecord, projectRows } =
     await import("../../packages/host/dist/ir-program/program-values.js");
   const copies = value => ({ kind: "copied", value });
-  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 1,
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000,
     typeExpansion: { maximumDepth: 8, maximumVisits: 16, maximumUnionMembers: 4, maximumIntersectionMembers: 4 } };
   const setup = bounded => {
     const meter = createInstantiationMeter(bounded);
@@ -246,7 +246,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
 });
 
 test("MIR public index has exactly the current execution and projection ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "mirInvocationFailureOf", "prepareMirExecutionGraph",
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "mirInvocationFailureOf", "prepareMirExecutionGraph",
     "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "visitMirControlEdges",
     "visitMirStorageExposures"],
   "exact public value inventory");

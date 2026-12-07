@@ -13,7 +13,7 @@ const limits = {
     maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 },
   summaries: { maximumIterationsPerComponent: 100, maximumComponentSize: 128 },
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
-  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
+  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
   lowering: { maximumRecords: 10000 },
 };

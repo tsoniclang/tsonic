@@ -5,8 +5,6 @@ import { evaluate, resumeEvaluate } from "../../packages/host/dist/evaluate/inde
 import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
-import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -446,7 +444,7 @@ test("a selected named extent evaluates the actual immutable initializer through
   }
 });
 
-test("private Typed geometry verifies the actual named extent before chapter assembly", async () => {
+test("private Typed geometry uses the actual named extent without publishing the private body", async () => {
   const { create } = layoutInput(await loadFrontFixture());
   const inputs = create(`const SIZE = 4;
     const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
@@ -462,112 +460,19 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   assert.equal(checked.root.text, "SIZE");
   const property = captured.value.checked.parentOf(checked.root);
   const descriptor = captured.value.checked.parentOf(property);
-  const ready = typed.value.verifierOf(original.module.module);
   const body = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
   const instance = { body: checked.body, bindings: body.bindings };
   const placed = typed.value.placedSignatureOf(instance);
   assert.equal(placed.request, null);
-  assert.equal(ready.module.bodies.includes(body), false);
+  assert.equal(typed.value.modules.get(original.module.module).bodies.includes(body), false);
   assert.equal(typed.value.required.entriesByInstance.has(instanceKey(instance)), false);
-  const { module, source, bindingScopesOf, ...semantic } = ready;
-  const reads = [];
-  const privateInput = {
-    ...semantic, execution: { body, instance, checked, placed },
-    selection: { kind: "geometry", call: descriptor.tsonic.call, property: property.id, descriptor: descriptor.id },
-    source: {
-      module: source.module,
-      nodeAt: node => { reads.push("module node"); return original.nodes[node]; },
-      bodyOf: body => { reads.push("checked body"); return captured.value.checked.bodies.get(body); },
-    },
-    bodyOf: instance => { reads.push("ready body"); return semantic.bodyOf(instance); },
-    nodeOf: reference => { reads.push("qualified node"); return semantic.nodeOf(reference); },
-    immutableInitializerOf: (declaration, admit) => semantic.immutableInitializerOf(declaration, (work, records) => {
-      const stopped = admit(work, records);
-      if (stopped === null) reads.push("initializer admission");
-      return stopped;
-    }),
-    staticStorageOf: reference => { reads.push("completed declaration type"); return semantic.staticStorageOf(reference); },
-    bindingScopesOf: (target, subject, visit) => {
-      reads.push("owned binding scopes");
-      return bindingScopesOf({ kind: "body", instance: target }, subject, visit);
-    },
-  };
-  const verify = (limits, input = privateInput, subject = body) => {
-    const meter = createAccount(limits);
-    reads.length = 0;
-    const check = verifyTir(input, tirReadyReadAdmission(meter));
-    const value = check(subject);
-    const prefix = [...reads];
-    if (value.kind === "resource-stop") {
-      assert.ok(value.stop === accountFailure(meter));
-      assert.ok(check(subject).stop === value.stop);
-      assert.deepEqual(reads, prefix);
-    }
-    return { value, prefix, spending: InvocationAccount.stateOf(meter) };
-  };
-  const complete = verify(inputs.limits.dataflow);
-  assert.deepEqual(complete.value, { kind: "complete", violations: [] });
-  assert.ok(complete.prefix.includes("initializer admission"));
-  assert.ok(complete.prefix.indexOf("initializer admission") < complete.prefix.indexOf("completed declaration type"));
-  const maxima = { maximumWork: complete.spending.work, maximumResultEntries: complete.spending.entries };
-  assert.deepEqual(verify(maxima).value, complete.value);
-  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-    for (let maximum = 0; maximum < maxima[dimension]; maximum += 1) {
-      const stopped = verify({ ...maxima, [dimension]: maximum });
-      assert.equal(stopped.value.kind, "resource-stop");
-      assert.deepEqual(stopped.prefix, complete.prefix.slice(0, stopped.prefix.length));
-    }
-  }
-  assert.equal(verify(maxima, privateInput, { ...body, get root() { assert.fail("crossed subject root was read"); } })
-    .value.violations[0].rule, "body-owner");
-  const copied = { ...body, get root() { assert.fail("a replacement producer opened its root"); } };
-  const replacement = verify(maxima, { ...privateInput, execution: { ...privateInput.execution, body: copied } }, copied);
-  assert.equal(replacement.value.violations[0].rule, "body-owner");
-  assert.deepEqual(replacement.prefix, ["ready body"]);
-  const sibling = [...typed.value.bodies.values()].find(row => row.body !== body.body && row.bindings.kind === "instantiated"
-    && captured.value.layoutOperands.has(row.body));
-  const otherPlacement = typed.value.placedSignatureOf({ body: sibling.body, bindings: sibling.bindings });
-  assert.equal(verify(maxima, { ...privateInput, execution: { ...privateInput.execution, placed: otherPlacement } })
-    .value.violations[0].rule, "completion-endpoint");
-  assert.equal(verify(maxima, { ...privateInput, selection: { ...privateInput.selection,
-    property: captured.value.checked.parentOf(captured.value.checked.bodies.get(sibling.body).root).id } })
-    .value.violations[0].rule, "body-owner");
-  const independent = captureSourceBarrier(inputs);
-  assert.equal(independent.kind, "ok");
-  const crossedInitializer = verify(maxima, { ...privateInput, immutableInitializerOf: (item, admit) => {
-    const qualified = privateInput.immutableInitializerOf(item, admit);
-    if (qualified.kind === "resource-stop" || qualified.value === null) return qualified;
-    const crossedRoot = independent.value.checked.bodies.get(qualified.value.body).root;
-    assert.equal(crossedRoot.id, qualified.value.root.id);
-    assert.ok(crossedRoot !== qualified.value.root);
-    return { kind: "complete", value: { ...qualified.value, root: crossedRoot } };
-  } });
-  assert.equal(crossedInitializer.value.violations[0].rule, "initializer-reference-exact");
-  const noAuthority = verify(maxima, { ...privateInput,
-    immutableInitializerOf: () => ({ kind: "complete", value: null }),
-    staticStorageOf: () => assert.fail("the declaration type cannot authorize a missing initializer"),
-  });
-  assert.equal(noAuthority.value.violations[0].rule, "initializer-reference-exact");
-
-  const elaborate = pipelineWiring.elaborate.elaborate;
-  let corrupted = 0;
-  try {
-    pipelineWiring.elaborate.elaborate = (...args) => {
-      const result = elaborate(...args);
-      if (result.kind === "no-result" || args[1].instance.bindings.kind !== "instantiated"
-        || args[1].body.body !== checked.body) return result;
-      const root = result.value.root;
-      corrupted += 1;
-      return { ...result, value: { ...result.value, root: { ...root, origin: { ...root.origin, length: root.origin.length + 1 } } } };
-    };
-    const fresh = captureSourceBarrier(inputs);
-    assert.equal(fresh.kind, "ok");
-    assert.throws(() => typeSourceBarrier(inputs, fresh.value, createAccount(inputs.limits.dataflow)),
-      { message: "The actual private geometry body violates origin-range." });
-    assert.equal(corrupted, 1);
-  } finally {
-    pipelineWiring.elaborate.elaborate = elaborate;
-  }
+  assert.equal(descriptor.tsonic.role, "layout-quote");
+  assert.equal(property.initializer === checked.root, true);
+  assert.equal(body.root.id, checked.root.id);
+  assert.equal(body.root.tsonic.resolution.kind, "initializer-constant");
+  const consumed = analyzeTypedSource(inputs, typed.value, account);
+  assert.equal(consumed.kind, "ok", consumed.diagnostics[0]?.message);
+  assert.equal(consumed.value.metadata.some(row => row.kind === "memory-layout" && row.layouts[row.root].byteSize === 16n), true);
 });
 
 test("the original shared work stop at a named constant request leaves its initializer and later geometry unopened", async () => {

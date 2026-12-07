@@ -3,7 +3,7 @@ import { publicDeclarations, quarantineReference, sourceSymbol } from "./import-
 const producerMembers = (["builder", "seed", "register", "sealRegistration", "provide", "producer", "seal", "set", "delete", "clear", "resourceScope", "withDepth", "authenticate", "authorize", "lease", "questionView"]);
 const scopedOwners = (["KindFunctionDeclaration", "KindFunctionExpression", "KindArrowFunction", "KindMethodDeclaration", "KindConstructor", "KindGetAccessor", "KindSetAccessor"]);
 const runtimePrivateOpaqueOwners = ({ SourcePreparationReceipt: "front", MemberRuleContinuation: "rules", MemberSolveContinuation: "infer" });
-const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", ProgramVerificationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow", ...runtimePrivateOpaqueOwners });
+const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", SpecializationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow", ...runtimePrivateOpaqueOwners });
 const opaqueOwners = ({ ...nativeOpaqueOwners, CheckerExtensions: "front", CheckedProgram: "front", PluginModule: "plugins", TargetSession: "orchestration" });
 const rawCaptureTypes = (["RawModule", "RawTypeTable", "RawTypeId", "RawNumericLiteral"]);
 const sdkPayloads = ({ CompilerExtension: "compiler-extension", SourceDeclarationProvider: "declaration-provider", SourceSemanticsModule: "semantics-module" });

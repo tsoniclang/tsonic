@@ -256,8 +256,6 @@ test("native signature proof preserves the checked Boolean pair and the independ
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const fixture = await loadFrontFixture();
   const makeInput = (arguments_, template) => analysisInput(fixture, "sdk-minimal", `
     function witness<T>(value?: T): boolean { return true; }
@@ -306,17 +304,10 @@ test("native signature proof preserves the checked Boolean pair and the independ
     assert.equal(unactivated.kind, "ok", JSON.stringify(unactivated.diagnostics));
     const typed = typeSourceBarrier(unactivatedInput, unactivated.value, createAccount(unactivatedInput.limits.dataflow));
     assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-    const independent = typed.value.verifierOf(unactivatedInput.snapshot.entryPoint);
-    const templateCaller = independent.module.bodies.find(body => body.body.includes(";run];") && body.bindings.kind === "parametric");
-    assert.equal(independent.module.bodies.some(body => body.body.includes(";witness];") && body.bindings.kind === "instantiated"), false);
-    const pay = tirReadyReadAdmission(createAccount(unactivatedInput.limits.dataflow));
-    const proofs = [];
-    const verified = verifyTir(independent, request => {
-      if (request.kind === "native-signature-proof") proofs.push(request);
-      return pay(request);
-    })(templateCaller);
-    assert.deepEqual(verified, { kind: "complete", violations: [] });
-    assert.ok(proofs.length > 0, "the independently verified template consumes the shared signature proof");
+    const chapter = typed.value.modules.get(unactivatedInput.snapshot.entryPoint);
+    const templateCaller = chapter.bodies.find(body => body.body.includes(";run];") && body.bindings.kind === "parametric");
+    assert.ok(templateCaller);
+    assert.equal(chapter.bodies.some(body => body.body.includes(";witness];") && body.bindings.kind === "instantiated"), false);
     assert.equal(analyzeHostProgram(unactivatedInput).kind, "ok", arguments_ || "inferred template");
     if (arguments_ !== "") continue;
 

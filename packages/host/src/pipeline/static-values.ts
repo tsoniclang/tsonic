@@ -8,7 +8,7 @@ import type { Result, UnitErrorRead, UnitRef, UnitRequest, UnitResult } from "..
 import { throwInvariant } from "../diag/index.js";
 import type { EvaluateAnswer, EvaluateDeps, EvaluateRequest, EvaluationPaused, EvaluationResult } from "../evaluate/contract.js";
 import { admitArtifactIdentity } from "../ir-facts/index.js";
-import type { MetadataRecord, ObservationFact, ObservationSourceEvidence } from "../ir-facts/contract.js";
+import type { MetadataRecord, ObservationFact } from "../ir-facts/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { ConstantRecord } from "../ir-program/contract.js";
 import type { BodyInstance, ConstantContext, ConstantReference, ConstValue, TypeTable } from "../ir-types/contract.js";
@@ -60,7 +60,7 @@ function readyError(read: (unit: UnitRef) => UnitErrorRead, unit: UnitRef) {
 interface StaticValues {
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
-  readonly rows: readonly { readonly instance: BodyInstance; readonly observation: ObservationFact; readonly evidence: ObservationSourceEvidence }[];
+  readonly rows: readonly { readonly instance: BodyInstance; readonly observation: ObservationFact }[];
   readonly enumValueOf: ReadyEnumValueOf;
 }
 
@@ -331,7 +331,7 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: ReadyType
       return { kind: "ok", value: record.value, diagnostics: [] };
     };
     for (let index = 0; index < (demands?.length ?? 0); index += 1) {
-      const read = admit(1, 2);
+      const read = admit(1, 1);
       if (read !== null) return read;
       const demand = demands?.[index];
       if (demand === undefined) return fail("The statically demanded observation inventory is dense.");
@@ -351,29 +351,24 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: ReadyType
       if (record.kind === "refused") return record;
       const scope = source.descriptions.get(source.checked.bodies.get(demand.at.body)?.owner
         ?? fail("An observation retains its actual body owner."))?.generics;
-      const layoutScope = source.descriptions.get(layout.key.definition)?.generics;
-      if (scope === undefined || layoutScope === undefined || record.value.kind !== "memory-layout" || capture.result.kind !== "available")
-        return fail("An observation retains the actual binding scope, memory layout and checked scalar result.");
+      if (scope === undefined || record.value.kind !== "memory-layout" || capture.result.kind !== "available")
+        return fail("An observation retains the actual body scope, memory layout and checked scalar result.");
       const paid = admit(1, 2);
       if (paid !== null) return paid;
       let fieldRecord: ObservationFact["field"] = null;
-      let fieldEvidence: ObservationSourceEvidence["field"] = null;
       if (field !== null) {
-        const retained = admit(1, 2);
+        const retained = admit(1, 1);
         if (retained !== null) return retained;
-        const scoped = source.descriptions.get(field.key.definition)?.generics;
         const projected = project(field);
         if (projected.kind === "refused") return projected;
-        if (scoped === undefined || projected.value.kind !== "memory-field")
-          return fail("A field observation retains its actual checked scope and field record.");
+        if (projected.value.kind !== "memory-field")
+          return fail("A field observation retains its actual field record.");
         fieldRecord = { metadata: projected.value.key, field: projected.value.root };
-        fieldEvidence = { occurrence: field.occurrence, bindings: rigidBindings(scoped) };
       }
       const bindings = rigidBindings(scope);
-      const evidence = { bindings, layout: { occurrence: layout.occurrence, bindings: rigidBindings(layoutScope) }, field: fieldEvidence };
       rows.push({ instance: demand.instance, observation: { node: demand.at.node, operation: capture.operation, operand: capture.operand,
         result: capture.result.value, value, layout: { metadata: record.value.key, layout: record.value.root }, field: fieldRecord,
-        bindings }, evidence });
+        bindings } });
     }
     for (const key of layouts.reached()) {
       const admitted = admit(1, 0);

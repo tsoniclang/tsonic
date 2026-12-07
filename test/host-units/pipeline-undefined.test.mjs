@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
-import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
-import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js";
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
 import { decodeBodyId } from "../../packages/host/dist/ids/index.js";
 import { indexSyntaxTree, verifyHir } from "../../packages/host/dist/ir-hir/index.js";
 
-import { verifyTir as verifyTirOperation } from "../../packages/host/dist/ir-tir/index.js";
-import { instanceKey, viewTypes } from "../../packages/host/dist/ir-types/index.js";
+import { viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { checkedSourceViews } from "../../packages/host/dist/pipeline/checked-inputs.js";
-import { publishHostProgram } from "../../packages/host/dist/pipeline/publication.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
-import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
-
-const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
 
 const limits = {
   navigationCapture, query: { maximumRecords: 100000 },
@@ -28,14 +20,14 @@ const limits = {
     maximumRelationalRecordsPerBody: 10000, maximumRelationalReferencesPerBody: 10000 },
   summaries: { maximumIterationsPerComponent: 100, maximumComponentSize: 128 },
   metadata: { maximumWork: 10000, maximumGeometryBits: 4096 },
-  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 128,
+  instantiation: { maximumWork: 100000, maximumCreatedRecords: 100000,
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 128, maximumIntersectionMembers: 128 } },
   lowering: { maximumRecords: 10000 },
 };
 
 const intrinsic = { kind: "intrinsic-value", intrinsic: "undefined" };
 
-function checkLinkedOpposites(inputs, source, hir, supplied, shadow, authored, shadowed) {
+function checkCheckedOpposite(source, hir, supplied, authored) {
   const forgedHir = structuredClone(hir);
   const nodes = indexSyntaxTree(forgedHir.tree);
   const target = nodes[authored.id];
@@ -56,36 +48,6 @@ function checkLinkedOpposites(inputs, source, hir, supplied, shadow, authored, s
     nodeOf: views.nodeOf, localExists: views.localExists });
   assert.deepEqual(hirViolations.filter(row => row.rule === "intrinsic-value-use").map(row => row.site),
     [{ kind: "node", node: { kind: "body", value: { body: supplied.body, node: authored.id } } }]);
-
-  const account = createAccount(inputs.limits.dataflow);
-  const typed = typeSourceBarrier(inputs, source, account);
-  assert.equal(typed.kind, "ok");
-  const input = typed.value.verifierOf(hir.module);
-  assert.ok(input);
-  const genuineShadow = typed.value.bodies.get(instanceKey(shadow));
-  const genuineSupplied = typed.value.bodies.get(instanceKey(supplied));
-  assert.ok(genuineShadow);
-  assert.ok(genuineSupplied);
-  function crossed(body, node, resolution) {
-    const forged = structuredClone(body);
-    const reference = forged.root.statements.nodes[0].expression.arguments.nodes[0];
-    assert.equal(reference.id, node.id);
-    reference.tsonic.resolution = resolution;
-    const violations = verifyTir(input, forged);
-    assert.deepEqual(violations.filter(row => row.rule === "intrinsic-value-use").map(row => row.site),
-      [{ kind: "node", module: hir.module, node: node.id }]);
-    return forged;
-  }
-  const forgedShadow = crossed(genuineShadow, shadowed, intrinsic);
-  crossed(genuineSupplied, authored, shadowed.tsonic.resolution);
-  const analysis = analyzeTypedSource(inputs, typed.value, account);
-  assert.equal(analysis.kind, "ok");
-  const modules = new Map(typed.value.modules);
-  modules.set(hir.module, { ...input.module, bodies: input.module.bodies.map(body => body === genuineShadow ? forgedShadow : body) });
-  const message = "The actual typed body has no final identity-domain image.";
-  assert.throws(() => publishHostProgram(inputs, { ...typed.value, modules }, analysis.value, account), {
-    message, cause: { owner: "pipeline", query: null, origin: null, message },
-  });
 }
 
 function checkCall(index, caller, callee, provided) {
@@ -198,7 +160,7 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.equal(local.argument.tsonic.type, constant.type);
   assert.deepEqual(local.argument.tsonic.resolution, { kind: "local", local: shadow.tir.params[0].tsonic.local });
   assert.equal(local.operand.kind, "place");
-  checkLinkedOpposites(inputs, checked.value, hir, supplied.instance, shadow.instance, authored, shadowed);
+  checkCheckedOpposite(checked.value, hir, supplied.instance, authored);
 });
 
 test("authored equality and inequality select native presence in either operand order", async () => {

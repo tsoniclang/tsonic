@@ -5,10 +5,8 @@ import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js"
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { staticInitializationOf, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
-import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
-import { verifyRelationalArena } from "../../packages/host/dist/ir-facts/verify-relations.js";
-import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
+import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
+import { executionKey, instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -81,7 +79,7 @@ test("two concrete arguments reach different implementations through one physica
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
-  const { inventory, verification } = analyzed.value;
+  const { inventory, summaries } = analyzed.value;
   const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body && edge.at.node === at);
   assert.equal(edges.length, 2);
   assert.deepEqual(edges.map(edge => [edge.dependent.environment.formals[0].formal,
@@ -90,20 +88,10 @@ test("two concrete arguments reach different implementations through one physica
     [0, square.tsonic.definition, squareMethod.tsonic.body], [0, circle.tsonic.definition, circleMethod.tsonic.body],
   ]);
   assert.equal(typed.value.required.operationsByBody.has(peer.members.nodes[0].tsonic.body), false);
-  const opposite = { ...inventory, dependencies: inventory.dependencies.map(edge =>
-    edge === edges[0] ? { ...edge, target: edges[1].target } : edge) };
-  const rejected = verifyDependencyInventory(opposite, verification, createAccount(input.limits.dataflow));
-  assert.equal(rejected.kind, "complete");
-  assert.equal(rejected.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === at), true);
-  const summary = verification.summaryOf({ kind: "body", execution: edges[0].dependent });
+  const summary = summaries.get(summaryKey({ kind: "body", execution: edges[0].dependent })).value;
   const fields = summary.initialization.points.filter(row => row.kind === "field-need");
   assert.ok(fields.length > 0);
   assert.equal(fields.every(row => row.subject.kind === "parameter" && row.subject.index === 0 && row.witness.via.length === 1), true);
-  const points = summary.initialization.points.map(row => row === fields[0] ? { ...row, subject: { kind: "parameter", index: 1 } } : row);
-  const wrongSubject = verifyInitialization({ ...summary, initialization: { ...summary.initialization, points } }, verification,
-    { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.equal(wrongSubject.kind, "complete");
-  assert.equal(wrongSubject.violations.some(row => row.rule === "initialization-cells-resolve"), true);
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -186,32 +174,24 @@ test("a factory receiver takes its virtual target from the actual returned alloc
     && row.message === "The virtual call has no verified construction and placed implementation for its actual receiver."), true);
 });
 
-test("independent dispatch readiness rejects a crossed, omitted or relabelled dependency", async () => {
+test("the retained dispatch reader returns its selected role and refuses before reading a stopped operand", async () => {
   const { input, captured, call } = await captureDispatch();
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, captured.value, account);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const { inventory, verification } = analyzed.value;
+  const { inventory, summaries } = analyzed.value;
   const edge = inventory.dependencies.find(row => row.at.node === call.id && row.reason === "dispatch");
   assert.equal(edge.target.kind, "body");
-  const check = dependencies => verifyDependencyInventory({ ...inventory, dependencies }, verification, createAccount(input.limits.dataflow));
-  assert.deepEqual(check(inventory.dependencies), { kind: "complete", violations: [] });
-  const crossed = check(inventory.dependencies.map(row => row === edge ? { ...row, target: { kind: "body", execution: row.dependent } } : row));
-  assert.equal(crossed.kind, "complete");
-  assert.equal(crossed.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === call.id), true);
-  for (const dependencies of [inventory.dependencies.filter(row => row !== edge),
-    inventory.dependencies.map(row => row === edge ? { ...row, reason: "call" } : row)]) {
-    const missing = check(dependencies);
-    assert.equal(missing.kind, "complete");
-    assert.equal(missing.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === call.id), true);
-  }
+  const dispatchAt = typed.value.required.dispatchAt;
+  assert.equal(dispatchAt(account, edge.dependent, edge.at, "method").value.target, edge.target);
+  assert.deepEqual(dispatchAt(account, edge.dependent, edge.at, "getter"), { kind: "complete", value: null });
   const unread = new Proxy({}, { get() { assert.fail("The stopped reader does not open its later operand."); } });
   for (const dimension of ["work", "result-entries"]) {
     const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
     const original = dimension === "work" ? chargeWork(stopped, 1) : chargeResultEntries(stopped, 1);
-    assert.equal(verification.dispatchAt(stopped, unread, unread, "method") === original, true);
+    assert.equal(dispatchAt(stopped, unread, unread, "method") === original, true);
   }
 });
 
@@ -303,20 +283,12 @@ test("distinct reached classes share a physical constructor entry without sharin
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-  const { inventory, verification } = analyzed.value;
+  const { inventory, summaries } = analyzed.value;
   const edges = inventory.dependencies.filter(row => row.reason === "constructor" && row.target.execution.instance.body === body);
   const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.environment !== undefined);
   assert.equal(edges.length, 3);
   assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.environment.receiver.bindings.selfBindings.at(-1).owner),
     [left.tsonic.definition, right.tsonic.definition]);
-  assert.deepEqual(verifyDependencyInventory(inventory, verification, createAccount(input.limits.dataflow)),
-    { kind: "complete", violations: [] });
-  for (const dependencies of [inventory.dependencies.filter(row => row !== leftEdge),
-    inventory.dependencies.map(row => row === leftEdge ? { ...row, target: rightEdge.target } : row)]) {
-    const result = verifyDependencyInventory({ ...inventory, dependencies }, verification, createAccount(input.limits.dataflow));
-    assert.equal(result.kind, "complete");
-    assert.equal(result.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === leftEdge.at.node), true);
-  }
   const program = analyzeHostProgram(input);
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === checked.module);
@@ -366,82 +338,26 @@ test("the same base constructor dispatches through the actual lexical or reached
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const analysis = analyzeTypedSource(input, typed.value, account);
   assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
-  const { inventory, verification } = analysis.value;
+  const { inventory } = analysis.value;
   const edges = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === constructor.tsonic.body && row.at.node === application.id);
   assert.equal(edges.length, 2);
   const ordinary = edges.find(row => row.dependent.environment === undefined);
   const applied = edges.find(row => row.dependent.environment !== undefined);
   assert.equal(ordinary.target.execution.instance.body, baseRead.tsonic.body);
   assert.equal(applied.target.execution.instance.body, derivedRead.tsonic.body);
-  const selected = verification.dispatchAt(account, applied.dependent, applied.at, "method");
+  const selected = typed.value.required.dispatchAt(account, applied.dependent, applied.at, "method");
   assert.equal(selected.kind, "complete");
-  assert.equal(selected.value.signature, verification.tirBody(applied.target.execution.instance).signature);
-  const required = verification.summaryOf(applied.target);
+  assert.equal(selected.value.signature, typed.value.bodies.get(instanceKey(applied.target.execution.instance)).signature);
+  const { summaries, facts, mir } = analysis.value;
+  const required = summaries.get(summaryKey(applied.target)).value;
   const point = required.initialization.points.find(row => row.kind === "field-need");
-  const graph = verification.mirBody(applied.target.execution.instance);
+  const graph = mir.get(instanceKey(applied.target.execution.instance));
   const { block, statement } = point.at.point;
-  const matched = hasMirValueReadAt(graph, block, statement, point.place, () => null);
-  assert.deepEqual(matched, { kind: "complete", value: true });
-  const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 1 });
-  const originalStop = chargeWork(stopped, 1);
-  const cold = new Proxy(graph, { get() { assert.fail("A stopped direct read proof must not open the graph."); } });
-  assert.equal(hasMirValueReadAt(cold, block, statement, point.place, () => chargeWork(stopped, 1)) === originalStop, true);
-  const unrelated = graph.blocks.find(block => block.statements.some(row => row.kind === "storage-live"));
-  const wrongPoint = { ...point, at: { ...point.at, point: {
-    block: unrelated.id, statement: unrelated.statements.findIndex(row => row.kind === "storage-live"),
-  } } };
-  const resources = { account: createAccount(input.limits.dataflow), conditionRefusal };
-  const crossedRead = verifyInitialization({ ...required, initialization: { ...required.initialization,
-    points: required.initialization.points.map(row => row === point ? wrongPoint : row) } }, verification, resources);
-  assert.equal(crossedRead.kind, "complete");
-  assert.equal(crossedRead.violations.some(row => row.rule === "initialization-cells-resolve"), true);
-  const stable = verification.executionValuesOf(applied.target.execution);
+  const stable = facts.get(executionKey(applied.target.execution));
   const holder = graph.places[point.place].base.place;
   const sample = stable.origins.points.find(row => row.point.block === block && row.point.statement === statement && row.place === holder);
   assert.ok(sample);
-  const decoded = structuredClone(required);
-  const checkedCopy = verifySummary(decoded, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.equal(checkedCopy.kind, "complete");
-  assert.deepEqual(checkedCopy.violations.map(row => row.rule), []);
-  const foreignTableOwner = verifySummary(decoded, { ...verification, summaryOf(key) {
-    return key === decoded.key ? { ...required, key: ordinary.target, initialization: decoded.initialization } : verification.summaryOf(key);
-  } }, { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.equal(foreignTableOwner.kind, "complete");
-  assert.equal(foreignTableOwner.violations.some(row => row.rule === "initialization-rows-exact"), true);
-  const checkedNeed = (context, meter) => verifyInitialization(decoded, context, { account: meter, conditionRefusal });
-  const full = createAccount(input.limits.dataflow);
-  assert.deepEqual(checkedNeed(verification, full).violations, []);
-  const requiredIndex = required.initialization.points.indexOf(point);
-  const without = { ...required, initialization: { ...required.initialization,
-    points: required.initialization.points.filter((_, index) => index !== requiredIndex),
-    rows: required.initialization.rows.filter(row => row.point !== requiredIndex)
-      .map(row => row.point < requiredIndex ? row : { ...row, point: row.point - 1 }) } };
-  const omission = verifySummary(without, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.equal(omission.kind, "complete");
-  assert.equal(omission.violations.some(row => row.rule === "initialization-rows-exact"), true, "the stable field need cannot be omitted");
-  for (const independent of [null, verification.executionValuesOf(ordinary.target.execution),
-    { ...stable, origins: { ...stable.origins, points: stable.origins.points.filter(row => row !== sample) } },
-    { ...stable, origins: { ...stable.origins, points: stable.origins.points.map(row => row === sample ? { ...row, origins: 0 } : row) } }]) {
-    const result = checkedNeed({ ...verification, executionValuesOf: () => independent }, createAccount(input.limits.dataflow));
-    assert.equal(result.kind, "complete");
-    assert.equal(result.violations.some(row => row.rule === "initialization-cells-resolve"), true);
-  }
-  const { work, entries } = InvocationAccount.stateOf(full);
-  for (const [maximumWork, maximumResultEntries] of [[work - 1, entries], [work, entries - 1]]) {
-    const meter = createAccount({ maximumWork, maximumResultEntries });
-    const failure = checkedNeed(verification, meter);
-    assert.equal(failure === accountFailure(meter), true);
-    assert.equal(failure.kind, "resource-limit");
-    assert.equal(checkedNeed({ ...verification, executionValuesOf: () => assert.fail("stopped field input lookup") }, meter) === failure, true);
-  }
-  const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at, role) {
-    const proof = verification.dispatchAt(meter, caller, at, role);
-    return caller === applied.dependent && proof.kind === "complete" && proof.value !== null
-      ? { kind: "complete", value: { ...proof.value, signature: verification.tirBody(ordinary.target.execution.instance).signature } }
-      : proof;
-  } }, createAccount(input.limits.dataflow));
-  assert.equal(forged.kind, "complete");
-  assert.equal(forged.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === application.id), true);
+  assert.notEqual(required, summaries.get(summaryKey(ordinary.target)).value);
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   const chapter = published.value.modules.find(module => module.module === input.snapshot.entryPoint);
@@ -554,45 +470,6 @@ test("constructed fields carry their actual reference values through the selecte
     });
     assert.deepEqual(contents.sort(), [["other", 1], ["text", 0]]);
     assert.deepEqual(summary.contentsOnUnwind, []);
-    if (initializer === "new Box(text, other)") {
-      const captured = captureSourceBarrier(input);
-      assert.equal(captured.kind, "ok");
-      const account = createAccount(input.limits.dataflow);
-      const typed = typeSourceBarrier(input, captured.value, account);
-      assert.equal(typed.kind, "ok");
-      const analysis = analyzeTypedSource(input, typed.value, account);
-      assert.equal(analysis.kind, "ok");
-      const { verification } = analysis.value;
-      const actual = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
-        row.key.kind === "body" && row.key.execution.instance.body === constructor.instance.body);
-      const [first, second] = actual.contentsOnReturn;
-      const verify = candidate => verifySummary(candidate, verification, {
-        account: createAccount(input.limits.dataflow), conditionRefusal,
-      });
-      assert.deepEqual(verify(actual).violations, []);
-      const parsed = structuredClone(actual);
-      assert.deepEqual(verify(parsed).violations, []);
-      const crossedValue = { ...actual, contentsOnReturn: [{ ...first, value: second.value }, second] };
-      const rows = actual.arena.origins;
-      const crossedPayload = { ...actual, arena: { ...actual.arena, origins: rows.map(row => row.id === first.value
-        ? { ...rows[second.value], id: first.value } : row.id === second.value ? { ...rows[first.value], id: second.value } : row) } };
-      for (const candidate of [crossedValue, crossedPayload]) {
-        const checked = verify(candidate);
-        assert.equal(checked.kind, "complete");
-        assert.equal(checked.violations.some(row => row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === first.target
-          && row.detail[0]?.value === "A projected exit content retains its independent selected value on the applicable finite exit only."), true);
-      }
-      const formals = actual.arena.producers.filter(producer => producer.kind === "parameter" && producer.path === null);
-      assert.deepEqual(formals.map(producer => producer.index), [0, 1]);
-      const crossedRoles = { ...actual, arena: { ...actual.arena, producers: actual.arena.producers.map(producer =>
-        producer === formals[0] ? { ...producer, index: formals[1].index }
-          : producer === formals[1] ? { ...producer, index: formals[0].index } : producer) } };
-      const checkedRoles = verify(crossedRoles);
-      assert.equal(checkedRoles.kind, "complete");
-      assert.deepEqual(checkedRoles.violations.filter(row => row.rule === "summary-finite" && row.site.kind === "cell"
-        && row.detail[0]?.value === "A projected exit content retains its independent selected value on the applicable finite exit only.")
-        .map(row => row.site.cell), [first.target, second.target]);
-    }
   }
 });
 
@@ -670,62 +547,6 @@ test("an escaping handle keeps a deferred field read on its saved computation in
       const argument = make.arena.contexts[bound.context].arguments[point.input.index];
       assert.deepEqual(actualFormals(make, argument.origins), [1 - index]);
       assert.equal(make.arena.projections[point.path].projection.member.decision.key.value, "side");
-    }
-    if (fields.length === 0) continue;
-    const account = createAccount(input.limits.dataflow);
-    const captured = captureSourceBarrier(input);
-    assert.equal(captured.kind, "ok");
-    const typed = typeSourceBarrier(input, captured.value, account);
-    assert.equal(typed.kind, "ok");
-    const analyzed = analyzeTypedSource(input, typed.value, account);
-    assert.equal(analyzed.kind, "ok");
-    const { verification, summaries } = analyzed.value;
-    const original = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
-      && verification.tirBody(summary.key.execution.instance).owner.endsWith(";make]"));
-    const decoded = structuredClone(original);
-    const table = decoded.initialization;
-    const held = table.points.filter(point => point.kind === "drive-field-need");
-    const index = table.points.indexOf(held[0]);
-    const verify = (points, rows = table.rows) => verifySummary({ ...decoded, initialization: { ...table, points, rows } },
-      verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
-    assert.deepEqual(verify(table.points), { kind: "complete", violations: [] });
-    for (const patch of [{ input: { kind: "parameter", index: 1 } }, { read: { kind: "body", value:
-      decoded.arena.producers[decoded.arena.boundProducers[held[0].handle.producer].producer].at } },
-      { row: -1 }, { path: decoded.arena.projections.length }, { handle: held[1].handle }]) {
-      const checked = verify(table.points.map((point, ordinal) => ordinal === index ? { ...point, ...patch } : point));
-      assert.equal(checked.kind, "complete");
-      assert.ok(checked.violations.some(row => row.rule === "initialization-subjects-exact" || row.rule === "initialization-rows-exact"));
-    }
-    const missing = verify(table.points.filter((_, ordinal) => ordinal !== index),
-      table.rows.filter(row => row.point !== index).map(row => row.point < index ? row : { ...row, point: row.point - 1 }));
-    assert.equal(missing.kind, "complete");
-    assert.ok(missing.violations.some(row => row.rule === "initialization-rows-exact"));
-    const measure = limits => {
-      const meter = createAccount(limits);
-      const reads = [];
-      const probe = { ...held[0], get row() {
-        const state = InvocationAccount.stateOf(meter);
-        reads.push([state.work, state.entries]);
-        return held[0].row;
-      } };
-      const points = table.points.map(point => point === held[0] ? probe : point);
-      const resources = { account: meter, conditionRefusal };
-      const checked = verifyInitialization({ ...decoded, initialization: { ...table, points } }, verification, resources);
-      if (checked.kind !== "complete") {
-        assert.equal(checked === accountFailure(meter), true);
-        assert.equal(verifyInitialization(null, null, resources) === checked, true);
-      }
-      return { checked, reads };
-    };
-    const full = measure(input.limits.dataflow);
-    assert.equal(full.checked.kind, "complete");
-    assert.deepEqual(full.checked.violations, []);
-    assert.equal(full.reads.length, 1);
-    const [[work, entries]] = full.reads;
-    for (const limits of [{ maximumWork: work - 1 }, { maximumResultEntries: entries - 1 }]) {
-      const cut = measure({ ...input.limits.dataflow, ...limits });
-      assert.notEqual(cut.checked.kind, "complete");
-      assert.deepEqual(cut.reads, []);
     }
   }
 });
@@ -1192,11 +1013,10 @@ test("a field read after a branch uses the reaching object, not the formal's ori
   const analysis = analyzeTypedSource(input, typed.value, meter);
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const owner = [...analysis.value.facts.values()].find(facts => facts.execution.instance.body === callable.tsonic.body);
-  const { verification } = analysis.value;
-  const summary = verification.summaryOf({ kind: "body", execution: owner.execution });
+  const summary = analysis.value.summaries.get(summaryKey({ kind: "body", execution: owner.execution })).value;
   const point = summary.initialization.points.find(row => row.kind === "field-need");
   assert.deepEqual(point.subject, { kind: "parameter", index: 1 });
-  const mir = verification.mirBody(owner.execution.instance);
+  const mir = analysis.value.mir.get(instanceKey(owner.execution.instance));
   assert.notEqual(point.at.point.block, mir.entries[0].block);
   const base = mir.places[point.place].base.place;
   const sample = owner.origins.points.find(row => row.place === base && row.point.block === point.at.point.block
@@ -1204,13 +1024,6 @@ test("a field read after a branch uses the reaching object, not the formal's ori
   const [bound] = owner.arena.origins[sample.origins].producers;
   const producer = owner.arena.producers[owner.arena.boundProducers[bound].producer];
   assert.deepEqual([producer.kind, producer.index], ["parameter", 1]);
-  for (const subject of [{ kind: "parameter", index: 0 }, { kind: "capture", index: 1 }]) {
-    const points = summary.initialization.points.map(row => row === point ? { ...row, subject } : row);
-    const crossed = verifyInitialization({ ...summary, initialization: { ...summary.initialization, points } }, verification,
-      { account: createAccount(input.limits.dataflow), conditionRefusal });
-    assert.equal(crossed.kind, "complete");
-    assert.equal(crossed.violations.some(row => row.rule === "initialization-cells-resolve"), true);
-  }
 });
 
 test("a field requirement after a conditional rebind retains both actual incoming objects", async () => {
@@ -1468,9 +1281,9 @@ test("discarded factory choices retain each actual selected source and its separ
   assert.equal(typed.kind, "ok");
   const analyzed = analyzeTypedSource(input, typed.value, meter);
   assert.equal(analyzed.kind, "ok");
-  const { verification, summaries } = analyzed.value;
+  const { summaries } = analyzed.value;
   const summaryOf = name => [...summaries.values()].map(row => row.value).find(row =>
-    row.key.kind === "body" && verification.tirBody(row.key.execution.instance).owner.endsWith(";" + name + "]"));
+    row.key.kind === "body" && typed.value.bodies.get(instanceKey(row.key.execution.instance)).owner.endsWith(";" + name + "]"));
   const observer = summaryOf("observe");
   const factory = summaryOf("make");
   const decoded = structuredClone(observer);
@@ -1486,48 +1299,6 @@ test("discarded factory choices retain each actual selected source and its separ
     assert.deepEqual(actualFormals(decoded, arena.contexts[saved.context].arguments[0].origins), [1 - formal]);
   }
   assert.equal(observer.initialization.points.some(row => row.kind === "completed" || row.kind === "drive-field-need"), false);
-  const verify = (rows, resources = input.limits.dataflow, context = verification) => {
-    const account = createAccount(resources);
-    const result = verifyRelationalArena({ ...arena, producers: rows }, { kind: "summary", key: observer.key }, context, account);
-    if (result.kind !== "complete") {
-      assert.equal(result === accountFailure(account), true);
-      assert.equal(verifyRelationalArena(null, null, null, account) === result, true);
-    }
-    return result;
-  };
-  assert.deepEqual(verify(arena.producers).violations, []);
-  for (const change of [{ source: received[1].source }, { source: factory.arena.boundProducers.length }, { block: -1 }]) {
-    const result = verify(arena.producers.map(row => row === received[0] ? { ...row, ...change } : row));
-    assert.equal(result.kind, "complete");
-    assert.ok(result.violations.some(finding => finding.rule === "producer-resolves"));
-  }
-  const missingWitness = verify(arena.producers, input.limits.dataflow, { ...verification, suspensionEvidenceOf: () => null });
-  assert.equal(missingWitness.kind, "complete");
-  assert.ok(missingWitness.violations.some(finding => finding.rule === "producer-resolves"));
-  const prefix = limits => {
-    const account = createAccount(limits);
-    const reads = [];
-    const rows = arena.producers.map(row => row !== received[0] ? row : { ...row, get source() {
-      const state = InvocationAccount.stateOf(account);
-      reads.push([state.work, state.entries]);
-      return row.source;
-    } });
-    const result = verifyRelationalArena({ ...arena, producers: rows }, { kind: "summary", key: observer.key }, verification, account);
-    if (result.kind !== "complete") {
-      assert.equal(result === accountFailure(account), true);
-      assert.equal(verifyRelationalArena(null, null, null, account) === result, true);
-    }
-    return { result, reads };
-  };
-  const full = prefix(input.limits.dataflow);
-  assert.deepEqual(full.result.violations, []);
-  assert.equal(full.reads.length, 1);
-  const [[work, entries]] = full.reads;
-  for (const cap of [{ maximumWork: work - 1 }, { maximumResultEntries: entries - 1 }]) {
-    const stopped = prefix({ ...input.limits.dataflow, ...cap });
-    assert.notEqual(stopped.result.kind, "complete");
-    assert.deepEqual(stopped.reads, []);
-  }
 });
 
 test("ordinary forwarding publishes the selected factory result and the original calculation's completion pair", async () => {
@@ -1581,45 +1352,6 @@ test("awaiting a relayed handle on an incoming object exports the original field
   const needs = observer.initialization.points.filter(row => row.kind === "field-need");
   assert.deepEqual(needs.map(row => [row.subject, row.witness.read.value.body, row.witness.via[0].key.execution.instance.body]),
     [[{ kind: "parameter", index: 1 }, body("read"), body("relay")]]);
-  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
-  const meter = createAccount(input.limits.dataflow);
-  const captured = captureSourceBarrier(input);
-  assert.equal(captured.kind, "ok");
-  const typed = typeSourceBarrier(input, captured.value, meter);
-  assert.equal(typed.kind, "ok");
-  const analysis = analyzeTypedSource(input, typed.value, meter);
-  assert.equal(analysis.kind, "ok");
-  const { verification, summaries } = analysis.value;
-  const actual = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
-    && verification.tirBody(summary.key.execution.instance).owner.endsWith(";observe]"));
-  const decoded = structuredClone(actual);
-  const table = decoded.initialization;
-  const required = table.points.find(row => row.kind === "field-need");
-  const verify = (need, context = verification, limits = input.limits.dataflow) => {
-    const account = createAccount(limits);
-    const result = verifyInitialization({ ...decoded, initialization: { ...table, points: table.points.map(row =>
-      row === required ? need : row) } }, context, { account, conditionRefusal });
-    if (result.kind !== "complete") {
-      assert.equal(result === accountFailure(account), true);
-      assert.equal(verifyInitialization(null, null, { account, conditionRefusal }) === result, true);
-    }
-    return result;
-  };
-  assert.deepEqual(verify(required).violations, []);
-  for (const change of [{ subject: { kind: "parameter", index: 0 } }, { witness: { ...required.witness, via: [] } }]) {
-    const crossed = verify({ ...required, ...change });
-    assert.equal(crossed.kind, "complete");
-    assert.ok(crossed.violations.some(row => row.rule === "initialization-cells-resolve"));
-  }
-  const owner = required.witness.via[0].key.execution;
-  const missing = verify(required, { ...verification, suspensionEvidenceOf(execution, via) {
-    return execution.instance.body === owner.instance.body ? null : verification.suspensionEvidenceOf(execution, via);
-  } });
-  assert.equal(missing.kind, "complete");
-  assert.ok(missing.violations.some(row => row.rule === "initialization-witness"));
-  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
-    assert.notEqual(verify(required, verification, { ...input.limits.dataflow, [dimension]: 0 }).kind, "complete");
-  }
 });
 
 test("first drive of a returned factory choice keeps both distinct possible saved field inputs", async () => {

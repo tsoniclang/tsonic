@@ -1,7 +1,7 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, LocalId, OriginsId, ProducerId } from "../../ids/contract.js";
+import type { BoundProducerId, LocalId, OriginsId } from "../../ids/contract.js";
 import type { AppliedSummary, CaptureLocation, EscapeFact, EscapeTarget, MirPoint, RelationalArena, RetentionFact, SummaryRetention } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, escapeTargetKey, summaryPositionKey } from "../../ir-facts/index.js";
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
@@ -24,7 +24,7 @@ export interface ValueRetention {
 
 export function retainValue(deps: BodyRoundDeps, execution: Execution, site: MirSite, point: MirPoint,
   target: EscapeTarget, origins: OriginsId, arena: RelationalArena,
-  sink: ValueEscape[] | { readonly suspension: RetentionFact[]; readonly sources: ProducerId[] }, retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null): DataflowStop | null {
+  sink: ValueEscape[] | { readonly suspension: RetentionFact[] }, retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null): DataflowStop | null {
   const { account } = deps;
   const read = chargeWork(account, 1);
   if (read !== null) return read;
@@ -55,10 +55,7 @@ export function retainValue(deps: BodyRoundDeps, execution: Execution, site: Mir
     const bound = requirePresent(arena.boundProducers[source], { owner: "analyses/body", query: null, origin: site.origin,
       message: "An actual retained reference retains its bound value producer." });
     if (Array.isArray(sink)) sink.push({ targetKey, value: { point, node: site.tir.node, producer: bound.producer, target } });
-    else {
-      sink.suspension.push({ source: bound.producer, into: target });
-      sink.sources.push(bound.producer);
-    }
+    else sink.suspension.push({ source: bound.producer, into: target });
     retention.push({ key, targetKey, value: { source, at, into: target } });
   }
   return null;

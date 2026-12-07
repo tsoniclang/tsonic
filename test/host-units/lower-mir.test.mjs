@@ -276,8 +276,6 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   for (const [tuple, formals, count, converts] of [
     ["[boolean, boolean]", "first: boolean, second: boolean, ", 2, false],
     ["[true, true]", "first: boolean, second: boolean, ", 2, true],
@@ -307,15 +305,6 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
     const target = application.callee.activation.body;
     assert.deepEqual(ready.required.operations.filter(row => row.kind === "body" && row.execution.instance.body === target)
       .map(row => row.execution.provided), [count + 1]);
-    if (count !== 0) {
-      const crossed = structuredClone(selected);
-      crossed.root.statements.nodes[0].expression.tsonic.application.decision.callee.decision.parameters[0].component = 1;
-      const proof = ready.verifierOf(input.snapshot.entryPoint);
-      const rejected = verifyTir(proof, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(crossed);
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(finding => finding.rule === "authored-order-preserved" && finding.detail.some(value =>
-        value.kind === "text" && value.value.startsWith("a finite spread must retain its actual operand"))), true);
-    }
 
     const interner = checked.value.types;
     const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
@@ -489,8 +478,6 @@ test("authored MIR: array destinations check at the selected time and reuse the 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "es2024", `
     function key() { return 0; }
     function next(flag: boolean): boolean { return !flag; }
@@ -536,14 +523,6 @@ test("authored MIR: array destinations check at the selected time and reuse the 
       const { expression } = body.root.statements.nodes[0];
       const index = name === "read" ? expression : expression.left;
       assert.equal(index.tsonic.index.holding, holding, name);
-      const sourceProof = ready.verifierOf(body.root.origin.module);
-      assert.ok(sourceProof, name);
-      const crossed = carrierHolding.map(row => row.carrier === "array"
-        ? { ...row, holding: holding === "by-reference" ? "in-place" : "by-reference" } : row);
-      const rejected = verifyTir({ ...sourceProof, selectedNativeFacts: { ...selectedNativeFacts, carrierHolding: crossed } },
-        tirReadyReadAdmission(createAccount(active.limits.dataflow)))(body);
-      assert.equal(rejected.kind, "complete");
-      assert.equal(rejected.violations.some(issue => issue.rule === "access-location"), true, name);
       const chain = [];
       let block = mir.blocks[mir.entries[0].block];
       while (block !== undefined) {

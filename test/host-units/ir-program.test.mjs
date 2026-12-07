@@ -29,7 +29,7 @@ const runtimeNames = [
   "member-image",
   "program-values",
   "syntax-arena",
-  "verification-work",
+  "specialization-work",
   "work",
 ];
 const typeOnlyNames = ["contract", "data", "work-data"];
@@ -138,7 +138,7 @@ test("Program distinguishes bodyless callable and noncallable index formals from
 
 test("ir-program public values are exactly its locked ports", () => {
   assert.deepEqual(Object.keys(product).sort(), [
-    "createProgramVerificationWork", "specializeTir", "tirReadyReadAdmission",
+    "createSpecializationWork", "specializeTir", "tirReadyReadAdmission",
   ].sort());
 });
 
@@ -163,7 +163,7 @@ export function second(value:string):string { return echo<string>(value); }`, ["
   const original = typed.value.placedSignatureOf(instanceOf(template));
   const selected = typed.value.placedSignatureOf(instance);
   const crossed = typed.value.placedSignatureOf(instanceOf(choices[1]));
-  const resources = product.createProgramVerificationWork(input.limits.instantiation, account);
+  const resources = product.createSpecializationWork(input.limits.instantiation, account);
   const evidence = { replay: () => assert.fail("a substitution-ready body does not request candidate replay"),
     embedding: () => assert.fail("a substitution-ready body does not request embedding replay"),
     checkedDefaultOf: () => assert.fail("a body with no authored defaults does not request a checked root"), members: null };
@@ -181,7 +181,7 @@ export function second(value:string):string { return echo<string>(value); }`, ["
   assert.notStrictEqual(complete.value.root, choices[0].root);
   assert.equal(complete.value.bindings === instance.bindings, true);
   const exhausted = createAccount({ ...input.limits.dataflow, maximumWork: 0 });
-  const stopped = product.createProgramVerificationWork(input.limits.instantiation, exhausted);
+  const stopped = product.createSpecializationWork(input.limits.instantiation, exhausted);
   const poison = { get body() { assert.fail("a stopped projection reads no source body"); } };
   const refusal = product.specializeTir(poison, instance, placement, typed.value.source.types, stopped, evidence);
   assert.equal(refusal.kind === "resource-limit" && refusal === accountFailure(exhausted), true);
@@ -213,7 +213,7 @@ test("specialization admits the actual Checked default without pulling the templ
     selected: typed.value.placedSignatureOf(instance) };
   const run = (maximumWork, maximumCreatedRecords, refuse = false) => {
     const account = createAccount({ ...input.limits.dataflow, maximumWork });
-    const work = product.createProgramVerificationWork({ ...input.limits.instantiation, maximumCreatedRecords }, account);
+    const work = product.createSpecializationWork({ ...input.limits.instantiation, maximumCreatedRecords }, account);
     const meter = ProgramWork.state(work);
     const pulls = [];
     const evidence = { replay: () => assert.fail("this template already has its actual independent decisions"),
@@ -265,7 +265,7 @@ export function run(value:boolean):boolean { return take(value); }`, ["run"]);
     selected: typed.value.placedSignatureOf(target) };
   const maximumWork = input.limits.dataflow.maximumWork;
   const account = createAccount(input.limits.dataflow);
-  const resources = product.createProgramVerificationWork(input.limits.instantiation, account);
+  const resources = product.createSpecializationWork(input.limits.instantiation, account);
   const calls = [];
   const replay = (invocation, result) => {
     assert.equal(invocation.rule, "candidate");
@@ -348,7 +348,7 @@ test("actual TIR node prepare reads its lexical payload once before later siblin
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const { fixtureTypeWork } = await import("./fixtures/types-construction.mjs");
   const specimen = JSON.parse(readFileSync(new URL("./fixtures/typed-binder-syntax.json", import.meta.url)));
-  const beforeBounds = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 3,
+  const beforeBounds = { maximumWork: 10000, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 10, maximumVisits: 500, maximumUnionMembers: 5, maximumIntersectionMembers: 5 } };
   const identity = value => value;
   function prepare(bounds, instrument) {

@@ -1,5 +1,5 @@
 import type {
-  ConstantKeyOfMir, HasMirValueReadAt, IsMirCompletionControl, LocalOwnershipOfMir, MirDispatchRoleOf, PrepareMirExecutionGraph, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VisitMirControlEdges, VisitMirStorageExposures,
+  ConstantKeyOfMir, IsMirCompletionControl, LocalOwnershipOfMir, MirDispatchRoleOf, PrepareMirExecutionGraph, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VisitMirControlEdges, VisitMirStorageExposures,
 } from "./contract.js";
 import type { MirInvocationFailureOf } from "./contract.js";
 import { mirInvocationFailureOf as invocationFailure } from "./operation-failure.js";
@@ -8,7 +8,7 @@ import { constantKey, projectMirConstantOrdinals as constantOrdinalProjection } 
 import { projectMirValues as valuesProjection } from "./project-values.js";
 import { isCompletionControl, visitControlEdges } from "./control.js";
 import { prepareExecutionGraph, transferCompletion } from "./completion.js";
-import { hasValueReadAt, visitStorageExposures } from "./storage-exposures.js";
+import { visitStorageExposures } from "./storage-exposures.js";
 
 export const mirInvocationFailureOf: MirInvocationFailureOf = invocationFailure;
 export const constantKeyOfMir: ConstantKeyOfMir = (type, value) => constantKey(type, value);
@@ -17,7 +17,6 @@ export const projectMirConstantOrdinals: ProjectMirConstantOrdinals = constantOr
 export const projectMirValues: ProjectMirValues = valuesProjection;
 export const visitMirControlEdges: VisitMirControlEdges = visitControlEdges;
 export const visitMirStorageExposures: VisitMirStorageExposures = visitStorageExposures;
-export const hasMirValueReadAt: HasMirValueReadAt = hasValueReadAt;
 export const isMirCompletionControl: IsMirCompletionControl = isCompletionControl;
 export const transferMirCompletion: TransferMirCompletion = transferCompletion;
 export const prepareMirExecutionGraph: PrepareMirExecutionGraph = prepareExecutionGraph;

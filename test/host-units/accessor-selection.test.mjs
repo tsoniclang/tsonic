@@ -14,8 +14,6 @@ let infer;
 let types;
 let usedPublicationWork;
 let usedPublicationRecords;
-let verifyTir;
-let tirReadyReadAdmission;
 let mir;
 let sameCheckedMemberTarget;
 
@@ -29,8 +27,6 @@ before(async () => {
   ({ pipelineWiring: { decls, infer } } = await import("../../packages/host/dist/pipeline/wiring.js"));
   types = await import("../../packages/host/dist/ir-types/index.js");
   ({ usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js"));
-  ({ verifyTir } = await import("../../packages/host/dist/ir-tir/index.js"));
-  ({ tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js"));
   mir = await import("../../packages/host/dist/ir-mir/index.js");
   ({ sameCheckedMemberTarget } = await import("../../packages/host/dist/ir-hir/index.js"));
 });
@@ -199,25 +195,6 @@ for (const [access, sourceText] of accesses) {
     assert.equal(selected.expression.id, member.expression.id);
     for (const arm of reached) assert.deepEqual(Object.keys(arm).sort(), ["bindings", "signature"]);
 
-    const ready = typed.value.verifierOf(input.snapshot.entryPoint);
-    assert.ok(ready);
-    const verify = verifier => verifyTir(verifier, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-    assert.deepEqual(verify(ready), { kind: "complete", violations: [] });
-    if (access === "read-write") {
-      let crossed = 0;
-      const outcome = verify({ ...ready, memberTableOf(instance, occurrence) {
-        const row = ready.memberTableOf(instance, occurrence);
-        if (occurrence.node !== member.id) return row;
-        assert.ok(row?.accessors?.getter && row.accessors.setter);
-        crossed += 1;
-        return { ...row, accessors: {
-          getter: { ...row.accessors.getter, origin: row.accessors.setter.origin },
-          get setter() { return assert.fail("a crossed getter cannot open the setter proof"); },
-        } };
-      } });
-      assert.equal(crossed, 1);
-      assert.deepEqual(outcome.violations.map(row => row.rule), ["accessor-activation"]);
-    }
   });
 
   test(`authored declared ${access} access borrows its exact role and open receiver effects`, async () => {

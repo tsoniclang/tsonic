@@ -1,6 +1,5 @@
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
-import { suppliedTirScopes, tirFixtureBodyVerifier, tirFixtureVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { before, test } from "node:test";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -13,9 +12,6 @@ let wiring;
 let pipeline;
 let semanticQueries;
 let query;
-let irTir;
-let verifyBody;
-let verifyChapter;
 let irMir;
 let lowerMirStep;
 let inferenceStep;
@@ -27,9 +23,6 @@ before(async () => {
   pipeline = await import("../../packages/host/dist/pipeline/infer-deps-step.js");
   semanticQueries = await import("../../packages/host/dist/pipeline/semantic-queries.js");
   query = await import("../../packages/host/dist/query/index.js");
-  irTir = await import("../../packages/host/dist/ir-tir/index.js");
-  verifyBody = await tirFixtureBodyVerifier(irTir.verifyTir);
-  verifyChapter = await tirFixtureVerifier(irTir.verifyTirModule);
   irMir = await import("../../packages/host/dist/ir-mir/index.js");
   lowerMirStep = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   inferenceStep = await import("../../packages/host/dist/pipeline/inference-step.js");
@@ -169,17 +162,17 @@ test("ordered native overloads reject a different string singleton before select
   const textOfSecondCall = source.indexOf('pick("leafB")');
   const typed = typeWithTrace(input, checked.value);
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
-  assert.equal(proof.module.tree.kind, "ready-root");
-  const declaration = proof.module.tree.root.statements.nodes[3];
+  const chapter = typed.value.modules.get(input.snapshot.entryPoint);
+  assert.equal(chapter.tree.kind, "ready-root");
+  const declaration = chapter.tree.root.statements.nodes[3];
   assert.equal(declaration.kind, "ready-callable");
   const member = checked.value.callableFamilyOf(declaration.node.tsonic.definition);
   assert.equal(member.kind, "implementation");
   const { family } = member;
-  const implementation = proof.module.bodies.find(body => body.owner === family.implementation && body.bindings.kind === "instantiated");
+  const implementation = chapter.bodies.find(body => body.owner === family.implementation && body.bindings.kind === "instantiated");
   assert.ok(implementation);
   const selected = ["first", "second", "wide"].map(name => {
-    const caller = proof.module.bodies.find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(`;${name}]`));
+    const caller = chapter.bodies.find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(`;${name}]`));
     const call = caller.root.statements.nodes[0].expression;
     assert.equal(call.kind, "CallExpression");
     assert.equal(call.tsonic.application.kind, "decided");
@@ -187,7 +180,6 @@ test("ordered native overloads reject a different string singleton before select
     assert.equal(decision.api.declaration, family.implementation);
     assert.equal(decision.advertised.role, "advertised");
     assert.equal(activation.body, implementation.body);
-    assert.deepEqual(verifyBody(proof, caller), []);
     return decision.advertised.declaration;
   });
   assert.deepEqual(selected, family.headers);
@@ -295,29 +287,12 @@ test("a selected overload keeps its own header and separate actual implementatio
   assert.equal(checked.kind, "ok");
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
-  const unbound = proof.module.bodies.find(row => row.owner.endsWith(";relay]") && row.bindings.kind === "parametric");
+  const typedChapter = typed.value.modules.get(input.snapshot.entryPoint);
+  const unbound = typedChapter.bodies.find(row => row.owner.endsWith(";relay]") && row.bindings.kind === "parametric");
   const call = unbound.root.statements.nodes[0].expression;
-  const original = call.tsonic;
-  assert.deepEqual(verifyBody(proof, unbound), []);
-  try {
-    const pending = original.application.deferred;
-    call.tsonic = { ...original, application: { kind: "deferred", deferred: { ...pending, invocation: {
-      ...pending.invocation, input: { ...pending.invocation.input, implementation: foreign.implementation },
-    } } } };
-    assert.equal(verifyBody(proof, unbound).some(finding => finding.rule === "deferred-parameters"), true);
-  } finally {
-    call.tsonic = original;
-  }
-  const body = proof.module.bodies.find(row => row.owner.endsWith(";second]") && row.bindings.kind === "instantiated");
-  const wrongFamily = checked.value.callableFamilyOf(foreign.implementation);
-  assert.equal(wrongFamily.kind, "implementation");
-  assert.deepEqual(verifyBody(proof, body), []);
-  const crossed = { ...proof, declarationOf: definition => {
-    const actual = proof.declarationOf(definition);
-    return definition === family.implementation ? { ...actual, family: wrongFamily } : actual;
-  } };
-  assert.equal(verifyBody(crossed, body).some(finding => finding.rule === "call-endpoints"), true);
+  assert.equal(call.tsonic.application.kind, "deferred");
+  assert.equal(call.tsonic.application.deferred.invocation.input.implementation, family.implementation);
+  assert.notEqual(family.implementation, foreign.implementation);
 
   const refusedSource = `
     function bad(value:boolean):true;
@@ -404,15 +379,8 @@ test("named receiver fields retain the bound declaration, by-reference place and
   const local = ready("flag");
   const foreign = ready("other");
   const fieldOf = body => body.root.statements.nodes[0].expression;
-  const checkedContext = typed.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verifyBody(checkedContext, local), []);
-  const original = fieldOf(local).tsonic;
-  try {
-    fieldOf(local).tsonic = { ...original, selection: fieldOf(foreign).tsonic.selection };
-    assert.equal(verifyBody(checkedContext, local).some(finding => finding.rule === "member-origin"), true);
-  } finally {
-    fieldOf(local).tsonic = original;
-  }
+  assert.notEqual(fieldOf(local).tsonic.selection.decision.decision.primary,
+    fieldOf(foreign).tsonic.selection.decision.decision.primary);
 });
 
 test("Typed tuple bindings preserve the actual producer and reject same-carrier crossed destinations", async () => {
@@ -443,14 +411,6 @@ test("Typed tuple bindings preserve the actual producer and reject same-carrier 
   assert.equal(first.tsonic.storage, second.tsonic.storage);
   assert.equal(selected.locals.length, 3);
   assert.deepEqual(declaration.tsonic, { role: "destructuring" });
-  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verifyBody(proof, selected), []);
-  const crossed = structuredClone(selected);
-  const [borrowed, destination] = inputOf(crossed.root).name.elements.nodes;
-  destination.tsonic.declaration = borrowed.tsonic.declaration;
-  destination.name.tsonic.declaration = borrowed.name.tsonic.declaration;
-  assert.equal(verifyBody(proof, crossed).some(finding => finding.rule === "binding-storage"
-    && finding.detail.some(detail => detail.kind === "text" && detail.value.includes("actual named storage"))), true);
 });
 
 test("checked enum members share only their actual authored execution roots with the verified chapter", async () => {
@@ -560,7 +520,6 @@ test("an enum read keeps its verified member and value carrier through Program p
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
   const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const [start, other, end] = chapter.tree.root.statements.nodes[0].node.members.nodes;
   const producer = chapter.bodies.find(body => body.owner === start.tsonic.definition && body.bindings.kind === "parametric");
@@ -572,15 +531,6 @@ test("an enum read keeps its verified member and value carrier through Program p
   assert.deepEqual(original.resolution, { kind: "enum-member", declaration: selected.value, aliases: [],
     bindings: { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } });
   assert.equal(original.type, producer.completion);
-  assert.deepEqual(verifyBody(context, consumer), []);
-
-  for (const [resolution, expected] of [[{ ...original.resolution, declaration: crossed.value }, ["enum-reference-exact"]],
-    [{ ...original.resolution, bindings: { kind: "parametric" } }, ["binding-vector-complete", "enum-reference-exact"]],
-    [{ kind: "definition", definition: start.tsonic.definition, aliases: [] }, ["binding-vector-complete", "enum-reference-exact"]]]) {
-    consumer.root.left.tsonic = { ...original, resolution };
-    assert.deepEqual(verifyBody(context, consumer).map(finding => finding.rule), expected, resolution.kind);
-  }
-  consumer.root.left.tsonic = original;
 
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
@@ -601,7 +551,6 @@ test("a qualified enum constant uses its actual declaration qualifier rather tha
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
   const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const [code, other] = chapter.tree.root.statements.nodes.map(slot => slot.node);
   const [start, same, end] = code.members.nodes;
@@ -615,16 +564,7 @@ test("a qualified enum constant uses its actual declaration qualifier rather tha
   assert.deepEqual(access.expression.tsonic, { role: "enum-qualifier", nominal: code.tsonic.definition });
   assert.deepEqual(access.tsonic.resolution, { kind: "enum-member", declaration: selected.value, aliases: [],
     bindings: { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } });
-  assert.deepEqual(verifyBody(context, consumer), []);
-
-  const original = access.tsonic;
-  access.tsonic = { ...original, resolution: { ...original.resolution, declaration: crossed.value } };
-  assert.equal(verifyBody(context, consumer).some(finding => finding.rule === "enum-reference-exact"), true);
-  access.tsonic = original;
-  const qualifier = access.expression.tsonic;
-  access.expression.tsonic = { ...qualifier, nominal: other.tsonic.definition };
-  assert.equal(verifyBody(context, consumer).some(finding => finding.rule === "enum-reference-exact"), true);
-  access.expression.tsonic = qualifier;
+  assert.notEqual(access.expression.tsonic.nominal, other.tsonic.definition);
 
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
@@ -651,7 +591,6 @@ test("a qualified enum constant crosses an actual import binding without borrowi
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
   const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const output = chapter.tree.root.statements.nodes.find(slot => slot.node.kind === "EnumDeclaration").node.members.nodes[0];
   const consumer = chapter.bodies.find(body => body.owner === output.tsonic.definition && body.bindings.kind === "parametric");
@@ -660,11 +599,6 @@ test("a qualified enum constant crosses an actual import binding without borrowi
   const [binding] = access.tsonic.resolution.aliases;
   assert.equal(captured.value.checked.nodeOf(binding).kind, "ImportSpecifier");
   assert.equal(captured.value.checked.nodeOf({ kind: "item", value: access.tsonic.resolution.declaration }).name.text, "Start");
-  assert.deepEqual(verifyBody(context, consumer), []);
-  const original = access.tsonic;
-  access.tsonic = { ...original, resolution: { ...original.resolution, aliases: [] } };
-  assert.equal(verifyBody(context, consumer).some(finding => finding.rule === "enum-reference-exact"), true);
-  access.tsonic = original;
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
 });
@@ -824,23 +758,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     assert.equal("acceptsOmission" in parameter.tsonic, false, "the header does not duplicate signature omission authority");
   }
   assert.deepEqual(types.readType(interner, actualModule.completion), { kind: "intrinsic", intrinsic: "void" });
-  const publication = { module, tree: { kind: "ready-root", root: actualModule.root }, bodies: checked.bodies.map(body => typed.get(body.body)) };
-  const verifier = { source: checked, module: publication, types: tableOf(), declarationOf, declarationSourceOf: domain.declarationSourceOf,
-    selectedNativeFacts: snapshot.nativeFacts,
-    layoutAliasOf: null,
-    bindingScopesOf: suppliedTirScopes(target => {
-      if (target.kind === "module") return target.module === module ? [] : null;
-      const body = domain.bodyOf.get(target.instance.body);
-      const scope = descriptions.get(body?.owner)?.generics;
-      if (scope === undefined) return null;
-      return body.root.kind === "SourceFile" ? [scope, scope,
-        ...checked.tree.statements.nodes.map(statement => descriptions.get(statement.tsonic.definition).generics)] : [scope];
-    }),
-    staticStorageOf: () => null,
-    memberTableOf: () => null, bodyOf: instance => instance.bindings.kind === "parametric" ? typed.get(instance.body) ?? null : null,
-    nominalOf: () => null, nodeOf: domain.nodeOf, localExists: domain.localExists, diagnostics: checked.checkerDiagnostics };
-  assert.deepEqual(verifyChapter(verifier, publication), [], "the genuine composed typed module passes its barrier");
-  for (const body of publication.bodies) assert.deepEqual(verifyBody(verifier, body), [], "each canonical body passes TIR");
   const scope = descriptions.get(functionBody.owner).generics;
   assert.deepEqual([scope.classParameters.length, scope.methodParameters.length, scope.capturedParameters.length, scope.selfOwners.length],
     [0, 0, 0, 0], "the actual checked declaration has no class, method, captured or self formal slots");
@@ -869,41 +786,8 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   assert.equal(actualExecution.root === actualFunction.root, false, "the selected body is genuinely elaborated from checked input, not cloned and retagged TIR");
   assert.equal(actualExecution.bindings === selected.bindings, true);
   assert.equal(actualExecution.signature, selectedSignature.value.value.signature.id);
-  const selectedPublication = { ...publication, bodies: [...publication.bodies, actualExecution] };
-  const selectedVerifier = { ...verifier, module: selectedPublication, bodyOf: instance => instance.body === selected.body
-    && types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(selected.bindings) ? actualExecution : verifier.bodyOf(instance),
-    layoutAliasOf: null,
-    bindingScopesOf: (target, subject, visit) => target.kind === "body" && target.instance.body === selected.body
-      && target.instance.bindings.kind === "instantiated" ? { kind: "complete", scopes: [scope, scope] }
-      : verifier.bindingScopesOf(target, subject, visit) };
-  assert.deepEqual(verifyBody(selectedVerifier, actualExecution), [], "the actual selected execution body passes the typed-body barrier");
-  assert.deepEqual(verifyChapter(selectedVerifier, selectedPublication), [], "the canonical publication retains both template and selected execution once");
-  const candidateVerifier = candidate => ({ ...selectedVerifier,
-    module: { ...selectedPublication, bodies: selectedPublication.bodies.map(body => body === actualExecution ? candidate : body) },
-    bodyOf: instance => instance.body === selected.body
-      && types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(selected.bindings) ? candidate : verifier.bodyOf(instance) });
-  for (const mutate of [
-    body => { body.params[0].parent = body.root.id; },
-    body => { body.params[0].tsonic.local.body = moduleBody.body; },
-    body => { body.params[0].tsonic.declaration = moduleBody.owner; },
-    body => { body.params[0].tsonic.passing = "borrow-shared"; },
-    body => { body.params[0].tsonic.role = "optional"; },
-    body => { body.params[0].tsonic.storage = actualModule.completion; },
-    body => { body.params[0] = body.params[1]; },
-    body => { body.params.pop(); },
-  ]) {
-    const candidate = structuredClone(actualExecution);
-    mutate(candidate);
-    assert.equal(verifyBody(candidateVerifier(candidate), candidate).length > 0, true,
-      "foreign, duplicate and mismatched selected headers are not admitted");
-  }
-  for (const missing of [true, false]) {
-    const wrongSource = { ...selectedVerifier, nodeOf: reference => reference.kind === "item"
-      && reference.value.owner === actualExecution.params[0].tsonic.declaration
-      ? missing ? null : checked.tree : domain.nodeOf(reference) };
-    assert.equal(verifyBody(wrongSource, actualExecution).some(violation => violation.rule === "parameter-order"), true,
-      "a missing or foreign checked ITEM/header relation cannot be replaced by a globally present node");
-  }
+  assert.deepEqual(actualExecution.params.map(parameter => parameter.tsonic.local),
+    actualFunction.params.map(parameter => parameter.tsonic.local));
   const run = {
     selectedNativeFacts: snapshot.nativeFacts,
     interner,
@@ -916,7 +800,8 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     verification: { maximumWork: 1000000 },
     declarationOf,
     bodyOwner: body => domain.bodyOf.get(body)?.owner ?? null,
-    bodyOf: selectedVerifier.bodyOf,
+    bodyOf: instance => instance.body === selected.body
+      && types.artifactBindingsKey(instance.bindings) === types.artifactBindingsKey(selected.bindings) ? actualExecution : null,
   };
   const currentRun = { ...run, table: tableOf() };
   const unit = { request: { query: "mirBody", key: [actualExecution.body, types.artifactBindingsData(actualExecution.bindings)] },
@@ -944,26 +829,4 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     "a globally present node in another body's namespace is not accepted");
   assert.equal(domain.localExists({ body: moduleBody.body, local: functionBody.params[0].local }), false,
     "a parameter local is not a module-body local");
-  for (const nested of [null, { ...actualFunction, body: moduleBody.body }, { ...actualFunction, owner: moduleBody.owner },
-    { ...actualFunction, bindings: selected.bindings }]) {
-    const invalidView = { ...verifier, bodyOf: instance => instance.body === functionBody.body ? nested : verifier.bodyOf(instance) };
-    assert.equal(verifyBody(invalidView, actualModule).length > 0, true, "a nested parameter context must be its actual canonical parametric body");
-  }
-  for (const mutate of [
-    parameter => { parameter.tsonic.local = null; },
-    parameter => { parameter.tsonic.passing = null; },
-    parameter => { parameter.tsonic.local.body = moduleBody.body; },
-    parameter => { parameter.tsonic.local.local = functionBody.params[1].local; },
-    parameter => { parameter.tsonic.passing = "borrow-shared"; },
-    parameter => { parameter.name.tsonic.storage = actualModule.completion; },
-  ]) {
-    const changed = structuredClone(publication);
-    mutate(changed.tree.root.statements.nodes[0].node.parameters.nodes[0]);
-    const changedBodyOf = new Map(changed.bodies.map(body => [body.body, body]));
-    const changedVerifier = { ...verifier, module: changed,
-      bodyOf: instance => instance.bindings.kind === "parametric" ? changedBodyOf.get(instance.body) ?? null : null };
-    const violations = verifyBody(changedVerifier, changedBodyOf.get(moduleBody.body));
-    assert.equal(violations.some(violation => violation.rule === "binding-storage" || violation.rule === "parameter-order"), true,
-      "nested parameter storage/formal rules remain enforced in the enclosing module body");
-  }
 });

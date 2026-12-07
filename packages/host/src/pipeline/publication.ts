@@ -89,9 +89,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         signatures.set(signatureRequestKey(request), record);
       }
     }
-    const original = typed.verifierOf(module.module);
-    if (original === null) return fail("The published chapter requires its actual checked source.");
-    modules.push({ module: module.module, tree: module.tree, callableFamilies: original.source.callableFamilies, bodies: published });
+    modules.push({ module: module.module, tree: module.tree, callableFamilies: module.callableFamilies, bodies: published });
   }
   const declared = typed.required.declaredPlacements;
   if (declared !== null) {

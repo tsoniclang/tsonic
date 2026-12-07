@@ -80,7 +80,7 @@ export async function checkObjectAliasHolding() {
   assert.deepEqual(fields(choose), [targetField]);
   assert.deepEqual(fields(replace), [targetField]);
   assert.equal(fields(guarded).at(-1), targetField);
-  assert.equal(published(guarded).facts[0].refinements.refinements.some(row => row.kind === "proven"), true);
+  assert.equal(published(guarded).mir.blocks.some(block => block.terminator.kind === "check"), true);
   const call = published(invoke).mir.blocks.find(row => row.terminator.kind === "call").terminator;
   const [argument] = call.callee.resolution.decision.parameters;
   assert.equal(argument.kind, "reference-argument");

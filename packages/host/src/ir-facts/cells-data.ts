@@ -82,11 +82,6 @@ export interface ProjectedCellProof {
   readonly onUnwind: OriginsId | null;
 }
 
-export interface ProjectedExecutionProof {
-  readonly body: readonly ProjectedCellProof[];
-  readonly summary: readonly ProjectedCellProof[];
-}
-
 export interface DeclaredCellInventory {
   readonly execution: DeclaredExecution;
   readonly origin: LibraryExportIdentity;

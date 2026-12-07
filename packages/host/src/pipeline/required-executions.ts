@@ -5,7 +5,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedClosedClosureTemplateOf } from "../ir-hir/index.js";
-import type { DeclaredInputSlots, ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
+import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
@@ -31,7 +31,6 @@ type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
 type DeclaredPlacement = PlacedSignature & { readonly request: SignatureRequest };
 
 export type ReadyDeclaredExecution = DeclaredParameterTransport & {
-  readonly inputs: DeclaredInputSlots;
   readonly execution: DeclaredExecution;
   readonly placement: DeclaredPlacement;
   readonly source: SourceNodeRef;
@@ -50,10 +49,8 @@ export interface RequiredExecutions {
   readonly operationIdentities: readonly string[];
   readonly operationsByBody: ReadonlyMap<BodyId, readonly BodyOperation[]>;
   readonly dependencies: readonly ExecutionDependency[];
-  readonly dispatchAt: ExecutionDispatchAt;
-  readonly dispatchCoverage: ExecutionDependencyCoverage | null;
-  readonly entryPlacementAt: ExecutionEntryPlacementAt;
-  readonly entryPlacementCoverage: ExecutionDependencyCoverage | null;
+  readonly dispatchAt: ExecutionDispatchAt | null;
+  readonly entryPlacementAt: ExecutionEntryPlacementAt | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
@@ -195,11 +192,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const known = new Set<string>();
   let dependencies: ExecutionDependency[] = [];
   let dispatch: DispatchIndex | null = null;
-  let firstDispatch: NodeRef | null = null;
-  let dispatchCount = 0;
   let entryPlacements: EntryPlacementIndex | null = null;
-  let firstEntryPlacement: NodeRef | null = null;
-  let entryPlacementCount = 0;
   const moduleExecutions = new Map<ModuleId, Execution>();
   let counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
@@ -232,7 +225,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (guarantee !== null && (checked === null || checked.core.provider.kind !== "available"
       || checked.core.provider.value !== guarantee.declaration))
       return fail("A selected native guarantee borrows its actual checked canonical declaration.");
-    const retain = chargeWork(account, guarantee === null ? 1 : 4) ?? chargeResultEntries(account, 5 + (declared === null ? 1 : 0)
+    const retain = chargeWork(account, guarantee === null ? 1 : 4) ?? chargeResultEntries(account, 4 + (declared === null ? 1 : 0)
       + (previousPlacement === undefined ? 4 : 0) + (declaredPlacements === null ? 1 : 0));
     if (retain !== null) return null;
     declared ??= new Map();
@@ -240,12 +233,11 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const placement = previousPlacement ?? { request, signature: actual };
     if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
     const ready: DeclaredExecution = { request: placement.request, provided };
-    const inputs = { implicitReceiver: kind !== "ordinary", captures: guarantee?.statement.captures.length ?? 0 };
     declared.set(identity, kind === "getter" || kind === "setter"
-      ? { kind, execution: ready, placement, source: site, scope, guarantee, inputs }
-      : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee, inputs,
+      ? { kind, execution: ready, placement, source: site, scope, guarantee }
+      : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee,
         application: transport !== null && "call" in transport ? transport : fail("An iterator retains its applied declared method.") }
-      : { kind, execution: ready, placement, source: site, scope, guarantee, inputs,
+      : { kind, execution: ready, placement, source: site, scope, guarantee,
         parameters: transport !== null && !("call" in transport) ? transport : fail("A selected declared call retains its actual parameters.") });
     return { kind: "declared", execution: ready };
   };
@@ -608,8 +600,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const retained = retainDispatch(account, dispatch, operation.execution, at, role, target, signature.id);
       if (retained.kind !== "complete") return retained;
       dispatch = retained.value;
-      firstDispatch ??= at;
-      ++dispatchCount;
       return { kind: "complete", value: target };
     };
     const reachedDispatch = (at: NodeRef, role: ExecutionDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
@@ -811,8 +801,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const retained = retainEntryPlacement(account, entryPlacements, edge.dependent, edge.at, edge.target.execution);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
         entryPlacements = retained.value;
-        firstEntryPlacement ??= edge.at;
-        ++entryPlacementCount;
       }
       dependencies.push(edge);
     }
@@ -851,11 +839,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     const discoveredDispatch = dispatchReader(dispatch);
     dispatch = null;
-    firstDispatch = null;
-    dispatchCount = 0;
     entryPlacements = null;
-    firstEntryPlacement = null;
-    entryPlacementCount = 0;
     for (let position = 0; position < relation.length; position += 1) {
       const paid = chargeWork(account, 1);
       if (paid !== null) return analysisStop(paid, unit);
@@ -871,8 +855,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const retained = retainEntryPlacement(account, entryPlacements, edge.dependent, edge.at, reached);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
         entryPlacements = retained.value;
-        firstEntryPlacement ??= edge.at;
-        ++entryPlacementCount;
       }
       const role = edge.reason === "dispatch" ? "method" : typeof edge.reason !== "string" || edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter"
         || edge.reason === "acquire" || edge.reason === "next" || edge.reason === "close" ? edge.reason : null;
@@ -884,8 +866,6 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, edge.target, read.value.signature);
       if (retained.kind !== "complete") return analysisStop(retained, unit);
       dispatch = retained.value;
-      firstDispatch ??= edge.at;
-      ++dispatchCount;
     }
   }
   const retain = chargeResultEntries(account, 1);
@@ -902,12 +882,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     entriesByInstance.set(key, { provided: ordered, operationOrdinals: group.operations });
   }
-  const coverage = chargeResultEntries(account, (firstDispatch === null ? 0 : 1) + (firstEntryPlacement === null ? 0 : 1));
-  if (coverage !== null) return analysisStop(coverage, unit);
   return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
     operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
-    dispatchAt: dispatchReader(dispatch), dispatchCoverage: firstDispatch === null ? null : { first: firstDispatch, count: dispatchCount },
-    entryPlacementAt: entryPlacementReader(entryPlacements),
-    entryPlacementCoverage: firstEntryPlacement === null ? null : { first: firstEntryPlacement, count: entryPlacementCount },
+    dispatchAt: dispatch === null ? null : dispatchReader(dispatch),
+    entryPlacementAt: entryPlacements === null ? null : entryPlacementReader(entryPlacements),
     declared, declaredPlacements } };
 }

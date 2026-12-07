@@ -1,11 +1,10 @@
 import type { TypeExpansionLimits } from "../ir-types/contract.js";
 
-export interface ProgramVerificationLimits {
+export interface SpecializationLimits {
   readonly maximumCreatedRecords: number;
-  readonly maximumBindingVectorsPerArtifact: number;
   readonly typeExpansion: TypeExpansionLimits;
 }
 
-export interface InstantiationLimits extends ProgramVerificationLimits {
+export interface InstantiationLimits extends SpecializationLimits {
   readonly maximumWork: number;
 }

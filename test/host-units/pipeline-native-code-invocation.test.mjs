@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
-import { verifyDependencyInventory, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
 
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -43,7 +42,7 @@ test("native code delivered to one physical formal invokes only the reached capt
     }
   `, ["main"]));
   const { captured, analyzed } = stages(input);
-  const { inventory, verification } = analyzed;
+  const { inventory } = analyzed;
   const module = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [held, main] = module.tree.statements.nodes;
   const through = held.members.nodes[1];
@@ -57,11 +56,6 @@ test("native code delivered to one physical formal invokes only the reached capt
   assert.equal(edges.every(edge => edge.dependent.provided === 1 && edge.target.execution.provided === 1
     && edge.dependent.environment.formals[0].kind === "code" && edge.dependent.environment.formals[0].formal === 0
     && edge.target.execution.instance.bindings.kind === "instantiated"), true);
-  const crossed = { ...inventory, dependencies: inventory.dependencies.map(edge =>
-    edge === edges[0] ? { ...edge, target: edges[1].target } : edge) };
-  const refused = verifyDependencyInventory(crossed, verification, createAccount(input.limits.dataflow));
-  assert.equal(refused.kind, "complete");
-  assert.equal(refused.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === occurrence.id), true);
   const program = analyzeHostProgram(input);
   assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
   const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -73,13 +67,6 @@ test("native code delivered to one physical formal invokes only the reached capt
   assert.equal(call.callee.operand.kind, "place");
   assert.equal(body.facts.every(row => row.origins.activations.some(activation => activation.node === occurrence.id
     && activation.activation.body === row.execution.environment.formals[0].reached.instance.body)), true);
-  const initialBody = verification.mirBody(edges[0].dependent.instance);
-  const initialFacts = [...analyzed.facts.values()].find(row => row.execution === edges[0].dependent);
-  const forged = { ...initialFacts, origins: { ...initialFacts.origins,
-    reads: initialFacts.origins.reads.filter(read => read.node !== occurrence.expression.id) } };
-  const noOperand = verifyFacts(forged, initialBody, verification, createAccount(input.limits.dataflow));
-  assert.equal(noOperand.kind, "complete");
-  assert.equal(noOperand.violations.some(row => row.rule === "cross-owner-qualified" && row.site.at?.value.node === occurrence.id), true);
 });
 
 test("WT-2 publishes both bound generic callbacks and its independently reached interface implementation", async () => {

@@ -10,7 +10,7 @@ import type { TirBody } from "../ir-tir/contract.js";
 import { createBindingLookup, createProjectionInventory, drainProjectionInventory, inventoryRecord } from "./program-values.js";
 import { chargeInstantiationWork, ProgramWork } from "./work.js";
 import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
-import { programTypeWork } from "./verification-work.js";
+import { programTypeWork } from "./specialization-work.js";
 import { inventoryTirBody } from "./instantiate-tir.js";
 import type { ArtifactPlacement } from "./instantiate-tir.js";
 import { inventoryBodySyntax } from "./instantiate-syntax.js";

@@ -113,22 +113,22 @@ test("constructed convergence unit borrows terminal original error result and ru
   const unit = { query: "constructed-body", key: [execution.instance.body, execution.provided] };
   const error = { kind: "error", causes: [{ kind: "unit", unit: { request: { query: "actual-upstream", key: "one" }, position: { kind: "result" } } }] };
   const result = { kind: "ok", value: error, positions: [{ position: { kind: "result" }, error }], diagnostics: [], emissions: [] };
-  const liveness = { execution };
+  const suspensionEdges = [];
   let storageCalls = 0, rounds = 0;
   const mir = { body: execution.instance.body, bindings };
   const typed = tir(root([]));
-  const received = convergeComponent({ resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+  const received = convergeComponent({ account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
     analyzeStorageUse: (deps, input) => {
       storageCalls += 1;
       assert.equal(deps.account, current);
       assert.equal(input.execution, execution);
       assert.equal(input.body, mir);
-      return { kind: "ok", value: { liveness, suspensionEdges: [] }, diagnostics: [] };
+      return { kind: "ok", value: { suspensionEdges }, diagnostics: [] };
     }, analyzeBodyRound: (deps, input) => {
       rounds += 1;
       assert.equal(deps.account, current);
       assert.equal(deps.unit, unit);
-      assert.equal(input.liveness, liveness);
+      assert.equal(input.suspensionEdges, suspensionEdges);
       return { kind: "complete", value: result };
     } }, { inventory, component: 0, members: [{ execution, mir, tir: typed, unit }], outside: [], maximumIterations: 1, iterationRefusal: refusal });
   assert.equal(received.kind, "complete");
@@ -154,10 +154,10 @@ test("private convergence cannot stabilize a propagated ground whose actual dete
     let liveness = 0;
     const offered = [];
     const observed = [];
-    const result = convergeComponent({ resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+    const result = convergeComponent({ account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
       analyzeStorageUse: () => {
         liveness += 1;
-        return { kind: "ok", value: { liveness: { execution }, suspensionEdges: [] }, diagnostics: [] };
+        return { kind: "ok", value: { suspensionEdges: [] }, diagnostics: [] };
       }, analyzeBodyRound: deps => {
         const seen = deps.summaryOf(key, summaryKey(key));
         observed.push(seen);
@@ -201,7 +201,7 @@ test("private convergence cannot stabilize a propagated ground whose actual dete
 test("constructed convergence unit refuses zero iterations and original enclosing stop without a round", () => {
   const current = account();
   const inventory = componentsOf({ account: current, maximumComponentSize: 1, componentRefusal: refusal }, { operations: [key], dependencies: [] }).value;
-  const deps = { resources: { account: current, conditionRefusal: refusal }, environment: {}, verification: {},
+  const deps = { account: current, environment: {}, dispatchAt: null, entryPlacementAt: null,
     analyzeStorageUse: unexpected, analyzeBodyRound: unexpected };
   const input = { inventory, component: 0, members: [{ execution, mir: { body: execution.instance.body, bindings }, tir: tir(root([])),
     unit: { query: "constructed-body", key: "one" } }], outside: [], maximumIterations: 0, iterationRefusal: refusal };

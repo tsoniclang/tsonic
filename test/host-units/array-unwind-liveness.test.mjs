@@ -74,15 +74,8 @@ function selectedArray(input) {
   return selected[0];
 }
 
-function expectedStore(block, observed) {
-  return { node: block.terminator.tir.node, point: { block: block.id, statement: null }, edge: "unwind", observed };
-}
 
-function storesAt(liveness, block) {
-  return liveness.stores.filter(row => row.point.block === block.id && row.point.statement === null);
-}
-
-test("array extent and allocation unwind remain two MIR edges with one handler store fact", async () => {
+test("array extent and allocation unwind remain two MIR edges without suspension analysis", async () => {
   const fixture = await loadFrontFixture();
   const input = await selectedInput(fixture, `try { ${construction} } catch (error) { return tail; }`, "unwind");
   const independent = independentBody(fixture, input);
@@ -98,9 +91,8 @@ test("array extent and allocation unwind remain two MIR edges with one handler s
   const account = createAccount(input.limits.dataflow);
   const direct = analyzeStorageUse({ account }, independent);
   assert.equal(direct.kind, "ok", JSON.stringify(direct.diagnostics));
-  assert.deepEqual(storesAt(direct.value.liveness, start), [expectedStore(start, false)]);
   assert.deepEqual(direct.value.suspensionEdges, []);
-  const limits = { maximumWork: 1431, maximumResultEntries: 24 };
+  const limits = { maximumWork: 16 * (1 + independent.execution.instance.body.length) + independent.body.blocks.length, maximumResultEntries: 0 };
   assert.equal(input.limits.dataflow.maximumWork - remainingWork(account), limits.maximumWork);
   const exact = analyzeStorageUse({ account: createAccount(limits) }, independent);
   assert.equal(isDeepStrictEqual(exact, direct), true, JSON.stringify(limits));
@@ -132,10 +124,10 @@ test("array extent and allocation unwind remain two MIR edges with one handler s
   const selected = selectedArray(input);
   const publishedStart = arrayStart(selected.mir);
   assert.deepEqual(edgesOf(publishedStart), edgesOf(start));
-  assert.deepEqual(storesAt(selected.facts[0].liveness, publishedStart), [expectedStore(publishedStart, false)]);
+  assert.deepEqual(selected.facts[0].suspension.suspensions, []);
 });
 
-test("handler payload use, abort and cleanup retain their exact store sites", async () => {
+test("handler payload use, abort and cleanup retain their exact transfers", async () => {
   const fixture = await loadFrontFixture();
   const caught = `try { ${construction} } catch (error) { throw error; } finally { tail = tail; }`;
   for (const extentFailure of ["unwind", "abort"]) {
@@ -147,7 +139,7 @@ test("handler payload use, abort and cleanup retain their exact store sites", as
     const unwind = ["unwind", allocationFailure.target, allocationFailure.exception];
     assert.deepEqual(edgesOf(start), extentFailure === "unwind" ? [["normal", next, null], unwind, unwind]
       : [["normal", next, null], unwind]);
-    assert.deepEqual(storesAt(selected.facts[0].liveness, start), [expectedStore(start, true)]);
+    assert.deepEqual(selected.facts[0].suspension.suspensions, []);
   }
 
   const carried = `try { try { ${construction} } finally { tail = tail; } } catch (error) { throw error; }`;
@@ -162,12 +154,10 @@ test("handler payload use, abort and cleanup retain their exact store sites", as
   assert.equal(handlerTransfers.length, 1);
   const [handlerTransfer] = handlerTransfers;
   assert.notEqual(handlerTransfer.id, start.id);
-  const liveness = selected.facts[0].liveness;
-  assert.deepEqual(storesAt(liveness, start), []);
-  assert.deepEqual(storesAt(liveness, handlerTransfer), [expectedStore(handlerTransfer, true)]);
+  assert.equal(handlerTransfer.terminator.unwind.kind, "handler");
 });
 
-test("separate array operations keep separate store facts even at a shared catch binding", async () => {
+test("separate array operations keep separate source sites at a shared catch binding", async () => {
   const fixture = await loadFrontFixture();
   const input = await selectedInput(fixture, `
     try {
@@ -186,6 +176,5 @@ test("separate array operations keep separate store facts even at a shared catch
   assert.notEqual(first.terminator.tir.node, second.terminator.tir.node);
   for (const start of starts) {
     assert.deepEqual(start.terminator.extentFailure, start.terminator.allocationFailure);
-    assert.deepEqual(storesAt(selected.facts[0].liveness, start), [expectedStore(start, true)]);
   }
 });

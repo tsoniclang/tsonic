@@ -1,8 +1,8 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BoundProducerId, NodeId, OriginsId, PlaceId, ProducerId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, NodeId, OriginsId, PlaceId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
-import type { BoundActivation, HandleDriveWitness, MirPoint, Producer, RelationalArena, Summary, SurvivingLocalWitness, SuspensionValue } from "../../ir-facts/contract.js";
+import type { BoundActivation, MirPoint, Producer, RelationalArena, Summary, SuspensionValue } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, compareBoundActivations } from "../../ir-facts/index.js";
 import { instanceKey } from "../../ir-types/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
@@ -18,14 +18,13 @@ import { orderedRows } from "./source.js";
 
 export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle> | null, received: ReadonlyMap<BlockId, ReceivedHandles> | null,
   operand: OriginsId, dormant: ReadonlySet<BoundProducerId> | undefined, node: NodeId, point: MirPoint, activations: BoundActivation[],
-  enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null, enterReceived: (handle: ReceivedHandle) => DataflowStop | null): DataflowResult<readonly HandleDriveWitness[]> {
+  enter: (handle: FormedHandle, summary: Summary) => DataflowStop | null, enterReceived: (handle: ReceivedHandle) => DataflowStop | null): DataflowStop | null {
   const { account } = deps;
-  const header = chargeWork(account, 3) ?? chargeResultEntries(account, 1);
+  const header = chargeWork(account, 3);
   if (header !== null) return header;
   const holding = arena.origins[operand];
   if (holding?.id !== operand) return bodyFrontier("A drive retains the actual solved operand value.");
   const alternatives = holding.producers;
-  const drives: HandleDriveWitness[] = [];
   let pending: { readonly row: BoundActivation; readonly key: string }[] | null = null;
   for (let index = 0; index < alternatives.length; index++) {
     const read = chargeWork(account, 1);
@@ -36,7 +35,7 @@ export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, 
     if (selected.kind !== "complete") return selected;
     const formed = selected.value;
     if (formed === null || !("factory" in formed) && formed.summary === null) continue;
-    const paid = chargeWork(account, 7) ?? chargeResultEntries(account, 4);
+    const paid = chargeWork(account, 7) ?? chargeResultEntries(account, 2);
     if (paid !== null) return paid;
     let activation;
     if ("factory" in formed) {
@@ -54,7 +53,6 @@ export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, 
       activation = callee.resolution.activation;
     }
     const context = formed.context;
-    drives.push({ producer: "factory" in formed ? formed.producer : formed.bound, context, block: formed.block, node: formed.call.tir.node });
     const row = { node, point, activation, context, caller: valueContextId(0), entry: null };
     if (alternatives.length === 1) activations.push(row);
     else {
@@ -76,7 +74,7 @@ export function recordHandleDrives(deps: BodyRoundDeps, arena: RelationalArena, 
       activations.push(selected.row);
     }
   }
-  return { kind: "complete", value: drives };
+  return null;
 }
 
 type Event = Extract<MirTerminator, { readonly kind: "await" | "yield" | "delegate" }>;
@@ -154,7 +152,7 @@ export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, e
 }
 
 export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, site: ReachedSuspension, origins: readonly OriginsId[],
-  witnesses: SurvivingLocalWitness[], retain: (origins: OriginsId, sources: ProducerId[]) => DataflowResult<SuspensionValue["retention"]>): DataflowResult<readonly SuspensionValue[]> {
+  retain: (origins: OriginsId) => DataflowResult<SuspensionValue["retention"]>): DataflowResult<readonly SuspensionValue[]> {
   const account = deps.account;
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
   if (setup !== null) return setup;
@@ -179,7 +177,7 @@ export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, 
       live |= edge.kill !== null && edge.kill >>> 5 === word ? bits & ~(1 << (edge.kill & 31)) : bits;
     }
     while (live !== 0) {
-      const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 4);
+      const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
       if (paid !== null) return paid;
       const bit = 31 - Math.clz32(live & -live);
       live &= live - 1;
@@ -188,7 +186,6 @@ export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, 
       const entering = origins[slot];
       if (local === undefined || entering === undefined) return bodyFrontier("A surviving local retains its actual incoming value.");
       const continuations: ("resume" | "return" | "unwind")[] = [];
-      let onResume = false, onReturn = false, onUnwind = false;
       for (const edge of edges) {
         const check = chargeWork(account, 1);
         if (check !== null) return check;
@@ -197,15 +194,10 @@ export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, 
         const add = chargeResultEntries(account, 1);
         if (add !== null) return add;
         continuations.push(edge.role);
-        if (edge.role === "resume") onResume = true;
-        else if (edge.role === "return") onReturn = true;
-        else onUnwind = true;
       }
-      const sources: ProducerId[] = [];
-      const retained = retain(entering, sources);
+      const retained = retain(entering);
       if (retained.kind !== "complete") return retained;
       rows.push({ local: local.id, origins: entering, continuations, retention: retained.value });
-      witnesses.push({ local: local.id, origins: entering, onResume, onReturn, onUnwind, retained: sources });
     }
   }
   return { kind: "complete", value: rows };

@@ -1,7 +1,7 @@
 import { encodeKey } from "../ids/index.js";
 import type { EscapeTargetKey } from "./contract.js";
 import { admitEscapeIdentity } from "./verification.js";
-import { escapeData } from "./verify-relations.js";
+import { escapeData } from "./relational-keys.js";
 
 export const escapeTargetKey: EscapeTargetKey = (target, account) => {
   const stop = admitEscapeIdentity(target, account);

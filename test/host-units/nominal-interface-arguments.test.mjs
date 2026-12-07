@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { classInterfaceOf } from "../../packages/host/dist/decls/index.js";
-import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { createTypePublicationWork, instanceKey, nativeFactsKey, readType, typePublicationRefusalOf, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { usedPublicationRecords, usedPublicationWork } from "../../packages/host/dist/ir-types/work.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
@@ -74,32 +72,13 @@ test("nominal interface arguments preserve each original allocation through full
   }
 });
 
-test("independent Typed and MIR verification reject a crossed interface declaration or same-carrier argument producer", async () => {
+test("distinct actual interface arguments use separate same-carrier operand producers", async () => {
   const input = await inputFor(source.replace("class Square implements Shape {", "class Square implements Shape { other(): boolean { return false; }")
     + "interface Shape { other(): boolean; } export function run(): boolean { return both(new Square(), new Square()); }");
   const checked = accepted(captureSourceBarrier(input));
   const account = createAccount(input.limits.dataflow);
   const typed = accepted(typeSourceBarrier(input, checked, account));
   const body = [...typed.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
-  const verification = typed.verifierOf(input.snapshot.entryPoint);
-  const useTypes = candidate => verifyTir(candidate, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-  assert.deepEqual(useTypes(verification).violations, []);
-  const chapter = checked.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const named = name => chapter.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name.text === name);
-  const square = named("Square");
-  const peer = named("Peer");
-  assert.equal(useTypes({ ...verification, nodeOf: at => at.kind === "item" && at.value.owner === square.tsonic.definition
-    ? peer : verification.nodeOf(at) }).violations.some(row => row.rule === "conversion-carried"), true);
-  const [firstFragment, secondFragment] = chapter.tree.statements.nodes.filter(node => node.kind === "InterfaceDeclaration" && node.name.text === "Shape");
-  let rejectedFragmentReads = 0;
-  const crossedFragment = useTypes({ ...verification, nodeOf: at => {
-    if (at.kind !== "item" || at.value.owner !== secondFragment.tsonic.definition) return verification.nodeOf(at);
-    rejectedFragmentReads += 1;
-    return firstFragment;
-  } });
-  assert.equal(rejectedFragmentReads > 0, true);
-  assert.equal(crossedFragment.violations.some(row => row.rule === "conversion-carried"), true);
-
   const analysis = accepted(analyzeTypedSource(input, typed, account));
   const mir = analysis.mir.get(instanceKey(body));
   const [first, second] = viewStatements(mir);

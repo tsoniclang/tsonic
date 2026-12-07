@@ -7,9 +7,7 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
-import { instanceKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
-import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
+import { instanceKey, verifyNativeFacts } from "../../packages/host/dist/ir-types/index.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input, nativeIntegerPairInput } from "./fixtures/native-int32-input.mjs";
 import { checkedIntegerLaw } from "./fixtures/native-facts.mjs";
@@ -102,19 +100,10 @@ test("the counted generator checks the original wide induction value before yiel
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
   const body = [...typed.value.bodies.values()].find(body => body.generator);
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
-  assert.deepEqual(verify(authority, body), []);
   const operand = body.root.statements.nodes[0].statement.expression.expression;
   const { embedding } = operand.tsonic.conversion.operation.decision.operation;
   assert.equal(operand.tsonic.conversion.role, "yield");
-  const saved = embedding.check;
-  try {
-    for (const crossed of [{ kind: "none" }, { kind: "required", failure: "abort" }]) {
-      embedding.check = crossed;
-      assert.equal(verify(authority, body).some(row => row.rule === "operation-type"), true);
-    }
-  } finally { embedding.check = saved; }
+  assert.deepEqual(embedding.check, { kind: "required", failure: "unwind" });
   const answer = analyzeHostProgram(input);
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -143,20 +132,6 @@ test("the counted generator's natural end supplies native absence, not its consu
   const source = [...typed.value.bodies.values()].find(body => body.generator && body.bindings.kind === "instantiated");
   assert.equal(source.reachesEnd, true);
   assert.equal(captured.value.checked.bodies.get(source.body).reachesEnd, true);
-  const verify = await tirFixtureBodyVerifier(verifyTir);
-  const authority = typed.value.verifierOf(input.snapshot.entryPoint);
-  try {
-    for (const crossed of [false, null]) {
-      source.reachesEnd = crossed;
-      assert.equal(verify(authority, source).some(issue => issue.rule === "type-closed"), true);
-    }
-  } finally { source.reachesEnd = true; }
-  const { verifyBodyEnd } = await import("../../packages/host/dist/ir-tir/bound-type-image.js");
-  const { checkTirAdmissionCuts } = await import("./fixtures/typed-occurrence-witnesses.mjs");
-  const checked = captured.value.checked.bodies.get(source.body);
-  checkTirAdmissionCuts(() => () => null, (admit, read) => verifyBodyEnd(authority, {
-    ...checked, get reachesEnd() { read("checked end"); return checked.reachesEnd; },
-  }, { ...source, get reachesEnd() { read("typed end"); return source.reachesEnd; } }, admit));
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const key = instanceKey({ body: source.body, bindings: source.bindings });

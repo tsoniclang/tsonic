@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, ItemNodeRef, LocalId, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
-import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, ProjectedCellProof, ProjectedCellSource, ProjectedExecutionProof,
+import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, ProjectedCellProof, ProjectedCellSource,
   RelationalArena, Summary, SummaryCompletionCell, SummaryWrite } from "../../ir-facts/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import type { MemberSelection } from "../../ir-tir/contract.js";
@@ -134,7 +134,7 @@ export interface CompletionProjections {
   readonly contents: readonly SummaryWrite[];
   readonly unwound?: readonly SummaryWrite[];
   readonly results: readonly SummaryCompletionCell[];
-  readonly proof: ProjectedExecutionProof;
+  readonly bodyExits: readonly ProjectedCellProof[];
 }
 
 export interface ReceiverFieldExits {
@@ -218,13 +218,12 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
   if (exceptional.kind !== "complete") return exceptional;
   if (normal.value.length === 0 && exceptional.value.length === 0 && applied === null && receiver.value === null)
     return { kind: "complete", value: null };
-  const setup = chargeWork(account, boundaryCount) ?? chargeResultEntries(account, boundaryCount + 7 + (applied === null ? 1 : 0));
+  const setup = chargeWork(account, boundaryCount) ?? chargeResultEntries(account, boundaryCount + 5 + (applied === null ? 1 : 0));
   if (setup !== null) return setup;
   const cells = bodyCells.slice(0, boundaryCount);
   const contents: SummaryWrite[] = [];
   let unwound: SummaryWrite[] | undefined;
   const results: SummaryCompletionCell[] = [];
-  const summary: ProjectedCellProof[] = [];
   const body = applied ?? [];
   const addCell = (path: ProjectionPathId, store: ProjectedStore, anchor: ProjectedCellProof["row"]["role"]["anchor"],
     onReturn: OriginsId | null, onUnwind: OriginsId | null): number => {
@@ -235,14 +234,13 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
     bodyCells.push(original);
     cells.push(projected);
     body.push({ row: original, onReturn, onUnwind });
-    summary.push({ row: projected, onReturn, onUnwind });
     if (onReturn !== null) contents.push({ target: projected.id, value: onReturn });
     if (onUnwind !== null) (unwound ??= []).push({ target: projected.id, value: onUnwind });
     return projected.id;
   };
   const append = (exit: "return" | "unwind", value: OriginsId, entries: readonly Entry[]): DataflowStop | null => {
     for (const { path, store } of entries) {
-      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 12);
+      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 10);
       if (admitted !== null) return admitted;
       const cell = addCell(path, store, { kind: "completion", exit, value }, exit === "return" ? store.value : null,
         exit === "unwind" ? store.value : null);
@@ -256,11 +254,11 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
     const store = row.onReturn ?? row.onUnwind;
     if (store === null) continue;
     const admitted = chargeWork(account, 2) ?? admit(1, 2)
-      ?? chargeResultEntries(account, 11 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
+      ?? chargeResultEntries(account, 9 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
     if (admitted !== null) return admitted;
     addCell(row.path, store, { kind: "held", producer: incoming.receiver }, row.onReturn?.value ?? null, row.onUnwind?.value ?? null);
   }
-  return { kind: "complete", value: { cells, contents, results, proof: { body, summary },
+  return { kind: "complete", value: { cells, contents, results, bodyExits: body,
     ...(unwound === undefined ? {} : { unwound }) } };
 }
 

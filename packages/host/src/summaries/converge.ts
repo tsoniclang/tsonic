@@ -3,10 +3,9 @@ import type { Cause, ErrorValue, UnitAnswerPosition, UnitRef } from "../diag/con
 import { unitPositionData } from "../diag/index.js";
 import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { ExecutionStorageUse, InitializationWitnessSource, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
-import { admitSummaryIdentity, dependencyReasonData, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
+import type { ExecutionStorageUse, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
+import { admitSummaryIdentity, dependencyReasonData, summaryEquals, summaryKey } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
-import type { Execution } from "../ir-types/contract.js";
 import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody } from "./contract.js";
 
 type RoundCallRead = ReturnType<Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["summaryOf"]>;
@@ -37,7 +36,7 @@ interface PreparedMember {
 }
 
 export const convergeComponent: ConvergeComponent = (deps, input) => {
-  const { account } = deps.resources;
+  const { account, dispatchAt, entryPlacementAt } = deps;
   const initial = accountFailure(account);
   if (initial !== null) return initial;
   if (!Number.isSafeInteger(input.maximumIterations) || input.maximumIterations < 0 || Object.is(input.maximumIterations, -0))
@@ -180,15 +179,15 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const keep = chargeResultEntries(account, 1);
       if (keep !== null) return keep;
     }
-    const dispatch = deps.verification.dispatchCoverage !== null;
-    const entryPlacement = deps.verification.entryPlacementCoverage !== null;
+    const dispatch = dispatchAt !== null;
+    const entryPlacement = entryPlacementAt !== null;
     if (dispatch || entryPlacement) {
       const keep = chargeResultEntries(account, Number(dispatch) + Number(entryPlacement));
       if (keep !== null) return keep;
     }
     ready.push({ member, storage: storage.value, key: executionKey(member.execution), identity, least,
-      dispatchAt: dispatch ? (at, role) => deps.verification.dispatchAt(account, member.execution, at, role) : noDispatch,
-      entryPlacementAt: entryPlacement ? (at, entry) => deps.verification.entryPlacementAt(account, member.execution, at, entry) : noEntryPlacement,
+      dispatchAt: dispatchAt === null ? noDispatch : (at, role) => dispatchAt(account, member.execution, at, role),
+      entryPlacementAt: entryPlacementAt === null ? noEntryPlacement : (at, entry) => entryPlacementAt(account, member.execution, at, entry),
       declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
         if (at.body !== member.execution.instance.body
           || role !== "call" && chargeWork(account, roleWork(role)) !== null) return null;
@@ -231,7 +230,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
         dispatchAt: selected.dispatchAt,
         entryPlacementAt: selected.entryPlacementAt,
         account, unit: member.unit }, {
-        execution: member.execution, mir: member.mir, tir: member.tir, liveness: storage.liveness, suspensionEdges: storage.suspensionEdges,
+        execution: member.execution, mir: member.mir, tir: member.tir, suspensionEdges: storage.suspensionEdges,
       });
       const stoppedRound = accountFailure(account);
       if (stoppedRound !== null) return stoppedRound;
@@ -369,93 +368,6 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       break;
     }
     prior = next;
-  }
-  const summaryAt = (key: string): Summary | null => {
-    const position = members.get(key);
-    if (position === undefined) {
-      const answer = summaries.get(key);
-      return answer === undefined || "kind" in answer.value ? null : answer.value;
-    }
-    const answer = output[position]?.result;
-    return answer?.kind === "ok" && "facts" in answer.value ? answer.value.summary : null;
-  };
-  for (let position = 0; position < output.length; position += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const member = ready[position]?.member;
-    const stable = output[position];
-    const result = stable?.result;
-    if (member === undefined || stable === undefined || result?.kind !== "ok") throw new TypeError("Only a complete final batch can be verified.");
-    if ("facts" in result.value) {
-      const pair = result.value;
-      const asserted = pair.summary.key;
-      const sameSummary = asserted.kind === "body" && asserted.execution === member.execution;
-      const sameFacts = pair.facts.execution === member.execution;
-      const factsKey: SummaryKey = { kind: "body", execution: pair.facts.execution };
-      const identities = (sameSummary ? null : admitSummaryIdentity(asserted, account))
-        ?? (sameFacts ? null : admitSummaryIdentity(factsKey, account));
-      if (identities !== null) return identities;
-      if (!sameSummary && stable.identity !== summaryKey(asserted) || !sameFacts && stable.identity !== summaryKey(factsKey))
-        throw new TypeError("The actual round-produced Facts/Summary pair belongs to the complete selected member execution.");
-      const growth = chargeResultEntries(account, 1);
-      if (growth !== null) return growth;
-      const projected = pair.projected;
-      const projection = projected === undefined ? null : chargeResultEntries(account, 1);
-      if (projection !== null) return projection;
-      const context = { ...deps.verification,
-        executionValuesOf: (execution: Execution) => executionKey(execution) === stable.key ? pair.facts : null,
-        suspensionEvidenceOf: (execution: Execution, via: InitializationWitnessSource | null) => {
-          if (executionKey(execution) === stable.key) return pair.suspensionEvidence;
-          const retain = chargeResultEntries(account, 1);
-          if (retain !== null) return null;
-          const key: SummaryKey = { kind: "body", execution };
-          const paid = admitSummaryIdentity(key, account);
-          if (paid !== null) return null;
-          const requested = summaryKey(key);
-          const peer = members.get(requested);
-          if (peer === undefined) {
-            if (!summaries.has(requested)) {
-              if (via === null) return null;
-              const source = via.summary;
-              const qualify = chargeWork(account, 3) ?? admitSummaryIdentity(source.key, account);
-              if (qualify !== null || summaryAt(summaryKey(source.key)) !== source) return null;
-              const read = chargeWork(account, 6);
-              if (read !== null) return null;
-              const row = source.initialization.rows[via.row];
-              const need = row === undefined ? undefined : source.initialization.points[row.point];
-              if (row?.cell !== null || need?.kind !== "need" && need?.kind !== "field-need") return null;
-              const chain = need.witness.via;
-              const terminal = chain[chain.length - 1];
-              if (terminal?.row !== via.terminal || terminal.key.kind !== "body") return null;
-              const identity = admitSummaryIdentity(terminal.key, account);
-              if (identity !== null || summaryKey(terminal.key) !== requested) return null;
-            }
-            return deps.verification.suspensionEvidenceOf(execution, via);
-          }
-          const answer = output[peer]?.result;
-          return answer?.kind === "ok" && "facts" in answer.value ? answer.value.suspensionEvidence : null;
-        },
-        arenaOf: (owner: RelationalOwner) => {
-          const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);
-          if (owner.kind === "summary") return summaryAt(requested)?.arena ?? deps.verification.arenaOf(owner);
-          const peer = members.get(requested);
-          const answer = peer === undefined ? undefined : output[peer]?.result;
-          return answer?.kind === "ok" && "facts" in answer.value ? answer.value.facts.arena : deps.verification.arenaOf(owner);
-        },
-        summaryOf: (key: SummaryKey) => summaryAt(summaryKey(key)) ?? deps.verification.summaryOf(key),
-        ...(projected === undefined ? {} : { projectedExitOf: (owner: RelationalOwner) => {
-          const selected = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
-          if (selected === null || executionKey(selected) !== stable.key) return null;
-          return owner.kind === "body" ? projected.body : projected.summary;
-        } }),
-      };
-      const facts = verifyFacts(pair.facts, member.mir, context, account);
-      if (facts.kind !== "complete") return facts;
-      if (facts.violations.length !== 0) throw new TypeError(`The BodyAnalysis producer failed its Facts handoff: ${facts.violations[0]?.rule}.`);
-      const summary = verifySummary(pair.summary, context, deps.resources);
-      if (summary.kind !== "complete") return summary;
-      if (summary.violations.length !== 0) throw new TypeError(`The BodyAnalysis producer failed its Summary handoff: ${summary.violations[0]?.rule}.`);
-    }
   }
   return { kind: "complete", value: output };
 };

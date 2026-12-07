@@ -61,13 +61,12 @@ test("an ambient module retains its actual ordered members without granting an e
   assert.equal(violations.some(finding => finding.rule === "definition-reference" && finding.site.definition === shapes.tsonic.definition), true);
 });
 
-test("an exact intrinsic alias marker round trips but cannot close an executable type", async () => {
+test("an intrinsic alias marker stays distinct from its actual applied type", async () => {
   const { fixture, source, module } = await checkedSource(`
     type Uppercase<Text extends string> = intrinsic;
     type Any = any;
     export type Applied = Uppercase<"mixed">;
   `);
-  const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
   const [intrinsic, ordinary, applied] = module.tree.statements.nodes;
   const table = fixture.types.viewTypes(source.types);
   const identity = alias => alias.type.tsonic.type.value;
@@ -77,10 +76,6 @@ test("an exact intrinsic alias marker round trips but cannot close an executable
   const selected = table.terms[identity(applied)];
   assert.equal(selected.kind, "literal");
   assert.deepEqual(selected.value, { kind: "string", value: "MIXED" });
-  const verify = alias => verifyTypeReferences(table, [{ type: identity(alias), site: { kind: "local", body: module.bodies[0].body, local: 0 } }],
-    [], { spent: 0, maximum: 1000, exhausted: false });
-  assert.deepEqual(verify(ordinary), []);
-  assert.deepEqual(verify(intrinsic).map(finding => finding.rule), ["type-closed"]);
 });
 
 test("one checked interface recipe supplies two distinct selected values without opening an unrelated member", async tester => {

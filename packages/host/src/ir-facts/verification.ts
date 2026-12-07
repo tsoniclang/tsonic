@@ -1,30 +1,9 @@
-import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
+import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, TypeBinding } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, artifactBindingsKey, executionKey } from "../ir-types/index.js";
-import type { MirBody } from "../ir-mir/contract.js";
+import { admitMemberKeyEncoding } from "../ir-types/index.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
-import type { EscapeTarget, FactsSite, FactsVerificationContext, InitializationWitnessSource, RelationalOwner, SuspensionEvidence } from "./contract.js";
-
-export function readSuspensionEvidence(account: DataflowAccount, context: FactsVerificationContext, execution: Execution,
-  via: InitializationWitnessSource | null):
-  DataflowResult<SuspensionEvidence | null> {
-  const key = admitExecutionIdentity(execution, account) ?? chargeWork(account, 1);
-  if (key !== null) return key;
-  const value = context.suspensionEvidenceOf(execution, via);
-  const stop = accountFailure(account) ?? chargeWork(account, 1);
-  if (stop !== null) return stop;
-  if (value === null) return { kind: "complete", value: null };
-  const owner = value.execution;
-  if (owner === null) {
-    const read = chargeWork(account, 2);
-    return read ?? { kind: "complete", value: value.events.length === 0 && value.handles.length === 0 ? value : null };
-  }
-  if (owner === execution) return { kind: "complete", value };
-  const identity = admitExecutionIdentity(owner, account);
-  return identity ?? { kind: "complete", value: executionKey(owner) === executionKey(execution) ? value : null };
-}
+import type { EscapeTarget, RelationalOwner } from "./contract.js";
 
 export function admitEscapeIdentity(target: EscapeTarget, account: DataflowAccount): DataflowStop | null {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
@@ -43,16 +22,6 @@ export function admitEscapeIdentity(target: EscapeTarget, account: DataflowAccou
         + (identity.memberId?.length ?? 0) + (identity.signatureId?.length ?? 0)) ?? chargeResultEntries(account, 9);
     }
   }
-}
-
-export function recordFinding<Rule extends string>(account: DataflowAccount, violations: Violation<Rule, FactsSite>[],
-  placement: "first" | "last", rule: Rule, site: FactsSite, text: string): DataflowStop | null {
-  const stop = chargeWork(account, 1 + (placement === "first" ? violations.length : 0)) ?? chargeResultEntries(account, 3);
-  if (stop !== null) return stop;
-  const finding: Violation<Rule, FactsSite> = { rule, site, detail: [{ kind: "text", value: text }] };
-  if (placement === "first") violations.unshift(finding);
-  else violations.push(finding);
-  return null;
 }
 
 export function admitBindingIdentity(bindings: BindingVector, account: DataflowAccount): DataflowStop | null {
@@ -185,22 +154,4 @@ export function admitSelectionIdentity(selection: MemberSelection, account: Data
     if (qualifier !== null) return qualifier;
   }
   return admitAccessorIdentity(() => selection.getter, account) ?? admitAccessorIdentity(() => selection.setter, account);
-}
-
-export function selectedMirBody(execution: Execution, context: Pick<FactsVerificationContext, "mirBody">,
-  account: DataflowAccount): DataflowResult<MirBody | null> {
-  const initial = chargeWork(account, 1) ?? admitArtifactIdentity(execution.instance.bindings, account);
-  if (initial !== null) return initial;
-  const value = context.mirBody(execution.instance);
-  if (value === null || value.body !== execution.instance.body) return { kind: "complete", value: null };
-  const identity = admitArtifactIdentity(value.bindings, account);
-  if (identity !== null) return identity;
-  if (artifactBindingsKey(execution.instance.bindings) !== artifactBindingsKey(value.bindings)) return { kind: "complete", value: null };
-  for (const entry of value.entries) {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    if (Object.is(entry.provided, execution.provided) && Number.isSafeInteger(entry.block) && entry.block >= 0
-      && !Object.is(entry.block, -0) && entry.block < value.blocks.length) return { kind: "complete", value };
-  }
-  return { kind: "complete", value: null };
 }

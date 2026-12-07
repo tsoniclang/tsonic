@@ -1,4 +1,4 @@
-import type { MemberSelectionKey, TirOperationsOf, VerifyTir, VerifyTirModule } from "./contract.js";
+import type { MemberSelectionKey, TirOperationsOf } from "./contract.js";
 import type { IsLayoutOperandBody, LayoutArgumentSlots, LayoutBindingOf, LayoutObservationOf, RawValueTypeOf } from "./contract.js";
 import type { AdmitDefaultInitializer, BodyOccurrenceSlots, ChapterStatementSyntax, ChapterSyntaxSlots, DefaultInitializerSlot, DefaultInitializerSyntax, IndexChapterSyntax, ReadChapterSyntaxSlot, TirBodySyntaxOf } from "./contract.js";
 import { admitDefaultInitializer as admitInitializer, bodyOccurrenceSlots as occurrenceSlots,
@@ -9,17 +9,14 @@ import { admitDefaultInitializer as admitInitializer, bodyOccurrenceSlots as occ
   readChapterSyntaxSlot as readChapterSlot, tirBodySyntaxOf as bodySyntaxOf } from "./chapter-syntax.js";
 import { selectionKey } from "./selection-key.js";
 import type { CallArgumentOperation, ClassConstructionOf, TupleArrayElementOperation, VisitConstructionPlacements } from "./contract.js";
-import { callArgumentOperation as argumentOperation } from "./argument-operation.js";
+import { callArgumentOperation as argumentOperation, tupleArrayElementOperation as arrayElementOperation } from "./argument-operation.js";
 import type { ForwardedOverloadOf, SameForwardedFormalResult, SynchronousForwardingOf } from "./contract.js";
 import { forwardedOverloadOf as forwardedOverload, sameForwardedFormalResult as sameForwardedResult,
   synchronousForwardingOf as forwardingOf } from "./forwarding-result.js";
 import { classConstructionOf as constructionOf, visitConstructionPlacements as constructionPlacements } from "./class-construction.js";
-import { tupleArrayElementOperation as arrayElementOperation } from "./verify-applications.js";
-import { tirOperationsOf as operationsOf, verifyTypedBody, verifyTypedModule } from "./verify.js";
+import { tirOperationsOf as operationsOf } from "./operations.js";
 
 export const layoutArgumentSlots: LayoutArgumentSlots = argumentSlots;
-export const verifyTir: VerifyTir = verifyTypedBody;
-export const verifyTirModule: VerifyTirModule = verifyTypedModule;
 export const memberSelectionKey: MemberSelectionKey = selectionKey;
 export const tirOperationsOf: TirOperationsOf = operationsOf;
 export const visitConstructionPlacements: VisitConstructionPlacements = constructionPlacements;

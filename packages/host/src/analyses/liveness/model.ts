@@ -2,7 +2,7 @@ import type { DataflowAccount, DataflowStop, Lattice } from "../../dataflow/cont
 import type { Result } from "../../diag/contract.js";
 import { accountFailure, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
-import type { StoreEdge, SuspensionLiveEdge } from "../../ir-facts/contract.js";
+import type { StoreEdge } from "../../ir-facts/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { executionKey } from "../../ir-types/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirRvalue, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
@@ -29,7 +29,6 @@ export interface Analysis {
   readonly zero: Bits;
   readonly escaped: Bits;
   readonly account: DataflowAccount;
-  suspensionEdges: SuspensionLiveEdge[] | null;
 }
 
 export function defect(message: string): never {

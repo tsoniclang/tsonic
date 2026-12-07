@@ -12,7 +12,7 @@ import type { AppliedIteratorCall, IteratorCallDecision, IteratorReadDecision, P
 import type { IteratorReadRole } from "../ir-types/contract.js";
 import type {
   DeclaredCellInventory, ParameterSlot, Summary, SummaryRelations,
-  DependencyInventory, RequiredOperations, SummaryKey, SummaryAnswer, FactsVerificationContext, SummaryVerificationResources,
+  DependencyInventory, RequiredOperations, SummaryKey, SummaryAnswer, ExecutionDispatchAt, ExecutionEntryPlacementAt,
 } from "../ir-facts/contract.js";
 
 export interface SummaryLimits {
@@ -85,8 +85,9 @@ export interface ConvergenceDeps {
   readonly analyzeStorageUse: AnalyzeStorageUse;
   readonly analyzeBodyRound: AnalyzeBodyRound;
   readonly environment: BodyRoundEnvironment;
-  readonly verification: FactsVerificationContext;
-  readonly resources: SummaryVerificationResources;
+  readonly account: DataflowAccount;
+  readonly dispatchAt: ExecutionDispatchAt | null;
+  readonly entryPlacementAt: ExecutionEntryPlacementAt | null;
 }
 
 export interface ConvergenceMember {

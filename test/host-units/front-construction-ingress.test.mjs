@@ -9,8 +9,6 @@ test("authored allocation and both super branches retain exact construction plac
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { walkSyntaxTree } = await import("../../packages/host/dist/ir-hir/index.js");
-  const { verifyConstruction } = await import("../../packages/host/dist/ir-tir/verify-construction.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const source = `
     class Base { base:boolean = true; constructor(value:boolean = true) {} }
     class Inherited extends Base { inherited:boolean = false; }
@@ -30,12 +28,14 @@ test("authored allocation and both super branches retain exact construction plac
     assert.equal(captured.kind, "ok");
     const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
     assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-    const context = typed.value.verifierOf(input.snapshot.entryPoint);
-    const [base, inherited, written] = context.source.tree.statements.nodes;
+    const checkedModule = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [base, inherited, written] = checkedModule.tree.statements.nodes;
+    const chapter = typed.value.modules.get(input.snapshot.entryPoint);
+    const types = fixture.types.viewTypes(captured.value.types);
     const [baseField, baseConstructor] = base.members.nodes;
     const inheritedField = inherited.members.nodes[0];
     const [writtenField, writtenConstructor] = written.members.nodes;
-    const selected = context.module.bodies.filter(body => body.bindings.kind === "instantiated" && body.root.kind === "Block");
+    const selected = chapter.bodies.filter(body => body.bindings.kind === "instantiated" && body.root.kind === "Block");
     const allocations = selected.flatMap(body => {
       const statement = body.root.statements.nodes[0];
       return statement?.kind === "ReturnStatement" && statement.expression?.kind === "NewExpression"
@@ -68,25 +68,8 @@ test("authored allocation and both super branches retain exact construction plac
       assert.equal(node.expression.tsonic.role, "super");
       assert.equal(plan.decision.execution.kind, "base-initialization");
       assert.deepEqual(roles(plan), ordered(checked(writtenField, writtenField), provided));
-      assert.deepEqual(context.types.terms[plan.decision.execution.completion], { kind: "intrinsic", intrinsic: "void" });
+      assert.deepEqual(types.terms[plan.decision.execution.completion], { kind: "intrinsic", intrinsic: "void" });
     }
-    const actual = captured.value.checked.bodies.get(implicit.body.body);
-    const nodes = new Map(walkSyntaxTree(actual.root, []).map(node => [node.id, node]));
-    const verify = plan => {
-      const violations = [];
-      const node = { ...implicit.node, tsonic: { ...implicit.node.tsonic, classConstruction: plan } };
-      const admit = tirReadyReadAdmission(createAccount(input.limits.dataflow));
-      assert.equal(verifyConstruction(context, implicit.body, node, nodes.get(node.id), nodes, admit,
-        (rule, _node, detail) => violations.push({ rule, detail })), null);
-      return violations;
-    };
-    assert.deepEqual(verify(implicitPlan), []);
-    assert.deepEqual(verify({ ...implicitPlan, steps: implicitPlan.steps.toReversed() }), [{
-      rule: "call-endpoints", detail: "Construction placements must retain the exact checked field order, constructor body and offered entry.",
-    }]);
-    assert.deepEqual(verify({ ...implicitPlan, receiver: explicitPlan.receiver }), [{
-      rule: "call-endpoints", detail: "An allocation must use its own selected class and native failure without a different receiver.",
-    }]);
   }
 });
 
@@ -95,8 +78,6 @@ test("generic super verifies the exact bound images of one authored base and off
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyConstruction } = await import("../../packages/host/dist/ir-tir/verify-construction.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Base<T> { constructor(value:T) {} }
     class Derived<T> extends Base<T> { constructor(value:T) { super(value); } }
@@ -107,10 +88,11 @@ test("generic super verifies the exact bound images of one authored base and off
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
-  const constructor = context.source.tree.statements.nodes[1].members.nodes[0];
+  const checkedModule = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const constructor = checkedModule.tree.statements.nodes[1].members.nodes[0];
+  const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const source = constructor.body.statements.nodes[0].expression;
-  const rows = context.module.bodies.filter(body => body.body === constructor.tsonic.body && body.bindings.kind === "instantiated")
+  const rows = chapter.bodies.filter(body => body.body === constructor.tsonic.body && body.bindings.kind === "instantiated")
     .map(body => ({ body, node: body.root.statements.nodes[0].expression }));
   assert.equal(rows.length, 2);
   const [first, second] = rows;
@@ -120,32 +102,6 @@ test("generic super verifies the exact bound images of one authored base and off
   assert.notEqual(left.selection.instance, right.selection.instance);
   assert.notEqual(left.appliedSignature, right.appliedSignature);
   assert.notEqual(left.selection.instance, source.tsonic.application.value.selection.instance);
-  const verify = (row, decision, limits = context.bindingProjection.limits) => {
-    const account = createAccount(input.limits.dataflow);
-    const violations = [];
-    const node = { ...row.node, tsonic: { ...row.node.tsonic,
-      classConstruction: { ...row.node.tsonic.classConstruction, decision } } };
-    const received = verifyConstruction({ ...context, bindingProjection: { ...context.bindingProjection, limits } },
-      row.body, node, source, { get: id => id === source.id ? source : undefined }, tirReadyReadAdmission(account),
-      (rule, _node, detail) => violations.push({ rule, detail }));
-    assert.equal(received === accountFailure(account), true);
-    return { received, violations };
-  };
-  assert.deepEqual(verify(first, left), { received: null, violations: [] });
-  assert.deepEqual(verify(second, right), { received: null, violations: [] });
-  for (const crossed of [{ ...left, selection: right.selection }, { ...left, appliedSignature: right.appliedSignature }]) {
-    assert.deepEqual(verify(first, crossed), { received: null, violations: [{
-      rule: "call-endpoints", detail: "A construction must retain the actual bound image of the checked class and signatures.",
-    }] });
-  }
-  const cut = verify(first, left, { ...context.bindingProjection.limits, maximumVisits: 0 });
-  assert.deepEqual(cut.violations, []);
-  assert.equal(cut.received.kind, "refused");
-  assert.equal(cut.received.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
-  assert.equal(cut.received.diagnostics[0].source, "ir-types");
-  assert.deepEqual(cut.received.diagnostics[0].arguments, [
-    { kind: "text", value: "visits" }, { kind: "number", value: 0 },
-  ]);
 });
 
 test("actual generic construction syntax distinguishes absent arguments from authored empty parentheses", async () => {
@@ -162,7 +118,7 @@ test("actual generic construction syntax distinguishes absent arguments from aut
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const chapter = typed.value.verifierOf(input.snapshot.entryPoint).module;
+  const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const spellings = new Set();
   for (const body of chapter.bodies) {
     if (body.bindings.kind !== "instantiated" || body.root.kind !== "Block") continue;
@@ -462,8 +418,6 @@ test("specialized field access borrows only its own independently projected memb
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Cell<T> { first:boolean = true; next:boolean = this.first; }
@@ -474,32 +428,20 @@ test("specialized field access borrows only its own independently projected memb
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
-  const rows = context.module.bodies.filter(body => body.root.kind === "PropertyAccessExpression");
+  const rows = typed.value.modules.get(input.snapshot.entryPoint).bodies.filter(body => body.root.kind === "PropertyAccessExpression");
   const template = rows.find(body => body.bindings.kind === "parametric");
   const bound = rows.filter(body => body.bindings.kind === "instantiated");
   assert.equal(bound.length, 2);
   assert.ok(bound.every(body => body.body === template.body));
-  const occurrence = { kind: "selection", node: template.root.id, ordinal: 0 };
-  const boundInventories = bound.map(body => context.memberTableOf(body, occurrence));
-  const original = context.memberTableOf(template, occurrence);
-  assert.equal(context.types.terms[original.inventory.receiver].kind, "self");
-  assert.notEqual(boundInventories[0].inventory.receiver, boundInventories[1].inventory.receiver);
-  for (const [position, { inventory }] of boundInventories.entries()) {
-    assert.notEqual(inventory.receiver, original.inventory.receiver);
-    assert.equal(inventory.receiver, bound[position].classReceiver.storage);
-    assert.equal(inventory.members === original.inventory.members, true);
-    assert.equal(inventory.accessors === original.inventory.accessors, true);
-    const body = bound[position];
-    const actual = verifyTir(context, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-    assert.deepEqual(actual, { kind: "complete", violations: [] });
-    const other = boundInventories[1 - position];
-    const crossed = { ...context, memberTableOf: (request, at) =>
-      instanceKey(request) === instanceKey(body) && at.kind === "selection" && at.node === occurrence.node
-        ? other : context.memberTableOf(request, at) };
-    const refusal = verifyTir(crossed, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-    assert.equal(refusal.kind, "complete");
-    assert.ok(refusal.violations.some(row => row.rule === "member-origin"));
+  const selection = body => body.root.tsonic.selection.decision.decision;
+  const original = selection(template);
+  const types = fixture.types.viewTypes(captured.value.types);
+  assert.equal(types.terms[template.classReceiver.storage].kind, "self");
+  assert.notEqual(bound[0].classReceiver.storage, bound[1].classReceiver.storage);
+  for (const body of bound) {
+    const selected = selection(body);
+    assert.equal(selected.primary, original.primary);
+    assert.equal(selected.bindings.selfBindings.at(-1).type, body.classReceiver.storage);
   }
 
 });
@@ -512,8 +454,6 @@ test("an inherited parameter property uses the actual applied base without rebas
   const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Base<T> { constructor(public stored: T) {} }
@@ -542,54 +482,20 @@ test("an inherited parameter property uses the actual applied base without rebas
   const account = createAccount(input.limits.dataflow);
   const typed = typeSourceBarrier(input, source.value, account);
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const context = typed.value.verifierOf(input.snapshot.entryPoint);
+  const typedChapter = typed.value.modules.get(input.snapshot.entryPoint);
+  const types = fixture.types.viewTypes(source.value.types);
   const [first, second] = ["first", "second"].map(name => {
-    const body = context.module.bodies.find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(`;${name}]`));
+    const body = typedChapter.bodies.find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(`;${name}]`));
     const access = body.root.statements.nodes.at(-1).expression;
-    const occurrence = { kind: "selection", node: access.id, ordinal: 0 };
-    const member = context.memberTableOf(body, occurrence);
-    const declaring = member.inheritedField.selfBindings.at(-1);
-    const base = context.types.terms[declaring.type];
-    const receiver = context.types.terms[member.inventory.receiver];
-    assert.equal(base.definition, baseClass.tsonic.definition);
+    const selected = access.tsonic.selection.decision.decision;
+    assert.equal(selected.primary, fieldDefinition);
+    const binding = selected.bindings.classBindings[0];
+    const receiver = types.terms[access.expression.tsonic.convertedType];
     assert.equal(receiver.definition, leafClass.tsonic.definition);
-    assert.equal(base.arguments[0], receiver.arguments[0]);
-    assert.equal(access.tsonic.selection.decision.decision.primary, fieldDefinition);
-    return { body, occurrence, member };
+    assert.equal(binding.type, receiver.arguments[0]);
+    return { body, binding };
   });
-  assert.notEqual(first.member.inheritedField.classBindings[0].type, second.member.inheritedField.classBindings[0].type);
-  const withMember = replacement => ({ ...context, memberTableOf: (instance, occurrence) =>
-    instanceKey(instance) === instanceKey(first.body) && occurrence.kind === "selection" && occurrence.node === first.occurrence.node
-      ? replacement : context.memberTableOf(instance, occurrence) });
-  const verify = (given, work = createAccount(input.limits.dataflow)) => verifyTir(given, tirReadyReadAdmission(work))(first.body);
-  assert.deepEqual(verify(context), { kind: "complete", violations: [] });
-  for (const replacement of [{ inventory: first.member.inventory }, {
-    inventory: first.member.inventory, inheritedField: second.member.inheritedField,
-  }]) {
-    const opposed = verify(withMember(replacement));
-    assert.equal(opposed.kind, "complete");
-    assert.equal(opposed.violations.some(row => row.rule === "binding-vector-complete"), true);
-  }
-  const sample = limits => {
-    const work = createAccount({ ...input.limits.dataflow, ...limits });
-    const reads = [];
-    const original = first.member.inheritedField;
-    const given = withMember({ inventory: first.member.inventory, inheritedField: { ...original, get classBindings() {
-      const { work: spent, entries } = InvocationAccount.stateOf(work);
-      reads.push({ spent, entries });
-      return original.classBindings;
-    } } });
-    return { work, reads, result: verify(given, work) };
-  };
-  const measured = sample({});
-  assert.deepEqual(measured.result, { kind: "complete", violations: [] });
-  const [{ spent, entries }] = measured.reads;
-  for (const cap of [{ maximumWork: spent - 1 }, { maximumResultEntries: entries - 1 }]) {
-    const cut = sample(cap);
-    assert.deepEqual(cut.reads, []);
-    assert.equal(cut.result.kind, "resource-stop");
-    assert.equal(cut.result.stop === accountFailure(cut.work), true);
-  }
+  assert.notEqual(first.binding.type, second.binding.type);
   const analysis = analyzeTypedSource(input, typed.value, account);
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const published = publishHostProgram(input, typed.value, analysis.value, account);
@@ -773,9 +679,9 @@ test("placed local initializers use the actual enclosing class receiver", async 
   const { checked } = captured.value;
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
-  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
-  const selected = reader.module.bodies.filter(body => body.bindings.kind === "instantiated");
-  const { types } = reader;
+  const reader = typed.value.modules.get(input.snapshot.entryPoint);
+  const selected = reader.bodies.filter(body => body.bindings.kind === "instantiated");
+  const types = fixture.types.viewTypes(captured.value.types);
   const constructor = selected.find(body => types.signatures[body.signature].kind === "construct");
   assert.ok(constructor);
   const actual = checked.bodies.get(constructor.body);
@@ -821,8 +727,6 @@ test("a specialized class body lowers its physical receiver without an authored 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
       flag: boolean;
@@ -837,7 +741,7 @@ test("a specialized class body lowers its physical receiver without an authored 
   assert.equal(captured.kind, "ok");
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+  const reader = typed.value.modules.get(input.snapshot.entryPoint);
   const compiled = analyzeHostProgram(input);
   assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
   const { index, modules } = compiled.value;
@@ -850,15 +754,9 @@ test("a specialized class body lowers its physical receiver without an authored 
   for (const member of box.members.nodes.filter(node => node.kind === "Constructor" || node.kind === "MethodDeclaration")) {
     const id = member.tsonic.template.body;
     const source = module.bodies.find(row => row.kind === "template" && row.tir.body === id).tir;
-    const admitted = reader.module.bodies.find(row => row.body === id && row.bindings.kind === "parametric");
-    const verify = candidate => verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(candidate);
-    assert.deepEqual(verify(admitted), { kind: "complete", violations: [] });
-    const { classReceiver, ...withoutReceiver } = admitted;
-    for (const candidate of [withoutReceiver, { ...admitted, classReceiver: { ...classReceiver,
-      declaration: { owner: other.tsonic.definition, node: other.id } } }]) {
-      assert.equal(verify(candidate).violations.some(row => row.rule === "occurrence-role"
-        && row.detail[0].value === "a physical class receiver must retain its actual lexical class body and storage"), true);
-    }
+    const admitted = reader.bodies.find(row => row.body === id && row.bindings.kind === "parametric");
+    assert.deepEqual(source.classReceiver, admitted.classReceiver);
+    assert.notEqual(source.classReceiver.declaration.owner, other.tsonic.definition);
     assert.deepEqual(source.classReceiver.declaration, declaration);
     assert.deepEqual(index.types.terms[source.classReceiver.storage], { kind: "self", owner: declaration.owner });
     assert.equal(index.types.signatures[source.signature].receiver, null);
@@ -1064,8 +962,6 @@ test("a parameter property keeps the actual constructor formal through independe
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box { constructor(public flag: boolean, ordinary: boolean) {} }
@@ -1080,26 +976,18 @@ test("a parameter property keeps the actual constructor formal through independe
   const [owner, derived] = module.tree.statements.nodes;
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+  const reader = typed.value.modules.get(input.snapshot.entryPoint);
   for (const [declaration, placement] of [[owner, "entry"], [derived, "after-base"]]) {
     const [constructor] = declaration.members.nodes;
-    const constructorBodies = reader.module.bodies.filter(body => body.body === constructor.tsonic.body);
+    const constructorBodies = reader.bodies.filter(body => body.body === constructor.tsonic.body);
     assert.deepEqual(constructorBodies.map(body => body.bindings.kind).sort(), ["instantiated", "parametric"]);
     for (const body of constructorBodies) {
       const [property, ordinary] = body.params;
       assert.deepEqual(body.params.map(formal => formal.id), constructor.parameters.nodes.map(formal => formal.id));
       assert.equal(property.tsonic.receiverField, placement);
       assert.equal(ordinary.tsonic.receiverField, undefined);
-      const { receiverField, ...withoutProperty } = property.tsonic;
-      const crossed = { ...body, params: [
-        { ...property, tsonic: withoutProperty }, { ...ordinary, tsonic: { ...ordinary.tsonic, receiverField } },
-      ] };
-      const checked = verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(crossed);
-      assert.equal(checked.kind, "complete");
-      assert.equal(checked.violations.filter(row => row.rule === "parameter-order" &&
-        row.detail[0].value === "a receiver field requires its actual constructor parameter property").length, 2);
       if (body.bindings.kind !== "instantiated") continue;
-      const { types } = reader;
+      const types = fixture.types.viewTypes(captured.value.types);
       const completionSelector = types.terms.findIndex(type => type.kind === "primitive" && type.primitive === "int32");
       const exceptionStorage = types.terms.findIndex(type => type.kind === "intrinsic" && type.intrinsic === "unknown");
       const lowered = lowerToMir({

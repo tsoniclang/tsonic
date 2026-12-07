@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
-import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
-import { instanceKey, nativeOptionalIntegerLiteralFitOf } from "../../packages/host/dist/ir-types/index.js";
+import { instanceKey, nativeOptionalIntegerLiteralFitOf, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -112,7 +110,7 @@ test("WT-4 integer literal injection preserves the actual supplied and omitted e
   }
 });
 
-test("independent Typed and MIR integer-literal conversion proofs reject a crossed optional domain", async () => {
+test("only fitting integer literals may enter the selected optional domain", async () => {
   const fixture = await loadFrontFixture();
   const input = await nativeInt32Input(fixture,
     "export function direct(): Native | null { return 1; }", true, ["direct"]);
@@ -128,17 +126,10 @@ test("independent Typed and MIR integer-literal conversion proofs reject a cross
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const mir = analysis.value.mir.get(instanceKey(body));
   const [conversion] = conversions({ mir });
-  const original = ready.verifierOf(input.snapshot.entryPoint);
-  const term = original.types.terms[conversion.to];
-  const terms = original.types.terms.map((row, id) => id === term.value ? { kind: "primitive", primitive: "float64" } : row);
-  const changed = { ...original.types, terms };
-  const typedProof = types => verifyTir({ ...original, types },
-    tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
-  assert.deepEqual(typedProof(original.types).violations, []);
-  const refusedTyped = typedProof(changed);
-  assert.equal(refusedTyped.kind, "complete");
-  assert.equal(refusedTyped.violations.some(row => row.rule === "operation-type" && row.detail.some(detail =>
-    detail.kind === "text" && detail.value.startsWith("Optional integer conversion requires"))), true);
+  const table = viewTypes(captured.value.types);
+  const term = table.terms[conversion.to];
+  assert.equal(term.kind, "optional");
+  assert.deepEqual(table.terms[term.value], { kind: "primitive", primitive: "int32" });
   for (const token of ["2147483648", "1.5"]) {
     const nonFit = await nativeInt32Input(fixture,
       `export function direct(): Native | null { return ${token}; }`, true, ["direct"]);

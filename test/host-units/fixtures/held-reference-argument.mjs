@@ -94,10 +94,9 @@ export async function checkHeldReferenceArgument() {
       assert.equal(selected.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field").length, guardedSave ? 1 : 0);
       if (guardedSave) {
         assert.equal(load.mir.blocks.filter(row => row.terminator.kind === "check").length, 1);
-        assert.deepEqual(load.facts[0].refinements.refinements.map(row => row.kind), ["unproven"]);
+        assert.equal(load.mir.blocks.filter(block => block.terminator.kind === "check").length, 1);
       }
     }
-    assert.equal(selected.facts[0].refinements.refinements.some(row => row.kind === "proven"), mode === "guarded");
     const summary = compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.body);
     const readPaths = summary.parameters[0].reads.paths.map(path => summary.arena.projections[path]);
     const nested = readPaths.find(row => row.projection.member.decision.primary === field(actual, "flag"));

@@ -679,48 +679,8 @@ test("layout capture retains the same selected application and authored operands
     const placed = parametric.find(candidate => candidate.body === operand.body);
     assert.equal(actualCall.arguments.operands.find(argument => argument.source.body === placed.body)?.root === placed.root, true);
   }
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const selected = chapter.bodies.find(candidate => candidate.bindings.kind === "instantiated" && candidate.root.id === observation.id);
   assert.equal(selected.root.tsonic.layout, "size");
-  const proof = typed.value.verifierOf(chapter.module);
-  const bound = verifyTir(proof, tirReadyReadAdmission(createAccount(input.limits.dataflow)));
-  const template = parametric.find(candidate => candidate.root === actualCall);
-  assert.deepEqual(bound(template), { kind: "complete", violations: [] });
-  const originalOperands = actualCall.arguments.operands;
-  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const values = originalOperands.slice();
-  const value = values[0];
-  let operandMeter;
-  const reached = [];
-  Object.defineProperty(values, 0, { get() {
-    reached.push(InvocationAccount.stateOf(operandMeter).work);
-    return value;
-  } });
-  const traced = { ...template, root: { ...actualCall, arguments: { ...actualCall.arguments, operands: values } } };
-  function verifyTraced(maximumWork) {
-    operandMeter = createAccount({ ...input.limits.dataflow, maximumWork });
-    return verifyTir(proof, tirReadyReadAdmission(operandMeter))(traced);
-  }
-  assert.equal(verifyTraced(input.limits.dataflow.maximumWork).kind, "complete");
-  assert.equal(reached.length, 1, "authored and semantic scans must not pull a geometry overlay");
-  const firstRead = reached.pop();
-  const cut = verifyTraced(firstRead - 1);
-  assert.equal(cut.kind, "resource-stop");
-  assert.equal(cut.stop === accountFailure(operandMeter), true);
-  assert.deepEqual(reached, []);
-  const direct = bound({ ...template, root: { ...actualCall,
-    arguments: { ...actualCall.arguments, descriptor: { ...descriptor } } } });
-  assert.equal(direct.kind, "complete");
-  assert.equal(direct.violations.some(row => row.rule === "module-node-identity" && row.site.node === descriptor.id), true);
-  const extra = bound({ ...template, root: { ...actualCall,
-    arguments: { ...actualCall.arguments, operands: [{ ...originalOperands[0], root: originalOperands[1].root }, ...originalOperands.slice(1)] } } });
-  assert.equal(extra.kind, "complete");
-  assert.equal(extra.violations.some(row => row.rule === "module-node-identity" && row.site.node === actualCall.id), true);
-  const changed = { ...selected, root: { ...selected.root, tsonic: { ...selected.root.tsonic, layout: "alignment" } } };
-  const refused = bound(changed);
-  assert.equal(refused.kind, "complete");
-  assert.equal(refused.violations.some(row => row.rule === "layout-call-exact" && row.site.node === observation.id), true);
   assert.equal(typed.value.required.operations.every(operation => operation.kind === "body"), true);
   assert.equal(typed.value.required.operations.some(operation => operation.execution.instance.body === selected.body), true);
   for (const candidate of chapter.bodies.filter(candidate => typed.value.layoutOnly(candidate)))
@@ -815,8 +775,6 @@ test("field constructor and offset preserve their independent actual selector sl
   }
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const typedChapter = typed.value.modules.get(input.snapshot.entryPoint);
@@ -827,13 +785,6 @@ test("field constructor and offset preserve their independent actual selector sl
   assert.equal(args.kind, "field-offset-quote");
   assert.equal(args.layout.id, original.arguments.nodes[0].id);
   assert.equal(args.selector === original.arguments.nodes[1], true);
-  const expected = typed.value.verifierOf(typedChapter.module);
-  const other = selectors.find(selector => selector !== args.selector);
-  const crossedBody = { ...body, root: { ...body.root, arguments: { ...args, selector: other } } };
-  const tested = verifyTir(expected, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(crossedBody);
-  assert.equal(tested.kind, "complete");
-  assert.equal(tested.violations.some(row => row.rule === "node-reference" &&
-    row.detail.some(detail => detail.value === "a field-offset selector must retain its exact nonexecuting checked occurrence")), true);
   const parsed = structuredClone(chapter.module);
   const decoded = fixture.hir.indexSyntaxTree(parsed.tree);
   const [decodedField, decodedOffset] = decoded.filter(node => node.kind === "ArrowFunction" && node.tsonic.role === "layout-selector");
@@ -919,15 +870,12 @@ test("field offsets follow the actual containing layout and publish the selected
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { unparenthesizedExpression, resolveCheckedLayoutAlias } = await import("../../packages/host/dist/ir-hir/index.js");
   const checked = captureSourceBarrier(aliased);
   assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
   const typed = typeSourceBarrier(aliased, checked.value, createAccount(aliased.limits.dataflow));
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
-  const proof = typed.value.verifierOf(aliased.snapshot.entryPoint);
-  const aliases = proof.module.bodies.filter(body => body.bindings.kind === "parametric" && body.root.kind !== "SourceFile" && body.root.kind !== "Block" &&
+  const aliases = typed.value.modules.get(aliased.snapshot.entryPoint).bodies.filter(body => body.bindings.kind === "parametric" && body.root.kind !== "SourceFile" && body.root.kind !== "Block" &&
     unparenthesizedExpression(body.root).tsonic.resolution?.kind === "layout-descriptor");
   assert.equal(aliases.length, 2);
   const qualify = body => unparenthesizedExpression(body.root).tsonic.resolution.descriptor;
@@ -935,14 +883,8 @@ test("field offsets follow the actual containing layout and publish the selected
   for (const body of aliases) {
     assert.equal(typed.value.required.operations.some(operation => operation.kind === "body" &&
       operation.execution.instance.body === body.body), false);
-    assert.deepEqual(proof.layoutAliasOf(body.body).descriptor, qualify(body));
   }
   const leaf = aliases.find(body => body.root.kind === "Identifier");
-  const crossed = { ...leaf, root: { ...leaf.root, tsonic: { ...leaf.root.tsonic, resolution: { kind: "layout-descriptor",
-    descriptor: { kind: "body", value: { body: leaf.body, node: leaf.root.id } } } } } };
-  const finding = verifyTir(proof, tirReadyReadAdmission(createAccount(aliased.limits.dataflow)))(crossed);
-  assert.equal(finding.kind, "complete");
-  assert.equal(finding.violations.some(row => row.rule === "layout-call-exact" && row.site.node === leaf.root.id), true);
   const cut = { stage: "before checked alias root" };
   assert.equal(resolveCheckedLayoutAlias({ ...checked.value.checked, bindingOf: checked.value.bindingOf, admit: () => cut },
     { ...checked.value.checked.bodies.get(leaf.body), get root() { assert.fail("unadmitted alias root"); } }).stop === cut, true);
@@ -1573,7 +1515,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   pipelineWiring.summaries.convergeComponent = (deps, input) => {
     const declared = input.outside.find(row => row.key === edge.target);
     if (declared === undefined) return converge(deps, input);
-    assert.equal(deps.resources.account, account);
+    assert.equal(deps.account, account);
     offered = declared.answer;
     assert.equal(offered.value.key.execution, ready.execution);
     assert.equal(offered.value.signature, ready.placement.signature.id);

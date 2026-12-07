@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount, accountFailure, chargeWork, remainingWork } from "../../packages/host/dist/dataflow/index.js";
 import { executionKey } from "../../packages/host/dist/ir-types/index.js";
-import { bodyOccurrenceSlots, indexChapterSyntax, tirBodySyntaxOf } from "../../packages/host/dist/ir-tir/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { analyzeBodyRound, proveInitialization } from "../../packages/host/dist/analyses/body/index.js";
@@ -14,7 +13,6 @@ import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 const flowLimits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 const limits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 128, maximumConditionAlternatives: 128,
   maximumRelationalRecordsPerBody: 100000, maximumRelationalReferencesPerBody: 100000 };
-const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const conditionRefusal = { kind: "refused", diagnostics: [] };
 const unexpected = () => assert.fail("A call-free selected scalar body has no external dependency.");
 
@@ -32,35 +30,11 @@ function prepared(name) {
     defs: { completionSelector: T.int32, exceptionStorage: T.unknown },
     unit: { request: unit, position: { kind: "result" } } }, program.tir, [], [execution.provided]);
   assert.equal(lowered.kind, "ok");
-  const nodes = new Map();
-  const roots = [tirBodySyntaxOf(program.tir.root), ...program.tir.params.map(node => ({ kind: "formal", node }))];
-  const nested = new Set(program.tir.nestedBodies);
-  for (const subject of indexChapterSyntax(roots, node => bodyOccurrenceSlots(node, id => nested.has(id)), () => true))
-    if (subject.kind !== "checked") nodes.set(subject.node.id, subject.node);
-  const verification = { types: TABLE, limits, nativeFacts, diagnostics: [],
-    tirBody: instance => instance.body === program.tir.body ? program.tir : null,
-    mirBody: instance => instance.body === lowered.value.body ? lowered.value : null,
-    dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
-    entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
-    bodyOwner: body => body === program.tir.body ? program.tir.owner : null,
-    definitionExists: definition => definition === program.tir.owner,
-    declarationSourceOf: definition => definition === program.tir.owner
-      ? { kind: "body", value: program.nodeRef(0) } : null,
-    bindingScopeOf: definition => definition === program.tir.owner ? scope : null,
-    sourceBindingScopesOf: () => assert.fail("The actual scalar integration has no definition-null binding vector."), nominalOf: () => null,
-    nodeExists: selected => selected.kind === "body"
-      ? selected.value.body === program.tir.body && nodes.has(selected.value.node)
-      : program.tir.params.some(header => header.tsonic.declaration === selected.value.owner && nodes.has(selected.value.node)),
-    localExists: local => local.body === program.tir.body && program.tir.locals[local.local]?.id === local.local,
-    signatureIdOf: () => null, declaredInputsOf: () => null, bindingDependentOf: definition => definition === program.tir.owner ? false : null,
-    captureCount: key => key.kind === "body" && key.execution.instance.body === program.tir.body ? 0 : null,
-    callbackSignaturesOf: () => null, metadataOf: () => null, libraryExportExists: () => false,
-    declaredSiteCount: () => null, arenaOf: () => null, summaryOf: () => null };
-  return { program, execution, unit, mir: lowered.value, verification,
+  return { program, execution, unit, mir: lowered.value,
     environment: { types: TABLE, typeOf, signatureOf, nativeFacts, limits } };
 }
 
-test("real LowerMir output is discovered, scheduled, analyzed and handoff-verified in one runtime and account", () => {
+test("real LowerMir output is discovered, scheduled and analyzed in one runtime and account", () => {
   const current = prepared("integrated.scalar.add");
   const account = createAccount(flowLimits);
   const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, callableEntriesAt: unexpected, calleeAt: unexpected,
@@ -72,7 +46,7 @@ test("real LowerMir output is discovered, scheduled, analyzed and handoff-verifi
   assert.equal(inventory.kind, "complete");
   const before = remainingWork(account);
   const result = convergeComponent({ analyzeStorageUse, analyzeBodyRound, environment: current.environment,
-    verification: current.verification, resources: { account, conditionRefusal } }, {
+    account, dispatchAt: null, entryPlacementAt: null }, {
     inventory: inventory.value, component: 0,
     members: [{ execution: current.execution, mir: current.mir, tir: current.program.tir, unit: current.unit }],
     outside: [], maximumIterations: 1, iterationRefusal: conditionRefusal });
@@ -105,11 +79,11 @@ test("the integrated convergence boundary preserves the original stop before rea
   const account = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
   const original = chargeWork(account, 1);
   const input = new Proxy({}, { get() { assert.fail("No member read after the original invocation stop."); } });
-  const result = convergeComponent({ resources: { account, conditionRefusal } }, input);
+  const result = convergeComponent({ account }, input);
   assert.equal(result.kind, "resource-limit");
   assert.equal(result, original);
   assert.equal(result, accountFailure(account));
-  assert.equal(convergeComponent({ resources: { account, conditionRefusal } }, input), result);
+  assert.equal(convergeComponent({ account }, input), result);
 });
 
 test("two real calls to the same outside execution retain and charge only one dependency key", async () => {
@@ -152,7 +126,7 @@ test("two real calls to the same outside execution retain and charge only one de
   for (const key of [...memberReads, ...rows.flatMap(row => [{ kind: "body", execution: row.dependent }, row.target]),
     outside.key, outside.answer.value.key]) assert.equal(admitSummaryIdentity(key, identities), null);
   const exact = 6 + 2 + 1 + 1 + 1 + InvocationAccount.stateOf(identities).entries;
-  const run = account => convergeComponent({ ...deps, resources: { ...deps.resources, account } }, { ...input, maximumIterations: 0 });
+  const run = account => convergeComponent({ ...deps, account }, { ...input, maximumIterations: 0 });
   const enough = createAccount({ ...flowLimits, maximumResultEntries: exact });
   assert.equal(run(enough) === input.iterationRefusal, true, "only one retained entry for the repeated outside key");
   assert.equal(accountFailure(enough) === input.iterationRefusal, true);

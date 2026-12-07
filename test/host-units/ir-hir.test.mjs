@@ -844,7 +844,6 @@ test("a named field receiver preserves its own alias and the field that supplied
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === body.body);
     assert.deepEqual(selected.mir.blocks.filter(row => row.terminator.kind === "check")
       .map(row => selected.mir.places[row.terminator.place].base.projection.kind), optional ? ["refined"] : []);
-    if (optional) assert.equal(selected.facts[0].refinements.refinements[0].kind, "proven");
   }
 });
 
@@ -1876,7 +1875,7 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
   const success = value => ({ kind: "copied", value });
   const original = { kind: "resource-limit", dimension: "work", maximum: 167 };
   const copy = (maximumWork, maximumCreatedRecords, stopAt = null) => {
-    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords,
       typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
     const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
     const admit = (work, records) => admitCheckedProjection(meter, work, records);
@@ -2135,7 +2134,7 @@ test("HIR copies the complete Checked constructor inventory through one paid pos
   const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
   const hold = value => ({ kind: "copied", value });
   const project = source => {
-    const meter = createInstantiationMeter({ maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 1,
+    const meter = createInstantiationMeter({ maximumWork: 100000, maximumCreatedRecords: 100000,
       typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
     const admit = (work, records) => admitCheckedProjection(meter, work, records);
     const read = () => admit(1, 0);
@@ -2819,7 +2818,7 @@ test("one admitted Checked content image retains detached roots and independent 
   const seen = [];
   const hold = value => ({ kind: "copied", value });
   const copy = (maximumWork, maximumCreatedRecords) => {
-    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords,
       typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
     const admit = (work, records) => admitCheckedProjection(meter, work, records);
     const result = product.copyCheckedContent(forest(), { admit, syntaxNode: node => {
@@ -2928,7 +2927,7 @@ test("an authentic syntax forest has exactly one consuming materialization", asy
 
   for (const [maximumWork, maximumCreatedRecords] of [[0, 100000], [100000, 0]]) {
     const forest = capture([body()]);
-    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords,
       typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
     const stopped = product.copyCheckedContent(forest, { admit: (work, records) => admitCheckedProjection(meter, work, records),
       get syntaxNode() { assert.fail("initial resource refusal cannot prepare a syntax node"); } });
@@ -2986,7 +2985,7 @@ test("Checked module, callable and formal receipts retain each acquired structur
   for (const field of ["modifiers", "typeParameters", "name", "parameters", "type", "fullSignature", "body"]) watch(callable, field, headers);
   watch(formalList, "loc", headers, "formal list range");
   watch(formalList.nodes, 0, headers, "formal list row");
-  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
   const hold = value => ({ kind: "copied", value });
   const invoke = (maximumRecords, finish) => {
@@ -3067,7 +3066,7 @@ test("Checked formal and binding defaults share their one admitted value and exa
     watch(node, "tsonic", `phase:${position}`);
     for (const field of ["role", "core", "value"]) watch(payload, field, `${field}:${position}`);
   }
-  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
   const hold = value => ({ kind: "copied", value });
   const run = bounds => {
@@ -3170,7 +3169,7 @@ test("Checked branch, operand and annotation slots are read once before the comp
   const type = watch(annotated, "type", "annotation");
   for (const field of ["condition", "questionToken", "whenTrue", "colonToken", "whenFalse"])
     watch(conditional, field, field);
-  const defaults = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+  const defaults = { maximumWork: 10000, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
   const hold = value => ({ kind: "copied", value });
   const run = limits => {
@@ -3278,7 +3277,7 @@ test("Checked control flow seals authored operands, clause lists and exception r
   watch(caught, "variableDeclaration", "catch variable");
   watch(caught, "block", "catch block");
   const finalizer = watch(guarded, "finallyBlock", "finally block");
-  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
   const hold = value => ({ kind: "copied", value });
   const run = bounds => {
@@ -3373,7 +3372,7 @@ test("Checked declaration and type recipes retain the actual lists, named argume
   watch(initialized, "name", "member name");
   watch(initialized, "postfixToken", "member postfix");
   const initializer = watch(initialized, "initializer", "member initializer");
-  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
   const hold = value => ({ kind: "copied", value });
   const run = bounds => {
@@ -3419,7 +3418,7 @@ test("Block and Binary materialize only actual paid fields, not post-admission g
   const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
   const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const fixture = await loadFrontFixture();
-  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords,
     typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
   const hold = value => ({ kind: "copied", value });
   function run(present, maximumWork, maximumRecords, hostile) {

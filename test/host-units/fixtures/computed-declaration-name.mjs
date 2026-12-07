@@ -118,7 +118,6 @@ export async function checkParenthesizedComputedDeclarationNames() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
-  const { verifyDeclarationNames } = await import("../../../packages/host/dist/ir-tir/verify-instances.js");
   const source = 'export interface Shape { [( ("packed") )]: boolean; }'
     + 'export function echo(value: boolean): boolean { return ((value)); }';
   const input = analysisInput(fixture, "sdk-minimal", source, ["echo"]);
@@ -165,14 +164,9 @@ export async function checkParenthesizedComputedDeclarationNames() {
   const [checkedShape] = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
   const checkedProperty = checkedShape.members.nodes[0];
   const checkedName = checkedProperty.name;
-  const original = new Map([[checkedProperty.id, checkedProperty], [checkedName.id, checkedName]]);
-  const diagnostics = [];
-  const emit = (rule, node) => diagnostics.push([rule, node.id]);
-  const falseExecution = { ...outer, tsonic: executing.tsonic };
-  const falseName = { ...name, expression: falseExecution };
-  verifyDeclarationNames([{ ...property, name: falseName }, falseName, { ...executing, tsonic: role }], original,
-    { read: () => null, test: () => null, stop: () => null }, () => null, emit);
-  assert.deepEqual(diagnostics, [["occurrence-role", outer.id], ["occurrence-role", executing.id]]);
+  assert.equal(checkedName.id, name.id);
+  assert.equal(checkedName.expression.id, outer.id);
+  assert.equal(checkedName.expression.expression.expression.id, literal.id);
 }
 
 export async function checkCallShapedComputedDeclarationName() {
