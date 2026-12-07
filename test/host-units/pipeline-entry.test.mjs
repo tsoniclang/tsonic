@@ -11208,6 +11208,7 @@ test("re-exported static storage is exposed by its declaring module even when a 
 test("checked dependency diagnostics follow exact required executions, not package capture", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const root = "/project/node_modules/dependency";
   const name = "dependency";
   const module = fixture.moduleOf(fixture.packageOf(root), "index.ts");
@@ -11224,6 +11225,10 @@ test("checked dependency diagnostics follow exact required executions, not packa
       extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.ts" }) },
       externalEntries: [{ module: input.snapshot.entryPoint, name: "run" }],
       otherPackages: [{ root, name, modules: { "index.ts": ["source", dependency, false] } }] });
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const original = captured.value.modules.find(row => row.module.module === module).module.checkerDiagnostics;
+    assert.deepEqual(original.map(row => row.code.rendered), broken ? ["TS2304", "TS2304"] : ["TS2304"]);
     const result = analyzeHostProgram(input);
     if (use === "call" && broken) {
       assert.equal(result.kind, "refused");
@@ -11233,8 +11238,8 @@ test("checked dependency diagnostics follow exact required executions, not packa
     }
     assert.equal(result.kind, "ok", use);
     const chapter = result.value.modules.find(row => row.module === module);
-    const checked = result.value.index.modules.find(row => row.module === module);
-    assert.equal(checked.checkerDiagnostics.length, broken ? 2 : 1);
+    const published = result.value.index.modules.find(row => row.module === module);
+    assert.equal("checkerDiagnostics" in published, false);
     assert.deepEqual(result.diagnostics, []);
     assert.equal(chapter.tree.kind, use === "type" ? "checked-root" : "ready-root");
     if (use === "type") assert.equal(chapter.bodies.length, 0);

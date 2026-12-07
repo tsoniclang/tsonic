@@ -1,4 +1,3 @@
-import type { Diagnostic } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
 import type { HirModuleBinding, HirModuleExport } from "../ir-hir/contract.js";
 import type { ArtifactBindings, ConstValue, ConstantReference, DeclarationRequest, Execution, TypeTable } from "../ir-types/contract.js";
@@ -29,7 +28,6 @@ export interface ModuleRecord {
   readonly items: readonly DefinitionNode[];
   readonly exports: readonly HirModuleExport[];
   readonly bindings: readonly HirModuleBinding[];
-  readonly checkerDiagnostics: readonly Diagnostic[];
 }
 
 export type SignatureRecord = {

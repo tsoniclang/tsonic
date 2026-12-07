@@ -94,8 +94,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       if (decoded.kind !== "decoded") return fail("A checked module retains its actual qualified package identity.");
       const items = [...module.items, { definition: module.tree.tsonic.definition, node: module.tree.id }]
         .sort((left, right) => compareText(left.definition, right.definition));
-      return { module: module.module, package: decoded.value.package, items, exports: module.exports,
-        bindings: module.bindings, checkerDiagnostics: module.checkerDiagnostics };
+      return { module: module.module, package: decoded.value.package, items, exports: module.exports, bindings: module.bindings };
     }), types: viewTypes(source.types), signatures: [...signatures.values()],
     metadata: analysis.metadata, constants: analysis.constants,
     initialization: analysis.initialization,

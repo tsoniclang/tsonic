@@ -17,7 +17,6 @@ const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeNames = [
   "canonical-phase",
   "canonical-syntax",
-  "canonical-types",
   "chapter-projection",
   "index",
   "instantiate-construction",
@@ -31,7 +30,7 @@ const runtimeNames = [
   "specialization-work",
   "work",
 ];
-const typeOnlyNames = ["contract", "data", "work-data"];
+const typeOnlyNames = ["canonical-types", "contract", "data", "work-data"];
 const sourceFiles = [...typeOnlyNames, ...runtimeNames].map(name => `packages/host/src/ir-program/${name}.ts`);
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-program/${name}.js`));
 const session = new Session();
@@ -468,6 +467,7 @@ test("Program publishes the actual ready arenas, operations and default entries"
   const { index, modules } = accepted.value;
   assert.equal(index.types === typeProduct.viewTypes(checked.value.types), true);
   for (const retired of ["dependencyInventory", "summaries", "bodies", "diagnostics"]) assert.equal(retired in index, false, retired);
+  assert.equal(index.modules.some(module => "checkerDiagnostics" in module), false);
   assert.equal(index.initialization === analyzed.value.initialization, true);
   const main = modules.find(module => module.module === input.snapshot.entryPoint);
   assert.equal(main.tree === typed.value.modules.get(main.module).tree, true);
