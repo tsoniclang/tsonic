@@ -1170,7 +1170,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       const dispatched = dispatch?.value?.target;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance
-        : call.callee.kind === "virtual" || call.callee.kind === "accessor" || call.callee.kind === "indirect"
+        : role !== null
           ? dispatched?.kind === "body" ? dispatched.execution.instance : null
         : call.callee.kind === "direct" ? call.callee.resolution.activation : null;
       if (selected !== null) {
@@ -1221,7 +1221,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
         const actual = call.receiver?.kind === "place" ? readOriginsAt(activation.node, call.receiver.place) : null;
         if (actual !== null && typeof actual !== "number") return actual;
         if (actual === null || receiver !== actual) {
-          const stop = report("cross-owner-qualified", site, call.callee.kind === "virtual"
+          const stop = report("cross-owner-qualified", site, role !== null
             ? "A dispatch activation retains its actual physical receiver argument."
             : "A construction activation retains its actual physical receiver argument.");
           if (stop !== null) return stop;

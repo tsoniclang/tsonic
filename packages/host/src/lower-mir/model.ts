@@ -162,7 +162,7 @@ export type Work =
   | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }
-  | { readonly kind: "indexed-for-of"; readonly node: ForOfStatement<TypedPhase> }
+  | { readonly kind: "for-of"; readonly node: ForOfStatement<TypedPhase> }
   | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | Discard

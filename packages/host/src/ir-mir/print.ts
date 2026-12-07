@@ -1,5 +1,5 @@
 import type { DefId, LocalId, Origin, NodeRef } from "../ids/contract.js";
-import type { ArtifactBindings, PlacePassingMode } from "../ir-types/contract.js";
+import type { ArtifactBindings, IteratorCallRole, IteratorExecutionRole, IteratorReadRole, PlacePassingMode } from "../ir-types/contract.js";
 import type { LogicalCapture } from "../ir-infer/contract.js";
 import type {
   MirAggregate, MirAggregateField, MirBlock, MirBody, MirCallArgument, MirCallee,
@@ -350,8 +350,17 @@ export function createBodyWire(): Wire<MirBody> {
       field("resolution", () => indirectCalleeWire, value => value.resolution, resolution => finish(() => ({ kind: "indirect", operand, resolution })))));
   const virtualCallee = record<MirCallee & { readonly kind: "virtual" }>("virtual", () =>
     field("slot", () => virtualCalleeWire, value => value.slot, slot => finish(() => ({ kind: "virtual", slot }))));
+  const methodRole = literals<IteratorCallRole>(["acquire", "next", "close"]);
+  const resultRole = record<IteratorReadRole>("IteratorReadRole", () =>
+    field("arm", () => numberWire, role => role.arm, arm =>
+      field("member", () => literals(["done", "value"]), role => role.member, member => finish(() => ({ arm, member })))));
+  const iteratorRole: Wire<IteratorExecutionRole> = {
+    words: resultRole.words,
+    write: (role, path, next) => typeof role === "string" ? methodRole.write(role, path, next) : resultRole.write(role, path, next),
+    read: (reader, next) => reader.literalOrRecord(() => methodRole.read(reader, next), () => resultRole.read(reader, next)),
+  };
   const iteratorCallee = record<Extract<MirCallee, { readonly kind: "iterator" }>>("iterator", () =>
-    field("role", () => literals(["acquire", "next", "close"]), value => value.role, role =>
+    field("role", () => iteratorRole, value => value.role, role =>
       field("selection", () => iteratorCallWire, value => value.selection, selection => finish(() => ({ kind: "iterator", role, selection })))));
   const accessorCallee = record<Extract<MirCallee, { readonly kind: "accessor" }>>("accessor", () =>
     field("role", () => literals(["getter", "setter"]), value => value.role, role =>

@@ -412,7 +412,7 @@ export function finishPatternValue(lowering: Lowering, pattern: BindingPattern<T
   return assignTuplePattern(lowering, pattern, source.operand.place);
 }
 
-export function bindIndexedTuple(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId, lexical: boolean): boolean {
+export function bindIterationTuple(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId, lexical: boolean): boolean {
   if (pattern.kind !== "ArrayBindingPattern") return callerDefect("an indexed tuple requires its actual fixed array pattern", pattern.origin);
   const destination = preparePatternBindings(lowering, pattern, lexical);
   return destination === null ? false : !destination || assignTuplePattern(lowering, pattern, place);

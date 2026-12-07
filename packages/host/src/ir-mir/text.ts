@@ -31,6 +31,7 @@ export interface TextReader {
   readonly literals: <Value extends string, Result>(
     values: readonly Value[], next: (value: Value) => ReadStep<Result>,
   ) => ReadStep<Result>;
+  readonly literalOrRecord: <Result>(literal: () => ReadStep<Result>, record: () => ReadStep<Result>) => ReadStep<Result>;
   readonly record: <Result>(label: string, next: () => ReadStep<Result>) => ReadStep<Result>;
   readonly field: <Result>(
     name: string, previous: ReadonlySet<string>, first: boolean,

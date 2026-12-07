@@ -1744,10 +1744,17 @@ export function verifyValues(
           if (!admitWork(meter, 6)) return result;
           const { role, selection } = terminator.callee;
           const syntax = sourceNode?.node;
-          const calls = syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "iterator" ? syntax.tsonic.calls : null;
+          const plan = syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "iterator" ? syntax.tsonic : null;
+          const calls = plan?.calls ?? null;
           if (!signatureReference(selection.signature, site) || !signatureReference(selection.endpoint.signature, site)) return result;
           const signature = context.types.signatures[selection.signature];
-          const receiverType = calls === null ? null : role === "acquire" ? calls.receiver : context.types.signatures[calls.acquire.signature]?.result;
+          let receiverType: TyId | undefined;
+          if (plan !== null && typeof role !== "string") {
+            if (!admitWork(meter, 5)) return result;
+            const arms = plan.results;
+            const ordinal = role.arm;
+            if (densePosition(ordinal, arms.length)) receiverType = arms[ordinal]?.type;
+          } else if (calls !== null) receiverType = role === "acquire" ? calls.receiver : context.types.signatures[calls.acquire.signature]?.result;
           if (terminator.receiver?.kind !== "place" || receiverType == null) report("call-receiver-exact", site);
           else match(operandType(terminator.receiver, site), receiverType, "call-receiver-exact", site);
           if (calls !== null) {
@@ -1757,15 +1764,22 @@ export function verifyValues(
               if (source === undefined) report("operation-selected", site);
               else if (!verifySourceOperand(source, terminator.receiver, terminator, site)) return result;
             }
-            const place = role === "acquire" ? terminator.destination : terminator.receiver?.kind === "place" ? terminator.receiver.place : null;
-            const location = place === null ? undefined : places.get(place);
-            if (location?.direct !== true || location.root?.role.kind !== "temporary") report("call-receiver-exact", site);
-            else if (role === "acquire") {
-              const holder = receiverHolder(location.root.id);
-              if (holder === null || !admitWork(meter, 2)) return result;
-              if (holder.loaded !== null) report("receiver-stable", site);
-              else holder.loaded = { node: terminator.tir.node, local: null, block, statement: null };
-            } else if (!retainExpressionUse(location.root.id, terminator.tir.node, null, site, terminator)) return result;
+            if (role !== "acquire") {
+              const location = terminator.receiver?.kind === "place" ? places.get(terminator.receiver.place) : undefined;
+              if (location?.direct !== true || location.root?.role.kind !== "temporary") report("call-receiver-exact", site);
+              else if (!retainExpressionUse(location.root.id, terminator.tir.node, null, site, terminator)) return result;
+            }
+            if (role === "acquire" || role === "next") {
+              if (role === "next" && !admitWork(meter, 3)) return result;
+              const location = terminator.destination === null ? undefined : places.get(terminator.destination);
+              if (location?.direct !== true || location.root?.role.kind !== "temporary") report("call-receiver-exact", site);
+              else {
+                const holder = receiverHolder(location.root.id);
+                if (holder === null || !admitWork(meter, 2)) return result;
+                if (holder.loaded !== null) report("receiver-stable", site);
+                else holder.loaded = { node: terminator.tir.node, local: null, block, statement: null };
+              }
+            }
           }
           if (signature === undefined) break;
           if (terminator.destination !== null) match(placeType(terminator.destination, site), signature.result, "call-destination-type", site);
@@ -2025,7 +2039,8 @@ export function verifyValues(
     if ("iterator" in use && use.iterator.callee.kind === "iterator" && use.iterator.callee.role !== "acquire") {
       if (!admitWork(meter, 4)) return result;
       const producer = loaded?.block.terminator;
-      if (loaded?.statement !== null || producer?.kind !== "call" || producer.callee.kind !== "iterator" || producer.callee.role !== "acquire"
+      const required = typeof use.iterator.callee.role === "string" ? "acquire" : "next";
+      if (loaded?.statement !== null || producer?.kind !== "call" || producer.callee.kind !== "iterator" || producer.callee.role !== required
         || producer.destination === null || use.iterator.receiver?.kind !== "place"
         || producer.destination !== use.iterator.receiver.place || loaded.node !== use.node) {
         report("call-receiver-exact", use.site);

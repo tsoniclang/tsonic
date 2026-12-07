@@ -47,8 +47,7 @@ export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state
     const place = capture.place;
     return resolve(readCapture(place), place);
   }
-  if (producer.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction"
-    || call.callee.kind === "virtual" || call.callee.kind === "accessor" || call.callee.kind === "indirect"))
+  if (producer.kind === "parameter" && call.callee.kind !== "body")
     return readParameter(producer.index, resolve);
   if (producer.kind === "receiver" && hasPhysicalReceiver(call))
     return resolve(receiver ?? frontier(call, "An incoming receiver requires the actual construction reference."), receiverPlace);

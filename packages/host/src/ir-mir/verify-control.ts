@@ -1140,7 +1140,29 @@ export function verifySelections(
         const role = selected.role;
         const syntax = source?.node;
         const calls = syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "iterator" ? syntax.tsonic.calls : null;
-        const expected = calls === null ? null : role === "close" ? calls.close?.call ?? null : calls[role];
+        let expected: IteratorCallDecision | null = null;
+        if (calls !== null && typeof role === "string") expected = role === "close" ? calls.close?.call ?? null : calls[role];
+        else if (calls !== null && typeof role !== "string") {
+          if (!admit(4)) return violations;
+          const reads = calls.reads;
+          const { arm, member } = role;
+          let start = 0;
+          let end = reads.length;
+          while (start < end) {
+            if (!admit(3)) return violations;
+            const middle = start + Math.floor((end - start) / 2);
+            const read = reads[middle];
+            if (read === undefined) break;
+            const ordinal = read.arm;
+            if (Object.is(ordinal, arm) && read.member === member) {
+              if (!admit(1)) return violations;
+              expected = read.getter;
+              break;
+            }
+            if (ordinal < arm || ordinal === arm && member === "value") start = middle + 1;
+            else end = middle;
+          }
+        }
         const actual = selected.selection;
         let exact = expected !== null && call.step === null;
         if (expected !== null && expected !== actual) {

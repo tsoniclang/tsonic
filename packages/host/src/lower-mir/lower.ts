@@ -14,7 +14,7 @@ import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
-import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIndexedForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
+import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
@@ -211,7 +211,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "narrow" ? narrow(lowering, next.node, next.narrowing)
             : next.kind === "label-end" ? endLabel(lowering, next.node, next.scope)
               : next.kind === "for" ? enterFor(lowering, next)
-                : next.kind === "indexed-for-of" ? enterIndexedForOf(lowering, next.node)
+                : next.kind === "for-of" ? enterForOf(lowering, next.node)
                 : next.kind === "for-end" ? endFor(lowering, next)
                   : next.kind === "for-next" ? nextFor(lowering, next)
                     : next.kind === "discard" ? discard(lowering, next)
@@ -373,8 +373,8 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
     }
     case "IfStatement": return scheduleCondition(lowering, node.expression, { kind: "if", node });
     case "ForOfStatement":
-      if (node.tsonic.role !== "indexed") return notLoweredYet("a selected executable iterator protocol", node.origin);
-      lowering.work.push({ kind: "indexed-for-of", node }, { kind: "expression", node: node.expression });
+      if (node.tsonic.role === "protocol") return notLoweredYet("a selected executable iterator protocol", node.origin);
+      lowering.work.push({ kind: "for-of", node }, { kind: "expression", node: node.expression });
       return true;
     case "SwitchStatement":
       lowering.work.push({ kind: "switch", node }, { kind: "expression", node: node.expression });

@@ -1,3 +1,4 @@
+import type { IteratorExecutionRole } from "../ir-types/contract.js";
 import type {
   MirAggregate, MirCallArgument, MirCallee, MirCopyRefusal, MirCopyResult, MirOperand, MirPlaceBase, MirRvalue, MirStatement, MirTerminator,
   ProjectMirValues,
@@ -87,7 +88,9 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
       case "accessor": return ops.accessorCallee(value);
       case "iterator": return ops.record(3, () => {
         const role = value.role;
-        return then(ops.iteratorCall(value.selection), selection => copied({ kind: "iterator", role, selection }));
+        const projected = typeof role === "string" ? copied(role)
+          : ops.record<IteratorExecutionRole>(2, () => copied({ arm: role.arm, member: role.member }));
+        return then(projected, role => then(ops.iteratorCall(value.selection), selection => copied({ kind: "iterator", role, selection })));
       });
       case "body": return ops.record(3, () => then(ops.instance(value.instance), instance =>
         copied({ kind: "body", instance, captures: value.captures })));

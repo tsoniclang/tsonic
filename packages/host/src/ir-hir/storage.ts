@@ -193,19 +193,20 @@ interface InferredInputOwner {
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
 function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId | null,
-  offeredBody: BodyId | null, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
-  if (declaration?.kind !== "FunctionDeclaration") return null;
+  offeredBody: BodyId | null, role: "api-body" | "api-signature", read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  if (declaration?.kind !== "FunctionDeclaration" && declaration?.kind !== "MethodDeclaration"
+    && declaration?.kind !== "MethodSignature" && declaration?.kind !== "GetAccessor") return null;
   const details = declaration.tsonic;
   if (details.definition !== identity) return null;
   const body = details.body;
-  if (body === null || offeredBody !== null && body !== offeredBody || !ordinaryObjectRepresentation(details.core)) return null;
+  if ((role === "api-body") !== (body !== null) || offeredBody !== null && body !== offeredBody || !ordinaryObjectRepresentation(details.core)) return null;
   const endpoints = details.signatures;
   if (endpoints.length !== 1 || !read.admit(1, 0)) return null;
   const actual = endpoints[0];
-  if (actual?.role !== "api-body" || actual.declaration !== identity || actual.body !== body
+  if (actual?.role !== role || actual.declaration !== identity || actual.body !== body
     || signature !== null && actual.signature !== signature || !read.admit(1, 0)) return null;
-  if (offeredBody === null) {
-    if (!read.admit(3, 0) || declaration.asteriskToken !== null || declaration.typeParameters !== null) return null;
+  if (offeredBody === null && role === "api-body") {
+    if (declaration.kind !== "FunctionDeclaration" || !read.admit(3, 0) || declaration.asteriskToken !== null || declaration.typeParameters !== null) return null;
     const modifiers = declaration.modifiers?.nodes;
     if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
       if (!read.admit(1, 0)) return null;
@@ -271,7 +272,7 @@ function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed:
     definitions = reached.target.value.definitions;
   } else return null;
   if (definitions.length !== 1 || !admit(1 + definition.length, 0) || definitions[0] !== definition) return null;
-  return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, read);
+  return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, "api-body", read);
 }
 
 function qualifySourceAllocation(expression: Extract<HirNode, { readonly kind: "NewExpression" }>,
@@ -542,10 +543,10 @@ export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = (body,
     holding.receiver !== storage ? null : presence === null ? "reference" : "reference-optional", body, local, read), read);
 
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (declaration, endpoint, result, read) => {
-  if (!read.admit(1, 0) || endpoint.role !== "api-body") return null;
+  if (!read.admit(1, 0) || endpoint.role === "advertised") return null;
   const body = endpoint.body;
-  if (body === null) return null;
-  const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, read);
+  if ((endpoint.role === "api-body") !== (body !== null)) return null;
+  const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, endpoint.role, read);
   const storage = referenceResultStorage(annotation, result, read);
   return storage == null ? null : storage === "reference" ? storage : "reference-optional";
 };
@@ -570,7 +571,7 @@ export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf 
   const statement = read.nodeOf({ kind: "body", value: { body: bodyId, node: parent } });
   if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
   const declaration = read.itemOf(owner);
-  const declared = authoredResultAnnotation(declaration, owner, null, bodyId, read);
+  const declared = authoredResultAnnotation(declaration, owner, null, bodyId, "api-body", read);
   if (declared?.id !== annotation.node) return null;
   const storage = referenceResultStorage(declared, to, read);
   if (storage == null || storage === "reference" || !read.admit(1, 0)) return null;

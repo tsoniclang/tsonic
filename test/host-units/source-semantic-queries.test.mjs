@@ -7151,6 +7151,60 @@ test("declared iterator result getters retain separate zero-provided entries at 
   }
 });
 
+test("a selected synchronous loop calls its getters on the successful next result in the published MIR", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "es2024", `class Step {
+      get done():false {return false;} get value():boolean {return true;}
+    }
+    class Cursor { next():Step {return new Step();} }
+    class Stream { [Symbol.iterator]():Cursor {return new Cursor();} }
+    export function run():boolean { const stream=new Stream(); for (const item of stream) return item; return false; }`, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const index = result.value.index;
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const decoded = parseModuleBodies(index, printModuleBodies(index, chapter));
+  assert.equal(decoded.kind, "parsed");
+  const selected = decoded.value.bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(";run]"));
+  const loop = selected.tir.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+  const calls = selected.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "iterator");
+  assert.deepEqual(calls.map(call => call.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  assert.equal(calls.every(call => call.tir.node === loop.id && call.arguments.length === 0 && call.unwind.kind === "escape"), true);
+  assert.deepEqual(calls.slice(1).map(call => call.receiver.place), [calls[0].destination, calls[1].destination, calls[1].destination]);
+});
+
+test("a synchronous iterator's dynamic done bypasses value and a continue repeats next, not acquisition", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    class Step { get done():boolean {return false;} get value():boolean {return true;} }
+    class Cursor { next():Step {return new Step();} }
+    class Stream { [Symbol.iterator]():Cursor {return new Cursor();} }
+    export function run():boolean { const stream = new Stream();
+      for (const item of stream) { if (item) continue; break; } return false; }`, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const { blocks, constants } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]")).mir;
+  const [acquire, next, done, value] = blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "iterator");
+  assert.deepEqual([acquire, next, done, value].map(term => term.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  const successor = id => blocks[id].terminator;
+  const testDone = successor(done.next), testItem = successor(value.next);
+  assert.equal(successor(acquire.next) === next && successor(next.next) === done, true);
+  assert.equal(testDone.kind, "switch");
+  assert.deepEqual(testDone.operand, { kind: "place", place: done.destination });
+  assert.deepEqual(constants[testDone.targets[0].constant].value, { kind: "literal", value: { kind: "boolean", value: true } });
+  assert.equal(successor(testDone.otherwise) === value, true);
+  const completed = successor(testDone.targets[0].target);
+  assert.equal(completed.kind, "goto");
+  assert.equal(successor(completed.target).kind, "return");
+  assert.equal(testItem.kind, "switch");
+  assert.equal(successor(testItem.targets[0].target).target, acquire.next);
+  assert.equal(successor(testItem.otherwise).target, completed.target);
+});
+
 test("iterator dependencies belong to the loop, its acquired receiver and the actual per-role execution", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -245,6 +245,10 @@ function createReader(source: string, start: number): { readonly reader: TextRea
   const reader: TextReader = {
     string, number, bigint, boolean,
     literals: literal,
+    literalOrRecord: (literal, record) => {
+      space();
+      return source.charAt(offset) === '"' ? literal() : record();
+    },
     identity,
     record: (label, next) => word([label], () => punctuation("(", next)),
     field: (required, previous, first, next) => first ? fieldName(required, previous, next)

@@ -5,7 +5,7 @@ import { admitIntegerKey, boundProducerId, encodeKey, producerId, projectionPath
 import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Producer, Projection, ProjectionPath, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
-import { visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
+import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
 import type { Identifier, NonNullExpression, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
@@ -355,10 +355,20 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
   if (statement.kind === "call") {
     const fields = chargeWork(account, 4);
     if (fields !== null) return fields;
-    if (statement.callee.kind !== "direct" || statement.destination === null) return { kind: "complete", value: null };
+    if (statement.destination === null) return { kind: "complete", value: null };
     const place = input.mir.places[statement.destination];
     if (place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };
+    if (statement.callee.kind !== "direct") {
+      const role = mirDispatchRoleOf(statement.callee);
+      if (role === null) return { kind: "complete", value: null };
+      const paid = chargeWork(account, 2);
+      if (paid !== null) return paid;
+      const reached = deps.dispatchAt(statement.tir, role);
+      if (reached.kind !== "complete" || reached.value === null) return reached.kind === "complete" ? { kind: "complete", value: null } : reached;
+      const keep = chargeResultEntries(account, 1);
+      return keep ?? deps.sourceCallResultOf(account, { dispatched: reached.value, result: local.storage });
+    }
     const ready = source();
     if (ready.kind !== "complete") return ready;
     const node = ready.value.get(statement.tir.node);

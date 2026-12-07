@@ -52,10 +52,10 @@ test("decoded MIR iterator callees preserve each actual method but cannot execut
   }
 });
 
-test("iterator next and close require their own saved acquisition across equal-typed nested loops", async () => {
+test("iterator methods and result getters require their own successful producer across equal-typed nested loops", async () => {
   const owner = await selectedMirOwner(`
-    interface Value {done:false; value:boolean} interface End {done:true; value:undefined}
-    interface Cursor {next():Value|End; return():End} interface Stream {[Symbol.iterator]():Cursor}
+    interface Value {get done():false; get value():boolean} interface End {done:true; value:undefined}
+    interface Cursor {next():Value; return():End} interface Stream {[Symbol.iterator]():Cursor}
     export function pair(left:Stream,right:Stream,flag:boolean):boolean {
       for (const first of left) { for (const second of right) { return flag; } } return flag;
     }`, ["pair"]);
@@ -74,7 +74,8 @@ test("iterator next and close require their own saved acquisition across equal-t
   const blocks = [];
   const site = node => ({ tir: { body: tir.body, node: node.id }, origin: node.origin });
   const emit = (loop, role, receiver) => {
-    const selection = role === "close" ? loop.tsonic.calls.close.call : loop.tsonic.calls[role];
+    const selection = typeof role !== "string" ? loop.tsonic.calls.reads.find(read => read.arm === role.arm && read.member === role.member).getter
+      : role === "close" ? loop.tsonic.calls.close.call : loop.tsonic.calls[role];
     const storage = context.types.signatures[selection.signature].result;
     const destination = role === "close" ? null : places.length;
     if (destination !== null) {
@@ -88,9 +89,13 @@ test("iterator next and close require their own saved acquisition across equal-t
     return destination;
   };
   const outerCursor = emit(outer, "acquire", 0);
-  emit(outer, "next", outerCursor);
+  const outerResult = emit(outer, "next", outerCursor);
   const innerCursor = emit(inner, "acquire", 1);
-  emit(inner, "next", innerCursor);
+  const innerResult = emit(inner, "next", innerCursor);
+  const done = { arm: 0, member: "done" };
+  const value = { arm: 0, member: "value" };
+  emit(inner, done, innerResult);
+  emit(inner, value, innerResult);
   emit(inner, "close", innerCursor);
   emit(outer, "close", outerCursor);
   blocks.push({ ...site(returned), id: blocks.length, statements: [],
@@ -112,7 +117,7 @@ test("iterator next and close require their own saved acquisition across equal-t
     assert.equal(verify({ ...image, blocks: crossed }).some(row => row.rule === "operation-selected" && row.site.block === id), true,
       `authored iterable at block ${id}`);
   }
-  for (const [id, peer] of [[1, innerCursor], [3, outerCursor], [4, outerCursor], [5, innerCursor]]) {
+  for (const [id, peer] of [[1, innerCursor], [3, outerCursor], [4, outerResult], [5, outerResult], [6, outerCursor], [7, innerCursor]]) {
     const crossed = blocks.map(row => row.id !== id ? row : { ...row,
       terminator: { ...row.terminator, receiver: { kind: "place", place: peer } } });
     assert.equal(verify({ ...image, blocks: crossed }).some(row => row.rule === "call-receiver-exact" && row.site.block === id), true, `role at block ${id}`);
@@ -125,11 +130,16 @@ test("iterator next and close require their own saved acquisition across equal-t
   const missing = verify({ ...image, blocks: duplicate });
   assert.equal(missing.some(row => row.rule === "effect-site-unique" && row.site.block === 2), true);
   assert.equal(missing.some(row => row.rule === "call-receiver-exact" && row.site.block === 3), true);
-  for (const [id, consumer] of [[0, 1], [2, 3]]) {
+  for (const [id, consumer] of [[0, 1], [2, 3], [3, 4]]) {
     const converged = blocks.map(row => row.id !== id ? row : { ...row,
       terminator: { ...row.terminator, unwind: { kind: "handler", target: consumer, exception: null } } });
     assert.equal(verify({ ...image, blocks: converged }).some(row => row.rule === "call-receiver-exact" && row.site.block === consumer),
-      true, `failed acquisition at block ${id}`);
+      true, `failed iterator producer at block ${id}`);
+  }
+  for (const role of [value, { ...done, arm: 1 }, { ...done, arm: -0 }]) {
+    const wrong = blocks.map(row => row.id !== 4 ? row : { ...row, terminator: { ...row.terminator,
+      callee: { ...row.terminator.callee, role } } });
+    assert.equal(verify({ ...image, blocks: wrong }).some(issue => issue.rule === "operation-selected" && issue.site.block === 4), true);
   }
 });
 

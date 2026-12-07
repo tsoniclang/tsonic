@@ -989,7 +989,10 @@ export function verifyLaws(
       case "call": {
         if (terminator.callee.kind === "iterator") {
           if (!admitWork(meter, 1)) return violations;
-          if (terminator.callee.role === "acquire") {
+          const role = terminator.callee.role;
+          if (typeof role !== "string" && !admitWork(meter, 2)) return violations;
+          occurrence = typeof role === "string" ? `iterator:${role}` : `iterator:${role.arm}:${role.member}`;
+          if (role === "acquire" || role === "next") {
             if (!admitWork(meter, 6)) return violations;
             const base = terminator.destination === null ? undefined : body.places[terminator.destination]?.base;
             const owner = base?.kind === "local" ? body.locals[base.local] : undefined;
@@ -1003,7 +1006,7 @@ export function verifyLaws(
         occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}`
           : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}`
           : terminator.callee.kind === "accessor" ? `accessor:${terminator.callee.role}`
-          : terminator.callee.kind === "iterator" ? `iterator:${terminator.callee.role}`
+          : terminator.callee.kind === "iterator" ? occurrence
             : terminator.callee.kind === "indirect" ? "call:indirect" : `call:${callee}`;
         break;
       }

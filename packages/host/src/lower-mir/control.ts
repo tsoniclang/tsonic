@@ -1,14 +1,16 @@
 import type { BlockId, ConstId, PlaceId, TyId } from "../ids/contract.js";
-import type { CaseClause, DefaultClause } from "../ir-hir/contract.js";
+import type { CaseClause, DefaultClause, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import type { IteratorCallDecision } from "../ir-infer/contract.js";
+import type { IteratorExecutionRole } from "../ir-types/contract.js";
 import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
-import type { MirOperand, MirRvalue, MirStatement } from "../ir-mir/contract.js";
-import type { TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { MirCallArgument, MirOperand, MirRvalue, MirStatement } from "../ir-mir/contract.js";
+import type { ConversionDecision, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { rawValueTypeOf as rawType } from "../ir-tir/index.js";
-import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, LoopContinuation, Lowering, ProtectedScope, SwitchDispatch, SwitchTarget, Work } from "./model.js";
+import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, LocalScope, LoopContinuation, Lowering, ProtectedScope, SwitchDispatch, SwitchTarget, Work } from "./model.js";
 import { callerDefect, executingValue, failure, notLoweredYet, siteOf } from "./model.js";
 import { booleanControl, logicalCondition } from "./condition.js";
-import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveRead, temporary } from "./operands.js";
-import { beginLocalScope, bindIndexedTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals } from "./bindings.js";
+import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveRead, temporary } from "./operands.js";
+import { beginLocalScope, bindIterationTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals, unwindToHandler } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
 import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
 
@@ -645,15 +647,16 @@ export function enterFor(lowering: Lowering, { node, headerScope }: Extract<Work
   return true;
 }
 
-export function enterIndexedForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>): boolean {
+export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>): boolean {
   const { state, body } = lowering;
   const plan = node.tsonic;
   const initializer = node.initializer;
-  if (plan.role !== "indexed" || node.awaitModifier !== null || initializer.kind !== "VariableDeclarationList")
-    return notLoweredYet("a for-of without its actual synchronous native index and binding", node.origin);
+  if (plan.role === "protocol" || node.awaitModifier !== null || initializer.kind !== "VariableDeclarationList")
+    return notLoweredYet("a for-of without its selected synchronous iteration and binding", node.origin);
   const declaration = initializer.declarations.nodes[0];
   if (initializer.declarations.nodes.length !== 1 || declaration === undefined || initializer.tsonic.role !== "ordinary")
-    return callerDefect("an indexed for-of must retain one actual iteration binding", node.origin);
+    return callerDefect("a for-of must retain one actual iteration binding", node.origin);
+  if (plan.role === "iterator") return enterProtocolLoop(lowering, node, initializer, declaration);
   const element = plan.index.read;
   const value = popOperand(lowering, failure("an indexed for-of has no evaluated receiver", node.origin));
   if (element === null || value.storage !== plan.index.receiver || plan.index.write !== null)
@@ -698,28 +701,123 @@ export function enterIndexedForOf(lowering: Lowering, node: ForOfStatement<Typed
   loop.scope.exit = done;
   enterBlock(state, next);
   const bodyScope = beginLocalScope(lowering);
+  if (!bindIterationValue(lowering, node, initializer, declaration, bodyScope, element, place, plan.storage, plan.conversion)) return false;
+  if (!emitStatement(state, { ...site, kind: "assign", place: cursor,
+      value: { kind: "binary", operation: plan.advance, left: operand, right: one }, step: null })) return false;
+  lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
+    { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });
+  return true;
+}
+
+function bindIterationValue(lowering: Lowering, node: ForOfStatement<TypedPhase>, initializer: VariableDeclarationList<TypedPhase>,
+  declaration: VariableDeclaration<TypedPhase>, bodyScope: LocalScope, element: TyId, place: PlaceId, storage: TyId, conversion: ConversionDecision): boolean {
   const lexical = initializer.flags.includes("Let") || initializer.flags.includes("Const");
-  const conversion = plan.conversion;
   if ("role" in declaration.tsonic) {
     const pattern = declaration.name;
     if (pattern.kind !== "ArrayBindingPattern" || declaration.initializer !== null
-      || conversion.kind !== "identity" || pattern.tsonic.storage !== element || plan.storage !== element)
-      return callerDefect("an indexed tuple binding must consume its actual checked element", declaration.origin);
-    if (!bindIndexedTuple(lowering, pattern, place, lexical)) return false;
+      || conversion.kind !== "identity" || pattern.tsonic.storage !== element || storage !== element)
+      return callerDefect("an iteration tuple binding must consume its actual checked element", declaration.origin);
+    return bindIterationTuple(lowering, pattern, place, lexical);
   } else {
     const destination = declareIterationLocal(lowering, bodyScope, declaration, lexical);
     if (destination === null) return false;
-    if (conversion.kind === "deferred") return notLoweredYet("a deferred indexed element conversion", node.origin);
+    if (conversion.kind === "deferred") return notLoweredYet("a deferred iteration element conversion", node.origin);
     if (conversion.kind !== "identity" && conversion.operation.decision.execution.kind !== "pure")
-      return notLoweredYet("an effectful indexed element conversion", node.origin);
+      return notLoweredYet("an effectful iteration element conversion", node.origin);
     const accessed: MirOperand = { kind: "place", place };
     const binding: MirRvalue = conversion.kind === "identity"
       ? { kind: "use", operand: accessed }
-      : { kind: "convert", operand: accessed, operation: conversion.operation, to: plan.storage };
-    if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: binding, step: null })) return false;
+      : { kind: "convert", operand: accessed, operation: conversion.operation, to: storage };
+    return emitStatement(lowering.state, { ...siteOf(lowering.body, node), kind: "assign", place: destination, value: binding, step: null });
   }
-  if (!emitStatement(state, { ...site, kind: "assign", place: cursor,
-      value: { kind: "binary", operation: plan.advance, left: operand, right: one }, step: null })) return false;
+}
+
+function iteratorCall(lowering: Lowering, node: ForOfStatement<TypedPhase>, role: IteratorExecutionRole, selection: IteratorCallDecision,
+  receiver: PlaceId, scope: LocalScope): PlaceId | null {
+  const signature = lowering.signatureOf(selection.signature);
+  const arguments_: MirCallArgument[] = [];
+  for (const formal of signature.parameters) {
+    if (formal.kind === "rest") return notLoweredYet("the selected empty rest backing of an iterator method", node.origin);
+    if (!formal.acceptsOmission) return callerDefect("an iterator method cannot supply a required source argument", node.origin);
+    arguments_.push({ kind: "omitted" });
+  }
+  if (!saveBeforeControl(lowering, true, true)) return null;
+  const site = siteOf(lowering.body, node);
+  const destination = temporary(lowering, signature.result, site);
+  if (destination === null) return null;
+  const base = lowering.state.places[destination]?.base;
+  if (base?.kind !== "local") return callerDefect("an iterator call requires its own saved result", node.origin);
+  scope.locals.push(base.local);
+  const next = newBlock(lowering.state, site);
+  if (next === null) return null;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return null;
+  terminate(lowering.state, { ...site, kind: "call", callee: { kind: "iterator", role, selection },
+    receiver: { kind: "place", place: receiver }, arguments: arguments_, destination, next, unwind, step: null });
+  enterBlock(lowering.state, next);
+  return destination;
+}
+
+function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>, initializer: VariableDeclarationList<TypedPhase>,
+  declaration: VariableDeclaration<TypedPhase>): boolean {
+  const plan = node.tsonic;
+  if (plan.role !== "iterator") return callerDefect("a protocol loop requires its selected calls", node.origin);
+  if (plan.calls.close !== null) return notLoweredYet("the selected iterator close obligation on departures", node.origin);
+  const [arm] = plan.results;
+  if (plan.results.length !== 1 || arm === undefined) return notLoweredYet("the selected iterator result alternative control", node.origin);
+  const source = popOperand(lowering, failure("an iterator has no evaluated iterable", node.origin));
+  if (source.storage !== plan.calls.receiver || source.operand.kind !== "place")
+    return callerDefect("iterator acquisition requires its actual iterable operand", node.origin);
+  const { state } = lowering;
+  const site = siteOf(lowering.body, node);
+  const scope = beginLocalScope(lowering);
+  const cursor = iteratorCall(lowering, node, "acquire", plan.calls.acquire, source.operand.place, scope);
+  if (cursor === null) return false;
+  const head = state.current?.id;
+  if (head === undefined) return callerDefect("a successful iterator acquisition requires its normal successor", node.origin);
+  const loop = placeLoop(lowering, node, { head, update: null, locals: scope, protection: lowering.protection });
+  const bodyScope = beginLocalScope(lowering);
+  const result = iteratorCall(lowering, node, "next", plan.calls.next, cursor, bodyScope);
+  if (result === null) return false;
+  let read = 0;
+  const memberPlace = (member: "done" | "value"): PlaceId | null => {
+    const decision = plan.calls.reads[read++];
+    if (decision === undefined || decision.arm !== 0 || decision.member !== member)
+      return callerDefect("the result alternative must retain its selected member", node.origin);
+    if (decision.getter === null) return notLoweredYet("the selected physical iterator result field", node.origin);
+    return iteratorCall(lowering, node, { arm: decision.arm, member }, decision.getter, result, bodyScope);
+  };
+  if (arm.done.kind === "read") {
+    if (arm.done.optional) return notLoweredYet("an optional iterator result test", node.origin);
+    const done = memberPlace("done");
+    if (done === null) return false;
+    const test = booleanControl(lowering, held(done, arm.done.member.type, site), node);
+    if (test === null) return false;
+    if (test.kind === "dynamic" || test.value) {
+      const exit = newBlock(state, site);
+      if (exit === null) return false;
+      loop.scope.exit = exit;
+      if (test.kind === "known") {
+        if (!endLocalScope(lowering, node, bodyScope)) return false;
+        terminate(state, { ...site, kind: "goto", target: exit });
+        lowering.work.push({ kind: "scope-end", node, scope });
+        return closeLoop(lowering, { kind: "for-end", node, scope: loop.scope, previous: loop.previous });
+      }
+      const completed = newBlock(state, site);
+      if (completed === null) return false;
+      const continuing = newBlock(state, siteOf(lowering.body, declaration));
+      if (continuing === null) return false;
+      terminate(state, { ...site, kind: "switch", operand: { kind: "place", place: done },
+        targets: [{ constant: test.constant, target: completed }], otherwise: continuing, step: null });
+      enterBlock(state, completed);
+      if (!leaveLocalScopes(lowering, scope, node)) return false;
+      terminate(state, { ...site, kind: "goto", target: exit });
+      enterBlock(state, continuing);
+    }
+  }
+  if (arm.value === null) return callerDefect("a continuing iterator alternative must select its actual value", node.origin);
+  const value = memberPlace("value");
+  if (value === null || !bindIterationValue(lowering, node, initializer, declaration, bodyScope, arm.value.type, value, plan.storage, plan.conversion)) return false;
   lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
     { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });
   return true;

@@ -13,7 +13,7 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorCallRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, IteratorCallDecision, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
@@ -250,11 +250,11 @@ export type MirCallee =
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: TirIndirectCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
   | MirAccessorCallee
-  | { readonly kind: "iterator"; readonly role: IteratorCallRole; readonly selection: IteratorCallDecision }
+  | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly selection: IteratorCallDecision }
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
-export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | IteratorCallRole | null;
+export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | IteratorExecutionRole | null;
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge
 // or protocol step, and has one representation:

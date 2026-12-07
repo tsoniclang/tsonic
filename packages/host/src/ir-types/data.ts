@@ -79,7 +79,8 @@ export interface IteratorReadRole {
   readonly arm: number;
   readonly member: "done" | "value";
 }
-export type ExecutionDispatchRole = ClassDispatchRole | "code" | IteratorCallRole | IteratorReadRole;
+export type IteratorExecutionRole = IteratorCallRole | IteratorReadRole;
+export type ExecutionDispatchRole = ClassDispatchRole | "code" | IteratorExecutionRole;
 
 export type ConstantReference =
   | { readonly context: "enum-member"; readonly member: DefId; readonly bindings: ArtifactBindings }
