@@ -15,7 +15,7 @@ import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { accountFailure, createAccount, refuseAccount, remainingWork } from "../../packages/host/dist/dataflow/index.js";
-import { verifyFacts, verifySummary, printFacts, parseFacts, printSummary, parseSummary, escapeTargetKey } from "../../packages/host/dist/ir-facts/index.js";
+import { verifyFacts, verifySummary, escapeTargetKey } from "../../packages/host/dist/ir-facts/index.js";
 import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js";
 import { checkRepeatedStaticInitialization } from "./fixtures/program-static-exposure.mjs";
 import { checkActualBodyRoundCuts } from "./fixtures/body-round-cuts.mjs";
@@ -283,7 +283,7 @@ test("an authored indirect call retains the saved incoming callback and an open 
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { parseFacts, parseSummary, printFacts, printSummary, staticInitializationOf, verifyFacts, verifySummary } =
+  const { staticInitializationOf, verifyFacts, verifySummary } =
     await import("../../packages/host/dist/ir-facts/index.js");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
@@ -322,58 +322,54 @@ test("an authored indirect call retains the saved incoming callback and an open 
   }), [1, 0]);
   assert.equal(summary.arena.boundaries.every(row => row.kind === "opaque-invocation"), true);
   assert.deepEqual(summary.parameters.map(row => row.writes.kind), ["open", "open", "complete"]);
-  const text = printSummary(summary);
-  const parsed = parseSummary(text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printSummary(parsed.value), text);
+  const parsed = structuredClone(summary);
   const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
   const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
     limit: "maximumConditionAlternatives", maximum: maximumConditionAlternatives, site: { kind: "none" }, unit: answer.unit })] };
   const check = value => verifySummary(value, context, { account: createAccount(input.limits.dataflow), conditionRefusal });
-  const heldContext = parsed.value.arena.boundaries[0].context;
-  for (const crossed of [0, parsed.value.arena.boundaries[1].context]) {
+  const heldContext = parsed.arena.boundaries[0].context;
+  for (const crossed of [0, parsed.arena.boundaries[1].context]) {
     assert.notEqual(crossed, heldContext);
-    parsed.value.arena.boundaries[0].context = crossed;
-    const denied = check(parsed.value);
+    parsed.arena.boundaries[0].context = crossed;
+    const denied = check(parsed);
     assert.equal(denied.kind, "complete");
     assert.equal(denied.violations.some(row => row.rule === "summary-finite"), true);
   }
-  parsed.value.arena.boundaries[0].context = heldContext;
-  const exact = check(parsed.value);
+  parsed.arena.boundaries[0].context = heldContext;
+  const exact = check(parsed);
   assert.equal(exact.kind, "complete");
   assert.deepEqual(exact.violations, []);
-  const crossed = structuredClone(parsed.value);
+  const crossed = structuredClone(parsed);
   crossed.callbacks[1].subject = crossed.callbacks[0].subject;
   crossed.initialization.points.find(row => row.kind === "before" && row.at.point.block === crossed.callbacks[1].at.point.block)
     .subject = crossed.callbacks[0].subject;
   const invalid = check(crossed);
   assert.equal(invalid.kind, "complete");
   assert.equal(invalid.violations.some(row => row.rule === "callback-input-resolves"), true);
-  const disappeared = structuredClone(parsed.value);
+  const disappeared = structuredClone(parsed);
   disappeared.callbacks.length = 0;
   disappeared.initialization.points = disappeared.initialization.points.filter(point => point.kind !== "before");
   disappeared.initialization.rows = disappeared.initialization.points.map((_point, point) => ({ point, cell: null, condition: 0 }));
   assert.equal(check(disappeared).violations.some(row => row.rule === "callback-input-resolves"), true);
   const facts = [...analyzed.value.facts.values()].find(row => row.execution === summary.key.execution);
   assert.ok(facts);
-  const decodedFacts = parseFacts(printFacts(facts));
-  assert.equal(decodedFacts.kind, "parsed");
+  const decodedFacts = structuredClone(facts);
   const checkFacts = value => verifyFacts(value, mir, context, createAccount(input.limits.dataflow));
-  assert.deepEqual(checkFacts(decodedFacts.value).violations, []);
-  assert.deepEqual(decodedFacts.value.origins.activations, []);
-  const invented = structuredClone(decodedFacts.value);
+  assert.deepEqual(checkFacts(decodedFacts).violations, []);
+  assert.deepEqual(decodedFacts.origins.activations, []);
+  const invented = structuredClone(decodedFacts);
   const callback = invented.origins.frontiers[0];
   const point = summary.callbacks[0].at.point;
   invented.origins.activations.push({ node: callback.node, point, activation: summary.key.execution.instance,
     context: callback.subject.context, caller: invented.arena.contexts[0].id, entry: null });
   assert.equal(checkFacts(invented).violations.some(row => row.rule === "cross-owner-qualified"
     && row.detail[0]?.value === "A direct activation binding retains the complete selected instance of its actual MIR callee."), true);
-  const missing = { ...decodedFacts.value, origins: { ...decodedFacts.value.origins, frontiers: [] } };
+  const missing = { ...decodedFacts, origins: { ...decodedFacts.origins, frontiers: [] } };
   assert.equal(checkFacts(missing).violations.some(row => row.rule === "cross-owner-qualified"), true);
-  const crossedFacts = structuredClone(decodedFacts.value);
+  const crossedFacts = structuredClone(decodedFacts);
   crossedFacts.origins.frontiers[1].subject = crossedFacts.origins.frontiers[0].subject;
   assert.equal(checkFacts(crossedFacts).violations.some(row => row.rule === "cross-owner-qualified"), true);
-  const staticProof = staticInitializationOf(parsed.value, () => assert.fail("there is no static cell to read"),
+  const staticProof = staticInitializationOf(parsed, () => assert.fail("there is no static cell to read"),
     { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "external-entry");
   assert.deepEqual(staticProof, { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
   const applied = publishHostProgram(input, typed.value, analyzed.value, account);
@@ -643,10 +639,8 @@ function checkedPair(current, result) {
     site: { kind: "source", origin: current.program.tir.root.origin }, unit: { request: current.deps.unit, position: { kind: "result" } } })] };
   assert.deepEqual(verifySummary(pair.summary, context, { account, conditionRefusal }),
     { kind: "complete", violations: [] }, "the real complete Summary barrier accepts the same projection");
-  const factsText = parseFacts(printFacts(pair.facts));
-  const summaryText = parseSummary(printSummary(pair.summary));
-  assert.equal(factsText.kind, "parsed", factsText.kind === "parsed" ? "canonical Facts text" : JSON.stringify(factsText));
-  assert.equal(summaryText.kind, "parsed", summaryText.kind === "parsed" ? "canonical Summary text" : JSON.stringify(summaryText));
+  const factsText = structuredClone(pair.facts);
+  const summaryText = structuredClone(pair.summary);
   return pair;
 }
 
@@ -905,19 +899,6 @@ test("a real placed captured-location initializer discharges its root read again
   const checked = verifyFacts(invalidOrigins, caller.input.mir, caller.factsContext, createAccount(limits));
   assert.equal(checked.kind, "complete");
   assert.equal(checked.violations.some(row => row.rule === "local-producer-location-only"), true);
-  const { projectBodyFacts } = await import("../../packages/host/dist/ir-program/canonical-facts.js");
-  const { createProjectionInventory } = await import("../../packages/host/dist/ir-program/program-values.js");
-  const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
-  const binding = { parameterBinding: () => assert.fail("No selected local transport substitution."),
-    selfBinding: () => assert.fail("No selected local transport self substitution.") };
-  const scan = createProjectionInventory(createInstantiationMeter({ maximumWork: 100000, maximumCreatedRecords: 10000,
-    maximumBindingVectorsPerArtifact: 1, typeExpansion: { maximumDepth: 10, maximumVisits: 100, maximumUnionMembers: 10, maximumIntersectionMembers: 10 } }), binding, path => assert.fail(path), null);
-  const projected = projectBodyFacts(scan, { type: type => type, signature: signature => signature }, pair.facts);
-  assert.equal(projected.kind, "copied");
-  const canonical = projected.value;
-  assert.equal(canonical.arena.producers === pair.facts.arena.producers, true);
-  assert.equal(canonical.arena.producers[location.id] === location, true);
-  assert.deepEqual(canonical.arena.contexts, pair.facts.arena.contexts, "location transport does not infer a different cell association");
   for (const qualified of [null, { body: child.tir.body, local: 0 }, { body: caller.program.tir.body, local: 999 }]) {
     const mir = { ...caller.input.mir, locals: caller.input.mir.locals.map(row => row.id === source ? { ...row, source: qualified } : row) };
     assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir }), /actual qualified source local/);
@@ -3633,14 +3614,12 @@ test("a selected reference-held fixed array transports its actual read and write
   assert.equal(call.terminator.arguments[0].passing, "by-value");
   assert.deepEqual(pair.facts.origins.invocations[0].point, { block: call.id, statement: null });
   checkSignatureStops(caller);
-  const expectedFacts = printFacts(pair.facts);
-  const expectedSummary = printSummary(pair.summary);
+  const expected = structuredClone(pair);
   const run = account => {
     const answer = analyzeBodyRound({ ...caller.deps, account }, caller.input);
     if (answer.kind !== "complete") return answer;
     assert.equal(answer.value.kind, "ok");
-    return { kind: "complete", value: printFacts(answer.value.value.facts) === expectedFacts
-      && printSummary(answer.value.value.summary) === expectedSummary };
+    return { kind: "complete", value: isDeepStrictEqual(answer.value.value, expected) };
   };
   checkReachedProofCuts(InvocationAccount.stateOf, run, true, callerName);
 });
@@ -7179,20 +7158,18 @@ test("the module proof discharges a constructed static need only from an earlier
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
-  const { verifyInitializationEffects } = await import("../../packages/host/dist/ir-program/verify-initialization.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const source = "import './first.js'; export const ready: boolean = true; export function read(value: boolean): boolean { return value; }";
   const program = await analyzeOptionalSource(source, { "first.ts": "export const earlier: boolean = true;" }, ["read"]);
   assert.equal(program.kind, "ok");
   const [first, writer] = program.value.index.initialization.modules;
-  const lookup = programLookup(program.value.index);
-  const store = lookup.summaries.get(summaryKey({ kind: "body", execution: writer }));
+  const summaries = new Map(program.value.index.summaries.map(row => [summaryKey(row.key), row]));
+  const store = summaries.get(summaryKey({ kind: "body", execution: writer }));
   const typed = program.value.modules.flatMap(module => module.bodies).find(body => body.kind === "selected" && body.tir.root.kind === "Block");
   const record = typed.facts[0];
   const reader = record.execution;
   const readerKey = { kind: "body", execution: reader };
-  const stable = lookup.summaries.get(summaryKey(readerKey));
+  const stable = summaries.get(summaryKey(readerKey));
   const [cell] = store.arena.cells;
   const returning = typed.mir.blocks.find(block => block.terminator.kind === "return");
   const at = { kind: "body", execution: reader, point: { block: returning.id, statement: null }, edge: null };
@@ -7209,7 +7186,7 @@ test("the module proof discharges a constructed static need only from an earlier
   const qualified = key => summaryKey(key) === summaryKey(pending.key);
   const requests = [];
   const deps = {
-    summaryOf: key => { requests.push(key); return answer(qualified(key) ? pending : lookup.summaries.get(summaryKey(key))); },
+    summaryOf: key => { requests.push(key); return answer(qualified(key) ? pending : summaries.get(summaryKey(key))); },
     unit, conditionRefusal, maximumConditionAlternatives: analysisLimits.maximumConditionAlternatives,
     originOf: reference => { assert.deepEqual(reference, read); return expression.origin; },
     originAt: position => { assert.deepEqual(position, at); return returning.terminator.origin; },
@@ -7251,13 +7228,6 @@ test("the module proof discharges a constructed static need only from an earlier
   };
   exercise(failed);
   exercise(account => proveInitialization({ ...deps, account }, ordered));
-  const effectsLookup = { ...lookup, summaries: new Map(lookup.summaries).set(summaryKey(readerKey), pending) };
-  const conditionLimits = () => ({ account: createAccount(limits), eventCount: 0,
-    maximumConditionAlternatives: analysisLimits.maximumConditionAlternatives, refusal: conditionRefusal });
-  const plan = program.value.index.initialization;
-  assert.equal(verifyInitializationEffects({ ...plan, modules: [writer], entries: [reader] }, effectsLookup, conditionLimits()).value, null);
-  const violation = verifyInitializationEffects({ ...plan, modules: [], entries: [writer, reader] }, effectsLookup, conditionLimits()).value;
-  assert.equal(violation.rule, "plan-initialized", "one exposed entry cannot initialize another exposed entry");
   const thrown = { ...store, returns: false, unwinds: true,
     initialization: { ...store.initialization, points: [{ kind: "unwind" }] } };
   const missingAfterUnwind = account => proveInitialization({ ...deps, account, summaryOf: key => {
@@ -7280,7 +7250,7 @@ test("the module proof discharges a constructed static need only from an earlier
     returning.terminator.origin, deps.declarationOriginOf(cell.role.declaration.definition),
   ]);
   const nested = structuredClone(through);
-  const earlierSummary = lookup.summaries.get(summaryKey({ kind: "body", execution: first }));
+  const earlierSummary = summaries.get(summaryKey({ kind: "body", execution: first }));
   nested.initialization.points[0].witness.via.push({ key: earlierSummary.key, row: 0 });
   const chain = account => proveInitialization({ ...deps, account, summaryOf: key => answer(qualified(key) ? nested
     : summaryKey(key) === summaryKey(store.key) ? selected : { ...earlierSummary, initialization: selected.initialization }),

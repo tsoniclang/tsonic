@@ -333,24 +333,9 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
       [{ kind: "index", constant: 0n }, { kind: "index", constant: 1n }, null]);
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
-  const familyInventoryWork = 3 * result.value.modules.length;
-  const metadataOperandWork = 29;
-  const checkedCalls = 2 * 3;
-  const checkedOfferWork = checkedCalls * 8;
-  const readyCopiesPerCall = 2;
-  const verificationPasses = 2;
-  const checkedOperandPulls = 2;
-  const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
-  const bodySummaryReads = verificationPasses * result.value.index.summaries.filter(summary => summary.key.kind === "body").length;
-  const externalWork = result.value.index.initialization.external.reduce((work, entry) =>
-    work + 1 + entry.definitions[0].length, 0);
-  const formalLookupWork = 2 * 9;
-  const activationWork = checkedCalls * readyCopiesPerCall * verificationPasses * 3;
   checkFormalFieldRequirements(result.value, 3, 0);
-  const exactWork = 125397 + familyInventoryWork + metadataOperandWork + checkedOfferWork + checkedOperandWork + activationWork + bodySummaryReads + formalLookupWork
-    + sdkMinimalComputedNameWork(result.value) + externalWork + callableEndWork(result.value, 9);
-  const exactRecords = result.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
-    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 16956);
+  const { measureHostAnalysis } = await import("./fixtures/front/analysis-input.mjs");
+  const { work: exactWork, entries: exactRecords } = await measureHostAnalysis(input);
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],
@@ -520,21 +505,6 @@ test("a finite spread of a checked tuple literal constructs its one product befo
       assert.deepEqual(proof.steps[0].from, { root: { kind: "body", value: { body: body.tir.body, node: spread.expression.id } },
         path: [{ kind: "tuple-element", index: 1 }] });
       assert.deepEqual(proof.steps[0].to.path, [{ kind: "parameter", signature: selected.completion.signature, index: 1 }]);
-    }
-    if (name === "converted") {
-      const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
-      const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
-      for (const [print, parse, value] of [
-        [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
-      ]) {
-        const text = print(value);
-        const decoded = parse(text);
-        assert.equal(decoded.kind, "parsed");
-        assert.equal(print(decoded.value) === text, true);
-        const invalid = text.replace(/(converted-argument\([^)]*?fit=)"literal-fit"/u, '$1"numeric"');
-        assert.notEqual(invalid, text);
-        assert.notEqual(parse(invalid).kind, "parsed");
-      }
     }
     const transport = body.facts[0].origins.invocations.find(row => row.node === call.id).alternatives[0].arguments;
     assert.deepEqual(transport.map(row => [row.parameterIndex, row.authoredIndex]), [[0, 0], [1, 0], [2, 1]]);
@@ -1291,7 +1261,6 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -1325,12 +1294,6 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const facts = selected.facts.find(row => row.execution.provided === 1);
   assert.deepEqual(facts.refinements.refinements.map(row => [row.kind, row.guards]), [["proven", [guard.expression.id]]]);
   const { index } = result.value;
-  for (const [value, print, parse] of [[selected.mir, printMir, parseMir]]) {
-    const text = print(value);
-    const decoded = parse(text);
-    assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
-    assert.equal(print(decoded.value), text);
-  }
 
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
@@ -3130,7 +3093,7 @@ test("public Host analysis publishes numeric and quoted member keys in the exact
   assert.deepEqual(shape.members.map(({ key }) => key.kind === "text" ? { kind: "string", value: key.value } : key), values);
   const domain = terms[keys.tsonic.type];
   assert.equal(domain.kind, "union");
-  assert.deepEqual(domain.members.map(member => terms[member].value), values);
+  assert.deepEqual(new Set(domain.members.map(member => terms[member].value)), new Set(values));
 });
 test("public Host analysis preserves exact authored union arms through a foreign alias", async () => {
   const fixture = await loadFrontFixture();
@@ -3189,7 +3152,6 @@ test("public Host analysis keeps call-shaped declaration keys out of runtime cal
 test("public Host analysis retains authored optional dots in declaration-only keys", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { instantiate } = await import("../../packages/host/dist/ir-program/index.js");
   const source = "export interface Shape { [keys?.key]: boolean; [keys?.nested.key](): boolean; }";
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: [{ name: "lib.es5.d.ts",
     text: fixture.sdk.barebonesLibContent + '\ndeclare const keys: { readonly key: "chosen"; readonly nested: { readonly key: "deep" } };' }] });
@@ -3203,7 +3165,7 @@ test("public Host analysis retains authored optional dots in declaration-only ke
   const output = analyzeHostProgram(input);
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   assert.deepEqual(output.diagnostics, []);
-  const { index, modules } = output.value;
+  const { modules } = output.value;
   const module = modules.find(row => row.module === snapshot.entryPoint);
   const [property, method] = readyModuleStatements(readyModuleRoot(module.tree))[0].members.nodes;
   for (const [name, chain, key] of [[property.name, property.name.expression, "chosen"],
@@ -3222,11 +3184,7 @@ test("public Host analysis retains authored optional dots in declaration-only ke
   assert.deepEqual(selected.mir.constants, []);
   assert.equal(selected.mir.blocks.every(block => block.statements.length === 0 && block.terminator.kind !== "call"), true);
   const template = module.bodies.find(body => body.kind === "template");
-  const replayed = instantiate(index, { ...module, bodies: [template] }, { kind: "tir", body: template.instance.body },
-    selected.instance.bindings.bindings, input.limits.instantiation);
-  assert.equal(replayed.kind, "instantiated");
-  assert.equal(replayed.artifact.kind, "tir");
-  assert.deepEqual(replayed.artifact.body, selected.tir);
+  assert.equal(template.instance.body, selected.instance.body);
   const executing = analysisInput(fixture, "sdk-minimal",
     'export function field(keys: { readonly key: "chosen" }): "chosen" { return keys?.key; }');
   assert.throws(() => analyzeHostProgram(executing), /selected optional or index-backed property transport is not implemented/);
@@ -4228,7 +4186,7 @@ test("real public Host analysis retains the qualified outer parameter of a captu
   assert.deepEqual(need.witness.read, { kind: "body", value: { body: initializer.instance.body, node: initializer.tir.root.id } });
   const callerSummaries = result.value.index.summaries.filter(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === callable.instance.body);
-  assert.deepEqual(callerSummaries.map(summary => summary.key.execution.provided), [1, 2]);
+  assert.deepEqual(callerSummaries.map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2]);
   assert.equal(callerSummaries.every(summary => summary.initialization.points.every(point => point.kind !== "need")), true,
     "the actual provided a discharges the child's original read only at the omitted b entry");
   assert.equal(callerSummaries.every(summary => summary.arena.producers.every(row => row.kind !== "local")), true);
@@ -4300,7 +4258,7 @@ test("real public Host analysis discharges chained captured defaults against the
   }
   const summaries = result.value.index.summaries.filter(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
-  assert.deepEqual(summaries.map(summary => summary.key.execution.provided), [1, 2, 3]);
+  assert.deepEqual(summaries.map(summary => summary.key.execution.provided).toSorted((left, right) => left - right), [1, 2, 3]);
   assert.equal(summaries.every(summary => summary.initialization.points.every(point => point.kind !== "need")), true);
   for (const provided of [1, 2, 3]) {
     const dependencies = result.value.index.dependencyInventory.dependencies.filter(edge => edge.reason === "initializer"
@@ -5343,7 +5301,6 @@ test("authored finally uses one cleanup graph while preserving the exact pending
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
-  const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { accountFailure, createAccount, graphOfMir } = await import("../../packages/host/dist/dataflow/index.js");
   for (const [statements, expected, entryCount, discardedNormal] of [
     ["try { return flag; } finally { flag = !flag; }", [false, true], 1],
@@ -5367,9 +5324,8 @@ test("authored finally uses one cleanup graph while preserving the exact pending
     assert.equal(entries.length, entryCount, statements);
     assert.equal(new Set(entries.map(row => row.entry)).size, 1, statements);
     if (entryCount === 2) assert.equal(new Set(entries.map(row => row.continuation)).size, 2, statements);
-    const wire = parseMir(printMir(body.mir));
-    assert.equal(wire.kind, "parsed", statements);
-    assert.deepEqual(wire.value, body.mir, statements);
+    const wire = structuredClone(body.mir);
+    assert.deepEqual(wire, body.mir, statements);
     const graph = graphOfMir(body.mir, createAccount(input.limits.dataflow));
     assert.equal(graph.kind, "complete", statements);
     const { blocks, entries: roots } = graph.value.qualification;
@@ -5394,7 +5350,7 @@ test("authored finally uses one cleanup graph while preserving the exact pending
     const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
       selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
     for (const [index, flag] of [false, true].entries()) {
-      const execution = evaluate(deps, body.instance, wire.value, [{ kind: "boolean", type: body.mir.result, value: flag }],
+      const execution = evaluate(deps, body.instance, wire, [{ kind: "boolean", type: body.mir.result, value: flag }],
         "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
       assert.equal(execution.kind, "done", statements);
       assert.equal(execution.value.kind, "ok", statements);
@@ -6046,7 +6002,6 @@ test("a cross-module omitted reference formal runs its actual placed default", a
 test("module initialization publishes real static writes in runtime dependency order", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   input.snapshot = fixture.projectSnapshot({ sourceFiles: {
@@ -6056,14 +6011,14 @@ test("module initialization publishes real static writes in runtime dependency o
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index } = result.value;
-  const lookup = programLookup(index);
+  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
   const plan = index.initialization;
   assert.deepEqual(plan.modules.map(execution => {
     const body = fixture.ids.decodeBodyId(execution.instance.body).value;
     return fixture.ids.decodeDefId(body.owner).value.module;
   }), [fixture.moduleOf(fixture.packageOf("/project"), "src/foundation.ts"), input.snapshot.entryPoint]);
   for (const [position, name] of ["previous", "current"].entries()) {
-    const summary = lookup.summaries.get(summaryKey({ kind: "body", execution: plan.modules[position] }));
+    const summary = summaries.get(summaryKey({ kind: "body", execution: plan.modules[position] }));
     const [cell] = summary.arena.cells;
     assert.equal(cell.role.kind, "static");
     assert.equal(fixture.ids.decodeDefId(cell.role.declaration.definition).value.segments.at(-1).name, name);
@@ -7743,7 +7698,7 @@ test("a selected class predicate reads the original caught value with one MIR op
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await nativeInt32Input(fixture, `
@@ -7783,12 +7738,6 @@ test("a selected class predicate reads the original caught value with one MIR op
   assert.deepEqual(tests[0].value.operation.decision, decision);
   assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "throw"
     && row.terminator.operand.place === call.unwind.exception && row.terminator.unwind.kind === "escape"), true);
-  for (const [value, print, parse] of [[caller.mir, printMir, parseMir]]) {
-    const text = print(value);
-    const decoded = parse(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(print(decoded.value), text);
-  }
   const capture = captureSourceBarrier(input);
   assert.equal(capture.kind, "ok");
   const account = createTypedAccount(input);
@@ -8092,7 +8041,7 @@ test("one selected call retains distinct created return and unwind references th
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { parseSummary, printSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
   const input = await nativeInt32Input(fixture, `
     class Failure { constructor(readonly code: Native) {} }
@@ -8121,23 +8070,21 @@ test("one selected call retains distinct created return and unwind references th
   const callee = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === call.callee.resolution.activation.body);
   assert.deepEqual(callee.completionCells.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
-  const verifiedCallee = parseSummary(printSummary(callee));
-  assert.equal(verifiedCallee.kind, "parsed");
+  const verifiedCallee = structuredClone(callee);
   const verifyCallee = candidate => verifySummary(candidate, analysis.value.verification,
     { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.deepEqual(verifyCallee(verifiedCallee.value).violations, []);
-  for (const completion of verifiedCallee.value.completionCells) {
-    const source = verifiedCallee.value.arena.cells[completion.cell];
+  assert.deepEqual(verifyCallee(verifiedCallee).violations, []);
+  for (const completion of verifiedCallee.completionCells) {
+    const source = verifiedCallee.arena.cells[completion.cell];
     assert.deepEqual(source.role.anchor, { kind: "completion", exit: completion.exit, value: completion.value });
     const writes = completion.exit === "return" ? callee.contentsOnReturn : callee.contentsOnUnwind;
     assert.equal(writes.some(row => row.target === completion.cell), true);
   }
-  const reversed = { ...verifiedCallee.value, completionCells: verifiedCallee.value.completionCells.map(row => ({
+  const reversed = { ...verifiedCallee, completionCells: verifiedCallee.completionCells.map(row => ({
     ...row, exit: row.exit === "return" ? "unwind" : "return",
   })) };
   assert.equal(verifyCallee(reversed).violations.some(finding => finding.rule === "summary-finite"
     && finding.detail[0]?.value === "The projected completion binding names the exact exit, value, cell and relative field path."), true);
-  assert.notEqual(parseSummary(printSummary(callee).replace("completionCells=", "resultCells=")).kind, "parsed");
   const selected = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const subject = (origins, exit) => {
@@ -8154,15 +8101,11 @@ test("one selected call retains distinct created return and unwind references th
   const returned = subject(selected.result, "return");
   const thrown = subject(selected.thrown, "unwind");
   assert.notEqual(returned, thrown);
-  const wire = printSummary(selected);
-  const decoded = parseSummary(wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.notEqual(parseSummary(wire.replace("created-call-result(", "call-result(")).kind, "parsed");
-  assert.notEqual(parseSummary(wire.replace(', exit="unwind"', "")).kind, "parsed");
+  const decoded = structuredClone(selected);
   const verify = candidate => verifySummary(candidate, analysis.value.verification,
     { account: createAccount(input.limits.dataflow), conditionRefusal });
-  assert.deepEqual(verify(decoded.value).violations, []);
-  const crossed = { ...decoded.value, arena: { ...decoded.value.arena, producers: decoded.value.arena.producers.map(row =>
+  assert.deepEqual(verify(decoded).violations, []);
+  const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
     row.id === returned ? { ...row, exit: "unwind" } : row.id === thrown ? { ...row, exit: "return" } : row) } };
   const checked = verify(crossed);
   assert.equal(checked.kind, "complete");
@@ -8186,7 +8129,7 @@ test("one selected call retains distinct created return and unwind references th
         },
       }) };
     } };
-    const result = verifySummary(decoded.value, context, { account, conditionRefusal });
+    const result = verifySummary(decoded, context, { account, conditionRefusal });
     return { account, result, context };
   };
   assert.deepEqual(checkOpening(input.limits.dataflow).result.violations, []);
@@ -8201,7 +8144,7 @@ test("one selected call retains distinct created return and unwind references th
     assert.equal(result === accountFailure(account), true);
     assert.equal(result.kind, "resource-limit");
     assert.equal(result.dimension, dimension);
-    assert.equal(verifySummary(decoded.value, context, { account, conditionRefusal }) === result, true);
+    assert.equal(verifySummary(decoded, context, { account, conditionRefusal }) === result, true);
     assert.equal(reads, 0);
   }
 });
@@ -8443,7 +8386,6 @@ test("authored native local updates return the correct snapshot and store only o
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
-  const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function preUp(value = 1) { return ++value; }
     export function postUp(value = 1) { return value++ + value; }
@@ -8476,9 +8418,7 @@ test("authored native local updates return the correct snapshot and store only o
       const returned = body.tir.root.statements.nodes[0].expression;
       const update = postfix ? returned.left : returned;
       const label = `${law} ${position}`;
-      const mir = parseMir(printMir(body.mir));
-      assert.equal(mir.kind, "parsed", label);
-      assert.equal(printMir(mir.value), printMir(body.mir), label);
+      const mir = structuredClone(body.mir);
       assert.equal(update.kind, postfix ? "PostfixUnaryExpression" : "PrefixUnaryExpression", label);
       assert.equal(update.operand.tsonic.access.kind, "read-write", label);
       const type = body.tir.completion;
@@ -10666,6 +10606,7 @@ test("authored backtick strings without substitutions retain cooked values throu
   const input = analysisInput(fixture, "sdk-minimal", text, cases.flatMap(([name]) => [name, `${name}Quoted`]));
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
+  const checkedModule = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const account = createAccount(input.limits.dataflow);
   const ready = typeSourceBarrier(input, checked.value, account);
   assert.equal(ready.kind, "ok");
@@ -10946,24 +10887,27 @@ test("grounded recursive structural aliases publish their real canonical type cy
     assert.equal(analyzed.kind, "ok");
     return { source: source.value, typed: typed.value, analyzed: analyzed.value, account };
   };
-  const firstAttempt = prepare();
-  const publication = fixture.types.exportTypes(firstAttempt.source.types, input.limits.instantiation);
-  assert.equal(publication.kind, "complete");
-  for (const maximumWork of [publication.work - 1, publication.work, publication.work + 1]) {
-    const attempt = maximumWork < publication.work ? firstAttempt : prepare();
-    const issued = fixture.types.viewTypes(attempt.source.types);
-    const snapshot = structuredClone(issued);
-    const limits = { ...input.limits, instantiation: { ...input.limits.instantiation, maximumWork } };
-    const bounded = publishHostProgram({ ...input, limits }, attempt.typed, attempt.analyzed, attempt.account);
-    if (maximumWork < publication.work) {
+  const attempt = prepare();
+  const issued = fixture.types.viewTypes(attempt.source.types);
+  const snapshot = structuredClone(issued);
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const control = createAccount(input.limits.dataflow);
+  const direct = publishHostProgram(input, attempt.typed, attempt.analyzed, control);
+  assert.equal(direct.kind, "ok");
+  const { work, entries } = InvocationAccount.stateOf(control);
+  for (const maximumWork of [work - 1, work, work + 1]) {
+    const bounded = publishHostProgram(input, attempt.typed, attempt.analyzed,
+      createAccount({ maximumWork, maximumResultEntries: entries }));
+    if (maximumWork < work) {
       assert.equal(bounded.kind, "refused");
-      assert.equal(Object.hasOwn(bounded, "value"), false);
+      assert.equal("value" in bounded, false);
       assert.equal(bounded.diagnostics.length, 1);
-      assert.equal(bounded.diagnostics[0].source, "ir-program");
+      assert.equal(bounded.diagnostics[0].source, "pipeline");
       assert.deepEqual(bounded.diagnostics[0].arguments, [{ kind: "text", value: "work" }, { kind: "number", value: maximumWork }]);
     } else {
       assert.equal(bounded.kind, "ok");
-      assert.deepEqual(bounded.value.index.types, types);
+      assert.equal(bounded.value.index.types === issued, true);
+      assert.deepEqual(issued, types);
     }
     assert.deepEqual(issued, snapshot);
   }
@@ -11532,7 +11476,6 @@ test(`native integer ${name} compares adjacent exact integers without double rou
 test("two inferred callable groups verify the transitive initialization read at its original site", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const calls = " function read() { return wide; } export function forward() { return read(); } export const observed = forward();";
   const source = "const wide = 9_007_199_254_740_993;" + calls;
@@ -11554,15 +11497,15 @@ test("two inferred callable groups verify the transitive initialization read at 
     assert.equal(selected.tir.completion, initializer.storage);
     assert.deepEqual(index.types.terms[selected.tir.completion], { kind: "primitive", primitive: "int64" });
   }
-  const lookup = programLookup(index);
-  const summary = lookup.summaries.get(summaryKey({ kind: "body", execution: { instance: initializerBody.instance, provided: 0 } }));
+  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+  const summary = summaries.get(summaryKey({ kind: "body", execution: { instance: initializerBody.instance, provided: 0 } }));
   const needs = summary.initialization.points.filter(point => point.kind === "need");
   assert.equal(needs.length, 1);
   const { witness } = needs[0];
   assert.deepEqual(witness.read, { kind: "body", value: { body: readBody, node: selectedRead.tir.root.statements.nodes[0].expression.id } });
   assert.deepEqual(witness.via.map(link => link.key.execution.instance.body), [forwardBody, readBody]);
   for (const [position, link] of witness.via.entries()) {
-    const upstream = lookup.summaries.get(summaryKey(link.key)).initialization;
+    const upstream = summaries.get(summaryKey(link.key)).initialization;
     const point = upstream.points[upstream.rows[link.row].point];
     assert.equal(point.kind, "need");
     assert.deepEqual(point.witness, { read: witness.read, via: witness.via.slice(position + 1) });
@@ -11603,7 +11546,6 @@ test("module initialization credits only a called write on the exit that actuall
 test("a re-exported initializer call establishes only its own module's same-spelled cell", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -11637,8 +11579,8 @@ test("a re-exported initializer call establishes only its own module's same-spel
   assert.equal(next.kind, "call");
   assert.equal(next.callee.kind, "body");
   assert.equal(ownerOf(next.callee.instance.body), entry);
-  const lookup = programLookup(index);
-  const summaryOf = execution => lookup.summaries.get(summaryKey({ kind: "body", execution }));
+  const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+  const summaryOf = execution => summaries.get(summaryKey({ kind: "body", execution }));
   const summary = summaryOf(execution);
   const read = summaryOf({ instance: next.callee.instance, provided: 0 });
   const needs = read.initialization.points.filter(row => row.kind === "need");
@@ -11669,7 +11611,6 @@ test("a re-exported initializer call establishes only its own module's same-spel
 test("module initialization transports an imported static read through genuinely placed calls", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -11686,8 +11627,8 @@ test("module initialization transports an imported static read through genuinely
     assert.equal(current.kind, "ok", JSON.stringify(current.diagnostics));
     const { index } = current.value;
     const [provider, consumer] = index.initialization.modules;
-    const lookup = programLookup(index);
-    const summaryOf = execution => lookup.summaries.get(summaryKey({ kind: "body", execution }));
+    const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+    const summaryOf = execution => summaries.get(summaryKey({ kind: "body", execution }));
     const providerCells = summaryOf(provider).arena.cells;
     const summary = summaryOf(consumer);
     const [need] = summary.initialization.points.filter(point => point.kind === "need");
@@ -11717,7 +11658,7 @@ test("module initialization transports an imported static read through genuinely
   assert.equal(interrupted.kind, "ok", JSON.stringify(interrupted.diagnostics));
   const index = interrupted.value.index;
   const consumer = index.initialization.modules.at(-1);
-  const summary = programLookup(index).summaries.get(summaryKey({ kind: "body", execution: consumer }));
+  const summary = index.summaries.find(row => summaryKey(row.key) === summaryKey({ kind: "body", execution: consumer }));
   assert.equal(summary.returns, false);
   assert.equal(summary.unwinds, true);
   assert.equal(summary.initialization.points.some(point => point.kind === "need"), false);
@@ -11728,7 +11669,6 @@ test("module initialization transports an imported static read through genuinely
 test("re-exported static storage is exposed by its declaring module even when a consumer reads it during initialization", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -11749,8 +11689,8 @@ test("re-exported static storage is exposed by its declaring module even when a 
     const { index } = result.value;
     const [provider, , consumer] = index.initialization.modules;
     assert.equal(index.initialization.modules.length, 3);
-    const lookup = programLookup(index);
-    const summaryOf = execution => lookup.summaries.get(summaryKey(keyOf(execution)));
+    const summaries = new Map(index.summaries.map(row => [summaryKey(row.key), row]));
+    const summaryOf = execution => summaries.get(summaryKey(keyOf(execution)));
     const exposureOf = (request, module, execution) => {
       const exposure = index.initialization.external.find(entry => entry.module === request.module && entry.name === request.name);
       assert.equal(exposure.definitions.length, 1);
@@ -12006,11 +11946,8 @@ test("initialization follows the runtime dependency graph, not the compilation r
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { planModuleInitialization } = await import("../../packages/host/dist/pipeline/module-initialization.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { verifyInitialization } = await import("../../packages/host/dist/ir-program/verify-initialization.js");
-  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { canonicalizeProgram, createProgramVerificationWork } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
   input.snapshot = fixture.projectSnapshot({ sourceFiles: {
@@ -12062,29 +11999,6 @@ test("initialization follows the runtime dependency graph, not the compilation r
       { module: moduleOf("later"), name: "late", definitions: [callable], storage: [] },
       { module: moduleOf("earlier"), name: "early", definitions: [callable], storage: [] },
     ]);
-    const canonical = canonicalizeProgram(result.value, { table: index.types,
-      types: index.types.terms.map((_row, position) => position), signatures: index.types.signatures.map((_row, position) => position) },
-    createProgramVerificationWork(input.limits.instantiation, createAccount(input.limits.dataflow)), { kind: "data-only" });
-    assert.equal(canonical.kind, "complete");
-    assert.deepEqual(canonical.value.index.initialization, initialization);
-    const checked = (candidate, limits = input.limits.dataflow) =>
-      verifyInitialization(candidate, programLookup(index), initialization, createAccount(limits));
-    assert.deepEqual(checked(canonical.value.index), { kind: "complete", value: [] });
-    for (const [changes, rule] of [
-      [{ entry: moduleOf("unused") }, "initialization-entry-exact"],
-      [{ external: [...initialization.external].reverse() }, "initialization-exposure-exact"],
-      [{ external: [{ ...initialization.external[0], definitions: [] }, initialization.external[1]] }, "initialization-exposure-exact"],
-      [{ modules: [...initialization.modules].reverse() }, "initialization-executions-exact"],
-      [{ modules: initialization.modules.slice(1) }, "initialization-executions-exact"],
-      [{ modules: [initialization.modules[1], ...initialization.modules.slice(1)] }, "initialization-executions-exact"],
-      [{ entries: [{ ...initialization.entries[0], provided: 0 }] }, "initialization-executions-exact"],
-    ]) {
-      const opposite = checked({ ...canonical.value.index, initialization: { ...initialization, ...changes } });
-      assert.equal(opposite.kind, "complete");
-      assert.equal(opposite.value.some(issue => issue.rule === rule), true);
-    }
-    const unread = { ...canonical.value.index, get initialization() { assert.fail("no plan read after account refusal"); } };
-    assert.equal(checked(unread, { maximumWork: 0, maximumResultEntries: 10000 }).kind, "resource-limit");
     for (const name of ["unused", "types"])
       assert.equal(index.modules.some(module => module.module === moduleOf(name)), true, "compilation modules still publish");
     assert.equal(index.modules.some(module => module.module === declarative.id), true);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
-import { parseMir, printMir, verifyMir } from "../../../packages/host/dist/ir-mir/index.js";
+import { verifyMir } from "../../../packages/host/dist/ir-mir/index.js";
 import { instanceKey } from "../../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../../packages/host/dist/pipeline/source-barrier.js";
@@ -18,15 +18,13 @@ export function checkedMir(input, name, provided) {
   const analysis = analyzeTypedSource(input, ready, account);
   assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
   const mir = analysis.value.mir.get(instanceKey(body));
-  const text = printMir(mir);
-  const decoded = parseMir(text);
-  assert.equal(decoded.kind, "parsed");
+  const decoded = structuredClone(mir);
   const verify = (candidate, maximumWork = input.limits.mirVerification.maximumWork) => verifyMir(candidate, {
     source: body, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null,
     bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, declarationOf: ready.declarationOf,
     types: ready.verifierOf(input.snapshot.entryPoint).types, selectedNativeFacts: input.snapshot.nativeFacts,
     limits: { ...input.limits.mirVerification, maximumWork }, requiredEntries: [provided],
   });
-  assert.deepEqual(verify(decoded.value).violations, []);
+  assert.deepEqual(verify(decoded).violations, []);
   return { decoded, verify, body };
 }

@@ -7,6 +7,16 @@ export function fixtureTypeWork(product) {
   return product.createTypePublicationWork(fixtureLimits);
 }
 
+export function publicationRewrite({ types, signatures }) {
+  const issued = (rows, id) => {
+    if (!Number.isSafeInteger(id) || id < 0 || Object.is(id, -0) || rows[id] === undefined)
+      throw new TypeError("The test requires an actual issued type or signature.");
+    return rows[id];
+  };
+  return { type: id => issued(types, id), signature: id => issued(signatures, id),
+    parameterBinding: value => value, selfBinding: value => value };
+}
+
 export function insertFixtureGraph(product, types, terms, signatures = []) {
   const table = product.viewTypes(types);
   const result = product.internTypeGraph({ types, work: fixtureTypeWork(product) }, {

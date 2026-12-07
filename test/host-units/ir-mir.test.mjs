@@ -23,7 +23,7 @@ import { selectedMirOwner } from "./fixtures/front/selected-mir.mjs";
 
 test("staged native array verification rejects an incomplete or crossed backing", checkNativeArrayVerification);
 
-test("decoded MIR iterator callees preserve each actual method but cannot execute at another call site", async () => {
+test("MIR iterator callees retain each actual method but cannot execute at another call site", async () => {
   const { selected, lower } = await selectedMirOwner(`
     interface Value {done:false; value:boolean} interface End {done:true; value:undefined}
     interface Cursor {next():Value|End; return?():End} interface Stream {[Symbol.iterator]():Cursor}
@@ -41,12 +41,8 @@ test("decoded MIR iterator callees preserve each actual method but cannot execut
     const selection = role === "close" ? calls.close.call : calls[role];
     const callee = { kind: "iterator", role, selection };
     const crossed = { ...body, blocks: body.blocks.map(row => row === block ? { ...row, terminator: { ...row.terminator, callee } } : row) };
-    const text = product.printMir(crossed);
-    const decoded = product.parseMir(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(product.printMir(decoded.value), text);
-    assert.deepEqual(decoded.value.blocks[block.id].terminator.callee, callee);
-    const result = product.verifyMir(decoded.value, context);
+    const decoded = structuredClone(crossed);
+    const result = product.verifyMir(decoded, context);
     assert.equal(result.kind, "complete");
     assert.equal(result.violations.some(row => row.rule === "operation-selected" && row.site.block === block.id), true, role);
   }
@@ -104,9 +100,7 @@ test("iterator methods and result getters require their own successful producer 
     entries: [{ provided: 3, block: 0 }] };
   assert.equal(places[innerCursor].storage, places[outerCursor].storage);
   const verify = candidate => {
-    const parsed = product.parseMir(product.printMir(candidate));
-    assert.equal(parsed.kind, "parsed");
-    const result = product.verifyMir(parsed.value, context);
+    const result = product.verifyMir(structuredClone(candidate), context);
     assert.equal(result.kind, "complete");
     return result.violations;
   };
@@ -353,7 +347,7 @@ test("MIR native array lowering reserves complete records before independent ver
         site: { kind: "source", origin: tir.root.origin }, unit });
       assert.deepEqual(lower(tir, maximum), { kind: "refused", diagnostics: [diagnostic] }, `lowering records ${maximum}/${records}`);
     }
-    assert.equal(product.printMir(lower(tir, records).value), product.printMir(body));
+    assert.deepEqual(lower(tir, records).value, body);
   }
 });
 
@@ -361,7 +355,7 @@ const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, ex
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8")).areas.map(area => area.directory);
-const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
+const names = ["index", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
   "completion", "constant-projection", "operation-failure", "project-values", "verify-accessor-results", "verify-accessors", "verify-array-initialization",
   "verify-departure", "storage-exposures"];
 const runtimeFiles = names.map(name => resolve(repository, `packages/host/dist/ir-mir/${name}.js`));
@@ -395,53 +389,23 @@ await import("./ir-mir-memory-backing.cases.mjs");
 
 const bodyIdentity = "B[D[M[P[p];m];run];function;0]";
 const emptyValue = { body: bodyIdentity, bindings: { kind: "parametric" }, entries: [], locals: [], constants: [], places: [], blocks: [], result: 0 };
-const emptyText = 'MirBody(body=body:"B[D[M[P[p];m];run];function;0]", bindings=parametric(), entries=[], locals=[], constants=[], places=[], blocks=[], result=t:0)\n';
-const fieldPrefix = 'MirBody(body=body:"B[D[M[P[p];m];run];function;0]", ';
-const finalPrefix = `${emptyText.slice(0, -2)}, `;
 const nodeRef = { body: bodyIdentity, node: 0 };
-const nodeText = `NodeRef(body=body:${JSON.stringify(bodyIdentity)}, node=n:0)`;
 const origin = { module: "M[P[p];m]", start: 0, length: 0, derived: [] };
-const originText = 'Origin(module=mod:"M[P[p];m]", start=0, length=0, derived=[])';
 const bindingVector = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
-const bindingText = "BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[])";
 const instance = { body: bodyIdentity, bindings: { kind: "parametric" } };
-const instanceText = `BodyInstance(body=body:${JSON.stringify(bodyIdentity)}, bindings=parametric())`;
 const site = { origin, tir: nodeRef };
-const siteText = `origin=${originText}, tir=${nodeText}`;
 const endpoint = { declaration: "D[M[P[p];m];run]", role: "advertised", signature: 0, body: bodyIdentity };
-const endpointText = `HirCallableEndpoint(declaration=def:"D[M[P[p];m];run]", role="advertised", signature=sig:0, body=body:${JSON.stringify(bodyIdentity)})`;
 const apiEndpoint = { ...endpoint, role: "api-signature" };
-const apiText = endpointText.replace('role="advertised"', 'role="api-signature"');
 const application = { candidate: 0, advertised: endpoint, api: apiEndpoint, bindings: bindingVector,
   implementationBindings: bindingVector, parameters: [], completion: { signature: 0, completion: 0, yielded: null, sent: null }, result: 0, activation: null };
-const applicationText = `ApplicationDecision(candidate=0, advertised=${endpointText}, api=${apiText}, bindings=${bindingText}, implementationBindings=${bindingText}, parameters=[], completion=CompletionEndpoint(signature=sig:0, completion=t:0, yielded=null, sent=null), result=t:0, activation=null)`;
 const callee = { decision: application, activation: instance };
-const calleeText = `ResolvedCallee(decision=${applicationText}, activation=${instanceText})`;
 const indirectResolution = { decision: application, operand: nodeRef.node };
-const indirectResolutionText = `TirIndirectCallee(decision=${applicationText}, operand=n:${nodeRef.node})`;
 const member = { decision: { key: { kind: "text", value: "x" }, origins: [], selectedDeclarations: [], primary: null,
   read: 0, write: 0, getter: null, setter: null, bindings: bindingVector, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null };
-const memberText = `MemberSelection(decision=MemberDecision(key=text(value="x"), origins=[], selectedDeclarations=[], primary=null, read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingText}, location=data(check=none(), receiver="in-place")), getter=null, setter=null)`;
 const operation = { decision: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: "int32" }, operands: [0], result: 0, execution: { kind: "pure" } }, permissionScope: null };
-const operationText = 'TypedOperation(decision=selected(operation=native-operator(operator="+", carrier="int32"), operands=[t:0], result=t:0, execution=pure()), permissionScope=null)';
 const placeOperand = { kind: "place", place: 0 };
 const constantOperand = { kind: "constant", constant: 0 };
-const operandText = "place(place=p:0)";
-const constantOperandText = "constant(constant=c:0)";
 
-// A body's text. `entries` is empty for the cases that only print and parse; a body that is verified has the one
-// entry of a body without parameters (`entryText`).
-const entryText = "MirEntry(provided=0, block=b:0)";
-function document(locals, constants, places, blocks, bindings = "parametric()", result = "t:0", entries = "") {
-  return `MirBody(body=body:${JSON.stringify(bodyIdentity)}, bindings=${bindings}, entries=[${entries}], locals=[${locals}], constants=[${constants}], places=[${places}], blocks=[${blocks}], result=${result})\n`;
-}
-
-function roundtrip(expected, text, label) {
-  const parsed = product.parseMir(text);
-  same(parsed, { kind: "parsed", value: expected }, `${label}: complete independent typed value`);
-  const actualText = product.printMir(parsed.value);
-  comparison(actualText, text, actualText === text, `${label}: complete independent declared-order text`);
-}
 
 function same(actual, expected, label) {
   comparison(actual, expected, isDeepStrictEqual(actual, expected), label);
@@ -459,162 +423,16 @@ function comparison(actual, expected, matches, label) {
   assert.equal(matches, true, label);
 }
 
-function invalidText(text, offset, expected, found, line = 1, column = offset + 1) {
-  same(product.parseMir(text), { kind: "invalid-text", offset, line, column, expected, found }, `complete invalid-text result for ${JSON.stringify(text)}`);
-}
 
-test("MIR keys admit the complete signed width before encoding their actual immutable payload", async () => {
-  const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
-  const { admitArtifactIdentity } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { createProgramVerificationWork } = await import("../../packages/host/dist/ir-program/index.js");
-  const { ProgramWork } = await import("../../packages/host/dist/ir-program/work.js");
-  const { createProjectionInventory, finishProjection, prepareBindingsProjection, prepareMirBindingsProjection, projectRecord } =
-    await import("../../packages/host/dist/ir-program/program-values.js");
-  const create = maximumWork => createAccount({ maximumWork, maximumResultEntries: 128 });
-  const limits = { maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 8,
-    typeExpansion: { maximumDepth: 8, maximumVisits: 16, maximumUnionMembers: 4, maximumIntersectionMembers: 4 } };
-  const expected = value => ({ kind: "copied", value: { type: 0, value, key: product.constantKeyOfMir(0, value) } });
-  const key = (value, account, maximumCreatedRecords = limits.maximumCreatedRecords, readType = () => 0) => {
-    const meter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords }, account));
-    const scan = createProjectionInventory(meter, { parameterBinding: value => value, selfBinding: value => value },
-      path => assert.fail(path), null);
-    const refusal = stop => stop === null ? null : { kind: "refused", stop };
-    return product.projectMirConstantKey(readType, () => value, {
-      work: count => refusal(chargeWork(account, count)), record: (fields, build) => projectRecord(scan, fields, build),
-      bindings: bindings => finishProjection(scan, prepareMirBindingsProjection(scan, bindings), { type: value => value, signature: value => value }),
-      artifact: bindings => refusal(admitArtifactIdentity(bindings, account)),
-    });
-  };
-  for (const [integer, widths] of [
-    [-129n, [8, 16]], [-128n, [8]], [127n, [8]], [128n, [8, 16]],
-    [-(1n << 256n), [8, 16, 32, 64, 128, 256, 512]], [1n << 256n, [8, 16, 32, 64, 128, 256, 512]],
-  ]) {
-    const token = integer.toString() + "n";
-    const value = { kind: "literal", value: { kind: "bigint", token, value: integer } };
-    const required = 6 + token.length + widths.reduce((sum, width) => sum + width, 0) + widths.at(-1) + 8 + 3;
-    const exact = create(required);
-    same(key(value, exact), expected(value), "exact signed magnitude key");
-    assert.equal(remainingWork(exact), 0);
-    for (let maximum = 0; maximum < required; maximum += 1) {
-      const account = create(maximum);
-      const refusal = key(value, account);
-      assert.equal(refusal.kind, "refused");
-      assert.equal(refusal.stop === accountFailure(account), true);
-    }
-  }
-  const denominator = 10n ** 200n;
-  const token = "-1e-200";
-  const complete = { numerator: -1n, denominator, negativeZero: false };
-  const value = { kind: "literal", value: { kind: "number", token, value: complete } };
-  const numeratorCharge = 5 + token.length + 1 + 8 + 8 + 8;
-  const denominatorCharge = 1 + (8 + 16 + 32 + 64 + 128 + 256 + 512 + 1024) + 1024 + 8;
-  const reads = [];
-  const traced = { ...value, value: { ...value.value, value: { ...complete,
-    get numerator() { reads.push("numerator"); return complete.numerator; },
-    get denominator() { reads.push("denominator"); return complete.denominator; },
-    get negativeZero() { reads.push("negativeZero"); return complete.negativeZero; },
-  } } };
-  for (const [maximum, expected] of [[numeratorCharge - 1, ["numerator"]], [numeratorCharge, ["numerator"]],
-    [numeratorCharge + 1, ["numerator", "denominator"]],
-    [numeratorCharge + denominatorCharge, ["numerator", "denominator"]]]) {
-    reads.length = 0;
-    const account = create(maximum);
-    const stopped = key(traced, account);
-    assert.equal(stopped.stop === accountFailure(account), true);
-    assert.deepEqual(reads, expected);
-  }
-  const exact = create(numeratorCharge + denominatorCharge + 1 + 1 + 4);
-  same(key(value, exact), expected(value), "same canonical rational");
-  assert.equal(remainingWork(exact), 0);
-  const ordinary = { kind: "literal", value: { kind: "number", token: "0.125", value: { numerator: 1n, denominator: 8n, negativeZero: false } } };
-  let rawToken = 0;
-  let rawNumerator = 0;
-  const crossed = { kind: "literal", value: { kind: "number", get token() {
-    if (++rawToken !== 1) assert.fail("the encoder must not read the raw token again");
-    return ordinary.value.token;
-  }, value: { ...ordinary.value.value, get numerator() {
-    return ++rawNumerator === 1 ? 1n : 1n << 4096n;
-  } } } };
-  same(key(crossed, create(200)), expected(ordinary), "the retained admitted numeric value is the exact encoded value");
-  assert.equal(rawToken, 1);
-  assert.equal(rawNumerator, 1);
-  const bindingSource = { kind: "instantiated", bindings: bindingVector };
-  for (const other of [{ kind: "literal", value: { kind: "absence" } }, { kind: "literal", value: { kind: "boolean", value: true } },
-    { kind: "literal", value: { kind: "string", value: "Ω𐐀" } }, { kind: "literal", value: { kind: "unique-symbol", declaration: endpoint.declaration } },
-    { kind: "definition", definition: endpoint.declaration, bindings: bindingSource },
-    { kind: "definition", definition: endpoint.declaration, bindings: { kind: "parametric" } },
-    { kind: "metadata", definition: endpoint.declaration, bindings: bindingSource }, { kind: "observation", at: nodeRef },
-    { kind: "constant", reference: { initializer: { ...instance, bindings: bindingSource }, context: "compile-time" } },
-    { kind: "constant", reference: { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: bindingSource } },
-  ]) {
-    const accounted = create(10000);
-    same(key(other, accounted), expected(other), `paid ${other.kind} key`);
-    const price = 10000 - remainingWork(accounted);
-    const under = create(price - 1);
-    assert.equal(key(other, under).stop === accountFailure(under), true);
-  }
-  const parameter = identities.encodeDefId({ module: origin.module, segments: [{ name: "run", ordinal: 0 }, { name: "T", ordinal: 0 }] });
-  const owner = endpoint.declaration;
-  const beforeTag = create(3 + owner.length);
-  const tagStop = key({ kind: "definition", definition: owner, bindings: {
-    get kind() { return assert.fail("the actual artifact tag must wait for its own paid admission"); },
-  } }, beforeTag);
-  assert.equal(tagStop.kind === "refused" && tagStop.stop === accountFailure(beforeTag), true);
-  assert.equal("value" in tagStop, false);
-  const referenceReads = [];
-  const tracedReference = { kind: "constant", reference: {
-    get context() { referenceReads.push("context"); return "compile-time"; },
-    get initializer() { referenceReads.push("initializer"); return { ...instance, bindings: bindingSource }; },
-  } };
-  for (const [maximum, expected] of [[2, []], [3, ["context"]]]) {
-    referenceReads.length = 0;
-    const account = create(maximum);
-    assert.equal(key(tracedReference, account).stop === accountFailure(account), true);
-    assert.deepEqual(referenceReads, expected);
-  }
-  referenceReads.length = 0;
-  assert.deepEqual(key(tracedReference, create(10000), 0, () => assert.fail("a refused binding projection cannot read the output type")),
-    { kind: "refused", stop: { kind: "resource-limit", dimension: "created-records", maximum: 0 } });
-  assert.deepEqual(referenceReads, ["context", "initializer"]);
-  let parameterReads = 0;
-  let selfReads = 0;
-  let tagReads = 0;
-  const decision = { kind: "metadata", definition: owner, bindings: { kind: "instantiated", bindings: {
-    ...bindingVector,
-    methodBindings: [{ get kind() { tagReads += 1; return "rigid"; },
-      get parameter() { if (++parameterReads !== 1) assert.fail("the raw parameter cannot reach the key encoder"); return parameter; } }],
-    selfBindings: [{ get kind() { tagReads += 1; return "rigid"; },
-      get owner() { if (++selfReads !== 1) assert.fail("the raw self owner cannot reach the key encoder"); return owner; } }],
-  } } };
-  const expectedDecision = { kind: "metadata", definition: owner, bindings: { kind: "instantiated", bindings: {
-    ...bindingVector,
-    methodBindings: [{ kind: "rigid", parameter }],
-    selfBindings: [{ kind: "rigid", owner }],
-  } } };
-  same(key(decision, create(10000)), expected(expectedDecision), "qualified identity uses the single admitted rigid row");
-  assert.deepEqual([tagReads, parameterReads, selfReads], [2, 1, 1]);
-  for (const [maximum, expectedTags, expectedSelf] of [[1, 1, 0], [2, 2, 1]]) {
-    tagReads = 0; parameterReads = 0; selfReads = 0;
-    const stopped = key(decision, create(10000), maximum);
-    assert.deepEqual(stopped, { kind: "refused", stop: { kind: "resource-limit", dimension: "created-records", maximum } });
-    assert.deepEqual([tagReads, parameterReads, selfReads], [expectedTags, 0, expectedSelf]);
-  }
-  for (const [extra, expectedTags, expectedSelf] of [[12, 1, 0], [15, 2, 1]]) {
-    tagReads = 0; parameterReads = 0; selfReads = 0;
-    const account = create(owner.length + extra);
-    assert.equal(key(decision, account).stop === accountFailure(account), true);
-    assert.deepEqual([tagReads, parameterReads, selfReads], [expectedTags, 0, expectedSelf]);
-  }
-  const borrowedAccount = create(6);
-  const borrowedMeter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords: 1 }, borrowedAccount));
-  const borrowedScan = createProjectionInventory(borrowedMeter, { parameterBinding: value => value, selfBinding: value => value },
-    path => assert.fail(path), null);
-  const rigid = { kind: "rigid", parameter };
-  const borrowed = finishProjection(borrowedScan, prepareBindingsProjection(borrowedScan, { ...bindingVector, methodBindings: [rigid] }),
-    { type: value => value, signature: value => value });
-  assert.equal(borrowed.value.methodBindings[0] === rigid, true);
-  assert.equal(remainingWork(borrowedAccount), 0);
-  assert.equal(borrowedMeter.created, 1);
+test("MIR constant identity preserves authored tokens and distinct wide values", () => {
+  const wide = 1n << 129n;
+  const key = (token, value) => product.constantKeyOfMir(0, { kind: "literal", value: { kind: "bigint", token, value } });
+  assert.equal(key("wide", wide), key("wide", wide));
+  assert.notEqual(key("wide", wide), key("wide", -wide));
+  assert.notEqual(key("wide", wide), key("other", wide));
+  const rational = negativeZero => product.constantKeyOfMir(0, { kind: "literal",
+    value: { kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero } } });
+  assert.notEqual(rational(false), rational(true));
 });
 
 test("one MIR ordinal image follows all operand roles and restores actual switch order", async () => {
@@ -753,9 +571,9 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
     { ...site, kind: "unreachable" }]) assert.equal(values.terminator(() => term, term.kind).value === term, true);
 });
 
-for (const level of ["function", "verifier"]) for (const name of readdirSync(resolve(repository, `test/host-cases/ir-mir/${level}`)).filter(name => name.endsWith(".case.json")).sort()) {
-  test(`MIR independently authored ${level} fixture ${name}`, async () => {
-    const descriptor = `test/host-cases/ir-mir/${level}/${name}`;
+for (const name of readdirSync(resolve(repository, "test/host-cases/ir-mir/verifier")).filter(name => name.endsWith(".case.json")).sort()) {
+  test(`MIR independently authored verifier fixture ${name}`, async () => {
+    const descriptor = `test/host-cases/ir-mir/verifier/${name}`;
     const result = await runCase({
       modules: ["ir-mir"],
       evidenceDirectory: resolve(repository, ".temp/host-case-evidence"),
@@ -763,14 +581,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
       readText: path => readFileSync(resolve(repository, path), "utf8"),
       list: path => readdirSync(resolve(repository, path)),
       decode: (text, format) => { assert.equal(format, "json"); return JSON.parse(text); },
-      adapters: { function: input => {
-        const value = JSON.parse(input.text);
-        if (value.operation === "parse") return { kind: "accepted", value: product.parseMir(value.text), diagnostics: [] };
-        assert.equal(value.operation, "print", "the authored fixture operation is closed");
-        const parsed = product.parseMir(value.text);
-        assert.equal(parsed.kind, "parsed", "the owning print fixture starts from genuinely parsed branded IDs");
-        return { kind: "accepted", value: product.printMir(parsed.value), diagnostics: [] };
-      }, verifier: input => {
+      adapters: { verifier: input => {
         const value = JSON.parse(input.text);
         const declarations = new Map(value.declarations);
         const owners = new Map(value.bodyOwners);
@@ -782,11 +593,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
           assert.equal(owners.has(body), true, `fixture body-owner lookup ${body}`);
           return owners.get(body);
         } };
-        const vectors = value.bodies.map(text => {
-          const parsed = product.parseMir(text);
-          assert.equal(parsed.kind, "parsed", "verifier fixture is genuinely schema-valid, not a stubbed MIR value");
-          return verified(parsed.value, context);
-        });
+        const vectors = value.bodies.map(body => verified(body, context));
         return { kind: "accepted", value: vectors, diagnostics: [] };
       } },
     }, descriptor);
@@ -794,40 +601,28 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
   });
 }
 
-test("MIR public index has exactly the current wire, verification and projection ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "mirInvocationFailureOf", "parseMir", "prepareMirExecutionGraph",
-    "printMir", "projectMirConstantKey", "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
+test("MIR public index has exactly the current verification and projection ports", () => {
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "mirInvocationFailureOf", "prepareMirExecutionGraph",
+    "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
     "visitMirStorageExposures"],
   "exact public value inventory");
 });
 
-test("MIR storage modes preserve their exact scalar transport and one ownership projection", () => {
-  const base = parsedBody();
+test("MIR storage modes retain one ownership projection", () => {
+  const base = minimalBody();
   for (const [mode, ownership] of [["local", "body"], ["by-value", "body"], ["move", "body"], ["captured-value", "body"],
     ["byref-readonly", "external"], ["byref-readwrite", "external"], ["byref-writeonly-must-init", "external"],
     ["borrow-shared", "external"], ["borrow-mut", "external"], ["captured-location", "external"], [null, "undecided"]]) {
     assert.equal(product.localOwnershipOfMir(mode), ownership);
-    const local = { id: 0, storage: 0, role: { kind: "user" }, mode, source: null, origin: site.origin };
-    const body = { ...base, locals: [local] };
-    const text = product.printMir(body);
-    same(product.parseMir(text), { kind: "parsed", value: body }, "the exact mode survives the canonical codec");
-    assert.equal(product.parseMir(text.replace(/, mode=(?:"[^"]*"|null)/, "")).kind, "invalid-text", "the removed mode-less record is rejected");
   }
   const body = { ...base, locals: [{ id: 0, storage: 0, role: { kind: "user" }, mode: "local", source: null, origin: site.origin }] };
   same(verified({ ...body, locals: [{ ...body.locals[0], mode: "by-value" }] }, sourceContext(base)),
     [expectedViolation("local-storage-exact", { kind: "local", local: 0 })], "a nonsource local cannot invent parameter ownership");
 });
 
-test("empty typed tables parse unchanged and print every required field in declaration order", () => {
-  const parsed = product.parseMir(emptyText);
-  same(parsed, { kind: "parsed", value: emptyValue }, "complete independently authored empty-table value");
-  const actualText = product.printMir(parsed.value);
-  comparison(actualText, emptyText, Object.is(actualText, emptyText), "complete empty-table text");
-  same(product.parseMir(` \r\n\t${emptyText} \n`), parsed, "all insignificant whitespace retains the complete value");
-});
 
 test("internal capture lookup spends the same verifier account and stops before another owner query", () => {
-  const base = parsedBody(), input = sourceContext(base);
+  const base = minimalBody(), input = sourceContext(base);
   const instance = { body: base.body, bindings: base.bindings };
   const call = { ...base.blocks[0].terminator, kind: "call", callee: { kind: "body", instance, captures: [] },
     receiver: null, arguments: [], destination: null, next: 1, unwind: { kind: "escape" }, step: null };
@@ -847,136 +642,7 @@ test("internal capture lookup spends the same verifier account and stops before 
   assert.equal(queries, 1, "repeated calls reuse the same ready body at the same exact binding");
 });
 
-test("root, required fields, typed scalar prefixes and trailing text report the actual first error", () => {
-  invalidText("", 0, ["MirBody"], null);
-  invalidText("Wrong()", 0, ["MirBody"], "W");
-  invalidText("Mir", 3, ["MirBody"], null);
-  invalidText('"MirBody"()', 0, ["MirBody"], '"');
-  invalidText("MirBody[", 7, ["("], "[");
-  invalidText("MirBody()", 8, ["body"], ")");
-  invalidText("MirBody(result=t:0)", 8, ["body"], "r");
-  invalidText('MirBody("bo"=null)', 11, ["body"], '"');
-  invalidText('MirBody("x\\q"=null)', 9, ["body"], "x");
-  invalidText('MirBody("b\\q"=null)', 10, ["JSON string escape"], "\\");
-  invalidText(`${emptyText}!`, emptyText.length, ["end of text"], "!", 2, 1);
-  for (const newline of ["\r", "\n", "\r\n"]) {
-    invalidText(`${newline}${emptyText}!`, newline.length + emptyText.length, ["end of text"], "!", 3, 1);
-    invalidText(`${newline}MirBody(result=t:0)`, newline.length + 8, ["body"], "r", 2, 9);
-  }
-});
-
-test("MIR identity, variant, Boolean and bigint failures preserve the first exact typed token", () => {
-  const identityPrefix = 'MirBody(body=body:"';
-  invalidText(`${identityPrefix}X")`, identityPrefix.length, ["canonical body identity"], "X");
-  invalidText(`${identityPrefix}\\u0058")`, identityPrefix.length, ["canonical body identity"], "\\");
-  invalidText(`${identityPrefix}")`, identityPrefix.length, ["canonical body identity"], '"');
-  const bindingPrefix = `${fieldPrefix}bindings=`;
-  invalidText(`${bindingPrefix}wrong()`, bindingPrefix.length, ["parametric", "instantiated"], "w");
-  invalidText(`${bindingPrefix}"parametric"`, bindingPrefix.length, ["parametric", "instantiated"], '"');
-  const literalPrefix = `${fieldPrefix}bindings=parametric(), entries=[], locals=[], constants=[MirConstant(id=c:0, type=t:0, value=literal(value=`;
-  const booleanPrefix = `${literalPrefix}boolean(value=`;
-  for (const [token, delta, expected, found] of [
-    ["x", 0, "boolean", "x"], ["truX", 3, "true", "X"], ["falsX", 4, "false", "X"], ["truex", 4, "true", "x"],
-  ]) invalidText(`${booleanPrefix}${token})`, booleanPrefix.length + delta, [expected], found);
-  const bigintPrefix = `${literalPrefix}number(token="0", value=ExactRational(numerator=`;
-  const stringPrefix = `${literalPrefix}number(token=`;
-  invalidText(`${stringPrefix}false)`, stringPrefix.length, ["string"], "f");
-  invalidText(`${stringPrefix}"\\q`, stringPrefix.length + 1, ["JSON string escape"], "\\");
-  for (const [token, delta, expected, found] of [
-    ["01n", 1, "bigint", "1"], ["1.0n", 1, "n", "."], ["1nx", 2, "bigint", "x"], ["-n", 1, "bigint", "n"],
-  ]) invalidText(`${bigintPrefix}${token})`, bigintPrefix.length + delta, [expected], found);
-  const passPrefix = `${fieldPrefix}bindings=parametric(), entries=[], locals=[MirLocal(id=l:0, storage=t:0, role=user(), mode="local", source=null, origin=Origin(module=mod:"M[P[p];m]", start=0, length=0, derived=[lowering(pass=`;
-  const passes = ["front", "decls", "infer", "elaborate", "validate", "lower-mir", "evaluate", "metadata", "liveness",
-    "initialization", "refinements", "origins", "suspension", "errorStorage", "pointerBacking", "summaries", "pipeline"].map(value => JSON.stringify(value));
-  invalidText(`${passPrefix}front)`, passPrefix.length, passes, "f");
-  invalidText(`${passPrefix}"x\\q`, passPrefix.length + 1, passes, "x");
-  invalidText(`${passPrefix}"\\q`, passPrefix.length + 1, ["JSON string escape"], "\\");
-  invalidText(`${passPrefix}""`, passPrefix.length + 1, passes, '"');
-});
-
-test("C2939 complete duplicate, incomplete name and later lexical failure share the same earlier deviation", () => {
-  invalidText(`${fieldPrefix}"body"=null)`, fieldPrefix.length + 2, ["unique record field"], "o");
-  invalidText(`${fieldPrefix}"bo`, fieldPrefix.length + 2, ["bindings"], "o");
-  invalidText(`${fieldPrefix}"bo\\q`, fieldPrefix.length + 2, ["bindings"], "o");
-  invalidText(`${fieldPrefix}body=null)`, fieldPrefix.length + 1, ["unique record field"], "o");
-  invalidText(`${fieldPrefix}"\\u0062ody"=null)`, fieldPrefix.length + 7, ["unique record field"], "o");
-  invalidText(`${fieldPrefix}"\\q`, fieldPrefix.length + 1, ["JSON string escape"], "\\");
-});
-
-test("C2940 no-next-field reports decoded first character, escape start or empty-name closing quote", () => {
-  invalidText(`${finalPrefix}"extra`, finalPrefix.length + 1, ["end of record"], "e");
-  invalidText(`${finalPrefix}"extra"=0)`, finalPrefix.length + 1, ["end of record"], "e");
-  invalidText(`${finalPrefix}"\\u0065xtra"=0)`, finalPrefix.length + 1, ["end of record"], "\\");
-  invalidText(`${finalPrefix}"result"=t:0)`, finalPrefix.length + 1, ["unique record field"], "r");
-  invalidText(`${finalPrefix}result=t:0)`, finalPrefix.length, ["unique record field"], "r");
-  invalidText(`${finalPrefix}""=0)`, finalPrefix.length + 1, ["end of record"], '"');
-});
-
-for (const [value, text] of [
-  [{ kind: "receiver" }, "receiver()"],
-  [{ kind: "parameter", index: 0 }, "parameter(index=0)"],
-  [{ kind: "capture", index: -0 }, "capture(index=-0)"],
-  [{ kind: "user" }, "user()"], [{ kind: "temporary" }, "temporary()"], [{ kind: "return" }, "return()"],
-  [{ kind: "exception" }, "exception()"], [{ kind: "completion" }, "completion()"],
-]) {
-  test(`MIR local role ${value.kind} retains all required data`, () => {
-    const local = { id: 0, storage: 0, role: value, mode: "local", source: null, origin };
-    const row = `MirLocal(id=l:0, storage=t:0, role=${text}, mode="local", source=null, origin=${originText})`;
-    roundtrip({ ...emptyValue, locals: [local] }, document(row, "", "", ""), `local ${value.kind}`);
-  });
-}
-
-for (const [value, text] of [
-  [{ kind: "number", token: "-0", value: { numerator: 0n, denominator: 1n, negativeZero: true } },
-    'number(token="-0", value=ExactRational(numerator=0n, denominator=1n, negativeZero=true))'],
-  [{ kind: "number", token: "9007199254740993.25", value: { numerator: 36028797018963973n, denominator: 4n, negativeZero: false } },
-    'number(token="9007199254740993.25", value=ExactRational(numerator=36028797018963973n, denominator=4n, negativeZero=false))'],
-  [{ kind: "bigint", token: "-900719925474099312345678901234567890n", value: -900719925474099312345678901234567890n },
-    'bigint(token="-900719925474099312345678901234567890n", value=-900719925474099312345678901234567890n)'],
-  [{ kind: "string", value: "\uD800\n\uDFFF" }, 'string(value="\\ud800\\n\\udfff")'],
-  [{ kind: "boolean", value: true }, "boolean(value=true)"],
-  [{ kind: "boolean", value: false }, "boolean(value=false)"],
-  [{ kind: "absence" }, "absence()"],
-  [{ kind: "unique-symbol", declaration: "D[M[P[p];m];run]" }, 'unique-symbol(declaration=def:"D[M[P[p];m];run]")'],
-]) {
-  test(`MIR exact literal ${text} is never rounded or normalized`, () => {
-    const constant = { id: 0, type: 0, value: { kind: "literal", value } };
-    const row = `MirConstant(id=c:0, type=t:0, value=literal(value=${text}))`;
-    roundtrip({ ...emptyValue, constants: [constant] }, document("", row, "", ""), text);
-  });
-}
-
-for (const [value, text] of [
-  [{ kind: "definition", definition: "D[M[P[p];m];run]", bindings: { kind: "parametric" } },
-    'definition(definition=def:"D[M[P[p];m];run]", bindings=parametric())'],
-  [{ kind: "metadata", definition: "D[M[P[p];m];run]", bindings: { kind: "instantiated", bindings: bindingVector } },
-    `metadata(definition=def:"D[M[P[p];m];run]", bindings=instantiated(bindings=${bindingText}))`],
-  [{ kind: "observation", at: nodeRef }, `observation(at=${nodeText})`],
-  [{ kind: "constant", reference: { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: { kind: "parametric" } } },
-    'constant(reference=EnumConstantReference(member=def:"D[M[P[p];m];Code/Next]", bindings=parametric()))'],
-  ...["fixed-array-extent", "compile-time"].map(context => [
-    { kind: "constant", reference: { initializer: instance, context } },
-    `constant(reference=ConstantReference(initializer=${instanceText}, context="${context}"))`,
-  ]),
-]) {
-  test(`MIR constant arm ${value.kind} retains its actual qualified context ${value.reference?.context ?? ""}`, () => {
-    const constant = { id: 0, type: 0, value };
-    roundtrip({ ...emptyValue, constants: [constant] }, document("", `MirConstant(id=c:0, type=t:0, value=${text})`, "", ""), value.kind);
-  });
-}
-
-for (const [value, text] of [[-0, "-0"], [0, "0"], [0.25, "0.25"], [1e21, "1e+21"],
-  [NaN, "NaN"], [Infinity, "+Infinity"], [-Infinity, "-Infinity"], [5e-324, "5e-324"]]) {
-  test(`all admitted host numeric identity values preserve ${text}`, () => {
-    roundtrip({ ...emptyValue, result: value }, document("", "", "", "", "parametric()", `t:${text}`), `exact type identity ${text}`);
-  });
-}
-
-test("nested constant references reject the removed context-free form and invalid producer contexts", () => {
-  const text = document("", `MirConstant(id=c:0, type=t:0, value=constant(reference=ConstantReference(initializer=${instanceText}, context="compile-time")))`, "", "");
-  assert.equal(product.parseMir(text.replace(', context="compile-time"', "")).kind, "invalid-text");
-  assert.equal(product.parseMir(text.replace('context="compile-time"', 'context="requester"')).kind, "invalid-text");
-  assert.equal(product.parseMir(text.replace('context="compile-time"', 'context="enum-member"')).kind, "invalid-text");
+test("MIR constant identity separates the exact producer contexts", () => {
   const values = [
     { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: instance.bindings },
     ...["fixed-array-extent", "compile-time"].map(context => ({ initializer: instance, context })),
@@ -984,61 +650,9 @@ test("nested constant references reject the removed context-free form and invali
   assert.equal(new Set(values).size, 3, "MIR interning consumes the canonical context-bearing reference identity");
 });
 
-for (const [base, text] of [
-  [{ kind: "local", local: 0 }, "local(local=l:0)"],
-  [{ kind: "static", definition: "D[M[P[p];m];run]" }, 'static(definition=def:"D[M[P[p];m];run]")'],
-  [{ kind: "place", place: 0, projection: { kind: "field", member }, tir: nodeRef }, `place(place=p:0, projection=field(member=${memberText}), tir=${nodeText})`],
-  [{ kind: "place", place: 0, projection: { kind: "index", operand: constantOperand }, tir: nodeRef }, `place(place=p:0, projection=index(operand=${constantOperandText}), tir=${nodeText})`],
-  [{ kind: "place", place: 0, projection: { kind: "element", index: 2 }, tir: nodeRef }, `place(place=p:0, projection=element(index=2), tir=${nodeText})`],
-  [{ kind: "place", place: 0, projection: { kind: "deref" }, tir: nodeRef }, `place(place=p:0, projection=deref(), tir=${nodeText})`],
-  [{ kind: "place", place: 0, projection: { kind: "capture", index: 1 }, tir: nodeRef }, `place(place=p:0, projection=capture(index=1), tir=${nodeText})`],
-  // S2-18: the narrowed view of a place exists only under a checked base (it replaces the `refine` value).
-  [{ kind: "checked", place: 0, projection: { kind: "refined" }, tir: nodeRef }, `checked(place=p:0, projection=refined(), tir=${nodeText})`],
-  [{ kind: "checked", place: 0, projection: { kind: "index", operand: constantOperand }, tir: nodeRef }, `checked(place=p:0, projection=index(operand=${constantOperandText}), tir=${nodeText})`],
-]) {
-  test(`MIR place arm ${text} preserves its complete projection`, () => {
-    const place = { id: 0, base, storage: 0, origin };
-    roundtrip({ ...emptyValue, places: [place] }, document("", "", `MirPlace(id=p:0, base=${text}, storage=t:0, origin=${originText})`, ""), text);
-  });
-}
-
-for (const [value, text] of [
-  [{ kind: "use", operand: placeOperand }, `use(operand=${operandText})`],
-  [{ kind: "unary", operation, operand: placeOperand }, `unary(operation=${operationText}, operand=${operandText})`],
-  [{ kind: "binary", operation, left: placeOperand, right: constantOperand }, `binary(operation=${operationText}, left=${operandText}, right=${constantOperandText})`],
-  [{ kind: "convert", operation, operand: placeOperand, to: 0 }, `convert(operation=${operationText}, operand=${operandText}, to=t:0)`],
-  [{ kind: "aggregate", type: 0, aggregate: { kind: "array", elements: [] } }, "aggregate(type=t:0, aggregate=array(elements=[]))"],
-  [{ kind: "aggregate", type: 0, aggregate: { kind: "tuple", elements: [placeOperand] } }, `aggregate(type=t:0, aggregate=tuple(elements=[${operandText}]))`],
-  [{ kind: "aggregate", type: 0, aggregate: { kind: "fixed-array", elements: [placeOperand, constantOperand] } }, `aggregate(type=t:0, aggregate=fixed-array(elements=[${operandText}, ${constantOperandText}]))`],
-  [{ kind: "aggregate", type: 0, aggregate: { kind: "object", fields: [] } }, "aggregate(type=t:0, aggregate=object(fields=[]))"],
-  [{ kind: "aggregate", type: 0, aggregate: { kind: "record", fields: [{ member, value: placeOperand }] } },
-    `aggregate(type=t:0, aggregate=record(fields=[MirAggregateField(member=${memberText}, value=${operandText})]))`],
-  [{ kind: "address-of", place: 0, type: 0 }, "address-of(place=p:0, type=t:0)"],
-  [{ kind: "closure", instance, captures: [{ local: { body: bodyIdentity, local: 0 }, place: 0, capture: "captured-value" }] },
-    `closure(instance=${instanceText}, captures=[MirClosureCapture(local=LocalRef(body=body:${JSON.stringify(bodyIdentity)}, local=l:0), place=p:0, capture="captured-value")])`],
-]) {
-  test(`MIR rvalue ${text} is a complete typed round trip`, () => {
-    const statement = { ...site, kind: "assign", step: null, place: 0, value };
-    const terminator = { ...site, kind: "unreachable" };
-    const block = { ...site, id: 0, statements: [statement], terminator };
-    const blockText = `MirBlock(${siteText}, id=b:0, statements=[assign(${siteText}, place=p:0, value=${text}, step=null)], terminator=unreachable(${siteText}))`;
-    roundtrip({ ...emptyValue, blocks: [block] }, document("", "", "", blockText), text);
-  });
-}
-
-test("MIR call of an internal body, an omitted argument and two entries are complete typed round trips", () => {
-  // S2-18: the callee that is a body instance with its captures; an argument the call omits; a body with an entry
-  // for each supplied count.
-  const terminator = { ...site, kind: "call", step: null, callee: { kind: "body", instance, captures: [{ local: { body: bodyIdentity, local: 0 }, place: 0, capture: "captured-location" }] },
-    receiver: null, arguments: [{ kind: "value", passing: "by-value", operand: constantOperand }, { kind: "omitted" }], destination: null, next: 0, unwind: { kind: "escape" } };
-  const text = `call(${siteText}, callee=body(instance=${instanceText}, captures=[MirClosureCapture(local=LocalRef(body=body:${JSON.stringify(bodyIdentity)}, local=l:0), place=p:0, capture="captured-location")]), receiver=null, arguments=[value(passing="by-value", operand=${constantOperandText}), omitted()], destination=null, next=b:0, unwind=escape(), step=null)`;
-  roundtrip({ ...emptyValue, entries: [{ provided: 2, block: 0 }, { provided: 1, block: 0 }], blocks: [{ ...site, id: 0, statements: [], terminator }] },
-    document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=${text})`, undefined, undefined,
-      "MirEntry(provided=2, block=b:0), MirEntry(provided=1, block=b:0)"), "body callee, omitted argument, two entries");
-});
 
 test("MIR verification refuses a limit that is not a count as its caller's defect", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   for (const maximumWork of [NaN, Infinity, -Infinity, -0, -1, 0.5, -0.5, Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => product.verifyMir(body, { ...context, limits: { maximumWork } }),
     { name: "TypeError", message: "ir-mir: maximumWork must be a safe nonnegative count" });
@@ -1050,7 +664,7 @@ test("MIR verification refuses a limit that is not a count as its caller's defec
 });
 
 test("MIR preparation admits exact source and body slots before reading them", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const original = context.source;
   const [statement] = original.root.statements.nodes;
@@ -1080,7 +694,7 @@ test("MIR preparation admits exact source and body slots before reading them", (
 test("MIR preparation refuses before pulling a later place or switch target", async () => {
   const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
   const { verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js");
-  const base = parsedBody();
+  const base = minimalBody();
   const location = { id: 0, storage: 1, base: { kind: "static", definition: sourceContext(base).source.owner },
     origin: base.blocks[0].origin };
   const read = (rows, observed) => {
@@ -1116,72 +730,11 @@ test("MIR preparation refuses before pulling a later place or switch target", as
   }
 });
 
-test("MIR decision fields of an operation refuse an unknown value at the value and a missing field at the record's end", () => {
-  // The execution of an operation decision (S2-11) travels in this codec inside every invoked or computed operation.
-  const invoking = operation => document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=invoke(${siteText}, operation=${operation}, operands=[], destination=null, next=b:0, unwind=escape(), step=null))`);
-  const unknown = invoking(operationText.replace("execution=pure()", "execution=never()"));
-  invalidText(unknown, unknown.indexOf("never()"), ["pure", "array-initialization", "suspension", "invocation"], "n");
-  // A failure kind outside its closed list.
-  const failing = invoking(operationText.replace("execution=pure()", 'execution=invocation(writesStorage=false, failure="sometimes")'));
-  // The fault is at the first character of the value, inside its quotes.
-  invalidText(failing, failing.indexOf('"sometimes"') + 1, ['"none"', '"unwind"', '"abort"'], "s");
-  // The decision without its execution: the record ends where the field is required.
-  const missing = invoking(operationText.replace(", execution=pure()", ""));
-  invalidText(missing, missing.indexOf("result=t:0)") + "result=t:0".length, [","], ")");
-});
-
-test("MIR storage statements preserve both closed arms and source/origin correlation", () => {
-  const statements = [{ ...site, kind: "storage-live", local: 0 }, { ...site, kind: "storage-dead", local: 0 }];
-  const terminator = { ...site, kind: "return", value: null };
-  const block = { ...site, id: 0, statements, terminator };
-  const text = `MirBlock(${siteText}, id=b:0, statements=[storage-live(${siteText}, local=l:0), storage-dead(${siteText}, local=l:0)], terminator=return(${siteText}, value=null))`;
-  roundtrip({ ...emptyValue, blocks: [block] }, document("", "", "", text), "both storage statements");
-});
-
-for (const [value, text] of [
-  [{ kind: "goto", target: 1 }, "goto(target=b:1)"],
-  [{ kind: "switch", step: null, operand: placeOperand, targets: [], otherwise: 2 }, `switch(operand=${operandText}, targets=[], otherwise=b:2, step=null)`],
-  [{ kind: "switch", step: null, operand: constantOperand, targets: [{ constant: 0, target: 1 }, { constant: 2, target: 3 }], otherwise: 4 },
-    `switch(operand=${constantOperandText}, targets=[MirSwitchTarget(constant=c:0, target=b:1), MirSwitchTarget(constant=c:2, target=b:3)], otherwise=b:4, step=null)`],
-  [{ kind: "invoke", step: null, operation, operands: [placeOperand, constantOperand], destination: 0, next: 1, unwind: { kind: "escape" } },
-    `invoke(operation=${operationText}, operands=[${operandText}, ${constantOperandText}], destination=p:0, next=b:1, unwind=escape(), step=null)`],
-  [{ kind: "invoke", step: null, operation, operands: [], destination: null, next: 0, unwind: { kind: "handler", exception: 2, target: 3 } },
-    `invoke(operation=${operationText}, operands=[], destination=null, next=b:0, unwind=handler(exception=p:2, target=b:3), step=null)`],
-  [{ kind: "await", step: null, operand: placeOperand, destination: 0, resume: 1, unwind: { kind: "handler", exception: 2, target: 3 } },
-    `await(operand=${operandText}, destination=p:0, resume=b:1, unwind=handler(exception=p:2, target=b:3), step=null)`],
-  [{ kind: "yield", step: null, operand: null, destination: 0, resume: 1, return: { destination: 2, target: 3 }, unwind: { kind: "escape" } },
-    "yield(operand=null, destination=p:0, resume=b:1, return=MirSuspensionReturn(destination=p:2, target=b:3), unwind=escape(), step=null)"],
-  [{ kind: "yield", step: null, operand: constantOperand, destination: 1, resume: 2, return: { destination: 3, target: 4 }, unwind: { kind: "handler", exception: 5, target: 6 } },
-    `yield(operand=${constantOperandText}, destination=p:1, resume=b:2, return=MirSuspensionReturn(destination=p:3, target=b:4), unwind=handler(exception=p:5, target=b:6), step=null)`],
-  [{ kind: "delegate", step: null, iterator: placeOperand, destination: 1, resume: 2, return: { destination: 3, target: 4 }, unwind: { kind: "handler", exception: 5, target: 6 } },
-    `delegate(iterator=${operandText}, destination=p:1, resume=b:2, return=MirSuspensionReturn(destination=p:3, target=b:4), unwind=handler(exception=p:5, target=b:6), step=null)`],
-  // S2-18: the check, the two failure kinds without an edge, and a record that names its step.
-  [{ kind: "check", place: 0, next: 1, unwind: { kind: "escape" } }, "check(place=p:0, next=b:1, unwind=escape())"],
-  [{ kind: "check", place: 2, next: 1, unwind: { kind: "abort" } }, "check(place=p:2, next=b:1, unwind=abort())"],
-  [{ kind: "invoke", step: { protocol: 1, step: 2 }, operation, operands: [], destination: null, next: 0, unwind: { kind: "none" } },
-    `invoke(operation=${operationText}, operands=[], destination=null, next=b:0, unwind=none(), step=MirStepRef(protocol=1, step=2))`],
-  [{ kind: "throw", operand: constantOperand, unwind: { kind: "escape" } }, `throw(operand=${constantOperandText}, unwind=escape())`],
-  [{ kind: "throw", operand: constantOperand, unwind: { kind: "handler", exception: null, target: 1 } },
-    `throw(operand=${constantOperandText}, unwind=handler(exception=null, target=b:1))`],
-  [{ kind: "return", value: placeOperand }, `return(value=${operandText})`],
-  [{ kind: "return", value: null }, "return(value=null)"],
-  [{ kind: "unreachable" }, "unreachable()"],
-]) {
-  test(`MIR terminator ${text} retains all normal, exceptional and suspension exits`, () => {
-    const terminator = { ...site, ...value };
-    const fullText = text.replace("(", `(${siteText}${text.endsWith("()") ? "" : ", "}`);
-    const block = { ...site, id: 0, statements: [], terminator };
-    roundtrip({ ...emptyValue, blocks: [block] }, document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=${fullText})`), text);
-  });
-}
 
 test("MIR projects the same ordered suspension successors without reading an unrequested destination", () => {
   const terminator = { ...site, kind: "yield", step: null, operand: null, destination: 0, resume: 1,
     return: { destination: 2, target: 3 }, unwind: { kind: "handler", exception: 4, target: 5 } };
-  const encoded = product.printMir({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] });
-  const decoded = product.parseMir(encoded);
-  assert.equal(decoded.kind, "parsed");
-  const selected = decoded.value.blocks[0].terminator;
+  const selected = terminator;
   for (const stoppedAt of ["resume", "suspension-return"]) {
     const stop = { kind: "transfer-refused", stoppedAt };
     const seen = [];
@@ -1262,7 +815,7 @@ test("MIR missing API signatures retain physical receiver and every argument ref
 });
 
 test("MIR no-value return is restricted to actual void and absence completion carriers", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const absence = identities.tyId(context.types.terms.length);
   for (const completion of [identities.tyId(0), absence, identities.tyId(1)]) {
@@ -1276,90 +829,14 @@ test("MIR no-value return is restricted to actual void and absence completion ca
   }
 });
 
-for (const passing of ["by-value", "move", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut"]) {
-  for (const indirect of [false, true]) {
-    test(`MIR ${indirect ? "indirect" : "direct"} call preserves exact ${passing} argument, receiver and destination`, () => {
-      const argument = passing === "by-value" || passing === "move"
-        ? { kind: "value", passing, operand: constantOperand } : { kind: "place", passing, place: 0 };
-      const argumentText = argument.kind === "value" ? `value(passing=${JSON.stringify(passing)}, operand=${constantOperandText})`
-        : `place(passing=${JSON.stringify(passing)}, place=p:0)`;
-      const selected = indirect ? { kind: "indirect", operand: placeOperand, resolution: indirectResolution } : { kind: "direct", resolution: callee };
-      const selectedText = indirect ? `indirect(operand=${operandText}, resolution=${indirectResolutionText})` : `direct(resolution=${calleeText})`;
-      const terminator = { ...site, kind: "call", step: null, callee: selected, receiver: indirect ? placeOperand : null,
-        arguments: [argument], destination: indirect ? 0 : null, next: 1,
-        unwind: indirect ? { kind: "handler", exception: 2, target: 3 } : { kind: "escape" } };
-      const text = `call(${siteText}, callee=${selectedText}, receiver=${indirect ? operandText : "null"}, arguments=[${argumentText}], destination=${indirect ? "p:0" : "null"}, next=b:1, unwind=${indirect ? "handler(exception=p:2, target=b:3)" : "escape()"}, step=null)`;
-      roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] },
-        document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=${text})`), `${passing}/${indirect}`);
-    });
-  }
+
+function minimalBody() {
+  return { ...emptyValue, locals: [], constants: [], places: [], entries: [{ provided: 0, block: 0 }], blocks: [{
+    ...site, id: 0, statements: [], terminator: { ...site, tir: { body: bodyIdentity, node: 1 }, kind: "return", value: null },
+  }] };
 }
 
-test("MIR refuses a resolved callee that states its own list of captured locals", () => {
-  const terminator = { ...site, kind: "call", step: null, callee: { kind: "direct", resolution: callee }, receiver: null,
-    arguments: [], destination: null, next: 1, unwind: { kind: "escape" } };
-  const text = document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=call(${siteText}, callee=direct(resolution=${calleeText}), ` +
-    "receiver=null, arguments=[], destination=null, next=b:1, unwind=escape(), step=null))");
-  roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] }, text, "resolved callee without a list");
-  const at = text.indexOf(calleeText) + calleeText.length - 1;
-  const earlier = `${text.slice(0, at)}, captures=[LocalRef(body=body:${JSON.stringify(bodyIdentity)}, local=l:0)]${text.slice(at)}`;
-  const field = at + ", ".length;
-  const lines = earlier.slice(0, field).split("\n");
-  invalidText(earlier, field, ["end of record"], "c", lines.length, lines.at(-1).length + 1);
-});
-
-for (const [identity, text] of [
-  [{ kind: "native-operator", operator: "/", carrier: "uint128" }, 'native-operator(operator="/", carrier="uint128")'],
-  [{ kind: "bigint-operator", operator: "**" }, 'bigint-operator(operator="**")'],
-  [{ kind: "string-operator", operator: "+" }, 'string-operator(operator="+")'],
-  [{ kind: "boolean-operator", operator: "||" }, 'boolean-operator(operator="||")'],
-  [{ kind: "absence-test", negated: false }, "absence-test(negated=false)"],
-  [{ kind: "object-construction", parts: [] }, "object-construction(parts=[])"],
-  [{ kind: "array-construction", parts: [] }, "array-construction(parts=[])"],
-  [{ kind: "exact-array-construction", extent: "int32", holding: "by-reference", extentFailure: "abort", allocationFailure: "unwind",
-    parts: [{ kind: "element", source: nodeRef, component: null, embedding: { kind: "identity" } }, { kind: "spread", source: nodeRef }] },
-  `exact-array-construction(extent="int32", holding="by-reference", extentFailure="abort", allocationFailure="unwind", parts=[element(source=${nodeText}, component=null, embedding=identity()), spread(source=${nodeText})])`],
-  [{ kind: "protocol", protocol: "dispose", asynchronous: true, steps: [], value: 1, completion: 2, yielded: null, sent: 3, thrown: 4 },
-    'protocol(protocol="dispose", asynchronous=true, steps=[], value=t:1, completion=t:2, yielded=null, sent=t:3, thrown=t:4)'],
-  [{ kind: "conversion", from: 1, to: 2, embedding: { kind: "identity" } }, "conversion(from=t:1, to=t:2, embedding=identity())"],
-  [{ kind: "library", declaration: endpoint.declaration, bindings: bindingVector }, `library(declaration=def:"D[M[P[p];m];run]", bindings=${bindingText})`],
-  [{ kind: "core", declaration: endpoint.declaration, bindings: bindingVector }, `core(declaration=def:"D[M[P[p];m];run]", bindings=${bindingText})`],
-  [{ kind: "pointer-address" }, "pointer-address()"], [{ kind: "pointer-read" }, "pointer-read()"],
-  [{ kind: "pointer-write" }, "pointer-write()"], [{ kind: "pointer-offset" }, "pointer-offset()"],
-  [{ kind: "type-query" }, "type-query()"], [{ kind: "discard" }, "discard()"],
-]) {
-  test(`MIR nested selected operation ${identity.kind} is retained without target interpretation`, () => {
-    const execution = identity.kind === "exact-array-construction" ? "array-initialization" : "pure";
-    const selected = { decision: { kind: "selected", operation: identity, operands: [0, 1], result: 2, execution: { kind: execution } }, permissionScope: 0 };
-    const selectedText = `TypedOperation(decision=selected(operation=${text}, operands=[t:0, t:1], result=t:2, execution=${execution}()), permissionScope=n:0)`;
-    const terminator = { ...site, kind: "invoke", step: null, operation: selected, operands: [placeOperand, constantOperand], destination: 0, next: 1, unwind: { kind: "escape" } };
-    const fullText = `invoke(${siteText}, operation=${selectedText}, operands=[${operandText}, ${constantOperandText}], destination=p:0, next=b:1, unwind=escape(), step=null)`;
-    roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] },
-      document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=${fullText})`), identity.kind);
-  });
-}
-
-test("MIR origins retain every lowering pass, exact expansion string and source LocalRef", () => {
-  const passes = ["front", "decls", "infer", "elaborate", "validate", "lower-mir", "evaluate", "metadata", "liveness",
-    "initialization", "refinements", "origins", "suspension", "errorStorage", "pointerBacking", "summaries", "pipeline"];
-  const derived = [...passes.map(pass => ({ kind: "lowering", pass })), { kind: "expansion", expansion: "\uD800.expansion\n" }];
-  const exactOrigin = { ...origin, start: -0, length: 1.25, derived };
-  const exactText = `Origin(module=mod:"M[P[p];m]", start=-0, length=1.25, derived=[${passes.map(pass => `lowering(pass=${JSON.stringify(pass)})`).join(", ")}, expansion(expansion=exp:"\\ud800.expansion\\n")])`;
-  const local = { id: 0, storage: 0, role: { kind: "user" }, mode: "local", source: { body: bodyIdentity, local: 2 }, origin: exactOrigin };
-  roundtrip({ ...emptyValue, locals: [local] }, document(`MirLocal(id=l:0, storage=t:0, role=user(), mode="local", source=LocalRef(body=body:${JSON.stringify(bodyIdentity)}, local=l:2), origin=${exactText})`, "", "", ""), "all origin derivations and unnormalized range");
-});
-
-const returnNodeText = `NodeRef(body=body:${JSON.stringify(bodyIdentity)}, node=n:1)`;
-const returnSiteText = `origin=${originText}, tir=${returnNodeText}`;
-const simpleBlockText = `MirBlock(${siteText}, id=b:0, statements=[], terminator=return(${returnSiteText}, value=null))`;
-
-function parsedBody(text = document("", "", "", simpleBlockText, undefined, undefined, entryText)) {
-  const parsed = product.parseMir(text);
-  assert.equal(parsed.kind, "parsed", "independently authored verifier input has its real public typed construction");
-  return parsed.value;
-}
-
-function sourceContext(body = parsedBody()) {
+function sourceContext(body = minimalBody()) {
   const decoded = identities.decodeBodyId(body.body);
   assert.equal(decoded.kind, "decoded");
   const owner = decoded.value.owner;
@@ -1526,7 +1003,7 @@ function verified(body, context) {
 const verificationLimits = { maximumWork: 1000000 };
 
 test("MIR entries use the selected required omission capability without changing the formal kind or supplied count", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const declaration = identities.decodeBodyId(body.body).value.owner;
   const parameter = { declaration, kind: "required", type: identities.tyId(0), passing: "by-value", initializer: null, acceptsOmission: true };
@@ -1566,7 +1043,7 @@ function expectedViolation(rule, site, detail = []) {
 }
 
 test("real source TIR return body verifies straight-line, diamond, loop and unreachable blocks without lowering again", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   same(verified(body, context), [], "complete straight-line violation vector");
   const sharedReturn = context.source.root.statements.nodes[0];
@@ -1620,7 +1097,7 @@ for (const [name, change, expected] of [
     [expectedViolation("completion-selector-total", { kind: "local", local: 0 })]],
 ]) {
   test(`MIR rule ${name} has an independently authored complete valid/opposite vector`, () => {
-    const body = parsedBody();
+    const body = minimalBody();
     const context = sourceContext(body);
     same(verified(body, context), [], `${name}: coherent valid vector`);
     same(verified(change(body), context), expected, `${name}: complete minimal invalid vector`);
@@ -1628,7 +1105,7 @@ for (const [name, change, expected] of [
 }
 
 test("MIR sparse public row inventories retain each original position and complete later reference findings", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   same(verified(body, context), [], "all four complete empty row inventories are valid");
   for (const [field, rule] of [["locals", "local-id-dense"], ["constants", "constant-id-dense"], ["places", "place-id-dense"], ["blocks", "block-id-dense"]]) {
@@ -1647,7 +1124,7 @@ test("MIR sparse public row inventories retain each original position and comple
 });
 
 test("MIR origins validate exact finite spans at every physical site without repairing negative zero or overflow", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const origin = body.blocks[0].origin;
   const local = { id: identities.localId(0), storage: identities.tyId(0), role: { kind: "temporary" }, mode: "local", source: null, origin };
@@ -1674,7 +1151,7 @@ test("MIR origins validate exact finite spans at every physical site without rep
 });
 
 test("MIR receiver checks cannot silently accept an unresolved source-frame signature", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   same(verified(body, context), [], "the actual supplied source signature exists");
   same(verified(body, { ...context, types: { ...context.types, signatures: [] } }),
@@ -1690,7 +1167,7 @@ test("MIR receiver checks cannot silently accept an unresolved source-frame sign
 });
 
 test("MIR type resolution and closure distinguish unknown IDs, open terms and transitive signature references", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const local = { id: identities.localId(0), storage: identities.tyId(99), role: { kind: "temporary" }, mode: "local", source: null, origin: body.blocks[0].origin };
   same(verified({ ...body, locals: [local] }, context), [expectedViolation("type-resolves", { kind: "local", local: 0 }, [{ kind: "number", value: 99 }])], "missing type complete vector");
@@ -1704,7 +1181,7 @@ test("MIR type resolution and closure distinguish unknown IDs, open terms and tr
 });
 
 test("borrowed signature parameter holes report the complete unresolved reference instead of throwing", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const owner = context.source.owner;
   const local = { id: identities.localId(0), storage: identities.tyId(5),
@@ -1739,7 +1216,7 @@ test("borrowed signature parameter holes report the complete unresolved referenc
 
 test("MIR type closure walks every declared term relation and all signature child families exactly once", async () => {
   const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const owner = context.source.owner;
   const reference = { kind: "body", value: { body: body.body, node: identities.nodeId(0) } };
@@ -1820,7 +1297,7 @@ test("MIR type closure walks every declared term relation and all signature chil
 
 test("MIR decision-root collection shares admission across bindings, components and selected nested calls", async () => {
   const { decisionReferences } = await import("../../packages/host/dist/ir-mir/verify.js");
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const ref = { kind: "body", value: { body: base.body, node: 0 } };
   const empty = { root: ref, path: [] };
@@ -1908,7 +1385,7 @@ test("MIR decision-root collection shares admission across bindings, components 
 
 test("MIR root collectors pre-admit sparse and huge root vectors before any unpaid getter or record", async () => {
   const { verifyValues } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
-  const base = parsedBody(), context = sourceContext(base);
+  const base = minimalBody(), context = sourceContext(base);
   const local = { id: 0, storage: 1, role: { kind: "temporary" }, mode: "local", source: null, origin: base.blocks[0].origin };
   for (let maximum = 0; maximum <= 5; maximum += 1) {
     const meter = { spent: 0, maximum, exhausted: false };
@@ -1935,7 +1412,7 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
 
 test("MIR verification pays each wrapped static target before attributing its store or invocation", async () => {
   const { verifyValues } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const definition = context.source.owner;
   const resolution = { kind: "static", declaration: { owner: definition, node: 2 }, aliases: [] };
@@ -1985,7 +1462,7 @@ test("MIR verification pays each wrapped static target before attributing its st
 });
 
 test("MIR literal constant types compare every exact declared value family without authored-token normalization", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const other = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "symbol", ordinal: 0 }] });
   context.declarations.set(other, { scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] },
@@ -2065,7 +1542,7 @@ test("MIR reachable type graphs admit roots, nodes, edges and publication at exa
 
 test("MIR reachable graphs preserve malformed-edge laws, shared cycles and independent propagation", async () => {
   const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
-  const base = parsedBody(), context = sourceContext(base);
+  const base = minimalBody(), context = sourceContext(base);
   const site = { kind: "body", body: base.body };
   const roots = [{ type: 0, site }];
   const meter = () => ({ spent: 0, maximum: 100000, exhausted: false });
@@ -2116,7 +1593,7 @@ test("MIR reachable graphs preserve malformed-edge laws, shared cycles and indep
 
 test("MIR a small body's reachable type graph is bounded independently of body record count", async () => {
   const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   for (const depth of [2, 2000]) {
     const terms = [{ kind: "primitive", primitive: "bool" }];
@@ -2150,7 +1627,7 @@ test("MIR a small body's reachable type graph is bounded independently of body r
 });
 
 test("MIR literal-base chains retain payload identity and actual underlying selected integer bounds", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const selectedNativeFacts = { ...context.selectedNativeFacts,
     nativeIntegerWidths: [{ carrier: "native-int", bits: 41 }, { carrier: "native-uint", bits: 97 }] };
@@ -2182,7 +1659,7 @@ test("MIR literal-base chains retain payload identity and actual underlying sele
 
 test("MIR literal-base row reads use the same exact account and stop before any unpaid lookup", async () => {
   const { verifyValues } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   for (const depth of [1, 4, 1024]) {
     const terms = [...context.types.terms];
@@ -2218,7 +1695,7 @@ test("MIR literal-base row reads use the same exact account and stop before any 
 });
 
 test("MIR literal native fitting retains malformed-domain and missing-selected-association input frontiers", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const literal = { kind: "literal", base: identities.tyId(4), value: { kind: "boolean", value: true } };
   const type = identities.tyId(context.types.terms.length);
@@ -2241,7 +1718,7 @@ test("MIR literal native fitting retains malformed-domain and missing-selected-a
 });
 
 test("MIR duplicate constants and canonical storage projections produce only their complete owned vectors", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const first = { id: identities.constId(0), type: identities.tyId(1), value: { kind: "literal", value: { kind: "boolean", value: true } } };
   same(verified({ ...body, constants: [first] }, context), [], "one constant valid");
@@ -2258,7 +1735,7 @@ test("MIR duplicate constants and canonical storage projections produce only the
 });
 
 test("MIR projection types use only declared local, array and tuple storage without external carrier inference", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const local = { id: identities.localId(0), storage: identities.tyId(5), role: { kind: "temporary" }, mode: "local", source: null,
     origin: body.blocks[0].origin };
@@ -2315,7 +1792,7 @@ test("MIR projection types use only declared local, array and tuple storage with
 });
 
 test("MIR body and qualified source owners are checked without accepting a same-number foreign identity", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const other = identities.encodeBodyId({ owner: context.source.owner, role: "function", ordinal: 1 });
   same(verified({ ...body, body: other }, context), [{ rule: "body-owner", site: { kind: "body", body: other }, detail: [] }], "complete body owner vector");
@@ -2326,7 +1803,7 @@ test("MIR body and qualified source owners are checked without accepting a same-
 });
 
 test("MIR body-owner readers distinguish unknown ownership, missing declarations and complete initializer bindings", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const definition = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "constant", ordinal: 0 }] });
   const initializer = identities.encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
@@ -2364,7 +1841,7 @@ test("MIR body-owner readers distinguish unknown ownership, missing declarations
 });
 
 for (const bound of [false, true]) test(`MIR complete ${bound ? "bound" : "rigid"} artifact vectors preserve all parameter families and self ownership`, () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const parameters = [0, 1, 2, 3, 4, 5].map(index => (typeParameterDeclaration(context.source.owner, index)));
   const secondOwner = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "outer", ordinal: 0 }] });
@@ -2398,7 +1875,7 @@ for (const bound of [false, true]) test(`MIR complete ${bound ? "bound" : "rigid
 });
 
 test("MIR the supplied source owner and every literal or symbolic constant retain actual declaration absence", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   same(verified(body, context), [], "the actual source owner resolves before any constant is introduced");
   const missingOwner = sourceContext(body);
@@ -2419,7 +1896,7 @@ test("MIR the supplied source owner and every literal or symbolic constant retai
 });
 
 test("MIR metadata, definition and constant-reference records retain all four actual sparse artifact vectors", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   for (const kind of ["definition", "metadata", "constant"]) for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"]) {
     const value = bindings => kind === "constant" ? { kind, reference: { initializer: { body: body.body, bindings }, context: "compile-time" } }
@@ -2436,7 +1913,7 @@ test("MIR metadata, definition and constant-reference records retain all four ac
 });
 
 test("MIR declaration absence, metadata materialization and instantiated binding scope are explicit independent rules", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const missing = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "missing", ordinal: 0 }] });
   context.declarations.set(missing, null);
@@ -2528,7 +2005,7 @@ test("MIR observation constants require their actual verified layout query, raw 
 });
 
 test("MIR ordinary constants retain unresolved and sparse supplied type-table references", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const constant = type => ({ id: identities.constId(0), type,
     value: { kind: "literal", value: { kind: "boolean", value: true } } });
@@ -2544,7 +2021,7 @@ test("MIR ordinary constants retain unresolved and sparse supplied type-table re
 
 test("MIR index selector keys are real reachable type references, not opaque source labels", async () => {
   const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
-  const body = parsedBody();
+  const body = minimalBody();
   const origin = { kind: "body", value: { body: body.body, node: identities.nodeId(0) } };
   const at = { kind: "body", body: body.body };
   for (const kind of ["index-key", "index-value"]) for (const key of [0, 2, 99]) {
@@ -2571,7 +2048,7 @@ test("MIR index selector keys are real reachable type references, not opaque sou
 });
 
 test("MIR storage lifetime checks all predecessor paths, dead transitions and repeated exact queries", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const use = (block, place) => ({ origin: block.origin, tir: block.tir, kind: "assign", step: null, place: place.id, value: { kind: "use", operand: { kind: "place", place: place.id } } });
   const invalid = lifetimeBody(base, (block, _local, place) => [use(block, place)]);
@@ -2617,7 +2094,7 @@ test("MIR storage lifetime checks all predecessor paths, dead transitions and re
 });
 
 test("MIR storage markers retain complete missing-local findings for nonordinal and sparse tables", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const marker = local => ({ kind: "storage-live", local, origin: body.blocks[0].origin, tir: body.blocks[0].tir });
   same(verified({ ...body, blocks: [{ ...body.blocks[0], statements: [marker(identities.localId(-1))] }] }, context),
@@ -2631,7 +2108,7 @@ test("MIR storage markers retain complete missing-local findings for nonordinal 
 });
 
 test("MIR indexed-place lifetime includes actual index locals and never repairs an unresolved root", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const input = { ...context, types: { ...context.types, terms: [...context.types.terms,
     { kind: "array", element: identities.tyId(1), readonly: false }] } };
@@ -2678,7 +2155,7 @@ test("MIR indexed-place lifetime includes actual index locals and never repairs 
 });
 
 test("MIR assignment and selected-operation correlation are independent of storage liveness", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const body = lifetimeBody(base, (block, local, place) => [
     { origin: block.origin, tir: block.tir, kind: "storage-live", local: local.id },
@@ -2693,7 +2170,7 @@ test("MIR assignment and selected-operation correlation are independent of stora
 });
 
 for (const write of [false, true]) test(`MIR refuses a selected ${write ? "setter" : "getter"} masquerading as an ordinary call or physical field`, () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const definition = name => identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name, ordinal: 0 }] });
   const propertyDefinition = definition("property");
@@ -2786,7 +2263,7 @@ for (const write of [false, true]) test(`MIR refuses a selected ${write ? "sette
 });
 
 test("MIR selected unary operation matches real TIR data, physical operands and exact permission scope", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -2854,7 +2331,7 @@ test("MIR selected unary operation matches real TIR data, physical operands and 
 });
 
 test("MIR binary verifier uses both actual selected operands and its physical result", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -2897,7 +2374,7 @@ test("MIR binary verifier uses both actual selected operands and its physical re
 
 for (const kind of ["array", "tuple", "fixed-array"]) {
   test(`MIR ${kind} aggregate uses its actual TIR construction and declared element type`, () => {
-    const base = parsedBody();
+    const base = minimalBody();
     const context = sourceContext(base);
     const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
       parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -3030,7 +2507,7 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
 }
 
 for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-construction invoke retain actual member correspondence`, async () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -3195,7 +2672,7 @@ for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-
 });
 
 test("MIR explicit int32-to-int64 conversion keeps original and converted TIR carriers separate", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -3277,7 +2754,7 @@ test("MIR explicit int32-to-int64 conversion keeps original and converted TIR ca
 });
 
 test("MIR compound Boolean assignment retains its actual selected calculation", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -3371,7 +2848,7 @@ test("MIR using protocols retain every actual step operation and optional select
 });
 
 test("MIR constant-type: a literal is a value its declared native carrier holds exactly as stated (K-3348)", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   // The source context's terms are 0 void, 1 bool, 2 string, 3 int32, 4 unknown; these follow from 5.
   const extra = [["int64", { kind: "primitive", primitive: "int64" }], ["uint8", { kind: "primitive", primitive: "uint8" }],
@@ -3482,7 +2959,7 @@ test("MIR work admission preserves exact safe counts and first refusal without p
 });
 
 test("MIR literal validation shares one invocation work account with the remaining verifier", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const broad = identities.tyId(4);
   const input = context;
@@ -3511,7 +2988,7 @@ test("MIR literal validation shares one invocation work account with the remaini
 });
 
 test("MIR fixed-width integer constant families retain their exact native bounds", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const selected = identities.tyId(context.types.terms.length);
   for (const [primitive, width, signed] of [
@@ -3540,7 +3017,7 @@ test("MIR fixed-width integer constant families retain their exact native bounds
 });
 
 test("MIR native integer constant fitting uses actual selected widths and one invocation account", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const selected = identities.tyId(context.types.terms.length);
   const constant = value => ({ id: identities.constId(0), type: selected,
@@ -3581,7 +3058,7 @@ test("MIR native integer constant fitting uses actual selected widths and one in
 });
 
 test("MIR body receiver presence and exact storage are decided by its genuine source signature", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   // The typed body of a function with a receiver has the row of role `this`, and the receiver's local names its source local.
   const receiverDefinition = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "this", ordinal: 0 }] });
@@ -3613,7 +3090,7 @@ test("MIR body receiver presence and exact storage are decided by its genuine so
 });
 
 function callSetup(passing = "by-value", result = 0) {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const definition = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "callee", ordinal: 0 }] });
   const advertised = { declaration: definition, role: "advertised", signature: identities.sigId(1), body: null };
@@ -3868,7 +3345,7 @@ test("MIR address-of verifier retains the actual selected carrier and real place
 });
 
 test("MIR actual throw escape, handler and unreachable terminators have complete semantic vectors", () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -4074,7 +3551,6 @@ for (const argument of ["flag", "(callback = peer, flag)"]) test(`MIR indirect c
   assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
   const context = mirVerificationContext(run, body, provided);
   same(verified(lowered.value, context), [], "the actual physical callable operand verifies");
-  roundtrip(lowered.value, product.printMir(lowered.value), "indirect call round trips its own named role");
   const block = lowered.value.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
   const actual = block.terminator;
   assert.equal(actual.callee.kind, "indirect");
@@ -4206,8 +3682,8 @@ test("a bound receiver call uses its native applied formal for the physical argu
     assert.equal(caller.mir.places[call.arguments[0].operand.place].storage, parameter.type);
     if (conversion !== null) continue;
     const { decoded, verify } = checkedMir(input, "run", 2);
-    const block = decoded.value.blocks.find(block => block.terminator.kind === "call");
-    const absent = structuredClone(decoded.value);
+    const block = decoded.blocks.find(block => block.terminator.kind === "call");
+    const absent = structuredClone(decoded);
     absent.blocks[block.id].terminator.receiver = null;
     const expected = { rule: "call-receiver-exact", site: { kind: "instruction", body: absent.body, block: block.id, statement: null }, detail: [] };
     assert.deepEqual(verify(absent).violations, [expected, expected]);
@@ -4225,7 +3701,7 @@ test("MIR exception storage uses canonical intrinsic unknown, not a target error
 
 for (const kind of ["await", "yield", "delegate"]) for (const handler of [false, true]) {
   test(`MIR ${kind} checks its actual TIR result, recorded completion, ${handler ? "handler" : "escape"} and resume edge`, () => {
-    const base = parsedBody();
+    const base = minimalBody();
     const context = sourceContext(base);
     const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
       parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
@@ -4301,7 +3777,7 @@ for (const kind of ["await", "yield", "delegate"]) for (const handler of [false,
 }
 
 for (const closureKind of ["ArrowFunction", "FunctionExpression"]) test(`MIR ${closureKind} capture location uses exact qualified identity and excludes nested executable nodes`, () => {
-  const base = parsedBody();
+  const base = minimalBody();
   const context = sourceContext(base);
   const definition = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "arrow", ordinal: 0 }] });
   const nested = identities.encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
@@ -4358,9 +3834,6 @@ for (const closureKind of ["ArrowFunction", "FunctionExpression"]) test(`MIR ${c
     "an outgoing location cannot substitute for the creating-side selected value");
   same(verified({ ...body, locals: [local, { ...capture, mode: "captured-value" }] }, input),
     [expectedViolation("local-storage-exact", { kind: "local", local: 1 })], "the child's incoming mode is checked independently");
-  const captureText = product.printMir(body);
-  assert.equal(product.parseMir(captureText.replace(', capture="captured-location")', ")")).kind, "invalid-text",
-    "the old mode-less outgoing capture record is rejected");
   // The captured locals are the ones the typed closure's outcome names: the saved evidence of a deferred closure rule
   // names them as the decision's rows do; a closure that saved another rule names none.
   const withClosure = closure => ({ ...input, source: { ...source, root: { ...source.root, statements: { ...source.root.statements,
@@ -4460,7 +3933,7 @@ for (const closureKind of ["ArrowFunction", "FunctionExpression"]) test(`MIR ${c
 for (const kind of ["FunctionDeclaration", "Constructor", "MethodDeclaration", "GetAccessor", "SetAccessor",
   "PropertyDeclaration", "PropertySignature", "EnumMember", "ClassStaticBlockDeclaration", "ModuleDeclaration"]) {
   for (const present of kind === "ClassStaticBlockDeclaration" ? [true] : [false, true]) test(`MIR source inventory preserves outer ${kind} metadata and excludes ${present ? "present" : "absent"} executable children`, () => {
-    const base = parsedBody();
+    const base = minimalBody();
     const context = sourceContext(base);
     const containerDefinition = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "Container", ordinal: 0 }] });
     const segments = kind === "FunctionDeclaration" || kind === "ModuleDeclaration" ? [{ name: "nested", ordinal: 0 }]
@@ -4558,7 +4031,7 @@ for (const kind of ["FunctionDeclaration", "Constructor", "MethodDeclaration", "
 }
 
 test("MIR constant uniqueness and UTF-16 order use the complete declared record including authored tokens", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const rational = { numerator: 0n, denominator: 1n, negativeZero: false };
   const first = { id: identities.constId(0), type: identities.tyId(3), value: { kind: "literal", value: { kind: "number", token: "0", value: rational } } };
@@ -4571,7 +4044,7 @@ test("MIR constant uniqueness and UTF-16 order use the complete declared record 
 });
 
 test("MIR switch keys are unique and increasing while all target and constant identities retain their own domains", () => {
-  const body = parsedBody();
+  const body = minimalBody();
   const context = sourceContext(body);
   const constants = [
     { id: identities.constId(0), type: identities.tyId(1), value: { kind: "literal", value: { kind: "boolean", value: false } } },
@@ -4591,235 +4064,20 @@ test("MIR switch keys are unique and increasing while all target and constant id
     expectedViolation("switch-targets-order", at, [{ kind: "number", value: 0 }, { kind: "number", value: 0 }])], "duplicate target owns the complete two-rule vector");
 });
 
-function operationRoundtrip(identity, identityText, label) {
-  const selected = { decision: { kind: "selected", operation: identity, operands: [0], result: 0, execution: { kind: "pure" } }, permissionScope: null };
-  const selectedText = `TypedOperation(decision=selected(operation=${identityText}, operands=[t:0], result=t:0, execution=pure()), permissionScope=null)`;
-  const statement = { ...site, kind: "assign", step: null, place: 0, value: { kind: "unary", operation: selected, operand: placeOperand } };
-  const terminator = { ...site, kind: "unreachable" };
-  roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [statement], terminator }] },
-    document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[assign(${siteText}, place=p:0, value=unary(operation=${selectedText}, operand=${operandText}), step=null)], terminator=unreachable(${siteText}))`), label);
-}
 
-const sourceReference = { kind: "body", value: nodeRef };
-const sourceReferenceText = `body(value=${nodeText})`;
-const itemReference = { kind: "item", value: { owner: endpoint.declaration, node: 2 } };
-const itemReferenceText = 'item(value=ItemNodeRef(owner=def:"D[M[P[p];m];run]", node=n:2))';
-const emptyComponent = { root: sourceReference, path: [] };
-const emptyComponentText = `TypeComponent(root=${sourceReferenceText}, path=[])`;
-const selectorVectors = [
-  [{ kind: "class-value" }, "class-value()"],
-  [{ kind: "construction-argument", definition: { occurrence: nodeRef, captures: [{ body: bodyIdentity, local: 0 }] }, index: 1 },
-    `construction-argument(definition=ConstructionDefinition(occurrence=${nodeText}, captures=[LocalRef(body=body:${JSON.stringify(bodyIdentity)}, local=l:0)]), index=1)`],
-  [{ kind: "optional-value" }, "optional-value()"], [{ kind: "array-element" }, "array-element()"],
-  [{ kind: "tuple-element", index: 1 }, "tuple-element(index=1)"],
-  [{ kind: "union-member", index: 2 }, "union-member(index=2)"],
-  [{ kind: "argument-place", index: 3 }, "argument-place(index=3)"],
-  [{ kind: "parameter-place", index: 4 }, "parameter-place(index=4)"],
-  [{ kind: "intersection-member", index: 5 }, "intersection-member(index=5)"],
-  [{ kind: "intersection-result" }, "intersection-result()"],
-  [{ kind: "argument-tail", start: 1 }, "argument-tail(start=1)"],
-  [{ kind: "parameter-tail", start: 2 }, "parameter-tail(start=2)"],
-  [{ kind: "member", origin: { kind: "declared", declaration: endpoint.declaration } }, 'member(origin=declared(declaration=def:"D[M[P[p];m];run]"))'],
-  [{ kind: "index-key", origin: { kind: "item", value: { owner: endpoint.declaration, node: 0 } }, key: 0 }, 'index-key(origin=item(value=ItemNodeRef(owner=def:"D[M[P[p];m];run]", node=n:0)), key=t:0)'],
-  [{ kind: "index-value", origin: { kind: "item", value: { owner: endpoint.declaration, node: 0 } }, key: 0 }, 'index-value(origin=item(value=ItemNodeRef(owner=def:"D[M[P[p];m];run]", node=n:0)), key=t:0)'],
-  [{ kind: "projection-source" }, "projection-source()"],
-  [{ kind: "parameter", signature: 1, index: 2 }, "parameter(signature=sig:1, index=2)"],
-  [{ kind: "receiver", signature: 3 }, "receiver(signature=sig:3)"],
-  [{ kind: "signature-tail", signature: 4, start: 5, readonly: false }, "signature-tail(signature=sig:4, start=5, readonly=false)"],
-  [{ kind: "tuple-slice", start: 1, endCount: 2, readonly: true }, "tuple-slice(start=1, endCount=2, readonly=true)"],
-  [{ kind: "result", signature: 6 }, "result(signature=sig:6)"],
-  [{ kind: "type-argument", declaration: endpoint.declaration, index: 7 }, 'type-argument(declaration=def:"D[M[P[p];m];run]", index=7)'],
-  [{ kind: "sum-arm", family: { origin: "authored", component: emptyComponent, parameters: [typeParameterDeclaration(endpoint.declaration, 0)],
-    roles: [{ authoredIndex: 0, component: itemReference, member: 8 }] }, index: 0 },
-    `sum-arm(family=SumFamily(origin="authored", component=${emptyComponentText}, parameters=[def:"${typeParameterDeclaration(endpoint.declaration, 0)}"], roles=[SumArmRole(authoredIndex=0, component=${itemReferenceText}, member=t:8)]), index=0)`],
-  [{ kind: "awaited" }, "awaited()"],
-];
-
-for (const [selector, selectorText] of selectorVectors) {
-  test(`MIR nested type component ${selector.kind} retains all constructor fields`, () => {
-    const destination = { root: sourceReference, path: [selector] };
-    const destinationText = `TypeComponent(root=${sourceReferenceText}, path=[${selectorText}])`;
-    const part = { part: 0, source: nodeRef, destination, member: null, embedding: { kind: "identity" } };
-    operationRoundtrip({ kind: "object-construction", parts: [part] },
-      `object-construction(parts=[ConstructionPartDecision(part=0, source=${nodeText}, destination=${destinationText}, member=null, embedding=identity())])`, selector.kind);
-    if (selector.kind === "sum-arm") {
-      const inferred = { ...selector, family: { ...selector.family, origin: "inferred" } };
-      const selected = { ...part, destination: { ...destination, path: [inferred] } };
-      const inferredText = destinationText.replace('origin="authored"', 'origin="inferred"');
-      operationRoundtrip({ kind: "object-construction", parts: [selected] },
-        `object-construction(parts=[ConstructionPartDecision(part=0, source=${nodeText}, destination=${inferredText}, member=null, embedding=identity())])`, "inferred sum family");
-    }
-  });
-}
-
-for (const conversion of ["numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly"]) {
-  test(`MIR embedding ${conversion} retains exact proof graph, source refs and premise order`, () => {
-    const target = { root: itemReference, path: [] };
-    const targetText = `TypeComponent(root=${itemReferenceText}, path=[])`;
-    const steps = [{ from: emptyComponent, to: target, rule: "identity", premises: [] },
-      { from: target, to: emptyComponent, rule: conversion, premises: [0] }];
-    const embedding = { kind: "conversion", conversion, proof: { steps, conclusion: 1 }, check: { kind: "none" } };
-    const embeddingText = `conversion(conversion=${JSON.stringify(conversion)}, proof=EmbeddingProof(steps=[CorrespondenceStep(from=${emptyComponentText}, to=${targetText}, rule="identity", premises=[]), CorrespondenceStep(from=${targetText}, to=${emptyComponentText}, rule=${JSON.stringify(conversion)}, premises=[0])], conclusion=1), check=none())`;
-    operationRoundtrip({ kind: "conversion", from: 0, to: 1, embedding }, `conversion(from=t:0, to=t:1, embedding=${embeddingText})`, conversion);
-  });
-}
-
-for (const reason of ["incompatible-domain", "lossy-numeric", "missing-correspondence", "passing-mode", "rigid-parameter"]) {
-  test(`MIR embedding refusal ${reason} is actual typed data, never an exception or silent replacement`, () => {
-    operationRoundtrip({ kind: "conversion", from: 0, to: 1, embedding: { kind: "refused", reason } },
-      `conversion(from=t:0, to=t:1, embedding=refused(reason=${JSON.stringify(reason)}))`, reason);
-  });
-}
-
-test("MIR binding families retain complete bound/rigid parameter identities and both self-binding arms", () => {
-  const parameter = typeParameterDeclaration(endpoint.declaration, 0);
-  const parameterText = `def:"${parameter}"`;
-  const bindings = { classBindings: [{ kind: "bound", parameter, type: 1 }], methodBindings: [{ kind: "rigid", parameter }],
-    capturedBindings: [{ kind: "bound", parameter: typeParameterDeclaration(endpoint.declaration, 1), type: 2 }],
-    selfBindings: [{ kind: "bound", owner: endpoint.declaration, type: 3 }, { kind: "rigid", owner: endpoint.declaration }] };
-  const text = `BindingVector(classBindings=[bound(parameter=${parameterText}, type=t:1)], methodBindings=[rigid(parameter=${parameterText})], capturedBindings=[bound(parameter=def:"${typeParameterDeclaration(endpoint.declaration, 1)}", type=t:2)], selfBindings=[bound(owner=def:"D[M[P[p];m];run]", type=t:3), rigid(owner=def:"D[M[P[p];m];run]")])`;
-  roundtrip({ ...emptyValue, bindings: { kind: "instantiated", bindings } }, document("", "", "", "", `instantiated(bindings=${text})`), "complete binding families");
-});
-
-test("MIR protocol steps retain every role and all call/core/completion alternatives", () => {
-  const roles = ["acquire", "next", "done", "value", "finish", "fail", "await", "dispose", "completion"];
-  const kinds = ["iterate", "await", "yield", "delegate", "dispose", "spread", "argument-passing", "pointer"];
-  const operations = [{ kind: "call", application }, { kind: "core", declaration: endpoint.declaration, bindings: bindingVector }, { kind: "completion" }];
-  const texts = [`call(application=${applicationText})`, `core(declaration=def:"D[M[P[p];m];run]", bindings=${bindingText})`, "completion()"];
-  for (const protocol of kinds) {
-    const steps = roles.map((role, position) => ({ role, operation: operations[position % 3], operands: [0, 1], result: 2 }));
-    const stepsText = roles.map((role, position) => `ProtocolStepDecision(role=${JSON.stringify(role)}, operation=${texts[position % 3]}, operands=[t:0, t:1], result=t:2)`).join(", ");
-    const selected = { kind: "protocol", protocol, asynchronous: false, steps, value: 0, completion: 1, yielded: 2, sent: null, thrown: 3 };
-    operationRoundtrip(selected, `protocol(protocol=${JSON.stringify(protocol)}, asynchronous=false, steps=[${stepsText}], value=t:0, completion=t:1, yielded=t:2, sent=null, thrown=t:3)`, protocol);
-  }
-});
-
-for (const carrier of ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint", "float16", "float32", "float64", "decimal"]) {
-  test(`MIR native carrier ${carrier} remains exact owner data`, () => operationRoundtrip(
-    { kind: "native-operator", operator: "+", carrier }, `native-operator(operator="+", carrier=${JSON.stringify(carrier)})`, carrier));
-}
-
-for (const operator of ["+", "-", "!", "~", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "in", "instanceof"]) {
-  test(`MIR unary/binary operator spelling ${operator} is not interpreted by the text codec`, () => operationRoundtrip(
-    { kind: "native-operator", operator, carrier: "int32" }, `native-operator(operator=${JSON.stringify(operator)}, carrier="int32")`, operator));
-  test(`MIR bigint operator spelling ${operator} is retained without an implicit native carrier`, () => operationRoundtrip(
-    { kind: "bigint-operator", operator }, `bigint-operator(operator=${JSON.stringify(operator)})`, `bigint ${operator}`));
-}
-
-for (const operator of ["+", "==", "!=", "===", "!==", "<", "<=", ">", ">="]) test(`MIR string operation ${operator} retains its closed operator`, () => operationRoundtrip(
-  { kind: "string-operator", operator }, `string-operator(operator=${JSON.stringify(operator)})`, `string ${operator}`));
-
-for (const operator of ["!", "&&", "||", "==", "!=", "===", "!=="]) test(`MIR Boolean operation ${operator} retains its closed operator`, () => operationRoundtrip(
-  { kind: "boolean-operator", operator }, `boolean-operator(operator=${JSON.stringify(operator)})`, `Boolean ${operator}`));
-
-test("MIR negated absence test retains its explicit Boolean without interpreting source null versus undefined", () => operationRoundtrip(
-  { kind: "absence-test", negated: true }, "absence-test(negated=true)", "negated absence"));
-
-test("MIR member keys, origins and accessor endpoints retain exact nested selections", () => {
-  const keys = [
-    [{ kind: "text", value: "x" }, 'text(value="x")'],
-    [{ kind: "number", value: { numerator: -1n, denominator: 2n, negativeZero: false } }, 'number(value=ExactRational(numerator=-1n, denominator=2n, negativeZero=false))'],
-    [{ kind: "symbol", declaration: endpoint.declaration }, 'symbol(declaration=def:"D[M[P[p];m];run]")'],
-  ];
-  for (const [key, keyText] of keys) {
-    const origins = [{ kind: "declared", declaration: endpoint.declaration }, { kind: "class-prototype", owner: endpoint.declaration },
-      { kind: "mapped", owner: itemReference, key }, { kind: "mapped", owner: sourceReference, key },
-      { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" }, { kind: "source-member", occurrence: nodeRef }];
-    const originsText = `declared(declaration=def:"D[M[P[p];m];run]"), class-prototype(owner=def:"D[M[P[p];m];run]"), mapped(owner=${itemReferenceText}, key=${keyText}), mapped(owner=${sourceReferenceText}, key=${keyText}), intrinsic(symbol="global-this"), intrinsic(symbol="undefined"), source-member(occurrence=${nodeText})`;
-    const getter = { ...endpoint, role: "api-body", body: null };
-    const getterText = 'HirCallableEndpoint(declaration=def:"D[M[P[p];m];run]", role="api-body", signature=sig:0, body=null)';
-    const decision = { key, origins, selectedDeclarations: [endpoint.declaration], primary: endpoint.declaration,
-      read: null, write: 1, getter, setter: getter, bindings: bindingVector, location: { kind: "accessor" } };
-    const decisionText = `MemberDecision(key=${keyText}, origins=[${originsText}], selectedDeclarations=[def:"D[M[P[p];m];run]"], primary=def:"D[M[P[p];m];run]", read=null, write=t:1, getter=${getterText}, setter=${getterText}, bindings=${bindingText}, location=accessor())`;
-    const accessor = { signature: application.completion.signature, bindings: bindingVector };
-    const accessorText = `TirAccessorApplication(signature=sig:0, bindings=${bindingText})`;
-    const selected = { decision, getter: accessor, setter: accessor };
-    const selectedText = `MemberSelection(decision=${decisionText}, getter=${accessorText}, setter=${accessorText})`;
-    const place = { id: 0, storage: 1, base: { kind: "place", place: 1, projection: { kind: "field", member: selected }, tir: nodeRef }, origin };
-    roundtrip({ ...emptyValue, places: [place] }, document("", "", `MirPlace(id=p:0, base=place(place=p:1, projection=field(member=${selectedText}), tir=${nodeText}), storage=t:1, origin=${originText})`, ""), `complete ${key.kind} member metadata`);
-    const part = { part: 0, source: nodeRef, destination: emptyComponent, member: decision, embedding: { kind: "identity" } };
-    operationRoundtrip({ kind: "array-construction", parts: [part] }, `array-construction(parts=[ConstructionPartDecision(part=0, source=${nodeText}, destination=${emptyComponentText}, member=${decisionText}, embedding=identity())])`, `selected ${key.kind} construction member`);
-  }
-});
-
-test("MIR application parameter mappings preserve expanded, default, omitted and rest data without normalization", () => {
-  const parameters = [
-    { kind: "argument", parameter: 0, argument: 1, component: null, passing: "by-value" },
-    { kind: "argument", parameter: 1, argument: 0, component: 2, passing: "borrow-mut" },
-    { kind: "default", parameter: 2, initializer: bodyIdentity },
-    { kind: "omitted", parameter: 3, type: 4 },
-    { kind: "rest", parameter: 4, arguments: [], passing: "move" },
-    { kind: "rest", parameter: 5, arguments: [1, 0], passing: "byref-readonly" },
-  ];
-  const text = `argument(parameter=0, argument=1, component=null, passing="by-value"), argument(parameter=1, argument=0, component=2, passing="borrow-mut"), default(parameter=2, initializer=body:${JSON.stringify(bodyIdentity)}), omitted(parameter=3, type=t:4), rest(parameter=4, arguments=[], passing="move"), rest(parameter=5, arguments=[1, 0], passing="byref-readonly")`;
-  const decision = { ...application, parameters, completion: { signature: 0, completion: 1, yielded: 2, sent: 3 } };
-  const decisionText = `ApplicationDecision(candidate=0, advertised=${endpointText}, api=${apiText}, bindings=${bindingText}, implementationBindings=${bindingText}, parameters=[${text}], completion=CompletionEndpoint(signature=sig:0, completion=t:1, yielded=t:2, sent=t:3), result=t:0, activation=null)`;
-  const selected = { decision, activation: null };
-  const selectedText = `ResolvedCallee(decision=${decisionText}, activation=null)`;
-  const terminator = { ...site, kind: "call", step: null, callee: { kind: "direct", resolution: selected }, receiver: null,
-    arguments: [], destination: null, next: 0, unwind: { kind: "escape" } };
-  roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] }, document("", "", "",
-    `MirBlock(${siteText}, id=b:0, statements=[], terminator=call(${siteText}, callee=direct(resolution=${selectedText}), receiver=null, arguments=[], destination=null, next=b:0, unwind=escape(), step=null))`), "all physical mapping alternatives");
-});
-
-test("MIR decision check, location, execution and activation fields retain every value", () => {
-  const checks = [[{ kind: "none" }, "none()"], [{ kind: "required", failure: "unwind" }, 'required(failure="unwind")'],
-    [{ kind: "required", failure: "abort" }, 'required(failure="abort")']];
-  const step = { from: emptyComponent, to: emptyComponent, rule: "numeric", premises: [] };
-  const stepText = `CorrespondenceStep(from=${emptyComponentText}, to=${emptyComponentText}, rule="numeric", premises=[])`;
-  for (const [check, checkText] of checks) {
-    operationRoundtrip({ kind: "conversion", from: 0, to: 1, embedding: { kind: "conversion", conversion: "numeric", proof: { steps: [step], conclusion: 0 }, check } },
-      `conversion(from=t:0, to=t:1, embedding=conversion(conversion="numeric", proof=EmbeddingProof(steps=[${stepText}], conclusion=0), check=${checkText}))`,
-      `conversion check ${checkText}`);
-    for (const receiver of ["in-place", "by-reference"]) {
-      const decision = { key: { kind: "text", value: "x" }, origins: [], selectedDeclarations: [], primary: null, read: 1, write: 1,
-        getter: null, setter: null, bindings: bindingVector, location: { kind: "data", check, receiver } };
-      const decisionText = `MemberDecision(key=text(value="x"), origins=[], selectedDeclarations=[], primary=null, read=t:1, write=t:1, getter=null, setter=null, bindings=${bindingText}, location=data(check=${checkText}, receiver="${receiver}"))`;
-      const part = { part: 0, source: nodeRef, destination: emptyComponent, member: decision, embedding: { kind: "identity" } };
-      operationRoundtrip({ kind: "array-construction", parts: [part] },
-        `array-construction(parts=[ConstructionPartDecision(part=0, source=${nodeText}, destination=${emptyComponentText}, member=${decisionText}, embedding=identity())])`,
-        `data location ${checkText} ${receiver}`);
-    }
-  }
-  const terminator = { ...site, kind: "unreachable" };
-  for (const writesStorage of [false, true]) for (const failure of ["none", "unwind", "abort"]) {
-    const selected = { decision: { kind: "selected", operation: { kind: "discard" }, operands: [0], result: 0,
-      execution: { kind: "invocation", writesStorage, failure } }, permissionScope: null };
-    const selectedText = `TypedOperation(decision=selected(operation=discard(), operands=[t:0], result=t:0, execution=invocation(writesStorage=${writesStorage}, failure="${failure}")), permissionScope=null)`;
-    const statement = { ...site, kind: "assign", step: null, place: 0, value: { kind: "unary", operation: selected, operand: placeOperand } };
-    roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [statement], terminator }] },
-      document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[assign(${siteText}, place=p:0, value=unary(operation=${selectedText}, operand=${operandText}), step=null)], terminator=unreachable(${siteText}))`),
-      `invocation execution ${writesStorage} ${failure}`);
-  }
-  for (const activation of ["at-creation", "when-first-driven"]) {
-    const selected = { decision: { ...application, activation }, activation: null };
-    const selectedText = `ResolvedCallee(decision=${applicationText.replace("result=t:0, activation=null", `result=t:0, activation="${activation}"`)}, activation=null)`;
-    const call = { ...site, kind: "call", step: null, callee: { kind: "direct", resolution: selected }, receiver: null,
-      arguments: [], destination: null, next: 0, unwind: { kind: "escape" } };
-    roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator: call }] }, document("", "", "",
-      `MirBlock(${siteText}, id=b:0, statements=[], terminator=call(${siteText}, callee=direct(resolution=${selectedText}), receiver=null, arguments=[], destination=null, next=b:0, unwind=escape(), step=null))`),
-      `handle activation ${activation}`);
-  }
-});
-
-test("MIR 100000-place parent chain prints, parses, type-checks and reaches its real terminal operand without recursion", () => {
-  const base = parsedBody();
+test("MIR 100000-place parent chain type-checks and reaches its real terminal operand without recursion", () => {
+  const base = minimalBody();
   const context = sourceContext(base);
   const count = 100000;
   const local = { id: identities.localId(0), storage: identities.tyId(5), role: { kind: "temporary" }, mode: "local", source: null, origin: base.blocks[0].origin };
   const places = [{ id: identities.placeId(0), storage: identities.tyId(5), base: { kind: "local", local: local.id }, origin: local.origin }];
-  const texts = [`MirPlace(id=p:0, base=local(local=l:0), storage=t:5, origin=${originText})`];
   for (let position = 1; position <= count; position += 1) {
     places.push({ id: identities.placeId(position), storage: identities.tyId(5), origin: local.origin,
       base: { kind: "place", place: identities.placeId(position - 1), projection: { kind: "element", index: 0 }, tir: nodeRef } });
-    texts.push(`MirPlace(id=p:${position}, base=place(place=p:${position - 1}, projection=element(index=0), tir=${nodeText}), storage=t:5, origin=${originText})`);
   }
   const statements = [{ ...site, kind: "storage-live", local: local.id }, { ...site, kind: "assign", step: null, place: places[0].id,
     value: { kind: "use", operand: { kind: "place", place: identities.placeId(count) } } }];
   const body = { ...base, locals: [local], places, blocks: [{ ...base.blocks[0], statements }] };
-  const text = document(`MirLocal(id=l:0, storage=t:5, role=temporary(), mode="local", source=null, origin=${originText})`, "", texts.join(", "),
-    `MirBlock(${siteText}, id=b:0, statements=[storage-live(${siteText}, local=l:0), assign(${siteText}, place=p:0, value=use(operand=place(place=p:100000)), step=null)], terminator=return(${returnSiteText}, value=null))`, undefined, undefined, entryText);
-  roundtrip(body, text, "complete 100000-level arena-reference chain");
   const preparation = 12 + 3 * body.locals.length + 2 * places.length;
   const recursiveType = { ...context, limits: { maximumWork: context.limits.maximumWork + preparation },
     types: { ...context.types, terms: [...context.types.terms, { kind: "array", element: identities.tyId(5), readonly: false }] } };
@@ -4827,11 +4085,7 @@ test("MIR 100000-place parent chain prints, parses, type-checks and reaches its 
 });
 
 test("MIR genuine sparse caller values and declared inline component cycles fail with their exact paths", () => {
-  const base = parsedBody();
-  const sparse = { ...base, locals: new Array(1) };
-  assert.throws(() => product.printMir(sparse), { name: "TypeError", message: "Sparse MIR value at $.locals[0]" });
-  assert.throws(() => product.printMir({ ...base, locals: [null] }),
-    { name: "TypeError", message: "Sparse MIR value at $.locals[0]" });
+  const base = minimalBody();
   const component = { root: { kind: "body", value: { body: base.body, node: identities.nodeId(0) } }, path: [] };
   component.path.push({ kind: "sum-arm", family: { origin: "authored", component, parameters: [], roles: [] }, index: 0 });
   const conversion = { decision: { kind: "selected", operation: { kind: "conversion", from: identities.tyId(0), to: identities.tyId(0),
@@ -4839,53 +4093,15 @@ test("MIR genuine sparse caller values and declared inline component cycles fail
   operands: [identities.tyId(0)], result: identities.tyId(0), execution: { kind: "pure" } }, permissionScope: null };
   const cyclic = { ...base, blocks: [{ ...base.blocks[0], statements: [{ ...site, kind: "assign", step: null, place: identities.placeId(0),
     value: { kind: "convert", operation: conversion, operand: { kind: "constant", constant: identities.constId(0) }, to: identities.tyId(0) } }] }] };
-  assert.throws(() => product.printMir(cyclic), { name: "TypeError",
-    message: "Cyclic MIR value at $.blocks[0].statements[0].value.operation.decision.operation.embedding.proof.steps[0].from.path[0].family.component" });
   assert.throws(() => verified(cyclic, sourceContext(base)), { name: "TypeError",
     message: "Cyclic MIR value at $.blocks[0].statements[0].value.operation.decision.operation.embedding.proof.steps[0].from.path[0].family.component" });
   component.path.length = 0;
   component.path.length = 1;
-  assert.throws(() => product.printMir(cyclic), { name: "TypeError",
-    message: "Sparse MIR value at $.blocks[0].statements[0].value.operation.decision.operation.embedding.proof.steps[0].from.path[0]" });
   assert.throws(() => verified(cyclic, sourceContext(base)), { name: "TypeError",
     message: "Sparse MIR value at $.blocks[0].statements[0].value.operation.decision.operation.embedding.proof.steps[0].from.path[0]" });
-  const actualText = product.printMir(base);
-  const expectedText = document("", "", "", simpleBlockText, undefined, undefined, entryText);
-  comparison(actualText, expectedText, actualText === expectedText, "caller defects leave no hidden printer state");
   same(verified(base, sourceContext(base)), [], "caller defects leave no hidden verification state");
 });
 
-test("MIR missing total terminator remains a parser shape case, never a fabricated typed verifier input", () => {
-  const text = document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[])`);
-  const at = text.indexOf("statements=[]") + "statements=[]".length;
-  invalidText(text, at, [","], ")");
-});
-
-for (const [token, relativeOffset, expected, found] of [
-  ["-", 1, ["number"], ")"], ["01", 1, ["number"], "1"], ["1.", 2, ["fraction digit"], ")"],
-  ["1e", 2, ["exponent digit"], ")"], ["1E+", 3, ["exponent digit"], ")"], ["1e-", 3, ["exponent digit"], ")"],
-  ["1x", 1, ["number"], "x"], ["Nan", 2, ["NaN"], "n"], ["+Inf", 4, ["+Infinity"], ")"],
-  ["-Infinityx", 9, ["-Infinity"], "x"], ['"1"', 0, ["number"], '"'], ['"\\q"', 0, ["number"], '"'],
-  ["true", 0, ["number"], "t"], ["false", 0, ["number"], "f"],
-]) {
-  test(`MIR numeric token ${token} reports its complete first lexical or type error`, () => {
-    const prefix = emptyText.slice(0, emptyText.lastIndexOf("t:0") + 2);
-    invalidText(`${prefix}${token})\n`, prefix.length + relativeOffset, expected, found);
-  });
-}
-
-test("MIR JSON strings preserve every escape and reject complete lexical/type failures", () => {
-  const value = { kind: "string", value: '"\\/\b\f\n\r\t\u0000\uD800' };
-  const literal = 'string(value="\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0000\\uD800")';
-  const text = document("", `MirConstant(id=c:0, type=t:0, value=literal(value=${literal}))`, "", "");
-  const parsed = product.parseMir(text);
-  same(parsed, { kind: "parsed", value: { ...emptyValue, constants: [{ id: 0, type: 0, value: { kind: "literal", value } }] } }, "complete escaped string value");
-  const prefix = 'MirBody(body=body:"';
-  invalidText(`${prefix}\\u12x4")`, prefix.length, ["four hexadecimal escape digits"], "\\");
-  invalidText(`${prefix}\n")`, prefix.length, ["escaped string character"], "\n");
-  invalidText(`${prefix}unterminated`, prefix.length + "unterminated".length, ['"'], null);
-  invalidText("MirBody(body=body:true)", "MirBody(body=body:".length, ["string"], "t");
-});
 
 const dependencyNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "step"];
 const interfaceSources = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index", "ir-infer/contract", "ir-infer/index", "ir-tir/contract", "ir-tir/index"]
@@ -4915,7 +4131,7 @@ test("MIR complete module isolates against real original public dependency value
   for (const path of interfaceSources) assert.equal(report.provenance.some(item => item.source === resolve(repository, path)), true, `real interface producer ${path}`);
 });
 
-test("MIR actual fresh public declarations accept wire, verification and control ports and reject the removed forms", () => {
+test("MIR actual fresh public declarations accept verification and control ports and reject the removed forms", () => {
   const deps = isolationDeps(tooling, quarantineRoots);
   const parent = resolve(repository, ".temp/ir-mir-consumer");
   mkdirSync(parent, { recursive: true });
@@ -4934,7 +4150,7 @@ test("MIR actual fresh public declarations accept wire, verification and control
   const positive = resolve(stage, "positive.mts");
   writeFileSync(positive, `import * as Mir from "./ir-mir/index.js";
 import { encodePackageId, encodeModuleId, encodeDefId, encodeBodyId, nodeId, blockId, tyId, sigId } from "./ids/index.js";
-import type { MirBody, MirVerificationContext, PrintMir, ParseMir, VerifyMir } from "./ir-mir/contract.js";
+import type { MirBody, MirVerificationContext, VerifyMir } from "./ir-mir/contract.js";
 import type { TirBody } from "./ir-tir/contract.js";
 import type { TypeTable } from "./ir-types/contract.js";
 const module = encodeModuleId({ package: encodePackageId("p"), path: "m" });
@@ -4959,9 +4175,9 @@ export const context: MirVerificationContext = { selectedNativeFacts, limits: { 
   declarationOf: selected => selected === definition ? {
   scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [], family: null } : null };
 const visit: import("./ir-mir/contract.js").VisitMirControlEdges = Mir.visitMirControlEdges;
-const ports: readonly [PrintMir, ParseMir, VerifyMir] = [Mir.printMir, Mir.parseMir, Mir.verifyMir];
+const verify: VerifyMir = Mir.verifyMir;
 void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; return null; } });
-void ports; void Mir.parseMir(Mir.printMir(body)); void Mir.verifyMir(body, context);
+void verify(body, context);
 `);
   const expected = [];
   const files = [positive];

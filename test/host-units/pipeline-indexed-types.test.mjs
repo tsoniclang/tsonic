@@ -279,7 +279,7 @@ test("an actual indexed type retains its object and key until the key is bound",
     assert.equal(node.tsonic.type.kind, "available");
     return node.tsonic.type.value;
   };
-  const { readType, viewTypes, printTypes, parseTypes, substitute } = fixture.types;
+  const { readType, viewTypes, substitute } = fixture.types;
   const original = typeOf(open.type);
   const object = typeOf(open.type.objectType);
   const index = typeOf(open.type.indexType);
@@ -302,7 +302,6 @@ test("an actual indexed type retains its object and key until the key is bound",
   });
   assert.notEqual(rebound[0], rebound[1]);
   const table = viewTypes(types);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
 });
 
 test("the actual checked indexed operator rejects a crossed operand", async () => {
@@ -954,9 +953,7 @@ test("a checked mapped tuple key retains its own native narrowing through Types 
   const published = fixture.types.exportTypes(result.value.types, input.limits.instantiation);
   assert.equal(published.kind, "complete");
   const { table, types } = published.value;
-  const parsed = fixture.types.parseTypes(fixture.types.printTypes(table));
-  assert.equal(parsed.kind, "parsed");
-  assert.deepEqual(parsed.value, table);
+
   const terms = table.terms;
   const index = terms[types[projection.value]];
   assert.equal(index.kind, "projection");
@@ -991,8 +988,6 @@ test("an actual unreduced conditional alias keeps its original definition and se
     kind: "param", parameter: open.typeParameters.nodes[0].tsonic.parameter.declaration,
   });
   assert.deepEqual(terms[closed.tsonic.type], { kind: "string" });
-  const printed = fixture.types.printTypes(result.value.index.types);
-  assert.deepEqual(fixture.types.parseTypes(printed), { kind: "parsed", value: result.value.index.types });
 });
 
 test("a written indexed operator can be the exact child of a conditional alias application", async () => {
@@ -1327,7 +1322,7 @@ test("an actual direct conditional keeps all four operands without choosing a br
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { readType, viewTypes, printTypes, parseTypes, substitute } = fixture.types;
+  const { readType, viewTypes, substitute } = fixture.types;
   const input = analysisInput(fixture, "sdk-minimal",
     'export type Choose<T> = T extends false ? "done" : "next";'
     + 'export type Closed = false extends false ? "done" : "next";');
@@ -1353,7 +1348,6 @@ test("an actual direct conditional keeps all four operands without choosing a br
   assert.equal(bound.kind, "complete");
   assert.deepEqual(readType(types, bound.value[0]), { kind: "projection", source: extended, projection });
   const table = viewTypes(types);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
 
   const capture = pipelineWiring.front.captureModules;
   let crossed = false;

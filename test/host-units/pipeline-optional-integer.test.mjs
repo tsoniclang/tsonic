@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
-import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
+import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, nativeOptionalIntegerLiteralFitOf } from "../../packages/host/dist/ir-types/index.js";
@@ -64,23 +64,20 @@ test("WT-4 integer literal injection preserves the actual supplied and omitted e
   const [conversion] = conversions(direct);
   const present = types.terms[conversion.to].value;
   assert.deepEqual(types.terms[present], { kind: "primitive", primitive: "int32" });
-  const text = printMir(direct.mir);
-  const decoded = parseMir(text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printMir(decoded.value), text);
+  const decoded = structuredClone(direct.mir);
   const native = input.snapshot.nativeFacts;
   const evaluateDirect = mir => evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
     selectedNativeFacts: native, limits: input.limits.evaluation }, direct.instance, mir, [],
     "compile-time", { query: "constValue", key: ["direct"] });
-  const outcome = evaluateDirect(decoded.value);
+  const outcome = evaluateDirect(decoded);
   assert.equal(outcome.kind, "done");
   assert.equal(outcome.value.kind, "ok");
   assert.deepEqual(outcome.value.value, { kind: "value", value: { kind: "number",
     type: conversion.to, value: { numerator: 1n, denominator: 1n, negativeZero: false } } });
-  const [literalConstant] = decoded.value.constants.filter(constant => constant.type === conversion.from);
+  const [literalConstant] = decoded.constants.filter(constant => constant.type === conversion.from);
   assert.equal(literalConstant.value.kind, "literal");
   assert.equal(literalConstant.value.value.kind, "number");
-  const forged = { ...decoded.value, constants: decoded.value.constants.map(constant => constant !== literalConstant ? constant
+  const forged = { ...decoded, constants: decoded.constants.map(constant => constant !== literalConstant ? constant
     : { ...constant, value: { kind: "literal", value: { ...constant.value.value,
       value: { numerator: 2n, denominator: 1n, negativeZero: false } } } }) };
   assert.throws(() => evaluateDirect(forged), /actual exact payload/u);
@@ -143,9 +140,8 @@ test("independent Typed and MIR integer-literal conversion proofs reject a cross
   assert.equal(refusedTyped.kind, "complete");
   assert.equal(refusedTyped.violations.some(row => row.rule === "operation-type" && row.detail.some(detail =>
     detail.kind === "text" && detail.value.startsWith("Optional integer conversion requires"))), true);
-  const image = parseMir(printMir(mir));
-  assert.equal(image.kind, "parsed");
-  const mirProof = types => verifyMir(image.value, {
+  const image = structuredClone(mir);
+  const mirProof = types => verifyMir(image, {
     source: body, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null,
     bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, declarationOf: ready.declarationOf,
     types, selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.mirVerification, requiredEntries: [0],

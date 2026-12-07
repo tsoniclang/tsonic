@@ -5,7 +5,7 @@ import { admitIntegerKey } from "../ids/index.js";
 import type { LimitStop, TypePublicationWork, PublicationResult } from "./work.js";
 import { chargeCreated, chargeWork, createdLimit, workLimit } from "./work.js";
 import { typeIdentifier, signatureIdentifier, required, compareText, compareIndexSignatures } from "./value.js";
-import { typeText, signatureText, memberKeyText } from "./print.js";
+import { typeTermKey, typeSignatureKey, typeMemberKey } from "./identity.js";
 import { readTypeData, readSignatureData } from "./publication-read.js";
 import { copyType, copySignature } from "./copy.js";
 import type { GraphIdentity } from "./arena.js";
@@ -18,7 +18,7 @@ export function fixedTypeTerm(value: TypeTerm): value is FixedTypeTerm {
 }
 
 export const compareMemberKeys: CompareMemberKeys = (left, right) =>
-  compareText(memberKeyText(left), memberKeyText(right));
+  compareText(typeMemberKey(left), typeMemberKey(right));
 
 export const admitMemberKeyEncoding: AdmitMemberKeyEncoding = (key, admit) => {
   switch (key.kind) {
@@ -323,7 +323,7 @@ export function graphReferences(data: GraphValue): readonly GraphReference[] {
 
 export function inspectGraphValue(data: GraphValue): GraphDescription {
   const { shape, references } = projectGraphReferences(data);
-  const label = shape.kind === "type" ? `type:${typeText(shape.value)}` : `signature:${signatureText(shape.value)}`;
+  const label = shape.kind === "type" ? `type:${typeTermKey(shape.value)}` : `signature:${typeSignatureKey(shape.value)}`;
   return { label, references };
 }
 

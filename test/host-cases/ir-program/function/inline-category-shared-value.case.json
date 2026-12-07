@@ -1,1 +1,0 @@
-{"name":"inline-category-shared-value","level":"function","rule":"Finite shared category evidence and the common module/body root project without losing the original shape","input":"test/host-cases/ir-program/function/inline-category-shared-value.input.json","expected":"test/host-cases/ir-program/function/inline-category-shared-value.expected.json"}

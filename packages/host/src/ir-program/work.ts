@@ -1,11 +1,6 @@
-import type { TypeInterner, TypeTable } from "../ir-types/contract.js";
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
-import type { DefId, ModuleId, PackageId } from "../ids/contract.js";
-import type { Execution } from "../ir-types/contract.js";
-import type { MetadataRecord, Summary } from "../ir-facts/contract.js";
 import { accountFailure, chargeWork, createAccount } from "../dataflow/index.js";
-import type { BodyRecord, ConstantRecord, DefinitionNode, ModuleRecord, PackageRecord, ProgramIndex } from "./data.js";
-import type { InstantiationLimits, ProgramVerificationLimits, ProgramVerificationStop, ProgramViolation } from "./work-data.js";
+import type { InstantiationLimits, ProgramVerificationLimits } from "./work-data.js";
 
 export interface InstantiationMeter {
   readonly limits: ProgramVerificationLimits;
@@ -23,39 +18,11 @@ export type InstantiationStop = DataflowStop | {
 export type InstantiationAllocationStop = DataflowStop
   | { readonly kind: "resource-limit"; readonly dimension: "created-records"; readonly maximum: number };
 
-export type VerificationSeed = { readonly kind: "unseeded" }
-  | { readonly kind: "seeded"; readonly table: TypeTable; readonly adopted: TypeTable; readonly types: TypeInterner }
-  | { readonly kind: "invalid"; readonly table: TypeTable; readonly violations: readonly ProgramViolation[] }
-  | { readonly kind: "refused"; readonly table: TypeTable; readonly adopted: TypeTable | null; readonly stop: ProgramVerificationStop };
-
-export interface DefinitionLocation {
-  readonly module: ModuleId;
-  readonly entry: DefinitionNode;
-}
-
-export interface ProgramLookup {
-  readonly packages: ReadonlyMap<PackageId, PackageRecord | null>;
-  readonly modules: ReadonlyMap<ModuleId, ModuleRecord | null>;
-  readonly definitions: ReadonlyMap<DefId, DefinitionLocation | null>;
-  readonly bodiesByModule: ReadonlyMap<ModuleId, readonly BodyRecord[]>;
-  readonly instances: ReadonlyMap<string, BodyRecord | null>;
-  readonly executions: ReadonlyMap<string, Execution | null>;
-  readonly executionsByInstance: ReadonlyMap<string, readonly Execution[]>;
-  readonly metadata: ReadonlyMap<string, MetadataRecord | null>;
-  readonly summaries: ReadonlyMap<string, Summary | null>;
-  readonly constants: ReadonlyMap<string, ConstantRecord | null>;
-}
-
-interface VerificationState extends InstantiationMeter {
-  seed: VerificationSeed;
-  verifiedIndex: { readonly index: ProgramIndex; readonly lookup: ProgramLookup } | null;
-}
-
 export class ProgramWork {
-  private readonly value: VerificationState;
+  private readonly value: InstantiationMeter;
 
   private constructor(limits: ProgramVerificationLimits, account: DataflowAccount) {
-    this.value = { limits, account, created: 0, failure: null, seed: { kind: "unseeded" }, verifiedIndex: null };
+    this.value = { limits, account, created: 0, failure: null };
   }
 
   static create(limits: ProgramVerificationLimits, account: DataflowAccount): ProgramWork {
@@ -68,7 +35,7 @@ export class ProgramWork {
     return new ProgramWork(limits, account);
   }
 
-  static state(work: ProgramWork): VerificationState { return work.value; }
+  static state(work: ProgramWork): InstantiationMeter { return work.value; }
 }
 
 export function createInstantiationMeter(limits: InstantiationLimits): InstantiationMeter {

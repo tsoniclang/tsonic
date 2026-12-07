@@ -62,12 +62,11 @@ function fixture(name, type = T.bool, makeRoot = b => b.block(b.returns(b.keywor
   const produced = lower.lowerToMir({ ...views, limits: { maximumRecords: 10000 },
     defs: { completionSelector: T.int32, exceptionStorage: T.unknown }, unit: { request: unit, position: { kind: "result" } } }, program.tir, [], verificationContext(program).requiredEntries);
   assert.equal(produced.kind, "ok", "the real LowerMir producer completed");
-  const parsed = mir.parseMir(mir.printMir(produced.value));
-  assert.equal(parsed.kind, "parsed", "the actual MIR codec completed");
+  const parsed = structuredClone(produced.value);
   const verify = (body, facts) => mir.verifyMir(body, { ...verificationContext(program), selectedNativeFacts: facts });
-  const checked = verify(parsed.value, nativeFacts);
+  const checked = verify(parsed, nativeFacts);
   same(checked, { kind: "complete", violations: [] }, "the actual selected typed-body/MIR barrier completed");
-  const body = parsed.value;
+  const body = parsed;
   const deps = { ...views, types: types.viewTypes(interner), selectedNativeFacts: nativeFacts, limits };
   const entry = { body: body.body, bindings: body.bindings };
   return { body, deps, entry, unit, verify, start: (selected = limits) => product.evaluate(
@@ -683,20 +682,18 @@ test("decoded floating arithmetic independently verifies and evaluates a selecte
       operation: { ...row.value.operation, decision: { ...row.value.operation.decision,
         operation: { ...identity, widening: "left" } } } } } : row),
   })) };
-  const crossed = mir.parseMir(mir.printMir(cross));
-  assert.equal(crossed.kind, "parsed");
-  const rejected = owner.verify(crossed.value, owner.deps.selectedNativeFacts);
+  const crossed = structuredClone(cross);
+  const rejected = owner.verify(crossed, owner.deps.selectedNativeFacts);
   assert.equal(rejected.kind, "complete");
   assert.equal(rejected.violations.some(row => row.rule === "operation-selected"), true);
   const args = [{ kind: "floating", type: T.float64, bits: 0x3ff0000000000000n },
     { kind: "number", type: T.int32, value: { numerator: -2147483648n, denominator: 1n, negativeZero: false } }];
-  const decoded = mir.parseMir(mir.printMir(owner.body));
-  assert.equal(decoded.kind, "parsed");
-  const accepted = owner.verify(decoded.value, owner.deps.selectedNativeFacts);
+  const decoded = structuredClone(owner.body);
+  const accepted = owner.verify(decoded, owner.deps.selectedNativeFacts);
   assert.equal(accepted.kind, "complete");
   assert.deepEqual(accepted.violations, []);
   const deps = { ...owner.deps, limits: { ...owner.deps.limits, maximumArithmeticWork: 4096 } };
-  const result = product.evaluate(deps, owner.entry, decoded.value, args, "compile-time", owner.unit);
+  const result = product.evaluate(deps, owner.entry, decoded, args, "compile-time", owner.unit);
   assert.equal(result.kind, "done");
   assert.equal(result.value.kind, "ok", result.value.diagnostics?.[0]?.message);
   assert.deepEqual(result.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0x41e0000000200000n } });
@@ -925,9 +922,8 @@ test("mixed native integer comparisons retain each range, source operator and ex
         const forged = { ...owner.body, blocks: owner.body.blocks.map(block => ({ ...block, statements: block.statements.map(row =>
           row.kind !== "assign" || row.value.kind !== "binary" ? row : { ...row, value: { ...row.value, operation: { ...row.value.operation,
             decision: { ...row.value.operation.decision, operation: changed } } } }) })) };
-        const parsed = mir.parseMir(mir.printMir(forged));
-        assert.equal(parsed.kind, "parsed");
-        assert.equal(owner.verify(parsed.value, owner.deps.selectedNativeFacts).violations.some(row => row.rule === "operation-selected"),
+        const parsed = structuredClone(forged);
+        assert.equal(owner.verify(parsed, owner.deps.selectedNativeFacts).violations.some(row => row.rule === "operation-selected"),
           true, `crossed ${changed.kind} ${changed.operator} ${changed.left ?? changed.carrier}`);
       }
     }
@@ -2451,10 +2447,9 @@ test("a binary native presence comparison treats false as present in either oper
 function requestFixture(name, constant, type = T.bool) {
   const value = fixture(name, type, b => b.block(b.returns(type === T.bool ? b.keyword("TrueKeyword", T.bool) : b.num("1", type))));
   const body = { ...value.body, constants: value.body.constants.map(record => ({ ...record, value: constant })) };
-  const parsed = mir.parseMir(mir.printMir(body));
-  assert.equal(parsed.kind, "parsed", "constructed request-protocol MIR round trips; not a claimed Source geometry producer");
-  return { ...value, body: parsed.value,
-    begin: () => product.evaluate(value.deps, value.entry, parsed.value, [], "compile-time", value.unit) };
+  const parsed = structuredClone(body);
+  return { ...value, body: parsed,
+    begin: () => product.evaluate(value.deps, value.entry, parsed, [], "compile-time", value.unit) };
 }
 
 function answerUnit(query, position = { kind: "result" }) {
@@ -2561,9 +2556,8 @@ function internalCall(caller, child, captures = []) {
     blocks: [{ ...block, terminator: { ...site, kind: "call", callee: { kind: "body", instance: child.entry, captures }, receiver: null,
       arguments: [], destination: 0, next: 1, unwind: { kind: "escape" }, step: null } },
     { ...block, id: 1, statements: [], terminator: { ...site, kind: "return", value: { kind: "place", place: 0 } } }] };
-  const parsed = mir.parseMir(mir.printMir(body));
-  assert.equal(parsed.kind, "parsed", "constructed frame-protocol fixture uses the actual closed MIR codec");
-  return { ...caller, body: parsed.value, begin: (selected = limits) => product.evaluate({ ...caller.deps, limits: selected }, caller.entry, parsed.value, [], "compile-time", caller.unit) };
+  const parsed = structuredClone(body);
+  return { ...caller, body: parsed, begin: (selected = limits) => product.evaluate({ ...caller.deps, limits: selected }, caller.entry, parsed, [], "compile-time", caller.unit) };
 }
 
 test("actual callee acquisition retains caller witness and resumes a child observation in its own complete instance", () => {
@@ -2616,11 +2610,10 @@ test("a destination-free call evaluates the actual return operand without republ
   const child = requestFixture("evaluate-no-destination-float", { kind: "constant", reference }, T.float64);
   const call = internalCall(caller, child);
   const [start, next] = call.body.blocks;
-  const parsed = mir.parseMir(mir.printMir({ ...call.body, locals: [], places: [], blocks: [
+  const parsed = structuredClone({ ...call.body, locals: [], places: [], blocks: [
     { ...start, terminator: { ...start.terminator, destination: null } },
     { ...next, terminator: caller.body.blocks[0].terminator },
-  ] }));
-  assert.equal(parsed.kind, "parsed");
+  ] });
   const format = { carrier: "float64", interchange: "ieee754-binary64", nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true };
   for (let maximum = 0; maximum <= 2; maximum += 1) {
     const reads = [];
@@ -2630,7 +2623,7 @@ test("a destination-free call evaluates the actual return operand without republ
     } });
     const deps = { ...call.deps, selectedNativeFacts: { ...call.deps.selectedNativeFacts, floatingFormats },
       limits: { ...limits, maximumArithmeticWork: maximum } };
-    const pending = product.evaluate(deps, call.entry, parsed.value, [], "compile-time", call.unit);
+    const pending = product.evaluate(deps, call.entry, parsed, [], "compile-time", call.unit);
     assert.equal(pending.kind, "paused");
     const operand = product.resumeEvaluate(deps, pending.paused, [{ kind: "mir-body", body: child.body }]);
     assert.equal(operand.kind, "paused");

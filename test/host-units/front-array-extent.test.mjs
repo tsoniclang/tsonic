@@ -5,7 +5,7 @@ import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-
 import { indexSyntaxTree } from "../../packages/host/dist/ir-hir/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
+import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -82,12 +82,6 @@ test("a native extent reads the original receiver once and uses the independentl
     const place = body.mir.places[operand.place];
     assert.equal(place.base.kind, "local");
     assert.deepEqual(body.mir.locals[place.base.local].source, property.expression.tsonic.resolution.local);
-    for (const [write, read, value] of [[printMir, parseMir, body.mir]]) {
-      const wire = write(value);
-      const parsed = read(wire);
-      assert.equal(parsed.kind, "parsed", receiver);
-      assert.equal(write(parsed.value) === wire, true, receiver);
-    }
   }
 });
 
@@ -203,7 +197,7 @@ test("selected string extent preserves the primitive source, exact operand and U
     const unit = { request: { query: "mirBody", key: instanceKey(identity) }, position: { kind: "result" } };
     const lowered = lowerToMir(lowerMirDeps(run, unit), actual, [], [count]);
     assert.equal(lowered.kind, "ok", name);
-    const candidate = compareArtifact(lowered.value, printMir, parseMir);
+    const candidate = structuredClone(lowered.value);
     const verify = graph => verifyMir(graph, mirVerificationContext(run, actual, [count]));
     assert.deepEqual(verify(candidate), { kind: "complete", violations: [] }, name);
     const choice = candidate.blocks.flatMap(block => block.statements).filter(row =>

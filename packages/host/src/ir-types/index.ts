@@ -1,5 +1,5 @@
 import type { NativeFactsKey, NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, AdmitTypeTable, InternType, ReadType, ReadSignature, ViewTypes,
-  ExportTypes, Substitute, SubstituteSignature, PrintTypes, ParseTypes, VerifyTypes, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
+  ExportTypes, Substitute, SubstituteSignature, VerifyTypes, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
   DeclaredExecutionKey, BindingVectorKey, ReadBindingVectorKey, ArtifactBindingsKey, BindingVectorData, ArtifactBindingsData,
   SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
   AdmitTypePublicationStep, CreateTypePublicationWork, InternTypeGraph, RefuseTypeConstruction, TypePublicationRefusalOf } from "./contract.js";
@@ -7,8 +7,6 @@ import { createTypeInterner as create, admitTypeTable as adopt, internType as in
   readType as read, readSignature as readCallable, viewTypes as view, exportTypes as publish } from "./interner.js";
 import { substitute as transform, substituteSignature as transformSignature, projectBindingValues as projectBindings, projectSelectedSignature as projectSignature,
   hasLexicalTypeDependency as dependsOnLexicalType, readLexicalTypeSupport as readLexicalSupport } from "./substitute.js";
-import { printTypes as print } from "./print.js";
-import { parseTypes as parse } from "./parse.js";
 import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
@@ -89,8 +87,6 @@ export const projectBindingValues: ProjectBindingValues = projectBindings;
 export const projectSelectedSignature: ProjectSelectedSignature = projectSignature;
 export const hasLexicalTypeDependency: HasLexicalTypeDependency = dependsOnLexicalType;
 export const readLexicalTypeSupport: ReadLexicalTypeSupport = readLexicalSupport;
-export const printTypes: PrintTypes = print;
-export const parseTypes: ParseTypes = parse;
 export const verifyTypes: VerifyTypes = verify;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
 export const sameNativeCallableAbi: SameNativeCallableAbi = callableAbi;

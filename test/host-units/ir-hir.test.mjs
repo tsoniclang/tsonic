@@ -1818,7 +1818,6 @@ test("HIR structural walk pays before checked roots, required children and order
 test("HIR closed syntax constructors preserve authored direct children across null, empty, one and ordered several", () => {
   for (const [count, nullOptionals, reversed] of [[0, true, false], [0, false, false], [1, false, false], [3, false, false], [3, false, true]]) {
     for (const row of constructorInputs(count, nullOptionals, reversed)) {
-      (row.node);
       assertNodes(childrenOfSyntax(row.node), row.expected, `${row.node.kind}/${count}/${nullOptionals}/${reversed}`);
       assertNodes([...product.iterateChildrenOfSyntax(row.node)], row.expected,
         `lazy ${row.node.kind}/${count}/${nullOptionals}/${reversed}`);
@@ -1828,7 +1827,7 @@ test("HIR closed syntax constructors preserve authored direct children across nu
 
 test("HIR checked image preserves qualified nodes and stops before the next actual syntax payload", async () => {
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
-  const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+  const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
   const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
   const { createProjectionInventory, finishProjection, prepareBindingsProjection, prepareComponentProjection, prepareParameterProjection } =
     await import("../../packages/host/dist/ir-program/program-values.js");
@@ -3417,7 +3416,7 @@ test("Checked declaration and type recipes retain the actual lists, named argume
 test("Block and Binary materialize only actual paid fields, not post-admission getters", async () => {
   const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
   const { createProjectionInventory, inventoryRecord } = await import("../../packages/host/dist/ir-program/program-values.js");
-  const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+  const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
   const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const fixture = await loadFrontFixture();
   const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,

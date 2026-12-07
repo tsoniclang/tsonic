@@ -226,7 +226,6 @@ test("actual intrinsic environment members keep their native origins and the lib
     const value = memberTypeOf(declarations, request).value.value;
     assert.deepEqual(value, { access: "write", write: shape.members[ordinal].readonly ? null : actual });
   }
-  assert.equal(isDeepStrictEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table }), true);
 });
 
 test("mapped properties retain the native key and the actual foreign mapping owner", async () => {
@@ -643,7 +642,6 @@ test("an imported data property's source occurrence stays in its own module even
   assert.deepEqual(enabled.origins, [{ kind: "source-member", occurrence: ready.occurrence.value }]);
   assert.deepEqual(enabled.readOrigins, enabled.origins);
   assert.deepEqual(enabled.writeOrigins, enabled.origins);
-  assert.equal(isDeepStrictEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table }), true);
   const verification = { table, bindings: [], evidence: [], nominalOf: () => null, localExists: () => false };
   assert.deepEqual(fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, ready.occurrence) }), []);
   const findings = fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, crossed.occurrence) });

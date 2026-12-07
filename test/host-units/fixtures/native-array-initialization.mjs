@@ -383,18 +383,14 @@ export async function checkNativeArrayLowering() {
 
 export async function checkNativeArrayVerification() {
   const { ranged, lower, verify } = await nativeArrayInitialization();
-  const { parseMir, printMir } = await import("../../../packages/host/dist/ir-mir/index.js");
   const lowering = lower(ranged);
   assert.equal(lowering.kind, "ok", JSON.stringify(lowering.diagnostics));
   const { value: body } = lowering;
   const block = body.blocks.find(row => row.terminator.kind === "array-start");
   const finish = body.blocks.find(row => row.statements.some(statement => statement.kind === "array-finish"));
   const prefix = body.blocks[block.terminator.next];
-  const original = printMir(body);
-  const decoded = parseMir(original);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printMir(decoded.value), original);
-  assert.deepEqual(verify(ranged, decoded.value), { kind: "complete", violations: [] });
+  const decoded = structuredClone(body);
+  assert.deepEqual(verify(ranged, decoded), { kind: "complete", violations: [] });
   const reject = (mutate, reason) => {
     const candidate = structuredClone(body);
     mutate(candidate);

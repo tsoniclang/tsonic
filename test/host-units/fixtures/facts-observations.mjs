@@ -1,7 +1,7 @@
 import { verificationAccount, verificationStops } from "./facts-verification.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-import { parseObservations, printObservations, verifyObservations } from "../../../packages/host/dist/ir-facts/index.js";
+import { verifyObservations } from "../../../packages/host/dist/ir-facts/index.js";
 import { encodeDefId } from "../../../packages/host/dist/ids/index.js";
 import * as typesProduct from "../../../packages/host/dist/ir-types/index.js";
 import { bindingVectorKey } from "../../../packages/host/dist/ir-types/index.js";
@@ -112,7 +112,6 @@ await suite.test("constructed static observation consumes the exact checked desc
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const value = observationFixture();
   assert.deepEqual(rules(value), []);
-  assert.equal(isDeepStrictEqual(parseObservations(printObservations(value.observations)), { kind: "parsed", value: value.observations }), true, "complete standalone observation codec");
   for (const [operation, expected] of [["size", 8n], ["alignment", 8n], ["stride", 8n]]) {
     value.capture.operation = operation;
     value.observations.rows[0].operation = operation;
@@ -324,9 +323,6 @@ await suite.test("standalone observation wire preserves exact wide values and re
   const definition = value.fixture.definition;
   const body = value.fixture.bodyId;
   const expected = `BodyObservations(instance=BodyInstance(body=body:"${body}", bindings=parametric()), rows=[\n  ObservationFact(node=n:2, operation="size", operand=NodeRef(body=body:"${body}", node=n:2), layout=MetadataLayoutRef(metadata=MetadataKey(definition=def:"${definition}", bindings=parametric()), layout=layout:0), field=null, result=t:1, value=9007199254740993n, bindings=${emptyVector})\n])\n`;
-  assert.equal(printObservations(value.observations), expected);
-  assert.equal(isDeepStrictEqual(parseObservations(expected), { kind: "parsed", value: value.observations }), true);
-  assert.equal(parseObservations(expected.replace("value=9007199254740993n, bindings=", "value=9007199254740993n, context=context:0, bindings=")).kind, "invalid-text");
 });
 
 
@@ -430,8 +426,6 @@ await suite.test("all four standalone observation wire arms retain exact bigint 
     const key = `MetadataKey(definition=def:"${value.fixture.definition}", bindings=parametric())`;
     const field = operation === "field-offset" ? `MetadataFieldRef(metadata=${key}, field=field:0)` : "null";
     const expected = `BodyObservations(instance=BodyInstance(body=body:"${value.fixture.bodyId}", bindings=parametric()), rows=[\n  ObservationFact(node=n:2, operation="${operation}", operand=NodeRef(body=body:"${value.fixture.bodyId}", node=n:2), layout=MetadataLayoutRef(metadata=${key}, layout=layout:0), field=${field}, result=t:1, value=9007199254740993n, bindings=BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[]))\n])\n`;
-    assert.equal(printObservations(value.observations), expected);
-    assert.equal(isDeepStrictEqual(parseObservations(expected), { kind: "parsed", value: value.observations }), true);
   }
 });
 

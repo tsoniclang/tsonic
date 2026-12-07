@@ -1517,9 +1517,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const stats = typed.value.database.stats();
   assert.equal(typed.value.signatureIdOf(operation.execution.request), ready.placement.signature.id);
   assert.equal(typed.value.signatureIdOf({ ...operation.execution.request, ordinal: 1 }), null);
-  const evidence = typed.value.programEvidence(account);
-  assert.equal(evidence.kind, "complete");
-  assert.equal(evidence.value.signatures.filter(row => row === ready.placement).length, 1);
+  assert.equal([...typed.value.required.declaredPlacements.values()].filter(row => row.signature === ready.placement.signature).length, 1);
   assert.deepEqual(typed.value.database.stats(), stats);
 
   const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");

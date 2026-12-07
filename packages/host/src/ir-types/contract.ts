@@ -1,5 +1,5 @@
 import type { BodyId, ItemNodeRef, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
-import type { Result, TextParseResult, UnitRequest, Violation } from "../diag/contract.js";
+import type { Result, UnitRequest, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeEvidence, TypeProductionRequest } from "./data.js";
 import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
 import type { TypeArena } from "./arena.js";
@@ -308,8 +308,6 @@ export type SubstituteSignature = <Stop extends TypeTableAdmissionStop = never>(
   mode: SignatureSubstitution,
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
 ) => TypeTransform<readonly SigId[]> | TypePublicationStop | NoInfer<Stop>;
-export type PrintTypes = (table: TypeTable) => string;
-export type ParseTypes = (text: string) => TextParseResult<TypeTable>;
 
 export type TypeRule = "type-reference" | "signature-reference" | "nominal-definition" | "union-order"
   | "intersection-order" | "member-order" | "member-origins" | "index-order" | "signature-order"

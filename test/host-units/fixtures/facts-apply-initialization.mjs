@@ -134,9 +134,8 @@ export async function applyInitializationCases(suite) {
       error => error instanceof TypeError && error.message === "Initialization requires canonical source completion conditions");
   });
 
-  await suite.test("the canonical initialization codec retains every distinct read point and its source-cell selector", async () => {
-    const { printInitializationTable } = await import("../../../packages/host/dist/ir-facts/print.js");
-    const { parseInitializationTable } = await import("../../../packages/host/dist/ir-facts/parse.js");
+  await suite.test("initialization equality distinguishes actual read points and source-cell selectors", async () => {
+    const { initializationEquals } = await import("../../../packages/host/dist/ir-facts/summary-equals.js");
     const key = { kind: "declared", execution: { request: { definition, endpoint: "api-body", ordinal: 2,
       bindings: { kind: "parametric" } }, provided: 1 } };
     const source = { kind: "body", value: { body, node: 0 } };
@@ -156,15 +155,18 @@ export async function applyInitializationCases(suite) {
         { kind: "handle", subject: { owner: { kind: "summary", key }, producer: 1 }, exit: "unwind" }],
       conditions: [no(), yes(), { alternatives: [[0], [1]] }], points,
       rows: points.flatMap((_point, point) => [{ point, cell: null, condition: 0 }, { point, cell: 0, condition: 2 }]) };
-    const text = printInitializationTable(table);
-    const parsed = parseInitializationTable(text);
-    assert.equal(parsed.kind, "parsed");
-    assert.deepEqual(parsed.value, table);
-    assert.equal(printInitializationTable(parsed.value), text);
-    for (const changed of [text.replace("cell=0, witness", "witness"), text.replace("edge=null", "edge=\"other\""),
-      text.replace("conditions=[", "conditions=missing["), text.replace("BoundProducerRef(", "ProducerRef("),
-      text.trimEnd().slice(0, -1), text + "unexpected"])
-      assert.equal(parseInitializationTable(changed).kind, "invalid-text");
+    const compare = changed => initializationEquals(table, changed, limits().account);
+    assert.deepEqual(compare(structuredClone(table)), { kind: "complete", value: true });
+    for (const alter of [
+      value => { value.points[0].cell += 1; },
+      value => { value.points[2].at.edge = "unwind"; },
+      value => { value.points[0].witness.via[0].row += 1; },
+      value => { value.events[0].subject.producer += 1; },
+    ]) {
+      const changed = structuredClone(table);
+      alter(changed);
+      assert.deepEqual(compare(changed), { kind: "complete", value: false });
+    }
   });
 
   await suite.test("private initialization result slots use the signed completion default only through actual supplied cell bindings", () => {

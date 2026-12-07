@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { publicationFixture } from "./program-publication.mjs";
 import { moduleFixture, encodeContextKey } from "../ir-program-fixtures.mjs";
-import { verifyFacts, printFacts, parseFacts } from "../../../packages/host/dist/ir-facts/index.js";
+import { verifyFacts } from "../../../packages/host/dist/ir-facts/index.js";
 import { createAccount, accountFailure, refuseAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../../packages/host/dist/dataflow/account.js";
 
@@ -63,16 +63,6 @@ await suite.test("direct body binding retains the actual MIR point without a fab
   const input = fixture();
   assert.equal(input.facts.origins.invocations.length, 0);
   assert.deepEqual(checked(input), { kind: "complete", violations: [] });
-  const text = printFacts(input.facts);
-  assert.deepEqual(parseFacts(text), { kind: "parsed", value: input.facts });
-  const omittedPoint = text.replace("point=MirPoint(block=b:0, statement=null), ", "");
-  assert.equal(omittedPoint !== text, true);
-  assert.equal(parseFacts(omittedPoint).kind, "invalid-text");
-  const rewritten = projectFixtureProgram({ index: input.index, modules: [input.module] }, {
-    table: input.index.types, types: [0], signatures: [0],
-  });
-  const selected = rewritten.modules[0].bodies.find(body => body.kind === "selected");
-  assert.deepEqual(selected.facts[0].origins.activations[0].point, { block: 0, statement: null });
 });
 
 await suite.test("direct bindings distinguish two real call occurrences sharing the same source node", () => {
@@ -120,13 +110,8 @@ await suite.test("two surface calls sharing a node retain distinct point-context
   assert.equal(result.violations.filter(row => row.rule === "cross-owner-qualified").length, 2);
 });
 
-await suite.test("surface invocation points survive current codecs and cannot be omitted or point to a return", () => {
+await suite.test("surface invocation points cannot point to an unrelated return", () => {
   const input = surfaceFixture();
-  const text = printFacts(input.facts);
-  assert.deepEqual(parseFacts(text), { kind: "parsed", value: input.facts });
-  const omitted = text.replace("point=MirPoint(block=b:0, statement=null), ", "");
-  assert.equal(omitted !== text, true);
-  assert.equal(parseFacts(omitted).kind, "invalid-text");
   for (const point of [{ block: 1, statement: null }, { block: 99, statement: null },
     { block: 0, statement: 0 }, { block: -0, statement: null }]) {
     const wrong = surfaceFixture();
@@ -213,4 +198,3 @@ await suite.test("direct binding verification retains both exact shared bounds a
   assert.equal(verifyFacts(unread, unread, unread, stopped), original);
 });
 }
-import { projectFixtureProgram } from "./program-executions.mjs";

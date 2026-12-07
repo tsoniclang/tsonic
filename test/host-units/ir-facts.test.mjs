@@ -20,7 +20,7 @@ import { checkCapturedFieldRefinement, checkCopiedFieldSampleTiming, checkDisjun
   checkRefinementClaimRoles, checkSavedExtentReceivers, checkSavedLocalRefinementGuard } from "./fixtures/native-refinement-proofs.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-suspension", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-field-input", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
+const sourceNames = ["index", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-suspension", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-field-input", "verify-initialization", "verify-liveness", "verify-position", "bounds-rechecks", "counted-guard", "counted-loops", "field-refinements"];
 const sourceFiles = ["contract", "conditions-data", "initialization-data", "cells-data", "relations-data", "arena-data", "summary-data", "application-data", "dependency-data", ...sourceNames].map(name => `packages/host/src/ir-facts/${name}.ts`);
 const hash = text => createHash("sha256").update(text).digest("hex");
 const sourceHashes = sourceFiles.map(path => [path, hash(readFileSync(resolve(repository, path)))]);
@@ -100,9 +100,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       const owner = { kind: "summary", key };
       const proof = context.projectedExitOf(owner);
       assert.equal(proof?.length > 0, true);
-      const parsed = product.parseSummary(product.printSummary(selected));
-      assert.equal(parsed.kind, "parsed");
-      const candidate = parsed.value;
+      const candidate = structuredClone(selected);
       const verify = (value, independent = context) => completeVerification(product.verifySummary(value, independent,
         { account: verificationAccount(), conditionRefusal }));
       assert.deepEqual(verify(candidate), []);
@@ -185,12 +183,11 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       if (proof === null || !proof.some(entry => entry.row.role.anchor.kind === "held")) continue;
       const graph = context.mirBody(selected.execution.instance);
       assert.equal(graph === null, false);
-      const parsed = product.parseFacts(product.printFacts(selected));
-      assert.equal(parsed.kind, "parsed");
-      assert.deepEqual(completeVerification(product.verifyFacts(parsed.value, graph, context, verificationAccount())), []);
-      if (!paidBodyExit && proof.some(row => row.onReturn !== null) && parsed.value.origins.exitContents.onReturn.length !== 0) {
+      const candidate = structuredClone(selected);
+      assert.deepEqual(completeVerification(product.verifyFacts(candidate, graph, context, verificationAccount())), []);
+      if (!paidBodyExit && proof.some(row => row.onReturn !== null) && candidate.origins.exitContents.onReturn.length !== 0) {
         const outer = (missing, account) => {
-          const value = parsed.value;
+          const value = candidate;
           const exits = value.origins.exitContents;
           const rows = missing ? [] : exits.onReturn.slice();
           let opened = null;
@@ -229,7 +226,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         }
         paidBodyExit = true;
       }
-      const whole = account => verifyCells(parsed.value.arena, owner, context, account);
+      const whole = account => verifyCells(candidate.arena, owner, context, account);
       assert.deepEqual(completeVerification(whole(verificationAccount())), []);
       verificationStops(whole);
       for (const { row } of proof) {
@@ -279,7 +276,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     }
     assert.equal(notApplications.has("construction") && notApplications.has("body"), true);
   });
-  await suite.test("Facts and Summary transport the actual captured value of a placed string field default", async () => {
+  await suite.test("Facts and Summary retain the actual captured value of a placed string field default", async () => {
     const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
     const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
     const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -304,8 +301,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       assert.equal(calls.length, optional ? 1 : 0);
       assert.equal(facts.origins.activations.length, optional ? 1 : 0);
       const transports = [
-        [facts, product.printFacts, product.parseFacts, optional ? "parameter" : null],
-        [summary, product.printSummary, product.parseSummary, null],
+        [facts, optional ? "parameter" : null],
+        [summary, null],
       ];
       if (optional) {
         const [call] = calls;
@@ -315,12 +312,11 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         const child = result.value.index.summaries.find(row => row.key.kind === "body"
           && executionKey(row.key.execution) === executionKey({ instance: call.callee.instance, provided: 0 }));
         assert.ok(child);
-        transports.push([child, product.printSummary, product.parseSummary, "capture"]);
+        transports.push([child, "capture"]);
       }
-      for (const [value, print, parse, role] of transports) {
+      for (const [value, role] of transports) {
         const contexts = value.arena.contexts.filter(row => row.captures.length !== 0);
         assert.equal(contexts.length, role === null ? 0 : 1);
-        const printed = print(value);
         if (role !== null) {
           const [context] = contexts;
           if (value === facts) assert.equal(context.id, activation.context);
@@ -337,11 +333,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
             assert.deepEqual([path.parent, path.projection.kind, path.projection.member.decision.key],
               [null, "field", { kind: "text", value: "seed" }]);
           } else assert.equal(producer.path, null);
-          assert.equal(printed.includes(`CapturedValue(index=0, origins=origins:${capture.origins})`), true);
-        } else assert.equal(printed.includes("CapturedValue("), false);
-        const parsed = parse(printed);
-        assert.equal(parsed.kind, "parsed");
-        equal(parsed.value, value, "produced capture context roundtrips in its own exact arena");
+        }
       }
     }
   });
@@ -498,10 +490,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const stopped = createAccount(limits);
     const returned = product.projectCallFields(stopped, paths, leaf, mapping.view, bindings, () => chargeWork(stopped, limits.maximumWork));
     assert.equal(returned, accountFailure(stopped));
-    const text = product.printFacts(published.facts[0]);
-    const decoded = product.parseFacts(text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(product.printFacts(decoded.value), text);
   });
 
   await suite.test("paid formal transport preserves the original first stop before its actual result key", async () => {
@@ -738,41 +726,17 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   };
 
   const arrayText = records => records.length === 0 ? "[]" : `[\n  ${records.join(",\n  ")}\n]`;
-  const bindingsText = "BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[])";
-  const executionText = `Execution(instance=BodyInstance(body=body:"${body}", bindings=parametric()), provided=0)`;
-  const bodySummaryText = `body(execution=${executionText})`;
-  const calleeSummaryText = `declared(execution=DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.callee}", endpoint="api-signature", ordinal=0, bindings=instantiated(bindings=${bindingsText})), provided=2))`;
-  const instanceText = `BodyInstance(body=body:"${body}", bindings=parametric())`;
-  const nodeText = id => `NodeRef(body=body:"${body}", node=n:${id})`;
-  const keyText = name => `MetadataKey(definition=def:"${definitions[name]}", bindings=parametric())`;
-  const emptyFactsText = `BodyFacts(execution=Execution(instance=${instanceText}, provided=0), arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=[], boundaries=[]), liveness=LivenessFacts(stores=[], locals=[], bindings=[], captures=[]), initialization=InitializationFacts(reads=[]), refinements=RefinementFacts(refinements=[], integers=[], countedLoops=[]), origins=OriginFacts(points=[], reads=[], subjects=[], writes=[], escapes=[], invocations=[], callbacks=[], activations=[], frontiers=[], constructions=[], instanceRegions=[], exitContents=ExitContents(onReturn=[], onUnwind=[])), suspension=SuspensionFacts(suspensions=[]), errorStorage=ErrorStorageFacts(errors=[]), pointerBacking=PointerBackingFacts(pointers=[]), rawLocations=[], fieldBindings=[], recordBindings=[], memoryBindings=[], selectedMemoryDeclarations=[], closedArrays=[])\n`;
   const emptySummary = () => ({ ...summary(), arena: { cells: [], projections: [], producers: [], contexts: [], boundProducers: [],
     origins: [{ id: 0, producers: [], includesAbsence: false, kind: "complete" }], boundaries: [] }, result: 0 });
-  const emptySummaryText = `Summary(key=body(execution=${executionText}), signature=sig:0, arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=${arrayText(["complete(id=origins:0, producers=[], includesAbsence=false)"])}, boundaries=[]), parameters=[], captures=[], result=origins:0, thrown=origins:0, writes=[], retention=[], callbacks=[], suspends=false, bindingDependent=false, concurrentWrites=[], contentsOnReturn=[], contentsOnUnwind=[], returns=true, unwinds=false, initialization=InitializationTable(cells=[], events=[], conditions=[\n  Condition(alternatives=[]),\n  Condition(alternatives=[\n  []\n])\n], points=[\n  return()\n], rows=[\n  InitializationRow(point=0, cell=null, condition=0)\n]), completionCells=[], backing=[])\n`;
-  const abiText = width => `data-layout(key=${keyText(`abi${width}`)}, occurrence=item(value=ItemNodeRef(owner=def:"${definitions[`abi${width}`]}", node=n:0)), fingerprint="abi-${width}", byteOrder="little", addressWidth=${width})\n`;
-  const graphText = `DependencyInventory(operations=${arrayText([bodySummaryText])}, dependencies=[], components=${arrayText([`body(members=${arrayText(["0"])}, rows=[], dependencies=[])`])})\n`;
-  const textCase = (name, value, expected, print, parse) => suite.test(name, () => {
-    equal(print(value), expected, `${name}: complete independently authored text`);
-    equal(parse(expected), { kind: "parsed", value }, `${name}: complete decoded record`);
-    equal(parse(print(value)), { kind: "parsed", value }, `${name}: lossless whole-value composition`);
-  });
-  await textCase("body facts required empty records and qualified identity", emptyFacts(), emptyFactsText, product.printFacts, product.parseFacts);
-  await textCase("summary known empty effects", emptySummary(), emptySummaryText, product.printSummary, product.parseSummary);
-  for (const width of [32, 64]) await textCase(`authored ${width}-bit ABI`, abi(width), abiText(width), product.printMetadata, product.parseMetadata);
   {
     const input = abi(); input.byteOrder = "big";
-    await textCase("authored big-endian ABI", input, abiText(64).replace('byteOrder="little"', 'byteOrder="big"'), product.printMetadata, product.parseMetadata);
     await suite.test("big-endian ABI verifies against its actual selected descriptor", () => {
       const supplied = setup(); supplied.metadataRows.set(definitions.abi64, clone(input));
       equal(completeVerification(product.verifyMetadata(input, supplied.context, verificationAccount())), [], "complete selected big-endian descriptor vector");
     });
-    const bodyOccurrence = abi(); bodyOccurrence.occurrence = { kind: "body", value: nodeRef(1) };
-    await textCase("ABI retains a typed body-owned occurrence", bodyOccurrence,
-      abiText(64).replace(`item(value=ItemNodeRef(owner=def:"${definitions.abi64}", node=n:0))`, `body(value=${nodeText(1)})`), product.printMetadata, product.parseMetadata);
   }
-  await textCase("one real call component", graph(), graphText, product.printDependencyInventory, product.parseDependencyInventory);
   await suite.test("every exported value is an exact current own-contract port", () => {
-    assert.deepEqual(Object.keys(product).sort(), ["admitArtifactIdentity", "admitBindingIdentity", "admitSelectionIdentity", "admitStorageIdentity", "admitSummaryIdentity", "applySummary", "argumentTransportKey", "bindInitialization", "boundsRechecksOf", "compareBoundActivations", "compareConstructionAlternatives", "conditionAnd", "conditionEquals", "conditionOr", "conditionSubstitute", "countedLoopsOf", "dependencyReasonData", "escapeTargetKey", "fieldProjectionIdentityData", "fieldRefinementsOf", "parseDependencyInventory", "parseFacts", "parseMetadata", "parseObservations", "parseSummary", "printDependencyInventory", "printFacts", "printMetadata", "printObservations", "printSummary", "projectCallFields", "staticDeclarationKey", "staticInitializationCellOf", "staticInitializationOf", "summaryEquals", "summaryKey", "summaryPositionKey", "verifyDependencyInventory", "verifyFacts", "verifyLiveness", "verifyMetadata", "verifyObservations", "verifySummary"]);
+    assert.deepEqual(Object.keys(product).sort(), ["admitArtifactIdentity", "admitBindingIdentity", "admitSelectionIdentity", "admitStorageIdentity", "admitSummaryIdentity", "applySummary", "argumentTransportKey", "bindInitialization", "boundsRechecksOf", "compareBoundActivations", "compareConstructionAlternatives", "conditionAnd", "conditionEquals", "conditionOr", "conditionSubstitute", "countedLoopsOf", "dependencyReasonData", "escapeTargetKey", "fieldProjectionIdentityData", "fieldRefinementsOf", "projectCallFields", "staticDeclarationKey", "staticInitializationCellOf", "staticInitializationOf", "summaryEquals", "summaryKey", "summaryPositionKey", "verifyDependencyInventory", "verifyFacts", "verifyLiveness", "verifyMetadata", "verifyObservations", "verifySummary"]);
   });
   await suite.test("required verifier accounts retain exact measured path budgets and the original first stop", async () => {
     const flow = await import("../../packages/host/dist/dataflow/index.js");
@@ -843,486 +807,12 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     equal(completeVerification(product.verifySummary(retained, supplied.context, { account: verificationAccount(), conditionRefusal })), [], "no anonymous summary binding occurrence");
     equal(completeVerification(product.verifyMetadata(abi(64), supplied.context, verificationAccount())), [], "no anonymous metadata binding occurrence");
   });
-  const malformed = (parse, text, offset, expected, found, label, line = 1, column = offset + 1) => {
-    equal(parse(text), { kind: "invalid-text", offset, line, column, expected, found }, label);
-  };
-  await suite.test("lexical failures preserve full exact UTF-16 error records", () => {
-    const parse = product.parseDependencyInventory;
-    malformed(parse, "", 0, ["DependencyInventory"], null, "empty document expects its actual root");
-    malformed(parse, "@", 0, ["DependencyInventory"], "@", "unknown punctuation in the root position");
-    malformed(parse, "DependencyInventory(", 20, ["operations"], null, "unfinished record expects its actual first field");
-    malformed(parse, "DependencyInventory(operations=[]", 33, ["dependencies"], null, "unfinished fields expect the actual next field");
-    const stringPrefix = abiText(64).slice(0, abiText(64).indexOf('"abi-64"'));
-    for (const [text, offset, expected, found, label] of [
-      ['"\n"', 1, ["escaped string character"], "\n", "unescaped newline"],
-      ['"\\q"', 2, ["JSON string escape"], "q", "unknown escape"],
-      ['"\\u12x4"', 3, ["four hexadecimal digits"], "1", "malformed code unit"],
-      ['"unterminated', 13, ['"'], null, "unterminated string"],
-      ['"\\', 2, ["JSON string escape"], null, "unfinished escape"],
-    ]) malformed(product.parseMetadata, stringPrefix + text, stringPrefix.length + offset, expected, found, label);
-    const numberPrefix = emptyFactsText.slice(0, emptyFactsText.indexOf("stores=[]")) +
-      "stores=[StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=";
-    for (const text of ["-", "01", "1.", "1e", "1e999"]) malformed(product.parseFacts, numberPrefix + text,
-      numberPrefix.length, ["finite decimal number"], text.charAt(0), `bad decimal ${text}`);
-    const bigintPrefix = emptyFactsText.slice(0, emptyFactsText.indexOf("integers=[]")) + "integers=[IntegerFact(node=n:1, range=IntegerRange(minimum=";
-    malformed(product.parseFacts, bigintPrefix + "01n", bigintPrefix.length, ["decimal bigint"], "0", "noncanonical bigint");
-    malformed(parse, "DependencyInventory(operations=[];)", 33, [",", ")"], ";", "the actual field separator is expected here");
-    malformed(parse, "DependencyInventory(operations=[],)", 34, ["field name"], ")", "trailing field separator");
-  });
-  await suite.test("unknown records, exact field inventories and order are typed parser failures", () => {
-    malformed(product.parseDependencyInventory, "Unknown()", 0, ["DependencyInventory"], "Unknown", "unknown root");
-    malformed(product.parseDependencyInventory, "DependencyInventory()", 20, ["operations"], ")", "missing first field");
-    malformed(product.parseDependencyInventory, "DependencyInventory(dependencies=[])", 20, ["operations"], "dependencies", "wrong field order");
-    const text = "DependencyInventory(operations=[], dependencies=[], components=[], extra=0)";
-    malformed(product.parseDependencyInventory, text, text.indexOf("extra"), ["end of record"], "extra", "extra field");
-    const value = "DependencyInventory(operations=0, dependencies=[], components=[])";
-    malformed(product.parseDependencyInventory, value, value.indexOf("0"), ["array"], "0", "wrong array kind");
-    const wrongIdentity = "DependencyInventory(operations=[n:0], dependencies=[], components=[])";
-    malformed(product.parseDependencyInventory, wrongIdentity, wrongIdentity.indexOf("n:0"), ["body", "declared"], "n", "wrong operation kind");
-    const wrongDurable = 'DependencyInventory(operations=[body(execution=Execution(instance=BodyInstance(body=body:"not-a-body", bindings=parametric()), provided=0))], dependencies=[], components=[])';
-    malformed(product.parseDependencyInventory, wrongDurable, wrongDurable.indexOf('body:"'), ["canonical BodyId"], "body", "malformed durable identity");
-  });
-  await suite.test("non-kind discriminants cannot hide the first misordered field", () => {
-    const invalidation = `invalidated(cause="suspension", at=${nodeText(2)}, owner=origins:0)`;
-    const row = `ErrorStorageFact(node=n:1, origins=origins:0, writes=[], retention=[], invalidations=${arrayText([invalidation])})`;
-    const text = emptyFactsText.replace("ErrorStorageFacts(errors=[])", `ErrorStorageFacts(errors=${arrayText([row])})`);
-    const offset = text.indexOf('cause="suspension"'); const before = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, ["at"], "cause", "first invalidation field", before.length, before.at(-1).length + 1);
-  });
-  await suite.test("quoted fields and every admitted JSON escape retain complete values", () => {
-    equal(product.parseDependencyInventory('DependencyInventory("operations"=[], "dependencies"=[], "components"=[])'), { kind: "parsed", value: { operations: [], dependencies: [], components: [] } }, "complete quoted field names");
-    const input = abi(); input.fingerprint = "/";
-    equal(product.parseMetadata(abiText(64).replace('"abi-64"', '"\\/"')), { kind: "parsed", value: input }, "complete JSON escaped slash");
-  });
-  for (const [name, text, offset, expected, found] of [
-    ["an incomplete identity", "def:", 0, ["DependencyInventory"], "def"],
-    ["a Boolean identity payload", "def:true", 0, ["DependencyInventory"], "def"],
-    ["a numeric record field name", "DependencyInventory(0=[])", 20, ["field name"], "0"],
-    ["a missing array separator after an already wrong root", "[0 1]", 0, ["DependencyInventory"], "["],
-    ["a misplaced closing array", "]", 0, ["DependencyInventory"], "]"],
-    ["a root array", "[]", 0, ["DependencyInventory"], "["],
-    ["a root Boolean", "false", 0, ["DependencyInventory"], "false"],
-    ["a root absence", "null", 0, ["DependencyInventory"], "null"],
-    ["a special-number prefix followed by a name", "NaNx", 0, ["DependencyInventory"], "NaNx"],
-    ["a positive infinity prefix followed by a name", "+Infinityx", 0, ["DependencyInventory"], "+"],
-    ["a negative infinity prefix followed by a name", "-Infinityx", 0, ["DependencyInventory"], "-"],
-    ["an unfinished escaped string after an already wrong root", '"\\', 0, ["DependencyInventory"], '"'],
-  ]) await suite.test(`typed grammar rejects ${name}`, () => malformed(product.parseDependencyInventory, text, offset, expected, found, name));
-  for (const [name, text, expected] of [
-    ["an unknown metadata record", "Unknown()", ["data-layout", "memory-layout", "memory-field"]],
-    ["a scalar in the metadata record position", "0", ["data-layout", "memory-layout", "memory-field"]],
-  ]) await suite.test(`typed metadata rejects ${name}`, () => malformed(product.parseMetadata, text, 0, expected,
-    name === "an unknown metadata record" ? "Unknown" : "0", name));
-  const firstPositionPorts = [
-    ["facts", product.parseFacts, "BodyFacts", "execution", ["BodyFacts"], ["Execution", "ContextualExecution"],
-      `BodyFacts(execution=${executionText}`, "arena", ["RelationalArena"], "BodyFacts(execution=Execution(instance=BodyInstance(body=body:"],
-    ["summary", product.parseSummary, "Summary", "key", ["Summary"], ["body", "declared"],
-      `Summary(key=${bodySummaryText}`, "signature", ["sig:number"], "Summary(key=body(execution=Execution(instance=BodyInstance(body=body:"],
-    ["metadata", product.parseMetadata, "data-layout", "key", ["data-layout", "memory-layout", "memory-field"], ["MetadataKey"],
-      `data-layout(key=${keyText("abi64")}`, "occurrence", ["body", "item"], "data-layout(key=MetadataKey(definition=def:"],
-    ["call graph", product.parseDependencyInventory, "DependencyInventory", "operations", ["DependencyInventory"], ["array"],
-      "DependencyInventory(operations=[]", "dependencies", ["array"], "DependencyInventory(operations=[body(execution=Execution(instance=BodyInstance(body=body:"],
-  ];
-  for (const [name, parse, root, firstField, rootExpected, valueExpected, validHead, nextField, nextExpected, stringPrefix] of firstPositionPorts) {
-    const fieldOffset = root.length + 1;
-    const valueOffset = fieldOffset + firstField.length + 1;
-    const pairs = [
-      ["root precedes later lexical error", "Wrong(@)", 0, rootExpected, "Wrong"],
-      ["root precedes later frame error", "Wrong(", 0, rootExpected, "Wrong"],
-      ["field precedes later lexical error", `${root}(wrong=@)`, fieldOffset, [firstField], "wrong"],
-      ["field precedes later frame error", `${root}(wrong=0`, fieldOffset, [firstField], "wrong"],
-      ["value precedes later lexical error", `${root}(${firstField}=0, later=@)`, valueOffset, valueExpected, "0"],
-      ["value precedes later frame error", `${root}(${firstField}=0`, valueOffset, valueExpected, "0"],
-      ["wrong value kind precedes an error inside its quoted token", `${root}(${firstField}="\\q", later=@)`, valueOffset, valueExpected, '"'],
-      ["equals frame precedes later lexical error", `${root}(${firstField} broken @)`, valueOffset, ["="], "broken"],
-      ["separator frame precedes later field error", `${validHead} broken wrong=0)`, validHead.length + 1, [",", ")"], "broken"],
-      ["root opening frame precedes later lexical error", `${root} broken @`, root.length + 1, ["("], "broken"],
-      ["lexical error precedes later field error", `${stringPrefix}"\\q", wrong=0)`, stringPrefix.length + 2, ["JSON string escape"], "q"],
-      ["lexical error precedes later frame error", `${stringPrefix}"\\q" broken @`, stringPrefix.length + 2, ["JSON string escape"], "q"],
-      ["identity payload kind precedes later lexical error", `${stringPrefix}0,@)`, stringPrefix.length, ["string"], "0"],
-      ["quoted field lexical error precedes later value error", `${root}("\\q"=@)`, fieldOffset + 2, ["JSON string escape"], "q"],
-      ["already wrong quoted field precedes its later escape error", `${root}("wrong\\q"=@)`, fieldOffset + 1, [firstField], '"'],
-      ["later field precedes its later lexical value", `${validHead}, wrong=@)`, validHead.length + 2, [nextField], "wrong"],
-      ["later value precedes its later lexical sibling", `${validHead}, ${nextField}=0, later=@)`, validHead.length + nextField.length + 3, nextExpected, "0"],
-    ];
-    for (const [pair, text, offset, expected, found] of pairs) await suite.test(`${name}: first actual position ${pair}`, () => {
-      malformed(parse, text, offset, expected, found, `${name}: complete independent ${pair} vector`);
-    });
-  }
-  for (const [name, parse, , firstField, , , validHead, nextField] of firstPositionPorts) {
-    const prefix = validHead + ", ";
-    const priorPrefix = firstField.slice(0, 2); const requiredPrefix = nextField.slice(0, -1);
-    const matchingPrefix = nextField.slice(0, 2);
-    const priorEscape = "\\u" + firstField.charCodeAt(0).toString(16).padStart(4, "0");
-    const requiredEscape = "\\u" + nextField.charCodeAt(0).toString(16).padStart(4, "0");
-    const escapedPrior = `"${priorEscape}${firstField.slice(1)}"`;
-    const escapedPrefix = `"${requiredEscape}${requiredPrefix.slice(1)}"`;
-    const escapedMatching = `"${requiredEscape}${matchingPrefix.slice(1)}`;
-    const lateEscape = `"${requiredPrefix}\\u0058"`;
-    const wrongFirst = `"\\u0058${nextField.slice(1)}"`;
-  const cases = [
-      ["non-name lexical input", "@", 0, ["field name"], "@"],
-      ["complete unquoted prior name", firstField + "=@", 0, ["unique record field"], firstField],
-      ["complete quoted prior name", `"${firstField}"=@`, 1, ["unique record field"], `"${firstField}"`],
-      ["complete escaped prior name", escapedPrior + "=@", 1, ["unique record field"], escapedPrior],
-      ["unfinished prior-name prefix", `"${priorPrefix}`, 1, [nextField], '"'],
-      ["malformed prior-name prefix", `"${priorPrefix}\\q`, 1, [nextField], '"'],
-      ["unfinished escaped prior-name prefix", `"${priorEscape}${priorPrefix.slice(1)}`, 1, [nextField], '"'],
-      ["malformed escaped prior-name prefix", `"${priorEscape}${priorPrefix.slice(1)}\\q`, 1, [nextField], '"'],
-      ["unquoted prior-name prefix", priorPrefix + "=@", 0, [nextField], priorPrefix],
-      ["complete prior spelling with malformed suffix", `"${firstField}\\q`, 1, [nextField], '"'],
-      ["late unquoted deviation", requiredPrefix + "X=@", requiredPrefix.length, [nextField], requiredPrefix + "X"],
-      ["late quoted deviation", `"${requiredPrefix}X"=@`, requiredPrefix.length + 1, [nextField], `"${requiredPrefix}X"`],
-      ["late escaped deviation", lateEscape + "=@", requiredPrefix.length + 1, [nextField], lateEscape],
-      ["unquoted proper prefix", requiredPrefix + "=@", requiredPrefix.length, [nextField], requiredPrefix],
-      ["quoted proper prefix", `"${requiredPrefix}"=@`, requiredPrefix.length + 1, [nextField], `"${requiredPrefix}"`],
-      ["escaped proper prefix", escapedPrefix + "=@", escapedPrefix.length - 1, [nextField], escapedPrefix],
-      ["unfinished matching prefix", `"${matchingPrefix}`, matchingPrefix.length + 1, ['"'], null],
-      ["lexical failure after matching prefix", `"${matchingPrefix}\\q`, matchingPrefix.length + 2, ["JSON string escape"], "q"],
-      ["lexical failure after escaped matching prefix", escapedMatching + "\\q", escapedMatching.length + 1, ["JSON string escape"], "q"],
-      ["lexical failure before a decoded character", '"\\q', 2, ["JSON string escape"], "q"],
-      ["empty decoded name", '""=@', 1, [nextField], '""'],
-      ["name longer than the next field", nextField + "X=@", nextField.length, [nextField], nextField + "X"],
-      ["escaped first deviation", wrongFirst + "=@", 1, [nextField], wrongFirst],
-    ];
-    for (const [label, suffix, relative, expected, found] of cases) await suite.test(`${name}: decoded next-field ${label}`, () => {
-      malformed(parse, prefix + suffix, prefix.length + relative, expected, found, `${name}: complete decoded next-field ${label}`);
-    });
-  }
-  const projectionRow = "ProjectionPath(id=path:0, parent=null, projection=deref())";
-  const layoutRow = `value(id=layout:0, occurrence=item(value=ItemNodeRef(owner=def:"${definitions.layout}", node=n:0)), source=t:0, dataLayout=def:"${definitions.abi64}", byteSize=8n, byteAlignment=8n, stride=8n, fields=[])`;
-  const firstPositionArrays = [
-    ["facts", product.parseFacts, `BodyFacts(execution=${executionText}, arena=RelationalArena(cells=[], projections=[`, projectionRow, ["ProjectionPath"]],
-    ["summary", product.parseSummary, `Summary(key=${bodySummaryText}, signature=sig:0, arena=RelationalArena(cells=[], projections=[`, projectionRow, ["ProjectionPath"]],
-    ["metadata", product.parseMetadata, `memory-layout(key=${keyText("layout")}, root=layout:0, layouts=[`, layoutRow, ["value", "array"]],
-    ["required inventory", product.parseDependencyInventory, "DependencyInventory(operations=[", bodySummaryText, ["body", "declared"]],
-  ];
-  for (const [name, parse, prefix, validFirst, itemExpected] of firstPositionArrays) {
-    const pairs = [
-      ["first array value precedes later lexical error", `${prefix}0,@]`, prefix.length, itemExpected, "0"],
-      ["first array value precedes later frame error", `${prefix}0`, prefix.length, itemExpected, "0"],
-      ["array separator precedes later lexical error", `${prefix}${validFirst} broken @]`, prefix.length + validFirst.length + 1, [",", "]"], "broken"],
-      ["later array value precedes later lexical error", `${prefix}${validFirst}, 0,@]`, prefix.length + validFirst.length + 2, itemExpected, "0"],
-    ];
-    for (const [pair, text, offset, expected, found] of pairs) await suite.test(`${name}: first actual position ${pair}`, () => {
-      malformed(parse, text, offset, expected, found, `${name}: complete independent ${pair} vector`);
-    });
-  }
-  for (const [name, parse, text, marker, expected] of [
-    ["facts", product.parseFacts, emptyFactsText.replace("pointers=[]", 'pointers=[PointerBackingFact(node=n:0, returned=false, origins=origins:0, producers=[PointerBackingProducer(producer=bound:0, operation=PointerBackingOperation(family="wrong\\q", operation="reinterpret", at=0))])]'),
-      '"wrong', ['"typed-location"', '"raw-memory"']],
-    ["summary", product.parseSummary, emptySummaryText.replace("callbacks=[]", `callbacks=[unknown(subject=BoundProducerRef(owner=summary(key=${bodySummaryText}), producer=bound:0), boundary=OpenBoundaryRef(owner=summary(key=${bodySummaryText}), boundary=boundary:0), signatures=[sig:1], constraint=SummaryCallback(parameterIndex=0, timing="wrong\\q", rejection=null, inputs=[]), invocationOnly=false)]`),
-      '"wrong', ['"synchronous"', '"deferred"']],
-    ["metadata", product.parseMetadata, abiText(64).replace('byteOrder="little"', 'byteOrder="wrong\\q"'),
-      '"wrong', ['"little"', '"big"']],
-  ]) await suite.test(`${name}: already wrong closed string literal precedes its later escape error`, () => {
-    const offset = text.indexOf(marker); const before = text.slice(0, offset).split("\n");
-    malformed(parse, text, offset, expected, '"', `${name}: complete literal-first vector`, before.length, before.at(-1).length + 1);
-  });
-  for (const [name, parse, text, value] of [
-    ["facts", product.parseFacts, emptyFactsText, emptyFacts()],
-    ["summary", product.parseSummary, emptySummaryText, emptySummary()],
-    ["metadata", product.parseMetadata, abiText(64), abi(64)],
-    ["call graph", product.parseDependencyInventory, graphText, graph()],
-  ]) await suite.test(`${name}: surplus quoted field precedes its later escape and value errors`, () => {
-    equal(parse(text), { kind: "parsed", value }, `${name}: complete authored valid root`);
-    const closing = text.lastIndexOf(")"); const offset = closing + 3;
-    const invalid = text.slice(0, closing) + ', "wrong\\q"=@' + text.slice(closing);
-    const before = invalid.slice(0, offset).split("\n");
-    malformed(parse, invalid, offset, ["end of record"], '"', `${name}: complete surplus-field-first vector`, before.length, before.at(-1).length + 1);
-  });
-  for (const [name, parse, text, value, firstField, nextField] of [
-    ["facts", product.parseFacts, emptyFactsText, emptyFacts(), "execution", "arena"],
-    ["summary", product.parseSummary, emptySummaryText, emptySummary(), "key", "signature"],
-    ["metadata", product.parseMetadata, abiText(64), abi(64), "key", "occurrence"],
-    ["call graph", product.parseDependencyInventory, graphText, graph(), "operations", "dependencies"],
-  ]) {
-    const escape = "\\u" + firstField.charCodeAt(0).toString(16).padStart(4, "0");
-    const quoted = `"${firstField}"`; const escaped = `"${escape}${firstField.slice(1)}"`;
-    await suite.test(`${name}: complete quoted and escaped field values retain their declared root`, () => {
-      equal(parse(text.replace(firstField + "=", quoted + "=")), { kind: "parsed", value }, `${name}: entire quoted root`);
-      equal(parse(text.replace(firstField + "=", escaped + "=")), { kind: "parsed", value }, `${name}: entire escaped root`);
-      equal(parse(text.replace(nextField + "=", `"${nextField}"=`)), { kind: "parsed", value }, `${name}: entire quoted next-field root`);
-      const escapedNext = `"\\u${nextField.charCodeAt(0).toString(16).padStart(4, "0")}${nextField.slice(1)}"`;
-      equal(parse(text.replace(nextField + "=", escapedNext + "=")), { kind: "parsed", value }, `${name}: entire escaped next-field root`);
-    });
-    const prefix = text.slice(0, text.lastIndexOf(")")) + ", ";
-    const cases = [
-      ["unquoted extra name", "extra=@", 0, ["end of record"], "extra"],
-      ["quoted extra name", '"extra"=@', 1, ["end of record"], '"extra"'],
-      ["unfinished extra name", '"extra', 1, ["end of record"], '"'],
-      ["malformed extra name", '"extra\\q', 1, ["end of record"], '"'],
-      ["escaped extra name", '"\\u0065xtra"=@', 1, ["end of record"], '"\\u0065xtra"'],
-      ["unfinished escaped extra name", '"\\u0065xtra', 1, ["end of record"], '"'],
-      ["malformed escaped extra name", '"\\u0065xtra\\q', 1, ["end of record"], '"'],
-      ["empty complete name", '""=@', 1, ["end of record"], '""'],
-      ["unquoted prior name", firstField + "=@", 0, ["unique record field"], firstField],
-      ["quoted prior name", quoted + "=@", 1, ["unique record field"], quoted],
-      ["escaped prior name", escaped + "=@", 1, ["unique record field"], escaped],
-      ["unfinished prior name", `"${firstField}`, 1, ["end of record"], '"'],
-      ["malformed prior name", `"${firstField}\\q`, 1, ["end of record"], '"'],
-      ["lexical failure before any name character", '"\\q', 2, ["JSON string escape"], "q"],
-      ["unfinished empty name", '"', 1, ['"'], null],
-    ];
-    for (const [label, suffix, relative, expected, found] of cases) await suite.test(`${name}: decoded no-next-field ${label}`, () => {
-      const invalid = prefix + suffix; const offset = prefix.length + relative; const before = invalid.slice(0, offset).split("\n");
-      malformed(parse, invalid, offset, expected, found, `${name}: complete decoded no-next-field ${label}`,
-        before.length, before.at(-1).length + 1);
-    });
-  }
-  const nestedFieldPrefix = `BodyFacts(execution=Execution(instance=BodyInstance(body=body:"${body}", `;
-  for (const [label, suffix, relative, expected, found] of [
-    ["unquoted shared-prefix duplicate", "body=@", 1, ["unique record field"], "body"],
-    ["quoted shared-prefix duplicate", '"body"=@', 2, ["unique record field"], '"body"'],
-    ["escaped differing character", '"b\\u006fdy"=@', 2, ["unique record field"], '"b\\u006fdy"'],
-    ["malformed shared-prefix duplicate", '"bo\\q', 2, ["bindings"], '"'],
-    ["unterminated shared-prefix duplicate", '"bo', 2, ["bindings"], '"'],
-  ]) await suite.test(`nested record: decoded ${label}`, () => {
-    malformed(product.parseFacts, nestedFieldPrefix + suffix, nestedFieldPrefix.length + relative, expected, found, `complete nested ${label}`);
-  });
-  const emptyRecordPrefix = `Summary(key=declared(execution=DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.f}", endpoint="api-signature", ordinal=0, bindings=parametric(`;
-  for (const [label, suffix, relative, found] of [
-    ["unquoted extra name", "extra=@", 0, "extra"],
-    ["extra name", '"extra', 1, '"'],
-    ["escaped extra name", '"\\u0065xtra"=@', 1, '"\\u0065xtra"'],
-    ["empty name", '""=@', 1, '""'],
-    ["extra name following a separator", ', "extra', 3, '"'],
-  ]) await suite.test(`zero-field record: decoded ${label}`, () => {
-    malformed(product.parseSummary, emptyRecordPrefix + suffix, emptyRecordPrefix.length + relative, ["end of record"], found,
-      `complete zero-field ${label}`);
-  });
-  for (const prior of ["dependencies", "components"]) for (const spelling of [prior, `"${prior}"`, `"\\u00${prior.charCodeAt(0).toString(16)}${prior.slice(1)}"`]) {
-    await suite.test(`later prior field ${spelling} remains a duplicate after the last field`, () => {
-      const prefix = graphText.slice(0, graphText.lastIndexOf(")")) + ", "; const relative = spelling.startsWith('"') ? 1 : 0;
-      const invalid = prefix + spelling + "=@"; const offset = prefix.length + relative; const before = invalid.slice(0, offset).split("\n");
-      malformed(product.parseDependencyInventory, invalid, offset, ["unique record field"], spelling,
-        `complete later-prior-field ${spelling}`, before.length, before.at(-1).length + 1);
-    });
-  }
-  for (const [name, row, marker, expected, found] of [
-    ["unknown projection", "ProjectionPath(id=path:0, parent=null, projection=Unknown())", "Unknown", ["field", "method-value", "element", "index", "deref"], "Unknown"],
-    ["wrong projection field kind", "ProjectionPath(id=path:0, parent=null, projection=0)", "projection=0", ["field", "method-value", "element", "index", "deref"], "0"],
-    ["invalid first boundary", "open(id=origins:0, producers=[], includesAbsence=false, boundaries=[q:0])", "q:0", ["boundary:number"], "q"],
-    ["invalid later boundary", "open(id=origins:0, producers=[], includesAbsence=false, boundaries=[boundary:0, q:0])", "q:0", ["boundary:number"], "q"],
-    ["invalid first refinement invalidation", "unproven(node=n:1, guards=[], reason=invalidated(sites=[Unknown()]))", "Unknown", ["write", "call"], "Unknown"],
-    ["invalid later refinement invalidation", `unproven(node=n:1, guards=[], reason=invalidated(sites=[write(at=${nodeText(1)}), Unknown()]))`, "Unknown", ["write", "call"], "Unknown"],
-  ]) await suite.test(`typed nested grammar rejects ${name}`, () => {
-    const field = name.includes("projection") ? "projections" : name.includes("boundary") ? "origins" : "refinements";
-    const text = emptyFactsText.replace(`${field}=[]`, `${field}=${arrayText([row])}`);
-    const offset = text.indexOf(marker) + (marker === "projection=0" ? "projection=".length : 0);
-    const before = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, expected, found, name, before.length, before.at(-1).length + 1);
-  });
-  await suite.test("raw Unicode line separators retain exact later-field UTF-16 locations", () => {
-    const text = abiText(64).replace('"abi-64"', '"first\u2028second\u2029third"').replace("addressWidth=64", "addressWidth=0");
-    const offset = text.indexOf("addressWidth=0") + "addressWidth=".length;
-    const before = text.slice(0, offset).split(/[\u2028\u2029]/u);
-    malformed(product.parseMetadata, text, offset, ["32", "64"], "0", "Unicode line separator field", before.length, before.at(-1).length + 1);
-  });
-  for (const [text, missing] of [["DependencyInventory(operations=[])", "dependencies"], ["DependencyInventory(operations=[], dependencies=[])", "components"]]) {
-    await suite.test(`the actual record cursor rejects missing ${missing} without a fabricated undefined decoder input`, () => {
-      const offset = text.lastIndexOf(")"); malformed(product.parseDependencyInventory, text, offset, [missing], ")", `missing ${missing}`);
-    });
-  }
-  await suite.test("an earlier typed field error cannot be hidden by a later field-name error", () => {
-    const text = "BodyFacts(execution=0, wrong=[])";
-    malformed(product.parseFacts, text, text.indexOf("0"), ["Execution", "ContextualExecution"], "0", "first typed field");
-  });
-  await suite.test("an earlier invalidation occurrence error cannot be hidden by surplus fields", () => {
-    const row = "ErrorStorageFact(node=n:1, origins=origins:0, writes=[], retention=[], invalidations=[invalidated(at=0, owner=origins:0, cause=\"suspension\", extra=0)])";
-    const text = emptyFactsText.replace("ErrorStorageFacts(errors=[])", `ErrorStorageFacts(errors=${arrayText([row])})`);
-    const offset = text.indexOf("at=0") + "at=".length; const before = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, ["NodeRef"], "0", "first invalidation occurrence", before.length, before.at(-1).length + 1);
-  });
-  await suite.test("pointer-family operation order is checked before its later occurrence", () => {
-    const row = 'PointerBackingFact(node=n:1, returned=false, origins=origins:0, producers=[PointerBackingProducer(producer=bound:0, operation=PointerBackingOperation(family="raw-memory", operation="allocate", at=0))])';
-    const text = emptyFactsText.replace("pointers=[]", `pointers=${arrayText([row])}`);
-    const offset = text.indexOf('"allocate"'); const before = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, ['"reinterpret"'], '"allocate"', "first raw-memory operation", before.length, before.at(-1).length + 1);
-  });
-  await suite.test("scalar domains and grammar delimiters retain the complete independent rejection", () => {
-    const statement = "StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=\"zero\"), edge=null, observed=false)";
-    const integer = "IntegerFact(node=n:1, range=IntegerRange(minimum=0, maximum=1n), nonnegative=false)";
-    const badObserved = "StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=null), edge=null, observed=0)";
-    const vectors = [
-      [product.parseMetadata, abiText(64).replace('fingerprint="abi-64"', "fingerprint=0"), "fingerprint=0", "fingerprint=", ["string"], "0"],
-      [product.parseFacts, emptyFactsText.replace("stores=[]", `stores=${arrayText([statement])}`), 'statement="zero"', "statement=", ["number"], '"zero"'],
-      [product.parseFacts, emptyFactsText.replace("integers=[]", `integers=${arrayText([integer])}`), "minimum=0", "minimum=", ["bigint"], "0"],
-      [product.parseFacts, emptyFactsText.replace("stores=[]", `stores=${arrayText([badObserved])}`), "observed=0", "observed=", ["boolean"], "0"],
-      [product.parseMetadata, abiText(64).replace("addressWidth=64", "addressWidth=0"), "addressWidth=0", "addressWidth=", ["32", "64"], "0"],
-      [product.parseFacts, emptyFactsText.replace(`body:"${body}"`, 'body:"not-a-body"'), 'body:"not-a-body"', "", ["canonical BodyId"], "body"],
-      [product.parseDependencyInventory, 'DependencyInventory(operations=[], dependencies=[], components=[declared(operation="bad")])',
-        '"bad"', "", ["number"], '"bad"'],
-      [product.parseDependencyInventory, "DependencyInventory(operations[])", "[]", "", ["="], "["],
-      [product.parseDependencyInventory, "DependencyInventory(operations=[] dependencies=[], components=[])", "dependencies", "", [",", ")"], "dependencies"],
-      [product.parseDependencyInventory, "DependencyInventory(operations=[], dependencies=[], components=[]) 0", ") 0", ") ", ["end of document"], "0"],
-      [product.parseDependencyInventory, `DependencyInventory(operations=[${bodySummaryText},], dependencies=[], components=[])`, ",]", ",", ["body", "declared"], "]"],
-    ];
-    for (const [parse, text, marker, prefix, expected, found] of vectors) {
-      const offset = text.indexOf(marker) + prefix.length;
-      const before = text.slice(0, offset).split("\n");
-      malformed(parse, text, offset, expected, found, `complete scalar or grammar failure ${marker}`, before.length, before.at(-1).length + 1);
-    }
-  });
   await suite.test("shared inline records are values, not an additional reference arena", () => {
     const point = { block: 0, statement: null };
     const input = emptyFacts(); input.liveness.stores = [{ node: 1, point, edge: null, observed: false }, { node: 2, point, edge: null, observed: true }];
-    const expected = emptyFactsText.replace("stores=[]", `stores=${arrayText([
-      "StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=null), edge=null, observed=false)",
-      "StoreLiveness(node=n:2, point=MirPoint(block=b:0, statement=null), edge=null, observed=true)",
-    ])}`);
-    equal(product.printFacts(input), expected, "complete shared-inline by-value spelling");
-    equal(product.parseFacts(expected), { kind: "parsed", value: input }, "complete equal inline values after parsing");
     const supplied = setup(input, []);
     equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "shared inline point is not an inline cycle");
   });
-  for (const [name, value, spelling] of [["negative zero", -0, "-0"], ["not a number", NaN, "NaN"], ["positive infinity", Infinity, "+Infinity"], ["negative infinity", -Infinity, "-Infinity"], ["fractional", 0.5, "0.5"], ["exponent", 1e30, "1e+30"]]) {
-    const input = emptyFacts(); input.liveness.stores = [{ node: 1, point: { block: 0, statement: value }, edge: null, observed: false }];
-    const expected = emptyFactsText.replace("stores=[]", `stores=${arrayText([`StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=${spelling}), edge=null, observed=false)`])}`);
-    await textCase(`total plain number ${name}`, input, expected, product.printFacts, product.parseFacts);
-  }
-  for (const edge of [null, "continue", "resume", "return", "unwind"]) {
-    const input = emptyFacts();
-    input.liveness.stores = [{ node: 1, point: { block: 0, statement: null }, edge, observed: true }];
-    const expected = emptyFactsText.replace("stores=[]", `stores=${arrayText([
-      `StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=null), edge=${JSON.stringify(edge)}, observed=true)`,
-    ])}`);
-    await textCase(`store edge ${edge} exact transport`, input, expected, product.printFacts, product.parseFacts);
-  }
-  await suite.test("store edge is required and rejects removed block and successor spellings", () => {
-    const old = "StoreLiveness(node=n:1, point=MirPoint(block=b:0, statement=null), observed=false)";
-    const missing = emptyFactsText.replace("stores=[]", `stores=${arrayText([old])}`);
-    const offset = missing.indexOf("observed=false"); const before = missing.slice(0, offset).split("\n");
-    malformed(product.parseFacts, missing, offset, ["edge"], "observed", "omitted edge is not an implicit null", before.length, before.at(-1).length + 1);
-    for (const [spelling, found] of [["b:0", "b"], ["0", "0"], ['"next"', '"next"'], ['"normal"', '"normal"'], ['"handler"', '"handler"']]) {
-      const row = old.replace("observed=false", `edge=${spelling}, observed=false`);
-      const text = emptyFactsText.replace("stores=[]", `stores=${arrayText([row])}`);
-      const position = text.indexOf(`edge=${spelling}`) + "edge=".length; const lines = text.slice(0, position).split("\n");
-      malformed(product.parseFacts, text, position, ['"continue"', '"resume"', '"return"', '"unwind"'], found,
-        `removed edge spelling ${spelling}`, lines.length, lines.at(-1).length + 1);
-    }
-  });
-
-  for (const [name, value, spelling] of [["negative zero", -0, "-0"], ["NaN", NaN, "NaN"], ["positive infinity", Infinity, "+Infinity"],
-    ["negative infinity", -Infinity, "-Infinity"], ["negative", -1, "-1"], ["fractional", 0.5, "0.5"]]) {
-    const input = emptyFacts(); input.initialization.reads = [{ node: value, place: 0, assigned: false }];
-    const expected = emptyFactsText.replace("reads=[]", `reads=${arrayText([`InitializationFact(node=n:${spelling}, place=p:0, assigned=false)`])}`);
-    await textCase(`total numeric identity ${name}`, input, expected, product.printFacts, product.parseFacts);
-  }
-  for (const [value, escaped] of [["", '""'], ['"\\/\b\f\n\r\t\u0000\u001f', '"\\\"\\\\/\\b\\f\\n\\r\\t\\u0000\\u001f"'],
-    ["\ud800", '"\\ud800"'], ["\udfff", '"\\udfff"'], ["\ud83d\ude80", '"🚀"']]) {
-    const input = abi(); input.fingerprint = value;
-    await textCase(`UTF-16 fingerprint ${escaped}`, input, abiText(64).replace('"abi-64"', escaped), product.printMetadata, product.parseMetadata);
-  }
-  await suite.test("every nonempty tuple position rejects its own empty array before verification", () => {
-    const origins = "open(id=origins:0, producers=[], includesAbsence=false, boundaries=[])";
-    const factsText = emptyFactsText.replace("origins=[], boundaries=[]", `origins=${arrayText([origins])}, boundaries=[]`);
-    const originsOffset = factsText.indexOf("boundaries=[]") + "boundaries=".length;
-    malformed(product.parseFacts, factsText, originsOffset, ["nonempty array"], "[", "facts origins boundary tuple", 2, origins.length);
-    const summaryText = emptySummaryText.replace("complete(id=origins:0, producers=[], includesAbsence=false)", origins);
-    const summaryOffset = summaryText.indexOf("boundaries=[]") + "boundaries=".length;
-    malformed(product.parseSummary, summaryText, summaryOffset, ["nonempty array"], "[", "summary origins boundary tuple", 2, origins.length);
-    const reason = "unproven(node=n:1, guards=[], reason=invalidated(sites=[]))";
-    const refinementText = emptyFactsText.replace("refinements=[]", `refinements=${arrayText([reason])}`);
-    const reasonOffset = refinementText.indexOf("sites=[]") + "sites=".length;
-    malformed(product.parseFacts, refinementText, reasonOffset, ["nonempty array"], "[", "refinement invalidation tuple", 2, reason.indexOf("[]", reason.indexOf("sites=")) + 3);
-    for (const field of ["parameters", "captures"]) for (const role of ["reads", "writes"]) {
-      const paths = "open(paths=[], boundaries=[])";
-      const row = field === "parameters"
-        ? `ParameterEffect(slot=parameter(index=0), reads=${role === "reads" ? paths : "complete(paths=[])"}, writes=${role === "writes" ? paths : "complete(paths=[])"})`
-        : `CaptureEffect(index=0, reads=${role === "reads" ? paths : "complete(paths=[])"}, writes=${role === "writes" ? paths : "complete(paths=[])"})`;
-      const text = emptySummaryText.replace(`${field}=[]`, `${field}=${arrayText([row])}`);
-      const offset = text.indexOf("boundaries=[]", text.indexOf(`${field}=[`)) + "boundaries=".length;
-      const before = text.slice(0, offset).split("\n");
-      malformed(product.parseSummary, text, offset, ["nonempty array"], "[", `${field}.${role} tuple`, before.length, before.at(-1).length + 1);
-    }
-  });
-
-  const arenaTextCase = async (name, field, rows, authored) => {
-    const input = emptyFacts(); input.arena[field] = rows;
-    await textCase(name, input, emptyFactsText.replace(`${field}=[]`, `${field}=${arrayText(authored)}`), product.printFacts, product.parseFacts);
-    const retained = emptySummary(); retained.arena[field] = rows;
-    const needle = field === "origins" ? `origins=${arrayText(["complete(id=origins:0, producers=[], includesAbsence=false)"])}` : `${field}=[]`;
-    await textCase(`${name}: summary`, retained, emptySummaryText.replace(needle, `${field}=${arrayText(authored)}`), product.printSummary, product.parseSummary);
-  };
-  const libraryText = 'LibraryExportIdentity(module=LibraryModuleIdentity(providerId="fixture", providerVersion="1", packageName=null, moduleSpecifier="facts", providerModuleId="main"), exportId="allocation", memberId=null, signatureId=null)';
-  const producerTexts = [
-    [{ kind: "allocation", at: { kind: "node", node: { kind: "body", value: nodeRef(1) } } }, `allocation(id=producer:0, path=null, at=node(node=body(value=${nodeText(1)})))`],
-    [{ kind: "allocation", at: { kind: "declared", identity: libraryIdentity, site: 0 } }, `allocation(id=producer:0, path=null, at=declared(identity=${libraryText}, site=0))`],
-    [{ kind: "parameter", index: 0 }, "parameter(id=producer:0, path=null, index=0)"],
-    [{ kind: "capture", index: 0 }, "capture(id=producer:0, path=null, index=0)"],
-    [{ kind: "receiver" }, "receiver(id=producer:0, path=null)"],
-    [{ kind: "shared", definition: definitions.f, path: 0 }, `shared(id=producer:0, path=path:0, definition=def:"${definitions.f}")`],
-    [{ kind: "immutable-operation-result", at: nodeRef(1), block: 0 }, `immutable-operation-result(id=producer:0, path=null, at=${nodeText(1)}, block=b:0)`],
-    ...["awaited", "sent", "return", "thrown"].map(channel => [{ kind: "suspension-input", at: nodeRef(1), block: 0, channel }, `suspension-input(id=producer:0, path=null, at=${nodeText(1)}, block=b:0, channel="${channel}")`]),
-    [{ kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } }, `created-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=direct(definition=def:"${definitions.callee}"))`],
-    [{ kind: "open-call-result", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } }, `open-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=indirect())`],
-  ];
-  for (const [row, expected] of producerTexts) await arenaTextCase(`producer transport ${expected}`, "producers", [{ id: 0, path: null, ...row }], [expected]);
-  const fullIdentity = { ...libraryIdentity, module: { ...libraryIdentity.module, packageName: "@fixture/facts" }, memberId: "field", signatureId: "call" };
-  await arenaTextCase("declared site retains every provider package member and signature identity", "producers", [{ id: 0, path: null, kind: "allocation", at: { kind: "declared", identity: fullIdentity, site: 1 } }],
-    [`allocation(id=producer:0, path=null, at=declared(identity=${libraryText.replace("packageName=null", 'packageName="@fixture/facts"').replace("memberId=null", 'memberId="field"').replace("signatureId=null", 'signatureId="call"')}, site=1))`]);
-  for (const [projection, expected] of [[{ kind: "element" }, "element()"], [{ kind: "deref" }, "deref()"], [{ kind: "index", constant: 9007199254740993n }, "index(constant=9007199254740993n)"]]) {
-    await arenaTextCase(`projection transport ${projection.kind}`, "projections", [{ id: 0, parent: null, projection }], [`ProjectionPath(id=path:0, parent=null, projection=${expected})`]);
-  }
-  await arenaTextCase("full correlated value-context transport", "contexts", [{ id: 0, receiver: 1, arguments: [{ kind: "provided", origins: 1 }, { kind: "provided", origins: 0 }], captures: [{ index: 0, location: 1, cell: 0 }] }],
-    [`ValueContext(id=context:0, receiver=origins:1, arguments=${arrayText(["provided(origins=origins:1)", "provided(origins=origins:0)"])}, captures=${arrayText(["CaptureLocation(index=0, location=bound:1, cell=cell:0)"])})`]);
-  await suite.test("omitted and provided origins have distinct closed wire arms", () => {
-    const input = emptyFacts();
-    input.arena.contexts = [{ id: 0, receiver: null, arguments: [{ kind: "omitted" }, { kind: "provided", origins: 0 }], captures: [] }];
-    input.arena.origins = [{ id: 0, kind: "complete", producers: [], includesAbsence: true }];
-    const printed = product.printFacts(input);
-    assert.equal(printed.includes("omitted()"), true);
-    assert.equal(printed.includes("provided(origins=origins:0)"), true);
-    equal(product.parseFacts(printed), { kind: "parsed", value: input }, "provided absence is not omission");
-    assert.equal(product.parseFacts(printed.replace("omitted()", "omitted(origins=origins:0)")).kind, "invalid-text");
-    assert.equal(product.parseFacts(printed.replace("provided(origins=origins:0)", "origins:0")).kind, "invalid-text");
-  });
-  for (const kind of ["complete", "open"]) {
-    const row = { kind, id: 0, producers: [0, 1], includesAbsence: true };
-    if (kind === "open") row.boundaries = [1, 0];
-    await arenaTextCase(`origin transport ${kind}`, "origins", [row], [`${kind}(id=origins:0, producers=${arrayText(["bound:0", "bound:1"])}, includesAbsence=true${kind === "open" ? `, boundaries=${arrayText(["boundary:1", "boundary:0"])}` : ""})`]);
-  }
-  for (const kind of ["external-input", "external-write", "opaque-write", "opaque-result", "unclassified-exposure", "opaque-invocation", "unresolved-transport"]) {
-    const row = { id: 0, kind, at: { kind: "node", node: { kind: "body", value: nodeRef(1) } }, subject: 0, owner: 1, bindings: emptyBindings(), context: 0, detail: "unknown" };
-    await arenaTextCase(`open boundary transport ${kind}`, "boundaries", [row], [`${kind}(id=boundary:0, at=node(node=body(value=${nodeText(1)})), subject=producer:0, owner=producer:1, bindings=${bindingsText}, context=context:0, detail="unknown")`]);
-    row.owner = null;
-    await arenaTextCase(`open boundary without invented owner ${kind}`, "boundaries", [row], [`${kind}(id=boundary:0, at=node(node=body(value=${nodeText(1)})), subject=producer:0, owner=null, bindings=${bindingsText}, context=context:0, detail="unknown")`]);
-  }
-  const fullBindings = {
-    classBindings: [{ kind: "bound", parameter: parameterDef(definitions.f, 0), type: 0 }, { kind: "rigid", parameter: parameterDef(definitions.f, 1) }],
-    methodBindings: [{ kind: "bound", parameter: parameterDef(definitions.callee, 0), type: 1 }],
-    capturedBindings: [{ kind: "rigid", parameter: parameterDef(definitions.other, 0) }],
-    selfBindings: [{ kind: "bound", owner: definitions.f, type: 0 }, { kind: "rigid", owner: definitions.other }],
-  };
-  const fullBindingsText = `BindingVector(classBindings=${arrayText([
-    `bound(parameter=def:"${parameterDef(definitions.f, 0)}", type=t:0)`, `rigid(parameter=def:"${parameterDef(definitions.f, 1)}")`,
-  ])}, methodBindings=${arrayText([`bound(parameter=def:"${parameterDef(definitions.callee, 0)}", type=t:1)`])}, capturedBindings=${arrayText([
-    `rigid(parameter=def:"${parameterDef(definitions.other, 0)}")`,
-  ])}, selfBindings=${arrayText([`bound(owner=def:"${definitions.f}", type=t:0)`, `rigid(owner=def:"${definitions.other}")`])})`;
-  await arenaTextCase("all four complete binding-vector families retain correlation", "boundProducers", [{ id: 0, producer: 1, bindings: fullBindings, context: 0 }],
-    [`BoundProducer(id=bound:0, producer=producer:1, bindings=${fullBindingsText}, context=context:0)`]);
-  {
-    const input = emptyFacts(); input.execution.instance.bindings = { kind: "instantiated", bindings: fullBindings };
-    await textCase("complete instantiated body identity transport", input,
-      emptyFactsText.replace("bindings=parametric()", `bindings=instantiated(bindings=${fullBindingsText})`), product.printFacts, product.parseFacts);
-  }
-  {
-    const input = emptySummary(); input.key.execution.instance.bindings = { kind: "instantiated", bindings: fullBindings };
-    await textCase("complete instantiated summary identity transport", input,
-      emptySummaryText.replace("bindings=parametric()", `bindings=instantiated(bindings=${fullBindingsText})`), product.printSummary, product.parseSummary);
-  }
-  {
-    const input = abi(); input.key.bindings = { kind: "instantiated", bindings: fullBindings };
-    await textCase("complete instantiated metadata identity transport", input,
-      abiText(64).replace("bindings=parametric()", `bindings=instantiated(bindings=${fullBindingsText})`), product.printMetadata, product.parseMetadata);
-  }
-  const retainedInventory = graph();
-  retainedInventory.operations[0].execution.instance.bindings = { kind: "instantiated", bindings: fullBindings };
-  await textCase("complete instantiated required-operation identity transport", retainedInventory,
-    graphText.replace("bindings=parametric()", `bindings=instantiated(bindings=${fullBindingsText})`),
-    product.printDependencyInventory, product.parseDependencyInventory);
-
   const prepareInvocationKeys = (input, supplied) => {
     for (const invocation of input.origins.invocations) for (const alternative of invocation.alternatives) {
       const before = summaryOwner(clone(alternative.summary));
@@ -1746,7 +1236,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     supplied.mir.places.push({ id: 1, base: { kind: "local", local: 1 }, storage: 0, origin: sourceOrigin(1) });
     input.initialization.reads = [{ node: 1, place: 0, assigned: true }, { node: 1, place: 1, assigned: false },
       { node: 2, place: 0, assigned: true }];
-    equal(product.parseFacts(product.printFacts(input)), { kind: "parsed", value: input }, "each initialization node/place and assigned value survives transport");
   };
   await factOpposite("initialization same-node place order", initializationPlaces, input => {
     const [first, second, third] = input.initialization.reads;
@@ -2462,13 +1951,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     if (summaryRoot) supplied.canonicalArenas.set(ownerKey(summaryOwner(input.key)), clone(input.arena));
     const findings = summaryRoot ? completeVerification(product.verifySummary(input, supplied.context, { account: verificationAccount(), conditionRefusal })) : completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount()));
     equal(findings, [], "two equal symbolic cells remain independent of the source producer's two bound value contexts");
-    const print = summaryRoot ? product.printSummary : product.printFacts;
-    const parse = summaryRoot ? product.parseSummary : product.parseFacts;
-    const text = print(input);
-    assert.equal(text.includes("SummaryWrite(target=cell:1"), true);
-    equal(parse(text), { kind: "parsed", value: input }, "complete binding context survives canonical transport");
-    assert.equal(parse(text.replace("SummaryWrite(target=cell:1", "SummaryWrite(target=producer:1")).kind,
-      "invalid-text", "the removed unbound-producer write form is rejected");
   });
   const oneParameter = (input, supplied) => {
     supplied.types.signatures[0] = signature(0, [parameter()]);
@@ -2609,8 +2091,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     equal(completeVerification(product.verifySummary(value.input, value.supplied.context, { account: verificationAccount(), conditionRefusal })), [], "the whole constructed known Summary is coherent before isolated initialization opposites");
     verificationStops(account => verifyInitialization(value.input, value.supplied.context, { account, conditionRefusal }));
     verificationStops(account => product.verifySummary(value.input, value.supplied.context, { account, conditionRefusal }));
-    const text = product.printSummary(value.input);
-    equal(product.parseSummary(text), { kind: "parsed", value: value.input }, "full condition/event/read-state/finite-witness transport");
     for (const [name, amend, rule] of [
       ["same source cell twice", input => { input.initialization.cells[1] = 1; }, "initialization-cells-resolve"],
       ["missing source cell", input => { input.initialization.cells[0] = 99; }, "initialization-cells-resolve"],
@@ -2835,31 +2315,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
           module: { providerId: "provider", providerVersion: "1", packageName, moduleSpecifier: "library", providerModuleId: "root" },
           exportId: "call", memberId, signatureId }, site: 0 } }, account)))),
     ]) verificationStops(account => check(account) ?? { kind: "complete", violations: [] });
-  });
-  await suite.test("constructed complete Summary relation codecs retain known exchanges and backing obligations without borrow claims", () => {
-    const input = summary(); const supplied = setup(); knownCallbacks(input, supplied);
-    input.arena.cells = [cell(0)];
-    input.arena.producers.push(...["entry", "uncontrolled"].map((phase, index) => ({ id: index + 1, path: null, kind: "cell-content", cell: 0, phase })));
-    input.callbacks[0].handle = { owner: summaryOwner(input.key), producer: 0 };
-    input.callbacks[0].shared = [{ target: 0, value: 1 }];
-    input.concurrentWrites = [{ target: 0, value: 1 }];
-    input.contentsOnReturn = [{ target: 0, value: 0 }];
-    input.contentsOnUnwind = [{ target: 0, value: 1 }];
-    input.completionCells = [{ exit: "return", value: 1, cell: 0, path: null }, { exit: "return", value: 1, cell: 0, path: 0 }];
-    input.backing = ["allocate", "address-of", "bind-pointer", "project-pointer", "reinterpret"].map((operation, index) => ({
-      at: input.callbacks[index % 2].at, operation: { family: operation === "reinterpret" ? "raw-memory" : "typed-location", operation, at: nodeRef(1) },
-      pointer: 1, cell: 0, use: index === 0 ? { kind: "return" } : { kind: "argument", callee: calleeSummaryKey(),
-        slot: index === 1 ? { kind: "receiver" } : { kind: "parameter", index: 0 }, passing: "borrow-shared" } }));
-    const text = product.printSummary(input);
-    for (const marker of ["known(subject=BoundProducerRef(", "context=context:1", "handle=BoundProducerRef(",
-      'SummaryCompletionCell(exit="return", value=origins:1, cell=cell:0, path=null)', "SummaryBacking(at=body(",
-      'family="raw-memory"', 'phase="entry"', 'phase="uncontrolled"'])
-      assert.equal(text.includes(marker), true, marker);
-    equal(product.parseSummary(text), { kind: "parsed", value: input }, "every supplied relation is retained without semantic producer certification");
-    for (const changed of [text.replace("SummaryBacking(", "PointerBackingProducer("), text.replace("completionCells=", "oldResultCells="),
-      text.replace("provided=1, context=", "context="), text.replace('phase="entry"', 'phase="unknown"'),
-      text.replace('passing="borrow-shared"', 'passing="shared"')])
-      assert.equal(product.parseSummary(changed).kind, "invalid-text");
   });
   for (const role of ["reads", "writes"]) for (const [name, paths, count] of [
     ["ascending", [0, NaN], 1], ["descending", [NaN, 0], 2], ["duplicate NaN", [NaN, NaN], 2],
@@ -4325,416 +3780,15 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       "A binding vector retains every expected class, method, captured and self binding in canonical owner order."),
   ]);
 
-  const factTransport = async (name, path, needle, row, authored) => {
-    const input = emptyFacts(); put(input, path, [row]);
-    await textCase(name, input, emptyFactsText.replace(needle, `${needle.slice(0, -2)}${arrayText([authored])}`), product.printFacts, product.parseFacts);
-  };
-  await factTransport("live segment transport", ["liveness", "locals"], "locals=[]", { local: 0, segments: [{ block: 0, first: 0, last: 1 }] },
-    `LocalLiveRange(local=l:0, segments=${arrayText(["LiveSegment(block=b:0, first=0, last=1)"])})`);
-  for (const addressTaken of [false, true]) await factTransport(`binding storage addressTaken ${addressTaken}`, ["liveness", "bindings"], "bindings=[]", { local: 0, addressTaken, captured: true },
-    `BindingStorageFact(local=l:0, addressTaken=${addressTaken}, captured=true)`);
-  for (const exit of ["onReturn", "onUnwind"]) {
-    const input = emptyFacts(); input.origins.exitContents[exit] = [{ target: 0, value: 1 }];
-    const field = `${exit}=[]`;
-    await textCase(`exit contents ${exit} transport`, input, emptyFactsText.replace(field, `${exit}=${arrayText(["SummaryWrite(target=cell:0, value=origins:1)"])}`), product.printFacts, product.parseFacts);
-  }
-  await factTransport("qualified live capture transport", ["liveness", "captures"], "captures=[]", { local: { body: otherBody, local: 0 }, reads: true, writes: true },
-    `CaptureFact(local=LocalRef(body=body:"${otherBody}", local=l:0), reads=true, writes=true)`);
-  const refinementRows = [
-    [{ node: 1, guards: [2], kind: "proven" }, `proven(node=n:1, guards=${arrayText(["n:2"])})`],
-    [{ node: 1, guards: [], kind: "unproven", reason: { kind: "guard-not-proven", detail: "unknown" } }, 'unproven(node=n:1, guards=[], reason=guard-not-proven(detail="unknown"))'],
-    [{ node: 1, guards: [2], kind: "unproven", reason: { kind: "invalidated", sites: [{ kind: "write", at: nodeRef(3) }, { kind: "call", at: nodeRef(4) }] } },
-      `unproven(node=n:1, guards=${arrayText(["n:2"])}, reason=invalidated(sites=${arrayText([`write(at=${nodeText(3)})`, `call(at=${nodeText(4)})`])}))`],
-  ];
-  for (const [row, authored] of refinementRows) await factTransport(`refinement transport ${row.kind} ${row.reason?.kind ?? "complete"}`, ["refinements", "refinements"], "refinements=[]", row, authored);
-  await factTransport("exact interval transport beyond the JS integer cap", ["refinements", "integers"], "integers=[]", { node: 1, range: { minimum: -9007199254740993n, maximum: 9007199254740993n }, nonnegative: false },
-    "IntegerFact(node=n:1, range=IntegerRange(minimum=-9007199254740993n, maximum=9007199254740993n), nonnegative=false)");
-  const loopRecord = { statement: 1, counterDeclaration: 3, start: nodeRef(5), bound: 9, body: 12, direction: "ascending", comparison: "exclusive-upper-bound", step: 1 };
-  const loopText = `CountedLoopFact(statement=n:1, counterDeclaration=n:3, start=${nodeText(5)}, bound=n:9, body=n:12, direction="ascending", comparison="exclusive-upper-bound", step=1)`;
-  await factTransport("all five counted-loop endpoints transport", ["refinements", "countedLoops"], "countedLoops=[]", loopRecord, loopText);
-  await suite.test("a counted-loop start cannot decode without its owning body", () => {
-    const bareStart = loopText.replace(nodeText(5), "n:5");
-    const text = emptyFactsText.replace("countedLoops=[]", `countedLoops=${arrayText([bareStart])}`);
-    assert.equal(product.parseFacts(text).kind, "invalid-text");
-  });
-  await suite.test("literal numeric unions reject other well-formed numbers at their own field", () => {
-    const text = emptyFactsText.replace("countedLoops=[]", `countedLoops=${arrayText([loopText.replace("step=1", "step=0")])}`);
-    const offset = text.indexOf("step=0") + 5; const before = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, ["1"], "0", "counted-loop step is literal one", before.length, before.at(-1).length + 1);
-    const wrongWidth = abiText(64).replace("addressWidth=64", "addressWidth=NaN");
-    malformed(product.parseMetadata, wrongWidth, wrongWidth.indexOf("NaN"), ["32", "64"], "NaN", "ABI width literal union");
-  });
-  await factTransport("point-place origins transport", ["origins", "points"], "points=[]", { point: { block: 0, statement: null }, place: 0, origins: 1 },
-    "PointPlaceOrigins(point=MirPoint(block=b:0, statement=null), place=p:0, origins=origins:1)");
-  await factTransport("read origins transport", ["origins", "reads"], "OriginFacts(points=[], reads=[]", { node: 1, place: 0, origins: 1 },
-    "ReadOriginsFact(node=n:1, place=p:0, origins=origins:1)");
-  for (const role of ["input", "value", "member", "return", "receiver"]) await factTransport(`subject origins ${role}`, ["origins", "subjects"], "subjects=[]", { node: 1, role, path: 0, origins: 1 },
-    `SubjectOriginsFact(node=n:1, role="${role}", path=path:0, origins=origins:1)`);
-  for (const operation of ["initialization", "mutation"]) for (const destination of ["binding", "member", "element", "pointer"]) {
-    const row = { point: { block: 0, statement: null }, node: 1, operation, destination, targets: [0], owner: 0, values: [{ source: nodeRef(2), origins: 1, reason: { kind: "value-source-unproven", detail: "unknown" } },
-      { source: null, origins: 0, reason: null }], boundaries: [0] };
-    const authored = `WriteFact(point=MirPoint(block=b:0, statement=null), node=n:1, operation="${operation}", destination="${destination}", targets=${arrayText(["bound:0"])}, owner=bound:0, values=${arrayText([
-      `WrittenOrigins(source=${nodeText(2)}, origins=origins:1, reason=value-source-unproven(detail="unknown"))`, "WrittenOrigins(source=null, origins=origins:0, reason=null)",
-    ])}, boundaries=${arrayText(["boundary:0"])})`;
-    await factTransport(`complete write transport ${operation}/${destination}`, ["origins", "writes"], "writes=[]", row, authored);
-  }
-  const escapeRows = [
-    [{ kind: "return" }, "return()"], [{ kind: "throw" }, "throw()"],
-    [{ kind: "shared", definition: definitions.f, path: 0 }, `shared(definition=def:"${definitions.f}", path=path:0)`],
-    [{ kind: "parameter", index: 0, path: 0 }, "parameter(index=0, path=path:0)"], [{ kind: "receiver", path: 0 }, "receiver(path=path:0)"],
-    [{ kind: "capture", index: 0, path: null }, "capture(index=0, path=null)"],
-    [{ kind: "callback", at: { kind: "node", node: { kind: "body", value: nodeRef(2) } } }, `callback(at=node(node=body(value=${nodeText(2)})))`],
-    [{ kind: "suspension", at: { kind: "declared", identity: libraryIdentity, site: 0 } }, `suspension(at=declared(identity=${libraryText}, site=0))`],
-    [{ kind: "external", boundary: 0 }, "external(boundary=boundary:0)"],
-  ];
-  for (const [target, authored] of escapeRows) await factTransport(`escape transport ${target.kind}`, ["origins", "escapes"], "escapes=[]", { point: { block: 0, statement: null }, node: 1, producer: 0, target },
-    `EscapeFact(point=MirPoint(block=b:0, statement=null), node=n:1, producer=producer:0, target=${authored})`);
-
-  const endpointText = role => `HirCallableEndpoint(declaration=def:"${definitions.callee}", role="${role}", signature=sig:1, body=null)`;
-  const argumentText = (index, parameter) => `provided(parameter=def:"${parameter}", parameterIndex=${index}, formal=ProducerRef(owner=summary(key=${calleeSummaryText}), producer=producer:${index}), authoredIndex=${index}, repeated=false, passing="by-value", actual=origins:0, projection=null)`;
-  const applicationText = `ApplicationDecision(candidate=0, advertised=${endpointText("advertised")}, api=${endpointText("api-signature")}, bindings=${bindingsText}, implementationBindings=${bindingsText}, parameters=${arrayText([
-    'argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")',
-  ])}, completion=CompletionEndpoint(signature=sig:1, completion=t:1, yielded=null, sent=null), result=t:1, activation=null)`;
-  const resolvedText = `ResolvedCallee(decision=${applicationText}, activation=null)`;
-  const accessorText = `TirAccessorApplication(signature=sig:1, bindings=${bindingsText})`;
-  for (const passing of ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"]) {
-    const input = bodyFacts(); invocationFixture(input, setup());
-    const row = input.origins.invocations[0];
-    for (const argument of row.alternatives[0].arguments) argument.passing = passing;
-    for (const mapping of row.alternatives[0].resolution.decision.parameters) mapping.passing = passing;
-    const callee = resolvedText.replaceAll('passing="by-value"', `passing="${passing}"`);
-    const argumentsText = [argumentText(0, definitions.parameter), argumentText(1, definitions.capture)].map(text => text.replace('passing="by-value"', `passing="${passing}"`));
-    await factTransport(`all declared passing-mode wire values ${passing}`, ["origins", "invocations"], "invocations=[]", row,
-      `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${callee}, context=context:0, arguments=${arrayText(argumentsText)}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
-  }
-  for (const kind of ["default", "omitted"]) {
-    const input = bodyFacts(); invocationFixture(input, setup());
-    const row = input.origins.invocations[0]; const alternative = row.alternatives[0];
-    const { parameter, parameterIndex, formal } = alternative.arguments[1];
-    alternative.arguments[1] = { kind: "omitted", parameter, parameterIndex, formal };
-    alternative.resolution.decision.parameters[1] = kind === "default" ? { kind, parameter: 1, initializer: body } : { kind, parameter: 1, type: 1 };
-    const authoredMapping = kind === "default" ? `default(parameter=1, initializer=body:"${body}")` : "omitted(parameter=1, type=t:1)";
-    const callee = resolvedText.replace('argument(parameter=1, argument=1, component=null, passing="by-value")', authoredMapping);
-    await factTransport(`omitted transport retains ${kind} disposition without any authored operand`, ["origins", "invocations"], "invocations=[]", row,
-      `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${callee}, context=context:0, arguments=${arrayText([
-        argumentText(0, definitions.parameter), `omitted(parameter=def:"${definitions.capture}", parameterIndex=1, formal=ProducerRef(owner=summary(key=${calleeSummaryText}), producer=producer:1))`,
-      ])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
-  }
-  {
-    const input = bodyFacts(); const supplied = setup(); restFixture("dynamic", input, supplied);
-    const row = input.origins.invocations[0];
-    const callee = resolvedText.replace(`parameters=${arrayText([
-      'argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")',
-    ])}`, `parameters=${arrayText([`rest(parameter=0, arguments=${arrayText(["0"])}, passing="by-value")`])}`);
-    const authored = argumentText(0, definitions.parameter).replace("repeated=false", "repeated=true").replace("projection=null", "projection=path:2");
-    await factTransport("symbolic repeated sequence remains one explicit transport", ["origins", "invocations"], "invocations=[]", row,
-      `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${callee}, context=context:0, arguments=${arrayText([authored])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
-  }
-  await suite.test("an accessor rejects its null binding environment and an ordinary application at the exact field", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${accessorText}, setter=null)`;
-    const expected = emptyFactsText.replace("projections=[]", `projections=${arrayText([
-      `ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`,
-    ])}`);
-    const accessor = expected.indexOf(accessorText);
-    const invalid = expected.replace(accessorText, accessorText.replace(`bindings=${bindingsText}`, "bindings=null"));
-    const offset = invalid.indexOf("bindings=null", accessor) + "bindings=".length;
-    const before = invalid.slice(0, offset).split("\n");
-    malformed(product.parseFacts, invalid, offset, ["BindingVector"], "null", "null API environment", before.length, before.at(-1).length + 1);
-    const ordinary = expected.replace(accessorText, resolvedText);
-    const position = ordinary.slice(0, accessor).split("\n");
-    malformed(product.parseFacts, ordinary, accessor, ["TirAccessorApplication"], "ResolvedCallee", "ordinary application in an accessor role",
-      position.length, position.at(-1).length + 1);
-  });
-  await suite.test("an accessor that states its own list of captured locals is rejected at that field", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${accessorText}, setter=null)`;
-    const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
-    const end = text.indexOf(accessorText) + accessorText.length - 1;
-    for (const [field, value] of [["captures", "[]"], ["activation", "null"]]) {
-      const earlier = `${text.slice(0, end)}, ${field}=${value}${text.slice(end)}`;
-      const offset = end + 2;
-      const before = earlier.slice(0, offset).split("\n");
-      malformed(product.parseFacts, earlier, offset, ["end of record"], field, "a static accessor arm cannot name runtime evidence", before.length, before.at(-1).length + 1);
-    }
-  });
-  await suite.test("an unknown value and a missing last field are rejected at the location or accessor binding field", () => {
-    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText})`;
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=required(failure="unwind"), receiver="by-reference")), getter=${getter}, setter=null)`;
-    const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
-    const refused = (changed, offset, expected, found, label) => {
-      const before = changed.slice(0, offset).split("\n");
-      malformed(product.parseFacts, changed, offset, expected, found, label, before.length, before.at(-1).length + 1);
-    };
-    for (const [slot, unknown, values, found] of [
-      ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"], "proved"],
-      [`bindings=${fullBindingsText}`, "unqualified()", ["BindingVector"], "unqualified"],
-    ]) {
-      const start = text.indexOf(slot);
-      equal(start >= 0 && text.indexOf(slot, start + 1) === -1, true, `${slot} is stated once`);
-      equal(text.slice(start - 2, start) === ", " && text[start + slot.length] === ")", true, `${slot} is the last field of its record`);
-      const value = start + slot.indexOf("=") + 1;
-      refused(text.slice(0, value) + unknown + text.slice(start + slot.length), value, values, found, `unknown value of ${slot}`);
-      refused(text.slice(0, start - 2) + text.slice(start + slot.length), start - 2, [slot.slice(0, slot.indexOf("="))], ")", `missing ${slot}`);
-    }
-    const check = text.indexOf('check=required(failure="unwind")') + "check=".length;
-    refused(text.replace('check=required(failure="unwind")', "check=proved()"), check, ["none", "required"], "proved", "unknown check");
-    refused(text.replace('required(failure="unwind")', 'required(failure="none")'), check + "required(failure=".length, ['"unwind"', '"abort"'], '"none"', "a required check cannot fail by none");
-    const receiver = text.indexOf('receiver="by-reference"') + "receiver=".length;
-    refused(text.replace('receiver="by-reference"', 'receiver="proved"'), receiver, ['"in-place"', '"by-reference"'], '"proved"', "unknown receiver");
-  });
-  for (const activation of ["at-creation", "when-first-driven"]) {
-    const input = bodyFacts(); invocationFixture(input, setup());
-    const row = input.origins.invocations[0]; row.alternatives[0].resolution.decision.activation = activation;
-    await factTransport(`handle activation transport ${activation}`, ["origins", "invocations"], "invocations=[]", row,
-      `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${resolvedText.replace("result=t:1, activation=null", `result=t:1, activation="${activation}"`)}, context=context:0, arguments=${arrayText([
-        argumentText(0, definitions.parameter), argumentText(1, definitions.capture),
-      ])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
-  }
-  for (const kind of ["call", "construct", "getter", "setter", "native-callback"]) {
-    const input = bodyFacts(); const supplied = setup(); invocationFixture(input, supplied);
-    const row = input.origins.invocations[0]; row.kind = kind;
-    await factTransport(`invocation transport ${kind}`, ["origins", "invocations"], "invocations=[]", row,
-      `${kind}(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${resolvedText}, context=context:0, arguments=${arrayText([
-        argumentText(0, definitions.parameter), argumentText(1, definitions.capture),
-      ])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
-  }
-  for (const [mapping, authored] of [[{ kind: "default", parameter: 0, initializer: body }, `default(parameter=0, initializer=body:"${body}")`],
-    [{ kind: "omitted", parameter: 0, type: 1 }, "omitted(parameter=0, type=t:1)"],
-    [{ kind: "rest", parameter: 0, arguments: [0, 1], passing: "move" }, `rest(parameter=0, arguments=${arrayText(["0", "1"])}, passing="move")`],
-    [{ kind: "argument", parameter: 0, argument: 0, component: 1, passing: "borrow-shared" }, 'argument(parameter=0, argument=0, component=1, passing="borrow-shared")']]) {
-    const input = bodyFacts(); invocationFixture(input, setup());
-    const row = input.origins.invocations[0].alternatives[0].resolution;
-    row.decision.parameters = [mapping]; row.decision.implementationBindings = fullBindings;
-    row.decision.completion.yielded = 0; row.decision.completion.sent = 1;
-    row.activation = { body, bindings: { kind: "instantiated", bindings: fullBindings } };
-    const application = applicationText.replace(`implementationBindings=${bindingsText}`, `implementationBindings=${fullBindingsText}`)
-      .replace(`parameters=${arrayText(['argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")'])}`, `parameters=${arrayText([authored])}`)
-      .replace("yielded=null, sent=null", "yielded=t:0, sent=t:1");
-    const resolved = `ResolvedCallee(decision=${application}, activation=BodyInstance(body=body:"${body}", bindings=instantiated(bindings=${fullBindingsText})))`;
-    await factTransport(`ordinary invocation retains complete ${mapping.kind} argument transport`, ["origins", "invocations"], "invocations=[]",
-      input.origins.invocations[0], `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([
-        `InvocationAlternative(resolution=${resolved}, context=context:0, arguments=${arrayText([argumentText(0, definitions.parameter), argumentText(1, definitions.capture)])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`,
-      ])}, boundaries=[])`);
-  }
-  {
-    const selected = member();
-    selected.decision.location = { kind: "accessor" };
-    selected.decision.getter = { declaration: definitions.callee, role: "api-body", signature: 1, body };
-    selected.decision.setter = { declaration: definitions.callee, role: "api-signature", signature: 1, body: null };
-    selected.getter = { signature: 1, bindings: fullBindings };
-    selected.setter = { signature: 1, bindings: emptyBindings() };
-    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText})`;
-    const getEndpoint = `HirCallableEndpoint(declaration=def:"${definitions.callee}", role="api-body", signature=sig:1, body=body:"${body}")`;
-    const decision = `MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=${getEndpoint}, setter=${endpointText("api-signature")}, bindings=${bindingsText}, location=accessor())`;
-    await arenaTextCase("selected accessor retains full bindings and its separate qualified endpoint", "projections",
-      [{ id: 0, parent: null, projection: { kind: "method-value", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=method-value(member=MemberSelection(decision=${decision}, getter=${getter}, setter=${accessorText})))`]);
-  }
-  for (const timing of ["synchronous", "deferred", "unknown"]) {
-    const input = bodyFacts(); invocationFixture(input, setup()); const argument = input.origins.invocations[0].alternatives[0].arguments[0];
-    const inputs = [{ kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 1 }, { kind: "receiver-element", parameterIndex: 1 }, { kind: "receiver-rejection", parameterIndex: 2 }];
-    await factTransport(`callback channels transport ${timing}`, ["origins", "callbacks"], "callbacks=[]", { node: 1, argument, timing, rejection: 2, inputs },
-      `CallbackEntry(node=n:1, argument=${argumentText(0, definitions.parameter)}, timing="${timing}", rejection=2, inputs=${arrayText([
-        "argument-element(parameterIndex=0, sourceParameterIndex=1)", "receiver-element(parameterIndex=1)", "receiver-rejection(parameterIndex=2)",
-      ])})`);
-  }
-  await factTransport("complete bound activation transport", ["origins", "activations"], "activations=[]", { node: 1, point: { block: 0, statement: null }, activation: instance(), context: 0, caller: 1, entry: null },
-    `BoundActivation(node=n:1, point=MirPoint(block=b:0, statement=null), activation=${instanceText}, context=context:0, caller=context:1, entry=null)`);
-  await suite.test("CD13 a declaration target text needs a declared arm and its one field", () => {
-    const closed = target => emptyFactsText.replace("closedArrays=[]",
-      `closedArrays=${arrayText([`closed(node=n:1, declarations=${arrayText([target])}, references=[], literals=[], elements=[])`])}`);
-    const at = (text, offset) => [text.slice(0, offset).split("\n").length, offset - text.lastIndexOf("\n", offset)];
-    const unknown = closed(`binding(local=LocalRef(body=body:"${body}", local=l:0))`);
-    const unknownOffset = unknown.indexOf("binding(");
-    malformed(product.parseFacts, unknown, unknownOffset, ["local", "definition"], "binding", "an undeclared arm label is refused at the label with both declared arms",
-      ...at(unknown, unknownOffset));
-    const missing = closed("local()");
-    const missingOffset = missing.indexOf("local()") + "local(".length;
-    malformed(product.parseFacts, missing, missingOffset, ["local"], ")", "an arm without its field is refused at the closing parenthesis",
-      ...at(missing, missingOffset));
-    const former = closed(`def:"${definitions.field}"`);
-    const formerOffset = former.indexOf(`def:"${definitions.field}"`, former.indexOf("declarations="));
-    malformed(product.parseFacts, former, formerOffset, ["local", "definition"], "def", "the former bare definition identity is not read as a declaration target",
-      ...at(former, formerOffset));
-  });
-  await suite.test("the removed activation definition field is not read", () => {
-    const text = emptyFactsText.replace("activations=[]", `activations=${arrayText([`BoundActivation(node=n:1, point=MirPoint(block=b:0, statement=null), definition=def:"${definitions.f}", context=context:0, caller=context:1, entry=null)`])}`);
-    const offset = text.indexOf("definition=def:");
-    malformed(product.parseFacts, text, offset, ["activation"], "definition", "an activation text with the former definition field is refused at that field",
-      2, offset - text.lastIndexOf("\n", offset));
-  });
-  {
-    const input = bodyFacts(); invocationFixture(input, setup()); const entry = input.origins.invocations[0].alternatives[0].arguments[0];
-    await factTransport("complete bound activation formal entry transport", ["origins", "activations"], "activations=[]", { node: 1, point: { block: 0, statement: null }, activation: instance(), context: 0, caller: null, entry },
-      `BoundActivation(node=n:1, point=MirPoint(block=b:0, statement=null), activation=${instanceText}, context=context:0, caller=null, entry=${argumentText(0, definitions.parameter)})`);
-    for (const passing of ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"]) {
-      const argument = { ...entry, passing };
-      await factTransport(`actual transport passing mode ${passing}`, ["origins", "callbacks"], "callbacks=[]", { node: 1, argument, timing: "unknown", rejection: null, inputs: [] },
-        `CallbackEntry(node=n:1, argument=${argumentText(0, definitions.parameter).replace('passing="by-value"', `passing="${passing}"`)}, timing="unknown", rejection=null, inputs=[])`);
-    }
-  }
-  for (const kind of ["origin", "boundary"]) await factTransport(`value frontier transport ${kind}`, ["origins", "frontiers"], "frontiers=[]", { node: 1, kind, subject: 0, context: 0 },
-    `${kind}(node=n:1, subject=producer:0, context=context:0)`);
-  const region = { owner: definitions.f, node: nodeRef(2), context: 0 };
-  const regionText = `InstanceRegion(owner=def:"${definitions.f}", node=${nodeText(2)}, context=context:0)`;
-  await factTransport("qualified instance region transport", ["origins", "instanceRegions"], "instanceRegions=[]", region, regionText);
-  await factTransport("complete inherited constructor region transport", ["origins", "constructions"], "constructions=[]", { node: 1, root: nodeRef(1), allocation: nodeRef(2), implementation: definitions.f, body: instance(), regions: [region] },
-    `ConstructionAlternative(node=n:1, root=${nodeText(1)}, allocation=${nodeText(2)}, implementation=def:"${definitions.f}", body=${instanceText}, regions=${arrayText([regionText])})`);
-  for (const kind of ["await", "yield", "delegate"]) {
-    const continuations = kind === "await" ? ["resume", "unwind"] : ["resume", "return", "unwind"];
-    await factTransport(`suspension transport ${kind}`, ["suspension", "suspensions"], "suspensions=[]", { block: 2, node: 1, kind, continuations,
-      values: [{ local: 0, origins: 1, retention: [{ source: 0, into: { kind: "return" } }], continuations: ["resume"] }] },
-      `${kind}(block=b:2, node=n:1, continuations=${arrayText(continuations.map(role => JSON.stringify(role)))}, values=${arrayText([`SuspensionValue(local=l:0, origins=origins:1, retention=${arrayText(["RetentionFact(source=producer:0, into=return())"])}, continuations=${arrayText(['"resume"'])})`])})`);
-  }
-
-  const errorRows = [
-    [{ kind: "preserved", at: nodeRef(2), owner: 1 }, `preserved(at=${nodeText(2)}, owner=origins:1)`],
-    [{ kind: "invalidated", at: nodeRef(2), owner: 1, cause: "suspension" }, `invalidated(at=${nodeText(2)}, owner=origins:1, cause="suspension")`],
-    [{ kind: "invalidated", at: nodeRef(2), owner: 1, cause: "overlapping-write", affected: 0 }, `invalidated(at=${nodeText(2)}, owner=origins:1, cause="overlapping-write", affected=origins:0)`],
-    ...[[{ kind: "incomplete-origins", affected: 0 }, "incomplete-origins(affected=origins:0)"],
-      [{ kind: "inexact-accessor-footprint" }, "inexact-accessor-footprint()"], [{ kind: "open-constructor-domain", constructor: 0 }, "open-constructor-domain(constructor=origins:0)"],
-      [{ kind: "opaque-invocation-footprint", affected: 0 }, "opaque-invocation-footprint(affected=origins:0)"]].map(([reason, text]) => [
-      { kind: "unproven", at: nodeRef(2), owner: 1, reason, detail: "unknown" }, `unproven(at=${nodeText(2)}, owner=origins:1, reason=${text}, detail="unknown")`,
-    ]),
-  ];
-  for (const [row, authored] of errorRows) await factTransport(`error invalidation transport ${row.kind}/${row.reason?.kind ?? row.cause ?? "preserved"}`,
-    ["errorStorage", "errors"], "errors=[]", { node: 1, origins: 1, writes: [2], retention: [], invalidations: [row] },
-    `ErrorStorageFact(node=n:1, origins=origins:1, writes=${arrayText(["n:2"])}, retention=[], invalidations=${arrayText([authored])})`);
-  for (const [family, operation] of [["typed-location", "allocate"], ["typed-location", "address-of"], ["typed-location", "bind-pointer"], ["typed-location", "project-pointer"], ["raw-memory", "reinterpret"]]) {
-    await factOpposite(`actual pointer backing ${family}/${operation} keeps its own qualified source`, input => {
-      input.pointerBacking.pointers = [{ node: 1, returned: true, origins: 1,
-        producers: [{ producer: 0, operation: { family, operation, at: nodeRef(2) } }] }];
-    }, input => { input.pointerBacking.pointers[0].producers[0].operation.at.body = otherBody; },
-    [violation("cross-owner-qualified", nodeSite(1), "A local fact cannot borrow the same numeric node index from another body.")]);
-    await factTransport(`pointer backing transport ${family}/${operation}`, ["pointerBacking", "pointers"], "pointers=[]", { node: 1, returned: true, origins: 1, producers: [{ producer: 0, operation: { family, operation, at: nodeRef(2) } }] },
-      `PointerBackingFact(node=n:1, returned=true, origins=origins:1, producers=${arrayText([`PointerBackingProducer(producer=bound:0, operation=PointerBackingOperation(family="${family}", operation="${operation}", at=${nodeText(2)}))`])})`);
-  }
   const layoutReference = { metadata: { definition: definitions.layout, bindings: parametric() }, layout: 0 };
   const fieldReference = { metadata: { definition: definitions.layout, bindings: parametric() }, field: 0 };
-  const layoutReferenceText = `MetadataLayoutRef(metadata=${keyText("layout")}, layout=layout:0)`;
-  const fieldReferenceText = `MetadataFieldRef(metadata=${keyText("layout")}, field=field:0)`;
-  for (const operation of ["to-raw", "reinterpret"]) await factTransport(`raw location transport ${operation}`, ["rawLocations"], "rawLocations=[]",
-    { node: 1, operation, pointee: 0, layout: layoutReference, context: 0, bindings: emptyBindings() },
-    `RawLocationFact(node=n:1, operation="${operation}", pointee=t:0, layout=${layoutReferenceText}, context=context:0, bindings=${bindingsText})`);
   const boundField = node => ({ node, result: 0, owner: 3, fieldExpression: nodeRef(2), field: fieldReference, pointer: nodeRef(3), pointee: 0, context: 0, bindings: emptyBindings() });
-  await factTransport("field binding retains selector pointer and full metadata identity", ["fieldBindings"], "fieldBindings=[]", boundField(1),
-    `MemoryFieldBindingFact(node=n:1, result=t:0, owner=t:3, fieldExpression=${nodeText(2)}, field=${fieldReferenceText}, pointer=${nodeText(3)}, pointee=t:0, context=context:0, bindings=${bindingsText})`);
-  await factTransport("record binding retains each authored field expression", ["recordBindings"], "recordBindings=[]",
-    { node: 1, result: 3, layoutExpression: nodeRef(2), layout: layoutReference, context: 0, bindings: emptyBindings(), fields: [{ expression: nodeRef(3), binding: 4 }] },
-    `MemoryRecordBindingFact(node=n:1, result=t:3, layoutExpression=${nodeText(2)}, layout=${layoutReferenceText}, context=context:0, bindings=${bindingsText}, fields=${arrayText([`BoundRecordField(expression=${nodeText(3)}, binding=n:4)`])})`);
-  for (const [row, text] of [[{ kind: "bound", node: 1, record: 2 }, "bound(node=n:1, record=n:2)"], [{ kind: "error", node: 1 }, "error(node=n:1)"]]) {
-    await factTransport(`memory inventory transport ${row.kind}`, ["memoryBindings"], "memoryBindings=[]", row, text);
-  }
-  for (const kind of ["not-local-element-access", "open-origin-domain", "nonlocal-or-projected-origin", "sparse-or-spread-literal", "callable-boundary", "alias-declaration-missing", "different-origin-domain", "binding-not-plain", "initialization-not-block-local", "unproven-capture", "assignment-result-exposed", "unproven-use", "no-local-allocation"]) {
-    const reason = kind === "open-origin-domain" ? { kind, origins: 1 } : { kind, at: nodeRef(2) };
-    await factTransport(`closed-array refusal transport ${kind}`, ["closedArrays"], "closedArrays=[]", { node: 1, kind: "unproven", reason },
-      `unproven(node=n:1, reason=${kind}(${kind === "open-origin-domain" ? "origins=origins:1" : `at=${nodeText(2)}`}))`);
-  }
   await factOpposite("field-bindings-order", (input, supplied) => {
     const record = metadata(); withField(record, supplied); supplied.metadataRows.set(definitions.layout, record);
     input.fieldBindings = [boundField(1), boundField(2)];
     supplied.scopeRows.body.push(emptyScope(), emptyScope());
   }, input => { input.fieldBindings.reverse(); }, [violation("field-bindings-order", nodeSite(1), orderMessage)]);
 
-  const selectionText = (key, origins, primary = `def:"${definitions.field}"`, getter = "null", setter = "null") =>
-    `MemberSelection(decision=MemberDecision(key=${key}, origins=${arrayText(origins)}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=${primary}, read=t:0, write=t:0, getter=${getter}, setter=${setter}, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=null, setter=null)`;
-  await suite.test("member origin text rejects an unrecognized native symbol at its containing occurrence", () => {
-    const member = selectionText('text(value="value")', ['intrinsic(symbol="invented")']);
-    const row = `ProjectionPath(id=path:0, parent=null, projection=field(member=${member}))`;
-    const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([row])}`);
-    const offset = text.indexOf("intrinsic(symbol=");
-    const lines = text.slice(0, offset).split("\n");
-    malformed(product.parseFacts, text, offset, ["global-this", "undefined"], "intrinsic",
-      "a native symbol has only the two genuine members of the transport domain", lines.length, lines.at(-1).length + 1);
-  });
-  for (const [key, authored] of [[{ kind: "text", value: "value" }, 'text(value="value")'], [{ kind: "number", value: { numerator: 0n, denominator: 1n, negativeZero: true } }, "number(value=ExactRational(numerator=0n, denominator=1n, negativeZero=true))"],
-    [{ kind: "symbol", declaration: definitions.field }, `symbol(declaration=def:"${definitions.field}")`]]) {
-    const selected = member(); selected.decision.key = key;
-    selected.decision.origins = [{ kind: "declared", declaration: definitions.field }, { kind: "class-prototype", owner: definitions.layout },
-      { kind: "mapped", owner: { kind: "body", value: nodeRef(1) }, key: { kind: "text", value: "value" } },
-      { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" }, { kind: "source-member", occurrence: nodeRef(1) }];
-    const expected = selectionText(authored, [`declared(declaration=def:"${definitions.field}")`, `class-prototype(owner=def:"${definitions.layout}")`,
-      `mapped(owner=body(value=${nodeText(1)}), key=text(value="value"))`, 'intrinsic(symbol="global-this")', 'intrinsic(symbol="undefined")',
-      `source-member(occurrence=${nodeText(1)})`]);
-    await arenaTextCase(`full field member key transport ${key.kind}`, "projections", [{ id: 0, parent: null, projection: { kind: "field", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=field(member=${expected}))`]);
-    await factTransport(`closed array complete selected member ${key.kind}`, ["closedArrays"], "closedArrays=[]", { node: 1, kind: "closed", declarations: [{ kind: "local", local: { body, local: 0 } }, { kind: "definition", definition: definitions.field }], references: [nodeRef(2)], literals: [nodeRef(3)], elements: [selected] },
-      `closed(node=n:1, declarations=${arrayText([`local(local=LocalRef(body=body:"${body}", local=l:0))`, `definition(definition=def:"${definitions.field}")`])}, references=${arrayText([nodeText(2)])}, literals=${arrayText([nodeText(3)])}, elements=${arrayText([expected])})`);
-  }
-  {
-    const selected = member();
-    selected.decision.origins = [{ kind: "mapped", owner: itemRef(definitions.layout), key: { kind: "symbol", declaration: definitions.field } }];
-    selected.decision.primary = null; selected.decision.read = null; selected.decision.write = null;
-    const expected = selectionText('text(value="value")', [`mapped(owner=item(value=ItemNodeRef(owner=def:"${definitions.layout}", node=n:0)), key=symbol(declaration=def:"${definitions.field}"))`], "null")
-      .replace("read=t:0, write=t:0", "read=null, write=null");
-    await arenaTextCase("item-owned mapped member with genuine absent primary and read/write slots", "projections", [{ id: 0, parent: null, projection: { kind: "field", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=field(member=${expected}))`]);
-  }
-  for (const accessor of ["getter", "setter"]) for (const role of ["advertised", "api-signature", "api-body"]) {
-    const selected = member(); selected.decision[accessor] = { declaration: definitions.callee, role, signature: 1, body };
-    selected.decision.location = { kind: "accessor" };
-    const expected = selectionText('text(value="value")', [`declared(declaration=def:"${definitions.field}")`])
-      .replace('location=data(check=none(), receiver="in-place")', "location=accessor()")
-      .replace(`${accessor}=null`, `${accessor}=HirCallableEndpoint(declaration=def:"${definitions.callee}", role="${role}", signature=sig:1, body=body:"${body}")`);
-    await arenaTextCase(`member ${accessor}/${role} endpoint retains its actual body identity`, "projections", [{ id: 0, parent: null, projection: { kind: "method-value", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=method-value(member=${expected}))`]);
-  }
-  for (const [check, checkText] of [[{ kind: "none" }, "none()"], [{ kind: "required", failure: "unwind" }, 'required(failure="unwind")'],
-    [{ kind: "required", failure: "abort" }, 'required(failure="abort")']]) for (const receiver of ["in-place", "by-reference"]) {
-    const selected = member(); selected.decision.location = { kind: "data", check, receiver };
-    const expected = selectionText('text(value="value")', [`declared(declaration=def:"${definitions.field}")`])
-      .replace('location=data(check=none(), receiver="in-place")', `location=data(check=${checkText}, receiver="${receiver}")`);
-    await arenaTextCase(`member data location transport ${checkText} ${receiver}`, "projections", [{ id: 0, parent: null, projection: { kind: "field", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=field(member=${expected}))`]);
-  }
-  for (const timing of ["synchronous", "deferred"]) {
-    const input = emptySummary();
-    input.key = { kind: "declared", execution: { request: { definition: definitions.f, endpoint: "api-signature", ordinal: 0, bindings: parametric() }, provided: 0 } };
-    const declaredExecutionText = `DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.f}", endpoint="api-signature", ordinal=0, bindings=parametric()), provided=0)`;
-    const declaredKeyText = `declared(execution=${declaredExecutionText})`;
-    const atText = `declared(execution=${declaredExecutionText}, source=item(value=ItemNodeRef(owner=def:"${definitions.f}", node=n:0)))`;
-    input.parameters = [{ slot: { kind: "receiver" }, reads: { kind: "open", paths: [0], boundaries: [0] }, writes: completePaths() },
-      { slot: { kind: "parameter", index: 0 }, reads: completePaths(), writes: { kind: "complete", paths: [1] } }];
-    input.captures = [{ index: 0, reads: completePaths(), writes: { kind: "open", paths: [], boundaries: [0] } }];
-    input.writes = [{ target: 0, value: 0 }];
-    input.retention = [{ at: { kind: "declared", execution: input.key.execution, source: itemRef(definitions.f) }, source: 0, into: { kind: "return" } }];
-    input.callbacks = [unknownExchange(input.key, 0, { parameterIndex: 0, timing, rejection: 1,
-      inputs: [{ kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 1 }, { kind: "receiver-element", parameterIndex: 1 }, { kind: "receiver-rejection", parameterIndex: 2 }] }, [1], true)];
-    input.suspends = true; input.bindingDependent = true;
-    const expected = emptySummaryText.replace(`key=${bodySummaryText}`, `key=${declaredKeyText}`).replace("parameters=[]", `parameters=${arrayText([
-      `ParameterEffect(slot=receiver(), reads=open(paths=${arrayText(["path:0"])}, boundaries=${arrayText(["boundary:0"])}), writes=complete(paths=[]))`,
-      `ParameterEffect(slot=parameter(index=0), reads=complete(paths=[]), writes=complete(paths=${arrayText(["path:1"])}))`,
-    ])}`).replace("captures=[]", `captures=${arrayText([`CaptureEffect(index=0, reads=complete(paths=[]), writes=open(paths=[], boundaries=${arrayText(["boundary:0"])}))`])}`)
-      .replace("writes=[]", `writes=${arrayText(["SummaryWrite(target=cell:0, value=origins:0)"])}`)
-      .replace("retention=[]", `retention=${arrayText([`SummaryRetention(source=bound:0, at=${atText}, into=return())`])}`)
-      .replace("callbacks=[]", `callbacks=${arrayText([`unknown(subject=BoundProducerRef(owner=summary(key=${declaredKeyText}), producer=bound:0), boundary=OpenBoundaryRef(owner=summary(key=${declaredKeyText}), boundary=boundary:0), signatures=${arrayText(["sig:1"])}, constraint=SummaryCallback(parameterIndex=0, timing="${timing}", rejection=1, inputs=${arrayText([
-        "argument-element(parameterIndex=0, sourceParameterIndex=1)", "receiver-element(parameterIndex=1)", "receiver-rejection(parameterIndex=2)",
-      ])}), invocationOnly=true)`])}`).replace("suspends=false, bindingDependent=false", "suspends=true, bindingDependent=true");
-    await textCase(`full declared unknown constraint transport ${timing}`, input, expected, product.printSummary, product.parseSummary);
-  }
-
-  const metadataOccurrence = `item(value=ItemNodeRef(owner=def:"${definitions.layout}", node=n:0))`;
-  const baseLayoutText = `value(id=layout:0, occurrence=${metadataOccurrence}, source=t:0, dataLayout=def:"${definitions.abi64}", byteSize=8n, byteAlignment=8n, stride=8n, fields=[])`;
-  const physicalOccurrence = `item(value=ItemNodeRef(owner=def:"${definitions.field}", node=n:0))`;
-  const physicalMemberText = `MemberStorageSelection(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", bindings=${bindingsText})`;
-  const physicalFieldText = `MemoryField(id=field:0, occurrence=${physicalOccurrence}, owner=t:3, selector=${physicalOccurrence}, selection=${physicalOccurrence}, member=${physicalMemberText}, value=t:0, layout=layout:0, byteOffset=0n, byteAlignment=8n)`;
-  for (const kind of ["memory-layout", "memory-field"]) {
-    const input = metadata(); withField(input, setup()); input.kind = kind; if (kind === "memory-field") input.root = 0;
-    const expected = `${kind}(key=${keyText("layout")}, root=${kind === "memory-layout" ? "layout:1" : "field:0"}, layouts=${arrayText([baseLayoutText,
-      `value(id=layout:1, occurrence=${metadataOccurrence}, source=t:3, dataLayout=def:"${definitions.abi64}", byteSize=16n, byteAlignment=8n, stride=16n, fields=${arrayText(["field:0"])})`,
-    ])}, fields=${arrayText([physicalFieldText])})\n`;
-    await textCase(`complete physical metadata transport ${kind}`, input, expected, product.printMetadata, product.parseMetadata);
-  }
-  for (const [name, replacement] of [["runtime selection", selectionText('text(value="value")', [`declared(declaration=def:"${definitions.field}")`])],
-    ["runtime read", physicalMemberText.replace(", bindings=", ", read=t:0, bindings=")],
-    ["runtime accessor", physicalMemberText.replace(", bindings=", ", getter=null, bindings=")]]) {
-    await suite.test(`physical metadata codec rejects former ${name} payloads`, () => {
-      const input = metadata(); withField(input, setup());
-      const current = product.printMetadata(input);
-      const invalid = current.replace(physicalMemberText, replacement);
-      assert.notEqual(invalid, current, "the independent old-form opposite actually changes the selected physical field");
-      assert.equal(product.parseMetadata(invalid).kind, "invalid-text", "runtime member decisions are not physical layout evidence");
-    });
-  }
   for (const width of [32, 64]) await suite.test(`actual selected ${width}-bit metadata and exact array extents`, () => {
     const input = metadata(); const supplied = setup();
     input.layouts[0].dataLayout = definitions[`abi${width}`];
@@ -4745,12 +3799,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       byteSize: length * 8n, byteAlignment: 8n, stride: length * 8n, kind: "array", length, runtimeBase, element: 0 });
     input.root = 1; supplied.metadataRows.set(definitions.layout, clone(input));
     equal(completeVerification(product.verifyMetadata(input, supplied.context, verificationAccount())), [], "full exact authored extent and selected ABI vector");
-    const expected = `memory-layout(key=${keyText("layout")}, root=layout:1, layouts=${arrayText([
-      baseLayoutText.replace(`def:"${definitions.abi64}"`, `def:"${definitions[`abi${width}`]}"`),
-      `array(id=layout:1, occurrence=${metadataOccurrence}, source=t:2, dataLayout=def:"${definitions[`abi${width}`]}", byteSize=${length * 8n}n, byteAlignment=8n, stride=${length * 8n}n, length=${length}n, runtimeBase="${runtimeBase}", element=layout:0)`,
-    ])}, fields=[])\n`;
-    equal(product.printMetadata(input), expected, "complete independently authored exact bigint array text");
-    equal(product.parseMetadata(expected), { kind: "parsed", value: input }, "complete exact bigint array value");
   });
   await suite.test("packed physical alignment is distinct from the child type alignment", () => {
     const input = metadata(); const supplied = setup(); withField(input, supplied);
@@ -5108,114 +4156,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     }
   });
 
-  await suite.test("every numeric identity decoder rejects a different prefix, string payload and bare scalar at its actual field", () => {
-    const read = emptyFactsText.replace("reads=[]", `reads=${arrayText(["InitializationFact(node=n:0, place=p:0, assigned=false)"])}`);
-    const bound = emptyFactsText.replace("boundProducers=[]", `boundProducers=${arrayText([
-      `BoundProducer(id=bound:0, producer=producer:0, bindings=${bindingsText}, context=context:0)`,
-    ])}`);
-    const paths = emptyFactsText.replace("projections=[]", `projections=${arrayText(["ProjectionPath(id=path:0, parent=null, projection=deref())"])}`);
-    const boundary = emptyFactsText.replace("boundaries=[]", `boundaries=${arrayText([
-      `external-input(id=boundary:0, at=node(node=body(value=${nodeText(0)})), subject=producer:0, owner=null, bindings=${bindingsText}, context=context:0, detail="unknown")`,
-    ])}`);
-    const locals = emptyFactsText.replace("locals=[]", `locals=${arrayText(["LocalLiveRange(local=l:0, segments=[])"])}`);
-    const stores = emptyFactsText.replace("stores=[]", `stores=${arrayText(["StoreLiveness(node=n:0, point=MirPoint(block=b:0, statement=null), edge=null, observed=false)"])}`);
-    const field = `memory-field(key=${keyText("layout")}, root=field:0, layouts=[], fields=[])`;
-    const layout = `memory-layout(key=${keyText("layout")}, root=layout:0, layouts=[], fields=[])`;
-    const raw = emptyFactsText.replace("rawLocations=[]", `rawLocations=${arrayText([
-      `RawLocationFact(node=n:0, operation="to-raw", pointee=t:0, layout=${layoutReferenceText}, context=context:0, bindings=${bindingsText})`,
-    ])}`);
-    const vectors = [[product.parseFacts, read, "n"], [product.parseFacts, read, "p"], [product.parseFacts, stores, "b"],
-      [product.parseFacts, bound, "bound"], [product.parseFacts, bound, "producer"], [product.parseFacts, bound, "context"],
-      [product.parseFacts, paths, "path"], [product.parseFacts, boundary, "boundary"], [product.parseFacts, locals, "l"],
-      [product.parseSummary, emptySummaryText, "origins"], [product.parseSummary, emptySummaryText, "sig"],
-      [product.parseMetadata, field, "field"], [product.parseMetadata, layout, "layout"], [product.parseFacts, raw, "t"]];
-    const transported = [
-      value => { const input = emptyFacts(); input.initialization.reads = [{ node: ids.nodeId(value), place: 0, assigned: false }]; return input; },
-      value => { const input = emptyFacts(); input.initialization.reads = [{ node: 0, place: ids.placeId(value), assigned: false }]; return input; },
-      value => { const input = emptyFacts(); input.liveness.stores = [{ node: 0, point: { block: ids.blockId(value), statement: null }, edge: null, observed: false }]; return input; },
-      ...[["id", ids.boundProducerId], ["producer", ids.producerId], ["context", ids.valueContextId]].map(([field, construct]) => value => {
-        const input = emptyFacts(); input.arena.boundProducers = [{ id: 0, producer: 0, bindings: emptyBindings(), context: 0, [field]: construct(value) }]; return input;
-      }),
-      value => { const input = emptyFacts(); input.arena.projections = [{ id: ids.projectionPathId(value), parent: null, projection: { kind: "deref" } }]; return input; },
-      value => { const input = emptyFacts(); input.arena.boundaries = [{ ...arena().boundaries[0], id: ids.openBoundaryId(value), at: { kind: "node", node: { kind: "body", value: nodeRef(0) } } }]; return input; },
-      value => { const input = emptyFacts(); input.liveness.locals = [{ local: ids.localId(value), segments: [] }]; return input; },
-      value => { const input = emptySummary(); input.arena.origins[0].id = ids.originsId(value); return input; },
-      value => { const input = emptySummary(); input.signature = ids.sigId(value); return input; },
-      value => ({ key: { definition: definitions.layout, bindings: parametric() }, kind: "memory-field", root: ids.memoryFieldId(value), layouts: [], fields: [] }),
-      value => ({ key: { definition: definitions.layout, bindings: parametric() }, kind: "memory-layout", root: ids.layoutId(value), layouts: [], fields: [] }),
-      value => { const input = emptyFacts(); input.rawLocations = [{ node: 0, operation: "to-raw", pointee: ids.tyId(value),
-        layout: clone(layoutReference), context: 0, bindings: emptyBindings() }]; return input; },
-    ];
-    for (const [index, [parse, text, prefix]] of vectors.entries()) {
-      for (const [value, spelling] of [[-0, "-0"], [NaN, "NaN"], [Infinity, "+Infinity"], [-Infinity, "-Infinity"], [-1, "-1"], [0.5, "0.5"]]) {
-        equal(parse(text.replace(`${prefix}:0`, `${prefix}:${spelling}`)), { kind: "parsed", value: transported[index](value) },
-          `complete owner-constructed ${prefix} numeric payload ${spelling}`);
-      }
-    }
-    for (const [parse, text, prefix] of vectors) for (const replacement of ["q:0", `${prefix}:\"zero\"`, "0"]) {
-      const marker = `${prefix}:0`; const payload = replacement === `${prefix}:\"zero\"`;
-      const offset = text.indexOf(marker) + (payload ? prefix.length + 1 : 0); const invalid = text.replace(marker, replacement);
-      const before = invalid.slice(0, offset).split("\n");
-      malformed(parse, invalid, offset, payload ? ["number"] : [prefix + ":number"], payload ? '"zero"' : replacement === "q:0" ? "q" : "0",
-        `complete numeric identity ${prefix}/${replacement}`, before.length, before.at(-1).length + 1);
-    }
-  });
-
-  for (const [name, suffix, expected, found] of [
-    ["missing final close", "", [")"], null],
-    ["unexpected final token", "]", [",", ")"], "]"],
-  ]) await suite.test(`original raw finish-record ${name}`, () => {
-    const prefix = "DependencyInventory(operations=[], dependencies=[], components=[]";
-    equal(product.parseDependencyInventory(prefix + ")"), { kind: "parsed", value: { operations: [], dependencies: [], components: [] } }, "complete ordered record control");
-    malformed(product.parseDependencyInventory, prefix + suffix, prefix.length, expected, found, "complete final-record frame failure");
-  });
-  await suite.test("original raw empty record requires its closing punctuation", () => {
-    equal(product.parseSummary(emptySummaryText), { kind: "parsed", value: emptySummary() }, "complete zero-field parametric record control");
-    const text = `Summary(key=body(execution=Execution(instance=BodyInstance(body=body:"${body}", bindings=parametric(0`;
-    malformed(product.parseSummary, text, text.length - 1, [")"], "0", "zero-field record cannot accept a scalar");
-  });
-  await suite.test("original raw numeric literal membership preserves lexical and kind precedence", () => {
-    const valid = abiText(64);
-    equal(product.parseMetadata(valid), { kind: "parsed", value: abi(64) }, "complete actual numeric literal-union control");
-    const number = valid.replace("addressWidth=64", "addressWidth=1e+");
-    malformed(product.parseMetadata, number, number.indexOf("1e+"), ["finite decimal number"], "1", "malformed numeric literal is lexical");
-    const string = valid.replace('byteOrder="little"', "byteOrder=1e+");
-    malformed(product.parseMetadata, string, string.indexOf("1e+"), ['"little"', '"big"'], "1", "wrong literal kind precedes a later numeric token error");
-  });
-  await suite.test("original raw sequence at end and nonempty non-array are distinct typed failures", () => {
-    const incomplete = "DependencyInventory(operations=[";
-    malformed(product.parseDependencyInventory, incomplete, incomplete.length, ["]"], null, "sequence opening at end of input");
-    const input = emptyFacts(); input.arena.origins = [{ id: 0, producers: [], includesAbsence: false, kind: "open", boundaries: [0] }];
-    const marker = `boundaries=${arrayText(["boundary:0"])}`;
-    const row = `open(id=origins:0, producers=[], includesAbsence=false, ${marker})`;
-    const text = emptyFactsText.replace("origins=[], boundaries=[]", `origins=${arrayText([row])}, boundaries=[]`);
-    equal(product.parseFacts(text), { kind: "parsed", value: input }, "complete genuinely declared nonempty origins tuple control");
-    const invalid = text.replace(marker, "boundaries=null");
-    const offset = invalid.indexOf("boundaries=null") + "boundaries=".length; const before = invalid.slice(0, offset).split("\n");
-    malformed(product.parseFacts, invalid, offset, ["nonempty array"], "null", "nonempty tuple wrong kind", before.length, before.at(-1).length + 1);
-  });
-  await suite.test("original raw numeric identity rejects malformed numeric payload at its lexical site", () => {
-    const input = emptyFacts(); input.arena.projections = [{ id: 0, parent: null, projection: { kind: "deref" } }];
-    const text = emptyFactsText.replace("projections=[]", `projections=${arrayText(["ProjectionPath(id=path:0, parent=null, projection=deref())"])}`);
-    equal(product.parseFacts(text), { kind: "parsed", value: input }, "complete numeric identity valid root");
-    const invalid = text.replace("path:0", "path:1e+");
-    const offset = invalid.indexOf("1e+"); const before = invalid.slice(0, offset).split("\n");
-    malformed(product.parseFacts, invalid, offset, ["finite decimal number"], "1", "numeric identity lexical failure", before.length, before.at(-1).length + 1);
-  });
-  {
-    const input = bodyFacts(); invocationFixture(input, setup());
-    const row = input.origins.invocations[0]; row.boundaries = [0];
-    await factTransport("original raw invocation boundary nonempty whole transport", ["origins", "invocations"], "invocations=[]", row,
-      `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${resolvedText}, context=context:0, arguments=${arrayText([argumentText(0, definitions.parameter), argumentText(1, definitions.capture)])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=${arrayText(["boundary:0"])})`);
-  }
-  await factTransport("original raw error retention nonempty whole transport", ["errorStorage", "errors"], "errors=[]",
-    { node: 1, origins: 1, writes: [], retention: [{ source: 0, into: { kind: "return" } }], invalidations: [] },
-    `ErrorStorageFact(node=n:1, origins=origins:1, writes=[], retention=${arrayText(["RetentionFact(source=producer:0, into=return())"])}, invalidations=[])`);
-  {
-    const input = emptyFacts(); input.selectedMemoryDeclarations = [definitions.f];
-    await textCase("original raw selected memory declaration nonempty whole transport", input,
-      emptyFactsText.replace("selectedMemoryDeclarations=[]", `selectedMemoryDeclarations=${arrayText([`def:"${definitions.f}"`])}`), product.printFacts, product.parseFacts);
-  }
   for (const missing of [[0], [1], [0, 1]]) await factOpposite(`borrowed selected formal holes ${missing.join("+")}`, invocationFixture,
     (input, supplied) => {
       const original = supplied.types.signatures[1].parameters;
@@ -5348,7 +4288,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       const row = input.origins.callbacks[0];
       const { parameter, parameterIndex, formal } = row.argument;
       row.argument = { kind: "omitted", parameter, parameterIndex, formal };
-      assert.equal(product.parseFacts(product.printFacts(input)).kind, "invalid-text");
     }, [violation("argument-transports-total", nodeSite(1), "A callback argument requires an actual provided transport.")]);
   for (const [name, input, badField] of [
     ["argument formal", { kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 0 }, "parameterIndex"],
@@ -5698,39 +4637,29 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   });
 
   await suite.test("authored adjacent descriptors execute the real owning ports with complete outcomes", async () => {
-    const invalid = result => ({ kind: "refused", diagnostics: [{ code: "invalid-text", message: `Expected ${result.expected.join(" or ")}`,
-      site: { offset: result.offset, line: result.line, column: result.column, expected: result.expected, found: result.found } }] });
     const deps = {
       modules: ["ir-facts"], evidenceDirectory: resolve(repository, ".temp/host-case-evidence"), canonical: path => realpathSync(resolve(repository, path)) === resolve(repository, path) ? path : null,
       readText: path => readFileSync(resolve(repository, path), "utf8"), list: path => readdirSync(resolve(repository, path)), decode: text => JSON.parse(text),
       adapters: {
-        function: async input => { const parsed = product.parseDependencyInventory(input.text); return parsed.kind === "parsed" ? { kind: "accepted", value: parsed.value, diagnostics: [] } : invalid(parsed); },
-        verifier: async input => { const parsed = product.parseDependencyInventory(input.text); if (parsed.kind === "invalid-text") return invalid(parsed);
-          const diagnostics = completeVerification(product.verifyDependencyInventory(parsed.value, setup().context, verificationAccount()));
+        verifier: async input => { const value = JSON.parse(input.text);
+          const diagnostics = completeVerification(product.verifyDependencyInventory(value, setup().context, verificationAccount()));
           return diagnostics.length === 0 ? { kind: "accepted", value: [], diagnostics: [] } : { kind: "refused", diagnostics: diagnostics.map(value => ({ code: value.rule,
             message: value.detail.map(part => part.value).join(""), site: value.site })) }; },
       },
     };
-    for (const [level, name] of [["function", "dependency-inventory-empty"], ["function", "dependency-inventory-invalid"], ["verifier", "dependency-inventory-empty"], ["verifier", "dependency-inventory-missing-component"]]) {
+    for (const [level, name] of [["verifier", "dependency-inventory-empty"], ["verifier", "dependency-inventory-missing-component"]]) {
       const path = `test/host-cases/ir-facts/${level}/${name}.case.json`;
       const expected = JSON.parse(readFileSync(resolve(repository, `test/host-cases/ir-facts/${level}/${name}.expected.json`), "utf8"));
       equal(await runCase(deps, path), { status: "passed", path, outcome: expected }, `${level}/${name}: full real owning result`);
     }
   });
 
-  await suite.test("100000-level body and summary projection chains print parse and verify linearly", () => {
+  await suite.test("100000-level body and summary projection chains verify linearly", () => {
     const rows = Array.from({ length: 100000 }, (_, id) => ({ id, parent: id === 0 ? null : id - 1, projection: { kind: "index", constant: 0n } }));
-    const authored = arrayText(rows.map(row => `ProjectionPath(id=path:${row.id}, parent=${row.parent === null ? "null" : `path:${row.parent}`}, projection=index(constant=0n))`));
     const input = emptyFacts(); input.arena.projections = rows;
-    const expected = emptyFactsText.replace("projections=[]", `projections=${authored}`);
-    equal(product.printFacts(input), expected, "complete independently authored 100000-link body text");
-    equal(product.parseFacts(expected), { kind: "parsed", value: input }, "complete 100000-link body decode");
     const supplied = setup(input, []);
     equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete 100000-link body verifier");
     const retained = emptySummary(); retained.arena.projections = rows;
-    const summaryExpected = emptySummaryText.replace("projections=[]", `projections=${authored}`);
-    equal(product.printSummary(retained), summaryExpected, "complete independently authored 100000-link summary text");
-    equal(product.parseSummary(summaryExpected), { kind: "parsed", value: retained }, "complete 100000-link summary decode");
     supplied.canonicalArenas.set(ownerKey(summaryOwner(retained.key)), clone(retained.arena));
     supplyScopes(supplied, { kind: "summary", summary: retained.key }, []);
     equal(completeVerification(product.verifySummary(retained, supplied.context, { account: verificationAccount(), conditionRefusal })), [], "complete 100000-link summary verifier");
@@ -5744,12 +4673,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         byteSize: 8n, byteAlignment: 8n, stride: 8n, kind: "array", length: 1n, runtimeBase: "bigint", element: id - 1 });
     }
     input.root = 99999; supplied.metadataRows.set(definitions.layout, clone(input));
-    const occurrence = `item(value=ItemNodeRef(owner=def:"${definitions.layout}", node=n:0))`;
-    const layouts = [`value(id=layout:0, occurrence=${occurrence}, source=t:0, dataLayout=def:"${definitions.abi64}", byteSize=8n, byteAlignment=8n, stride=8n, fields=[])`];
-    for (let id = 1; id < 100000; id += 1) layouts.push(`array(id=layout:${id}, occurrence=${occurrence}, source=t:${id}, dataLayout=def:"${definitions.abi64}", byteSize=8n, byteAlignment=8n, stride=8n, length=1n, runtimeBase="bigint", element=layout:${id - 1})`);
-    const expected = `memory-layout(key=${keyText("layout")}, root=layout:99999, layouts=${arrayText(layouts)}, fields=[])\n`;
-    equal(product.printMetadata(input), expected, "complete independently authored 100000-link metadata text");
-    equal(product.parseMetadata(expected), { kind: "parsed", value: input }, "complete 100000-link metadata decode");
     equal(completeVerification(product.verifyMetadata(input, supplied.context, verificationAccount())), [], "complete 100000-link metadata verifier");
   });
   await suite.test("Facts selects an actual provided-count entry, including valid zero, without an ordinal default", () => {
@@ -5814,12 +4737,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       input.parameters = [{ slot: { kind: "parameter", index: 0 }, reads: completePaths(), writes: completePaths() }];
       equal(completeVerification(product.verifySummary(input, supplied.context, { account: verificationAccount(), conditionRefusal })), [], "rest is not counted as a supplied fixed argument");
     }
-    const value = emptySummary();
-    value.key = { kind: "declared", execution: { request: { definition: definitions.callee, endpoint: "api-signature", ordinal: 2, bindings: parametric() }, provided: 0 } };
-    const authored = emptySummaryText.replace(bodySummaryText,
-      `declared(execution=DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.callee}", endpoint="api-signature", ordinal=2, bindings=parametric()), provided=0))`);
-    equal(product.printSummary(value), authored, "complete independently authored declared execution wire");
-    equal(product.parseSummary(authored), { kind: "parsed", value }, "complete declared execution record round trip");
   });
 
   await suite.test("flow memory references keep their own exact metadata proof after static observations move out", () => {
@@ -5884,13 +4801,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         mkdirSync(dirname(path), { recursive: true }); copyFileSync(entry.declaration, path);
       }
       const prefix = [
-        'import { printFacts, parseFacts, verifyFacts, verifyLiveness, printSummary, parseSummary, verifySummary, printMetadata, parseMetadata, verifyMetadata, printDependencyInventory, parseDependencyInventory, verifyDependencyInventory } from "./packages/host/src/ir-facts/index.js";',
+        'import { verifyFacts, verifyLiveness, verifySummary, verifyMetadata, verifyDependencyInventory } from "./packages/host/src/ir-facts/index.js";',
         'import type { BodyFacts, Summary, MetadataRecord, DependencyInventory, FactsVerificationContext } from "./packages/host/src/ir-facts/contract.js";',
         'import type { DataflowAccount, CallerRefusal } from "./packages/host/src/dataflow/contract.js";',
         "declare const account: DataflowAccount; declare const conditionRefusal: CallerRefusal;",
         'import type { MirBody } from "./packages/host/src/ir-mir/contract.js";',
         "declare const facts: BodyFacts; declare const summary: Summary; declare const metadata: MetadataRecord; declare const graph: DependencyInventory; declare const context: FactsVerificationContext; declare const mir: MirBody;",
-        'const values = [printFacts(facts), parseFacts(""), verifyFacts(facts, mir, context, account), printSummary(summary), parseSummary(""), verifySummary(summary, context, { account, conditionRefusal }), printMetadata(metadata), parseMetadata(""), verifyMetadata(metadata, context, account), printDependencyInventory(graph), parseDependencyInventory(""), verifyDependencyInventory(graph, context, account), verifyLiveness(facts.liveness, facts.execution.instance, mir, context, account)]; void values;',
+        'const values = [verifyFacts(facts, mir, context, account), verifySummary(summary, context, { account, conditionRefusal }), verifyMetadata(metadata, context, account), verifyDependencyInventory(graph, context, account), verifyLiveness(facts.liveness, facts.execution.instance, mir, context, account)]; void values;',
       ].join("\n");
       const cases = [["all-ports", "", []], ["removed-accountless-facts", "verifyFacts(facts, mir, context);", [2554]], ["removed-accountless-summary", "verifySummary(summary, context);", [2554]], ["sparse-diagnostics", [
         'import type { Diagnostic } from "./packages/host/src/diag/contract.js";',
@@ -5938,9 +4855,6 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         ].join("\n"), []],
         ["summary-readonly", "summary.result = summary.result;", [2540]], ["metadata-readonly", "metadata.key.definition = metadata.key.definition;", [2540]],
         ["inventory-readonly", "graph.dependencies = [];", [2540]], ["producer-vector-readonly", "facts.arena.producers.push(facts.arena.producers[0]);", [2339]],
-        ...["parseFacts", "parseSummary", "parseMetadata", "parseDependencyInventory"].map(name => [name, `${name}(0);`, [2345]]),
-        ["printFacts", "printFacts(summary);", [2740]], ["printSummary", "printSummary(facts);", [2740]],
-        ["printMetadata", "printMetadata(graph);", [2345]], ["printDependencyInventory", "printDependencyInventory(metadata);", [2345]],
         ["verifyFacts", "verifyFacts(summary, mir, context, account);", [2740]], ["verifySummary", "verifySummary(facts, context, { account, conditionRefusal });", [2740]],
         ["verifyLiveness", "verifyLiveness(facts.liveness, facts.execution.instance, mir, context, 0);", [2345]],
         ["verifyMetadata", "verifyMetadata(graph, context, account);", [2345]], ["verifyDependencyInventory", "verifyDependencyInventory(metadata, context, account);", [2345]],

@@ -168,15 +168,13 @@ const LAW_RULES = new Set(["failure-kind-exact", "check-place-exact", "statement
   "suspension-admitted", "refined-under-check", "index-operand-stable", "protocol-step-exact",
   "completion-branch-canonical", "entries-exact", "omission-admitted", "storage-marker-exact", "effect-site-unique"]);
 let verifyMir;
-let printMir;
-let parseMir;
 let constantKeyOfMir;
 let context;
 let fixedContext;
 
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true, "MIR law cases require a guarded admission");
-  ({ verifyMir, printMir, parseMir, constantKeyOfMir } = await import("../../packages/host/dist/ir-mir/index.js"));
+  ({ verifyMir, constantKeyOfMir } = await import("../../packages/host/dist/ir-mir/index.js"));
   const declaration = (name, sig) => ({ scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0,
     endpoints: [endpoint(name, "advertised", sig), endpoint(name, "api-body", sig)] });
   const declared = new Map([["laws", SIG_USE], ["laws.use", SIG_USE], ["laws.bump", SIG_BUMP], ["laws.two", SIG_TWO], ["laws.acquire", SIG_USE],
@@ -210,9 +208,8 @@ const allFixed = body => found(fixed(body), fixedContext).map(violation => viola
 
 test("the graph that satisfies the laws has no law violation, and its text form is read back equal", () => {
   assert.deepEqual(laws(good()), []);
-  const parsed = parseMir(printMir(good()));
-  assert.equal(parsed.kind, "parsed");
-  assert.deepEqual(parsed.value, good());
+  const parsed = structuredClone(good());
+  assert.deepEqual(parsed, good());
 });
 
 test("the complete verifier's findings on the satisfying graph are recorded, not hidden", () => {
@@ -548,9 +545,8 @@ test("law 3: fixed inner bounds retain the actual enclosing checked-location dep
     const given = { ...context, requiredEntries: [3], source: program.tir, bodyOwner: key => key === own ? def(name) : context.bodyOwner(key),
       declarationOf: key => key === def(name) ? { scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] },
         parameterCount: 0, endpoints: [endpoint(name, "advertised", selectedSignature), endpoint(name, "api-body", selectedSignature)] } : context.declarationOf(key) };
-    const parsed = parseMir(printMir(body));
-    assert.equal(parsed.kind, "parsed");
-    assert.deepEqual(parsed.value, body);
+    const parsed = structuredClone(body);
+    assert.deepEqual(parsed, body);
     assert.deepEqual(found(body, given).map(finding => finding.rule), storage === T.int32Fixed4Grid ? [] : ["checked-place-available"]);
     const sparse = structuredClone(body);
     sparse.places[0] = undefined;

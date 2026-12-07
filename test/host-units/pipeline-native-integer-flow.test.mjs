@@ -6,7 +6,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
-import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
+import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
@@ -49,7 +49,7 @@ test("two narrowing spread slots are checked in source order before the invocati
     types: viewTypes(capture.value.types), selectedNativeFacts: nativeFacts, limits: input.limits.mirVerification,
     bodyOf: selection => typed.value.bodies.get(instanceKey(selection)) ?? null,
     declarationOf: typed.value.declarationOf, bodyOwner: id => capture.value.checked.bodies.get(id)?.owner ?? null };
-  const issued = parseMir(printMir(analyzed.value.mir.get(key))).value;
+  const issued = structuredClone(analyzed.value.mir.get(key));
   assert.deepEqual(verifyMir(issued, context), { kind: "complete", violations: [] });
   const [first, second] = issued.blocks.map(block => block.terminator).filter(row => row.kind === "invoke");
   second.operands[0] = first.operands[0];
@@ -67,19 +67,18 @@ test("a checked integer flow initializes only its normal result and preserves si
     const { index, modules } = answer.value;
     const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
     const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";narrow]"));
-    const wire = parseMir(printMir(selected.mir));
-    assert.equal(wire.kind, "parsed");
-    const invocation = wire.value.blocks.map(block => block.terminator).find(row => row.kind === "invoke");
+    const wire = structuredClone(selected.mir);
+    const invocation = wire.blocks.map(block => block.terminator).find(row => row.kind === "invoke");
     assert.equal(invocation.operation.decision.execution.kind, "pure");
     const numeric = invocation.operation.decision.operation;
     assert.deepEqual(numeric.embedding.check, { kind: "required", failure });
     assert.deepEqual([numeric.from, numeric.to].map(type => index.types.terms[type].primitive), ["int64", "int32"]);
     assert.equal(invocation.unwind.kind, failure === "abort" ? "abort" : "handler");
-    const next = wire.value.blocks[invocation.next].terminator;
+    const next = wire.blocks[invocation.next].terminator;
     assert.deepEqual(next.value, { kind: "place", place: invocation.destination });
     const deps = { types: index.types, typeOf: type => index.types.terms[type], signatureOf: sig => index.types.signatures[sig],
       selectedNativeFacts: native, limits: input.limits.evaluation };
-    const run = (value, supplied = deps) => evaluate(supplied, selected.instance, wire.value, [number(numeric.from, value)], "compile-time",
+    const run = (value, supplied = deps) => evaluate(supplied, selected.instance, wire, [number(numeric.from, value)], "compile-time",
       { query: "constValue", key: [instanceKey(selected.instance), "compile-time"] });
     for (const value of [-(1n << 31n), 0n, (1n << 31n) - 1n, -(1n << 31n) - 1n, 1n << 31n, (1n << 53n) + 1n]) {
       const actual = run(value);
@@ -169,7 +168,7 @@ test("the counted generator's natural end supplies native absence, not its consu
   const analyzed = analyzeTypedSource(input, typed.value, account);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const key = instanceKey({ body: source.body, bindings: source.bindings });
-  const mir = parseMir(printMir(analyzed.value.mir.get(key))).value;
+  const mir = structuredClone(analyzed.value.mir.get(key));
   const exits = mir.blocks.map(block => block.terminator).filter(term => term.kind === "return");
   const natural = exits.find(term => term.tir.node === source.root.id);
   const consumer = exits.find(term => term.tir.node !== source.root.id);

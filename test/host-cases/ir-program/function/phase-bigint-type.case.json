@@ -1,1 +1,0 @@
-{"name":"phase-bigint-type","level":"function","rule":"Complete in-memory Typed chapter projected through the independent type/signature image, retaining all unaffected syntax, qualification and literal values","input":"test/host-cases/ir-program/function/phase-bigint-type.input.json","expected":"test/host-cases/ir-program/function/phase-bigint-type.expected.json"}

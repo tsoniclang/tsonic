@@ -1,4 +1,4 @@
-import type { InvariantFailure, TextParseResult, Violation } from "../diag/contract.js";
+import type { InvariantFailure, Violation } from "../diag/contract.js";
 import type {
   BlockId,
   BodyId,
@@ -13,9 +13,9 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorExecutionRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
-import type { InferenceDeclaration, IteratorCallDecision, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { InferenceDeclaration, IteratorCallDecision, LogicalCapture } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { FailureKind } from "../ir-infer/contract.js";
@@ -471,20 +471,6 @@ export type MirCopyResult<Value, Failure> =
   { readonly kind: "copied"; readonly value: Value } | Failure;
 export type MirCopyRecord<Stop extends object, Failure extends MirCopyRefusal<Stop>> =
   <Value>(fields: number, build: () => MirCopyResult<Value, Failure>) => MirCopyResult<Value, Failure>;
-export interface MirConstantKeyWork<Stop extends object, Failure extends MirCopyRefusal<Stop>> {
-  readonly work: (count: number) => Failure | null;
-  readonly record: MirCopyRecord<Stop, Failure>;
-  readonly bindings: (bindings: BindingVector) => MirCopyResult<BindingVector, Failure>;
-  readonly artifact: (bindings: ArtifactBindings) => Failure | null;
-}
-export interface MirConstantKeyImage {
-  readonly type: TyId;
-  readonly value: MirConstantValue;
-  readonly key: string | null;
-}
-export type ProjectMirConstantKey = <Stop extends object, Failure extends MirCopyRefusal<Stop>>(
-  type: () => TyId, read: () => MirConstantValue, admission: MirConstantKeyWork<Stop, Failure>,
-) => MirCopyResult<MirConstantKeyImage, Failure>;
 export interface MirKeyedConstant extends MirConstant {
   readonly key: string;
 }
@@ -529,21 +515,6 @@ export type ProjectMirValues = <Stop extends object, Failure extends MirCopyRefu
 ) => MirValueProjection<Stop, Failure>;
 export type MirLocalOwnership = "body" | "external" | "undecided";
 export type LocalOwnershipOfMir = (mode: MirLocalStorageMode) => MirLocalOwnership;
-export type PrintMir = (body: MirBody) => string;
-export type ParseMir = (text: string) => TextParseResult<MirBody>;
-export type ParseMirArrayPlan = (text: string, offset: number) => TextParseResult<MirArrayPlanText>;
-export type WriteMirArrayPlan = (plan: NativeArrayPlan, write: (text: string) => void) => void;
-export type CreateMirArrayPlanCodec = () => MirArrayPlanCodec;
-
-export interface MirArrayPlanCodec {
-  readonly parse: ParseMirArrayPlan;
-  readonly write: WriteMirArrayPlan;
-}
-
-export interface MirArrayPlanText {
-  readonly value: NativeArrayPlan;
-  readonly end: number;
-}
 // The limit of one body's verification. Preparation and verification share the same account.
 // Source root and child slots, occurrence records, candidate inventory rows and control-edge walks
 // are admitted before their corresponding reads. Literal validation charges each rational remainder

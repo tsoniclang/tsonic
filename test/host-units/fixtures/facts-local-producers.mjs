@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { publicationFixture } from "./program-publication.mjs";
 import { verifyRelationalArena } from "../../../packages/host/dist/ir-facts/verify-relations.js";
-import { verifyFacts, printFacts, parseFacts } from "../../../packages/host/dist/ir-facts/index.js";
-import { instantiate } from "../../../packages/host/dist/ir-program/index.js";
-import { ProgramWork } from "../../../packages/host/dist/ir-program/work.js";
+import { verifyFacts } from "../../../packages/host/dist/ir-facts/index.js";
 import { accountFailure, refuseAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { verificationAccount, verificationStops } from "./facts-verification.mjs";
 
@@ -39,9 +37,6 @@ export async function localProducerCases(suite) {
       assert.deepEqual(checked(input), { kind: "complete", violations: [], codeValues: null });
       assert.deepEqual(verifyFacts(input.facts, input.selected.mir, input.context, verificationAccount()), { kind: "complete", violations: [] });
       assert.equal(input.facts.arena.origins.length, 0, "a scalar local location creates no reference value origins");
-      const text = printFacts(input.facts);
-      assert.deepEqual(parseFacts(text), { kind: "parsed", value: input.facts });
-      assert.equal(parseFacts(text.replace("local=LocalRef(", "slot=LocalRef(")).kind, "invalid-text");
       input.owner = { kind: "summary", key: { kind: "body", execution: input.facts.execution } };
       input.context.arenaOf = () => input.facts.arena;
       assert.deepEqual(checked(input), { kind: "complete", violations: [], codeValues: null }, "a body Summary retains the actual same selected source-local authority");
@@ -84,7 +79,6 @@ export async function localProducerCases(suite) {
       other.id = 1;
       input.facts.arena.producers.push(other);
       assert.equal(checked(input).violations.some(row => row.rule === "producer-unique"), true);
-      assert.deepEqual(parseFacts(printFacts(original)), { kind: "parsed", value: original });
     }
   });
 
@@ -99,38 +93,4 @@ export async function localProducerCases(suite) {
     const unread = new Proxy({}, { get() { assert.fail("No input read follows the original local refusal."); } });
     assert.equal(verifyRelationalArena(unread, unread, unread, account), refusal);
   });
-
-  await suite.test("Program borrows immutable qualified local subjects without creating another producer", () => {
-    const input = fixture();
-    const result = projectFixtureProgram({ index: input.index, modules: [input.module] }, {
-      table: input.index.types, types: [0], signatures: [0],
-    });
-    const facts = result.modules[0].bodies.find(row => row.kind === "selected").facts[0];
-    assert.equal(facts.arena.producers === input.facts.arena.producers, true);
-    assert.equal(facts.arena.producers[0].local === input.local, true);
-    assert.equal(facts.arena.contexts[0].captures[0].cell, 0, "cell binding remains separately supplied, never inferred from the location");
-    const seedWork = 121;
-    const seedRecords = 61;
-    const limits = { ...ProgramWork.state(input.programContext.resources).limits, maximumCreatedRecords: seedRecords };
-    const reference = { kind: "facts", body: input.bodyId, provided: 0 };
-    const bindings = input.instance.bindings.bindings;
-    const select = maximumWork => instantiate(input.index, input.module, reference, bindings, { ...limits, maximumWork });
-    const exact = seedWork + 4;
-    for (let maximum = 0; maximum < exact; maximum += 1) {
-      const stopped = select(maximum);
-      assert.equal(stopped.kind, "resource-limit", `work cap ${maximum}`);
-      assert.deepEqual(stopped, { kind: "resource-limit", dimension: "work", maximum });
-    }
-    const selected = select(exact);
-    assert.equal(selected.kind, "instantiated");
-    assert.equal(selected.artifact.facts === input.facts, true);
-    assert.equal(selected.artifact.facts.arena.producers === input.facts.arena.producers, true);
-    assert.equal(selected.types === input.index.types, false);
-    assert.deepEqual(selected.types, input.index.types);
-    const stopped = instantiate(input.index, input.module, reference, bindings,
-      { ...limits, maximumWork: exact, maximumCreatedRecords: seedRecords - 1 });
-    assert.equal(stopped.kind, "resource-limit");
-    assert.deepEqual(stopped, { kind: "resource-limit", dimension: "created-records", maximum: seedRecords - 1 });
-  });
 }
-import { projectFixtureProgram } from "./program-executions.mjs";

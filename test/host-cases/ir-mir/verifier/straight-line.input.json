@@ -133,6 +133,51 @@
     ]
   ],
   "bodies": [
-    "MirBody(body=body:\"B[D[M[P[p];m];run];function;0]\", bindings=parametric(), entries=[MirEntry(provided=0, block=b:0)], locals=[], constants=[], places=[], blocks=[MirBlock(origin=Origin(module=mod:\"M[P[p];m]\", start=0, length=0, derived=[]), tir=NodeRef(body=body:\"B[D[M[P[p];m];run];function;0]\", node=n:0), id=b:0, statements=[], terminator=return(origin=Origin(module=mod:\"M[P[p];m]\", start=0, length=0, derived=[]), tir=NodeRef(body=body:\"B[D[M[P[p];m];run];function;0]\", node=n:1), value=null))], result=t:0)\n"
+    {
+      "body": "B[D[M[P[p];m];run];function;0]",
+      "bindings": {
+        "kind": "parametric"
+      },
+      "entries": [
+        {
+          "provided": 0,
+          "block": 0
+        }
+      ],
+      "locals": [],
+      "constants": [],
+      "places": [],
+      "blocks": [
+        {
+          "origin": {
+            "module": "M[P[p];m]",
+            "start": 0,
+            "length": 0,
+            "derived": []
+          },
+          "tir": {
+            "body": "B[D[M[P[p];m];run];function;0]",
+            "node": 0
+          },
+          "id": 0,
+          "statements": [],
+          "terminator": {
+            "origin": {
+              "module": "M[P[p];m]",
+              "start": 0,
+              "length": 0,
+              "derived": []
+            },
+            "tir": {
+              "body": "B[D[M[P[p];m];run];function;0]",
+              "node": 1
+            },
+            "kind": "return",
+            "value": null
+          }
+        }
+      ],
+      "result": 0
+    }
   ]
 }

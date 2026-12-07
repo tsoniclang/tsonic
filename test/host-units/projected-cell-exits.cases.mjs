@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
-import { parseFacts, parseSummary, printFacts, printSummary, verifyFacts, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
+import { verifyFacts, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyCells } from "../../packages/host/dist/ir-facts/verify-cells.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -65,11 +65,10 @@ export async function checkReceiverFieldExits() {
     assert.deepEqual(selected.contentsOnReturn, [{ target: id, value: expected.onReturn }]);
     assert.deepEqual(selected.contentsOnUnwind, writesBeforeEveryExit ? selected.contentsOnReturn : []);
     assert.deepEqual(selected.completionCells, []);
-    const parsed = parseSummary(printSummary(selected));
-    assert.equal(parsed.kind, "parsed");
+    const parsed = structuredClone(selected);
     const resources = () => ({ account: createAccount(limits), conditionRefusal: { kind: "refused", diagnostics: [] } });
-    verifyCompleted(verifySummary(parsed.value, actual.verification, resources()));
-    const crossed = { ...parsed.value, contentsOnUnwind: writesBeforeEveryExit ? [] : parsed.value.contentsOnReturn };
+    verifyCompleted(verifySummary(parsed, actual.verification, resources()));
+    const crossed = { ...parsed, contentsOnUnwind: writesBeforeEveryExit ? [] : parsed.contentsOnReturn };
     const refused = verifySummary(crossed, actual.verification, resources());
     assert.equal(refused.kind, "complete");
     assert.equal(refused.violations.some(finding => finding.rule === "summary-finite" && finding.site.cell === id), true);
@@ -107,28 +106,26 @@ export async function checkReturningField() {
     const original = [...actual.facts.values()].find(facts => facts.execution === factory.key.execution);
     assert.equal(original !== undefined, true);
     const graph = actual.mir.get(instanceKey(original.execution.instance));
-    const decoded = parseFacts(printFacts(original));
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(decoded.value === original, false);
-    verifyCompleted(verifyFacts(decoded.value, graph, actual.verification, createAccount(limits)));
-    const decodedSummary = parseSummary(printSummary(factory));
-    assert.equal(decodedSummary.kind, "parsed");
+    const decoded = structuredClone(original);
+    assert.equal(decoded === original, false);
+    verifyCompleted(verifyFacts(decoded, graph, actual.verification, createAccount(limits)));
+    const decodedSummary = structuredClone(factory);
     const resources = () => ({ account: createAccount(limits), conditionRefusal: { kind: "refused", diagnostics: [] } });
-    verifyCompleted(verifySummary(decodedSummary.value, actual.verification, resources()));
+    verifyCompleted(verifySummary(decodedSummary, actual.verification, resources()));
     const absentWitness = { ...actual.verification, projectedExitOf: () => null };
-    assert.equal(verifySummary(decodedSummary.value, absentWitness, resources()).violations
+    assert.equal(verifySummary(decodedSummary, absentWitness, resources()).violations
       .some(row => row.rule === "summary-finite"), true);
     for (const changed of [
-      { ...decodedSummary.value, contentsOnReturn: [] },
-      { ...decodedSummary.value, contentsOnUnwind: decodedSummary.value.contentsOnReturn },
-      { ...decodedSummary.value, completionCells: [] },
-      { ...decodedSummary.value, arena: { ...decodedSummary.value.arena, cells: [] } },
+      { ...decodedSummary, contentsOnReturn: [] },
+      { ...decodedSummary, contentsOnUnwind: decodedSummary.contentsOnReturn },
+      { ...decodedSummary, completionCells: [] },
+      { ...decodedSummary, arena: { ...decodedSummary.arena, cells: [] } },
     ]) {
       const refused = verifySummary(changed, actual.verification, resources());
       assert.equal(refused.kind, "complete");
       assert.equal(refused.violations.some(row => row.rule === "summary-finite"), true);
     }
-    const preserved = decodedSummary.value;
+    const preserved = decodedSummary;
     const other = preserved.arena.origins.find(row => row.kind === "complete" && row.producers.length === 0 && !row.includesAbsence);
     assert.equal(other === undefined, false);
     for (const altered of [
@@ -144,12 +141,12 @@ export async function checkReturningField() {
     const bodyCell = bodyProof[0].row;
     assert.equal(bodyCell.role.anchor.kind, "completion");
     assert.equal(bodyCell.role.anchor.exit, "return");
-    const bodyAbsence = { ...decoded.value, arena: possiblyAbsent(decoded.value.arena, bodyCell.role.anchor.value) };
+    const bodyAbsence = { ...decoded, arena: possiblyAbsent(decoded.arena, bodyCell.role.anchor.value) };
     const rejectedBody = verifyFacts(bodyAbsence, graph, actual.verification, createAccount(limits));
     assert.equal(rejectedBody.kind, "complete");
     assert.equal(rejectedBody.violations.some(row => row.rule === "cell-occurrence-resolves" && row.site.kind === "cell"
       && row.site.cell === bodyCell.id), true);
-    const without = { ...decoded.value, origins: { ...decoded.value.origins, exitContents: { onReturn: [], onUnwind: [] } } };
+    const without = { ...decoded, origins: { ...decoded.origins, exitContents: { onReturn: [], onUnwind: [] } } };
     assert.equal(verifyFacts(without, graph, actual.verification, createAccount(limits)).violations
       .some(row => row.rule === "cell-role-resolves"), true);
     const elected = succeed(publishHostProgram(input, typed, actual, account));
@@ -222,9 +219,8 @@ export async function checkReturnedConstructionField() {
   const { actual } = await stage(input);
   const summary = [...actual.summaries.values()].map(answer => answer.value).find(value => !("kind" in value)
     && value.completionCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
-  const decoded = parseSummary(printSummary(summary));
-  assert.equal(decoded.kind, "parsed");
-  const candidate = decoded.value;
+  const decoded = structuredClone(summary);
+  const candidate = decoded;
   const [result] = candidate.completionCells;
   const cell = candidate.arena.cells[result.cell];
   assert.equal(cell.role.anchor.kind, "completion");
@@ -261,9 +257,8 @@ export async function checkCrossedReferent() {
   const input = await specimen("let peer:Box; peer = new Box(); peer.flag = choice; item.flag = choice;", "const item = make(choice);");
   const { actual } = await stage(input);
   const factory = factoryOf([...actual.summaries.values()].map(answer => answer.value).filter(value => !("kind" in value)));
-  const decoded = parseSummary(printSummary(factory));
-  assert.equal(decoded.kind, "parsed");
-  const candidate = decoded.value;
+  const decoded = structuredClone(factory);
+  const candidate = decoded;
   const returned = candidate.arena.origins[candidate.result];
   const peer = candidate.arena.origins.find(row => row.id !== returned.id && row.kind === "complete" && !row.includesAbsence
     && row.producers.length === 1 && candidate.arena.producers[candidate.arena.boundProducers[row.producers[0]].producer].kind === "allocation");

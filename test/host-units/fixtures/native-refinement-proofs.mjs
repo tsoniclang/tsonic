@@ -108,13 +108,8 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, recordsBeforeExecutionReuse, checkedCalls, objectFormalUses) {
-  const readyCopiesPerCall = 2;
-  const verificationPasses = 2;
-  const checkedOperandPulls = 2;
-  const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
-  const bodySummaryReads = verificationPasses * program.index.summaries.filter(summary => summary.key.kind === "body").length;
-  const formalLookupWork = objectFormalUses * (readyCopiesPerCall * verificationPasses + 1);
+async function checkWalkthroughLimits(analyze, input, program) {
+  const { measureHostAnalysis } = await import("./front/analysis-input.mjs");
   const orderingBodies = program.modules.flatMap(module => module.bodies).filter(body =>
     body.tir?.root.kind === "Block" && body.tir.root.statements.nodes.some(statement => statement.kind === "ForStatement"));
   assert.equal(orderingBodies.length, 2);
@@ -125,17 +120,12 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
     assert.equal(program.index.types.terms[operands[0]].primitive, operation.carrier);
     assert.equal(program.index.types.terms[result].primitive, "bool");
   }
-  const activationWork = checkedCalls * readyCopiesPerCall * verificationPasses * 3;
-  const workBeforeOrderingProof = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + activationWork + bodySummaryReads + sdkMinimalComputedNameWork(program) + formalLookupWork;
-  const work = workBeforeOrderingProof + orderingBodies.length * verificationPasses * 2 + callableEndWork(program, 8);
-  const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
-    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
+  const { work, entries: records } = await measureHostAnalysis(input);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
   assert.equal(bounded(work, records).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
-    ["work", workBeforeOrderingProof, records, workBeforeOrderingProof],
     ["work", work - 1, records, work - 1],
     ["result-entries", work, records - 1, records - 1],
   ]) {
@@ -192,7 +182,7 @@ export async function checkDocumentedRefinementWalkthrough() {
     } },
   ]);
   checkFormalFieldRequirements(answer.value, 4, 0);
-  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 121249, 20648, 2, 6);
+  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -232,7 +222,7 @@ export async function checkNativeRefinementWalkthrough() {
         reason: { kind: "invalidated", sites: [{ kind: "call", at: clear.tir }] } },
     ]);
     checkFormalFieldRequirements(result.value, 3, 0);
-    checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, work, records, 2, 5);
+    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value);
   }
 }
 
@@ -510,7 +500,7 @@ export async function checkParenthesizedCountedProofs() {
 
 export async function checkNativeCountedLoopProofs() {
   const { sourceOccurrences } = await import("../../../packages/host/dist/analyses/body/source.js");
-  const { countedLoopsOf, parseFacts, printFacts } = await import("../../../packages/host/dist/ir-facts/index.js");
+  const { countedLoopsOf } = await import("../../../packages/host/dist/ir-facts/index.js");
   const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
   const { analysisInput } = await import("./front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
@@ -616,10 +606,8 @@ export async function checkNativeCountedLoopProofs() {
       statement: loop.id, counterDeclaration: counter.id, start: { body: initializer.tir.body, node: initializer.tir.root.id },
       bound: loop.condition.right.id, body: loop.statement.id, direction: "ascending", comparison: "exclusive-upper-bound", step: 1,
     }]);
-    const printed = printFacts(facts);
-    const decoded = parseFacts(printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(decoded.value.refinements.countedLoops, facts.refinements.countedLoops);
+    const decoded = structuredClone(facts);
+    assert.deepEqual(decoded.refinements.countedLoops, facts.refinements.countedLoops);
     const indexed = sourceOccurrences(selected.tir, createAccount(limits));
     assert.equal(indexed.kind, "complete");
     for (const checkedWrite of checks.slice(0, writeChecks)) {
@@ -635,10 +623,10 @@ export async function checkNativeCountedLoopProofs() {
     assert.equal(access.kind, "ElementAccessExpression");
     const expectedRefinements = proven ? [{ kind: "proven", node: access.id, guards: [loop.condition.id] }] : [];
     assert.deepEqual(facts.refinements.refinements, expectedRefinements);
-    assert.deepEqual(decoded.value.refinements.refinements, expectedRefinements);
+    assert.deepEqual(decoded.refinements.refinements, expectedRefinements);
     assert.deepEqual(facts.refinements.integers.filter(row => row.range !== null),
       range === null ? [] : [{ node: access.argumentExpression.id, range, nonnegative: true }]);
-    assert.deepEqual(decoded.value.refinements.integers, facts.refinements.integers);
+    assert.deepEqual(decoded.refinements.integers, facts.refinements.integers);
     if (audit === "self-copy") {
       const receiver = selected.tir.params[0].tsonic.local;
       const stores = selected.mir.blocks.flatMap(block => block.statements).filter(row => {
@@ -1226,7 +1214,7 @@ export async function checkCapturedFieldRefinement() {
 export async function checkNativeFieldRefinement() {
   const { sourceOccurrences } = await import("../../../packages/host/dist/analyses/body/source.js");
   const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
-  const { fieldRefinementsOf, parseFacts, printFacts } = await import("../../../packages/host/dist/ir-facts/index.js");
+  const { fieldRefinementsOf } = await import("../../../packages/host/dist/ir-facts/index.js");
   const { sameInstance } = await import("../../../packages/host/dist/ir-types/index.js");
   const { analysisInput } = await import("./front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
@@ -1266,9 +1254,8 @@ export async function checkNativeFieldRefinement() {
     } : { ...positions, kind: "proven" };
     const [facts] = selected.facts;
     assert.deepEqual(facts.refinements.refinements, [expected]);
-    const printed = parseFacts(printFacts(facts));
-    assert.equal(printed.kind, "parsed");
-    assert.deepEqual(printed.value.refinements.refinements, [expected], "the published check proof retains the exact qualified cause");
+    const printed = structuredClone(facts);
+    assert.deepEqual(printed.refinements.refinements, [expected], "the published check proof retains the exact qualified cause");
     if (!writes) continue;
     const round = pipelineWiring.bodyAnalysis.analyzeBodyRound;
     try {

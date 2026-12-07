@@ -6,7 +6,6 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
-import { printMir, parseMir } from "../../packages/host/dist/ir-mir/index.js";
 
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
@@ -41,9 +40,8 @@ test("ordered comparisons preserve both native integer domains and their operand
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
   for (const [name, operator, left, right] of [["left", "<", "int64", "int32"], ["right", ">", "int32", "int64"]]) {
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
-    const decoded = parseMir(printMir(body.mir));
-    assert.equal(decoded.kind, "parsed");
-    const binary = decoded.value.blocks.flatMap(block => block.statements).filter(statement =>
+    const decoded = structuredClone(body.mir);
+    const binary = decoded.blocks.flatMap(block => block.statements).filter(statement =>
       statement.kind === "assign" && statement.value.kind === "binary");
     assert.equal(binary.length, 1);
     const { decision } = binary[0].value.operation;

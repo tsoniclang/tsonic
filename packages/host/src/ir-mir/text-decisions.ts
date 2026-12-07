@@ -16,10 +16,10 @@ import type {
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { ForwardedCallee, ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
-import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart } from "../ir-infer/contract.js";
 import type { ArgumentConversion } from "../ir-infer/contract.js";
 import type { IteratorCallDecision } from "../ir-infer/contract.js";
-import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
+import { choice, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
 import type { ScalarWires } from "./text.js";
 import type { Wire } from "./text.js";
 
@@ -57,7 +57,6 @@ export interface DecisionWires {
   readonly accessorWire: Wire<TirAccessorApplication>;
   readonly selectionWire: Wire<MemberSelection>;
   readonly operationWire: Wire<TypedOperation>;
-  readonly restArrayPlan: Wire<NativeArrayPlan>;
 }
 
 export function createDecisionWires(scalars: ScalarWires): DecisionWires {
@@ -847,9 +846,5 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, indirectCalleeWire, virtualCalleeWire, iteratorCallWire, endpointWire, accessorWire, selectionWire, operationWire, restArrayPlan };
-}
-
-export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {
-  return createDecisionWires(createScalarWires()).restArrayPlan;
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, indirectCalleeWire, virtualCalleeWire, iteratorCallWire, endpointWire, accessorWire, selectionWire, operationWire };
 }

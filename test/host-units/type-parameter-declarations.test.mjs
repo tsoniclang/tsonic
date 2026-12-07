@@ -78,19 +78,6 @@ test("canonical scope order and family authority do not follow declaration spell
     () => null).violations.length, 2);
 });
 
-test("the Types codec retains declarations and reject retired identity records", () => {
-  const current = fixture();
-  const table = types.viewTypes(current.interner);
-  const document = types.printTypes(table);
-  assert.equal(document.includes("TypeParameterIdentity("), false);
-  assert.equal(document.includes("identity="), false);
-  assert.deepEqual(types.parseTypes(document), { kind: "parsed", value: table });
-  const retired = `TypeParameterIdentity(owner=def:${JSON.stringify(alias)}, index=0)`;
-  assert.equal(document.includes(`parameter=def:${JSON.stringify(outer)}`), true);
-  assert.equal(types.parseTypes(document.replace(`parameter=def:${JSON.stringify(outer)}`, `parameter=${retired}`)).kind, "invalid-text");
-  assert.equal(types.parseTypes(document.replace("TypeParameter(declaration=", `TypeParameter(identity=${retired}, declaration=`)).kind, "invalid-text");
-});
-
 test("publication and transport preserve sole declarations through type permutations and genuine original resource cuts", () => {
   const build = reverse => {
     const interner = types.createTypeInterner();

@@ -77,7 +77,6 @@ test("an exact intrinsic alias marker round trips but cannot close an executable
   const selected = table.terms[identity(applied)];
   assert.equal(selected.kind, "literal");
   assert.deepEqual(selected.value, { kind: "string", value: "MIXED" });
-  assert.deepEqual(fixture.types.parseTypes(fixture.types.printTypes(table)), { kind: "parsed", value: table });
   const verify = alias => verifyTypeReferences(table, [{ type: identity(alias), site: { kind: "local", body: module.bodies[0].body, local: 0 } }],
     [], { spent: 0, maximum: 1000, exhausted: false });
   assert.deepEqual(verify(ordinary), []);

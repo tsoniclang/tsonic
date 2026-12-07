@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { verificationStops } from "./facts-verification.mjs";
 
 export async function applySummaryCases(suite) {
-  const { applySummary, summaryEquals, printSummary, parseSummary } = await import("../../../packages/host/dist/ir-facts/index.js");
+  const { applySummary, summaryEquals } = await import("../../../packages/host/dist/ir-facts/index.js");
   const flow = await import("../../../packages/host/dist/dataflow/index.js");
   const ids = await import("../../../packages/host/dist/ids/index.js");
   const module = ids.encodeModuleId({ package: ids.encodePackageId("summary-application"), path: "main.ts" });
@@ -194,14 +194,9 @@ export async function applySummaryCases(suite) {
     const original = populated().summary;
     const account = () => limits().account;
     assert.equal(complete(summaryEquals(original, structuredClone(original), account())), true);
-    const encoded = printSummary(original);
-    const decoded = parseSummary(encoded);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printSummary(decoded.value), encoded);
-    assert.equal(complete(summaryEquals(original, decoded.value, account())), true);
     const sparse = populated().summary;
-    sparse.arena.cells = new Array(1);
-    assert.throws(() => printSummary(sparse), TypeError);
+    sparse.arena.cells = new Array(original.arena.cells.length);
+    assert.throws(() => summaryEquals(sparse, original, account()), /actual dense rows/u);
     for (const mutate of [
       value => { value.key.execution.provided = 1; },
       value => { value.signature = 1; },

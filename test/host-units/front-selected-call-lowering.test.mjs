@@ -654,9 +654,7 @@ export function fromType(): boolean { return select<Flag>(); }
     nodeExists: reference => reference.kind === "item" && authoredHeaders.get(reference.value.owner) === reference.value.node,
     localExists: () => false,
   }), []);
-  const decodedTypes = types.parseTypes(types.printTypes(table));
-  assert.equal(decodedTypes.kind, "parsed");
-  assert.deepEqual(decodedTypes.value, table);
+
 
   const [inferred, explicit] = consumer.raw.calls;
   const candidateOf = call => consumer.raw.types.candidates[call.candidates].candidates[0];

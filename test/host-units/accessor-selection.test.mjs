@@ -243,7 +243,7 @@ for (const [access, sourceText] of accesses) {
     }
     if (access !== "read-write") return;
     const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-    const { parseFacts, printFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+    const { verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
     const source = captureSourceBarrier(input);
     assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
     const account = createAccount(input.limits.dataflow);
@@ -259,20 +259,17 @@ for (const [access, sourceText] of accesses) {
     }
     const actual = [...analysis.value.facts.values()].find(row => row.execution.instance.body === selected.instance.body);
     assert.ok(actual);
-    const encoded = printFacts(actual);
-    const decoded = parseFacts(encoded);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printFacts(decoded.value), encoded);
+    const decoded = structuredClone(actual);
     const graph = analysis.value.verification.mirBody(actual.execution.instance);
     assert.ok(graph);
     const verify = facts => verifyFacts(facts, graph, analysis.value.verification, createAccount(input.limits.dataflow));
-    assert.deepEqual(verify(decoded.value), { kind: "complete", violations: [] });
-    const boundaries = decoded.value.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
+    assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
+    const boundaries = decoded.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
     const [getter, setter] = boundaries;
     assert.deepEqual(boundaries.map(row => row.callee.role), roles);
     assert.equal(getter.at.node, setter.at.node);
     assert.notEqual(getter.callee.block, setter.callee.block);
-    const crossed = { ...decoded.value, arena: { ...decoded.value.arena, producers: decoded.value.arena.producers.map(row =>
+    const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
       row !== setter ? row : { ...row, callee: { ...row.callee, block: getter.callee.block } }) } };
     const rejected = verify(crossed);
     assert.equal(rejected.kind, "complete");
@@ -378,16 +375,13 @@ test("actual class accessor occurrences demand their own reached execution and p
         assert.deepEqual(forwarded, argument.operand);
       }
     }
-    const encoded = mir.printMir(selected.mir);
-    const decoded = mir.parseMir(encoded);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(mir.printMir(decoded.value), encoded);
+    const decoded = structuredClone(selected.mir);
     const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
       limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
       declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
       bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    assert.deepEqual(mir.verifyMir(decoded.value, context), { kind: "complete", violations: [] });
-    const removed = { ...decoded.value, blocks: decoded.value.blocks.map(row => {
+    assert.deepEqual(mir.verifyMir(decoded, context), { kind: "complete", violations: [] });
+    const removed = { ...decoded, blocks: decoded.blocks.map(row => {
       const { terminator } = row;
       return terminator.kind === "call" && terminator.callee.kind === "accessor" ? {
         ...row, terminator: { kind: "goto", origin: terminator.origin, tir: terminator.tir, target: terminator.next },
@@ -399,11 +393,11 @@ test("actual class accessor occurrences demand their own reached execution and p
     assert.ok(completion);
     assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === completion.id), true);
     if (owner === "run" && calls.length === 1) {
-      const inputPlace = decoded.value.places.find(place => place.base.kind === "local"
-        && decoded.value.locals[place.base.local].role.kind === "parameter");
+      const inputPlace = decoded.places.find(place => place.base.kind === "local"
+        && decoded.locals[place.base.local].role.kind === "parameter");
       assert.ok(inputPlace);
       assert.notEqual(completion.terminator.value.place, inputPlace.id);
-      const wrong = { ...decoded.value, blocks: decoded.value.blocks.map(row => row.id !== completion.id ? row : {
+      const wrong = { ...decoded, blocks: decoded.blocks.map(row => row.id !== completion.id ? row : {
         ...row, terminator: { ...row.terminator, value: { kind: "place", place: inputPlace.id } },
       }) };
       const rejected = mir.verifyMir(wrong, context);
@@ -477,10 +471,9 @@ test("discarding an expression still requires its reached accessor effects", () 
       limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
       declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
       bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
-    const decoded = mir.parseMir(mir.printMir(selected.mir));
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(mir.verifyMir(decoded.value, context), { kind: "complete", violations: [] });
-    const removed = { ...decoded.value, blocks: decoded.value.blocks.map(row => {
+    const decoded = structuredClone(selected.mir);
+    assert.deepEqual(mir.verifyMir(decoded, context), { kind: "complete", violations: [] });
+    const removed = { ...decoded, blocks: decoded.blocks.map(row => {
       const { terminator } = row;
       return terminator.kind === "call" && terminator.callee.kind === "accessor" ? {
         ...row, terminator: { kind: "goto", origin: terminator.origin, tir: terminator.tir, target: terminator.next },
@@ -489,9 +482,9 @@ test("discarding an expression still requires its reached accessor effects", () 
     const absent = mir.verifyMir(removed, context);
     assert.equal(absent.kind, "complete");
     assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact"), true, expression);
-    const successor = decoded.value.blocks.find(row => row.terminator.kind === "return");
+    const successor = decoded.blocks.find(row => row.terminator.kind === "return");
     assert.ok(successor);
-    const crossed = { ...removed, blocks: removed.blocks.map((row, position) => row === decoded.value.blocks[position] ? row : {
+    const crossed = { ...removed, blocks: removed.blocks.map((row, position) => row === decoded.blocks[position] ? row : {
       ...row, terminator: { ...row.terminator, tir: successor.terminator.tir, origin: successor.terminator.origin },
     }) };
     const skipped = mir.verifyMir(crossed, context);
@@ -502,7 +495,7 @@ test("discarding an expression still requires its reached accessor effects", () 
 
 test("a native string key retains its immutable value through the actual call without allocating", async () => {
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { parseSummary, printSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
   const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
@@ -542,15 +535,14 @@ test("a native string key retains its immutable value through the actual call wi
     { account: createAccount(input.limits.dataflow), conditionRefusal });
   for (const [summary, producer, forged] of [[key, produced, { text: "other" }],
     [caller, forwarded, { kind: "created-call-result" }]]) {
-    const decoded = parseSummary(printSummary(summary));
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(verify(decoded.value), { kind: "complete", violations: [] });
-    const crossed = { ...decoded.value, arena: { ...decoded.value.arena, producers: decoded.value.arena.producers.map(row =>
+    const decoded = structuredClone(summary);
+    assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
+    const crossed = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
       row.id === producer.id ? { ...row, ...forged } : row) } };
     const rejected = verify(crossed);
     assert.equal(rejected.kind, "complete");
     assert.equal(rejected.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
-    const missing = verify(decoded.value, { ...analysis.value.verification, arenaOf: () => null });
+    const missing = verify(decoded, { ...analysis.value.verification, arenaOf: () => null });
     assert.equal(missing.kind, "complete");
     assert.equal(missing.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
   }
@@ -686,9 +678,8 @@ test("a caught RHS failure cannot rejoin its accessor setter with the original g
   const changed = { ...body, blocks: body.blocks.map(row => row !== handler ? row : {
     ...row, terminator: { kind: "goto", target: setter.id, origin: handler.terminator.origin, tir: handler.terminator.tir },
   }) };
-  const parsed = mir.parseMir(mir.printMir(changed));
-  assert.equal(parsed.kind, "parsed");
-  const verified = mir.verifyMir(parsed.value, context);
+  const parsed = structuredClone(changed);
+  const verified = mir.verifyMir(parsed, context);
   assert.equal(verified.kind, "complete");
   assert.equal(verified.violations.some(finding => finding.rule === "accessor-path-exact" && finding.site.block === setter.id), true);
 });
@@ -945,9 +936,8 @@ test("accessor result operands stay exact through returned operations and call a
       declarationOf: typed.value.declarationOf, bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner,
       bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
     const decode = graph => {
-      const parsed = mir.parseMir(mir.printMir(graph));
-      assert.equal(parsed.kind, "parsed", expression);
-      return parsed.value;
+      const parsed = structuredClone(graph);
+      return parsed;
     };
     const original = decode(selected.mir);
     assert.deepEqual(mir.verifyMir(original, context), { kind: "complete", violations: [] }, expression);

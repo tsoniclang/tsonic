@@ -5,7 +5,7 @@ import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js"
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { parseSummary, printSummary, staticInitializationOf, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
+import { staticInitializationOf, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
 import { verifyRelationalArena } from "../../packages/host/dist/ir-facts/verify-relations.js";
 import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
@@ -399,17 +399,16 @@ test("the same base constructor dispatches through the actual lexical or reached
   const holder = graph.places[point.place].base.place;
   const sample = stable.origins.points.find(row => row.point.block === block && row.point.statement === statement && row.place === holder);
   assert.ok(sample);
-  const decoded = parseSummary(printSummary(required));
-  assert.equal(decoded.kind, "parsed");
-  const checkedCopy = verifySummary(decoded.value, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  const decoded = structuredClone(required);
+  const checkedCopy = verifySummary(decoded, verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
   assert.equal(checkedCopy.kind, "complete");
   assert.deepEqual(checkedCopy.violations.map(row => row.rule), []);
-  const foreignTableOwner = verifySummary(decoded.value, { ...verification, summaryOf(key) {
-    return key === decoded.value.key ? { ...required, key: ordinary.target, initialization: decoded.value.initialization } : verification.summaryOf(key);
+  const foreignTableOwner = verifySummary(decoded, { ...verification, summaryOf(key) {
+    return key === decoded.key ? { ...required, key: ordinary.target, initialization: decoded.initialization } : verification.summaryOf(key);
   } }, { account: createAccount(input.limits.dataflow), conditionRefusal });
   assert.equal(foreignTableOwner.kind, "complete");
   assert.equal(foreignTableOwner.violations.some(row => row.rule === "initialization-rows-exact"), true);
-  const checkedNeed = (context, meter) => verifyInitialization(decoded.value, context, { account: meter, conditionRefusal });
+  const checkedNeed = (context, meter) => verifyInitialization(decoded, context, { account: meter, conditionRefusal });
   const full = createAccount(input.limits.dataflow);
   assert.deepEqual(checkedNeed(verification, full).violations, []);
   const requiredIndex = required.initialization.points.indexOf(point);
@@ -571,9 +570,8 @@ test("constructed fields carry their actual reference values through the selecte
         account: createAccount(input.limits.dataflow), conditionRefusal,
       });
       assert.deepEqual(verify(actual).violations, []);
-      const parsed = parseSummary(printSummary(actual));
-      assert.equal(parsed.kind, "parsed");
-      assert.deepEqual(verify(parsed.value).violations, []);
+      const parsed = structuredClone(actual);
+      assert.deepEqual(verify(parsed).violations, []);
       const crossedValue = { ...actual, contentsOnReturn: [{ ...first, value: second.value }, second] };
       const rows = actual.arena.origins;
       const crossedPayload = { ...actual, arena: { ...actual.arena, origins: rows.map(row => row.id === first.value
@@ -684,17 +682,16 @@ test("an escaping handle keeps a deferred field read on its saved computation in
     const { verification, summaries } = analyzed.value;
     const original = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
       && verification.tirBody(summary.key.execution.instance).owner.endsWith(";make]"));
-    const decoded = parseSummary(printSummary(original));
-    assert.equal(decoded.kind, "parsed");
-    const table = decoded.value.initialization;
+    const decoded = structuredClone(original);
+    const table = decoded.initialization;
     const held = table.points.filter(point => point.kind === "drive-field-need");
     const index = table.points.indexOf(held[0]);
-    const verify = (points, rows = table.rows) => verifySummary({ ...decoded.value, initialization: { ...table, points, rows } },
+    const verify = (points, rows = table.rows) => verifySummary({ ...decoded, initialization: { ...table, points, rows } },
       verification, { account: createAccount(input.limits.dataflow), conditionRefusal });
     assert.deepEqual(verify(table.points), { kind: "complete", violations: [] });
     for (const patch of [{ input: { kind: "parameter", index: 1 } }, { read: { kind: "body", value:
-      decoded.value.arena.producers[decoded.value.arena.boundProducers[held[0].handle.producer].producer].at } },
-      { row: -1 }, { path: decoded.value.arena.projections.length }, { handle: held[1].handle }]) {
+      decoded.arena.producers[decoded.arena.boundProducers[held[0].handle.producer].producer].at } },
+      { row: -1 }, { path: decoded.arena.projections.length }, { handle: held[1].handle }]) {
       const checked = verify(table.points.map((point, ordinal) => ordinal === index ? { ...point, ...patch } : point));
       assert.equal(checked.kind, "complete");
       assert.ok(checked.violations.some(row => row.rule === "initialization-subjects-exact" || row.rule === "initialization-rows-exact"));
@@ -713,7 +710,7 @@ test("an escaping handle keeps a deferred field read on its saved computation in
       } };
       const points = table.points.map(point => point === held[0] ? probe : point);
       const resources = { account: meter, conditionRefusal };
-      const checked = verifyInitialization({ ...decoded.value, initialization: { ...table, points } }, verification, resources);
+      const checked = verifyInitialization({ ...decoded, initialization: { ...table, points } }, verification, resources);
       if (checked.kind !== "complete") {
         assert.equal(checked === accountFailure(meter), true);
         assert.equal(verifyInitialization(null, null, resources) === checked, true);
@@ -1129,20 +1126,17 @@ test("an external formal field precondition remains in the actual summary, not t
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === read.tsonic.body);
-  const text = printSummary(summary);
-  const decoded = parseSummary(text);
-  assert.equal(decoded.kind, "parsed");
-  const point = decoded.value.initialization.points.find(row => row.kind === "field-need");
+  const decoded = structuredClone(summary);
+  const point = decoded.initialization.points.find(row => row.kind === "field-need");
   assert.deepEqual(point.subject, { kind: "parameter", index: 0 });
   assert.equal(point.witness.read.value.node, read.body.statements.nodes[0].expression.id);
   const run = (summary, phase) => staticInitializationOf(summary, () => assert.fail("A formal field is not a static"),
     { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives, refusal: conditionRefusal }, phase);
-  assert.deepEqual(run(decoded.value, "external-entry"), { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
-  assert.deepEqual(run(decoded.value, "module"), { kind: "complete", value: { kind: "unbound" } });
-  assert.equal(printSummary(decoded.value), text);
+  assert.deepEqual(run(decoded, "external-entry"), { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
+  assert.deepEqual(run(decoded, "module"), { kind: "complete", value: { kind: "unbound" } });
   for (const subject of [{ kind: "receiver" }, { kind: "parameter", index: 1 }]) {
-    const points = decoded.value.initialization.points.map(row => row === point ? { ...row, subject } : row);
-    const crossed = { ...decoded.value, initialization: { ...decoded.value.initialization, points } };
+    const points = decoded.initialization.points.map(row => row === point ? { ...row, subject } : row);
+    const crossed = { ...decoded, initialization: { ...decoded.initialization, points } };
     assert.deepEqual(run(crossed, "external-entry"), { kind: "complete", value: { kind: "unbound" } });
   }
 });
@@ -1165,9 +1159,8 @@ test("a suspended forwarding entry publishes the original qualified field requir
     const compiled = analyzeHostProgram(input);
     assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
     const keyFor = name => compiled.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === name);
-    const decoded = parseSummary(printSummary(keyFor(caller.tsonic.body)));
-    assert.equal(decoded.kind, "parsed");
-    const needs = decoded.value.initialization.points.filter(row => row.kind === "field-need");
+    const decoded = structuredClone(keyFor(caller.tsonic.body));
+    const needs = decoded.initialization.points.filter(row => row.kind === "field-need");
     assert.equal(needs.length, 1);
     const [need] = needs;
     assert.deepEqual(need.subject, { kind: "parameter", index: 0 });
@@ -1238,9 +1231,8 @@ test("a field requirement after a conditional rebind retains both actual incomin
     const published = analyzeHostProgram(input);
     assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
     const owner = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === callable.tsonic.body);
-    const decoded = parseSummary(printSummary(owner));
-    assert.equal(decoded.kind, "parsed");
-    const needs = decoded.value.initialization.points.filter(row => row.kind === "field-need");
+    const decoded = structuredClone(owner);
+    const needs = decoded.initialization.points.filter(row => row.kind === "field-need");
     assert.deepEqual(needs.map(row => row.subject), [{ kind: "parameter", index: 0 }, { kind: "parameter", index: 1 }]);
     assert.equal(needs[0].path, needs[1].path);
     assert.deepEqual(needs[0].witness, needs[1].witness);
@@ -1481,9 +1473,8 @@ test("discarded factory choices retain each actual selected source and its separ
     row.key.kind === "body" && verification.tirBody(row.key.execution.instance).owner.endsWith(";" + name + "]"));
   const observer = summaryOf("observe");
   const factory = summaryOf("make");
-  const decoded = parseSummary(printSummary(observer));
-  assert.equal(decoded.kind, "parsed");
-  const arena = decoded.value.arena;
+  const decoded = structuredClone(observer);
+  const arena = decoded.arena;
   const received = arena.producers.filter(row => row.kind === "returned-handle");
   assert.equal(received.length, 2);
   assert.deepEqual(received.map(row => row.source), factory.arena.origins[factory.result].producers);
@@ -1492,7 +1483,7 @@ test("discarded factory choices retain each actual selected source and its separ
     const original = factory.arena.boundProducers[row.source];
     assert.equal(factory.arena.producers[original.producer].kind, "handle-formation");
     const [formal] = actualFormals(factory, factory.arena.contexts[original.context].arguments[0].origins);
-    assert.deepEqual(actualFormals(decoded.value, arena.contexts[saved.context].arguments[0].origins), [1 - formal]);
+    assert.deepEqual(actualFormals(decoded, arena.contexts[saved.context].arguments[0].origins), [1 - formal]);
   }
   assert.equal(observer.initialization.points.some(row => row.kind === "completed" || row.kind === "drive-field-need"), false);
   const verify = (rows, resources = input.limits.dataflow, context = verification) => {
@@ -1601,13 +1592,12 @@ test("awaiting a relayed handle on an incoming object exports the original field
   const { verification, summaries } = analysis.value;
   const actual = [...summaries.values()].map(answer => answer.value).find(summary => summary.key.kind === "body"
     && verification.tirBody(summary.key.execution.instance).owner.endsWith(";observe]"));
-  const decoded = parseSummary(printSummary(actual));
-  assert.equal(decoded.kind, "parsed");
-  const table = decoded.value.initialization;
+  const decoded = structuredClone(actual);
+  const table = decoded.initialization;
   const required = table.points.find(row => row.kind === "field-need");
   const verify = (need, context = verification, limits = input.limits.dataflow) => {
     const account = createAccount(limits);
-    const result = verifyInitialization({ ...decoded.value, initialization: { ...table, points: table.points.map(row =>
+    const result = verifyInitialization({ ...decoded, initialization: { ...table, points: table.points.map(row =>
       row === required ? need : row) } }, context, { account, conditionRefusal });
     if (result.kind !== "complete") {
       assert.equal(result === accountFailure(account), true);

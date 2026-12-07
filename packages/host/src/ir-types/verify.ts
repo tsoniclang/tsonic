@@ -6,7 +6,7 @@ import type { VerifyTypes, TypeRule, TypeSite, ExactRational, TypeTerm,
   ComponentSelector, SumFamily, CategoryEvidence } from "./contract.js";
 import { bindingChecks } from "./verify-bindings.js";
 import { typeIdentifier, signatureIdentifier, compareText, compareIndexSignatures } from "./value.js";
-import { memberKeyText, originText, typeText } from "./print.js";
+import { typeMemberKey, typeMemberOriginKey, typeTermKey } from "./identity.js";
 
 type Add = (rule: TypeRule, site: TypeSite, field: string, value?: number) => void;
 
@@ -244,9 +244,9 @@ function increasing(values: readonly number[]): boolean {
 }
 
 function originsValid(origins: readonly MemberOrigin[], read: readonly MemberOrigin[], write: readonly MemberOrigin[]): boolean {
-  const keys = new Set(origins.map(value => originText(value)));
-  const readKeys = read.map(value => originText(value));
-  const writeKeys = write.map(value => originText(value));
+  const keys = new Set(origins.map(value => typeMemberOriginKey(value)));
+  const readKeys = read.map(value => typeMemberOriginKey(value));
+  const writeKeys = write.map(value => typeMemberOriginKey(value));
   return keys.size > 0 && keys.size === origins.length
     && new Set(readKeys).size === read.length && new Set(writeKeys).size === write.length
     && readKeys.every(origin => keys.has(origin)) && writeKeys.every(origin => keys.has(origin));
@@ -281,7 +281,7 @@ function verifyEvidence(evidence: readonly TypeEvidence[], terms: readonly TypeT
       const authored = value.numeric.authored;
       if (authored !== null && authored.kind !== "number" && authored.kind !== "bigint") add("evidence-type", site, "numeric.authored.kind");
       if (authored?.kind === "number" && !rationalNormalized(authored.value)) add("rational-normalized", site, "numeric.authored.value");
-      if (authored !== null && term?.kind === "literal" && typeText({ kind: "literal", value: authored, base: term.base }) !== typeText(term))
+      if (authored !== null && term?.kind === "literal" && typeTermKey({ kind: "literal", value: authored, base: term.base }) !== typeTermKey(term))
         add("literal-value-exact", site, "numeric.authored.value");
     }
     if (value.pointer?.kind === "typed-location") reference(value.pointer.pointee, "pointer.pointee");
@@ -412,7 +412,7 @@ export function verifyTypeRows(table: TypeVerificationInput["table"], input: Typ
       let previous: string | null = null;
       for (const [index, member] of value.members.entries()) {
         if (member === undefined) { add("member-order", site, "members", index); continue; }
-        const key = memberKeyText(member.key);
+        const key = typeMemberKey(member.key);
         if (previous !== null && compareText(previous, key) >= 0) add("member-order", site, "members", index);
         previous = key;
         if (!originsValid(member.origins, member.readOrigins, member.writeOrigins)) add("member-origins", site, "members.origins", index);

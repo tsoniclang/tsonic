@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountFailure, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
-import { boundsRechecksOf, parseFacts, printFacts, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
+import { boundsRechecksOf, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
 import { sourceOccurrences } from "../../packages/host/dist/analyses/body/source.js";
 import { valueKind } from "../../packages/host/dist/analyses/body/values.js";
 import { nativeCarrierHoldingOf } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { parseMir, printMir } from "../../packages/host/dist/ir-mir/index.js";
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -176,12 +175,11 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   assert.deepEqual(result.value.index.types.terms[carrier.element], { kind: "primitive", primitive: "int32" });
   assert.deepEqual(applied.receiver, { kind: "bound", node: call.expression.expression.id, carrier: applied.receiver.carrier });
   assert.equal(applied.callee.activation, null);
-  const mir = parseMir(printMir(grow.mir));
-  assert.equal(mir.kind, "parsed");
-  const operation = mir.value.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.tir.node === call.id);
+  const mir = structuredClone(grow.mir);
+  const operation = mir.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.tir.node === call.id);
   assert.equal(operation.callee.kind, "direct");
   assert.equal(operation.receiver.kind, "place");
-  assert.equal(mir.value.places[operation.receiver.place].storage, applied.receiver.carrier);
+  assert.equal(mir.places[operation.receiver.place].storage, applied.receiver.carrier);
   assert.equal(operation.arguments.length, 1);
   assert.notEqual(operation.arguments[0].operand.place, operation.receiver.place);
   const summaries = result.value.index.summaries;
@@ -228,11 +226,10 @@ test("a store recheck is qualified by the actual successful guard, held operands
   const facts = [...analysis.value.facts.values()].find(candidate => verification.tirBody(candidate.execution.instance).owner.endsWith(";orderGrow]"));
   const mir = verification.mirBody(facts.execution.instance);
   const tir = verification.tirBody(facts.execution.instance);
-  const decoded = parseFacts(printFacts(facts));
-  assert.equal(decoded.kind, "parsed");
-  const [proof] = decoded.value.refinements.refinements;
+  const decoded = structuredClone(facts);
+  const [proof] = decoded.refinements.refinements;
   assert.equal(proof.status, "may-change");
-  const check = (rows, context = verification) => verifyFacts({ ...decoded.value, refinements: { ...decoded.value.refinements, refinements: rows } },
+  const check = (rows, context = verification) => verifyFacts({ ...decoded, refinements: { ...decoded.refinements, refinements: rows } },
     mir, context, account());
   assert.deepEqual(check([proof]), { kind: "complete", violations: [] });
   for (const rows of [[], [{ ...proof, status: "preserved" }], [{ ...proof, guard: proof.check }],
@@ -273,7 +270,7 @@ test("a bound native call rejects swapping its evaluated receiver for its equal-
   const fixture = await loadFrontFixture();
   const input = mutableMethodInput(fixture, "export function change(a:int32[]):int32 { a.push(0); return 1; }", ["change"], "abort");
   const { decoded, verify } = checkedMir(input, "change", 1);
-  const changed = structuredClone(decoded.value);
+  const changed = structuredClone(decoded);
   const operation = changed.blocks.map(block => block.terminator).find(row => row.kind === "call");
   const replacement = operation.arguments[0].operand;
   assert.equal(replacement.kind, "place");
@@ -327,9 +324,8 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 fixed storage keeps one bo
   const carrier = result.value.index.types.terms[signature.parameters[0].type];
   assert.deepEqual(carrier, { kind: "fixed-array", element: carrier.element, extent: { length: 4n, runtimeBase: "number" } });
   assert.deepEqual(result.value.index.types.terms[carrier.element], { kind: "primitive", primitive: "int32" });
-  const decoded = parseMir(printMir(ready.mir));
-  assert.equal(decoded.kind, "parsed");
-  const mir = decoded.value;
+  const decoded = structuredClone(ready.mir);
+  const mir = decoded;
   const assignment = ready.tir.root.statements.nodes[0].expression;
   const site = assignment.left;
   const guards = checks(mir, site.id);
@@ -367,9 +363,8 @@ for (const failure of ["unwind", "abort"]) {
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const ready = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";order]"));
-    const decoded = parseMir(printMir(ready.mir));
-    assert.equal(decoded.kind, "parsed");
-    const mir = decoded.value;
+    const decoded = structuredClone(ready.mir);
+    const mir = decoded;
     const [array, nested, optional, cleanup] = ready.tir.root.statements.nodes;
     const checkNode = optional.expression.left.expression;
     const decision = checkNode.tsonic.narrowing;

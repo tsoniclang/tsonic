@@ -6,7 +6,7 @@ import type { GraphIdentity } from "./arena.js";
 import { remapTerm, remapSignature, orderedSignature, normalizeType, inspectGraphValue, stagedEquivalences } from "./canonical.js";
 import type { DescribedGraphRow, GraphValue } from "./canonical.js";
 import { typeIdentifier, signatureIdentifier, required } from "./value.js";
-import { typeText, signatureText } from "./print.js";
+import { typeTermKey, typeSignatureKey } from "./identity.js";
 
 export interface GraphStageAccounting<Stop extends LimitStop> {
   readonly phase: "construction" | "expansion";
@@ -122,7 +122,7 @@ export function stageGraph<Stop extends LimitStop>(storage: TypeInterner, typeRo
     invalidate(stage);
     if (stage.kind === "type") stage.value = remapTerm(stage.value, typeOf, signatureOf);
     else stage.value = orderedSignature(remapSignature(stage.value, typeOf, signatureOf));
-    const key = stage.kind === "type" ? typeText(stage.value) : signatureText(stage.value);
+    const key = stage.kind === "type" ? typeTermKey(stage.value) : typeSignatureKey(stage.value);
     retainKey(stage, key);
     return old !== key;
   };
@@ -196,7 +196,7 @@ export function stageGraph<Stop extends LimitStop>(storage: TypeInterner, typeRo
           if (value !== stage.value) {
             const admitted = accounting.type(value);
             if (admitted !== null) return admitted;
-            key = typeText(value);
+            key = typeTermKey(value);
           }
           const existing = issuedTypes.get(key);
           if (existing !== undefined) return existing;
@@ -350,9 +350,9 @@ export function stageGraph<Stop extends LimitStop>(storage: TypeInterner, typeRo
   }
   const commitStop = accounting.growth(finalTypes.length * 2 + finalSignatures.length * 2 + 1);
   if (commitStop !== null) return commitStop;
-  const typeCommits = finalTypes.map(value => ({ value, key: typeText(value), label: inspectGraphValue({ kind: "type", value }).label }));
+  const typeCommits = finalTypes.map(value => ({ value, key: typeTermKey(value), label: inspectGraphValue({ kind: "type", value }).label }));
   const signatureCommits = finalSignatures.map(value => ({ value,
-    key: signatureText(remapSignature(value, type => type, signature => signature)),
+    key: typeSignatureKey(remapSignature(value, type => type, signature => signature)),
     label: inspectGraphValue({ kind: "signature", value }).label }));
   for (const { value, key, label } of typeCommits) {
     const id = typeIdentifier(TypeArena.terms(storage).length);

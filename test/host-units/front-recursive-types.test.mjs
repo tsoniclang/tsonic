@@ -75,9 +75,7 @@ test("a real recursive declared member lowers into the same populated canonical 
   const domain = checkedDomain(lowered.value, fixture.hir);
   assert.equal(fixture.types.verifyTypes({ table: existing, bindings: [], evidence: [], nominalOf: () => null,
     nodeExists: node => domain.nodeOf(node) !== null, localExists: domain.localExists }).length, 0);
-  const parsedTypes = fixture.types.parseTypes(fixture.types.printTypes(existing));
-  assert.equal(parsedTypes.kind, "parsed");
-  assert.deepEqual(parsedTypes.value, existing);
+
   const checked = lowered.value.tree.statements.nodes[0];
   const type = fixture.types.readType(interner, checked.type.tsonic.type.value);
   assert.equal(type.kind, "shape");

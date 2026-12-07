@@ -7,7 +7,7 @@ import { copyType, copySignature } from "./copy.js";
 import { readTypeData, readSignatureData } from "./publication-read.js";
 import { chargeWork, chargeCreated, workLimit, createdLimit } from "./work.js";
 import { signatureIdentifier, required } from "./value.js";
-import { typeText } from "./print.js";
+import { typeTermKey } from "./identity.js";
 
 export const internTypeGraph: InternTypeGraph = (deps, input) => {
   const { work, types } = deps;
@@ -52,7 +52,7 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
     const row = copyType(remapTerm(admitted.value, typeOf, signatureOf));
     if (typeCount === 1 && signatureCount === 0 && snapshotOnly) {
       if (!chargeWork(work, 2)) return workLimit(work);
-      singletonKey = typeText(row);
+      singletonKey = typeTermKey(row);
       const previous = TypeArena.typeKeys(types).get(singletonKey);
       if (previous !== undefined) {
         mappedTypes[position] = previous;

@@ -10,9 +10,9 @@ import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, 
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
-import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
+import type { ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
-import type { ForwardedOverloadResult, StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirMemberOccurrence, TirModule,
+import type { ForwardedOverloadResult, StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirModule,
   TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
 import { forwardedOverloadOf, layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -82,7 +82,6 @@ export interface ReadyTypedSource {
 export interface TypedSourceBarrier extends ReadyTypedSource {
   readonly initializationRoots: readonly SourceFile<CheckedPhase>[];
   readonly exposure: ExternalEntrySelection;
-  readonly programEvidence: (account: DataflowAccount) => DataflowResult<ProgramEvidenceInput>;
 }
 
 export interface DiagnosedTypedSource extends ReadyTypedSource {
@@ -1220,85 +1219,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     return null;
   };
-  const programEvidence = (account: DataflowAccount): DataflowResult<ProgramEvidenceInput> => {
-    const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
-    if (setup !== null) return setup;
-    const checked: ProgramEvidenceInput["checked"][number][] = [];
-    const members: ProgramMemberEvidence[] = [];
-    const signatures: PlacedSignature[] = [];
-    const storage: ProgramStaticStorageEvidence[] = [];
-    let layoutOperands: NonNullable<ProgramEvidenceInput["layoutOperands"]>[number][] | null = null;
-    for (let position = 0; position < source.modules.length; position += 1) {
-      const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-      if (stop !== null) return stop;
-      const entry = source.modules[position];
-      if (entry === undefined) return fail("The actual checked module evidence inventory is dense.");
-      checked.push(entry.module);
-    }
-    const bodyRows = bodies.values();
-    for (let position = 0; position < bodies.size; position += 1) {
-      const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-      if (stop !== null) return stop;
-      const row = bodyRows.next();
-      if (row.done) return fail("The completed placed body evidence retains every original row.");
-      const { body, placed, members: inventory } = row.value;
-      signatures.push(placed);
-      if (source.layoutOperands?.has(body.body) === true) {
-        const retained = chargeWork(account, 1) ?? chargeResultEntries(account, layoutOperands === null ? 3 : 2);
-        if (retained !== null) return retained;
-        const view = modules.get(body.root.origin.module);
-        if (view === undefined || body.root.kind === "SourceFile" || body.root.kind === "Block")
-          return fail("A geometry operand retains its verified expression and actual module.");
-        (layoutOperands ??= []).push({ tree: view.tree, instance: { body: body.body, bindings: body.bindings }, root: body.root });
-      }
-      if (inventory === null) continue;
-      const entries = inventory.entries();
-      for (let index = 0; index < inventory.size; index += 1) {
-        const admission = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
-        if (admission !== null) return admission;
-        const member = entries.next();
-        if (member.done) return fail("The actual member evidence inventory is dense.");
-        const [node, selected] = member.value;
-        const instance = { body: body.body, bindings: body.bindings };
-        const occurrence: TirMemberOccurrence = { kind: "selection", node, ordinal: 0 };
-        const { inventory, accessors, inheritedField } = selected;
-        if (accessors !== undefined) {
-          const retained = chargeWork(account, 1);
-          if (retained !== null) return retained;
-          members.push({ instance, occurrence, inventory, accessors });
-        } else if (inheritedField !== undefined) {
-          const retained = chargeWork(account, 1);
-          if (retained !== null) return retained;
-          members.push({ instance, occurrence, inventory, inheritedField });
-        } else members.push({ instance, occurrence, inventory });
-      }
-    }
-    const declared = required.value.declaredPlacements;
-    if (declared !== null) {
-      const placements = declared.values();
-      for (let position = 0; position < declared.size; position += 1) {
-        const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-        if (stop !== null) return stop;
-        const row = placements.next();
-        if (row.done) return fail("The completed selected declaration evidence retains every original row.");
-        signatures.push(row.value);
-      }
-    }
-    const itemRows = items.entries();
-    for (let position = 0; position < items.size; position += 1) {
-      const stop = chargeWork(account, 1);
-      if (stop !== null) return stop;
-      const row = itemRows.next();
-      if (row.done) return fail("The checked static storage candidates are complete.");
-      const [owner, node] = row.value;
-      if (node.kind !== "VariableDeclaration" && (node.kind !== "PropertyDeclaration" || classStaticFields?.has(owner) !== true)) continue;
-      const admission = chargeResultEntries(account, 3);
-      if (admission !== null) return admission;
-      const declaration = { owner, node: node.id };
-      storage.push({ declaration, storage: staticStorageOf(declaration) });
-    }
-    return { kind: "complete", value: { checked, members, signatures, storage, layoutOperands } };
-  };
   const ready: ReadyTypedSource = { source, modules, verifierOf, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly, namedInitializerOf,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
     placedSignatureOf, signatureIdOf, required: required.value };
@@ -1307,5 +1227,5 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return { kind: "diagnosed", diagnostics: original.diagnostics, value: { ...ready, refusal: original } };
   }
   const diagnostics = [...new Set([...database.diagnostics(), ...elaborationDiagnostics])];
-  return { kind: "ok", diagnostics, value: { ...ready, programEvidence, exposure: exposure.value, initializationRoots: initialization.value } };
+  return { kind: "ok", diagnostics, value: { ...ready, exposure: exposure.value, initializationRoots: initialization.value } };
 }

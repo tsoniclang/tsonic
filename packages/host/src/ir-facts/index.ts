@@ -1,9 +1,6 @@
 import type {
-  ParseDependencyInventory, ParseFacts, ParseMetadata, ParseSummary, PrintDependencyInventory, PrintFacts, PrintMetadata, PrintSummary,
-  VerifyDependencyInventory, VerifyFacts, VerifyLiveness, VerifyMetadata, VerifySummary, SummaryIdentity, PrintObservations, ParseObservations, VerifyObservations,
+  VerifyDependencyInventory, VerifyFacts, VerifyLiveness, VerifyMetadata, VerifySummary, SummaryIdentity, VerifyObservations,
 } from "./contract.js";
-import { parseDependencyInventory as readInventory, parseFacts as readFacts, parseMetadata as readMetadata, parseObservations as readObservations, parseSummary as readSummary } from "./parse.js";
-import { printDependencyInventory as writeInventory, printFacts as writeFacts, printMetadata as writeMetadata, printObservations as writeObservations, printSummary as writeSummary } from "./print.js";
 import { verifyDependencyInventory as checkInventory } from "./verify-dependencies.js";
 import { argumentTransportKey as identifyTransport, compareBoundActivations as compareActivations,
   compareConstructionAlternatives as compareConstruction, verifyFacts as checkFacts } from "./verify-facts.js";
@@ -35,19 +32,13 @@ export const conditionOr: ConditionOr = orConditions;
 export const conditionEquals: ConditionEquals = equalConditions;
 export const conditionSubstitute: ConditionSubstitute = substituteConditions;
 
-export const printFacts: PrintFacts = writeFacts;
-export const parseFacts: ParseFacts = readFacts;
 export const verifyFacts: VerifyFacts = checkFacts;
 export const countedLoopsOf: CountedLoopsOf = countedLoops;
 export const boundsRechecksOf: BoundsRechecksOf = boundsRechecks;
 export const fieldRefinementsOf: FieldRefinementsOf = fieldRefinements;
 export const projectCallFields: ProjectCallFields = projectFields;
 export const verifyLiveness: VerifyLiveness = checkLiveness;
-export const printObservations: PrintObservations = writeObservations;
-export const parseObservations: ParseObservations = readObservations;
 export const verifyObservations: VerifyObservations = checkObservations;
-export const printSummary: PrintSummary = writeSummary;
-export const parseSummary: ParseSummary = readSummary;
 export const verifySummary: VerifySummary = checkSummary;
 export const summaryKey: SummaryIdentity = identifySummary;
 export const dependencyReasonData: DependencyReasonData = reasonData;
@@ -68,9 +59,5 @@ export const staticInitializationCellOf: StaticInitializationCellOf = readStatic
 export const staticDeclarationKey: StaticDeclarationKey = keyStaticDeclaration;
 export const staticInitializationOf: StaticInitializationOf = applyStatics;
 export const summaryEquals: SummaryEquals = equalSummaries;
-export const printMetadata: PrintMetadata = writeMetadata;
-export const parseMetadata: ParseMetadata = readMetadata;
 export const verifyMetadata: VerifyMetadata = checkMetadata;
-export const printDependencyInventory: PrintDependencyInventory = writeInventory;
-export const parseDependencyInventory: ParseDependencyInventory = readInventory;
 export const verifyDependencyInventory: VerifyDependencyInventory = checkInventory;

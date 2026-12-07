@@ -137,7 +137,7 @@ test("MIR coalescing rejects an equal-carrier peer, a crossed absence edge and a
     }
   `, ["select"]);
   const { decoded, verify } = checkedMir(input, "select", 2);
-  const crossed = structuredClone(decoded.value);
+  const crossed = structuredClone(decoded);
   const split = crossed.blocks.find(row => row.terminator.kind === "switch");
   const retained = crossed.blocks.flatMap(row => row.statements)
     .find(row => row.kind === "assign" && row.place === split.terminator.operand.place);
@@ -149,14 +149,14 @@ test("MIR coalescing rejects an equal-carrier peer, a crossed absence edge and a
   retained.value.operand = { kind: "place", place: peer.id };
   assert.equal(verify(crossed).violations.some(row => row.rule === "operation-selected"), true);
 
-  const wrongEdge = structuredClone(decoded.value);
+  const wrongEdge = structuredClone(decoded);
   const branch = wrongEdge.blocks[split.id].terminator;
   const present = branch.otherwise;
   branch.otherwise = branch.targets[0].target;
   branch.targets[0].target = present;
   assert.equal(verify(wrongEdge).violations.some(row => row.rule === "checked-place-available"), true);
 
-  const hoisted = structuredClone(decoded.value);
+  const hoisted = structuredClone(decoded);
   const dispatch = hoisted.blocks[split.id];
   const fallback = hoisted.blocks[dispatch.terminator.targets[0].target];
   const index = fallback.statements.findIndex(row => row.kind === "assign" && row.value.kind === "unary");
@@ -165,7 +165,7 @@ test("MIR coalescing rejects an equal-carrier peer, a crossed absence edge and a
   const hoistRules = verify(hoisted).violations.map(row => row.rule);
   assert.ok(hoistRules.includes("operation-selected"), `hoisted fallback: ${JSON.stringify(hoistRules)}`);
 
-  const wrongResult = structuredClone(decoded.value);
+  const wrongResult = structuredClone(decoded);
   const absent = wrongResult.blocks[split.terminator.targets[0].target];
   const unary = absent.statements.find(row => row.kind === "assign" && row.value.kind === "unary");
   const copy = absent.statements.find(row => row.kind === "assign" && row.value.kind === "use"
@@ -173,12 +173,12 @@ test("MIR coalescing rejects an equal-carrier peer, a crossed absence edge and a
   copy.value.operand = unary.value.operand;
   assert.ok(verify(wrongResult).violations.some(row => row.rule === "operation-selected" && row.site.block === absent.id),
     "the fallback must store the negation, not its equal-carrier input");
-  const wrongReturn = structuredClone(decoded.value);
+  const wrongReturn = structuredClone(decoded);
   const returned = wrongReturn.blocks.find(row => row.terminator.kind === "return");
   returned.terminator.value = unary.value.operand;
   assert.ok(verify(wrongReturn).violations.some(row => row.rule === "operation-selected" && row.site.block === returned.id),
     "return must consume the joined value, not another same-carrier operand");
-  const earlyEntry = structuredClone(decoded.value);
+  const earlyEntry = structuredClone(decoded);
   earlyEntry.entries[0].block = absent.id;
   assert.ok(verify(earlyEntry).violations.some(row => row.rule === "operation-selected" && row.site.block === absent.id));
 });
@@ -191,13 +191,13 @@ test("a nested effectful fallback requires both actual absence edges, including 
   `, ["pick"]);
   const { decoded, verify, body } = checkedMir(input, "pick", 2);
   const expression = body.root.statements.nodes[0].expression;
-  const outer = decoded.value.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === expression.id);
-  const inner = decoded.value.blocks[outer.terminator.targets[0].target];
+  const outer = decoded.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === expression.id);
+  const inner = decoded.blocks[outer.terminator.targets[0].target];
   assert.equal(inner.terminator.kind, "switch");
-  const effect = decoded.value.blocks[inner.terminator.targets[0].target];
+  const effect = decoded.blocks[inner.terminator.targets[0].target];
   assert.equal(effect.terminator.kind, "call");
   for (const dispatch of [outer, inner]) {
-    const crossed = structuredClone(decoded.value);
+    const crossed = structuredClone(decoded);
     const split = crossed.blocks[dispatch.id];
     const call = crossed.blocks[effect.id];
     const saved = split.terminator;
@@ -210,12 +210,12 @@ test("a nested effectful fallback requires both actual absence edges, including 
   let insufficient = 0;
   while (exact - insufficient > 1) {
     const work = Math.floor((exact + insufficient) / 2);
-    const result = verify(decoded.value, work);
+    const result = verify(decoded, work);
     if (result.kind === "complete") { assert.deepEqual(result.violations, []); exact = work; }
     else { assert.deepEqual(result, { kind: "resource-limit", body: body.body, dimension: "work", maximum: work }); insufficient = work; }
   }
-  assert.deepEqual(verify(decoded.value, exact).violations, []);
-  assert.deepEqual(verify(decoded.value, exact - 1), { kind: "resource-limit", body: body.body, dimension: "work", maximum: exact - 1 });
+  assert.deepEqual(verify(decoded, exact).violations, []);
+  assert.deepEqual(verify(decoded, exact - 1), { kind: "resource-limit", body: body.body, dimension: "work", maximum: exact - 1 });
 });
 
 test("a merged optional is the actual left value of a second coalescence", async () => {
@@ -227,17 +227,17 @@ test("a merged optional is the actual left value of a second coalescence", async
   const { decoded, verify, body } = checkedMir(input, "pick", 3);
   const outer = body.root.statements.nodes[0].expression;
   const inner = outer.left.expression;
-  const blocks = decoded.value.blocks;
+  const blocks = decoded.blocks;
   const first = blocks.find(block => block.terminator.tir.node === inner.id && block.terminator.kind === "switch");
   const second = blocks.find(block => block.terminator.tir.node === outer.id && block.terminator.kind === "switch");
   assert.deepEqual(first.terminator.operand, second.terminator.operand);
   const fallback = blocks[first.terminator.targets[0].target];
-  const crossed = structuredClone(decoded.value);
+  const crossed = structuredClone(decoded);
   const store = crossed.blocks[fallback.id].statements.find(row => row.kind === "assign");
   const seed = first.statements.find(row => row.kind === "assign" && row.place === store.place);
   store.value = seed.value;
   assert.ok(verify(crossed).violations.some(row => row.rule === "operation-selected"));
-  const bypass = structuredClone(decoded.value);
+  const bypass = structuredClone(decoded);
   bypass.blocks[first.id].terminator.targets[0].target = second.id;
   assert.ok(verify(bypass).violations.length > 0);
 });

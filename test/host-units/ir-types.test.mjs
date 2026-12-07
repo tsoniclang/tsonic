@@ -19,7 +19,7 @@ import { literalCompatibilityCases } from "./fixtures/types-literal-compatibilit
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
-const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "print", "parse", "text-readers", "text-values", "text-components", "text-records", "verify", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility", "native-sum"];
+const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "identity", "verify", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility", "native-sum"];
 const runtimeFiles = productNames.map(name => resolve(repository, `packages/host/dist/ir-types/${name}.js`));
 const sourceFiles = [...productNames, "contract", "data", "native-facts-data"].map(name => resolve(repository, `packages/host/src/ir-types/${name}.ts`));
 const session = new Session();
@@ -27,7 +27,7 @@ const post = (method, parameters = {}) => new Promise((done, reject) => {
   session.post(method, parameters, (error, result) => error === null ? done(result) : reject(error));
 });
 let product, createTypeInterner, readType, readSignature, viewTypes, exportTypes,
-  substitute, substituteSignature, projectBindingValues, printTypes, parseTypes, runTypeVerifier, encodeSelectorPath,
+  substitute, substituteSignature, projectBindingValues, runTypeVerifier, encodeSelectorPath,
   instanceKey, sameInstance, executionKey, declaredExecutionKey, bindingVectorKey, artifactBindingsKey, bindingVectorData,
   artifactBindingsData, signatureRequestData, signatureRequestKey, typeProductionRequestData, rigidBindings;
 
@@ -46,7 +46,7 @@ before(async () => {
   ({ accountFailure, chargeResultEntries, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js"));
   ({ graphInsertionCases } = await import("./fixtures/types-graph-insertion.mjs"));
   ({ createTypeInterner, readType, readSignature, viewTypes, exportTypes,
-    substitute, substituteSignature, projectBindingValues, printTypes, parseTypes, verifyTypes: runTypeVerifier, encodeSelectorPath, instanceKey, sameInstance, executionKey,
+    substitute, substituteSignature, projectBindingValues, verifyTypes: runTypeVerifier, encodeSelectorPath, instanceKey, sameInstance, executionKey,
     declaredExecutionKey, bindingVectorKey, artifactBindingsKey, bindingVectorData, artifactBindingsData,
     signatureRequestData, signatureRequestKey, typeProductionRequestData, rigidBindings } = product);
 });
@@ -792,7 +792,7 @@ test("a scalar constructor emits one actual operation refusal from its original 
   assert.equal(product.refuseTypeConstruction(work, result, origin, request) === refused, true);
   assert.equal(viewTypes(types).terms.length, 2);
 });
-test("member-key comparison agrees with canonical shape order, including encoded text and numeric identity", async () => {
+test("member-key comparison agrees with canonical shape order, including escaped text and exact numeric identity", async () => {
   const { compareMemberKeys, findMemberByKey, createTypePublicationWork, admitTypePublicationStep, typePublicationRefusalOf } =
     await import("../../packages/host/dist/ir-types/index.js");
   const text = value => ({ kind: "text", value });
@@ -1128,23 +1128,12 @@ test("mapped index origins retain three actual key domains and reject duplicate 
   const shape = { kind: "shape", members: [], indexes, calls: [], constructs: [] };
   const table = { terms: [...terms, shape], signatures: [] };
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const array = rows => `[${rows.join(", ")}]`;
-  const originText = `item(value=ItemNodeRef(owner=def:"${owner}", node=n:1))`;
-  const expected = `TypeTable(terms=${array(['string()', 'primitive(primitive="float64")', 'intrinsic(intrinsic="symbol")',
-    'intrinsic(intrinsic="unknown")', `shape(members=[], indexes=${array([0, 1, 2].map(key =>
-      `IndexSignature(origin=${originText}, key=t:${key}, read=t:3, write=t:3, readonly=false)`))}, calls=[], constructs=[])`])}, signatures=[])\n`;
-  assert.equal(printTypes(table), expected);
-  assert.deepEqual(parseTypes(expected), { kind: "parsed", value: table });
   for (const invalid of [[indexes[1], indexes[0], indexes[2]], [indexes[0], { ...indexes[0], read: 0 }, indexes[2]]]) {
     const result = verifyTypes({ table: { terms: [...terms, { ...shape, indexes: invalid }], signatures: [] }, bindings: [], evidence: [] });
     assert.equal(result.some(row => row.rule === "index-order"), true);
   }
   const selectors = ["index-key", "index-value"].flatMap(kind => indexes.map(index => ({ kind, origin: index.origin, key: index.key })));
   assert.equal(new Set(selectors.map(selector => encodeKey(encodeSelectorPath([selector])))).size, 6);
-  const old = expected.replace(`origin=${originText}`, `declaration=def:"${owner}"`);
-  assert.equal(parseTypes(old).kind, "invalid-text", "the declaration-only index record is removed");
-  const declared = { ...shape, indexes: [{ ...indexes[0], origin: itemSource }] };
-  assert.deepEqual(parseTypes(printTypes({ terms: [...terms, declared], signatures: [] })).value.terms[4].indexes[0].origin, itemSource);
 });
 
 test("index keys and selectors remap together under publication permutations and every resource cut", () => {
@@ -1202,7 +1191,7 @@ test("an indexed projection remaps and verifies both operands under the same pub
   const issued = exportTypes(interner, publicationLimits);
   const { table, types } = completePublication(issued);
   assert.deepEqual(table.terms[types[indexed]], { kind: "projection", source: types[ids[0]], projection: { kind: "indexed", index: types[ids[1]] } });
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const invalid = { ...table, terms: table.terms.map((term, index) => index !== types[indexed] ? term
     : { ...term, projection: { kind: "indexed", index: table.terms.length } }) };
@@ -1233,7 +1222,7 @@ test("a conditional projection keeps the check, extends and two alternatives und
     kind: "conditional", extends: types[ids[1]], whenTrue: types[ids[2]], whenFalse: types[ids[3]], distributive: true, inferParameters: [],
   } };
   assert.deepEqual(table.terms[types[conditional]], expected);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(completePublication(exportTypes(build([3, 1, 2, 0]).interner, publicationLimits)).table, table);
   for (const field of ["extends", "whenTrue", "whenFalse"]) {
@@ -1266,11 +1255,6 @@ test("conditional substitution protects only its extends and true edges even whe
   assert.notEqual(other, conditional);
   const table = completePublication(exportTypes(interner, publicationLimits)).table;
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const printed = printTypes(table);
-  assert.deepEqual(parseTypes(printed), { kind: "parsed", value: table });
-  const missingField = printed.replaceAll(/, inferParameters=\[[^\]]*\]/gu, "");
-  assert.notEqual(missingField, printed);
-  assert.notEqual(parseTypes(missingField).kind, "parsed");
   for (const inferParameters of [["not-a-definition"], undefined, [binder, binder]]) {
     const invalid = { ...table, terms: table.terms.map(term => term.kind === "projection" && term.projection.kind === "conditional"
       ? { ...term, projection: { ...term.projection, inferParameters } } : term) };
@@ -1325,7 +1309,7 @@ test("open key domains and substitution retain both independently bound and publ
   const { table, types } = completePublication(exportTypes(interner, publicationLimits));
   assert.deepEqual(table.terms[types[narrowed]], { kind: "projection", source: types[keyType],
     projection: { kind: "substitution", constraint: types[keys] } });
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const invalid = [...table.terms];
   invalid[types[narrowed]] = { ...invalid[types[narrowed]], projection: { kind: "substitution", constraint: invalid.length } };
@@ -1475,7 +1459,7 @@ test("selected omission capability is independent of required syntax and survive
   }
   const table = viewTypes(interner);
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   const copied = admitFixtureTable(product, table);
   const generic = roots.slice(-2);
   const substituted = substituteSignature(copied, generic,
@@ -1487,16 +1471,11 @@ test("selected omission capability is independent of required syntax and survive
     [false, true, false, true, false, true]);
   const selected = { terms: [{ kind: "intrinsic", intrinsic: "void" }],
     signatures: [{ id: 0, ...signature({ parameters: [readSignature(interner, roots[1]).parameters[0]] }) }] };
-  const text = printTypes(selected);
-  const old = text.replace(", acceptsOmission=true", "");
-  assert.equal(parseTypes(old).kind, "invalid-text", "the old incomplete parameter record is rejected, not defaulted");
   for (const value of [undefined, null, 0, "true"]) {
     const invalid = structuredClone(selected); invalid.signatures[0].parameters[0].acceptsOmission = value;
     assert.deepEqual(verifyTypes({ table: invalid, bindings: [], evidence: [] }),
       [violation("parameter-order", signatureSite(0), "parameters", 0)]);
   }
-  const invalidText = text.replace("acceptsOmission=true", 'acceptsOmission="true"');
-  assert.equal(parseTypes(invalidText).kind, "invalid-text", "capability transport is an actual Boolean");
 });
 
 test("constant reference keys retain producer context, initializer instance and named enum membership", async () => {
@@ -2297,7 +2276,7 @@ test("deferred alias applications require a qualified alias and keep ordered arg
   assert.notEqual(insertFixtureType(product, interner, { ...term, arguments: [text, parameter] }), open);
   const { table, types } = completePublication(exportTypes(interner, publicationLimits));
   assert.deepEqual(table.terms[types[open]], { ...term, arguments: [types[parameter], types[text]] });
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   const verify = nominal => runTypeVerifier({ ...verificationInputs, table, evidence: [], bindings: [],
     nominalOf: declaration => declaration === definitionId ? nominal : null });
   assert.deepEqual(verify({ kind: "alias", parameterCount: 2 }), []);
@@ -2321,7 +2300,7 @@ test("published mapped and template types preserve their actual operands on the 
     } });
   }
   const { table } = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
 });
 
 test("merged interface applications preserve exact independent group identity and native argument order", () => {
@@ -2351,7 +2330,7 @@ test("merged interface applications preserve exact independent group identity an
   assert.deepEqual(readType(interner, first).definitions, definitions);
   const { table, types } = completePublication(exportTypes(interner, publicationLimits));
   assert.deepEqual(verify(table), []);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   assert.deepEqual(table.terms[types[first]].arguments, [types[string], types[boolean]]);
   assert.deepEqual(table.terms[types[reversed]].arguments, [types[boolean], types[string]]);
   const equalButIndependent = fragment => fragment === definitions[1] ? { ...firstGroup } : nominalOf(fragment);
@@ -2395,7 +2374,7 @@ test("symbolic merged parameters require the complete independently verified and
       { kind: "complete", value: expected });
   const { table, types } = completePublication(exportTypes(interner, publicationLimits));
   assert.deepEqual(verify(table, nominalOf), []);
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   const supplied = table.terms[types[symbolic]];
   for (const forged of [[...parameters].reverse(), [parameters[0], parameterDeclaration(definitions[1], 1)], [parameters[0]]]) {
     const crossed = { ...table, terms: table.terms.map(value => value === supplied ? { ...value, parameters: forged } : value) };
@@ -2516,9 +2495,6 @@ test("canonical publication has independent complete expected order and is invar
   const expected = { terms: [{ kind: "array", element: 1, readonly: false }, primitive, { kind: "string" }], signatures: [] };
   assert.deepEqual(build([primitive, { kind: "string" }]), { table: expected, types: [1, 2, 0], signatures: [] });
   assert.deepEqual(build([{ kind: "string" }, primitive]), { table: expected, types: [2, 1, 0], signatures: [] });
-  assert.equal(printTypes(expected), 'TypeTable(terms=[array(element=t:1, readonly=false), primitive(primitive="int32"), string()], signatures=[])\n');
-  assert.deepEqual(parseTypes('TypeTable(terms=[array(element=t:1, readonly=false), primitive(primitive="int32"), string()], signatures=[])\n'),
-    { kind: "parsed", value: expected });
 });
 
 test("publication has exact work and created-record boundaries with no partial publication or hidden limits", () => {
@@ -2848,7 +2824,6 @@ test("admission propagates exposed aliases through recursive constructors before
 test("the mixed recursive union and array corner retains three labelled classes in either issue order", () => {
   const expected = { terms: [{ kind: "array", element: 1, readonly: false },
     { kind: "array", element: 2, readonly: false }, { kind: "union", members: [0, 1] }], signatures: [] };
-  const text = 'TypeTable(terms=[array(element=t:1, readonly=false), array(element=t:2, readonly=false), union(members=[t:0, t:1])], signatures=[])\n';
   const orders = [
     { rows: [{ kind: "array", element: 2, readonly: false }, { kind: "array", element: 0, readonly: false },
       { kind: "union", members: [0, 1] }], maps: [1, 0, 2] },
@@ -2859,7 +2834,7 @@ test("the mixed recursive union and array corner retains three labelled classes 
     const interner = createTypeInterner();
     assert.deepEqual(insertFixtureGraph(product, interner, order.rows).types, [0, 1, 2]);
     assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: order.maps, signatures: [] });
-    assert.equal(printTypes(completePublication(exportTypes(interner, publicationLimits)).table), text);
+
   }
 });
 
@@ -2931,29 +2906,16 @@ test("flattened members reuse an existing complete row after an intersection ali
 });
 
 test("typed forward references expose shared intersection aliases whose required flattened output grows", () => {
-  const document = `TypeTable(terms=[
-    fixed-array(element=t:1, extent=FixedExtent(length=1n, runtimeBase="number")),
-    fixed-array(element=t:0, extent=FixedExtent(length=1n, runtimeBase="number")),
-    fixed-array(element=t:3, extent=FixedExtent(length=2n, runtimeBase="number")),
-    fixed-array(element=t:2, extent=FixedExtent(length=2n, runtimeBase="number")),
-    fixed-array(element=t:5, extent=FixedExtent(length=3n, runtimeBase="number")),
-    fixed-array(element=t:4, extent=FixedExtent(length=3n, runtimeBase="number")),
-    fixed-array(element=t:7, extent=FixedExtent(length=4n, runtimeBase="number")),
-    fixed-array(element=t:6, extent=FixedExtent(length=4n, runtimeBase="number")),
-    union(members=[t:0, t:2, t:4, t:6]), union(members=[t:1, t:3, t:5, t:7]),
-    intersection(members=[t:8, t:9]),
-    param(parameter=def:${JSON.stringify(parameterDeclaration(owner, 0))}),
-    param(parameter=def:${JSON.stringify(parameterDeclaration(owner, 1))}),
-    param(parameter=def:${JSON.stringify(parameterDeclaration(owner, 2))}),
-    param(parameter=def:${JSON.stringify(parameterDeclaration(owner, 3))}),
-    union(members=[t:10, t:11]), union(members=[t:10, t:12]),
-    union(members=[t:10, t:13]), union(members=[t:10, t:14])
-  ], signatures=[])`;
-  const parsed = parseTypes(document);
-  assert.equal(parsed.kind, "parsed");
-  if (parsed.kind !== "parsed") return;
+  const rows = [
+    ...Array.from({ length: 8 }, (_, index) => ({ kind: "fixed-array", element: index ^ 1,
+      extent: { length: BigInt(Math.floor(index / 2) + 1), runtimeBase: "number" } })),
+    { kind: "union", members: [0, 2, 4, 6] }, { kind: "union", members: [1, 3, 5, 7] },
+    { kind: "intersection", members: [8, 9] },
+    ...Array.from({ length: 4 }, (_, index) => ({ kind: "param", parameter: parameterDeclaration(owner, index) })),
+    ...Array.from({ length: 4 }, (_, index) => ({ kind: "union", members: [10, 11 + index] })),
+  ];
   const interner = createTypeInterner();
-  const admitted = insertFixtureGraph(product, interner, parsed.value.terms);
+  const admitted = insertFixtureGraph(product, interner, rows);
   assert.deepEqual(admitted.types.slice(8, 11), [admitted.types[8], admitted.types[8], admitted.types[8]]);
   const before = [...viewTypes(interner).terms];
   const expected = { terms: [
@@ -2988,7 +2950,7 @@ test("canonical partition refinement handles a 100000-link nonrecursive referenc
     terms[publication.types[position]] = { kind: "array", element: publication.types[position - 1], readonly: false };
   assert.equal(compareCaseValues(table, { terms, signatures: [] }), true, "complete chain value under the total published identity map");
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  assert.equal(compareCaseValues(parseTypes(printTypes(table)), { kind: "parsed", value: table }), true, "whole canonical long chain");
+
   assert.deepEqual(readType(interner, child), { kind: "array", element: 99999, readonly: false });
   assert.deepEqual(readType(interner, 0), primitive);
 });
@@ -3060,7 +3022,7 @@ test("canonical publication does not identify different nominal payloads or read
   assert.deepEqual(rows.map((_, position) => readType(interner, position)), rows);
 });
 
-test("every native primitive and intrinsic arm is interned, read, printed and parsed through the public index", () => {
+test("every native primitive and intrinsic arm is interned and read through the public index", () => {
   const natives = ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128",
     "native-int", "native-uint", "float16", "float32", "float64", "decimal"];
   const intrinsics = ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"];
@@ -3068,10 +3030,10 @@ test("every native primitive and intrinsic arm is interned, read, printed and pa
   const interner = createTypeInterner();
   assert.deepEqual(rows.map(row => readType(interner, product.internType(interner, row))), rows);
   const table = { terms: rows, signatures: [] };
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
 });
 
-test("source-environment inventory rows round-trip with their original intrinsic member headers only", () => {
+test("source-environment inventory rows retain their original intrinsic member headers only", () => {
   const member = (name, symbol) => {
     const origin = { kind: "intrinsic", symbol };
     return { key: { kind: "text", value: name }, origins: [origin], readOrigins: [origin], writeOrigins: [],
@@ -3087,7 +3049,7 @@ test("source-environment inventory rows round-trip with their original intrinsic
   const selected = insertFixtureType(product, interner, { ...row, members: [...members].reverse() });
   assert.deepEqual(readType(interner, selected), row);
   const table = { terms: [row], signatures: [] };
-  assert.deepEqual(parseTypes(printTypes(table)), { kind: "parsed", value: table });
+
   assert.deepEqual(verifyTypes(verification(table.terms)), []);
   assert.deepEqual(readType(admitFixtureTable(product, table), selected), row);
   const opposite = { ...row, members: [{ ...members[0], key: { kind: "text", value: "foreign" } }] };
@@ -3096,7 +3058,7 @@ test("source-environment inventory rows round-trip with their original intrinsic
     { kind: "invalid", violations: [violation("type-reference", typeSite(0), "members[0]")] });
 });
 
-test("all TypeTerm, literal, selector, origin, signature and passing arms round-trip complete declared records", () => {
+test("all TypeTerm, literal, selector, origin, signature and passing arms retain complete declared records", () => {
   const origins = [{ kind: "declared", declaration: owner }, { kind: "class-prototype", owner: other },
     { kind: "mapped", owner: itemSource, key: { kind: "symbol", declaration: other } },
     { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" },
@@ -3154,7 +3116,7 @@ test("all TypeTerm, literal, selector, origin, signature and passing arms round-
       parameters: [{ declaration: method, kind: "optional", type: 1, passing: "by-value", initializer: null, acceptsOmission: true },
         { declaration: captured, kind: "default", type: 0, passing: "move", initializer: body, acceptsOmission: true }] }) },
   ] };
-  assert.equal(compareCaseValues(parseTypes(printTypes(table)), { kind: "parsed", value: table }), true, "complete all-arm text value");
+
   const interner = createTypeInterner();
   const { types: ids, signatures: signatureIds } = insertFixtureGraph(product, interner, records,
     table.signatures.map(({ id, ...input }) => input));
@@ -3168,170 +3130,25 @@ test("all TypeTerm, literal, selector, origin, signature and passing arms round-
   assert.deepEqual(table.signatures.map((_, position) => readSignature(seeded, position)), table.signatures);
   assert.deepEqual(signatureIds.map(id => readSignature(interner, id)), table.signatures);
   const published = completePublication(exportTypes(interner, publicationLimits));
-  assert.equal(compareCaseValues(parseTypes(printTypes(published.table)), { kind: "parsed", value: published.table }), true, "complete published all-arm table");
+
 });
 
-test("every reachable plain-number role retains exact special host numbers without a hidden finite precondition", () => {
-  const group = encodeGroupId([body]);
-  for (const [value, spelling] of [[NaN, "NaN"], [Infinity, "+Infinity"], [-Infinity, "-Infinity"], [-0, "-0"], [-1, "-1"], [0.5, "0.5"]]) {
-    const table = { terms: [{ kind: "open", group, variable: value }], signatures: [] };
-    const expected = `TypeTable(terms=[open(group=group:${JSON.stringify(group)}, variable=${spelling})], signatures=[])\n`;
-    assert.equal(printTypes(table), expected);
-    assert.deepEqual(parseTypes(expected), { kind: "parsed", value: table });
-    const nested = { terms: [primitive, { kind: "param", parameter: parameterDeclaration(owner, 0) },
-      { kind: "projection", source: 0, projection: { kind: "component", component: { root: source, path: [
-        { kind: "tuple-element", index: value }, { kind: "argument-tail", start: value },
-        { kind: "tuple-slice", start: value, endCount: value, readonly: false },
-        { kind: "sum-arm", index: value, family: { origin: "authored", component: { root: itemSource, path: [] },
-          parameters: [parameterDeclaration(owner, 0)], roles: [{ authoredIndex: value, component: source, member: 0 }] } },
-      ] } } }], signatures: [{ id: 0, ...signature({ typeParameters: [
-        { declaration: parameterDeclaration(owner, 0), constraint: null, default: null }] }) }] };
-    assert.deepEqual(parseTypes(printTypes(nested)), { kind: "parsed", value: nested });
+test("invalid numeric references are rejected at Types verification", () => {
+  for (const reference of [NaN, -0, -1, 0.5, Infinity, 100]) {
+    const table = { terms: [{ kind: "array", element: reference, readonly: false }], signatures: [] };
+    assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }),
+      [violation("type-reference", typeSite(0), "reference", reference)]);
   }
 });
 
-test("known numeric identity prefixes retain the whole declared number while verification owns reference bounds", () => {
-  for (const [value, spelling] of [[NaN, "NaN"], [Infinity, "+Infinity"], [-Infinity, "-Infinity"], [-0, "-0"], [-1, "-1"], [0.5, "0.5"]]) {
-    const typeTable = { terms: [{ kind: "array", element: value, readonly: false }], signatures: [] };
-    const text = `TypeTable(terms=[array(element=t:${spelling}, readonly=false)], signatures=[])\n`;
-    assert.equal(printTypes(typeTable), text);
-    assert.deepEqual(parseTypes(text), { kind: "parsed", value: typeTable });
-    assert.deepEqual(verifyTypes({ table: typeTable, bindings: [], evidence: [] }),
-      [violation("type-reference", typeSite(0), "reference", value)]);
-    const qualified = { terms: [{ kind: "construction-reference", definition: { occurrence: { body, node: value },
-      captures: [{ body, local: value }] }, arguments: [] }, { kind: "callable", calls: [value], constructs: [] }],
-      signatures: [{ id: value, ...signature() }] };
-    assert.deepEqual(parseTypes(printTypes(qualified)), { kind: "parsed", value: qualified });
-  }
-});
-
-function invalidText(text, offset, expected) {
-  const before = text.slice(0, offset).split("\n");
-  return { kind: "invalid-text", offset, line: before.length, column: before[before.length - 1].length + 1,
-    expected, found: offset === text.length ? null : text.slice(offset, offset + 1) };
-}
-
-{
-  const cases = [
-    { name: "boolean", prefix: "TypeTable(terms=[array(element=t:0, readonly=", suffix: ")], signatures=[])", expected: ["boolean"] },
-    { name: "number", prefix: `TypeTable(terms=[open(group=group:${JSON.stringify(encodeGroupId([body]))}, variable=`,
-      suffix: ")], signatures=[])", expected: ["number"] },
-    { name: "native", prefix: "TypeTable(terms=[primitive(primitive=", suffix: ")], signatures=[])",
-      expected: ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64",
-        "int128", "uint128", "native-int", "native-uint", "float16", "float32", "float64", "decimal"] },
-  ];
-  for (const { name, prefix, suffix, expected } of cases) test("bare unknown scalar word retains its complete " + name + " refusal", () => {
-    const text = prefix + "unavailable" + suffix;
-    assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected));
-  });
-}
-
-{
-  const malformed = [
-    ["", 0, ["identifier"]], ["Unknown()", 0, ["TypeTable"]],
-    ["TypeTable()", 10, ["terms"]],
-    ["TypeTable(terms=[])", 18, ["signatures"]],
-    ["TypeTable(signatures=[], terms=[])", 10, ["terms"]],
-    ["TypeTable(terms=[], signatures=[], extra=0)", 35, ["end of record"]],
-    ["TypeTable(terms=[], terms=[], signatures=[])", 20, ["unique record field"]],
-    ["TypeTable(terms=[] signatures=[])", 19, [",", ")"]],
-    ["TypeTable(terms=[], signatures=[]", 33, [",", ")"]],
-    ["TypeTable(terms=[], signatures=[]) extra", 35, ["end of document"]],
-    ["TypeTable(terms=[wrong()], signatures=[])", 17, ["type term"]],
-    ["TypeTable(terms=[array(element=sig:0, readonly=false)], signatures=[])", 31, ["t:identity"]],
-    ["TypeTable(terms=[array(element=0, readonly=false)], signatures=[])", 31, ["t:identity"]],
-    ["TypeTable(terms=[array(element=t, readonly=false)], signatures=[])", 31, ["t:identity"]],
-    ["TypeTable(terms=[array(element=t:true, readonly=false)], signatures=[])", 33, ["identity scalar"]],
-    ["TypeTable(terms=[array(element=t:1e999, readonly=false)], signatures=[])", 33, ["finite number", "bigint"]],
-    ["TypeTable(terms=[array(element=t:00, readonly=false)], signatures=[])", 33, ["finite number", "bigint"]],
-    ["TypeTable(terms=[array(element=t:0, readonly=0)], signatures=[])", 45, ["boolean"]],
-  ];
-  for (const [position, [text, offset, expected]] of malformed.entries())
-    test(`typed parser lexical/frame refusal ${position}: ${text}`, () => {
-      assert.deepEqual(parseTypes(text), invalidText(text, offset, expected));
-    });
-  const badString = 'TypeTable(terms=[intrinsic(intrinsic="bad\\q")], signatures=[])';
-  const newline = 'TypeTable(\n terms=[],\n signatures=[]\n)\n!';
-  const quote = 'TypeTable(terms=[intrinsic(intrinsic="never';
-  const prototypeField = 'TypeTable(terms=[], signatures=[], "__proto__"=string())';
-  const repeatedPrototype = 'TypeTable("__proto__"=string(), "__proto__"=string(), terms=[], signatures=[])';
-  const extra = [
-    ["impossible intrinsic prefix before its escape", badString, badString.indexOf('"bad'),
-      ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"]],
-    ["multiline tail", newline, newline.length - 1, ["end of document"]],
-    ["unterminated string", quote, quote.length, ['"']],
-    ["extra prototype field", prototypeField, prototypeField.indexOf('"__proto__"') + 1, ["end of record"]],
-    ["first prototype field", repeatedPrototype, repeatedPrototype.indexOf('"__proto__"') + 1, ["terms"]],
-  ];
-  for (const [name, text, offset, expected] of extra)
-    test(`typed parser independently refuses ${name}`, () => assert.deepEqual(parseTypes(text), invalidText(text, offset, expected)));
-}
-test("typed parser accepts quoted field names and ordinary whitespace", () => {
-  assert.deepEqual(parseTypes(' TypeTable( "terms" = [ ], "signatures" = [] ) \n'),
-    { kind: "parsed", value: { terms: [], signatures: [] } });
-});
-
-test("string decoding checks each JSON escape directly and retains exact UTF16 units", () => {
-  const text = 'TypeTable(terms=[literal(value=string(value="\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0041\\uD83D\\uDE00\\ud800"), base=t:0)], signatures=[])';
-  const expected = { terms: [{ kind: "literal", value: { kind: "string", value: '"\\/\b\f\n\r\tA\ud83d\ude00\ud800' }, base: 0 }], signatures: [] };
-  assert.deepEqual(parseTypes(text), { kind: "parsed", value: expected });
-});
-{
-  for (const token of ['"\\u12G4"', '"\\u12"', '"\\x20"']) {
-    const invalid = `TypeTable(terms=[literal(value=string(value=${token}), base=t:0)], signatures=[])`;
-    test(`typed parser independently refuses malformed string escape ${token}`, () =>
-      assert.deepEqual(parseTypes(invalid), invalidText(invalid, invalid.indexOf(token), ["JSON string"])));
-  }
-  const control = 'TypeTable(terms=[literal(value=string(value="a\nb"), base=t:0)], signatures=[])';
-  test("typed parser independently refuses an unescaped string control", () =>
-    assert.deepEqual(parseTypes(control), invalidText(control, control.indexOf("\n"), ["escaped string character"])));
-  const escapedEnd = 'TypeTable(terms=[literal(value=string(value="end\\';
-  test("typed parser independently refuses a final escape without its character", () =>
-    assert.deepEqual(parseTypes(escapedEnd), invalidText(escapedEnd, escapedEnd.length, ['"'])));
-}
-
-{
-  const native = ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128",
-    "native-int", "native-uint", "float16", "float32", "float64", "decimal"];
-  const intrinsic = ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"];
-  const literal = value => `TypeTable(terms=[literal(value=${value}, base=t:0)], signatures=[])`;
-  const malformed = [
-    ["TypeTable(terms=123, signatures=[])", "123", ["array"]],
-    ["TypeTable(terms=[], signatures=123)", "123", ["array"]],
-    ['TypeTable(terms=[primitive(primitive="int256")], signatures=[])', '"int256"', native],
-    ['TypeTable(terms=[primitive(primitive=false)], signatures=[])', 'false', native],
-    ['TypeTable(terms=[intrinsic(intrinsic="nullish")], signatures=[])', '"nullish"', intrinsic],
-    ['TypeTable(terms=[array(element=t:0, readonly="maybe")], signatures=[])', '"maybe"', ["boolean"]],
-    [literal('number(value=ExactRational(numerator=17, denominator=1n, negativeZero=false))'), "17", ["bigint"]],
-    [literal('number(value=ExactRational(numerator=0n, denominator="one", negativeZero=false))'), '"one"', ["bigint"]],
-    [literal('bigint(value="large")'), '"large"', ["bigint"]],
-    [literal('string(value=17)'), "17", ["string"]],
-    ['TypeTable(terms=[fixed-array(element=t:0, extent=FixedExtent(length=0n, runtimeBase="float"))], signatures=[])',
-      '"float"', ["number", "bigint"]],
-    [`TypeTable(terms=[declared(definition=def:${JSON.stringify(owner)}, arguments=[], facet="other", extent=null)], signatures=[])`,
-      '"other"', ["instance", "value"]],
-    ['TypeTable(terms=[enum(definition=def:"not-a-definition")], signatures=[])', 'def:"not-a-definition"', ["canonical definition identity"]],
-    ['TypeTable(terms=[enum(definition=def:0)], signatures=[])', 'def:0', ["canonical definition identity"]],
-    ['TypeTable(terms=[array(element=t:"not-a-number", readonly=false)], signatures=[])', 't:"not-a-number"', ["number"]],
-    ['TypeTable(terms=[open(group=group:"not-a-group", variable=0)], signatures=[])', 'group:"not-a-group"', ["canonical inference-group identity"]],
-    ['TypeTable(terms=[open(group=group:0, variable=0)], signatures=[])', 'group:0', ["canonical inference-group identity"]],
-  ];
-  for (const [position, [text, authored, expected]] of malformed.entries())
-    test(`typed parser scalar-domain refusal ${position}: ${authored}`, () => {
-      const offset = text.indexOf(authored);
-      assert.notEqual(offset, -1);
-      assert.deepEqual(parseTypes(text), invalidText(text, offset, expected));
-    });
-}
-
-test("text preserves sharing, genuine recursive arena references and a 100000-edge chain without recursion", () => {
+test("Types admission preserves genuine recursive arena references and a 100000-edge chain without recursion", () => {
   const cycle = { terms: [{ kind: "array", element: 0, readonly: false }], signatures: [] };
-  assert.deepEqual(parseTypes(printTypes(cycle)), { kind: "parsed", value: cycle });
+
   assert.deepEqual(verifyTypes(verification(cycle.terms)), []);
   const table = { terms: [primitive], signatures: [] };
   for (let position = 0; position < 100000; position += 1)
     table.terms.push({ kind: "array", element: position, readonly: position % 2 === 0 });
-  assert.equal(compareCaseValues(parseTypes(printTypes(table)), { kind: "parsed", value: table }), true, "complete 100000-edge value");
+
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const seeded = admitFixtureTable(product, table);
   assert.equal(compareCaseValues(table.terms.map((_, position) => readType(seeded, position)), table.terms), true,
@@ -3353,8 +3170,7 @@ test("inline cycles name their actual path and shared value subtrees remain inde
   const family = { origin: "authored", component, parameters: [], roles: [] };
   component.path.push({ kind: "sum-arm", family, index: 0 });
   const cyclic = { terms: [{ kind: "projection", source: 0, projection: { kind: "component", component } }], signatures: [] };
-  assert.throws(() => printTypes(cyclic), { name: "TypeError",
-    message: "Inline cycle at $.terms[0].projection.component.path[0].family.component" });
+
   assert.deepEqual(product.admitTypeTable(cyclic, fixtureTypeAdmission()), { kind: "invalid", violations: [{
     rule: "type-reference", site: { kind: "type", type: 0 },
     detail: [{ kind: "text", value: "$.projection.component.path[0].family.component" }],
@@ -3367,11 +3183,8 @@ test("inline cycles name their actual path and shared value subtrees remain inde
   const shared = { kind: "sum-arm", family: { origin: "authored", component: { root: source, path: [] }, parameters: [], roles: [] }, index: 0 };
   const table = { terms: [{ kind: "projection", source: 0, projection: { kind: "component",
     component: { root: source, path: [shared, shared] } } }], signatures: [] };
-  const rootText = `body(value=NodeRef(body=body:${JSON.stringify(body)}, node=n:0))`;
-  const selectorText = `sum-arm(family=SumFamily(origin="authored", component=TypeComponent(root=${rootText}, path=[]), parameters=[], roles=[]), index=0)`;
-  const text = `TypeTable(terms=[projection(source=t:0, projection=component(component=TypeComponent(root=${rootText}, path=[${selectorText}, ${selectorText}])))], signatures=[])\n`;
-  assert.equal(printTypes(table), text);
-  assert.deepEqual(parseTypes(text), { kind: "parsed", value: table });
+
+
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const sparseCategory = { kind: "choice", alternatives: [sharedCategory, , sharedCategory, ,] };
   assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category: sparseCategory })] })), [
@@ -3390,8 +3203,6 @@ test("inline component and category chains remain iterative at 100000 finite rec
   }
   assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category })] })), []);
   const table = { terms: [{ kind: "projection", source: 0, projection: { kind: "component", component } }], signatures: [] };
-  const parsed = parseTypes(printTypes(table));
-  assert.equal(compareCaseValues(parsed, { kind: "parsed", value: table }), true, "complete finite inline chain");
   assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const seeded = admitFixtureTable(product, table);
   assert.equal(compareCaseValues(readType(seeded, 0), table.terms[0]), true, "the complete seeded finite inline chain");
@@ -3963,7 +3774,7 @@ test("the publication event meter bounds inline selectors and does not charge la
     assert.equal(insertFixtureType(product, interner, projection), 1);
     assert.equal(compareCaseValues(readType(interner, 1), projection), true, "entire inline projection row");
     const table = { terms: [primitive, projection], signatures: [] };
-    assert.equal(compareCaseValues(parseTypes(printTypes(table)), { kind: "parsed", value: table }), true);
+
     const result = exportTypes(interner, { maximumCreatedRecords: 3, maximumWork: 100000 });
     if (count === 100001) assert.deepEqual(result, { kind: "resource-limit", dimension: "work", maximum: 100000 });
     else assert.deepEqual(completePublication(result), { table, types: [0, 1], signatures: [] });
@@ -3979,8 +3790,7 @@ test("the publication event meter bounds inline selectors and does not charge la
     assert.equal(compareCaseValues(exportTypes(interner, { maximumCreatedRecords: 1, maximumWork: 18 }),
       { kind: "complete", value: { table: { terms: [row], signatures: [] }, types: [0], signatures: [] }, work: 18, createdRecords: 1 }),
       true, "entire long-label publication outcome");
-    assert.equal(compareCaseValues(parseTypes(printTypes({ terms: [row], signatures: [] })),
-      { kind: "parsed", value: { terms: [row], signatures: [] } }), true, "entire unmetered public nominal text roundtrip");
+
   }
 });
 
@@ -3992,19 +3802,15 @@ test("native owned arena reads reject invalid public references without acceptin
     assert.throws(() => readType(interner, value), /outside this arena/u);
     assert.throws(() => readSignature(interner, value), /outside this arena/u);
   }
-  for (const [reference, token] of [[NaN, "NaN"], [-0, "-0"], [-1, "-1"], [0.5, "0.5"], [Infinity, "+Infinity"], [100, "100"]]) {
-    const parsed = parseTypes(`TypeTable(terms=[array(element=t:${token}, readonly=false)], signatures=[])`);
-    assert.deepEqual(parsed, { kind: "parsed", value: { terms: [{ kind: "array", element: reference, readonly: false }], signatures: [] } });
-    assert.equal(parsed.kind, "parsed");
-    if (parsed.kind !== "parsed") return;
-    const interner = createTypeInterner();
-    assert.throws(() => insertFixtureGraph(product, interner, parsed.value.terms), /outside its snapshot and input domain/u);
-    assert.deepEqual(viewTypes(interner).terms, []);
-    assert.deepEqual(product.admitTypeTable(parsed.value, fixtureTypeAdmission()), { kind: "invalid", violations: [
+  for (const reference of [NaN, -0, -1, 0.5, Infinity, 100]) {
+    const table = { terms: [{ kind: "array", element: reference, readonly: false }], signatures: [] };
+    const empty = createTypeInterner();
+    assert.throws(() => insertFixtureGraph(product, empty, table.terms), /outside its snapshot and input domain/u);
+    assert.deepEqual(viewTypes(empty).terms, []);
+    assert.deepEqual(product.admitTypeTable(table, fixtureTypeAdmission()), { kind: "invalid", violations: [
       violation("type-reference", typeSite(0), "reference", reference),
     ] });
   }
-  assert.throws(() => printTypes({ terms: new Array(1), signatures: [] }), /arrays must be dense/u);
 });
 
 test("new substituted signature rows retain every nested role before any expected row is interned", () => {
@@ -4094,45 +3900,6 @@ test("balanced recursive equalities compress multi-level aliases without changin
     types: [0, 0, 1, 1, 1, 1, 0, 0, 0, 0], signatures: [] });
   assert.equal(issued.every((row, type) => readType(interner, type) === row), true);
 });
-
-{
-  const signaturePrefix = 'TypeTable(terms=[], signatures=[Signature(id=sig:0, declaration=null, owner=';
-  const signatureSuffix = ', composition=null, kind="call", typeParameters=[], receiver=null, parameters=[], result=t:0)])';
-  const componentPrefix = 'TypeTable(terms=[projection(source=t:0, projection=component(component=TypeComponent(root=';
-  const componentSuffix = ', path=[])))], signatures=[])';
-  const sourceText = `body(value=NodeRef(body=body:${JSON.stringify(body)}, node=n:0))`;
-  const selectorPrefix = `${componentPrefix}${sourceText}, path=[`;
-  const selectorSuffix = '])))], signatures=[])';
-  const memberPrefix = 'TypeTable(terms=[shape(members=[Member(key=';
-  const memberSuffix = ', origins=[], readOrigins=[], writeOrigins=[], kind="property", read=t:0, write=null, optional=false, readonly=true)], indexes=[], calls=[], constructs=[])], signatures=[])';
-  const cases = [
-    ['TypeTable(terms=[', '0', '], signatures=[])', ["identifier"]],
-    ['TypeTable(terms=[', `NodeRef(body=body:${JSON.stringify(body)}, node=n:0)`, '], signatures=[])', ["type term"]],
-    ['TypeTable(terms=[array(element=t:0, readonly=', 'flag:false', ')], signatures=[])', ["unqualified value"]],
-    ['TypeTable(terms=[open(group=group:' + JSON.stringify(encodeGroupId([body])) + ', variable=', 'false', ')], signatures=[])', ["number"]],
-    [componentPrefix, 'foreign()', componentSuffix, ["body", "item"]],
-    [componentPrefix + 'body(value=', `ItemNodeRef(body=body:${JSON.stringify(body)}, node=n:0)`, ')' + componentSuffix, ["NodeRef"]],
-    ['TypeTable(terms=[], signatures=[', 'SignatureInput', '(id=sig:0, declaration=null, owner=null, composition=null, kind="call", typeParameters=[], receiver=null, parameters=[], result=t:0)])', ["Signature"]],
-    ['TypeTable(terms=[open(group=group:' + JSON.stringify(encodeGroupId([body])) + ', variable=', '@', ')], signatures=[])', ["number"]],
-    ['TypeTable(terms=[open(group=group:' + JSON.stringify(encodeGroupId([body])) + ', variable=', '1e999', ')], signatures=[])', ["finite number", "bigint"]],
-    [componentPrefix + 'body(value=NodeRef(body=', 'body:"invalid"', ', node=n:0))' + componentSuffix, ["canonical body identity"]],
-    [componentPrefix + 'body(value=NodeRef(body=', 'body:0', ', node=n:0))' + componentSuffix, ["canonical body identity"]],
-    [memberPrefix, 'foreign()', memberSuffix, ["text", "number", "symbol"]],
-    [memberPrefix + 'text(value="x"), origins=[', 'foreign()', '], readOrigins=[], writeOrigins=[], kind="property", read=t:0, write=null, optional=false, readonly=true)], indexes=[], calls=[], constructs=[])], signatures=[])', ["declared", "class-prototype", "intrinsic", "source-member", "mapped"]],
-    [signaturePrefix + 'null, composition=', 'foreign()', ', kind="call", typeParameters=[], receiver=null, parameters=[], result=t:0)])', ["union", "intersection"]],
-    ['TypeTable(terms=[projection(source=t:0, projection=', 'foreign()', ')], signatures=[])', ["awaited", "keyof", "indexed", "substitution", "conditional", "mapped", "component"]],
-    [selectorPrefix, 'foreign()', selectorSuffix, ["component selector"]],
-    ['TypeTable(terms=[literal(value=', 'foreign()', ', base=t:0)], signatures=[])', ["literal value"]],
-    ['TypeTable(', '"\\q"', '=[], signatures=[])', ["JSON string"]],
-    ['TypeTable(terms', '[]', ', signatures=[])', ["="]],
-    ['TypeTable(terms=[', 'foreign', '], signatures=[])', ["type term"]],
-  ];
-  for (const [index, [prefix, token, suffix, expected]] of cases.entries())
-    test(`typed parser independently refuses inner domain ${index}: ${token}`, () => {
-      const text = prefix + token + suffix;
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected));
-    });
-}
 
 test("verifier covers all selector signature roles, mapped numeric origins and qualified construction captures", () => {
   const projection = path => ({ kind: "projection", source: 0, projection: { kind: "component", component: { root: source, path } } });
@@ -4407,8 +4174,6 @@ for (const level of ["function", "verifier"]) {
       const input = decodeCase(request.text);
       let value;
       if (level === "verifier") value = verifyTypes(input);
-      else if (input.operation === "text") value = parseTypes(printTypes(input.table));
-      else if (input.operation === "parse") value = parseTypes(input.text);
       else if (input.operation === "intern") {
         const interner = createTypeInterner();
         const types = input.terms.map(term => insertFixtureType(product, interner, term));
@@ -4483,288 +4248,6 @@ test("a changed callable compacts an unchanged existing signature alongside a ge
   assert.equal(insertFixtureType(product, interner, final), 3);
 });
 
-{
-  const mixed = [
-    ["earlier field before later malformed value", "TypeTable(", "signatures", '=0, terms=[array(element=t:0, readonly="bad\\q")])', ["terms"]],
-    ["earlier array value before later field", "TypeTable(terms=", "0", ", extra=[])", ["array"]],
-    ["earlier field before later array value", "TypeTable(", "extra", "=[], terms=0, signatures=[])", ["terms"]],
-    ["earlier boolean before later malformed string", "TypeTable(terms=[array(element=t:0, readonly=", "0",
-      '), intrinsic(intrinsic="bad\\q")], signatures=[])', ["boolean"]],
-    ["earlier boolean prefix before later malformed string", "TypeTable(terms=[array(element=t:0, readonly=", "flag:false",
-      '), intrinsic(intrinsic="bad\\q")], signatures=[])', ["unqualified value"]],
-    ["earlier wrong scalar type before its own escape failure", "TypeTable(terms=[array(element=t:0, readonly=", '"bad\\q"',
-      ")], signatures=[])", ["boolean"]],
-    ["earlier impossible intrinsic prefix before later boolean", 'TypeTable(terms=[intrinsic(intrinsic=', '"bad\\q"',
-      "), array(element=t:0, readonly=0)], signatures=[])", ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"]],
-    ["earlier assignment punctuation before later value", "TypeTable(terms", "[]", ", signatures=0)", ["="]],
-    ["earlier array comma before later wrong type", "TypeTable(terms=[string() ", "array", "(element=t:0, readonly=0)], signatures=[])", [",", "]"]],
-    ["earlier missing record close before later root field", "TypeTable(terms=[array(element=t:0, readonly=false", "]",
-      ", signatures=0)", [",", ")"]],
-    ["earlier root before later lexical error", "", "Unknown", '(terms=[intrinsic(intrinsic="bad\\q")], signatures=[])', ["TypeTable"]],
-    ["earlier valid root name missing frame punctuation", "TypeTable ", "terms", "=[wrong()]", ["("]],
-    ["earlier arm before later malformed number", "TypeTable(terms=[", "foreign", "(value=t:1e999)], signatures=[])", ["type term"]],
-    ["earlier array value before later lexical root field", "TypeTable(terms=", "false", ', signatures="bad\\q")', ["array"]],
-    ["earlier root field before later malformed frame", "TypeTable(", "other", "=[string()], signatures=[]", ["terms"]],
-    ["earlier quoted field before later malformed value", 'TypeTable("', 'signatures', '"=[wrong()], terms=0)', ["terms"]],
-    ["earlier nullable arm before later signature field", "TypeTable(terms=[], signatures=[Signature(id=sig:0, declaration=null, owner=",
-      "foreign", '(), composition=null, kind="bad", typeParameters=[], receiver=null, parameters=[], result=t:0)])', ["body", "item"]],
-    ["earlier field before later identity lexical error", "TypeTable(terms=[array(", "readonly", "=false, element=t:1e999)], signatures=[])", ["element"]],
-  ];
-  for (const [name, prefix, token, suffix, expected] of mixed)
-    test(`typed parser earliest mixed error: ${name}`, () => {
-      const text = prefix + token + suffix;
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected));
-    });
-}
-
-{
-  const numeric = [
-    ["type", "t", "TypeTable(terms=[array(element=", ", readonly=false)], signatures=[])"],
-    ["signature reference", "sig", "TypeTable(terms=[callable(calls=[", "], constructs=[])], signatures=[])"],
-    ["signature declaration", "sig", "TypeTable(terms=[], signatures=[Signature(id=",
-      ', declaration=null, owner=null, composition=null, kind="call", typeParameters=[], receiver=null, parameters=[], result=t:0)])'],
-    ["node", "n", "TypeTable(terms=[projection(source=t:0, projection=component(component=TypeComponent(root=body(value=NodeRef(body=body:"
-      + JSON.stringify(body) + ", node=", ")), path=[])))], signatures=[])"],
-    ["local", "l", "TypeTable(terms=[construction-reference(definition=ConstructionDefinition(occurrence=NodeRef(body=body:"
-      + JSON.stringify(body) + ", node=n:0), captures=[LocalRef(body=body:" + JSON.stringify(body) + ", local=",
-      ")]), arguments=[])], signatures=[])"],
-  ];
-  for (const [name, qualifier, prefix, suffix] of numeric) {
-    for (const payload of ['"', '"bad\\q"', "0n", "0n1e999"]) {
-      const text = prefix + qualifier + ":" + payload + (payload === '"' ? "" : suffix);
-      test("qualified " + name + " rejects its known wrong payload kind before later text: " + payload, () =>
-        assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, ["number"])));
-    }
-    for (const payload of ["1e999", "00n1e999"]) {
-      const text = prefix + qualifier + ":" + payload + suffix;
-      test("qualified " + name + " keeps a genuine numeric lexical failure: " + payload, () =>
-        assert.deepEqual(parseTypes(text), invalidText(text, prefix.length + qualifier.length + 1, ["finite number", "bigint"])));
-    }
-  }
-  const durable = [
-    ["definition", "def", "TypeTable(terms=[enum(definition=", ")], signatures=[])", ["canonical definition identity"], owner,
-      { terms: [{ kind: "enum", definition: owner }], signatures: [] }],
-    ["body", "body", "TypeTable(terms=[projection(source=t:0, projection=component(component=TypeComponent(root=body(value=NodeRef(body=",
-      ", node=n:0)), path=[])))], signatures=[])", ["canonical body identity"], body,
-      { terms: [{ kind: "projection", source: 0, projection: { kind: "component",
-        component: { root: source, path: [] } } }], signatures: [] }],
-    ["group", "group", "TypeTable(terms=[open(group=", ", variable=0)], signatures=[])", ["canonical inference-group identity"],
-      encodeGroupId([body]), { terms: [{ kind: "open", group: encodeGroupId([body]), variable: 0 }], signatures: [] }],
-  ];
-  for (const [name, qualifier, prefix, suffix, expected, identity, table] of durable) {
-    for (const payload of ["1e999", "-", "0n1e999", "NaN", "+Infinity", "-Infinity"]) {
-      const text = prefix + qualifier + ":" + payload + suffix;
-      test("qualified " + name + " rejects a numeric prefix before its later lexical failure: " + payload, () =>
-        assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected)));
-    }
-    const text = prefix + qualifier + ':"bad\\q"' + suffix;
-    test("qualified " + name + " retains a genuine string lexical failure", () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length + qualifier.length + 1, ["JSON string"])));
-    const escaped = '"\\u' + identity.charCodeAt(0).toString(16).padStart(4, "0") + JSON.stringify(identity).slice(2);
-    test("qualified " + name + " accepts its independently expected escaped durable identity", () =>
-      assert.deepEqual(parseTypes(prefix + qualifier + ":" + escaped + suffix), { kind: "parsed", value: table }));
-  }
-}
-
-{
-  const next = "TypeTable(terms=[], ";
-  const last = "TypeTable(terms=[], signatures=[], ";
-  const fields = [
-    ["complete prior quoted name", next + '"', "terms", '"=[], signatures=[])', ["unique record field"]],
-    ["unterminated prior quoted prefix", next + '"', "te", "", ["signatures"]],
-    ["malformed prior quoted prefix", next + '"', "te", '\\q"=[])', ["signatures"]],
-    ["complete prior spelling before malformed escape", next + '"', "terms", '\\q"=[]', ["signatures"]],
-    ["complete prior spelling before final escape", next + '"', "terms", "\\", ["signatures"]],
-    ["prior prefix before malformed unicode", next + '"', "te", '\\u12G4"=[])', ["signatures"]],
-    ["prior prefix before an unescaped control", next + '"', "te", '\n"=[])', ["signatures"]],
-    ["complete prior escaped name", next + '"', "\\u0074erms", '"=[], signatures=[])', ["unique record field"]],
-    ["unterminated prior escaped prefix", next + '"', "\\u0074e", "", ["signatures"]],
-    ["malformed prior escaped prefix", next + '"', "\\u0074e", '\\q"=[])', ["signatures"]],
-    ["complete prior unquoted name", next, "terms", "=[], signatures=[])", ["unique record field"]],
-    ["unterminated prior unquoted prefix", next, "te", "", ["signatures"]],
-    ["prior unquoted prefix before invalid punctuation", next, "te", "\\q=[])", ["signatures"]],
-    ["wrong quoted first field", 'TypeTable("', "oops", "", ["terms"]],
-    ["later decoded field deviation", 'TypeTable("te', "X", 'rms\\q"=[])', ["terms"]],
-    ["later escaped field deviation", 'TypeTable("te', "\\u0058", 'rms\\q"=[])', ["terms"]],
-    ["escaped matching prefix before field deviation", 'TypeTable("\\u0074e', "X", 'rms\\q"=[])', ["terms"]],
-    ["later unquoted field deviation", "TypeTable(term", "X", "=[])", ["terms"]],
-    ["quoted proper prefix", 'TypeTable("te', '"', "=[], signatures=[])", ["terms"]],
-    ["quoted escaped proper prefix", 'TypeTable("te\\u0072', '"', "=[], signatures=[])", ["terms"]],
-    ["unquoted proper prefix", "TypeTable(te", "=", "[], signatures=[])", ["terms"]],
-    ["unquoted proper prefix at end", "TypeTable(te", "", "", ["terms"]],
-    ["complete quoted extra after final field", last + '"', "extra", '"=0)', ["end of record"]],
-    ["unterminated quoted extra after final field", last + '"', "extra", "", ["end of record"]],
-    ["malformed quoted extra after final field", last + '"', "extra", '\\q"=0)', ["end of record"]],
-    ["complete escaped extra after final field", last + '"', "\\u0065xtra", '"=0)', ["end of record"]],
-    ["unterminated escaped extra after final field", last + '"', "\\u0065xtra", "", ["end of record"]],
-    ["malformed escaped extra after final field", last + '"', "\\u0065xtra", '\\q"=0)', ["end of record"]],
-    ["complete unquoted extra after final field", last, "extra", "=0)", ["end of record"]],
-    ["unterminated unquoted extra after final field", last, "ex", "", ["end of record"]],
-    ["unquoted extra before invalid punctuation", last, "ex", "\\q=0)", ["end of record"]],
-    ["complete quoted prior after final field", last + '"', "terms", '"=[])', ["unique record field"]],
-    ["unterminated prior after final field", last + '"', "terms", "", ["end of record"]],
-    ["malformed prior after final field", last + '"', "terms", '\\q"=[]', ["end of record"]],
-    ["unterminated escaped prior after final field", last + '"', "\\u0074erms", "", ["end of record"]],
-    ["complete escaped prior after final field", last + '"', "\\u0074erms", '"=[])', ["unique record field"]],
-    ["complete unquoted prior after final field", last, "terms", "=[])", ["unique record field"]],
-    ["empty quoted name after final field", last + '"', '"', "=0)", ["end of record"]],
-    ["matching prefix then actual unknown suffix", 'TypeTable("terms', "X", '"=[], signatures=[])', ["terms"]],
-    ["multiline escaped prior field", 'TypeTable(\n terms=[],\n "', "\\u0074erms", '"=[]', ["unique record field"]],
-  ];
-  const member = 'TypeTable(terms=[shape(members=[Member(key=text(value="x"), origins=[], readOrigins=[], writeOrigins=[], kind="property", read=null, ';
-  const index = "TypeTable(terms=[shape(members=[], indexes=[IndexSignature(origin=item(value=ItemNodeRef(owner=def:" + JSON.stringify(owner)
-    + ", node=n:0)), key=t:0, read=t:0, write=null, ";
-  fields.push(
-    ["nested quoted duplicate with a shared required prefix", member + '"write', "Origins", '"=[]', ["unique record field"]],
-    ["nested escaped duplicate with a shared required prefix", member + '"write', "\\u004Frigins", '"=[]', ["unique record field"]],
-    ["nested unquoted duplicate with a shared required prefix", member + "write", "Origins", "=[]", ["unique record field"]],
-    ["nested quoted prefix before malformed escape", member + '"write', "O", 'rigins\\q"=[]', ["write"]],
-    ["nested no-next duplicate", 'TypeTable(terms=[primitive(primitive="bool", "', "primitive", '"="bad\\q")], signatures=[])', ["unique record field"]],
-    ["nested no-next empty name", 'TypeTable(terms=[primitive(primitive="bool", "', '"', "=0)], signatures=[])", ["end of record"]],
-    ["quoted duplicate is a proper prefix of required field", index + '"read', '"', "=false", ["unique record field"]],
-    ["escaped duplicate is a proper prefix of required field", index + '"\\u0072ead', '"', "=false", ["unique record field"]],
-    ["unquoted duplicate is a proper prefix of required field", index + "read", "=", "false", ["unique record field"]],
-  );
-  for (const [name, prefix, token, suffix, expected] of fields) {
-    const text = prefix + token + suffix;
-    test("field-name first decoded deviation: " + name, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected)));
-  }
-  const lexical = [
-    ['TypeTable("te\\q"=0)', 10, ["JSON string"]],
-    ['TypeTable("te\\u12G4"=0)', 10, ["JSON string"]],
-    ['TypeTable("te\nrms"=0)', 'TypeTable("te'.length, ["escaped string character"]],
-    [next + '"si\\q"=[]', next.length, ["JSON string"]],
-    [last + '"\\q"=0)', last.length, ["JSON string"]],
-    ['TypeTable("te', 'TypeTable("te'.length, ['"']],
-    [next + '"si', (next + '"si').length, ['"']],
-    [index + '"read\\q"=false', index.length, ["JSON string"]],
-  ];
-  for (const [position, [text, offset, expected]] of lexical.entries())
-    test("field-name lexical failure before any decoded deviation " + position, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, offset, expected)));
-  test("decoded escaped required names retain their complete valid value", () => {
-    const text = 'TypeTable("\\u0074er\\u006Ds"=[], "signat\\u0075res"=[])';
-    assert.deepEqual(parseTypes(text), { kind: "parsed", value: { terms: [], signatures: [] } });
-  });
-}
-
-{
-  const row = (kind, parameters = []) => ({ terms: [], signatures: [{ id: 0, ...signature({ kind, parameters }) }] });
-  const parameter = { declaration: owner, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false };
-  const beforeParameter = 'TypeTable(terms=[], signatures=[Signature(id=sig:0, declaration=null, owner=null, composition=null, kind="call", typeParameters=[], receiver=null, parameters=[SignatureParameter(declaration=def:'
-    + JSON.stringify(owner) + ", ";
-  const afterParameter = ")], result=t:0)])";
-  const root = "body(value=NodeRef(body=body:" + JSON.stringify(body) + ", node=n:0))";
-  const domains = [
-    ["native", "TypeTable(terms=[primitive(primitive=", ")], signatures=[])",
-      ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64",
-        "int128", "uint128", "native-int", "native-uint", "float16", "float32", "float64", "decimal"],
-      { terms: [{ kind: "primitive", primitive: "bool" }], signatures: [] }],
-    ["intrinsic", "TypeTable(terms=[intrinsic(intrinsic=", ")], signatures=[])",
-      ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"],
-      { terms: [{ kind: "intrinsic", intrinsic: "any" }], signatures: [] }],
-    ["member kind", 'TypeTable(terms=[shape(members=[Member(key=text(value="x"), origins=[], readOrigins=[], writeOrigins=[], kind=',
-      ", read=null, write=null, optional=false, readonly=false)], indexes=[], calls=[], constructs=[])], signatures=[])",
-      ["property", "method", "accessor"], { terms: [{ kind: "shape", members: [{
-        key: { kind: "text", value: "x" }, origins: [], readOrigins: [], writeOrigins: [],
-        kind: "property", read: null, write: null, optional: false, readonly: false,
-      }], indexes: [], calls: [], constructs: [] }], signatures: [] }],
-    ["signature kind", "TypeTable(terms=[], signatures=[Signature(id=sig:0, declaration=null, owner=null, composition=null, kind=",
-      ", typeParameters=[], receiver=null, parameters=[], result=t:0)])", ["call", "construct"], row("call")],
-    ["parameter kind", beforeParameter + "kind=",
-      ', type=t:0, passing="by-value", initializer=null, acceptsOmission=false' + afterParameter,
-      ["required", "optional", "default", "rest"], row("call", [parameter])],
-    ["tuple kind", "TypeTable(terms=[tuple(elements=[TupleElement(kind=",
-      ", type=t:0, declaration=null)], readonly=false)], signatures=[])",
-      ["required", "optional", "rest", "variadic"], { terms: [{ kind: "tuple", elements: [
-        { kind: "required", type: 0, declaration: null }], readonly: false }], signatures: [] }],
-    ["passing", beforeParameter + 'kind="required", type=t:0, passing=', ", initializer=null, acceptsOmission=false" + afterParameter,
-      ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"],
-      row("call", [parameter])],
-    ["extent base", "TypeTable(terms=[fixed-array(element=t:0, extent=FixedExtent(length=1n, runtimeBase=",
-      "))], signatures=[])", ["number", "bigint"], { terms: [{ kind: "fixed-array", element: 0,
-        extent: { length: 1n, runtimeBase: "number" } }], signatures: [] }],
-    ["facet", "TypeTable(terms=[declared(definition=def:" + JSON.stringify(owner) + ", arguments=[], facet=",
-      ", extent=null)], signatures=[])", ["instance", "value"], { terms: [{ kind: "declared", definition: owner,
-        arguments: [], facet: "instance", extent: null }], signatures: [] }],
-    ["sum origin", "TypeTable(terms=[projection(source=t:0, projection=component(component=TypeComponent(root=" + root
-      + ", path=[sum-arm(family=SumFamily(origin=", ", component=TypeComponent(root=" + root
-      + ", path=[]), parameters=[], roles=[]), index=0)])))], signatures=[])",
-      ["authored", "inferred"], { terms: [{ kind: "projection", source: 0, projection: { kind: "component",
-        component: { root: source, path: [{ kind: "sum-arm", family: { origin: "authored",
-          component: { root: source, path: [] }, parameters: [], roles: [] }, index: 0 }] } } }], signatures: [] }],
-  ];
-  for (const [name, prefix, suffix, choices, expected] of domains) {
-    for (const token of ['"z', '"z\\q"', '"\\u007A\\q"']) {
-      const text = prefix + token + (token === '"z' ? "" : suffix);
-      test("closed quoted " + name + " rejects its first impossible decoded prefix: " + token, () =>
-        assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, choices)));
-    }
-    const first = choices[0].slice(0, 1);
-    const malformed = prefix + '"' + first + '\\q"' + suffix;
-    test("still-possible quoted " + name + " keeps its lexical escape refusal", () =>
-      assert.deepEqual(parseTypes(malformed), invalidText(malformed, prefix.length, ["JSON string"])));
-    const unfinished = prefix + '"' + first;
-    test("still-possible quoted " + name + " keeps its unfinished quote refusal", () =>
-      assert.deepEqual(parseTypes(unfinished), invalidText(unfinished, unfinished.length, ['"'])));
-    const escaped = '"\\u' + first.charCodeAt(0).toString(16).padStart(4, "0") + choices[0].slice(1) + '"';
-    test("closed quoted " + name + " accepts its complete escaped spelling", () =>
-      assert.deepEqual(parseTypes(prefix + escaped + suffix), { kind: "parsed", value: expected }));
-  }
-  const numeric = 'TypeTable(terms=[literal(value=number(value=ExactRational(numerator=';
-  const suffix = ", denominator=1n, negativeZero=false)), base=t:0)], signatures=[])";
-  const scalarKinds = [
-    ["number", "TypeTable(terms=[open(group=group:" + JSON.stringify(encodeGroupId([body])) + ", variable=",
-      ")], signatures=[])", ["number"]],
-    ["bigint", numeric, suffix, ["bigint"]],
-    ["boolean", "TypeTable(terms=[array(element=t:0, readonly=", ")], signatures=[])", ["boolean"]],
-  ];
-  for (const [name, prefix, ending, expected] of scalarKinds) for (const token of ['"', '"bad\\q"']) {
-    const text = prefix + token + (token === '"' ? "" : ending);
-    test("unqualified " + name + " rejects the opening string kind before later text: " + token, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected)));
-  }
-  for (const token of ["1e999", "1.2e999", "-1e+", "NaN", "+Infinity", "-Infinity"]) {
-    const text = numeric + token + suffix;
-    test("bigint payload kind precedes its later numeric-token failure " + token, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, numeric.length, ["bigint"])));
-  }
-  for (const token of ["00.1", "-e+"]) {
-    const text = numeric + token + suffix;
-    test("bigint payload preserves its earlier malformed integer prefix " + token, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, numeric.length, ["finite number", "bigint"])));
-  }
-  test("bigint payload retains its independently expected complete literal", () =>
-    assert.deepEqual(parseTypes(numeric + "1n" + suffix), { kind: "parsed", value: {
-      terms: [{ kind: "literal", value: { kind: "number", value: rational(1n) }, base: 0 }], signatures: [],
-    } }));
-  const mixed = [
-    ["first numeric-kind opening quote before later field", "TypeTable(terms=[array(element=", 't:"bad\\q"',
-      ", other=false)], signatures=[])", ["number"]],
-    ["first field deviation before numeric-kind opening quote", "TypeTable(terms=[array(el", "X",
-      'ment=t:"bad\\q", readonly=false)], signatures=[])', ["element"]],
-    ["first numeric durable payload before later field", "TypeTable(terms=[enum(definition=", "def:1e999",
-      ", extra=0)], signatures=[])", ["canonical definition identity"]],
-    ["first quoted field deviation before durable payload", 'TypeTable(terms=[enum("defi', "X",
-      'ition"=def:1e999)], signatures=[])', ["definition"]],
-    ["first impossible closed choice before later field", "TypeTable(terms=[primitive(primitive=", '"z\\q"',
-      ", extra=0)], signatures=[])", domains[0][3]],
-    ["first quoted field deviation before closed choice", 'TypeTable(terms=[primitive("primi', "X",
-      'ive"="z\\q")], signatures=[])', ["primitive"]],
-    ["first still-possible choice escape before field", "TypeTable(terms=[intrinsic(intrinsic=", '"ne\\q"',
-      ", extra=0)], signatures=[])", ["JSON string"]],
-    ["first arbitrary string escape before typed value", "TypeTable(terms=[literal(value=string(value=", '"bad\\q"',
-      "), base=t:0), array(element=t:0, readonly=0)], signatures=[])", ["JSON string"]],
-    ["first typed value before arbitrary string escape", "TypeTable(terms=[array(element=t:0, readonly=", "0",
-      '), literal(value=string(value="bad\\q"), base=t:0)], signatures=[])', ["boolean"]],
-  ];
-  for (const [name, prefix, token, suffix, expected] of mixed) {
-    const text = prefix + token + suffix;
-    test("same-token typed and later error order: " + name, () =>
-      assert.deepEqual(parseTypes(text), invalidText(text, prefix.length, expected)));
-  }
-}
 
 test("a genuine typed component cycle is rejected before the owned arena changes", () => {
   const interner = createTypeInterner();

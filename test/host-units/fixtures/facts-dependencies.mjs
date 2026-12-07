@@ -5,7 +5,7 @@ import { encodeBodyId, encodeDefId, encodeModuleId, encodePackageId } from "../.
 import { accountFailure, chargeResultEntries, chargeWork, createAccount, refuseAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../../packages/host/dist/dataflow/account.js";
 import { componentsOf } from "../../../packages/host/dist/summaries/index.js";
-import { parseDependencyInventory, printDependencyInventory, verifyDependencyInventory, summaryKey } from "../../../packages/host/dist/ir-facts/index.js";
+import { verifyDependencyInventory, summaryKey } from "../../../packages/host/dist/ir-facts/index.js";
 import { instanceKey, signatureRequestKey } from "../../../packages/host/dist/ir-types/index.js";
 import { verificationStops } from "./facts-verification.mjs";
 
@@ -104,9 +104,6 @@ await suite.test("100000-level required-operation chain retains qualified execut
   const expected = `DependencyInventory(operations=${array(executions.map(execution => `body(execution=${execution})`))}, dependencies=${array(dependencies.map((dependency, index) =>
     `ExecutionDependency(dependent=${executions[index]}, at=NodeRef(body=body:"${dependency.at.body}", node=n:1), reason="call", target=body(execution=${executions[index + 1]}))`))}, components=${array(components.map(component =>
     `body(members=${array(component.members)}, rows=${array(component.rows)}, dependencies=${array(component.dependencies)})`))})\n`;
-  assert.equal(printDependencyInventory(inventory) === expected, true, "complete independently authored 100000-operation wire value");
-  assert.equal(isDeepStrictEqual(parseDependencyInventory(expected), { kind: "parsed", value: inventory }), true,
-    "complete 100000-operation codec preserves every qualified execution, occurrence row and component");
   const meter = account(1000000000, 1000000000);
   const actual = completed(componentsOf(resources(meter, 1), { operations, dependencies }));
   assert.equal(isDeepStrictEqual(actual, inventory), true, "actual condensation matches the independent deepest-first partition and row law");
@@ -183,18 +180,11 @@ await suite.test("componentsOf rejects unclosed inventories and invalid caller c
   assert.equal(componentsOf(resources(account(), 0), { operations: [first], dependencies: [] }), refusal);
 });
 
-await suite.test("dependency inventory codecs transport one qualified operation domain and reject the removed graph", () => {
+await suite.test("dependency inventory retains one qualified operation domain", () => {
   const first = body("first", 1), second = body("second"), native = declared(4, 1);
   const input = { operations: [first, second, native], dependencies: [edge(first, second), edge(second, native)] };
   const inventory = completed(componentsOf(resources(), input));
-  const text = printDependencyInventory(inventory);
-  assert.equal(text.startsWith("DependencyInventory(operations=["), true);
-  assert.deepEqual(parseDependencyInventory(text), { kind: "parsed", value: inventory });
   assert.deepEqual(verified(inventory), []);
-  for (const retired of ["CallGraph(definitions=[], edges=[], components=[])",
-    text.replace("operations=", "definitions="), text.replace("ExecutionDependency(", "direct("),
-    text.replace("declared(operation=2)", "CallComponent(id=0, definitions=[], dependencies=[])")])
-    assert.equal(parseDependencyInventory(retired).kind, "invalid-text");
   const recursive = completed(componentsOf(resources(), { operations: [first, second], dependencies: [edge(first, second), edge(second, first)] }));
   assert.deepEqual(verified(recursive), []);
 });
@@ -249,14 +239,6 @@ await suite.test("dependency inventory caller domains are dense before any deriv
     const input = { ...inventory, [field]: Array(1) };
     assert.throws(() => verifyDependencyInventory(input, context, account()), TypeError, field);
   }
-});
-
-await suite.test("dependency inventory rejects an actually malformed qualified declaration identity", () => {
-  const inventory = completed(componentsOf(resources(), { operations: [declared()], dependencies: [] }));
-  const text = printDependencyInventory(inventory);
-  const invalid = text.replace(`definition=def:"${definition("native")}"`, 'definition=def:"invalid"');
-  assert.equal(invalid !== text, true);
-  assert.equal(parseDependencyInventory(invalid).kind, "invalid-text");
 });
 
 await suite.test("dependency inventory verification shares both actual dimensions and never reads after its original refusal", () => {

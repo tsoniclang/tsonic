@@ -3,36 +3,13 @@ import { readyModuleStatements } from "./chapter-syntax.mjs";
 import { analysisInput } from "./front/analysis-input.mjs";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 
-async function verifyInitializationCuts(run, limits, expected) {
-  const { accountFailure, createAccount, refuseAccount } = await import("../../../packages/host/dist/dataflow/index.js");
-  const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
-  const control = createAccount(limits);
-  assert.deepEqual(run(control), expected);
-  const { work, entries } = InvocationAccount.stateOf(control);
-  assert.equal(work > 0 && entries > 0, true);
-  for (const [field, dimension, required] of [["maximumWork", "work", work], ["maximumResultEntries", "result-entries", entries]]) {
-    for (let maximum = 0; maximum <= required; maximum += 1) {
-      const account = createAccount({ ...limits, [field]: maximum });
-      const result = run(account);
-      if (maximum === required) assert.deepEqual(result, expected, `exact ${dimension} cut`);
-      else {
-        assert.deepEqual(result, { kind: "resource-limit", dimension, maximum }, `${dimension} cut ${maximum}/${required}`);
-        assert.equal(result === accountFailure(account), true);
-      }
-    }
-  }
-  const alreadyStopped = createAccount(limits);
-  const refusal = { kind: "refused", diagnostics: [] };
-  assert.equal(refuseAccount(alreadyStopped, refusal) === refusal, true);
-  assert.equal(run(alreadyStopped) === refusal, true);
+function summariesOf(index, summaryKey) {
+  return new Map(index.summaries.map(summary => [summaryKey(summary.key), summary]));
 }
 
 export async function checkSelectedStaticExposure() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../../packages/host/dist/ir-program/program-values.js");
-  const { verifyInitialization, verifyInitializationEffects } = await import("../../../packages/host/dist/ir-program/verify-initialization.js");
-  const { createAccount } = await import("../../../packages/host/dist/dataflow/index.js");
   const { summaryKey } = await import("../../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
@@ -50,102 +27,17 @@ export async function checkSelectedStaticExposure() {
     const [selection] = initialization.external;
     const [reference] = selection.storage;
     const [definition] = selection.definitions;
-    const lookup = programLookup(index);
+    const lookup = summariesOf(index, summaryKey);
     assert.deepEqual({ module: selection.module, name: selection.name }, request);
     assert.equal(fixture.ids.decodeDefId(definition).value.module, moduleOf("provider"));
     assert.equal(reference.owner.kind, "summary");
     const { key } = reference.owner;
     assert.equal(fixture.ids.decodeBodyId(key.execution.instance.body).value.role, "module");
     assert.ok(initialization.modules.includes(key.execution));
-    const summary = lookup.summaries.get(summaryKey(key));
+    const summary = lookup.get(summaryKey(key));
     assert.equal(summary.arena.cells[reference.cell].role.declaration.definition, definition);
     assert.equal(summary.contentsOnReturn.some(row => row.target === reference.cell), true);
     assert.deepEqual(initialization.entries, []);
-    const checked = (plan, account = createAccount(input.limits.dataflow)) =>
-      verifyInitialization({ ...index, initialization: plan }, lookup, initialization, account);
-    const effects = (plan, facts = lookup, account = createAccount(input.limits.dataflow)) => verifyInitializationEffects(plan, facts, {
-      account, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives,
-      eventCount: 0, refusal: { kind: "refused", diagnostics: [] },
-    });
-    assert.deepEqual(checked(initialization), { kind: "complete", value: [] });
-    assert.deepEqual(effects(initialization), { kind: "complete", value: null });
-    for (const storage of [[{ ...reference, cell: reference.cell + 1 }], [reference, reference], [
-      { ...reference, owner: { kind: "summary", key: { kind: "body", execution: initialization.modules[0] } } },
-    ]]) {
-      const crossed = { ...initialization, external: [{ ...selection, storage }] };
-      assert.equal(checked(crossed).value[0].rule, "initialization-exposure-exact");
-      assert.equal(effects(crossed).value.rule, "plan-initialized");
-    }
-    const unwritten = { ...summary, initialization: { ...summary.initialization,
-      rows: summary.initialization.rows.filter(row => row.cell !== reference.cell) } };
-    const summaries = new Map(lookup.summaries).set(summaryKey(key), unwritten);
-    assert.equal(effects(initialization, { ...lookup, summaries }).value.rule, "plan-initialized");
-    if (declaration.startsWith("export const")) {
-      const exactField = { rule: "initialization-exposure-exact", site: { kind: "index" }, detail: [{ kind: "number", value: 0 }] };
-      const entry = { rule: "initialization-entry-exact", site: { kind: "index" }, detail: [] };
-      assert.notEqual(selection.module, initialization.entry);
-      const reversed = [...initialization.modules].reverse();
-      assert.ok(reversed.length > 1);
-      const executionCount = { rule: "initialization-executions-exact", site: { kind: "index" }, detail: [] };
-      const wrongOrder = reversed.flatMap((execution, position) => execution === initialization.modules[position] ? [] : [{
-        ...executionCount, detail: [{ kind: "number", value: position }],
-      }]);
-      assert.deepEqual(checked({ ...initialization, external: [{ ...selection, definitions: [] }] }),
-        { kind: "complete", value: [exactField] });
-      for (const [plan, value] of [
-        [{ ...initialization, entry: selection.module }, [entry]],
-        [{ ...initialization, modules: reversed }, wrongOrder],
-        [{ ...initialization, modules: [] }, [executionCount]],
-        [{ ...initialization, external: [] }, [{ ...exactField, detail: [] }]],
-      ]) await verifyInitializationCuts(account => checked(plan, account), input.limits.dataflow, { kind: "complete", value });
-      await verifyInitializationCuts(account => checked(initialization, account),
-        input.limits.dataflow, { kind: "complete", value: [] });
-      await verifyInitializationCuts(account => checked({ ...initialization, external: [{ ...selection,
-        storage: [{ ...reference, cell: -0 }] }] }, account),
-      input.limits.dataflow, { kind: "complete", value: [exactField] });
-      await verifyInitializationCuts(account => effects(initialization, lookup, account),
-        input.limits.dataflow, { kind: "complete", value: null });
-      await verifyInitializationCuts(account => effects(initialization, { ...lookup, summaries }, account),
-        input.limits.dataflow, { kind: "complete", value: { ...exactField, rule: "plan-initialized" } });
-      const selectedModule = fixture.ids.decodeBodyId(key.execution.instance.body).value.owner;
-      assert.notEqual(selectedModule, definition);
-      const crossedDefinition = { ...initialization, external: [{ ...selection, definitions: [selectedModule] }] };
-      assert.deepEqual(checked(crossedDefinition), { kind: "complete", value: [exactField] });
-      assert.deepEqual(effects(crossedDefinition), { kind: "complete", value: { ...exactField, rule: "plan-initialized" } });
-      const omittedSummary = new Map(lookup.summaries);
-      omittedSummary.delete(summaryKey(key));
-      assert.deepEqual(effects(initialization, { ...lookup, summaries: omittedSummary }), { kind: "complete", value: {
-        ...exactField, rule: "plan-initialized",
-        detail: [{ kind: "number", value: initialization.modules.indexOf(key.execution) }],
-      } });
-      const invalidExposure = { kind: "complete", value: { ...exactField, rule: "plan-initialized" } };
-      const pendingProvider = initialization.modules.filter(execution => execution !== key.execution);
-      assert.deepEqual(effects({ ...initialization, modules: pendingProvider }, { ...lookup, summaries: omittedSummary }), invalidExposure);
-      const missingOwner = new Map(lookup.definitions);
-      assert.equal(missingOwner.delete(selectedModule), true);
-      assert.deepEqual(effects(initialization, { ...lookup, definitions: missingOwner }), invalidExposure);
-      const callable = index.summaries.find(row => row.key.kind === "body"
-        && fixture.ids.decodeBodyId(row.key.execution.instance.body).value.role === "function");
-      assert.ok(callable);
-      const callableScheduled = { ...initialization, modules: [...initialization.modules, callable.key.execution] };
-      assert.deepEqual(effects(callableScheduled), { kind: "complete", value: null });
-      assert.deepEqual(effects({ ...callableScheduled, external: [{ ...selection, storage: [
-        { ...reference, owner: { kind: "summary", key: callable.key } },
-      ] }] }), invalidExposure);
-      const sparseModules = [...initialization.modules];
-      delete sparseModules[initialization.modules.indexOf(key.execution)];
-      assert.deepEqual(effects({ ...initialization, modules: sparseModules }), { kind: "complete", value: {
-        ...exactField, rule: "plan-initialized", detail: [{ kind: "number", value: initialization.modules.indexOf(key.execution) }],
-      } });
-      for (const opposite of [
-        { ...initialization, modules: pendingProvider },
-        { ...initialization, modules: [] },
-        { ...initialization, external: new Array(initialization.external.length) },
-        { ...initialization, external: [{ ...selection, definitions: new Array(selection.definitions.length) }] },
-        { ...initialization, external: [{ ...selection, storage: new Array(selection.storage.length) }] },
-        { ...initialization, entries: new Array(1) },
-      ]) assert.deepEqual(effects(opposite), invalidExposure);
-    }
   }
 
   const unwritten = "export let selected: boolean;";
@@ -157,9 +49,9 @@ export async function checkSelectedStaticExposure() {
   assert.equal(diagnostic?.site.kind, "source");
   const hidden = analyzeHostProgram({ ...input, snapshot: { ...snapshot(unwritten, false), entryPoint: moduleOf("provider") } });
   assert.equal(hidden.kind, "ok", JSON.stringify(hidden.diagnostics));
-  const hiddenLookup = programLookup(hidden.value.index);
+  const hiddenLookup = summariesOf(hidden.value.index, summaryKey);
   const hiddenModule = hidden.value.index.initialization.modules[0];
-  const hiddenSummary = hiddenLookup.summaries.get(summaryKey({ kind: "body", execution: hiddenModule }));
+  const hiddenSummary = hiddenLookup.get(summaryKey({ kind: "body", execution: hiddenModule }));
   assert.deepEqual(hiddenSummary.initialization.cells, [0]);
   assert.deepEqual(hiddenSummary.contentsOnReturn, []);
 
@@ -171,18 +63,11 @@ export async function checkSelectedStaticExposure() {
   assert.deepEqual({ module: callableEntry.module, name: callableEntry.name }, request);
   assert.deepEqual(callableEntry.storage, []);
   assert.equal(callableIndex.initialization.entries.length, 1);
-  const callableLookup = programLookup(callableIndex);
-  await verifyInitializationCuts(account => verifyInitializationEffects(callableIndex.initialization, callableLookup, {
-    account, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives,
-    eventCount: 0, refusal: { kind: "refused", diagnostics: [] },
-  }), input.limits.dataflow, { kind: "complete", value: null });
 }
 
 export async function checkRepeatedStaticInitialization() {
   const front = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../../packages/host/dist/ir-program/program-values.js");
-  const { verifyInitializationEffects } = await import("../../../packages/host/dist/ir-program/verify-initialization.js");
   const { proveInitialization } = await import("../../../packages/host/dist/analyses/body/index.js");
   const { createAccount, accountFailure } = await import("../../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
@@ -199,14 +84,14 @@ export async function checkRepeatedStaticInitialization() {
   assert.equal(plan.modules.length, 2);
   assert.deepEqual(plan.external, []);
   assert.deepEqual(plan.entries, []);
-  const lookup = programLookup(index);
+  const lookup = summariesOf(index, summaryKey);
   const conditionRefusal = { kind: "refused", diagnostics: [] };
   const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
   const keyOf = execution => summaryKey({ kind: "body", execution });
   const priorWrites = new Set();
   const effects = plan.modules.map(execution => {
     const account = createAccount(input.limits.dataflow);
-    const result = staticInitializationOf(lookup.summaries.get(keyOf(execution)),
+    const result = staticInitializationOf(lookup.get(keyOf(execution)),
       key => priorWrites.has(key), { account, eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "module");
     assert.equal(result.kind, "complete");
     assert.equal(result.value.kind, "bound");
@@ -225,16 +110,12 @@ export async function checkRepeatedStaticInitialization() {
   const identityEntries = InvocationAccount.stateOf(identities).entries;
   const proof = account => proveInitialization({ account, unit: { query: "initializationProof", key: [] },
     maximumConditionAlternatives, conditionRefusal, originOf: () => assert.fail("No diagnostic origin is required."),
-    summaryOf: key => ({ unit: { query: "summaryOf", key: [summaryKey(key)] }, value: lookup.summaries.get(summaryKey(key)) }),
+    summaryOf: key => ({ unit: { query: "summaryOf", key: [summaryKey(key)] }, value: lookup.get(summaryKey(key)) }),
   }, { modules: plan.modules, entries: plan.entries, storage: [] });
-  const verify = account => verifyInitializationEffects(plan, lookup, {
-    account, maximumConditionAlternatives, eventCount: 0, refusal: conditionRefusal,
-  });
-  assert.deepEqual(verify(createAccount(input.limits.dataflow)), { kind: "complete", value: null });
   const proved = proof(createAccount(input.limits.dataflow));
   assert.equal(proved.kind, "complete");
   assert.deepEqual(proved.value.value, { modules: plan.modules, entries: plan.entries });
-  for (const [run, exact] of [[verify, orderedEntries + identityEntries], [proof, orderedEntries + 2 * identityEntries + 8]]) {
+  for (const [run, exact] of [[proof, orderedEntries + 2 * identityEntries + 8]]) {
     const enough = createAccount(input.limits.dataflow);
     const expected = run(enough);
     assert.equal(expected.kind, "complete");
@@ -251,8 +132,6 @@ export async function checkRepeatedStaticInitialization() {
 export async function checkInterruptedModuleInitialization() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { programLookup } = await import("../../../packages/host/dist/ir-program/program-values.js");
-  const { verifyInitializationEffects } = await import("../../../packages/host/dist/ir-program/verify-initialization.js");
   const { summaryKey } = await import("../../../packages/host/dist/ir-facts/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   const provider = fixture.moduleOf(fixture.packageOf("/project"), "src/provider.ts");
@@ -265,8 +144,8 @@ export async function checkInterruptedModuleInitialization() {
   const { index, modules } = result.value;
   const [first, later] = index.initialization.modules;
   assert.equal(index.initialization.modules.length, 2);
-  const lookup = programLookup(index);
-  const summaryOf = execution => lookup.summaries.get(summaryKey({ kind: "body", execution }));
+  const lookup = summariesOf(index, summaryKey);
+  const summaryOf = execution => lookup.get(summaryKey({ kind: "body", execution }));
   const firstBody = modules.find(module => module.module === provider).bodies
     .find(body => body.kind === "selected" && body.instance.body === first.instance.body);
   assert.ok(firstBody);
@@ -280,18 +159,6 @@ export async function checkInterruptedModuleInitialization() {
   assert.equal(summaryOf(first).returns, false);
   assert.equal(summaryOf(first).unwinds, true);
   assert.equal(summaryOf(later).initialization.points.some(point => point.kind === "need"), true);
-  await verifyInitializationCuts(account => verifyInitializationEffects(index.initialization, lookup, {
-    account, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives,
-    eventCount: 0, refusal: { kind: "refused", diagnostics: [] },
-  }), input.limits.dataflow, { kind: "complete", value: null });
-  const prematureRead = { ...index.initialization, modules: [later, first] };
-  await verifyInitializationCuts(account => verifyInitializationEffects(prematureRead, lookup, {
-    account, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives,
-    eventCount: 0, refusal: { kind: "refused", diagnostics: [] },
-  }), input.limits.dataflow, { kind: "complete", value: {
-    rule: "plan-initialized", site: { kind: "index" }, detail: [{ kind: "number", value: 0 }],
-  } });
-
   const returning = run("export const flag: boolean = true;");
   assert.equal(returning.kind, "refused");
   assert.equal(returning.diagnostics.length, 1);

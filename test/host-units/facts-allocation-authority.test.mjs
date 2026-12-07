@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
-import { parseFacts, printFacts, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
+import { verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyRelationalArena } from "../../packages/host/dist/ir-facts/verify-relations.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -57,13 +57,12 @@ test("allocation producers use the independently completed occurrence of their e
     "An allocation producer retains its actual construction occurrence in this relational arena.");
 
   await suite.test("a copied original resolves, but a same-body Block and a foreign real allocation do not", () => {
-    const decoded = parseFacts(printFacts(first.value));
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(decoded.value.arena === first.ready, false);
+    const decoded = structuredClone(first.value);
+    assert.equal(decoded.arena === first.ready, false);
     const verify = value => completeVerification(verifyFacts(value, first.mir, verification, verificationAccount()));
-    assert.deepEqual(verify(decoded.value), []);
-    const replace = at => ({ ...decoded.value, arena: { ...decoded.value.arena,
-      producers: decoded.value.arena.producers.map(row => row.id === first.allocation.id ? { ...row, at } : row) } });
+    assert.deepEqual(verify(decoded), []);
+    const replace = at => ({ ...decoded, arena: { ...decoded.arena,
+      producers: decoded.arena.producers.map(row => row.id === first.allocation.id ? { ...row, at } : row) } });
     const block = { kind: "body", value: { body: first.owner.execution.instance.body, node: first.tir.root.id } };
     assert.equal(verification.nodeExists(block), true);
     assert.notEqual(block.value.node, first.allocation.at.node.value.node);

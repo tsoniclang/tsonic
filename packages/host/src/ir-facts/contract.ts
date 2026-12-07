@@ -1,4 +1,4 @@
-import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
+import type { Diagnostic, Violation } from "../diag/contract.js";
 import type {
   BlockId, BodyId, BoundProducerId, DefId, KeyData, LayoutId, LibraryExportIdentity, LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef,
   OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
@@ -806,9 +806,6 @@ export interface SummaryVerificationResources {
   readonly conditionRefusal: CallerRefusal;
 }
 
-export type PrintFacts = (facts: BodyFacts) => string;
-export type PrintObservations = (observations: BodyObservations) => string;
-export type ParseObservations = (text: string) => TextParseResult<BodyObservations>;
 export interface ObservationsVerificationInput {
   readonly source: HirBody;
   readonly bodyOf: (body: BodyId) => HirBody | null;
@@ -824,23 +821,16 @@ export type ObservationsVerification =
       readonly maximum: number };
 export type VerifyObservations = (observations: BodyObservations,
   input: ObservationsVerificationInput) => ObservationsVerification;
-export type ParseFacts = (text: string) => TextParseResult<BodyFacts>;
 export type VerifyFacts = (facts: BodyFacts, mir: MirBody,
   context: FactsVerificationContext, account: DataflowAccount) => FactsVerification<FactsRule>;
 // The liveness family of one execution on its own, by the same rules verifyFacts applies to it (verifyFacts calls this).
 export type VerifyLiveness = (liveness: LivenessFacts, instance: BodyInstance, mir: MirBody,
   context: FactsVerificationContext, account: DataflowAccount) => FactsVerification<FactsRule>;
-export type PrintSummary = (summary: Summary) => string;
 export type ApplySummary = (input: SummaryApplicationInput, limits: SummaryApplicationLimits) => DataflowResult<AppliedSummary>;
 export type SummaryEquals = (left: Summary, right: Summary, account: DataflowAccount) => DataflowResult<boolean>;
-export type ParseSummary = (text: string) => TextParseResult<Summary>;
 export type VerifySummary = (summary: Summary,
   context: FactsVerificationContext, resources: SummaryVerificationResources) => FactsVerification<SummaryRule>;
-export type PrintMetadata = (metadata: MetadataRecord) => string;
-export type ParseMetadata = (text: string) => TextParseResult<MetadataRecord>;
 export type VerifyMetadata = (metadata: MetadataRecord,
   context: MetadataVerificationContext, account: DataflowAccount) => FactsVerification<MetadataRule>;
 export type VerifyDependencyInventory = (inventory: DependencyInventory,
   context: FactsVerificationContext, account: DataflowAccount) => FactsVerification<DependencyRule>;
-export type PrintDependencyInventory = (inventory: DependencyInventory) => string;
-export type ParseDependencyInventory = (text: string) => TextParseResult<DependencyInventory>;

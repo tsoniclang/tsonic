@@ -65,7 +65,6 @@ export async function cellCases(suite) {
     const value = arena([first, second]);
     assert.deepEqual(completeVerification(verifyCells(value, owner, context(), verificationAccount())), []);
     const published = summary(value.cells);
-    assert.deepEqual(facts.parseSummary(facts.printSummary(published)), { kind: "parsed", value: published });
     assert.equal(published.arena.cells[0].role.kind, published.arena.cells[1].role.kind);
     assert.notEqual(published.arena.cells[0].id, published.arena.cells[1].id);
     for (const index of [0, 1]) assert.equal(published.arena.cells[index].id, index);
@@ -75,9 +74,6 @@ export async function cellCases(suite) {
     }
     const sparse = arena(new Array(1));
     assert.equal(completeVerification(verifyCells(sparse, owner, context(), verificationAccount())).some(value => value.rule === "cell-id-dense"), true);
-    const text = facts.printSummary(published);
-    assert.equal(facts.parseSummary(text.replace("cells=", "oldCells=")).kind, "invalid-text");
-    assert.equal(facts.parseSummary(text.replace("cell:1", "producer:1")).kind, "invalid-text");
   });
 
   await suite.test("logical cell role and occurrence codecs retain all qualified payloads without late access decisions", () => {
@@ -90,7 +86,6 @@ export async function cellCases(suite) {
     rows[4].occurrence = { kind: "declared", at: { kind: "declared", identity, site: 0 } };
     const value = summary(rows);
     assert.deepEqual(completeVerification(verifyCells(value.arena, owner, context(), verificationAccount())), []);
-    assert.deepEqual(facts.parseSummary(facts.printSummary(value)), { kind: "parsed", value });
     const repeated = arena([row(0, { kind: "detached" }, statement(1)), row(1, { kind: "detached" }, statement(3))]);
     assert.deepEqual(completeVerification(verifyCells(repeated, owner, context(), verificationAccount())), []);
     assert.notEqual(repeated.cells[0].occurrence.point.statement, repeated.cells[1].occurrence.point.statement,

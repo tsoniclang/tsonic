@@ -8,7 +8,7 @@ import { TypeArena } from "./arena.js";
 import { typeIdentifier, signatureIdentifier } from "./value.js";
 import { canonicalTypes, fixedTypeTerm, remapSignature } from "./canonical.js";
 import { copyType, copySignature } from "./copy.js";
-import { typeText, signatureText } from "./print.js";
+import { typeTermKey, typeSignatureKey } from "./identity.js";
 import { stageGraph } from "./graph-stage.js";
 import { verifyTypeRows } from "./verify.js";
 
@@ -31,7 +31,7 @@ export function storedSignature(storage: TypeInterner, signature: SigId): Signat
 }
 
 function publish(storage: TypeInterner, term: TypeTerm): TyId {
-  const key = typeText(term);
+  const key = typeTermKey(term);
   const previous = TypeArena.typeKeys(storage).get(key);
   if (previous !== undefined) {
     return previous;
@@ -108,14 +108,14 @@ export const admitTypeTable: AdmitTypeTable = (table, admission) => {
   for (const [position, row] of terms) {
     const work = admission.work(1) ?? admitGraphType(row, admission.work, admission.retain);
     if (work !== null) return work;
-    if (result.value.types.get(position) !== position || TypeArena.typeKeys(storage).get(typeText(row)) !== position)
+    if (result.value.types.get(position) !== position || TypeArena.typeKeys(storage).get(typeTermKey(row)) !== position)
       return invalid({ kind: "type", type: typeIdentifier(position) }, "canonical-representative", "terms");
   }
   for (const [position, row] of signatures) {
     const work = admission.work(1) ?? admitGraphSignature(row, admission.work, admission.retain);
     if (work !== null) return work;
     if (result.value.signatures.get(position) !== position
-      || TypeArena.signatureKeys(storage).get(signatureText(remapSignature(row, type => type, signature => signature))) !== position)
+      || TypeArena.signatureKeys(storage).get(typeSignatureKey(remapSignature(row, type => type, signature => signature))) !== position)
       return invalid({ kind: "signature", signature: signatureIdentifier(position) }, "canonical-representative", "signatures");
   }
   return { kind: "complete", types: storage };

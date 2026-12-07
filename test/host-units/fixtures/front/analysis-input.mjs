@@ -11,6 +11,25 @@ export function checkFormalFieldRequirements(program, direct, forwarded) {
   assert.equal(needs.filter(need => need.place === null).length, forwarded);
 }
 
+export async function measureHostAnalysis(input) {
+  const { createAccount } = await import("../../../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../../../packages/host/dist/dataflow/account.js");
+  const { captureSourceBarrier } = await import("../../../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { publishHostProgram } = await import("../../../../packages/host/dist/pipeline/publication.js");
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok");
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, source.value, account);
+  assert.equal(typed.kind, "ok");
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok");
+  assert.equal(publishHostProgram(input, typed.value, analyzed.value, account).kind, "ok");
+  const { work, entries } = InvocationAccount.stateOf(account);
+  return { work, entries };
+}
+
 export function analysisInput(fixture, library, source = "export function add(a: number, b: number): number { return a + b; }\n", entries = []) {
   const captured = fixture.projectSnapshot({
     sourceFiles: { "main.ts": source },

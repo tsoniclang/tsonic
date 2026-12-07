@@ -86,8 +86,6 @@ export async function graphInsertionCases(suite, types) {
     assert.equal(selected.members[0].key.value, "next");
     assert.equal(selected.indexes[0].origin.value.node, 7);
     assert.equal(actual.parameters[0].type, result.value.types[1]);
-    const text = types.printTypes(current.table);
-    assert.deepEqual(types.parseTypes(text), { kind: "parsed", value: current.table });
     assert.equal(types.exportTypes(current.arena, limits).kind, "complete");
   });
 
