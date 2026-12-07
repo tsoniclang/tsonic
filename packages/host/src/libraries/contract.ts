@@ -210,14 +210,12 @@ export type LibraryRule =
   | "literal-exact" | "declaration-ids-unique" | "member-ids-unique" | "signature-ids-unique"
   | "export-names-unique" | "rest-parameter-last" | "type-family-arity-exact"
   | "role-identities-order" | "role-identities-unique" | "role-export-resolves"
-  | "role-bindings-order" | "role-definition-resolves" | "role-binding-exact" | "text-module-resolves"
-  | "declared-summary-identity-resolves" | "declared-summaries-order"
+  | "text-module-resolves"
   | "authored-summary-identity-resolves" | "authored-summaries-order" | "authored-summary-identity-unique"
   | "authored-summary-id-dense" | "authored-summary-reference-resolves" | "authored-summary-path-parent-precedes"
   | "authored-summary-parameter-range" | "authored-summary-capture-range" | "authored-summary-site-integral"
   | "authored-summary-callback-formal-callable"
-  | "authored-summary-producer-unique" | "authored-summary-origins-order" | "authored-summary-effects-order"
-  | "summary-binding-definition-exact";
+  | "authored-summary-producer-unique" | "authored-summary-origins-order" | "authored-summary-effects-order";
 
 export type LibrarySite =
   | { readonly kind: "catalogue" }
@@ -237,14 +235,3 @@ export type VerifyAuthoredSummaries = (
   catalogue: LibraryCatalogue,
   declared: readonly LibraryAuthoredSummary[],
 ) => readonly Violation<LibraryRule, LibrarySite>[];
-
-export interface LibraryRoleVerificationContext {
-  readonly definitionExists: (definition: DefId) => boolean;
-  readonly definitionOfExport: (identity: LibraryExportIdentity) => DefId | null;
-}
-
-export type VerifyBoundLibraries = (libraries: BoundLibraries,
-  context: LibraryRoleVerificationContext) => readonly Violation<LibraryRule, LibrarySite>[];
-
-export type VerifyLibraries = (libraries: Libraries,
-  context: LibraryRoleVerificationContext) => readonly Violation<LibraryRule, LibrarySite>[];

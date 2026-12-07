@@ -1,12 +1,11 @@
 import type { SourceNodeRef, NodeRef, ItemNodeRef, LocalRef, TyId, SigId, DefId } from "../ids/contract.js";
-import type { TypeTerm, Signature, SignatureInput, Member, MemberInventoryEntry, MemberKey, MemberOrigin, ConstructionDefinition, TypeComponent, ComponentSelector, SumFamily, SumArmRole, TypeParameter, SignatureParameter, TupleElement, ExactRational, LiteralTypeValue, FixedExtent, TypeProjection, IndexSignature } from "./data.js";
+import type { TypeTerm, SignatureInput, Member, MemberInventoryEntry, MemberKey, MemberOrigin, ConstructionDefinition, TypeComponent, ComponentSelector, SumFamily, SumArmRole, TypeParameter, SignatureParameter, TupleElement, ExactRational, LiteralTypeValue, FixedExtent, TypeProjection, IndexSignature } from "./data.js";
 import { isNativePrimitive } from "./native-facts.js";
 
 interface SignatureComposition { readonly kind: "union" | "intersection"; readonly signatures: readonly SigId[] }
 
 export type PublicationRecord = { readonly field?: string } & (
   | { readonly kind: "type"; readonly value: TypeTerm }
-  | { readonly kind: "signature"; readonly value: Signature }
   | { readonly kind: "signature-input"; readonly value: SignatureInput }
   | { readonly kind: "member"; readonly value: Member }
   | { readonly kind: "member-header"; readonly value: MemberInventoryEntry }
@@ -84,7 +83,7 @@ export function publicationWork(selected: PublicationRecord): number | undefined
         case "signature-tail": case "tuple-slice": return 4;
       }
       return undefined;
-    case "signature": case "member": return 9;
+    case "member": return 9;
     case "member-header": return 7;
     case "signature-input": return 8;
     case "family": return 4;
@@ -106,7 +105,7 @@ export function publicationScalarField(selected: PublicationRecord): string | nu
       if (value.kind === "template-literal" && (!Array.isArray(value.spans) || value.spans.length === 0)) return "spans";
       return null;
     }
-    case "signature": case "signature-input":
+    case "signature-input":
       return selected.value.kind !== "call" && selected.value.kind !== "construct" ? "kind" : null;
     case "literal": return selected.value.kind === "bigint" && typeof selected.value.value !== "bigint" ? "value" : null;
     case "extent": return typeof selected.value.length !== "bigint" ? "length" : null;
@@ -132,7 +131,7 @@ export function publicationReferences(selected: PublicationRecord): number {
         case "literal": case "optional": case "array": case "fixed-array": case "projection": return 1;
         default: return 0;
       }
-    case "signature": case "signature-input": return 1 + Number(selected.value.receiver !== null);
+    case "signature-input": return 1 + Number(selected.value.receiver !== null);
     case "member": return Number(selected.value.read !== null) + Number(selected.value.write !== null);
     case "type-parameter": return Number(selected.value.constraint !== null) + Number(selected.value.default !== null);
     case "index-signature": return 2 + Number(selected.value.write !== null);
@@ -182,10 +181,6 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
         case "error": return { children: [] };
       }
       return undefined;
-    }
-    case "signature": {
-      const value = selected.value;
-      return { children: [value.owner === null ? { kind: "scalar" } : { kind: "source", value: value.owner }, value.composition === null ? { kind: "scalar" } : { kind: "composition", value: value.composition }, { kind: "type-parameter-array", field: "typeParameters", value: value.typeParameters }, { kind: "signature-parameter-array", field: "parameters", value: value.parameters }] };
     }
     case "signature-input": {
       const value = selected.value;

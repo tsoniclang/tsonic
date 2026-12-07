@@ -60,7 +60,6 @@ test("optional native number copies the selected float64 value and keeps supplie
   const bound = supplied.arena.boundProducers[parameter.producers[0]];
   assert.deepEqual(supplied.arena.producers[bound.producer], { id: bound.producer, kind: "parameter", index: 0, path: null });
   assert.deepEqual(supplied.retention, [], "the optional formal symbol transports presence, not retained ownership");
-  assert.deepEqual(callee.facts.find(facts => facts.execution.provided === 1).origins.escapes, []);
 
   assert.ok(index.dependencyInventory);
   const edges = index.dependencyInventory.dependencies;

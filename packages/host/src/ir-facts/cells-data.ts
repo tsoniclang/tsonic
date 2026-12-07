@@ -76,12 +76,6 @@ export interface LogicalCellRow {
   readonly lifetimes: readonly LogicalCellLifetime[];
 }
 
-export interface ProjectedCellProof {
-  readonly row: LogicalCellRow & { readonly role: ProjectedCell; readonly occurrence: ProjectedCellOccurrence };
-  readonly onReturn: OriginsId | null;
-  readonly onUnwind: OriginsId | null;
-}
-
 export interface DeclaredCellInventory {
   readonly execution: DeclaredExecution;
   readonly origin: LibraryExportIdentity;

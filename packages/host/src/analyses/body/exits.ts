@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, LocalId, OriginsId } from "../../ids/contract.js";
-import type { AppliedSummary, CaptureLocation, EscapeFact, EscapeTarget, MirPoint, RelationalArena, RetentionFact, SummaryRetention } from "../../ir-facts/contract.js";
+import type { AppliedSummary, CaptureLocation, EscapeTarget, MirPoint, RelationalArena, SummaryRetention } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, escapeTargetKey, summaryPositionKey } from "../../ir-facts/index.js";
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
@@ -10,11 +10,6 @@ import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import type { ReadCallBoundary } from "./open-calls.js";
 import { bodyFrontier, readLocal } from "./places.js";
 import { orderedRows } from "./source.js";
-
-export interface ValueEscape {
-  readonly targetKey: string;
-  readonly value: EscapeFact;
-}
 
 export interface ValueRetention {
   readonly key: string;
@@ -24,7 +19,7 @@ export interface ValueRetention {
 
 export function retainValue(deps: BodyRoundDeps, execution: Execution, site: MirSite, point: MirPoint,
   target: EscapeTarget, origins: OriginsId, arena: RelationalArena,
-  sink: ValueEscape[] | { readonly suspension: RetentionFact[] }, retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null): DataflowStop | null {
+  retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null): DataflowStop | null {
   const { account } = deps;
   const read = chargeWork(account, 1);
   if (read !== null) return read;
@@ -50,12 +45,8 @@ export function retainValue(deps: BodyRoundDeps, execution: Execution, site: Mir
       at = { kind: "body", execution, point, edge: null };
       key = summaryPositionKey(at);
     }
-    const row = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
+    const row = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
     if (row !== null) return row;
-    const bound = requirePresent(arena.boundProducers[source], { owner: "analyses/body", query: null, origin: site.origin,
-      message: "An actual retained reference retains its bound value producer." });
-    if (Array.isArray(sink)) sink.push({ targetKey, value: { point, node: site.tir.node, producer: bound.producer, target } });
-    else sink.suspension.push({ source: bound.producer, into: target });
     retention.push({ key, targetKey, value: { source, at, into: target } });
   }
   return null;
@@ -64,7 +55,7 @@ export function retainValue(deps: BodyRoundDeps, execution: Execution, site: Mir
 export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, applied: AppliedSummary,
   captured: ReadonlyMap<number, CaptureLocation>, arena: RelationalArena,
-  escapes: ValueEscape[], retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null,
+  retention: ValueRetention[], copiedEntries: ReadonlySet<BoundProducerId> | null,
   readBoundary: ReadCallBoundary): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -92,7 +83,7 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
       if (typeof boundary !== "number") return boundary;
       if (row.value.kind === "callee") continue;
       const retained = retainValue(deps, input.execution, operation, point, { kind: "external", boundary }, row.value.value.origins,
-        arena, escapes, retention, copiedEntries);
+        arena, retention, copiedEntries);
       if (retained !== null) return retained;
       continue;
     }
@@ -106,51 +97,25 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
     const target = chargeResultEntries(deps.account, 1);
     if (target !== null) return target;
     const retained = retainValue(deps, input.execution, operation, point, { kind: "capture", index: incoming.index, path: null },
-      row.value.value.origins, arena, escapes, retention, copiedEntries);
+      row.value.value.origins, arena, retention, copiedEntries);
     if (retained !== null) return retained;
   }
   return null;
 }
 
-export function collectRetainedValues(deps: BodyRoundDeps, escapes: readonly ValueEscape[], retention: readonly ValueRetention[]):
-  DataflowResult<{ readonly escapes: readonly EscapeFact[]; readonly retention: readonly SummaryRetention[] }> {
+export function collectRetainedValues(deps: BodyRoundDeps, retention: readonly ValueRetention[]): DataflowResult<readonly SummaryRetention[]> {
   const { account } = deps;
   const text = (left: string, right: string): number => {
     if (chargeWork(account, Math.min(left.length, right.length)) !== null) return 0;
     return left < right ? -1 : left > right ? 1 : 0;
   };
-  const compareEscapes = (left: ValueEscape, right: ValueEscape): number => {
-    const first = left.value;
-    const second = right.value;
-    return first.point.block - second.point.block
-      || (first.point.statement === null ? second.point.statement === null ? 0 : 1
-        : second.point.statement === null ? -1 : first.point.statement - second.point.statement)
-      || first.node - second.node || first.producer - second.producer || text(left.targetKey, right.targetKey);
-  };
   const compareRetention = (left: ValueRetention, right: ValueRetention): number =>
     left.value.source - right.value.source || text(left.key, right.key) || text(left.targetKey, right.targetKey);
-  const orderedEscapes = orderedRows(escapes, compareEscapes, account);
-  if (orderedEscapes.kind !== "complete") return orderedEscapes;
   const orderedRetention = orderedRows(retention, compareRetention, account);
   if (orderedRetention.kind !== "complete") return orderedRetention;
-  const setup = chargeResultEntries(account, 3);
+  const setup = chargeResultEntries(account, 1);
   if (setup !== null) return setup;
-  const escapeRows: EscapeFact[] = [];
   const retentionRows: SummaryRetention[] = [];
-  let previousEscape: ValueEscape | null = null;
-  for (const row of orderedEscapes.value) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const same = previousEscape !== null && compareEscapes(previousEscape, row) === 0;
-    const stopped = accountFailure(account);
-    if (stopped !== null) return stopped;
-    if (!same) {
-      const growth = chargeResultEntries(account, 1);
-      if (growth !== null) return growth;
-      escapeRows.push(row.value);
-      previousEscape = row;
-    }
-  }
   let previousRetention: ValueRetention | null = null;
   for (const row of orderedRetention.value) {
     const read = chargeWork(account, 1);
@@ -165,5 +130,5 @@ export function collectRetainedValues(deps: BodyRoundDeps, escapes: readonly Val
       previousRetention = row;
     }
   }
-  return { kind: "complete", value: { escapes: escapeRows, retention: retentionRows } };
+  return { kind: "complete", value: retentionRows };
 }

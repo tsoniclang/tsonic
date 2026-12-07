@@ -4,7 +4,6 @@ import { chargeWork, chargeCreated, workLimit, createdLimit } from "./work.js";
 import type { PublicationArray, PublicationNode, PublicationValue } from "./publication-fields.js";
 import { isPublicationArray, publicationArrayElement, publicationReferences, publicationScalarField, publicationShape, publicationText, publicationWork } from "./publication-fields.js";
 
-type Phase = "read" | "emit" | "retain";
 interface InlinePath { readonly parent: InlinePath | null; readonly part: string }
 type Task = (PublicationValue | { readonly kind: "array"; readonly value: PublicationArray; readonly position: number })
   & { readonly path?: InlinePath }
@@ -32,9 +31,9 @@ function shapeOrInvariant<Value extends { readonly kind: "complete" } | LimitSto
 }
 
 function readPublication<Value, Stop extends LimitStop>(value: Value, root: PublicationValue, work: CountAdmission<Stop>,
-  retain: CountAdmission<Stop>, phase: Phase, trackPath: boolean):
+  retain: CountAdmission<Stop>, trackPath: boolean):
   { readonly kind: "complete"; readonly value: Value } | Stop | Malformed {
-  const start = work(1) ?? (phase === "retain" ? retain(1) : null);
+  const start = work(1) ?? retain(1);
   if (start !== null) return start;
   const tasks: Task[] = [root];
   const onPath = trackPath ? new Set<object>() : null;
@@ -53,8 +52,8 @@ function readPublication<Value, Stop extends LimitStop>(value: Value, root: Publ
       if (!Array.isArray(task.value.value)) return { kind: "malformed", field: task.value.field };
       if (task.position >= task.value.value.length) continue;
       const reference = task.value.kind === "type-id-array" || task.value.kind === "signature-id-array";
-      const rowWork = reference ? Number(phase !== "read") : Number(task.value.kind !== "definition-id-array");
-      const stop = work(rowWork) ?? ((reference || task.value.kind === "group-definition-array") && phase === "retain" ? retain(1) : null);
+      const rowWork = Number(task.value.kind !== "definition-id-array");
+      const stop = work(rowWork) ?? (reference || task.value.kind === "group-definition-array" ? retain(1) : null);
       if (stop !== null) return stop;
       tasks.push({ ...task, position: task.position + 1 });
       const row = publicationArrayElement(task.value, task.position);
@@ -85,7 +84,7 @@ function readPublication<Value, Stop extends LimitStop>(value: Value, root: Publ
       if (stop !== null) return stop;
     }
     const references = publicationReferences(task);
-    const recordReferences = (phase !== "read" ? work(references) : null) ?? (phase === "retain" ? retain(references) : null);
+    const recordReferences = work(references) ?? retain(references);
     if (recordReferences !== null) return recordReferences;
     const shape = publicationShape(task);
     if (shape === undefined) return malformedField(task.path, "kind");
@@ -93,25 +92,25 @@ function readPublication<Value, Stop extends LimitStop>(value: Value, root: Publ
   }
 }
 
-export const readTypeData = (value: TypeTerm, budget: TypePublicationWork, phase: Phase, external = false): PublicationResult<TypeTerm> =>
+export const readTypeData = (value: TypeTerm, budget: TypePublicationWork, external = false): PublicationResult<TypeTerm> =>
   shapeOrInvariant(readPublication(value, { kind: "type", value }, count => chargeWork(budget, count) ? null : workLimit(budget),
-    count => chargeCreated(budget, count) ? null : createdLimit(budget), phase,
+    count => chargeCreated(budget, count) ? null : createdLimit(budget),
     external && value.kind === "projection" && value.projection?.kind === "component"));
 
-export const readSignatureData = (value: SignatureInput, budget: TypePublicationWork, phase: Phase): PublicationResult<SignatureInput> =>
+export const readSignatureData = (value: SignatureInput, budget: TypePublicationWork): PublicationResult<SignatureInput> =>
   shapeOrInvariant(readPublication(value, { kind: "signature-input", value }, count => chargeWork(budget, count) ? null : workLimit(budget),
-    count => chargeCreated(budget, count) ? null : createdLimit(budget), phase, false));
+    count => chargeCreated(budget, count) ? null : createdLimit(budget), false));
 
 
 export function admitGraphType<Stop extends LimitStop>(value: TypeTerm, work: CountAdmission<Stop>,
   retain: CountAdmission<Stop>): Stop | null {
-  const result = shapeOrInvariant(readPublication(value, { kind: "type", value }, work, retain, "retain", false));
+  const result = shapeOrInvariant(readPublication(value, { kind: "type", value }, work, retain, false));
   return result.kind === "complete" ? null : result;
 }
 
 export function admitGraphSignature<Stop extends LimitStop>(value: SignatureInput, work: CountAdmission<Stop>,
   retain: CountAdmission<Stop>): Stop | null {
-  const result = shapeOrInvariant(readPublication(value, { kind: "signature-input", value }, work, retain, "retain", false));
+  const result = shapeOrInvariant(readPublication(value, { kind: "signature-input", value }, work, retain, false));
   return result.kind === "complete" ? null : result;
 }
 

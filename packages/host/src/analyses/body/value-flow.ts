@@ -269,10 +269,10 @@ export function applyExitContents(deps: BodyRoundDeps,
 }
 
 export function collectExitContents(deps: BodyRoundDeps, origins: readonly OriginsId[], entry: readonly OriginsId[], contents: ReadonlySet<number>, cells: readonly number[],
-  output: Map<number, OriginsId>, values: ValueOrigins, admit: AdmitOrigins): DataflowStop | null {
+  boundaryCount: number, output: Map<number, OriginsId>, values: ValueOrigins, admit: AdmitOrigins): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
-  for (let cell = 0; cell < cells.length; cell += 1) {
+  for (let cell = 0; cell < boundaryCount; cell += 1) {
     const read = chargeWork(deps.account, 4);
     if (read !== null) return read;
     const local = requirePresent(cells[cell], { owner: "analyses/body", query: null, origin: null,

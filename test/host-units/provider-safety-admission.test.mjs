@@ -4,7 +4,7 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { encodeKey } from "../../packages/host/dist/ids/index.js";
 import { nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
-import { libraryExportKey, verifyAuthoredSummaries, verifyLibraries } from "../../packages/host/dist/libraries/index.js";
+import { libraryExportKey, verifyAuthoredSummaries } from "../../packages/host/dist/libraries/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 
@@ -97,14 +97,6 @@ test("a registered provider guarantee belongs to its selected authored condition
   const guarantee = captured.value.nativeGuaranteeOf(endpoints[0]);
   assert.equal(guarantee?.statement === statement, true);
   assert.equal(captured.value.nativeGuaranteeOf(endpoints[1]), null);
-  const verification = {
-    definitionExists: definition => captured.value.checked.declarationSourceOf(definition) !== null,
-    definitionOfExport: identity => libraryExportKey(identity) === libraryExportKey(guarantee.statement.identity)
-      ? endpoints[0] : null,
-  };
-  const crossed = { ...captured.value.libraries, guarantees: [{ ...guarantee, declaration: endpoints[1] }] };
-  assert.deepEqual(verifyLibraries(crossed, verification).map(({ rule, site }) => [rule, libraryExportKey(site.identity)]),
-    [["summary-binding-definition-exact", libraryExportKey(statement.identity)]]);
   const compiled = analyzeHostProgram(input);
   assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
   const { index } = compiled.value;
@@ -166,12 +158,12 @@ test("the registration rejects a zero-input callback claim on a Boolean formal",
   ]);
 });
 
-test("both Libraries verifiers independently reject the same noncallable callback claim", async () => {
+test("authored guarantees reject the noncallable callback claim at its exact slot", async () => {
   const fixture = await loadFrontFixture();
   const { input, statement } = installedProviders(fixture, {});
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { checked, libraries } = captured.value;
+  const { libraries } = captured.value;
   const [guarantee] = libraries.guarantees;
   assert.equal(guarantee.statement === statement, true);
   const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -180,19 +172,10 @@ test("both Libraries verifiers independently reject the same noncallable callbac
   assert.notEqual(provider.value, null);
   assert.equal(guarantee.declaration, provider.value);
   const identity = libraryExportKey(statement.identity);
-  const verification = {
-    definitionExists: definition => checked.declarationSourceOf(definition) !== null,
-    definitionOfExport: target => libraryExportKey(target) === identity ? provider.value : null,
-  };
   assert.deepEqual(verifyAuthoredSummaries(libraries, [statement]), []);
-  assert.deepEqual(verifyLibraries(libraries, verification), []);
   const invalidClaim = { ...statement, callbacks: [zeroInputCallback] };
-  const invalidLibraries = { ...libraries, guarantees: [{ ...guarantee, statement: invalidClaim }] };
   const findings = rows => rows.map(({ rule, site, detail }) =>
     [rule, site.table, site.index, libraryExportKey(site.identity), detail.map(({ kind, value }) => [kind, value])]);
   const expectedFinding = [["authored-summary-callback-formal-callable", "callback", 0, identity, [["text", encodeKey(0)]]]];
-  assert.deepEqual([
-    findings(verifyAuthoredSummaries(libraries, [invalidClaim])),
-    findings(verifyLibraries(invalidLibraries, verification)),
-  ], [expectedFinding, expectedFinding]);
+  assert.deepEqual(findings(verifyAuthoredSummaries(libraries, [invalidClaim])), expectedFinding);
 });

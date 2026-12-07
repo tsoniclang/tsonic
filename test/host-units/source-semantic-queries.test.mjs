@@ -20,6 +20,22 @@ function suspensionLibrary() {
   ` }];
 }
 
+async function suspensionEdges(mir, execution, limits) {
+  const { analyzeStorageUse } = await import("../../packages/host/dist/analyses/liveness/index.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const result = analyzeStorageUse({ account: createAccount(limits) }, { body: mir, execution });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  return result.value.suspensionEdges;
+}
+
+function activeSuspensionRoles(mir, edges, local) {
+  return edges.filter(edge => {
+    const destination = edge.destination === null ? null : mir.places[edge.destination].base;
+    return (destination?.kind !== "local" || destination.local !== local)
+      && (edge.liveWords[local >>> 5] & (1 << (local & 31))) !== 0;
+  }).map(edge => edge.role);
+}
+
 test("native await retains the selected route of a scalar, a promise parameter and a returned handle", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -43,8 +59,9 @@ test("native await retains the selected route of a scalar, a promise parameter a
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
   const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
   const { mir, tir } = selected;
-  const events = selected.facts.find(row => row.execution.provided === 2).suspension.suspensions;
-  assert.equal(events.length, 3);
+  const execution = selected.facts.find(row => row.execution.provided === 2).execution;
+  const edges = await suspensionEdges(mir, execution, input.limits.dataflow);
+  assert.equal(new Set(edges.map(edge => edge.block)).size, 3);
   for (const [position, route] of ["immediate", "native-promise", "native-promise"].entries()) {
     const site = tir.root.statements.nodes[position].expression;
     const protocol = site.tsonic.protocol.decision;
@@ -57,7 +74,8 @@ test("native await retains the selected route of a scalar, a promise parameter a
     const block = mir.blocks.find(row => row.terminator.kind === "await" && row.terminator.tir.node === site.id);
     assert.equal(mir.places[block.terminator.operand.place].storage, operation.operands[0]);
     assert.equal(mir.places[block.terminator.destination].storage, tir.completion);
-    assert.deepEqual(events.find(event => event.block === block.id && event.node === site.id).continuations, ["resume","unwind"]);
+    assert.equal(block.terminator.unwind.kind, "escape");
+    assert.deepEqual(edges.filter(edge => edge.block === block.id).map(edge => edge.role), ["resume"]);
   }
 });
 
@@ -360,22 +378,19 @@ test("a selected generator publishes a direct yield with its actual operand, res
   const facts = selected.facts.find(row => row.execution.provided === 2);
   const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === tir.body && row.key.execution.provided === 2);
   assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
-  const decoded = structuredClone(facts);
-  assert.deepEqual(decoded.suspension, facts.suspension);
-  const [event] = facts.suspension.suspensions;
-  assert.equal(facts.suspension.suspensions.length, 1);
-  assert.deepEqual([event.block, event.node, event.continuations], [block, step.tir.node, ["resume", "return", "unwind"]]);
-  assert.equal(event.values.length, 1);
-  const [survivor] = event.values;
-  assert.equal(survivor.local, mir.places[mir.blocks[step.resume].terminator.value.place].base.local);
-  assert.deepEqual(survivor.continuations, ["resume"]);
+  const edges = await suspensionEdges(mir, facts.execution, input.limits.dataflow);
+  assert.equal(edges.every(edge => edge.block === block), true);
+  assert.equal(step.unwind.kind, "escape");
+  assert.deepEqual(edges.map(edge => edge.role), ["resume", "return"]);
+  const local = mir.places[mir.blocks[step.resume].terminator.value.place].base.local;
+  assert.deepEqual(mir.locals.filter(entry => activeSuspensionRoles(mir, edges, entry.id).length !== 0).map(entry => entry.id), [local]);
+  assert.deepEqual(activeSuspensionRoles(mir, edges, local), ["resume"]);
   const subjects = (arena, origins) => arena.origins[origins].producers.map(id => arena.producers[arena.boundProducers[id].producer]);
-  assert.deepEqual(subjects(facts.arena, survivor.origins).map(row => [row.kind, row.index]), [["parameter", 1]]);
-  assert.equal(survivor.retention.length, 1);
-  assert.equal(survivor.retention[0].source, subjects(facts.arena, survivor.origins)[0].id);
-  assert.equal(survivor.retention[0].into.kind, "suspension");
-  assert.equal(facts.origins.escapes.some(row => row.target.kind === "suspension"), false);
-  assert.equal(summary.retention.filter(row => row.into.kind === "suspension").length, 1);
+  const retained = summary.retention.filter(row => row.into.kind === "suspension");
+  assert.equal(retained.length, 1);
+  const survivor = summary.arena.producers[summary.arena.boundProducers[retained[0].source].producer];
+  assert.deepEqual([survivor.kind, survivor.index], ["parameter", 1]);
+  assert.deepEqual(retained[0].into.at.node.value, step.tir);
   const returned = subjects(summary.arena, summary.result);
   assert.ok(returned.some(row => row.kind === "parameter" && row.index === 1));
   assert.ok(returned.some(row => row.kind === "suspension-input" && row.channel === "return" && row.block === block && row.at.node === site.id));
@@ -415,28 +430,26 @@ test("reached suspension retains its live input and distinguishes an empty event
     const body = typed.value.bodies.get(key);
     const graph = mir.get(key);
     const summary = [...summaries.values()].find(answer => answer.value.key?.execution === execution).value;
-    const events = value.suspension.suspensions;
     const [lowered] = graph.blocks.filter(block => block.terminator.kind === "yield");
     assert.ok(lowered);
     if (body.owner.endsWith(";unreachable]")) {
-      assert.deepEqual(events, []);
       assert.equal(value.arena.producers.some(row => row.kind === "suspension-input"), false);
       assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [false, false, false]);
       continue;
     }
     assert.equal(summary.suspends, true);
-    assert.equal(events.length, 1);
-    const [event] = events;
-    assert.equal(event.block, lowered.id);
-    assert.equal(event.node, lowered.terminator.tir.node);
-    assert.deepEqual(event.continuations, ["resume", "return", "unwind"]);
+    const edges = await suspensionEdges(graph, execution, input.limits.dataflow);
+    assert.equal(edges.every(edge => edge.block === lowered.id), true);
+    assert.equal(lowered.terminator.unwind.kind, "escape");
+    assert.deepEqual(edges.map(edge => edge.role), ["resume", "return"]);
+    const survivors = graph.locals.filter(local => activeSuspensionRoles(graph, edges, local.id).length !== 0);
     if (execution.provided === 1) {
-      assert.deepEqual(event.values, []);
+      assert.deepEqual(survivors, []);
     } else {
-      assert.equal(event.values.length, 1);
-      const [survivor] = event.values;
-      assert.deepEqual(survivor.continuations, ["resume"]);
-      assert.equal(graph.locals[survivor.local].source.local, body.params[1].tsonic.local.local);
+      assert.equal(survivors.length, 1);
+      const [survivor] = survivors;
+      assert.deepEqual(activeSuspensionRoles(graph, edges, survivor.id), ["resume"]);
+      assert.equal(survivor.source.local, body.params[1].tsonic.local.local);
     }
   }
 });
@@ -453,7 +466,8 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
     const block = body.mir.blocks.find(row => row.terminator.kind === "yield");
     assert.equal(block.terminator.operand, null);
     assert.equal(body.tir.root.statements.nodes[0].expression.expression, null);
-    assert.equal(body.facts[0].suspension.suspensions[0].block, block.id);
+    assert.equal(result.value.index.summaries.find(row => row.key.kind === "body"
+      && row.key.execution === body.facts[0].execution).suspends, true);
   });
   await tester.test("finally reads the original flag on resume, consumer return and carried failure", async () => {
     const input = await buildNativeInt32Input(fixture, `
@@ -464,14 +478,14 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
     const result = analyzeHostProgram(input);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const body = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.generator);
-    const [event] = body.facts[0].suspension.suspensions;
-    const term = body.mir.blocks[event.block].terminator;
-    assert.equal(term.kind, "yield");
+    const event = body.mir.blocks.find(row => row.terminator.kind === "yield");
+    const term = event.terminator;
     assert.equal(term.unwind.kind, "carry");
     const parameter = index => body.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === index).id;
-    assert.deepEqual(event.values.find(value => value.local === parameter(0)).continuations, ["resume", "return", "unwind"]);
-    assert.deepEqual(event.values.find(value => value.local === parameter(2)).continuations, ["resume"]);
-    assert.equal(event.values.some(value => value.local === body.mir.places[term.return.destination].base.local), false);
+    const edges = (await suspensionEdges(body.mir, body.facts[0].execution, input.limits.dataflow)).filter(edge => edge.block === event.id);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, parameter(0)), ["resume", "return", "unwind"]);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, parameter(2)), ["resume"]);
+    assert.deepEqual(activeSuspensionRoles(body.mir, edges, body.mir.places[term.return.destination].base.local), []);
     assert.ok(body.mir.blocks.some(block => block.terminator.kind === "cleanup-resume"));
   });
 });
@@ -6840,14 +6854,15 @@ test("lazy drive activates the selected operand alternatives at the suspension, 
     const facts = [...analyzed.value.facts.values()].find(value =>
       typed.value.bodies.get(fixture.types.instanceKey(value.execution.instance)).owner.endsWith(";observe]"));
     const activations = facts.origins.activations;
-    const [suspension] = facts.suspension.suspensions;
-    const drives = activations.filter(row => row.point.block === suspension.block);
+    const mir = analyzed.value.mir.get(instanceKey(facts.execution.instance));
+    const suspension = mir.blocks.find(row => row.terminator.kind === "await");
+    const drives = activations.filter(row => row.point.block === suspension.id);
     const creations = facts.origins.invocations;
     assert.equal(creations.length, 3);
     if (handleActivation === "when-first-driven") {
       assert.equal(drives.length, 2);
       assert.equal(activations.length, 2);
-      assert.ok(drives.every(row => row.node === suspension.node && row.point.statement === null && row.entry === null && row.caller === 0));
+      assert.ok(drives.every(row => row.node === suspension.terminator.tir.node && row.point.statement === null && row.entry === null && row.caller === 0));
       assert.deepEqual(drives.map(row => instanceKey(row.activation)), drives.map(row => instanceKey(row.activation)).sort());
       for (const drive of drives) {
         const creator = creations.find(row => row.alternatives[0].context === drive.context);
@@ -6902,15 +6917,15 @@ test("lazy handles start only on a possible first drive of that actual held valu
     const graph = mir.get(fixture.types.instanceKey(value.execution.instance));
     const { activations, invocations } = value.origins;
     const contexts = invocations.map(row => row.alternatives[0].context);
-    const events = value.suspension.suspensions;
-    assert.deepEqual(events.map(event => activations.filter(row => row.point.block === event.block).map(row => contexts.indexOf(row.context))), starts, statements);
+    const events = graph.blocks.filter(row => row.terminator.kind === "await");
+    assert.deepEqual(events.map(event => activations.filter(row => row.point.block === event.id).map(row => contexts.indexOf(row.context))), starts, statements);
     if (statements === "other=held;await other;await held;") {
       const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
       const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
       const { verificationStops } = await import("./fixtures/facts-verification.mjs");
       const formed = graph.blocks[invocations[0].point.block].terminator;
       const bound = value.arena.origins[invocations[0].alternatives[0].result].producers[0];
-      const first = graph.blocks[events[0].block], second = graph.blocks[events[1].block];
+      const [first, second] = events;
       const assignments = first.statements.filter(statement => statement.kind === "assign");
       assert.equal(assignments.length, 2);
       const unread = new Proxy(graph, { get() { assert.fail("A refused formation cannot reopen the source body."); } });

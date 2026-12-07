@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, NodeId, OriginsId, PlaceId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
-import type { BoundActivation, MirPoint, Producer, RelationalArena, Summary, SuspensionValue } from "../../ir-facts/contract.js";
+import type { BoundActivation, MirPoint, Producer, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, compareBoundActivations } from "../../ir-facts/index.js";
 import { instanceKey } from "../../ir-types/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
@@ -151,12 +151,11 @@ export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, e
   return { kind: "complete", value: sites };
 }
 
-export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, site: ReachedSuspension, origins: readonly OriginsId[],
-  retain: (origins: OriginsId) => DataflowResult<SuspensionValue["retention"]>): DataflowResult<readonly SuspensionValue[]> {
+export function retainSuspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, site: ReachedSuspension, origins: readonly OriginsId[],
+  retain: (origins: OriginsId) => DataflowStop | null): DataflowStop | null {
   const account = deps.account;
-  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+  const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (setup !== null) return setup;
-  const rows: SuspensionValue[] = [];
   const edges = [];
   for (let index = site.first; index < site.end; index++) {
     const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
@@ -165,7 +164,7 @@ export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, 
     if (edge === undefined) return bodyFrontier("The reached suspension requires its exact successor states.");
     const base = edge.destination === null ? null : input.mir.places[edge.destination]?.base;
     if (base === undefined) return bodyFrontier("An incoming suspension write names actual MIR storage.");
-    edges.push({ role: edge.role, words: edge.liveWords, kill: base?.kind === "local" ? base.local : null });
+    edges.push({ words: edge.liveWords, kill: base?.kind === "local" ? base.local : null });
   }
   for (let word = 0; word < Math.ceil(input.mir.locals.length / 32); word++) {
     let live = 0;
@@ -177,28 +176,16 @@ export function suspensionSurvivors(deps: BodyRoundDeps, input: BodyRoundInput, 
       live |= edge.kill !== null && edge.kill >>> 5 === word ? bits & ~(1 << (edge.kill & 31)) : bits;
     }
     while (live !== 0) {
-      const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
+      const paid = chargeWork(account, 3);
       if (paid !== null) return paid;
       const bit = 31 - Math.clz32(live & -live);
       live &= live - 1;
       const slot = word * 32 + bit;
-      const local = input.mir.locals[slot];
       const entering = origins[slot];
-      if (local === undefined || entering === undefined) return bodyFrontier("A surviving local retains its actual incoming value.");
-      const continuations: ("resume" | "return" | "unwind")[] = [];
-      for (const edge of edges) {
-        const check = chargeWork(account, 1);
-        if (check !== null) return check;
-        const bits = edge.words[word];
-        if (edge.kill === local.id || bits === undefined || (bits & (1 << bit)) === 0) continue;
-        const add = chargeResultEntries(account, 1);
-        if (add !== null) return add;
-        continuations.push(edge.role);
-      }
+      if (entering === undefined) return bodyFrontier("A surviving local retains its actual incoming value.");
       const retained = retain(entering);
-      if (retained.kind !== "complete") return retained;
-      rows.push({ local: local.id, origins: entering, continuations, retention: retained.value });
+      if (retained !== null) return retained;
     }
   }
-  return { kind: "complete", value: rows };
+  return null;
 }

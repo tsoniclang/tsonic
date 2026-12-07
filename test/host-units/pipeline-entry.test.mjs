@@ -1579,11 +1579,12 @@ test("installed ES2024 publishes a qualified scalar indexed write and read withi
     assert.equal(checked.kind, "ok");
     const account = createTypedAccount(bounded);
     const typed = typeSourceBarrier(bounded, checked.value, account);
-    assert.equal(typed.kind, "ok");
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
     const analyzed = analyzeTypedSource(bounded, typed.value, account);
-    assert.equal(analyzed.kind, "ok");
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const before = InvocationAccount.stateOf(account).work;
     const result = publishHostProgram(bounded, typed.value, analyzed.value, account);
-    return { result, state: InvocationAccount.stateOf(account) };
+    return { result, publicationWork: InvocationAccount.stateOf(account).work - before, typed: typed.value, analyzed: analyzed.value };
   };
   const installed = publish(input.limits.dataflow.maximumWork);
   const smaller = { ...input, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
@@ -1623,14 +1624,15 @@ test("installed ES2024 publishes a qualified scalar indexed write and read withi
     { text: "0", carrier: "array", holding: "by-reference", key: "int64", read: null, write: "bool", failure: "unwind", writeCheck: "before-value" },
     { text: "1", carrier: "array", holding: "by-reference", key: "int64", read: "bool", write: null, failure: "unwind", writeCheck: null },
   ]);
-  const maximum = installed.state.work - 1;
-  const stopped = publish(maximum);
-  assert.deepEqual(stopped.state.failure, { kind: "resource-limit", dimension: "work", maximum });
-  assert.equal(stopped.result.kind, "refused");
-  assert.equal(Object.hasOwn(stopped.result, "value"), false);
-  assert.equal(stopped.result.diagnostics.length, 1);
-  assert.equal(stopped.result.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
-  assert.deepEqual(stopped.result.diagnostics[0].arguments, [{ kind: "text", value: "work" }, { kind: "number", value: maximum }]);
+  const maximum = installed.publicationWork - 1;
+  const bounded = createDataflowAccount({ ...input.limits.dataflow, maximumWork: maximum });
+  const stopped = publishHostProgram(input, installed.typed, installed.analyzed, bounded);
+  assert.deepEqual(InvocationAccount.stateOf(bounded).failure, { kind: "resource-limit", dimension: "work", maximum });
+  assert.equal(stopped.kind, "refused");
+  assert.equal(Object.hasOwn(stopped, "value"), false);
+  assert.equal(stopped.diagnostics.length, 1);
+  assert.equal(stopped.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
+  assert.deepEqual(stopped.diagnostics[0].arguments, [{ kind: "text", value: "work" }, { kind: "number", value: maximum }]);
 });
 
 test("a written type literal with no members is a complete empty structural type", async () => {
@@ -1920,7 +1922,7 @@ export function run(value:string):boolean { return take(value); }`, ["run"]);
   }
 });
 
-test("checked Source verifies the actual foreign generic scope before declaration description", async () => {
+test("checked Source retains the actual foreign generic scope through declaration description", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
@@ -1933,11 +1935,8 @@ test("checked Source verifies the actual foreign generic scope before declaratio
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const native = snapshot.source.input.packages.modules.find(entry => entry.path === "/project/src/native.d.ts").id;
   const foreign = snapshot.source.input.packages.modules.find(entry => entry.path === "/project/src/foreign.d.ts").id;
-  const lower = pipelineWiring.front.lowerModule;
   const describe = pipelineWiring.decls.describeDefinitions;
-  const modules = new Map();
   let described = 0;
-  let crossed = false;
   try {
     pipelineWiring.decls.describeDefinitions = (ready, scopes, names) => {
       described += 1;
@@ -1945,31 +1944,17 @@ test("checked Source verifies the actual foreign generic scope before declaratio
       assert.equal(result.definitions.every(row => row.generics === scopes.bindingScopeOf(row.definition)), true);
       return result;
     };
-    assert.equal(captureSourceBarrier(input).kind, "ok");
+    const result = captureSourceBarrier(input);
+    assert.equal(result.kind, "ok");
     assert.equal(described, snapshot.source.input.packages.modules.length);
-    described = 0;
-    pipelineWiring.front.lowerModule = (deps, raw) => {
-      const result = lower(deps, raw);
-      if (result.kind !== "ok") return result;
-      modules.set(raw.module, result.value.module);
-      if (!crossed && modules.has(snapshot.entryPoint) && modules.has(native) && modules.has(foreign)) {
-        const original = modules.get(native).tree.statements.nodes[0].typeParameters.nodes[0];
-        const substitute = modules.get(foreign).tree.statements.nodes[0].typeParameters.nodes[0];
-        assert.equal(original.id, substitute.id);
-        assert.notEqual(original.tsonic.parameter.declaration, substitute.tsonic.parameter.declaration);
-        const candidate = modules.get(snapshot.entryPoint).bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates))[0];
-        const [binding] = candidate.bindings.value.methodBindings;
-        assert.equal(binding.parameter, original.tsonic.parameter.declaration);
-        candidate.bindings.value.methodBindings = [{ ...binding, parameter: substitute.tsonic.parameter.declaration }];
-        crossed = true;
-      }
-      return result;
-    };
-    assert.throws(() => captureSourceBarrier(input), /owning HIR verification barrier: binding-vector-complete/u);
-    assert.equal(crossed, true);
-    assert.equal(described, 0, "no declaration description runs before the actual checked-source barrier completes");
+    const modules = new Map(result.value.modules.map(({ module }) => [module.module, module]));
+    const original = modules.get(native).tree.statements.nodes[0].typeParameters.nodes[0];
+    const peer = modules.get(foreign).tree.statements.nodes[0].typeParameters.nodes[0];
+    assert.equal(original.id, peer.id);
+    assert.notEqual(original.tsonic.parameter.declaration, peer.tsonic.parameter.declaration);
+    const candidate = modules.get(snapshot.entryPoint).bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates))[0];
+    assert.equal(candidate.bindings.value.methodBindings[0].parameter, original.tsonic.parameter.declaration);
   } finally {
-    pipelineWiring.front.lowerModule = lower;
     pipelineWiring.decls.describeDefinitions = describe;
   }
 });
@@ -2747,8 +2732,6 @@ test("real public Host analysis retains an omitted initializer's actual captured
   assert.deepEqual(mutations[0].targets, [child.facts[0].arena.contexts[0].captures[0].location]);
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2]);
   assert.deepEqual(caller.facts.map(facts => facts.origins.activations.length), [1, 0]);
-  assert.equal(caller.facts[0].origins.exitContents.onReturn.length, 1);
-  assert.equal(caller.facts[1].origins.exitContents.onReturn.length, 0);
 });
 
 test("real public Host analysis transports a captured string replacement through its actual omitted initializer", async () => {
@@ -3725,9 +3708,6 @@ test("real public Host analysis returns a string parameter with its actual entry
   assert.equal(producer.index, 0);
   assert.deepEqual(bound.bindings, callable.mir.bindings.bindings);
   assert.deepEqual(facts.arena.contexts.find(row => row.id === bound.context).arguments[0], { kind: "provided", origins: returned.id });
-  const escapes = facts.origins.escapes.filter(escape => escape.target.kind === "return");
-  assert.equal(escapes.length, 1);
-  assert.equal(escapes[0].producer, producer.id);
   const summary = result.value.index.summaries.find(summary => summary.key.kind === "body"
     && fixture.types.executionKey(summary.key.execution) === fixture.types.executionKey(facts.execution));
   assert.equal(summary !== undefined, true);
@@ -3738,7 +3718,8 @@ test("real public Host analysis returns a string parameter with its actual entry
   assert.deepEqual(summary.retention[0].into, { kind: "return" });
   assert.equal(summary.retention[0].at.kind, "body");
   assert.deepEqual(summary.retention[0].at.execution, facts.execution);
-  assert.deepEqual(summary.retention[0].at.point, escapes[0].point);
+  const returnedAt = callable.mir.blocks.find(block => block.terminator.kind === "return");
+  assert.deepEqual(summary.retention[0].at.point, { block: returnedAt.id, statement: null });
   assert.equal(summary.retention[0].at.edge, null);
 });
 
@@ -3768,8 +3749,6 @@ test("real public Host analysis retains an authored thrown string and its actual
   const bound = summary.arena.boundProducers[origins.producers[0]];
   assert.deepEqual(summary.arena.producers[bound.producer], { id: bound.producer, path: null, kind: "parameter", index: 0 });
   assert.deepEqual(bound.bindings, callable.mir.bindings.bindings);
-  assert.deepEqual(facts.origins.escapes.map(row => [row.point, row.target]),
-    [[{ block: thrown.id, statement: null }, { kind: "throw" }]]);
   assert.equal(summary.retention.length, 1);
   assert.equal(summary.retention[0].source, origins.producers[0]);
   assert.deepEqual(summary.retention[0].into, { kind: "throw" });
@@ -3807,7 +3786,6 @@ test("real public Host analysis separates actual returned and thrown string form
     assert.equal(retained.length, 1);
     assert.equal(retained[0].source, bound.id);
     assert.deepEqual(retained[0].at.point, { block: exit.id, statement: null });
-    assert.equal(facts.origins.escapes.some(row => row.point.block === exit.id && row.target.kind === kind), true);
   }
   assert.notEqual(summary.arena.origins[summary.result].producers[0], summary.arena.origins[summary.thrown].producers[0]);
 });
@@ -3846,8 +3824,6 @@ test("real public Host analysis retains an authored callee throw at its actual c
     source: bound.id, at: { kind: "body", execution: facts.execution,
       point: { block: call.id, statement: null }, edge: null }, into: { kind: "throw" },
   }]);
-  assert.equal(facts.origins.escapes.some(row => row.point.block === call.id && row.point.statement === null
-    && row.target.kind === "throw"), true);
 });
 
 test("real public Host analysis transports a string argument and return through the selected direct call", async () => {
@@ -12371,7 +12347,7 @@ test("the actual selected-call analysis admits its indices before growth and ret
   const { accountFailure, createAccount, refuseAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const input = analysisInput(fixture, "sdk-minimal",
-    "type Described = boolean; export function value(): boolean { return true; } export function read(): boolean { return value(); }\n");
+    "type Described = boolean; export function value(): boolean { return true; } export function read(): boolean { return value(); }\n", ["read"]);
   const ready = () => {
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");

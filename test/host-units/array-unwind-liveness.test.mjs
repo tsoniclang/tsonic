@@ -124,7 +124,7 @@ test("array extent and allocation unwind remain two MIR edges without suspension
   const selected = selectedArray(input);
   const publishedStart = arrayStart(selected.mir);
   assert.deepEqual(edgesOf(publishedStart), edgesOf(start));
-  assert.deepEqual(selected.facts[0].suspension.suspensions, []);
+  assert.equal(selected.mir.blocks.some(row => ["yield", "delegate", "await"].includes(row.terminator.kind)), false);
 });
 
 test("handler payload use, abort and cleanup retain their exact transfers", async () => {
@@ -139,7 +139,7 @@ test("handler payload use, abort and cleanup retain their exact transfers", asyn
     const unwind = ["unwind", allocationFailure.target, allocationFailure.exception];
     assert.deepEqual(edgesOf(start), extentFailure === "unwind" ? [["normal", next, null], unwind, unwind]
       : [["normal", next, null], unwind]);
-    assert.deepEqual(selected.facts[0].suspension.suspensions, []);
+    assert.equal(selected.mir.blocks.some(row => ["yield", "delegate", "await"].includes(row.terminator.kind)), false);
   }
 
   const carried = `try { try { ${construction} } finally { tail = tail; } } catch (error) { throw error; }`;

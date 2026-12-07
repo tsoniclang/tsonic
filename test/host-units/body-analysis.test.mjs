@@ -249,7 +249,8 @@ test("given callable values retain distinct incoming subjects without inventing 
   }
   assert.equal(selected.tir.params[0].tsonic.storage, selected.tir.params[1].tsonic.storage);
   assert.deepEqual(facts.origins.invocations, []);
-  assert.deepEqual(facts.origins.callbacks, []);
+  const summary = analyzed.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution === facts.execution);
+  assert.deepEqual(summary.callbacks, []);
   const initializations = selected.mir.blocks.map(block => block.terminator)
     .filter(terminator => terminator.kind === "call" && terminator.callee.kind === "body");
   assert.equal(initializations.length, 1);
@@ -310,7 +311,6 @@ test("an authored indirect call retains the saved incoming callback and an open 
   const facts = [...analyzed.value.facts.values()].find(row => row.execution === summary.key.execution);
   assert.ok(facts);
   assert.deepEqual(facts.origins.activations, []);
-  assert.equal(facts.origins.frontiers.length, 2);
   const staticProof = staticInitializationOf(summary, () => assert.fail("there is no static cell to read"),
     { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal }, "external-entry");
   assert.deepEqual(staticProof, { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
@@ -428,7 +428,6 @@ let sourceNeedAssigned;
 let recordUninitializedRead;
 let callSlotAt;
 let callWrites;
-let collectCellWrites;
 let primitiveExitLocals;
 let collectExitContents;
 let removeUnchangedContents;
@@ -477,7 +476,7 @@ before(async () => {
   ({ prepareCallCaptures } = await import("../../packages/host/dist/analyses/body/captures.js"));
   ({ cellMustAtExit, callExitAssigned, sourceNeedAssigned, callSlotAt, recordUninitializedRead } =
     await import("../../packages/host/dist/analyses/body/initialization.js"));
-  ({ callWrites, collectCellWrites, primitiveExitLocals } = await import("../../packages/host/dist/analyses/body/writes.js"));
+  ({ callWrites, primitiveExitLocals } = await import("../../packages/host/dist/analyses/body/writes.js"));
   ({ retainValue, retainCallCaptures, collectRetainedValues } = await import("../../packages/host/dist/analyses/body/exits.js"));
 });
 
@@ -2596,10 +2595,11 @@ test("a placed binding default retains the captured reference at its actual earl
     const callerFacts = caller.facts.find(row => row.execution.provided === 3);
     const actualCapture = placement.terminator.callee.captures[captured.role.index];
     assert.equal(actualCapture.capture, "captured-location");
-    const sampled = callerFacts.origins.points.find(row => row.place === actualCapture.place && row.point.block === placement.id && row.point.statement === null);
-    const [incoming] = callerFacts.arena.origins[sampled.origins].producers;
-    const original = callerFacts.arena.producers[callerFacts.arena.boundProducers[incoming].producer];
-    assert.deepEqual([original.kind, original.index], ["parameter", 0]);
+    const callerSummary = result.value.index.summaries.find(row => row.key.kind === "body"
+      && executionKey(row.key.execution) === executionKey(callerFacts.execution));
+    const placementNeed = callerSummary.initialization.points.find(row => row.kind === "field-need" && row.at.point.block === placement.id
+      && row.at.point.statement === null && row.witness.via[0]?.key.execution.instance.body === placed.instance.body);
+    assert.deepEqual(placementNeed?.subject, { kind: "parameter", index: 0 });
     const write = summary.contentsOnReturn.find(row => row.target === cell.id);
     const returned = summary.arena.origins[write.value];
     assert.equal(returned.kind, "complete");
@@ -2822,7 +2822,6 @@ test("captured primitive writes retain their actual root mutation, history, exit
   assert.deepEqual(pair.facts.origins.writes[0].targets, [pair.facts.arena.contexts[0].captures[0].location]);
   assert.deepEqual(pair.summary.writes, [{ target: 0, value: 0 }]);
   assert.deepEqual(pair.summary.contentsOnReturn, pair.summary.writes);
-  assert.deepEqual(pair.facts.origins.exitContents.onReturn, pair.summary.contentsOnReturn);
   const exit = pair.summary.initialization.points.findIndex(point => point.kind === "return");
   assert.deepEqual(pair.summary.initialization.rows.filter(row => row.point === exit),
     [{ point: exit, cell: null, condition: 0 }, { point: exit, cell: 0, condition: 1 }]);
@@ -2906,10 +2905,8 @@ test("a captured reference store retains its actual mutation, escape and distinc
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   const write = pair.facts.origins.writes.find(row => row.operation === "mutation");
   const right = pair.facts.arena.contexts[0].captures[1].location;
-  assert.equal(pair.facts.origins.escapes.some(row => row.producer === pair.facts.arena.boundProducers[right].producer
-    && row.point.block === write.point.block && row.point.statement === write.point.statement
-    && row.target.kind === "capture" && row.target.index === 0 && row.target.path === null), true);
-  assert.equal(pair.summary.retention.some(row => row.source === right && row.into.kind === "capture" && row.into.index === 0), true);
+  assert.equal(pair.summary.retention.some(row => row.source === right && row.into.kind === "capture" && row.into.index === 0 && row.into.path === null
+    && row.at.point.block === write.point.block && row.at.point.statement === write.point.statement), true);
   assert.equal(pair.summary.contentsOnReturn[0].value, write.values[0].origins);
 });
 
@@ -2924,8 +2921,6 @@ test("an actual authored throw retains its entry reference and a separate finite
   assert.deepEqual(pair.summary.arena.origins[pair.summary.thrown].producers, [0]);
   assert.deepEqual(pair.summary.initialization.points, [{ kind: "unwind" }]);
   const block = current.input.mir.blocks.find(block => block.terminator.kind === "throw");
-  assert.deepEqual(pair.facts.origins.escapes, [{ point: { block: block.id, statement: null },
-    node: block.terminator.tir.node, producer: 0, target: { kind: "throw" } }]);
   assert.equal(pair.summary.retention.length, 1);
   assert.deepEqual(pair.summary.retention[0], { source: 0, at: { kind: "body", execution: current.execution,
     point: { block: block.id, statement: null }, edge: null }, into: { kind: "throw" } });
@@ -3019,7 +3014,6 @@ test("an escaping primitive throw retains genuine capture writes and its own unw
   assert.equal(pair.summary.unwinds, true);
   assert.deepEqual(pair.summary.contentsOnReturn, []);
   assert.deepEqual(pair.summary.contentsOnUnwind, [{ target: 0, value: 0 }]);
-  assert.deepEqual(pair.facts.origins.exitContents.onUnwind, pair.summary.contentsOnUnwind);
   assert.deepEqual(pair.summary.initialization.rows, [{ point: 0, cell: null, condition: 0 }, { point: 0, cell: 0, condition: 1 }]);
   assert.deepEqual(pair.summary.retention, [], "the actual primitive throw has no invented reference producer");
 });
@@ -3045,8 +3039,7 @@ test("an actual escaping authored callee throw binds its value and retention to 
   assert.equal(pair.summary.thrown, argument);
   assert.equal(pair.summary.result, 0);
   assert.equal(pair.facts.origins.invocations[0].alternatives[0].thrown, argument);
-  assert.deepEqual(pair.facts.origins.escapes, [{ point: { block: call.id, statement: null }, node: call.terminator.tir.node,
-    producer: pair.facts.arena.boundProducers[pair.facts.arena.origins[argument].producers[0]].producer, target: { kind: "throw" } }]);
+  assert.equal(pair.summary.retention[0].source, pair.summary.arena.origins[pair.summary.thrown].producers[0]);
   assert.deepEqual(pair.summary.retention.map(row => ({ at: row.at, into: row.into })), [{
     at: { kind: "body", execution: current.execution, point: { block: call.id, statement: null }, edge: null }, into: { kind: "throw" },
   }]);
@@ -3165,10 +3158,9 @@ test("an actual both-exit callee keeps returned and thrown arguments distinct at
     assert.equal(pair.summary.thrown, thrown);
     assert.equal(call.alternatives[0].result, arguments_[1]);
     assert.equal(call.alternatives[0].thrown, thrown);
-    assert.deepEqual(pair.facts.origins.escapes.map(row => ({ target: row.target.kind, point: row.point,
-      producer: row.producer })), [{ target: "throw", point: call.point, producer: sameValue ? 1 : 2 },
-      { target: "return", point: { block: current.input.mir.blocks.find(row => row.terminator.kind === "return").id,
-        statement: null }, producer: 1 }]);
+    assert.deepEqual(pair.summary.retention.find(row => row.into.kind === "throw").at.point, call.point);
+    assert.deepEqual(pair.summary.retention.find(row => row.into.kind === "return").at.point,
+      { block: current.input.mir.blocks.find(row => row.terminator.kind === "return").id, statement: null });
     assert.deepEqual(pair.summary.retention.map(row => [row.source, row.into.kind]),
       sameValue ? [[0, "throw"], [0, "return"]] : [[0, "return"], [1, "throw"]]);
   }
@@ -3202,7 +3194,7 @@ test("reference cell contents union actual finite exits and omit an entry value 
     assert.deepEqual(content(pair.summary.contentsOnReturn), mode === "restore" || mode === "unwind" ? []
       : [[0, mode === "branch" ? entry : [entry[1]]]]);
     assert.deepEqual(content(pair.summary.contentsOnUnwind), mode === "unwind" ? [[0, [entry[1]]]] : []);
-    assert.equal(pair.facts.origins.escapes.filter(row => row.target.kind === "capture").length, mode === "restore" ? 2 : 1);
+    assert.equal(pair.summary.retention.filter(row => row.into.kind === "capture").length, mode === "restore" ? 2 : 1);
     if (mode === "restore") for (const dimension of ["maximumWork", "maximumResultEntries"]) {
       let complete = false;
       for (let maximum = 0; maximum < 20000; maximum += 1) {
@@ -3259,7 +3251,7 @@ test("two real placed reference writes union may history while the last normal c
   };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.equal(pair.summary.result, pair.facts.arena.contexts[0].arguments[2].origins);
-  assert.deepEqual(pair.facts.arena.origins[pair.facts.origins.exitContents.onReturn[0].value].producers, [2]);
+  assert.deepEqual(pair.summary.arena.origins[pair.summary.result].producers, [2]);
   assert.equal(pair.summary.writes.length, 0, "only actual incoming captured cells are exported as external histories");
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let complete = false;
@@ -4138,8 +4130,10 @@ test("copied optional entries share the existing account and do not suppress act
   const copy = active.find(body => body.tir.params.length === 2);
   const keep = active.find(body => body.tir.params.length === 3);
   assert.ok(copy && keep);
-  assert.deepEqual(copy.facts[0].origins.escapes, []);
-  assert.deepEqual(keep.facts[0].origins.escapes.map(row => row.producer), [2]);
+  const summaryOf = body => index.summaries.find(row => row.key.kind === "body" && row.key.execution === body.facts[0].execution);
+  assert.deepEqual(summaryOf(copy).retention, []);
+  const kept = summaryOf(keep);
+  assert.deepEqual(kept.retention.map(row => kept.arena.producers[kept.arena.boundProducers[row.source].producer].index), [2]);
   const execution = { instance: copy.instance, provided: 2 };
   const storage = analyzeStorageUse({ account: createAccount(limits) }, { execution, body: copy.mir });
   assert.equal(storage.kind, "ok");
@@ -4235,21 +4229,19 @@ test("complete retained targets and positions are paid, distinct, canonically or
     ({ statement, point: { block: block.id, statement: index } }))).find(row => row.statement.kind === "assign");
   const source = selected.summary.result;
   const targets = [{ kind: "throw" }, { kind: "return" }, { kind: "capture", index: 1, path: null }, { kind: "capture", index: 0, path: null }];
-  const escapes = [];
   const retention = [];
   for (const point of [write.point, { block: write.point.block, statement: null }, { block: write.point.block + 1, statement: 0 }])
     for (const target of targets) for (const repeat of [false, true]) {
-      assert.equal(retainValue(child.deps, child.execution, write.statement, point, target, source, selected.facts.arena, escapes, retention, null), null);
+      assert.equal(retainValue(child.deps, child.execution, write.statement, point, target, source, selected.facts.arena, retention, null), null);
       assert.equal(typeof repeat, "boolean");
     }
-  const sorted = collectRetainedValues(child.deps, escapes, retention);
+  const sorted = collectRetainedValues(child.deps, retention);
   assert.equal(sorted.kind, "complete");
-  assert.equal(sorted.value.escapes.length, 12);
-  assert.equal(sorted.value.retention.length, 12);
+  assert.equal(sorted.value.length, 12);
   const ordered = targets.map(target => ({ target, key: escapeTargetKey(target, createAccount(limits)).value }))
     .sort((left, right) => left.key < right.key ? -1 : left.key > right.key ? 1 : 0);
-  assert.deepEqual(sorted.value.escapes.slice(0, 4).map(row => row.target), ordered.map(row => row.target));
-  const run = account => collectRetainedValues({ ...child.deps, account }, escapes.toReversed(), retention.toReversed());
+  for (const start of [0, 4, 8]) assert.deepEqual(sorted.value.slice(start, start + 4).map(row => row.into), ordered.map(row => row.target));
+  const run = account => collectRetainedValues({ ...child.deps, account }, retention.toReversed());
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let complete = false;
     for (let maximum = 0; maximum < 30000; maximum += 1) {
@@ -4263,14 +4255,14 @@ test("complete retained targets and positions are paid, distinct, canonically or
   const call = { ...write.statement, kind: "call", callee: { kind: "body", captures: [{ place: 0 }] } };
   const invalid = { into: { kind: "capture", index: 0, path: null }, value: { kind: "caller", value: { origins: source } } };
   const invoke = (operation, row, captured = new Map()) => retainCallCaptures({ ...child.deps, account: createAccount(limits) }, child.input,
-    operation, write.point, { retention: [row] }, captured, selected.facts.arena, [], [], null);
+    operation, write.point, { retention: [row] }, captured, selected.facts.arena, [], null);
   for (const operation of [call, { ...call, callee: { kind: "direct" } }]) for (const row of [
     { ...invalid, into: { ...invalid.into, path: 0 } }, { ...invalid, value: { kind: "callee" } },
   ]) assert.throws(() => invoke(operation, row), /actual immediate capture target and value binding/);
   const stopped = createAccount(limits);
   const original = refuseAccount(stopped, { kind: "refused", diagnostics: [] });
   const unread = new Proxy({}, { get() { assert.fail("No retained-value input after its original stop."); } });
-  assert.equal(retainCallCaptures({ ...child.deps, account: stopped }, unread, unread, unread, unread, unread, unread, unread, unread, unread), original);
+  assert.equal(retainCallCaptures({ ...child.deps, account: stopped }, unread, unread, unread, unread, unread, unread, unread, unread), original);
 });
 
 test("actual placed calls keep both finite exits, sibling needs and normal/unwind-only captured writes distinct", () => {
@@ -4331,7 +4323,6 @@ test("actual placed calls keep both finite exits, sibling needs and normal/unwin
     assert.deepEqual(pair.summary.writes, normalWrites || unwindWrites ? write : []);
     assert.deepEqual(pair.summary.contentsOnReturn, normalWrites ? write : []);
     assert.deepEqual(pair.summary.contentsOnUnwind, unwindWrites ? write : []);
-    assert.deepEqual(pair.facts.origins.exitContents, { onReturn: pair.summary.contentsOnReturn, onUnwind: pair.summary.contentsOnUnwind });
     for (const [kind, assigned] of [["return", normalWrites], ["unwind", unwindWrites]]) {
       const point = pair.summary.initialization.points.findIndex(row => row.kind === kind);
       assert.notEqual(point, -1);
@@ -4376,7 +4367,6 @@ test("actual finite return and unwind contents do not borrow the other exit's re
     assert.deepEqual(pair.summary.writes, normalWrites || unwindWrites ? written : [], "may history includes every actual reached store");
     assert.deepEqual(pair.summary.contentsOnReturn, normalWrites ? written : [], "normal contents come only from actual finite normal exits");
     assert.deepEqual(pair.summary.contentsOnUnwind, unwindWrites ? written : [], "unwind contents come only from actual finite unwind exits");
-    assert.deepEqual(pair.facts.origins.exitContents, { onReturn: pair.summary.contentsOnReturn, onUnwind: pair.summary.contentsOnUnwind });
     assert.deepEqual(pair.summary.arena.origins[0], { id: 0, kind: "complete", producers: [], includesAbsence: false },
       "the primitive entry remains C1, not a manufactured reference or entry allocation");
   }
@@ -4440,7 +4430,6 @@ test("actual placed primitive writes update caller histories without inventing a
     caller.related = [child, ...(data.owner === null ? [] : [fixture(data.owner)])];
     caller.deps.summaryOf = () => ({ value: summary, unit: { request: child.deps.unit, position: { kind: "result" } } });
     const pair = checkedPair(caller, analyzeBodyRound(caller.deps, caller.input));
-    assert.deepEqual(pair.facts.origins.exitContents.onReturn, [{ target: 0, value: 0 }]);
     assert.deepEqual(pair.summary.writes, incoming ? [{ target: 0, value: 0 }] : []);
     assert.deepEqual(pair.summary.contentsOnReturn, pair.summary.writes);
     assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }]);
@@ -4480,8 +4469,9 @@ test("actual placed primitive writes update caller histories without inventing a
     return { value: summaries[index], unit: { request: children[index].deps.unit, position: { kind: "result" } } };
   };
   const repeatedPair = checkedPair(repeated, analyzeBodyRound(repeated.deps, repeated.input));
-  assert.deepEqual(repeatedPair.facts.origins.exitContents.onReturn, [{ target: 0, value: 0 }],
-    "two actual calls mutating the same current slot retain one canonical cell history");
+  assert.equal(repeated.input.mir.blocks.filter(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body").length, 2);
+  assert.deepEqual(repeatedPair.summary.contentsOnReturn, [], "body-owned state is not an outgoing cell effect");
+  assert.deepEqual(repeatedPair.summary.initialization.points, [{ kind: "return" }]);
 });
 
 test("primitive applied-write admission retains precise value, location and original-account frontiers", () => {
@@ -4731,10 +4721,7 @@ test("actual string entries retain formal value Origins through reads, returns a
     assert.equal(pair.facts.origins.subjects.every(row => row.origins === pair.summary.result), true);
     assert.deepEqual(arena.cells, [], "a formal value producer asserts no physical holding, logical cell or singleton");
     assert.deepEqual(pair.summary.completionCells, []);
-    assert.equal(pair.facts.origins.escapes.length, 1);
     const returnedAt = current.input.mir.blocks.find(block => block.terminator.kind === "return");
-    assert.deepEqual(pair.facts.origins.escapes[0], { point: { block: returnedAt.id, statement: null },
-      node: returnedAt.terminator.tir.node, producer: bound.producer, target: { kind: "return" } });
     assert.deepEqual(pair.summary.retention, [{ source: bound.id, at: { kind: "body", execution: current.execution,
       point: { block: returnedAt.id, statement: null }, edge: null }, into: { kind: "return" } }]);
     const proof = proveInitialization({ ...current.deps, account: createAccount(limits),
@@ -4760,7 +4747,6 @@ test("distinct string return alternatives preserve actual formal ordinals and ca
     assert.deepEqual(arena.cells, []);
     assert.deepEqual(arena.projections, []);
     assert.equal(pair.summary.retention.length, 2);
-    assert.equal(pair.facts.origins.escapes.length, 2);
   }
 });
 
@@ -5769,8 +5755,10 @@ test("finite exit content unions pay their own current-cell projection and prese
   const rows = [...pair.facts.arena.origins];
   const values = indexedOrigins(current, rows);
   const [first, second] = pair.facts.arena.contexts[0].arguments.map(slot => slot.origins);
+  const cells = [0, 1];
+  Object.defineProperty(cells, 1, { get() { assert.fail("The finite exit does not read a cell that cannot leave the body."); } });
   const collect = (account, output, admit = () => null) => collectExitContents({ ...current.deps, account },
-    [second], [first], new Set([0]), [0], output, values, admit);
+    [second], [first], new Set([0]), cells, 1, output, values, admit);
   const output = new Map([[0, first]]);
   assert.equal(collect(createAccount(limits), output), null);
   assert.deepEqual(rows[output.get(0)].producers, [0, 1], "each actual finite exit contributes its current value, not a may-history row");
@@ -5782,14 +5770,14 @@ test("finite exit content unions pay their own current-cell projection and prese
       if (result === null) { complete = true; break; }
       assert.equal(result, accountFailure(account));
       const unread = new Proxy({}, { get() { assert.fail("No finite-exit state read after original refusal."); } });
-      assert.equal(collectExitContents({ ...current.deps, account }, unread, unread, unread, unread, unread, unread, unread), result);
+      assert.equal(collectExitContents({ ...current.deps, account }, unread, unread, unread, unread, 1, unread, unread, unread), result);
     }
     assert.equal(complete, true);
   }
   const rejected = createAccount(limits);
   const refusal = { kind: "refused", diagnostics: [] };
   const third = pair.facts.arena.contexts[0].arguments[2].origins;
-  assert.equal(collectExitContents({ ...current.deps, account: rejected }, [third], [first], new Set([0]), [0], new Map([[0, first]]),
+  assert.equal(collectExitContents({ ...current.deps, account: rejected }, [third], [first], new Set([0]), cells, 1, new Map([[0, first]]),
     values, () => refuseAccount(rejected, refusal)), refusal);
   assert.equal(removeUnchangedContents({ ...current.deps, account: rejected }, new Proxy({}, {
     get() { assert.fail("No finite-exit projection after its original refusal."); },
@@ -6613,7 +6601,6 @@ test("retention of the same returned entry obeys canonical position keys beyond 
   const current = fixture(program);
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.equal(pair.summary.retention.length, 13);
-  assert.equal(pair.facts.origins.escapes.length, 13);
   assert.equal(pair.summary.retention.some(row => row.at.point.block >= 10), true);
 });
 

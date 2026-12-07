@@ -47,7 +47,7 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
     if (!chargeWork(work, 1)) return workLimit(work);
     const value = terms[position];
     if (value === undefined) throw new TypeError("ir-types: a graph type vector must be dense.");
-    const admitted = readTypeData(value, work, "retain", true);
+    const admitted = readTypeData(value, work, true);
     if (admitted.kind === "resource-limit") return admitted;
     const row = copyType(remapTerm(admitted.value, typeOf, signatureOf));
     if (typeCount === 1 && signatureCount === 0 && snapshotOnly) {
@@ -65,7 +65,7 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
     if (!chargeWork(work, 1)) return workLimit(work);
     const value = signatures[position];
     if (value === undefined) throw new TypeError("ir-types: a graph signature vector must be dense.");
-    const admitted = readSignatureData(value, work, "retain");
+    const admitted = readSignatureData(value, work);
     if (admitted.kind === "resource-limit") return admitted;
     signatureRows.set(signatureBase + position, remapSignature(copySignature({ id: signatureIdentifier(signatureBase + position),
       ...admitted.value }), typeOf, signatureOf));
@@ -76,11 +76,11 @@ export const internTypeGraph: InternTypeGraph = (deps, input) => {
     step: (count = 1) => grow(count),
     growth: grow,
     type: value => {
-      const admitted = readTypeData(value, work, "retain");
+      const admitted = readTypeData(value, work);
       return admitted.kind === "resource-limit" ? admitted : null;
     },
     signature: value => {
-      const admitted = readSignatureData(value, work, "retain");
+      const admitted = readSignatureData(value, work);
       return admitted.kind === "resource-limit" ? admitted : null;
     },
     beforeMember: null,

@@ -1,7 +1,7 @@
 
 import type {
-  BlockId, BoundProducerId, DefId, KeyData, LayoutId, LocalId, MemoryFieldId, NodeId, NodeRef,
-  OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
+  BlockId, BoundProducerId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
+  OpenBoundaryId, OriginsId, PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
 } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, PassingMode, ReferenceArgumentView } from "../ir-types/contract.js";
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
@@ -9,7 +9,7 @@ import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { Condition, ConditionLimits } from "./conditions-data.js";
 import type { MirPoint, SummaryKey } from "./relations-data.js";
-import type { EscapeTarget, Summary, SummaryWrite } from "./summary-data.js";
+import type { EscapeTarget, Summary } from "./summary-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { ExecutionDependencyReason } from "./dependency-data.js";
 import type { BoundInitializationRow, InitializationApplicationInput, StaticInitializationCell, StaticInitializationEffect, SummaryPosition } from "./initialization-data.js";
@@ -22,7 +22,7 @@ export type { BoundProducer, CallResultOrigin, CaptureBinding, CaptureLocation, 
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
 export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
-  ModuleStaticCellRef, ProjectedCell, ProjectedCellAnchor, ProjectedCellOccurrence, ProjectedCellProof, ProjectedCellSource,
+  ModuleStaticCellRef, ProjectedCell, ProjectedCellAnchor, ProjectedCellOccurrence, ProjectedCellSource,
   StableReference } from "./cells-data.js";
 export type { FieldInputSubject, InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 export type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationApplication,
@@ -92,12 +92,6 @@ export interface ReadOriginsFact {
   readonly origins: OriginsId;
 }
 
-export interface PointPlaceOrigins {
-  readonly point: MirPoint;
-  readonly place: PlaceId;
-  readonly origins: OriginsId;
-}
-
 export interface SubjectOriginsFact {
   readonly node: NodeId;
   readonly role: "input" | "value" | "member" | "return" | "receiver";
@@ -127,13 +121,6 @@ export interface WriteFact {
   readonly owner: BoundProducerId | null;
   readonly values: readonly WrittenOrigins[];
   readonly boundaries: readonly OpenBoundaryId[];
-}
-
-export interface EscapeFact {
-  readonly point: MirPoint;
-  readonly node: NodeId;
-  readonly producer: ProducerId;
-  readonly target: EscapeTarget;
 }
 
 export type ArgumentTransport = {
@@ -181,57 +168,14 @@ export interface BoundActivation {
   readonly entry: ArgumentTransport | null;
 }
 
-export interface ValueFrontier {
-  readonly node: NodeId;
-  readonly kind: "boundary" | "origin";
-  readonly subject: ProducerId;
-  readonly context: ValueContextId;
-}
-
-
-// What each storage cell holds at each finite exit, in terms of what it held at entry; the normal and the unwinding exit
-// are distinct (COMPONENTS §10.2 Origins; COMMON-DATA §8).
-export interface ExitContents {
-  readonly onReturn: readonly SummaryWrite[];
-  readonly onUnwind: readonly SummaryWrite[];
-}
-
 export interface OriginFacts {
-  readonly points: readonly PointPlaceOrigins[];
   readonly reads: readonly ReadOriginsFact[];
   readonly subjects: readonly SubjectOriginsFact[];
   readonly writes: readonly WriteFact[];
-  readonly escapes: readonly EscapeFact[];
   readonly invocations: readonly InvocationFact[];
   readonly activations: readonly BoundActivation[];
-  readonly frontiers: readonly ValueFrontier[];
-  readonly exitContents: ExitContents;
 }
 
-
-export interface RetentionFact {
-  readonly source: ProducerId;
-  readonly into: EscapeTarget;
-}
-
-export interface SuspensionValue {
-  readonly local: LocalId;
-  readonly origins: OriginsId;
-  readonly retention: readonly RetentionFact[];
-  readonly continuations: readonly ("resume" | "return" | "unwind")[];
-}
-
-export interface SuspensionFact {
-  readonly block: BlockId;
-  readonly node: NodeId;
-  readonly kind: "await" | "yield" | "delegate";
-  readonly continuations: readonly ("resume" | "return" | "unwind")[];
-  readonly values: readonly SuspensionValue[];
-}
-
-export interface SuspensionFacts {
-  readonly suspensions: readonly SuspensionFact[];
-}
 
 
 
@@ -311,7 +255,6 @@ export interface ExecutionValues {
 
 export interface BodyFacts extends ExecutionValues {
   readonly initialization: InitializationFacts;
-  readonly suspension: SuspensionFacts;
 }
 
 export interface ExecutionDispatchSelection {

@@ -12,29 +12,8 @@ import { executionKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundResult } from "./contract.js";
 import { bodyFrontier, readLocal } from "./places.js";
 import type { StaticCalleeCells } from "./static-calls.js";
-import type { PointPlaceOrigins } from "../../ir-facts/contract.js";
-import { orderedRows } from "./source.js";
 import type { FormedInputs, ReceivedHandle, ReceivedHandles } from "./created-results.js";
 import { visitSavedFieldInputs } from "./created-results.js";
-
-export function orderFieldSamples(deps: BodyRoundDeps, samples: PointPlaceOrigins[]): DataflowStop | null {
-  const sorted = orderedRows(samples, (left, right) => left.point.block - right.point.block
-    || (left.point.statement ?? Infinity) - (right.point.statement ?? Infinity) || left.place - right.place, deps.account);
-  if (sorted.kind !== "complete") return sorted;
-  let count = 0;
-  for (let index = 0; index < sorted.value.length; index++) {
-    const paid = chargeWork(deps.account, 1);
-    if (paid !== null) return paid;
-    const sample = sorted.value[index];
-    if (sample === undefined) return bodyFrontier("A reached field input requires its actual point sample.");
-    const last = samples[count - 1];
-    if (last?.point.block === sample.point.block && last.point.statement === sample.point.statement && last.place === sample.place) {
-      if (last.origins !== sample.origins) return bodyFrontier("One field holder at one evaluation point has one reaching value.");
-    } else samples[count++] = sample;
-  }
-  samples.length = count;
-  return null;
-}
 
 export interface UninitializedRead {
   readonly storage: number;

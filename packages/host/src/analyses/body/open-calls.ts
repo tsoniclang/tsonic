@@ -2,7 +2,7 @@ import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, SigId, ValueContextId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
-import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary, ValueContext, ValueFrontier } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary, ValueContext } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
@@ -43,7 +43,6 @@ type IncomingEffect = Extract<Producer, { readonly kind: Formal }>;
 type Callback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
 interface ReachedValueCall {
-  readonly operation: Call;
   readonly output: ValueBoundaryRows;
   readonly subject: OriginsId;
   readonly signature: SigId;
@@ -166,9 +165,9 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     return null;
   }
   function retainValueCall(proof: ReachedValueCall, arena: RelationalArena,
-    append: (callback: Callback, frontier: ValueFrontier) => DataflowStop | null,
+    append: (callback: Callback) => DataflowStop | null,
     retain: (origins: OriginsId, boundary: OpenBoundaryId) => DataflowStop | null): DataflowStop | null {
-    const { operation, output, at, context } = proof;
+    const { output, at, context } = proof;
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const origins = arena.origins[proof.subject];
@@ -192,13 +191,12 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       if (id >= proof.firstLocalBound || bound?.id !== id || bound.context !== 0 || subject?.path !== null
         || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
         return bodyFrontier("An indirect invocation needs its actual given callable subject or completed creator transport.");
-      const reserve = admit(0, 5) ?? chargeResultEntries(account, 5);
+      const reserve = admit(0, 5) ?? chargeResultEntries(account, 3);
       if (reserve !== null) return reserve;
       const effect = affected("read", subject, output.boundary) ?? affected("write", subject, output.boundary);
       if (effect !== null) return effect;
       const recorded = append({ kind: "known", subject: { owner, producer: id }, at, signature: proof.signature, provided: proof.provided,
-        context: context.id, result: output.returned, thrown: output.thrown, handle: null, timing: "synchronous", shared: [] },
-      { kind: "boundary", node: operation.tir.node, subject: subject.id, context: bound.context });
+        context: context.id, result: output.returned, thrown: output.thrown, handle: null, timing: "synchronous", shared: [] });
       if (recorded !== null) return recorded;
     }
     for (let index = 0; index < context.arguments.length; index += 1) {

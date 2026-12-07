@@ -154,7 +154,6 @@ export async function checkOptionalDefault(mode) {
   assert.equal(result.includesAbsence, false);
   assert.equal(result.producers.length, provided);
   assert.deepEqual(summary.retention, [], "an optional Boolean is still by value");
-  assert.deepEqual(callee.facts.find(row => row.execution.provided === provided).origins.escapes, []);
 
   return { types: index.types, initializer, defaultValue };
 }

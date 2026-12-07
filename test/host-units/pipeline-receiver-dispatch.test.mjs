@@ -6,7 +6,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
-import { executionKey, instanceKey } from "../../packages/host/dist/ir-types/index.js";
+import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -348,15 +348,16 @@ test("the same base constructor dispatches through the actual lexical or reached
   const selected = typed.value.required.dispatchAt(account, applied.dependent, applied.at, "method");
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.signature, typed.value.bodies.get(instanceKey(applied.target.execution.instance)).signature);
-  const { summaries, facts, mir } = analysis.value;
+  const { summaries, mir } = analysis.value;
   const required = summaries.get(summaryKey(applied.target)).value;
   const point = required.initialization.points.find(row => row.kind === "field-need");
   const graph = mir.get(instanceKey(applied.target.execution.instance));
   const { block, statement } = point.at.point;
-  const stable = facts.get(executionKey(applied.target.execution));
-  const holder = graph.places[point.place].base.place;
-  const sample = stable.origins.points.find(row => row.point.block === block && row.point.statement === statement && row.place === holder);
-  assert.ok(sample);
+  assert.deepEqual(point.subject, { kind: "receiver" });
+  assert.equal(graph.places[point.place].base.kind, "place");
+  const site = statement === null ? graph.blocks[block].terminator : graph.blocks[block].statements[statement];
+  assert.equal(site.tir.body, derivedRead.tsonic.body);
+  assert.deepEqual(point.witness.read.value, { body: derivedRead.tsonic.body, node: derivedRead.body.statements.nodes[1].expression.id });
   assert.notEqual(required, summaries.get(summaryKey(ordinary.target)).value);
   const published = analyzeHostProgram(input);
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
@@ -865,8 +866,8 @@ function drivesAtSuspensions(program, base, provided) {
   const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
   const facts = caller.facts.find(row => row.execution.provided === provided);
-  return facts.suspension.suspensions.map(site => facts.origins.activations.filter(row =>
-    row.point.block === site.block && row.node === site.node).length);
+  return caller.mir.blocks.filter(row => row.terminator.kind === "await").map(site => facts.origins.activations.filter(row =>
+    row.point.block === site.id && row.node === site.terminator.tir.node).length);
 }
 
 test("returning an incoming handle preserves the selected formation and its late field writes", async () => {
@@ -1018,12 +1019,7 @@ test("a field read after a branch uses the reaching object, not the formal's ori
   assert.deepEqual(point.subject, { kind: "parameter", index: 1 });
   const mir = analysis.value.mir.get(instanceKey(owner.execution.instance));
   assert.notEqual(point.at.point.block, mir.entries[0].block);
-  const base = mir.places[point.place].base.place;
-  const sample = owner.origins.points.find(row => row.place === base && row.point.block === point.at.point.block
-    && row.point.statement === point.at.point.statement);
-  const [bound] = owner.arena.origins[sample.origins].producers;
-  const producer = owner.arena.producers[owner.arena.boundProducers[bound].producer];
-  assert.deepEqual([producer.kind, producer.index], ["parameter", 1]);
+  assert.deepEqual(point.witness.read.value, { body: callable.tsonic.body, node: callable.body.statements.nodes[1].thenStatement.expression.id });
 });
 
 test("a field requirement after a conditional rebind retains both actual incoming objects", async () => {
@@ -1390,10 +1386,11 @@ test("a factory returns the handle formed in its own execution, not a new handle
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
       const read = selected("read").tir.body;
-      const observer = selected("observe").facts.find(row => row.execution.provided === 0);
+      const body = selected("observe");
+      const observer = body.facts.find(row => row.execution.provided === 0);
       const expected = label === "never driven" ? [] : label === "same handle twice" ? [1, 0] : label === "same factory twice" ? [1, 1] : [1];
-      const activations = observer.suspension.suspensions.map(site => observer.origins.activations.filter(row =>
-        row.point.block === site.block && row.node === site.node).map(row => row.activation.body));
+      const activations = body.mir.blocks.filter(row => row.terminator.kind === "await").map(site => observer.origins.activations.filter(row =>
+        row.point.block === site.id && row.node === site.terminator.tir.node).map(row => row.activation.body));
       assert.deepEqual(activations, expected.map(count => Array(timing === "at-creation" ? 0 : count).fill(read)), label + ": " + timing);
     }
   }

@@ -8,7 +8,7 @@ import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { InitializationWitness } from "../../ir-facts/contract.js";
 import type { ReferenceArgumentView } from "../../ir-types/contract.js";
 import type { FormedInput } from "./created-results.js";
-import type { CallbackExchange, FieldInputSubject, PointPlaceOrigins, ValueFrontier } from "../../ir-facts/contract.js";
+import type { CallbackExchange, FieldInputSubject } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir, mirDispatchRoleOf } from "../../ir-mir/index.js";
@@ -41,13 +41,13 @@ import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins,
 import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./values.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
-import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, creditAssigned, initializationError, orderFieldSamples, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
+import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, creditAssigned, initializationError, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
-import type { ValueEscape, ValueRetention } from "./exits.js";
-import { prepareSuspensions, recordHandleDrives, suspensionSurvivors } from "./suspension.js";
-import type { EscapeTarget, RetentionFact, SuspensionFact } from "../../ir-facts/contract.js";
+import type { ValueRetention } from "./exits.js";
+import { prepareSuspensions, recordHandleDrives, retainSuspensionSurvivors } from "./suspension.js";
+import type { EscapeTarget } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
 function directReceiverField(summary: Summary, id: ProjectionPathId, access: "read" | "write" | "entry"): MemberSelection | null {
@@ -1100,14 +1100,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (callLocations.kind !== "complete") return callLocations;
   contextReferences = callLocations.value.references;
   lifetimeRecords = callLocations.value.lifetimes;
+  const firstAppliedField = cells.length;
   const appliedProjections = !appliesCompletionFields || createdReturns === null || localEffects === null ? null
-    : bindCompletionProjections(account, execution, createdReturns, cells, null, localEffects.resultPath, admitRelations);
-  if (appliedProjections !== null && appliedProjections.kind !== "complete") return appliedProjections;
-  let appliedFields = appliedProjections?.value ?? null;
+    : bindCompletionProjections(account, execution, createdReturns, cells, localEffects.resultPath, admitRelations);
+  if (appliedProjections !== null) return appliedProjections;
   if (appliesCompletionFields && createdUnwinds !== null && localEffects !== null) {
-    const applied = bindCompletionProjections(account, execution, createdUnwinds, cells, appliedFields, localEffects.resultPath, admitRelations);
-    if (applied.kind !== "complete") return applied;
-    appliedFields = applied.value;
+    const applied = bindCompletionProjections(account, execution, createdUnwinds, cells, localEffects.resultPath, admitRelations);
+    if (applied !== null) return applied;
   }
   let receiverCalls: Map<BlockId, ProjectedReceiverCall> | null = null;
   if (buildFacts && hasReceiverCalls && solved.value.calls !== null && localEffects !== null) {
@@ -1179,14 +1178,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const roots = subject === null ? undefined : arena.origins[subject];
       const producer = created ?? (roots?.kind === "complete" && !roots.includesAbsence && roots.producers.length === 1 ? roots.producers[0] : undefined);
       if (producer === undefined) return bodyFrontier("A receiver-field application retains the exact allocated or incoming receiver.");
-      const bound = bindReceiverProjections(account, execution, block, selected, place, producer, cells, appliedFields,
+      const bound = bindReceiverProjections(account, execution, block, selected, place, producer, cells,
         localEffects.resultPath, admitRelations);
       if (bound.kind !== "complete") return bound;
-      appliedFields = bound.value.proof;
-      if (bound.value.binding === null) continue;
+      if (bound.value === null) continue;
       const keep = chargeResultEntries(account, receiverCalls === null ? 2 : 1);
       if (keep !== null) return keep;
-      (receiverCalls ??= new Map()).set(block, bound.value.binding);
+      (receiverCalls ??= new Map()).set(block, bound.value);
     }
   }
   const hasPreparedOrigins = arrays !== null || createdReturns !== null || receiverCalls !== null || createdUnwinds !== null
@@ -1206,28 +1204,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const readIndices = new Map<NodeId, Map<PlaceId, number>>();
   let initializedCount = 0;
   const reads: ReadOriginsFact[] = [];
-  const fieldSamples: PointPlaceOrigins[] = [];
-  let unorderedSamples = false;
-  const sampleFieldHolder = (point: MirPoint, place: PlaceId, origins: OriginsId): DataflowStop | null => {
-    const last = fieldSamples[fieldSamples.length - 1];
-    const samePoint = last !== undefined && last.point.block === point.block && last.point.statement === point.statement;
-    if (samePoint && last.place === place)
-      return last.origins === origins ? null : bodyFrontier("A reached holder has one value at the evaluated field point.");
-    const keep = chargeResultEntries(account, 2);
-    if (keep !== null) return keep;
-    unorderedSamples ||= samePoint && last.place > place;
-    fieldSamples.push({ point, place, origins });
-    return null;
-  };
   const subjects: SubjectOriginsFact[] = [];
   const writes: WriteFact[] = [];
   const activations: BoundActivation[] = [];
   const invocations: InvocationFact[] = [];
   const callbacks: Extract<CallbackExchange, { readonly kind: "known" }>[] = [];
-  const frontiers: ValueFrontier[] = [];
-  const escapes: ValueEscape[] = [];
   const retention: ValueRetention[] = [];
-  const suspensionFacts: SuspensionFact[] = [];
+  let suspends = false;
   let returnAssigned: ReadonlySet<number> | null = null;
   let unwindAssigned: ReadonlySet<number> | null = null;
   const writeInventory = chargeResultEntries(account, 3);
@@ -1457,12 +1440,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const read = effect.observe("read", projection, held, boundProducers, producers);
         if (read !== null) return read;
         if (owned?.value === "incoming" && projection.kind === "field") {
-          const sampleRead = chargeWork(account, 2);
-          if (sampleRead !== null) return sampleRead;
-          const base = mir.places[operand.place]?.base;
-          if (base?.kind !== "place") return bodyFrontier("An incoming field retains its actual base place.");
-          const sample = sampleFieldHolder(point, base.place, held.id);
-          if (sample !== null) return sample;
           const required = eachFieldInput(held, (subject, prefix) => {
             const path = effect.remember({ kind: "field", member: projection.member }, prefix);
             if (typeof path !== "number") return path;
@@ -1584,7 +1561,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   type DrivenInput = { readonly handle: FormedHandle; readonly operand: MirOperand };
   const consumeField = (summary: Summary, requiredPath: ProjectionPathId, view: ReferenceArgumentView | null,
-    operand: Extract<MirOperand, { readonly kind: "place" }>, capture: FormedInput | undefined, driven: boolean, sampledLocation: boolean,
+    operand: Extract<MirOperand, { readonly kind: "place" }>, capture: FormedInput | undefined, driven: boolean,
     original: InitializationWitness, sourceRow: () => DataflowResult<number>, assigned: AssignedState, point: MirPoint, site: MirTerminator): DataflowStop | null => {
     if (localEffects === null) return bodyFrontier("A field requirement needs its actual held reference and field path.");
     const selected = summary.arena.projections[requiredPath];
@@ -1631,12 +1608,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (original.via.some(entry => entry.key.kind === "body" && entry.key.execution === execution)) return null;
     const source = sourceRow();
     if (source.kind !== "complete") return source;
-    if (sampledLocation) {
-      const read = chargeWork(account, 2);
-      if (read !== null) return read;
-      const sample = sampleFieldHolder(point, operand.place, origins);
-      if (sample !== null) return sample;
-    }
     return eachFieldInput(holding, (subject, prefix) => {
       const path = prefix === null ? identify() : localEffects.callerPath(summary.arena.projections, requiredPath, view, prefix);
       if (typeof path !== "number") return path;
@@ -1689,7 +1660,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return bodyFrontier("A field requirement needs its actual held reference and field path.");
         const capture = incoming.kind === "capture" ? undefined : driven?.handle.inputs?.get(incoming.kind === "receiver" ? "receiver" : incoming.index);
         const required = consumeField(summary, row.point.path, localEffects.callFieldView(operation, incoming.kind, incoming.kind === "receiver" ? 0 : incoming.index),
-          operand, capture, driven !== null, lexical?.value.capture === "captured-location", row.point.witness, () => sourceRow(row.point), assigned, point, site);
+          operand, capture, driven !== null, row.point.witness, () => sourceRow(row.point), assigned, point, site);
         if (required !== null) return required;
         continue;
       }
@@ -1824,7 +1795,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const target = chargeResultEntries(account, 1);
           if (target !== null) return target;
           const escaped = retainValue(deps, execution, statement, { block: block.id, statement: position },
-            { kind: "capture", index: capture.index, path: null }, storedOrigins, arena, escapes, retention, copiedEntries);
+            { kind: "capture", index: capture.index, path: null }, storedOrigins, arena, retention, copiedEntries);
           if (escaped !== null) return escaped;
         }
         const staticTarget = staticCell(local);
@@ -1884,7 +1855,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (flow !== null) {
           const state = requirePresent(flow.value.exit[block.id] ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
             message: "The escaping edge of handle formation retains its entering storage contents." });
-          const contents = collectExitContents(deps, state.origins, localOrigins, state.contents, cellLocals, unwindContents, values.value, admitUnion);
+          const contents = collectExitContents(deps, state.origins, localOrigins, state.contents, cellLocals, boundarySlots.length, unwindContents, values.value, admitUnion);
           if (contents !== null) return contents;
         }
       }
@@ -1927,17 +1898,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (typeof target !== "number") return target;
         const context: ValueContext = { id: output.context, receiver: null, arguments: argumentOrigins, captures: [] };
         contexts[context.id] = context;
-        const retained = transport.retainValueCall({ operation: terminator, output, subject: target, signature: selected.signature.id,
+        const retained = transport.retainValueCall({ output, subject: target, signature: selected.signature.id,
           provided: selected.provided, at: { kind: "body", execution, point, edge: null }, context, firstLocalBound }, arena,
-        (callback, frontier) => {
+        callback => {
           const before = recordInitializationPoint(deps, initializationPoints, initializationState,
             { kind: "before", at: callback.at, subject: callback.subject }, boundarySlots, assigned.written);
           if (before !== null) return before;
           callbacks.push(callback);
-          frontiers.push(frontier);
           return null;
         }, (origins, boundary) => retainValue(deps, execution, terminator, point, { kind: "external", boundary }, origins,
-          arena, escapes, retention, copiedEntries));
+          arena, retention, copiedEntries));
         if (retained !== null) return retained;
         if (terminator.unwind.kind === "escape") {
           const initialized = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
@@ -1946,7 +1916,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const unwound = joinOrigins(deps, values.value, thrownOrigins, output.thrown, admitUnion);
           if (typeof unwound !== "number") return unwound;
           thrownOrigins = unwound;
-          const retained = retainValue(deps, execution, terminator, point, { kind: "throw" }, output.thrown, arena, escapes, retention, copiedEntries);
+          const retained = retainValue(deps, execution, terminator, point, { kind: "throw" }, output.thrown, arena, retention, copiedEntries);
           if (retained !== null) return retained;
         }
         continue;
@@ -2323,7 +2293,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (!buildFacts) continue;
       const captureRetention = (summary.arena.boundaries.length === 0 ? null : transport?.retainEffects(applied.value, arena, boundary))
         ?? retainCallCaptures(deps, input, terminator, point, applied.value, capturedLocals,
-          arena, escapes, retention, copiedEntries, boundary);
+          arena, retention, copiedEntries, boundary);
       if (captureRetention !== null) return captureRetention;
       let callThrown = empty;
       const thrownProducer = createdUnwind?.producer ?? immutableOf(terminator, "unwind")?.producer ?? null;
@@ -2368,10 +2338,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             admitUnion, null, boundary, thrownProducer, arena, receiverApplication);
           if (contents.kind !== "complete") return contents;
           const collected = collectExitContents(deps, contents.value.origins, localOrigins, contents.value.contents,
-            cellLocals, unwindContents, values.value, admitUnion);
+            cellLocals, boundarySlots.length, unwindContents, values.value, admitUnion);
           if (collected !== null) return collected;
         }
-        const retained = retainValue(deps, execution, terminator, point, { kind: "throw" }, callThrown, arena, escapes, retention, copiedEntries);
+        const retained = retainValue(deps, execution, terminator, point, { kind: "throw" }, callThrown, arena, retention, copiedEntries);
         if (retained !== null) return retained;
       }
       for (const write of applied.value.writes) {
@@ -2455,7 +2425,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           const target = chargeResultEntries(account, 1);
           if (target !== null) return target;
           const escaped = retainValue(deps, execution, terminator, point, { kind: "capture", index: capture.index, path: null },
-            callResult, arena, escapes, retention, copiedEntries);
+            callResult, arena, retention, copiedEntries);
           if (escaped !== null) return escaped;
         }
         const staticTarget = staticCell(local);
@@ -2555,7 +2525,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     const event = terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate";
     if (event) {
-      const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 5);
+      const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 4);
       if (paid !== null) return paid;
       const prepared = suspensions?.get(block.id);
       if (prepared === undefined || prepared.term !== terminator)
@@ -2629,7 +2599,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               const view = localEffects.callFieldView(handle.call, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
               const keep = chargeResultEntries(account, 2);
               if (keep !== null) return keep;
-              return consumeField(factory, field.path, view, source, capture, true, false, { read: field.read, via: [] },
+              return consumeField(factory, field.path, view, source, capture, true, { read: field.read, via: [] },
                 () => sourceRow(field), assigned, point, terminator);
             });
             if (value !== null) return value;
@@ -2642,18 +2612,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (!buildFacts) continue;
       const target: EscapeTarget = {
         kind: "suspension", at: { kind: "node", node: { kind: "body", value: terminator.tir } } };
-      const survivors = suspensionSurvivors(deps, input, prepared, currentOrigins, origins => {
-        const reserve = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-        if (reserve !== null) return reserve;
-        const rows: RetentionFact[] = [];
-        const cut = retainValue(deps, execution, terminator, point, target, origins, arena, { suspension: rows }, retention, copiedEntries);
-        return cut ?? { kind: "complete", value: rows };
-      });
-      if (survivors.kind !== "complete") return survivors;
-      const continuations: ("resume" | "return" | "unwind")[] = ["resume"];
-      if (terminator.kind !== "await") continuations.push("return");
-      if (prepared.thrown !== null) continuations.push("unwind");
-      suspensionFacts.push({ block: block.id, node: terminator.tir.node, kind: terminator.kind, continuations, values: survivors.value });
+      const held = retainSuspensionSurvivors(deps, input, prepared, currentOrigins,
+        origins => retainValue(deps, execution, terminator, point, target, origins, arena, retention, copiedEntries));
+      if (held !== null) return held;
+      suspends = true;
     }
     const escapesExecution = terminator.kind === "array-start"
       ? terminator.extentFailure.kind === "escape" || terminator.allocationFailure.kind === "escape"
@@ -2666,7 +2628,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         message: "An actual finite exit retains its solved current cell values." });
       const contents = requirePresent(state?.contents, { owner: "analyses/body", query: null, origin: terminator.origin,
         message: "An actual finite exit retains its solved current cell contents." });
-      const collected = collectExitContents(deps, origins, localOrigins, contents, cellLocals,
+      const collected = collectExitContents(deps, origins, localOrigins, contents, cellLocals, boundarySlots.length,
         terminator.kind === "return" ? normalContents : unwindContents, values.value, admitUnion);
       if (collected !== null) return collected;
     }
@@ -2692,7 +2654,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         resultOrigins = joined;
         subjects.push({ node: terminator.tir.node, role: "return", path: null, origins });
         const retained = retainValue(deps, execution, terminator, { block: block.id, statement: null },
-          { kind: "return" }, origins, arena, escapes, retention, copiedEntries);
+          { kind: "return" }, origins, arena, retention, copiedEntries);
         if (retained !== null) return retained;
       }
     } else if (escapesExecution) {
@@ -2721,7 +2683,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (typeof joined !== "number") return joined;
       thrownOrigins = joined;
       const retained = retainValue(deps, execution, terminator, { block: block.id, statement: null },
-        { kind: "throw" }, origins, arena, escapes, retention, copiedEntries);
+        { kind: "throw" }, origins, arena, retention, copiedEntries);
       if (retained !== null) return retained;
     }
   }
@@ -2734,11 +2696,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (initialization.kind !== "complete") return initialization;
   const readRows = orderedRows(reads, (left, right) => left.node - right.node || left.place - right.place, account);
   if (readRows.kind !== "complete") return readRows;
-  const orderedSamples = unorderedSamples ? orderFieldSamples(deps, fieldSamples) : null;
-  if (orderedSamples !== null) return orderedSamples;
   const subjectRows = orderedRows(subjects, (left, right) => left.node - right.node, account);
   if (subjectRows.kind !== "complete") return subjectRows;
-  const retained = collectRetainedValues(deps, escapes, retention);
+  const retained = collectRetainedValues(deps, retention);
   if (retained.kind !== "complete") return retained;
   const completion = chargeWork(account, boundarySlots.length + boundProducers.length)
     ?? chargeResultEntries(account, capturedEntries.length * 6 + staticCount + 5);
@@ -2752,7 +2712,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const unwound = recordInitializationPoint(deps, initializationPoints, initializationState, { kind: "unwind" }, boundarySlots, unwindAssigned);
     if (unwound !== null) return unwound;
   }
-  const written = collectCellWrites(deps, cells.length, boundarySlots.length, cellWrites);
+  const written = collectCellWrites(deps, boundarySlots.length, cellWrites);
   if (written.kind !== "complete") return written;
   const unchanged = removeUnchangedContents(deps, normalContents, cellLocals, localOrigins, values.value)
     ?? removeUnchangedContents(deps, unwindContents, cellLocals, localOrigins, values.value);
@@ -2768,23 +2728,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     receiverExits = { receiver, returned: returnedReceiver ?? null, unwound: unwoundReceiver ?? null };
   }
   const completedProjections = finishCompletionProjections(account, execution, arena, cells, boundarySlots.length, resultOrigins,
-    returnedFields, thrownOrigins, thrownFields, appliedFields, receiverExits, admitRelations);
+    returnedFields, thrownOrigins, thrownFields, cells.length !== firstAppliedField, receiverExits, admitRelations);
   if (completedProjections.kind !== "complete") return completedProjections;
   const projectedCells = completedProjections.value;
   let summaryReturnContents: readonly Summary["contentsOnReturn"][number][] | null = null;
   let summaryUnwindContents: readonly Summary["contentsOnUnwind"][number][] | null = null;
-  if (projectedCells !== null) for (const entry of projectedCells.bodyExits) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    if (entry.onReturn === null && entry.onUnwind === null) continue;
-    const growth = chargeResultEntries(account, (entry.onReturn === null ? 0 : 1) + (entry.onUnwind === null ? 0 : 1));
-    if (growth !== null) return growth;
-    if (entry.onReturn !== null) normalContents.set(entry.row.id, entry.onReturn);
-    if (entry.onUnwind !== null) unwindContents.set(entry.row.id, entry.onUnwind);
-  }
-  const normal = collectCellWrites(deps, cells.length, boundarySlots.length, normalContents);
+  const normal = collectCellWrites(deps, boundarySlots.length, normalContents);
   if (normal.kind !== "complete") return normal;
-  const unwound = collectCellWrites(deps, cells.length, boundarySlots.length, unwindContents);
+  const unwound = collectCellWrites(deps, boundarySlots.length, unwindContents);
   if (unwound.kind !== "complete") return unwound;
   const summaryBoundCount = boundProducers.length - localSubjects;
   const projected = contexts.length === 1 ? null : chargeWork(account, formalCount + boundarySlots.length + summaryBoundCount)
@@ -2792,29 +2743,26 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (projected !== null) return projected;
   const subjectProjection = localSubjects === 0 || (boundProducers.length === firstLocalBound + localSubjects && boundaries.length === 0)
     ? null : projectSummarySubjects(deps, arena,
-      { firstProducer: firstLocalProducer, firstBound: firstLocalBound, length: localSubjects }, retained.value.retention);
+      { firstProducer: firstLocalProducer, firstBound: firstLocalBound, length: localSubjects }, retained.value);
   if (subjectProjection !== null && subjectProjection.kind !== "complete") return subjectProjection;
   const summarySubjects = subjectProjection?.value;
   if (projectedCells !== null && projectedCells.contents.length !== 0) {
-    const length = normal.value.boundary.length + projectedCells.contents.length;
+    const length = normal.value.length + projectedCells.contents.length;
     const growth = chargeWork(account, length) ?? chargeResultEntries(account, length + 1);
     if (growth !== null) return growth;
-    summaryReturnContents = [...normal.value.boundary, ...projectedCells.contents];
+    summaryReturnContents = [...normal.value, ...projectedCells.contents];
   }
   if (projectedCells?.unwound !== undefined) {
-    const length = unwound.value.boundary.length + projectedCells.unwound.length;
+    const length = unwound.value.length + projectedCells.unwound.length;
     const growth = chargeWork(account, length) ?? chargeResultEntries(account, length + 1);
     if (growth !== null) return growth;
-    summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
+    summaryUnwindContents = [...unwound.value, ...projectedCells.unwound];
   }
   const summaryBindings = summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount));
   const summaryBoundaries = summarySubjects?.boundaries ?? boundaries;
   const callbackImage = callbacks.length === 0 && formedHandles === null && receivedHandles === null && summaryBoundaries.length === 0 ? null
     : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects, summaryBoundaries);
   if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
-  const frontierRows = frontiers.length === 0 ? null : orderedRows(frontiers,
-    (left, right) => left.node - right.node || left.subject - right.subject || left.context - right.context, account);
-  if (frontierRows !== null && frontierRows.kind !== "complete") return frontierRows;
   const summaryArena = contexts.length === 1 && projectedCells === null ? arena : { ...arena,
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),
     producers: summarySubjects?.producers ?? (contexts.length === 1 ? producers : producers.slice(0, producers.length - localSubjects)),
@@ -2824,14 +2772,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       { owner: "analyses/body", query: null, origin: null, message: "A scalar boundary projection retains its actual entry context." })] };
   const summary: Summary = { key: { kind: "body", execution }, signature: tir.signature, arena: summaryArena,
     parameters: [], captures: [],
-    result: resultOrigins, thrown: thrownOrigins, writes: written.value.boundary, retention: summarySubjects?.retention ?? retained.value.retention,
+    result: resultOrigins, thrown: thrownOrigins, writes: written.value, retention: summarySubjects?.retention ?? retained.value,
     callbacks: callbackImage?.value.callbacks ?? callbacks,
-    concurrentWrites: [], contentsOnReturn: summaryReturnContents ?? normal.value.boundary,
-    contentsOnUnwind: summaryUnwindContents ?? unwound.value.boundary,
+    concurrentWrites: [], contentsOnReturn: summaryReturnContents ?? normal.value,
+    contentsOnUnwind: summaryUnwindContents ?? unwound.value,
     returns, unwinds: unwindAssigned !== null,
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
-    completionCells: projectedCells?.results ?? [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
+    completionCells: projectedCells?.results ?? [], suspends, bindingDependent: tir.dependence === "binding-dependent" };
   const completed = formedHandles === null && receivedHandles === null ? null
     : recordHandleCompletions(deps, mir, summary, formedHandles, receivedHandles, localSubjects, initializationPoints, initializationState, boundarySlots, calledSlot,
       local => capturedLocals.get(local)?.cell ?? staticCell(local),
@@ -2870,10 +2818,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     captureEffects.push({ index, reads: read.value, writes: write.value });
   }
   const value: BodyRoundValue = { facts: { execution, arena, initialization: { reads: initialization.value },
-    origins: { points: fieldSamples, reads: readRows.value,
-      subjects: subjectRows.value, writes, escapes: retained.value.escapes, invocations, activations, frontiers: frontierRows?.value ?? frontiers,
-      exitContents: { onReturn: normal.value.body, onUnwind: unwound.value.body } },
-    suspension: { suspensions: suspensionFacts } },
+    origins: { reads: readRows.value, subjects: subjectRows.value, writes, invocations, activations } },
     summary: { ...summary, parameters: effects, captures: captureEffects } };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

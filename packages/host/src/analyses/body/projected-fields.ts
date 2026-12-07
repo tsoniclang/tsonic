@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, ItemNodeRef, LocalId, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
-import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, ProjectedCellProof, ProjectedCellSource,
+import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, ProjectedCell, ProjectedCellOccurrence, ProjectedCellSource,
   RelationalArena, Summary, SummaryCompletionCell, SummaryWrite } from "../../ir-facts/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import type { MemberSelection } from "../../ir-tir/contract.js";
@@ -51,11 +51,10 @@ export type ProjectedState = ReadonlyMap<FieldSlot, HeldReference> | null;
 type AdmitRelations = (records: number, references: number) => DataflowStop | null;
 
 export function bindReceiverProjections(account: DataflowAccount, execution: Execution, block: BlockId, summary: Summary,
-  receiver: PlaceId, producer: BoundProducerId, cells: LogicalCellRow[], prior: ProjectedCellProof[] | null,
+  receiver: PlaceId, producer: BoundProducerId, cells: LogicalCellRow[],
   pathOf: (rows: RelationalArena["projections"], path: ProjectionPathId) => ProjectionPathId | DataflowStop,
-  admit: AdmitRelations): DataflowResult<{ readonly binding: ProjectedReceiverCall | null; readonly proof: ProjectedCellProof[] | null }> {
+  admit: AdmitRelations): DataflowResult<ProjectedReceiverCall | null> {
   let projected: Map<number, number> | null = null;
-  let proof = prior;
   for (const cell of summary.arena.cells) {
     const read = chargeWork(account, 2);
     if (read !== null) return read;
@@ -65,26 +64,24 @@ export function bindReceiverProjections(account: DataflowAccount, execution: Exe
     if (bound?.kind !== "receiver" || bound.path !== null) continue;
     const path = pathOf(summary.arena.projections, cell.role.path);
     if (typeof path !== "number") return path;
-    const reserve = admit(1, 2) ?? chargeResultEntries(account, 8 + (proof === null ? 1 : 0) + (projected === null ? 1 : 0));
+    const reserve = admit(1, 2) ?? chargeResultEntries(account, 6 + (projected === null ? 1 : 0));
     if (reserve !== null) return reserve;
     const id = cells.length;
-    const row: ProjectedCellProof["row"] = { id, lifetimes: [],
+    const row: LogicalCellRow = { id, lifetimes: [],
       role: { kind: "projected", anchor: { kind: "held", producer }, path },
       occurrence: { kind: "projected", execution, point: { block, statement: null },
         source: { kind: "application", summary: summary.key, cell: cell.id } } };
     (projected ??= new Map()).set(cell.id, id);
     cells.push(row);
-    (proof ??= []).push({ row, onReturn: null, onUnwind: null });
   }
-  const growth = chargeResultEntries(account, projected === null ? 1 : 2);
-  return growth ?? { kind: "complete", value: { binding: projected === null ? null : { summary, receiver, producer, projected }, proof } };
+  const growth = projected === null ? null : chargeResultEntries(account, 1);
+  return growth ?? { kind: "complete", value: projected === null ? null : { summary, receiver, producer, projected } };
 }
 
 export function bindCompletionProjections(account: DataflowAccount, execution: Execution,
-  actual: ReadonlyMap<BlockId, CreatedCompletion<"return" | "unwind">>, cells: LogicalCellRow[], prior: ProjectedCellProof[] | null,
+  actual: ReadonlyMap<BlockId, CreatedCompletion<"return" | "unwind">>, cells: LogicalCellRow[],
   pathOf: (rows: RelationalArena["projections"], path: ProjectionPathId) => ProjectionPathId | DataflowStop,
-  admit: AdmitRelations): DataflowResult<ProjectedCellProof[] | null> {
-  let proof = prior;
+  admit: AdmitRelations): DataflowStop | null {
   for (const [block, completed] of actual) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -105,21 +102,19 @@ export function bindCompletionProjections(account: DataflowAccount, execution: E
         return bodyFrontier("An exact completion projection requires its actual definite reference on that exit.");
       const path = pathOf(summary.arena.projections, role.path);
       if (typeof path !== "number") return path;
-      const reserve = admit(1, 2) ?? chargeResultEntries(account, 8 + (proof === null ? 1 : 0)
-        + (completed.projected === null ? 1 : 0));
+      const reserve = admit(1, 2) ?? chargeResultEntries(account, 6 + (completed.projected === null ? 1 : 0));
       if (reserve !== null) return reserve;
       const id = cells.length;
-      const next: ProjectedCellProof["row"] = { id, lifetimes: [],
+      const next: LogicalCellRow = { id, lifetimes: [],
         role: { kind: "projected", anchor: { kind: "held", producer: completed.producer }, path },
         occurrence: { kind: "projected", execution, point: { block, statement: null },
           source: { kind: "application", summary: summary.key, cell: result.cell } } };
       completed.projected ??= new Map();
       completed.projected.set(result.cell, id);
       cells.push(next);
-      (proof ??= []).push({ row: next, onReturn: null, onUnwind: null });
     }
   }
-  return { kind: "complete", value: proof };
+  return null;
 }
 
 export function joinCompletionFields(account: DataflowAccount, before: InitializedFields | null | undefined,
@@ -134,7 +129,6 @@ export interface CompletionProjections {
   readonly contents: readonly SummaryWrite[];
   readonly unwound?: readonly SummaryWrite[];
   readonly results: readonly SummaryCompletionCell[];
-  readonly bodyExits: readonly ProjectedCellProof[];
 }
 
 export interface ReceiverFieldExits {
@@ -179,11 +173,11 @@ function receiverExits(account: DataflowAccount, incoming: ReceiverFieldExits | 
 
 export function finishCompletionProjections(account: DataflowAccount, execution: Execution, arena: RelationalArena,
   bodyCells: LogicalCellRow[], boundaryCount: number, result: OriginsId, returned: InitializedFields | null | undefined,
-  thrown: OriginsId, thrownFields: InitializedFields | null | undefined, applied: ProjectedCellProof[] | null,
+  thrown: OriginsId, thrownFields: InitializedFields | null | undefined, applied: boolean,
   incoming: ReceiverFieldExits | null, admit: AdmitRelations): DataflowResult<CompletionProjections | null> {
   const receiver = receiverExits(account, incoming);
   if (receiver.kind !== "complete") return receiver;
-  if (!returned?.size && !thrownFields?.size && applied === null && receiver.value === null)
+  if (!returned?.size && !thrownFields?.size && !applied && receiver.value === null)
     return { kind: "complete", value: null };
   const initial = chargeWork(account, 1);
   if (initial !== null) return initial;
@@ -216,31 +210,29 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
   if (another !== null) return another;
   const exceptional = select(thrown, thrownFields);
   if (exceptional.kind !== "complete") return exceptional;
-  if (normal.value.length === 0 && exceptional.value.length === 0 && applied === null && receiver.value === null)
+  if (normal.value.length === 0 && exceptional.value.length === 0 && !applied && receiver.value === null)
     return { kind: "complete", value: null };
-  const setup = chargeWork(account, boundaryCount) ?? chargeResultEntries(account, boundaryCount + 5 + (applied === null ? 1 : 0));
+  const setup = chargeWork(account, boundaryCount) ?? chargeResultEntries(account, boundaryCount + 5);
   if (setup !== null) return setup;
   const cells = bodyCells.slice(0, boundaryCount);
   const contents: SummaryWrite[] = [];
   let unwound: SummaryWrite[] | undefined;
   const results: SummaryCompletionCell[] = [];
-  const body = applied ?? [];
-  const addCell = (path: ProjectionPathId, store: ProjectedStore, anchor: ProjectedCellProof["row"]["role"]["anchor"],
+  const addCell = (path: ProjectionPathId, store: ProjectedStore, anchor: ProjectedCell["anchor"],
     onReturn: OriginsId | null, onUnwind: OriginsId | null): number => {
-    const role: ProjectedCellProof["row"]["role"] = { kind: "projected", anchor, path };
-    const occurrence: ProjectedCellProof["row"]["occurrence"] = { kind: "projected", execution, point: store.point, source: store.source };
+    const role: ProjectedCell = { kind: "projected", anchor, path };
+    const occurrence: ProjectedCellOccurrence = { kind: "projected", execution, point: store.point, source: store.source };
     const original = { id: bodyCells.length, role, occurrence, lifetimes: [] };
     const projected = { id: cells.length, role, occurrence, lifetimes: original.lifetimes };
     bodyCells.push(original);
     cells.push(projected);
-    body.push({ row: original, onReturn, onUnwind });
     if (onReturn !== null) contents.push({ target: projected.id, value: onReturn });
     if (onUnwind !== null) (unwound ??= []).push({ target: projected.id, value: onUnwind });
     return projected.id;
   };
   const append = (exit: "return" | "unwind", value: OriginsId, entries: readonly Entry[]): DataflowStop | null => {
     for (const { path, store } of entries) {
-      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 10);
+      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 8);
       if (admitted !== null) return admitted;
       const cell = addCell(path, store, { kind: "completion", exit, value }, exit === "return" ? store.value : null,
         exit === "unwind" ? store.value : null);
@@ -254,11 +246,11 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
     const store = row.onReturn ?? row.onUnwind;
     if (store === null) continue;
     const admitted = chargeWork(account, 2) ?? admit(1, 2)
-      ?? chargeResultEntries(account, 9 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
+      ?? chargeResultEntries(account, 7 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
     if (admitted !== null) return admitted;
     addCell(row.path, store, { kind: "held", producer: incoming.receiver }, row.onReturn?.value ?? null, row.onUnwind?.value ?? null);
   }
-  return { kind: "complete", value: { cells, contents, results, bodyExits: body,
+  return { kind: "complete", value: { cells, contents, results,
     ...(unwound === undefined ? {} : { unwound }) } };
 }
 

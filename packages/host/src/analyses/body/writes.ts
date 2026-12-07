@@ -92,25 +92,19 @@ export function recordCellWrite(deps: BodyRoundDeps, cell: number, value: Origin
   return null;
 }
 
-export function collectCellWrites(deps: BodyRoundDeps, count: number, boundaryCount: number,
-  writes: ReadonlyMap<number, OriginsId>): DataflowResult<{ readonly body: readonly SummaryWrite[]; readonly boundary: readonly SummaryWrite[] }> {
-  const setup = chargeResultEntries(deps.account, 2);
+export function collectCellWrites(deps: BodyRoundDeps, boundaryCount: number,
+  writes: ReadonlyMap<number, OriginsId>): DataflowResult<readonly SummaryWrite[]> {
+  const setup = chargeResultEntries(deps.account, 1);
   if (setup !== null) return setup;
-  const body: SummaryWrite[] = [];
   const boundary: SummaryWrite[] = [];
-  for (let cell = 0; cell < count; cell += 1) {
+  for (let cell = 0; cell < boundaryCount; cell += 1) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
     const value = writes.get(cell);
     if (value === undefined) continue;
     const row = chargeResultEntries(deps.account, 1);
     if (row !== null) return row;
-    body.push({ target: cell, value });
-    if (cell < boundaryCount) {
-      const entry = chargeResultEntries(deps.account, 1);
-      if (entry !== null) return entry;
-      boundary.push({ target: cell, value });
-    }
+    boundary.push({ target: cell, value });
   }
-  return { kind: "complete", value: { body, boundary } };
+  return { kind: "complete", value: boundary };
 }

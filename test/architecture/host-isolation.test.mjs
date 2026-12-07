@@ -526,7 +526,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "apply-summary.ts", "apply-values.ts", "arena-data.ts", "cells-data.ts", "initialization-data.ts", "mir-point.ts",
       "relational-keys.ts", "relations-data.ts", "summary-data.ts", "summary-equals.ts", "verification.ts"].map(name => `${host}/ir-facts/${name}`),
     ...["index.ts", "roles.ts", "verify-catalogue.ts", "admit-guarantees.ts", "verify-summaries.ts",
-      "verify-bound.ts", "provider-catalogue.ts"].map(name => `${host}/libraries/${name}`),
+      "provider-catalogue.ts"].map(name => `${host}/libraries/${name}`),
     ...["index.ts", "bind-declared.ts", "declared-work.ts", "translate-native.ts", "unknown-declared.ts", "components.ts", "dependencies.ts", "converge.ts"].map(name => `${host}/summaries/${name}`),
     ...["index.ts", "round.ts", "storage.ts", "source.ts", "proof.ts", "calls.ts", "captures.ts", "exits.ts",
       "created-results.ts", "drive-holdings.ts", "formed-fields.ts", "held-aliases.ts", "initialization.ts", "open-calls.ts", "places.ts", "projected-fields.ts", "projection-effects.ts", "static-calls.ts", "summary-subjects.ts",
@@ -599,7 +599,7 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
       ["old-backward", [["dataflow", "BackwardProblem, BlockState"], ["ir-mir", "MirTerminator"]],
         "export function read(problem: BackwardProblem<number>, term: MirTerminator, states: readonly BlockState<number>[]) { return problem.terminator(term, states); }", 2554],
       ["removed-program-proof-context", [["ir-program", "ProgramVerificationContext"]],
-        "export type Removed = ProgramVerificationContext;", 2724],
+        "export type Removed = ProgramVerificationContext;", 2305],
       ["removed-unpaid-seed", [["ir-types", "SeedTypeInterner"]],
         "export type Removed = SeedTypeInterner;", 2724],
       ["retired-types-table-ingress", [["ir-types", "AdmitTypeTable"]],
@@ -637,35 +637,36 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
       ["old-library-binding", [["libraries", "LibraryExportBinding"]],
         "export type Removed = LibraryExportBinding;", 2724],
       ["old-library-context", [["libraries", "LibraryVerificationContext"]],
-        "export type Removed = LibraryVerificationContext;", 2724],
-      ["old-library-projection", [["libraries", "LibraryRoleVerificationContext"], ["ids", "LibraryExportIdentity"]],
-        "export function read(context: LibraryRoleVerificationContext, identity: LibraryExportIdentity) { return context.signatureOfExport(identity); }", 2339],
+        "export type Removed = LibraryVerificationContext;", 2305],
+      ["old-library-projection", [["libraries", "LibraryRoleVerificationContext"]],
+        "export type Removed = LibraryRoleVerificationContext;", 2305],
       ["old-summary-single-input", [["summaries", "BindDeclaredSummary, DeclaredSummaryInput"]],
         "export function read(bind: BindDeclaredSummary, input: DeclaredSummaryInput) { return bind(input); }", 2554],
-      ["unsupported-schema", [["ir-program", "SupportedProgramSchema"]],
-        "export const value: SupportedProgramSchema = 2;", 2322],
+      ["removed-schema", [["ir-program", "SupportedProgramSchema"]],
+        "export type Removed = SupportedProgramSchema;", 2305],
       ["removed-library-member-rule", [["libraries", "LibraryRule"]],
         'export const value: LibraryRule = "summary-binding-member-exact";', 2322],
     ];
     const positive = imports([
       ["ir-mir", "MirTerminator, VisitMirControlEdges"],
-      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SupportedProgramSchema, SignatureRecord, PublishedBody"],
+      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SignatureRecord, PublishedBody"],
       ["ir-types", "InternTypeGraph, TypeGraphDeps, TypeGraphInput, TypePublicationWork, SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits"],
-      ["ir-tir", "TypedBinding, TypedBindingElement, TirBody, TirOperationsOf, TirOperationSource"], ["libraries", "LibraryRoleVerificationContext"],
-      ["ids", "LibraryExportIdentity, BlockId, SigId"],
-    ]) + '\nexport function current(visit: VisitMirControlEdges, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], binding: TypedBinding, libraries: LibraryRoleVerificationContext, identity: LibraryExportIdentity, construct: InternTypeGraph, inputs: TypeGraphDeps, graph: TypeGraphInput, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nconst schema: SupportedProgramSchema = 1; const definition = libraries.definitionOfExport(identity);\nreturn { edges: visit(term, { kind: "targets", admit: () => null, visit: () => null }), before: problem.terminator(term, states, null, account, block), element, hole, schema, definition, issued: construct(inputs, graph), signature: record.signature };\n}\n';
+      ["ir-tir", "TypedBinding, TypedBindingElement, TirBody, TirOperationsOf, TirOperationSource"],
+      ["ids", "BlockId, SigId"],
+    ]) + '\nexport function current(visit: VisitMirControlEdges, problem: BackwardProblem<number>, account: DataflowAccount, term: MirTerminator, states: readonly BlockState<number>[], binding: TypedBinding, construct: InternTypeGraph, inputs: TypeGraphDeps, graph: TypeGraphInput, record: SignatureRecord, block: BlockId) {\nconst element: TypedBindingElement = { ...binding, role: "binding" }; const hole: TypedBindingElement = { role: "hole" };\nreturn { edges: visit(term, { kind: "targets", admit: () => null, visit: () => null }), before: problem.terminator(term, states, null, account, block), element, hole, issued: construct(inputs, graph), signature: record.signature };\n}\n';
     write("positive.mts", positive + '\nexport function currentTir(operations: TirOperationsOf, body: TirBody, source: TirOperationSource) { return operations(body, source); }\nexport function currentProgramSignature(substitute: SubstituteSignature, interner: TypeInterner, artifact: PublishedBody, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [artifact.tir.signature], bindings, limits, "lexical", work); }\nexport function currentSelectedSignature(substitute: SubstituteSignature, interner: TypeInterner, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return substitute(interner, [signature], bindings, limits, "selected", work); }\n');
     write("positive-decls-deps.mts", imports([["decls", "DeclsDeps"]]) +
       '\nexport function current(deps: DeclsDeps) { return deps.modules; }\n');
-    write("positive-library-association.mts", imports([["summaries", "DeclaredSummaryInput"], ["libraries", "NativeExportAssociation"]]) +
-      '\nexport function current(input: DeclaredSummaryInput): readonly NativeExportAssociation[] | null { return input.kind === "native" ? input.associations : null; }\n');
+    write("positive-library-association.mts", imports([["summaries", "DeclaredSummaryInput"],
+      ["libraries", "BindProviderLibraries, NativeExportAssociation, ProviderLibraryCapture"], ["snapshot", "PackageLibraryData"]]) +
+      '\nexport function current(input: DeclaredSummaryInput): readonly NativeExportAssociation[] | null { return input.kind === "native" ? input.associations : null; }\nexport function admit(bind: BindProviderLibraries, capture: ProviderLibraryCapture, data: readonly PackageLibraryData[]) { return bind(capture, data); }\n');
     for (const [name, entries, text] of rows) write(name + ".mts", imports(entries) + "\n" + text + "\n");
     write("tsconfig.json", JSON.stringify({ compilerOptions: {
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noUnusedLocals: true,
       noUnusedParameters: true, noImplicitReturns: true, noFallthroughCasesInSwitch: true, skipLibCheck: false,
       noEmit: true, target: "es2022", lib: ["es2022"], types: [], module: "nodenext", moduleResolution: "nodenext",
       verbatimModuleSyntax: true,
-    }, files: ["positive.mts", "positive-hir-paths.mts", "positive-decls-deps.mts",
+    }, files: ["positive.mts", "positive-decls-deps.mts",
       "positive-library-association.mts", ...rows.map(([name]) => name + ".mts")] }));
     const result = spawnSync(process.execPath, [deps.compiler, "--project", resolve(root, "tsconfig.json"), "--pretty", "false"], {
       cwd: root, encoding: "utf8", maxBuffer: 4_194_304, timeout: 90_000,
