@@ -1,4 +1,4 @@
-import { boundCallExecution, plainCallSummary, summaryKey } from "./summary-key.js";
+import { boundCallExecution, plainCallSummary, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { InvariantFailure, Violation } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
@@ -10,7 +10,7 @@ import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import { memberSelectionKey } from "../ir-tir/index.js";
 import type {
-  ArtifactBindings, BodyInstance, Execution, MemberKey, MemberStorageSelection,
+  ArtifactBindings, BodyInstance, Execution, IteratorExecutionRole, MemberKey, MemberStorageSelection,
 } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
@@ -34,8 +34,28 @@ export const compareNumbers = (left: number, right: number): number => {
 };
 
 export function completionIdentity(at: NodeRef, exit: CallResultOrigin["exit"], callee: CallResultOrigin["callee"]): readonly (string | number | null)[] {
+  if (callee.kind === "iterator") {
+    const role = callee.role;
+    return typeof role === "string" ? [at.body, at.node, exit, callee.kind, callee.definition, callee.block, role]
+      : [at.body, at.node, exit, callee.kind, callee.definition, callee.block, role.arm, role.member];
+  }
   return callee.kind === "accessor" ? [at.body, at.node, exit, callee.kind, callee.definition, callee.role, callee.block]
     : [at.body, at.node, exit, callee.kind, callee.kind === "direct" ? callee.definition : null];
+}
+
+function sameIteratorRole(left: IteratorExecutionRole, right: IteratorExecutionRole): boolean {
+  return typeof left === "string" ? left === right
+    : typeof right !== "string" && Object.is(left.arm, right.arm) && left.member === right.member;
+}
+
+export function readIteratorTransfer(account: DataflowAccount, callee: Extract<CallResultOrigin["callee"], { kind: "iterator" }>):
+  Extract<CallResultOrigin["callee"], { kind: "iterator" }> | DataflowStop {
+  const paid = chargeWork(account, 3) ?? chargeResultEntries(account, 1);
+  if (paid !== null) return paid;
+  const { definition, block, role } = callee;
+  if (typeof role === "string") return { kind: "iterator", definition, block, role };
+  const fields = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+  return fields ?? { kind: "iterator", definition, block, role: { arm: role.arm, member: role.member } };
 }
 
 type CodeValueIdentity = readonly [BodyId, NodeId, BlockId, number, BodyId];
@@ -811,11 +831,13 @@ export const verifyRelationalArena = (
         const at = producer.at;
         const stop = checkSite({ kind: "node", at: { kind: "body", value: at } });
         if (stop !== null) return stop;
-        const callee = producer.callee;
+        const source = producer.callee;
+        const callee = source.kind === "iterator" ? readIteratorTransfer(account, source) : source;
+        if (callee.kind === "resource-limit" || callee.kind === "refused") return callee;
         const kind = callee.kind;
         const definition = kind === "indirect" ? null : callee.definition;
         const exit = producer.exit;
-        if (kind === "accessor") {
+        if (kind === "accessor" || kind === "iterator") {
           const paid = chargeWork(account, 4 + at.body.length + callee.definition.length);
           if (paid !== null) return paid;
           const selected = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
@@ -828,9 +850,33 @@ export const verifyRelationalArena = (
           const position = callee.block;
           const block = graph !== null && validIndex(position, graph.blocks.length) ? graph.blocks[position] : undefined;
           const actual = block?.terminator;
-          if (block?.id !== position || actual?.kind !== "call" || actual.tir.body !== at.body || actual.tir.node !== at.node
-            || actual.callee.kind !== "accessor" || actual.callee.role !== callee.role || actual.callee.endpoint.declaration !== definition) {
-            const invalid = report("producer-resolves", site, "An accessor result or boundary retains its actual role and MIR transfer.");
+          const call = block?.id === position && actual?.kind === "call" && actual.tir.body === at.body && actual.tir.node === at.node ? actual : null;
+          let matches = false;
+          if (callee.kind === "accessor") matches = call?.callee.kind === "accessor" && call.callee.role === callee.role
+            && call.callee.endpoint.declaration === definition;
+          else if (call?.callee.kind === "iterator" && selected !== null) {
+            const read = chargeWork(account, 2);
+            if (read !== null) return read;
+            const role = callee.role;
+            const physical = call.callee.role;
+            if (typeof role !== "string" || typeof physical !== "string") {
+              const members = chargeWork(account, 4);
+              if (members !== null) return members;
+            }
+            if (sameIteratorRole(role, physical)) {
+              const reached = context.dispatchAt(account, selected, at, physical);
+              if (reached.kind !== "complete") return reached;
+              if (reached.value !== null) {
+                const target = reached.value.target;
+                const paid = admitOwnerIdentity({ kind: "summary", key: target }, account);
+                if (paid !== null) return paid;
+                matches = summaryDefinition(target, context) === definition;
+              }
+            }
+          }
+          if (!matches) {
+            const invalid = report("producer-resolves", site, kind === "accessor" ? "An accessor result or boundary retains its actual role and MIR transfer."
+              : "An iterator result or boundary retains its actual protocol role, MIR transfer and reached declaration.");
             if (invalid !== null) return invalid;
           }
         }
@@ -863,11 +909,17 @@ export const verifyRelationalArena = (
           const width = chargeWork(account, at.body.length + position.body.length
             + (definition?.length ?? 0) + (expectedDefinition?.length ?? 0));
           if (width !== null) return width;
+          if (callee.kind === "iterator" && expectedCallee.kind === "iterator") {
+            const paid = chargeWork(account, 6);
+            if (paid !== null) return paid;
+          }
           matches = expected.exit === exit && expected.path === producer.path
             && position.body === at.body && position.node === at.node
             && expectedCallee.kind === kind && expectedDefinition === definition
             && (callee.kind !== "accessor" || expectedCallee.kind === "accessor"
-              && callee.role === expectedCallee.role && callee.block === expectedCallee.block);
+              && callee.role === expectedCallee.role && callee.block === expectedCallee.block)
+            && (callee.kind !== "iterator" || expectedCallee.kind === "iterator"
+              && callee.block === expectedCallee.block && sameIteratorRole(callee.role, expectedCallee.role));
         }
         if (!matches) {
           const finding = report("producer-resolves", site, "A call value retains its actual selected call and completion in this relational arena.");

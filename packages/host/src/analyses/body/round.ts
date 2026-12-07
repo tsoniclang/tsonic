@@ -18,7 +18,7 @@ import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallCaptureTransport, CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
-import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
+import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
@@ -967,9 +967,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
       if (paid !== null) return paid;
     }
+    const iterator = call.callee.kind === "iterator" ? iteratorCompletion(account, call.callee, block, ready.declaration) : null;
+    if (iterator !== null && iterator.kind !== "iterator") return iterator;
     producers.push({ id: producer, path: null, kind: ready.origin, at: call.tir, exit: ready.exit,
-      callee: call.callee.kind === "accessor" ? { kind: "accessor", role: call.callee.role, definition: call.callee.endpoint.declaration, block }
-        : { kind: "direct", definition: ready.declaration } });
+      callee: iterator ?? (call.callee.kind === "accessor" ? { kind: "accessor", role: call.callee.role, definition: call.callee.endpoint.declaration, block }
+        : { kind: "direct", definition: ready.declaration }) });
     boundProducers.push({ id: bound, producer, bindings: ready.bindings, context: valueContextId(0) });
     return bound;
   };

@@ -6,6 +6,7 @@ import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
+import { iteratorCompletion } from "./created-results.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type ReadCallBoundary = (reference: OpenBoundaryRef) => OpenBoundaryId | DataflowStop;
@@ -86,9 +87,11 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
         if (paid !== null) return paid;
       }
-      const callee: CallResultOrigin["callee"] = selected.kind === "direct"
+      const iterator = selected.kind === "iterator" ? iteratorCompletion(account, selected, block, summary.key) : null;
+      if (iterator !== null && iterator.kind !== "iterator") return iterator;
+      const callee: CallResultOrigin["callee"] = iterator ?? (selected.kind === "direct"
         ? { kind: "direct", definition: selected.resolution.decision.api.declaration } : selected.kind === "accessor"
-          ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" };
+          ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" });
       producers.push({ id, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
       rows = { kind: "applied", subject: id, ids: [], mapped: new Map() };
       calls ??= new Map();

@@ -360,7 +360,7 @@ const producer = (writer: Writer, value: Producer): void => {
       const callee = value.callee;
       fields.push(["at", () => nodeRef(writer, value.at)], ["exit", () => scalar(writer, value.exit)], ["callee", () => record(writer, callee.kind,
         callee.kind === "direct" ? [["definition", () => identity(writer, "def", callee.definition)]]
-          : callee.kind === "accessor" ? [["role", () => scalar(writer, callee.role)], ["definition", () => identity(writer, "def", callee.definition)],
+          : callee.kind === "accessor" || callee.kind === "iterator" ? [["role", () => dispatchRole(writer, callee.role)], ["definition", () => identity(writer, "def", callee.definition)],
             ["block", () => identity(writer, "b", callee.block)]] : [])]); break;
     }
   }
@@ -834,13 +834,13 @@ const dependencyComponent = (writer: Writer, value: DependencyComponent): void =
   : [["members", () => sequence(writer, value.members, item => scalar(writer, item))],
     ["rows", () => sequence(writer, value.rows, item => scalar(writer, item))],
     ["dependencies", () => sequence(writer, value.dependencies, item => scalar(writer, item))]]);
+function dispatchRole(writer: Writer, role: ExecutionDependency["reason"]): void {
+  if (typeof role === "string") scalar(writer, role);
+  else record(writer, "IteratorReadRole", [["arm", () => scalar(writer, role.arm)], ["member", () => scalar(writer, role.member)]]);
+}
 const executionDependency = (writer: Writer, value: ExecutionDependency): void => record(writer, "ExecutionDependency", [
   ["dependent", () => execution(writer, value.dependent)], ["at", () => nodeRef(writer, value.at)],
-  ["reason", () => {
-    const reason = value.reason;
-    if (typeof reason === "string") scalar(writer, reason);
-    else record(writer, "IteratorReadRole", [["arm", () => scalar(writer, reason.arm)], ["member", () => scalar(writer, reason.member)]]);
-  }], ["target", () => summaryKey(writer, value.target)],
+  ["reason", () => dispatchRole(writer, value.reason)], ["target", () => summaryKey(writer, value.target)],
 ]);
 const dependencyInventory = (writer: Writer, value: DependencyInventory): void => record(writer, "DependencyInventory", [
   ["operations", () => sequence(writer, value.operations, item => summaryKey(writer, item))],

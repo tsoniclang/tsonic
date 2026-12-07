@@ -1,8 +1,8 @@
-import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
+import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BodyId, BoundProducerId, DefId, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
 import { decodeBodyId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, FieldInputSubject, InitializationPoint, MirPoint, Producer, RelationalArena, Summary, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, FieldInputSubject, InitializationPoint, MirPoint, Producer, RelationalArena, Summary, SummaryKey, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BindingVector, Execution } from "../../ir-types/contract.js";
@@ -12,6 +12,27 @@ import { bodyFrontier } from "./places.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 type Completion = CallResultOrigin["exit"];
+
+export function iteratorCompletion(account: DataflowAccount, callee: Extract<Call["callee"], { kind: "iterator" }>, block: BlockId,
+  target: DefId | SummaryKey): Extract<CallResultOrigin["callee"], { kind: "iterator" }> | DataflowStop {
+  const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+  if (paid !== null) return paid;
+  let definition: DefId;
+  if (typeof target === "string") definition = target;
+  else if (target.kind === "declared") definition = target.execution.request.definition;
+  else {
+    const body = target.execution.instance.body;
+    const width = chargeWork(account, body.length);
+    if (width !== null) return width;
+    const decoded = decodeBodyId(body);
+    if (decoded.kind !== "decoded") return bodyFrontier("An iterator completion requires its actual reached body owner.");
+    definition = decoded.value.owner;
+  }
+  const role = callee.role;
+  if (typeof role === "string") return { kind: "iterator", role, block, definition };
+  const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+  return read ?? { kind: "iterator", role: { arm: role.arm, member: role.member }, block, definition };
+}
 
 export interface ProjectedBinding {
   readonly producer: BoundProducerId;

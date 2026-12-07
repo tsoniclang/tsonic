@@ -7179,6 +7179,41 @@ test("a selected synchronous loop calls its getters on the successful next resul
   assert.deepEqual(calls.map(call => call.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);
   assert.equal(calls.every(call => call.tir.node === loop.id && call.arguments.length === 0 && call.unwind.kind === "escape"), true);
   assert.deepEqual(calls.slice(1).map(call => call.receiver.place), [calls[0].destination, calls[1].destination, calls[1].destination]);
+  const origins = selected.facts.flatMap(facts => facts.arena.producers.filter(row => row.kind === "created-call-result" && row.at.node === loop.id));
+  assert.deepEqual(origins.map(row => [row.callee.kind, row.callee.role, row.callee.block, row.callee.definition, row.exit]),
+    calls.slice(0, 2).map(call => ["iterator", call.callee.role, selected.mir.blocks.find(block => block.terminator === call).id,
+      call.callee.selection.endpoint.declaration, "return"]));
+
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { printFacts, parseFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok");
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok");
+  const { verification, facts } = analyzed.value;
+  const original = [...facts.values()].find(row => row.execution.instance.body === selected.tir.body);
+  const parsed = parseFacts(printFacts(original));
+  assert.equal(parsed.kind, "parsed");
+  const candidate = parsed.value;
+  const graph = verification.mirBody(original.execution.instance);
+  const verify = () => verifyFacts(candidate, graph, verification, createAccount(input.limits.dataflow));
+  assert.deepEqual(verify(), { kind: "complete", violations: [] });
+  const [acquire, next] = candidate.arena.producers.filter(row => row.kind === "created-call-result" && row.at.node === loop.id);
+  const held = acquire.callee;
+  for (const crossed of [{ ...held, role: next.callee.role }, { ...held, block: next.callee.block },
+    { ...held, definition: next.callee.definition }, { ...held, role: { arm: 0, member: "done" } },
+    { kind: "direct", definition: held.definition }]) {
+    acquire.callee = crossed;
+    const checked = verify();
+    assert.equal(checked.kind, "complete");
+    assert.equal(checked.violations.some(issue => issue.rule === "producer-resolves"), true);
+  }
 });
 
 test("a synchronous iterator's dynamic done bypasses value and a continue repeats next, not acquisition", async () => {

@@ -8,7 +8,7 @@ import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js
 import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   Producer, ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
-import { codeValueIdentity, collectStorageChecks, completionIdentity, nodeOwnedBy, producedValuePoint, receivedValuePoint, relationalSiteData, sameFieldProjection, validIndex } from "./verify-relations.js";
+import { codeValueIdentity, collectStorageChecks, completionIdentity, nodeOwnedBy, producedValuePoint, readIteratorTransfer, receivedValuePoint, relationalSiteData, sameFieldProjection, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
 import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
@@ -512,7 +512,9 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
         const paid = chargeWork(account, 1);
         return paid ?? { kind: "complete", value: [at.body, at.node, producer.block, producer.channel] };
       }
-      const callee = producer.callee;
+      const source = producer.callee;
+      const callee = source.kind === "iterator" ? readIteratorTransfer(account, source) : source;
+      if (callee.kind === "resource-limit" || callee.kind === "refused") return callee;
       if (callee.kind === "accessor") {
         const paid = chargeWork(account, 2);
         if (paid !== null) return paid;

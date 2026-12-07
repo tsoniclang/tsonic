@@ -1,5 +1,5 @@
 import type { BlockId, BodyId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
-import type { BindingVector } from "../ir-types/contract.js";
+import type { BindingVector, IteratorExecutionRole } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { LogicalCellRow } from "./cells-data.js";
 import type { RelationalOwner, RelationalSite } from "./relations-data.js";
@@ -37,7 +37,8 @@ export interface CallResultOrigin {
   readonly at: NodeRef;
   readonly exit: "return" | "unwind";
   readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" }
-    | { readonly kind: "accessor"; readonly role: "getter" | "setter"; readonly definition: DefId; readonly block: BlockId };
+    | { readonly kind: "accessor"; readonly role: "getter" | "setter"; readonly definition: DefId; readonly block: BlockId }
+    | { readonly kind: "iterator"; readonly role: IteratorExecutionRole; readonly definition: DefId; readonly block: BlockId };
 }
 
 export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathId | null } & (

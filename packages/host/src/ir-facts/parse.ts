@@ -17,7 +17,7 @@ import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionE
 import type { ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
-  TypeBinding, MemberStorageSelection, ReferenceArgumentField, ExecutionEnvironment, ReachedClass, ReachedCode, ReachedFormal,
+  TypeBinding, MemberStorageSelection, ReferenceArgumentField, ExecutionEnvironment, ReachedClass, ReachedCode, ReachedFormal, IteratorExecutionRole, IteratorReadRole,
 } from "../ir-types/contract.js";
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
 import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, ProjectedCellAnchor, ProjectedCellSource, StableReference } from "./cells-data.js";
@@ -1139,11 +1139,14 @@ const dependencyComponent: Decode<DependencyComponent> = (state, input) => then(
       then(readField(state, values, "rows", (state, input) => sequence(state, input, scalarNumber)), rows =>
       then(readField(state, values, "dependencies", (state, input) => sequence(state, input, scalarNumber)), dependencies =>
         finishRecord<DependencyComponent>(state, values, { kind, members, rows, dependencies }))))));
-const dependencyReason: Decode<ExecutionDependency["reason"]> = (state, input) => input.kind === "word" && input.text === "IteratorReadRole"
-  ? then(fields(state, input, "IteratorReadRole"), values =>
+const iteratorReadRole: Decode<IteratorReadRole> = (state, input) => then(fields(state, input, "IteratorReadRole"), values =>
     then(readField(state, values, "arm", scalarNumber), arm =>
     then(readField(state, values, "member", (state, input) => literal(state, input, ["done", "value"])), member =>
-      finishRecord<ExecutionDependency["reason"]>(state, values, { arm, member }))))
+      finishRecord<IteratorReadRole>(state, values, { arm, member }))));
+const iteratorRole: Decode<IteratorExecutionRole> = (state, input) => input.kind === "word" && input.text === "IteratorReadRole"
+  ? iteratorReadRole(state, input) : literal(state, input, ["acquire", "next", "close"]);
+const dependencyReason: Decode<ExecutionDependency["reason"]> = (state, input) => input.kind === "word" && input.text === "IteratorReadRole"
+  ? iteratorReadRole(state, input)
   : literal(state, input, ["call", "getter", "setter", "acquire", "next", "close", "constructor", "initializer", "activation", "dispatch", "code", "protocol"]);
 const executionDependency: Decode<ExecutionDependency> = (state, input) => then(fields(state, input, "ExecutionDependency"), values =>
   then(readField(state, values, "dependent", execution), dependent =>
@@ -1335,7 +1338,7 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "at", nodeRef), at =>
       then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
         readField(state, values, "callee", (state, input) =>
-          then(label(input, ["direct","indirect","accessor"]), calleeKind =>
+          then(label(input, ["direct","indirect","accessor","iterator"]), calleeKind =>
             then(fields(state, input, calleeKind), callee => {
               switch (calleeKind) {
                 case "direct": return then(readField(state, callee, "definition", definition), definition =>
@@ -1343,6 +1346,11 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
                     finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind, definition: selected } })));
                 case "indirect": return then(finishRecord(state, callee, null), () =>
                   finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind } }));
+                case "iterator": return then(readField(state, callee, "role", iteratorRole), role =>
+                  then(readField(state, callee, "definition", definition), definition =>
+                  then(readField(state, callee, "block", block), position =>
+                  then(finishRecord(state, callee, { kind: calleeKind, role, definition, block: position } satisfies Extract<Producer, { kind: typeof kind }>["callee"]),
+                    selected => finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: selected })))));
                 case "accessor": return then(readField(state, callee, "role", (state, input) => literal(state, input, ["getter", "setter"])), role =>
                   then(readField(state, callee, "definition", definition), definition =>
                   then(readField(state, callee, "block", block), position =>
