@@ -844,10 +844,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const semanticInputs = { inference: deps, groups: grouped.value, sources: domain.sources,
     forms: semanticQueries.formDiagnosticsQuery(base, site => formSites.includes(site)), projectForms: new Map(), groupForms: () => formSites,
     bindingScopeOf: definition => descriptions.get(definition).generics,
-    verification: (group, constraints) => ({ types: table, selectedNativeFacts: snapshot.nativeFacts, declarationOf, nominalOf: () => null,
-      nodeExists: reference => domain.nodeOf(reference) !== null, localExists: domain.localExists,
-      bindingScopes: constraints.constraints.flatMap(set => set.constraints.filter(constraint => constraint.kind === "flow")
-        .map(() => descriptions.get(domain.bodyOf.get(set.body).owner).generics)) }) };
+    placementViews: { types: table, declarationOf } };
   const registered = semanticQueries.createSourceSemanticQueries(base, semanticInputs).queries;
   const database = query.createDatabase(base, { maximumRecords: 65536 },
     () => assert.fail("add's ready declarations and group-local placement must not close an active key"), "recorded");

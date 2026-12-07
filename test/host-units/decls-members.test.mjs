@@ -855,7 +855,11 @@ test("native member type demand follows both actual Checked occurrences and thei
   const registered = registration.createSourceSemanticQueries(base, { inference: liveInference, groups: liveGroups,
     sources: checkedSourceViews(liveDeclarations.modules), forms: registration.formDiagnosticsQuery(base, () => false),
     projectForms: new Map(), groupForms: () => assert.fail("No Forms dependency in an independent member type demand"),
-    bindingScopeOf: liveInference.bindingScopeOf, verification: () => assert.fail("No solve during an independent member type demand") });
+    bindingScopeOf: liveInference.bindingScopeOf,
+    placementViews: {
+      get types() { return assert.fail("No solve during an independent member type demand"); },
+      declarationOf: () => assert.fail("No placement declaration during an independent member type demand"),
+    } });
   const database = createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand"), "recorded");
   const memberQuery = registered.queries.memberTypeOf;
   const inventoryQuery = registered.queries.membersOf;
