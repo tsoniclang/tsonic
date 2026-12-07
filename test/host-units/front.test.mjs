@@ -840,11 +840,12 @@ test("field constructor and offset preserve their independent actual selector sl
   assert.equal(tested.kind, "complete");
   assert.equal(tested.violations.some(row => row.rule === "node-reference" &&
     row.detail.some(detail => detail.value === "a field-offset selector must retain its exact nonexecuting checked occurrence")), true);
-  const decoded = fixture.hir.indexSyntaxTree(chapter.module.tree);
+  const parsed = structuredClone(chapter.module);
+  const decoded = fixture.hir.indexSyntaxTree(parsed.tree);
   const [decodedField, decodedOffset] = decoded.filter(node => node.kind === "ArrowFunction" && node.tsonic.role === "layout-selector");
   const source = checked.value;
   const context = {
-    moduleOf: module => module === parsed.value.module ? parsed.value : source.modules.find(row => row.module.module === module)?.module ?? null,
+    moduleOf: module => module === parsed.module ? parsed : source.modules.find(row => row.module.module === module)?.module ?? null,
     types: fixture.types.viewTypes(source.types), bodyPathOf: body => ids.decodeBodyId(body).value,
     definitionPathOf: definition => source.definitionPaths.get(definition) ?? null,
     bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
@@ -855,13 +856,13 @@ test("field constructor and offset preserve their independent actual selector sl
   };
   const selectorFinding = finding => finding.rule === "node-reference"
     && finding.detail.some(detail => detail.value === "a layout selector retains its actual call, formal and checked storage selection");
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).some(selectorFinding), false);
+  assert.equal(fixture.hir.verifyHir(parsed, context).some(selectorFinding), false);
   const member = decodedField.tsonic.member;
   decodedField.tsonic.member = { ...member, selectedDeclarations: [] };
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).filter(selectorFinding).length, 1);
+  assert.equal(fixture.hir.verifyHir(parsed, context).filter(selectorFinding).length, 1);
   decodedField.tsonic.member = member;
   decodedField.tsonic.formal = decodedOffset.tsonic.formal;
-  assert.equal(fixture.hir.verifyHir(parsed.value, context).filter(selectorFinding).length, 1);
+  assert.equal(fixture.hir.verifyHir(parsed, context).filter(selectorFinding).length, 1);
   const invalid = capture(create(`${prefix}
     export const result = field<Header, boolean>({ select: (value: Header) => { return value.payload; },
       fieldlayout: word, byteoffset: 8, bytealignment: 8 });`));
@@ -3125,7 +3126,7 @@ test("await routes keep independently checked native, immediate and structural s
   const parsed = structuredClone(source);
   const findings = () => fixture.verifyChecked(parsed, interner, [library], undefined, source).map(row => row.rule);
   assert.deepEqual(findings(), []);
-  const candidate = select(parsed.value);
+  const candidate = select(parsed);
   for (const [position, crossed] of [[0, candidate[1].route], [1, candidate[0].route], [2, candidate[3].route]]) {
     const original = candidate[position].route;
     candidate[position].route = crossed;
