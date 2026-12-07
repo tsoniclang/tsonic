@@ -5244,6 +5244,47 @@ function retainPrimitive(scope: CaptureScope, primitive: NonNullable<ReturnType<
   return admit(scope, "facts") ? { kind: "available", value: { primitive: primitive.kind, runtimeBase: primitive.runtimeBase } } : undefined;
 }
 
+function aliasPrimitiveAt(scope: CaptureScope, annotation: Node, type: Type): SelectedPrimitive | undefined {
+  const { ast } = scope.checked;
+  let current = annotation;
+  let visited: Set<Node | CheckerSymbol> | null = null;
+  const enter = (value: Node | CheckerSymbol): boolean => {
+    if (visited?.has(value) === true || !admit(scope, "facts", visited === null ? 2 : 1)) return false;
+    (visited ??= new Set()).add(value);
+    return true;
+  };
+  for (;;) {
+    if (!admit(scope, "edges")) return undefined;
+    const name = parameterReferenceName(scope, current);
+    if (name === undefined) return undefined;
+    let selected = scope.checker.getSymbolAtLocation(name);
+    while (selected !== undefined) {
+      if (!admit(scope, "edges")) return undefined;
+      const step = scope.checker.getAliasStep(selected);
+      if (step === undefined) break;
+      if (step.kind !== "symbol" || !enter(selected)) return undefined;
+      selected = step.symbol;
+    }
+    if (selected === undefined || !admit(scope, "edges")) return undefined;
+    const declarations = scope.checker.getSymbolDeclarations(selected);
+    const [declaration] = declarations;
+    if (declarations.length !== 1 || declaration === undefined || ast.kindName(declaration) !== "KindTypeAliasDeclaration"
+      || ast.typeParameters(declaration).length !== 0 || !enter(declaration)) return undefined;
+    const use = sourceType(scope, { kind: "annotation", node: current });
+    if (use?.type !== type || use.causes.length !== 0 || !admit(scope, "edges")) return undefined;
+    const target = unparenthesizedType(scope, ast.typeNode(declaration));
+    if (target === undefined) return undefined;
+    const primitive = primitiveMarkerAt(scope, target);
+    if (scope.meter.refusal !== null) return undefined;
+    if (primitive !== undefined) {
+      const answer = sourceType(scope, { kind: "annotation", node: target });
+      return answer?.type === type && answer.causes.length === 0 ? retainPrimitive(scope, primitive) : undefined;
+    }
+    if (ast.kindName(target) !== "KindTypeReference") return undefined;
+    current = target;
+  }
+}
+
 function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type: Type, indexed: ResolvedSourceTypeInfo | undefined): SelectedPrimitive | undefined {
   const annotation = unparenthesizedType(scope, written);
   const direct = primitiveMarkerAt(scope, annotation);
@@ -5252,6 +5293,9 @@ function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type:
     const selected = sourceType(scope, { kind: "annotation", node: annotation });
     return selected?.type === type && selected.causes.length === 0 ? retainPrimitive(scope, direct) : undefined;
   }
+  if (indexed === undefined && annotation !== undefined && scope.checked.ast.kindName(annotation) === "KindTypeReference" &&
+    (scope.shape.isNumberLike(type) || scope.shape.isBigIntLike(type) || scope.shape.isBooleanLike(type) || scope.shape.isStringLike(type)))
+    return aliasPrimitiveAt(scope, annotation, type);
   const authored = indexed ?? (scope.checked.ast.kindName(annotation) === "KindIndexedAccessType"
     ? sourceType(scope, { kind: "annotation", node: annotation }) : undefined);
   if (authored?.type !== type || authored.causes.length !== 0) return undefined;

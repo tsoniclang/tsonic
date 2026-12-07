@@ -151,6 +151,35 @@ test("a closed indexed read retains one selected native marker without borrowing
   assert.deepEqual([carrier(forward), carrier(borrowed)], ["int32", "int32"]);
 });
 
+test("a closed imported alias retains its own primitive instead of an equal checker carrier", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    import type { Exact as NativeAlias, Peer as PlainAlias } from "./types.js";
+    export function exact(value: NativeAlias): NativeAlias { return value; }
+    export function plain(value: PlainAlias): PlainAlias { return value; }
+  `, true, [], {
+    "types.ts": `import type { int32 } from "native-fixture";
+      type Wrapped = (int32);
+      export type Exact = Wrapped;
+      export type Peer = number;`,
+  });
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const functions = checked.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const carrier = node => {
+    const fact = node.tsonic.type;
+    assert.equal(fact.kind, "available");
+    const type = fixture.types.readType(captured.value.types, fact.value);
+    assert.equal(type.kind, "primitive");
+    return type.primitive;
+  };
+  assert.deepEqual(functions.map(node => [carrier(node.parameters.nodes[0].type), carrier(node.type)]),
+    [["int32", "int32"], ["float64", "float64"]]);
+});
+
 test("closed indexed numeric reads follow each selected property's own completed literal annotation", async () => {
   const actual = await captured(`
     type First = 9007199254740993;
