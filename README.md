@@ -5,6 +5,10 @@ Tsonic compiles TypeScript into target-native source projects.
 The complete C# and Rust manuals, references, architecture, and certification
 documentation live in [`docs/`](docs/README.md).
 
+The install instructions below describe the published CLI. The Keel Host on this
+branch stops at its in-process translation result; it does not yet drive the C#
+pack or report a native build result.
+
 Start with one command:
 
 ```sh

@@ -35,8 +35,7 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-async function checkWalkthroughLimits(analyze, input, program) {
-  const { measureHostAnalysis } = await import("./front/analysis-input.mjs");
+async function checkWalkthroughLimits(analyze, input, program, work, records) {
   const orderingBodies = program.modules.flatMap(module => module.bodies).filter(body =>
     body.tir?.root.kind === "Block" && body.tir.root.statements.nodes.some(statement => statement.kind === "ForStatement"));
   assert.equal(orderingBodies.length, 2);
@@ -47,7 +46,6 @@ async function checkWalkthroughLimits(analyze, input, program) {
     assert.equal(program.index.types.terms[operands[0]].primitive, operation.carrier);
     assert.equal(program.index.types.terms[result].primitive, "bool");
   }
-  const { work, entries: records } = await measureHostAnalysis(input);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
@@ -96,7 +94,7 @@ export async function checkDocumentedRefinementWalkthrough() {
   assert.deepEqual(operations.filter(row => row.kind === "call" && row.callee.kind === "direct").map(row => row.tir.node),
     [pure.expression.id, clear.expression.id]);
   checkFormalFieldRequirements(summaries, 4, 0);
-  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value);
+  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 27881, 9453);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -131,7 +129,7 @@ export async function checkNativeRefinementWalkthrough() {
       guard.thenStatement.statements.nodes[3].expression.right.expression.id,
     ]);
     checkFormalFieldRequirements(summaries, 3, 0);
-    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value);
+    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, replace ? 27390 : 27259, replace ? 9605 : 9467);
   }
 }
 

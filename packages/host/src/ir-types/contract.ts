@@ -17,7 +17,6 @@ export type CompareMemberKeys = (left: MemberKey, right: MemberKey) => number;
 export type AdmitMemberKeyEncoding = (value: MemberKey, admit: (work: number) => boolean) => boolean;
 export type CompareAdmittedMemberKeys = (left: MemberKey, right: MemberKey, admit: (work: number) => boolean) => number | null;
 export type FindMemberByKey = (members: readonly Member[], key: MemberKey, admit: (work: number) => boolean) => Member | null;
-export type NativeFactsKey = (facts: SelectedNativeFacts) => string;
 export type NativeCarrierHoldingOf = (facts: readonly NativeCarrierHolding[], carrier: NativeHoldingCarrier) => ReceiverAccess | null;
 export type NativeArrayExtentOf = (facts: readonly NativeArrayExtent[], carrier: NativeArrayCarrier) => NativeIntegerPrimitive | null;
 export type IsNativeIntegerPrimitive = (primitive: NativePrimitive | "boolean" | "string") => primitive is NativeIntegerPrimitive;

@@ -11,25 +11,6 @@ export function checkFormalFieldRequirements(summaries, direct, forwarded) {
   assert.equal(needs.filter(need => need.place === null).length, forwarded);
 }
 
-export async function measureHostAnalysis(input) {
-  const { createAccount } = await import("../../../../packages/host/dist/dataflow/index.js");
-  const { InvocationAccount } = await import("../../../../packages/host/dist/dataflow/account.js");
-  const { captureSourceBarrier } = await import("../../../../packages/host/dist/pipeline/source-barrier.js");
-  const { typeSourceBarrier } = await import("../../../../packages/host/dist/pipeline/typed-barrier.js");
-  const { analyzeTypedSource } = await import("../../../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { publishHostProgram } = await import("../../../../packages/host/dist/pipeline/publication.js");
-  const source = captureSourceBarrier(input);
-  assert.equal(source.kind, "ok");
-  const account = createAccount(input.limits.dataflow);
-  const typed = typeSourceBarrier(input, source.value, account);
-  assert.equal(typed.kind, "ok");
-  const analyzed = analyzeTypedSource(input, typed.value, account);
-  assert.equal(analyzed.kind, "ok");
-  assert.equal(publishHostProgram(input, typed.value, analyzed.value, account).kind, "ok");
-  const { work, entries } = InvocationAccount.stateOf(account);
-  return { work, entries };
-}
-
 export function analysisInput(fixture, library, source = "export function add(a: number, b: number): number { return a + b; }\n", entries = []) {
   const captured = fixture.projectSnapshot({
     sourceFiles: { "main.ts": source },
@@ -59,23 +40,4 @@ export function analysisInput(fixture, library, source = "export function add(a:
       lowering: { maximumRecords: 1000000 },
     },
   };
-}
-
-export function sdkMinimalComputedNameWork(program) {
-  const names = program.modules.flatMap(({ tree }) => tree.kind !== "checked-root" ? [] :
-    tree.root.statements.nodes.flatMap(statement => statement.kind !== "InterfaceDeclaration" ? [] :
-      statement.members.nodes.flatMap(member => member.kind === "PropertySignature" && member.name.kind === "ComputedPropertyName"
-        ? [member.name.expression] : [])));
-  assert.deepEqual(names.map(expression => expression.kind === "PropertyAccessExpression" && expression.expression.kind === "Identifier"
-    ? [expression.expression.text, expression.name.text] : [expression.kind]), [["Symbol", "toStringTag"]]);
-  return names.length;
-}
-
-export function callableEndWork(program, checkedBodyCount) {
-  const ready = program.modules.flatMap(module => module.bodies.map(row => row.tir));
-  const reached = ready.filter(body => body.reachesEnd === true);
-  for (const body of reached) assert.deepEqual(program.index.types.terms[body.completion], { kind: "intrinsic", intrinsic: "void" });
-  const projection = checkedBodyCount + ready.length;
-  const oneVerification = 2 * ready.length + reached.length;
-  return projection + 2 * oneVerification;
 }

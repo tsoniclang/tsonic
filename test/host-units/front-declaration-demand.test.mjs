@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -119,7 +120,8 @@ test("one checked interface recipe supplies two distinct selected values without
   const deps = { modules: source.modules, types: source.types, typeWork: source.typeWork, interfaceDescriptionOf: source.interfaceDescriptionOf,
     classDescriptionOf: source.classDescriptionOf,
     typeExpansion: input.limits.instantiation.typeExpansion };
-  const { database, bind } = createSourceSemanticDatabase({ declarations: deps, instantiation: input.limits.instantiation }, input.limits.query);
+  const { database: actual, bind } = createSourceSemanticDatabase({ declarations: deps, instantiation: input.limits.instantiation }, input.limits.query);
+  const database = observeQueryCalls(actual);
   const { queries } = bind({ groups: [], sources: checkedSourceViews(source.modules),
     bindingScopeOf: definition => source.descriptions.get(definition).generics });
   const owner = indexed.tsonic.definition;
@@ -141,6 +143,6 @@ test("one checked interface recipe supplies two distinct selected values without
     assert.equal(projected.value.type, selected.value.read);
   }
   assert.equal(unread, 0);
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 2);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 2);
+  assert.equal(database.count("membersOf"), 2);
+  assert.equal(database.count("memberTypeOf"), 2);
 });

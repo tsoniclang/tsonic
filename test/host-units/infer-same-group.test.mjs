@@ -1555,7 +1555,7 @@ test("a genuine good signature final and an errored demand retain distinct final
   assert.equal(result.kind, "done");
   assert.equal(result.value.kind, "ok");
   const { createDatabase } = await import("../../packages/host/dist/query/index.js");
-  const database = createDatabase({}, { maximumRecords: 512 }, () => assert.fail("an actual completed demand does not close a cycle"), "recorded");
+  const database = createDatabase({}, { maximumRecords: 512 }, () => assert.fail("an actual completed demand does not close a cycle"));
   const root = { name: diagnosticUnit.request.query, keyData: key => key, answerPolicy: { kind: "refusal-only" },
     compute: () => ({ kind: "ok", value: errorType, positions: [{ position: { kind: "result" }, error: rootError }],
       diagnostics: [diagnostic], emissions: [{ identity, diagnostic }] }) };

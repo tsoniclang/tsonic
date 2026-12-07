@@ -1,17 +1,11 @@
 import type { Diagnostic, ErrorValue, InvariantFailure, UnitAnswerPosition, UnitDiagnostic, UnitErrorRead, UnitRef, UnitResult } from "../diag/contract.js";
 import { diagnosticIdentityKey, orderDiagnostics, requirePresent, throwInvariant, unitPositionData } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { FactKey, Query, QueryStat, TraceEvent } from "./contract.js";
-
-export interface Counter {
-  computed: number;
-  hits: number;
-}
+import type { FactKey, Query } from "./contract.js";
 
 interface Memo<Value> {
   readonly definition: object;
   readonly answers: Map<string, CompletedUnit<Value>>;
-  readonly counter: Counter;
 }
 
 export interface CompletedUnit<Value> {
@@ -63,7 +57,7 @@ export function queryMemo<Inputs, Key, Value, Witness, ErrorData>(
   const existing = existingQueryMemo(table, query, encodedKey);
   if (existing !== undefined) return existing;
   if (!admit()) return undefined;
-  const created: Memo<Value> = { definition: query, answers: new Map(), counter: { computed: 0, hits: 0 } };
+  const created: Memo<Value> = { definition: query, answers: new Map() };
   table.set(query.name, created);
   return created;
 }
@@ -227,14 +221,6 @@ export function validateUnits(table: MemoTable, answers: readonly CompletedUnit<
 const completionError: InvariantFailure = { owner: "query", query: null, origin: null,
   message: "An error-valued answer position must retain each cause in its declared vector." };
 
-export function snapshotStatistics(memo: ReadonlyMap<string, Memo<unknown>>): readonly QueryStat[] {
-  return ([...memo].map(([name, { counter }]) => ({
-    name,
-    computed: counter.computed,
-    hits: counter.hits,
-  })).sort((left, right) => Number(left.name > right.name) - Number(left.name < right.name)));
-}
-
 export function snapshotDiagnostics(
   published: readonly Diagnostic[], abandoned: ReadonlyMap<string, ReadonlyMap<string, Kept>>,
 ): readonly Diagnostic[] {
@@ -244,11 +230,7 @@ export function snapshotDiagnostics(
     kept.earned.forEach(diagnostic => { all.push(diagnostic); });
     kept.refusing.forEach(diagnostic => { all.push(diagnostic); });
   }); });
-  return (orderDiagnostics(all).slice());
-}
-
-export function snapshotTrace(trace: readonly TraceEvent[]): readonly TraceEvent[] {
-  return (trace.slice());
+  return orderDiagnostics(all);
 }
 
 export function leastFact(facts: readonly FactKey[]): number {

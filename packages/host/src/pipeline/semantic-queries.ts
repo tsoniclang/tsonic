@@ -126,7 +126,7 @@ export function createSourceSemanticDatabase(inputs: SourceSemanticInputs, limit
 } {
   let classifier: ClassifyCycle<SourceSemanticWitness, DeclaredSignatureErrorData> | null = null;
   const database = createDatabase<SourceSemanticInputs, SourceSemanticWitness, DeclaredSignatureErrorData>(inputs, limits, cycle =>
-    classifier === null ? fail("A semantic cycle requires the actual bound source partition.") : classifier(cycle), "off");
+    classifier === null ? fail("A semantic cycle requires the actual bound source partition.") : classifier(cycle));
   const bind = (ready: SourceSemanticReady): SemanticRegistrations => {
     if (classifier !== null) return fail("The checked Query base binds its actual source partition once.");
     const registered = createSourceSemanticQueries(inputs, ready);

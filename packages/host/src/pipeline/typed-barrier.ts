@@ -65,7 +65,7 @@ export interface ReadyTypedSource {
     readonly get: (key: string) => TirBody | undefined;
     readonly values: () => IterableIterator<TirBody>;
   };
-  readonly placedSignatureOf: (instance: BodyInstance) => PlacedSignature | null;
+  readonly placedSignatureByKey: (key: string) => PlacedSignature | null;
   readonly constantEntriesOf: (body: TirBody) => readonly number[] | null;
   readonly layoutOnly: (body: TirBody) => boolean;
   readonly signatureIdOf: (request: SignatureRequest) => PlacedSignature["signature"]["id"] | null;
@@ -1010,14 +1010,14 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         return result;
       } } };
   };
-  const placedSignatureOf = (instance: BodyInstance): PlacedSignature | null => bodies.get(instanceKey(instance))?.placed ?? null;
+  const placedSignatureByKey = (key: string): PlacedSignature | null => bodies.get(key)?.placed ?? null;
   const signatureIdOf = (request: SignatureRequest): PlacedSignature["signature"]["id"] | null => {
     let ordinal = 0;
     for (const endpoint of declarationOf(request.definition)?.endpoints ?? []) {
       if (endpoint.role !== request.endpoint) continue;
       if (ordinal++ !== request.ordinal) continue;
       if (endpoint.body === null) return required.value.declaredPlacements?.get(signatureRequestKey(request))?.signature.id ?? null;
-      const placed = placedSignatureOf({ body: endpoint.body, bindings: request.bindings });
+      const placed = placedSignatureByKey(instanceKey({ body: endpoint.body, bindings: request.bindings }));
       return placed?.request !== null && placed !== null && signatureRequestKey(placed.request) === signatureRequestKey(request)
         ? placed.signature.id : null;
     }
@@ -1025,7 +1025,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const ready: ReadyTypedSource = { source, modules, checkedBodyOf: body => sources.bodies.get(body) ?? null, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly, namedInitializerOf,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
-    placedSignatureOf, signatureIdOf, required: required.value };
+    placedSignatureByKey, signatureIdOf, required: required.value };
   if (diagnosed) {
     const original = refusal();
     return { kind: "diagnosed", diagnostics: original.diagnostics, value: { ...ready, refusal: original } };

@@ -25,6 +25,7 @@ export interface DefinitionNode {
 export interface ModuleRecord {
   readonly module: ModuleId;
   readonly package: PackageId;
+  readonly root: DefinitionNode;
   readonly items: readonly DefinitionNode[];
   readonly exports: readonly HirModuleExport[];
   readonly bindings: readonly HirModuleBinding[];
@@ -61,7 +62,6 @@ export interface ProgramInitialization {
 }
 
 export interface ProgramIndex {
-  readonly nativeFactsKey: string;
   readonly rootPackage: PackageId;
   readonly packages: readonly PackageRecord[];
   readonly modules: readonly ModuleRecord[];

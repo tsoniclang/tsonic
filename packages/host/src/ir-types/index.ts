@@ -1,4 +1,4 @@
-import type { NativeFactsKey, NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes,
+import type { NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes,
   Substitute, SubstituteSignature, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
   DeclaredExecutionKey, BindingVectorKey, ReadBindingVectorKey, ArtifactBindingsKey, BindingVectorData, ArtifactBindingsData,
   SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
@@ -20,7 +20,7 @@ import { admitTypePublicationStep as publicationStep, createTypePublicationWork 
 import { prepareClassBindings as prepareClass, projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
 import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
 import { sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
-import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
+import { nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier,
@@ -43,7 +43,6 @@ export const refuseTypeConstruction: RefuseTypeConstruction = constructionRefusa
 export const typePublicationRefusalOf: TypePublicationRefusalOf = publicationRefusal;
 export const internTypeGraph: InternTypeGraph = graph;
 export const joinSourceChoice: JoinSourceChoice = joinChoice;
-export const nativeFactsKey: NativeFactsKey = nativeKey;
 export const nativeCarrierHoldingOf: NativeCarrierHoldingOf = carrierHolding;
 export const nativeArrayExtentOf: NativeArrayExtentOf = arrayExtent;
 export const isNativeBinaryFloatPrimitive: IsNativeBinaryFloatPrimitive = binaryFloatPrimitive;

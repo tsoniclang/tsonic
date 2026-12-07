@@ -5961,7 +5961,7 @@ test("ordinary reference call results retain their actual producer through direc
 
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
-  const { analysisInput, checkFormalFieldRequirements, measureHostAnalysis } = await import("./fixtures/front/analysis-input.mjs");
+  const { analysisInput, checkFormalFieldRequirements } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
   export function property(input: { value: string }): string { return input.value; }
@@ -5984,8 +5984,10 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const { result: ample, summaries: effects } = observeAnalysis(() => bounded(140753, 18815));
   assert.equal(ample.kind, "ok");
   checkFormalFieldRequirements(effects, 7, 1);
-  const { work: maximumWork, entries: maximumRecords } = await measureHostAnalysis(input);
+  const maximumWork = 27082;
+  const maximumRecords = 5902;
   const result = bounded(maximumWork, maximumRecords);
+  assert.equal(result.kind, "ok");
   assert.deepEqual(result, ample);
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
   const originFields = (arena, origins) => arena.origins[origins].producers.map(reference => {

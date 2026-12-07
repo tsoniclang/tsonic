@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import { fixtureTypeWork, insertFixtureType, insertFixtureSignature } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -860,7 +861,7 @@ test("native member type demand follows both actual Checked occurrences and thei
       get types() { return assert.fail("No solve during an independent member type demand"); },
       declarationOf: () => assert.fail("No placement declaration during an independent member type demand"),
     } });
-  const database = createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand"), "recorded");
+  const database = observeQueryCalls(createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand")));
   const memberQuery = registered.queries.memberTypeOf;
   const inventoryQuery = registered.queries.membersOf;
   const exactCopy = request => ({ ...request, member: { ...request.member, occurrence: { ...request.member.occurrence },
@@ -878,10 +879,10 @@ test("native member type demand follows both actual Checked occurrences and thei
     assert.equal(warm.kind, "completed");
     assert.equal(warm.value === first.value, true);
   }
-  const starts = database.trace().filter(row => row.kind === "start" && row.fact.query === "memberTypeOf");
-  assert.deepEqual(starts.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
-  const inventories = database.trace().filter(row => row.kind === "start" && row.fact.query === "membersOf");
-  assert.deepEqual(inventories.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const starts = database.started.filter(row => row.query === "memberTypeOf");
+  assert.deepEqual(starts.map(row => row.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const inventories = database.started.filter(row => row.query === "membersOf");
+  assert.deepEqual(inventories.map(row => row.key), live.map(row => types.memberTypeRequestData(row.request)));
   const completed = live.map(({ request }) => {
     const value = database.run(memberQuery, request).value;
     const origin = { request: { query: "memberTypeOf", key: types.memberTypeRequestData(request) }, position: { kind: "result" } };

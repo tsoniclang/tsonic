@@ -421,7 +421,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               const { target, signature } = callee.dispatched;
               const identity = admitSummaryIdentity(target, meter);
               if (identity !== null) return identity;
-              const placed = target.kind === "body" ? typed.placedSignatureOf(target.execution.instance) : declared?.get(summaryKey(target))?.placement;
+              const placed = target.kind === "body" ? typed.placedSignatureByKey(instanceKey(target.execution.instance)) : declared?.get(summaryKey(target))?.placement;
               if (placed?.request == null || placed.signature.id !== signature || placed.signature.result !== callee.result)
                 return { kind: "complete", value: null };
               const request = placed.request;
@@ -475,7 +475,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
                 return { kind: "complete", value: null };
               return { kind: "complete", value: readSignature(source.types, body.signature).result === result ? "handle" : null };
             }
-            const placed = typed.placedSignatureOf(activation);
+            const placed = typed.placedSignatureByKey(instanceKey(activation));
             if (placed?.request?.definition !== api.declaration || placed.request.endpoint !== api.role || placed.request.ordinal !== 0
               || placed.signature.id !== completion.signature || placed.signature.result !== result)
               return { kind: "complete", value: null };

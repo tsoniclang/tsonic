@@ -15,49 +15,6 @@ function declarationData(value: PlatformDeclaration): KeyData {
 
 export function platformDeclarationKey(value: PlatformDeclaration): string { return encodeKey(declarationData(value)); }
 
-function conversionData(value: NativeConversionResult): KeyData {
-  switch (value.kind) {
-    case "wrap": case "saturate": case "not-applicable": return [value.kind];
-    case "constant": return [value.kind, value.value];
-    case "fail": return [value.kind, value.failure];
-  }
-}
-
-export function nativeFactsKey(value: SelectedNativeFacts): string {
-  const data: KeyData[] = [
-    value.carrierHolding.map(row => [row.carrier, row.holding]),
-    value.arrayExtents.map(row => [row.carrier, row.result]),
-    value.nativeIntegerWidths.map(row => [row.carrier, row.bits]),
-    value.floatingFormats.map(row => [row.carrier, row.interchange, row.nanSignObservable, row.nanPayloadObservable, row.signalingNaNObservable]),
-    value.floatingArithmetic.map(row => [row.carrier, row.operation, row.law]),
-    value.integerOverflow.map(row => [row.carrier, row.operation, row.result, row.law]),
-    value.divisionByZero.map(row => [row.carrier, row.law]),
-    value.remainderByZero.map(row => [row.carrier, row.law]),
-    value.signedQuotientOverflow.map(row => [row.carrier, row.law]),
-    value.divisionRounding.map(row => [row.carrier, row.rounding]),
-    value.remainderSign.map(row => [row.carrier, row.sign]),
-    value.invalidShiftCount.map(row => [row.carrier, row.law.kind, row.law.kind === "mask" ? row.law.mask : row.law.failure]),
-    value.conversions.map(row => [row.from, row.to, row.rounding, conversionData(row.outOfRange),
-      conversionData(row.notANumber), conversionData(row.positiveInfinity), conversionData(row.negativeInfinity)]),
-    value.arrayIndexFailure, value.tupleIndexFailure, value.fixedArrayIndexFailure, value.stringIndexFailure,
-    value.absentAccessFailure, value.typeTestFailure, value.allocationFailure, value.handleActivation,
-    value.destinationCheck, value.byPlaceArgumentCheck, value.cleanupFailure, value.derivedFieldInitialization,
-    value.constructionIdentity, value.interfaceReferenceView,
-    value.geometry.layouts.map(row => [declarationData(row.declaration), row.layout.fingerprint, row.layout.byteOrder, row.layout.addressWidth]),
-  ];
-  const construction = value.arrayConstruction;
-  if (construction !== null) data.push(["array-construction", construction.kind, construction.extentFailure, construction.rangeCopy]);
-  const callable = value.captureFreeCallableCreation;
-  if (callable !== null) data.push(["capture-free-callable-creation", callable]);
-  const sum = value.nonOptionalSumConstruction;
-  if (sum !== null) data.push(["non-optional-sum-construction", sum]);
-  const projection = value.nonOptionalSumProjection;
-  if (projection !== null) data.push(["non-optional-sum-projection", projection]);
-  const extent = value.stringExtent;
-  if (extent !== null) data.push(["string-extent", extent.unit, extent.result, extent.maximumCodeUnits]);
-  return encodeKey(data);
-}
-
 export function isNativePrimitive(value: unknown): value is NativePrimitive {
   switch (value) {
     case "bool": case "char": case "int8": case "uint8": case "int16": case "uint16": case "int32": case "uint32":

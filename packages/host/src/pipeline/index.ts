@@ -1,6 +1,8 @@
 import { createAccount } from "../dataflow/index.js";
+import { hostDiagnosticCode } from "../diag/index.js";
+import { verifySnapshot } from "../snapshot/index.js";
 import type { AnalyzeHostProgram, ImportPreparationOf, PrepareImports } from "./contract.js";
-import { importPreparationOf as readPreparation, prepareSourceImports } from "../front/index.js";
+import { extensionReferencesOf, importPreparationOf as readPreparation, prepareSourceImports } from "../front/index.js";
 import { captureSourceBarrier } from "./source-barrier.js";
 import { typeSourceBarrier } from "./typed-barrier.js";
 import { analyzeTypedSource } from "./analysis-barrier.js";
@@ -9,7 +11,19 @@ import { publishHostProgram } from "./publication.js";
 export const prepareImports: PrepareImports = prepareSourceImports;
 export const importPreparationOf: ImportPreparationOf = readPreparation;
 
-export const analyzeHostProgram: AnalyzeHostProgram = inputs => {
+export const analyzeHostProgram: AnalyzeHostProgram = request => {
+  const { snapshot: supplied, extensions, limits } = request;
+  const { source: prepared, entryPoint, selection, contributions, nativeFacts } = supplied;
+  const snapshot = { source: prepared, entryPoint, ...structuredClone({ selection, contributions, nativeFacts }) };
+  const invalid = verifySnapshot(snapshot, extensionReferencesOf(extensions))[0];
+  if (invalid !== undefined) {
+    const code = hostDiagnosticCode("TSONIC_PROJECT_SNAPSHOT_INVALID");
+    return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+      source: "snapshot", site: invalid.site.kind === "file" ? invalid.site : { kind: "none" },
+      message: `Invalid project snapshot: ${invalid.rule}.`, arguments: invalid.detail,
+      evidence: [], related: [], fix: null }] };
+  }
+  const inputs = { snapshot, extensions, limits };
   const source = captureSourceBarrier(inputs);
   if (source.kind === "refused") return source;
   const account = createAccount(inputs.limits.dataflow);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { classInterfaceOf } from "../../packages/host/dist/decls/index.js";
-import { createTypePublicationWork, instanceKey, nativeFactsKey, readType, typePublicationRefusalOf, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
+import { createTypePublicationWork, instanceKey, readType, typePublicationRefusalOf, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { usedPublicationRecords, usedPublicationWork } from "../../packages/host/dist/ir-types/work.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -95,7 +95,6 @@ test("a nominal interface argument requires the selected law and never uses stru
   assert.throws(() => analyzeHostProgram(lookalike), /the actual selected argument embedding contribution/u);
   const available = nativeFactsFixture({ interfaceReferenceView: "preserve-reference" });
   assert.deepEqual(verifyNativeFacts(available), []);
-  assert.notEqual(nativeFactsKey(available), nativeFactsKey(nativeFactsFixture()));
   assert.equal(verifyNativeFacts({ ...available, interfaceReferenceView: "box" })
     .some(row => row.rule === "native-fact-value" && row.site.field === "interfaceReferenceView"), true);
 });

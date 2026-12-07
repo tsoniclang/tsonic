@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
@@ -7,7 +8,7 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 
 function bindSourceSemantics(createSourceSemanticDatabase, base, ready, limits) {
   const { database, bind } = createSourceSemanticDatabase(base, limits);
-  return { database, ...bind(ready) };
+  return { database: observeQueryCalls(database), ...bind(ready) };
 }
 
 function rawPosition(raw, id) {
@@ -1008,7 +1009,7 @@ test("bound indexed production asks the actual inventory and only the selected r
   assert.equal(second.kind, "completed");
   assert.equal(second.value.type, recur.type.tsonic.type.value);
   assert.deepEqual(second.value.category, { kind: "known", category: "string" });
-  const computed = name => database.stats().find(row => row.name === name)?.computed ?? 0;
+  const computed = name => database.count(name);
   assert.equal(computed("membersOf"), 1);
   assert.equal(computed("memberTypeOf"), 2);
   const rigid = database.run(queries.produceType, { component, bindings: vector({ kind: "rigid", parameter }) });
@@ -1027,7 +1028,7 @@ test("bound indexed production asks the actual inventory and only the selected r
     [crossedBindings, /actual complete checked binding scope/u]]) {
     const isolated = openQueries();
     assert.throws(() => isolated.database.run(isolated.queries.produceType, crossed), message);
-    assert.equal(isolated.database.stats().some(row => row.name === "membersOf"), false);
+    assert.equal(isolated.database.started.some(row => row.query === "membersOf"), false);
   }
   const limited = openQueries({ ...instantiation, maximumWork: 0 });
   const refused = limited.database.run(limited.queries.produceType, request);
@@ -1035,12 +1036,12 @@ test("bound indexed production asks the actual inventory and only the selected r
   assert.equal(refused.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   const refusedAgain = limited.database.run(limited.queries.produceType, requestOf(recur.type.indexType.tsonic.type.value));
   assert.equal(refusedAgain.diagnostics[0] === refused.diagnostics[0], true);
-  assert.equal(limited.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(limited.database.started.some(row => row.query === "membersOf"), false);
 
   const exactWork = 24 + 2 * parameter.length;
   const under = openQueries({ ...instantiation, maximumWork: exactWork - 1, maximumCreatedRecords: 1 });
   assert.equal(under.database.run(under.queries.produceType, request).kind, "refused");
-  assert.equal(under.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(under.database.started.some(row => row.query === "membersOf"), false);
   const exact = openQueries({ ...instantiation, maximumWork: exactWork, maximumCreatedRecords: 1 });
   assert.equal(exact.database.run(exact.queries.produceType, request).kind, "completed");
   assert.equal(exact.database.run(exact.queries.produceType, structuredClone(request)).kind, "completed");
@@ -1095,8 +1096,8 @@ test("bound indexed access selects exact numeric and unique-symbol keys without 
     assert.equal(result.diagnostics[0].code.rendered, "TSONIC_LOCAL_TYPE_UNSUPPORTED");
     assert.deepEqual(result.diagnostics[0].site.origin, open.type.origin);
   }
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 2);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), 2);
 });
 
 test("bound finite numeric indexed reads publish one exact choice after all selected members", async () => {
@@ -1130,7 +1131,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
   const run = ({ database, queries }, type) => database.run(queries.produceType, { component, bindings: {
     classBindings: [{ kind: "bound", parameter, type }], methodBindings: [], capturedBindings: [], selfBindings: [],
   } });
-  const reads = state => state.database.stats().find(row => row.name === "memberTypeOf")?.computed ?? 0;
+  const reads = state => state.database.count("memberTypeOf");
   const state = databaseOf(3);
   for (const alias of [both, equal]) {
     const result = run(state, alias.type.indexType.tsonic.type.value);
@@ -1139,7 +1140,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
     assert.deepEqual(result.value.category, { kind: "known", category: "number" });
   }
   assert.equal(reads(state), 3);
-  assert.equal(state.database.stats().find(row => row.name === "membersOf").computed, 1);
+  assert.equal(state.database.count("membersOf"), 1);
   const isolated = databaseOf(3);
   const missingResult = run(isolated, missing.type.tsonic.type.value);
   assert.equal(missingResult.kind, "refused");
@@ -1149,7 +1150,7 @@ test("bound finite numeric indexed reads publish one exact choice after all sele
   const refused = run(narrow, both.type.indexType.tsonic.type.value);
   assert.equal(refused.kind, "refused");
   assert.equal(refused.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
-  assert.equal(narrow.database.stats().some(row => row.name === "membersOf"), false);
+  assert.equal(narrow.database.started.some(row => row.query === "membersOf"), false);
   for (const maximumRecords of [5, 6, 7]) {
     const cut = databaseOf(3, { maximumRecords });
     const result = run(cut, both.type.indexType.tsonic.type.value);
@@ -1202,8 +1203,8 @@ test("bound mixed scalar indexed results match the actual closed cases without r
   const refused = run(needsInclusion.type.tsonic.type.value);
   assert.equal(refused.kind, "refused");
   assert.match(refused.diagnostics[0].message, /lacks exact inclusion evidence/u);
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, 6);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), 6);
 });
 
 test("bound indexed access returns the actual numeric or symbol read type with its source category", async () => {
@@ -1242,8 +1243,8 @@ test("bound indexed access returns the actual numeric or symbol read type with i
       category: { kind: "known", category: index % 2 === 0 ? "number" : "symbol" },
       numeric: null, nominal: null, pointer: null, sum: null });
   }
-  assert.equal(database.stats().find(row => row.name === "membersOf").computed, 1);
-  assert.equal(database.stats().find(row => row.name === "memberTypeOf").computed, closed.length);
+  assert.equal(database.count("membersOf"), 1);
+  assert.equal(database.count("memberTypeOf"), closed.length);
 });
 
 test("an actual direct conditional keeps all four operands without choosing a branch", async () => {
@@ -1522,7 +1523,7 @@ test("the bound conditional consumes the wired noncoercive match and retains onl
       assert.equal(invocations[ordinal][0] === fixture.types.readType(types, check), true);
       assert.equal(invocations[ordinal][1] === fixture.types.readType(types, pattern), true);
     }
-    assert.equal(database.stats().some(row => row.name === "membersOf" || row.name === "memberTypeOf"), false);
+    assert.equal(database.started.some(row => row.query === "membersOf" || row.query === "memberTypeOf"), false);
   } finally {
     pipelineWiring.rules.matchTypePattern = match;
   }
@@ -1570,7 +1571,7 @@ test("conditional symbol patterns use actual unique declarations without coercin
     assert.equal(result.kind, "completed");
     assert.equal(result.value.type, pattern.type[matches ? "trueType" : "falseType"].tsonic.type.value);
   }
-  assert.equal(database.stats().some(row => row.name === "membersOf" || row.name === "memberTypeOf"), false);
+  assert.equal(database.started.some(row => row.query === "membersOf" || row.query === "memberTypeOf"), false);
 });
 
 test("a nested conditional key completes its own request before any inventory or member read", async () => {

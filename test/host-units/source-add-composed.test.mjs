@@ -1,3 +1,4 @@
+import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
@@ -458,7 +459,7 @@ test("checked enum members share only their actual authored execution roots with
         assert.equal(body.body, member.tsonic.initializer);
         assert.notEqual(body.completion, member.tsonic.storage);
         assert.equal(table.signatures[body.signature].result, body.completion);
-        const placement = typed.value.placedSignatureOf({ body: body.body, bindings: body.bindings });
+        const placement = typed.value.placedSignatureByKey(instanceKey({ body: body.body, bindings: body.bindings }));
         assert.equal(placement.request, null);
         assert.equal(placement.signature === table.signatures[body.signature], true);
         const carrier = table.terms[body.completion];
@@ -700,7 +701,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     placementViews: { types: table, declarationOf } };
   const registered = semanticQueries.createSourceSemanticQueries(base, semanticInputs).queries;
   const database = query.createDatabase(base, { maximumRecords: 65536 },
-    () => assert.fail("add's ready declarations and group-local placement must not close an active key"), "recorded");
+    () => assert.fail("add's ready declarations and group-local placement must not close an active key"));
   const solved = new Map();
   for (const group of grouped.value) {
     const finished = database.run(registered.solutionOf, group.id);
@@ -709,7 +710,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     for (const constraints of finished.value.constraints.constraints)
       solved.set(constraints.body, { ...finished.value, constraints });
   }
-  assert.equal(database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
   for (const [body, record] of solved) {
     const checkedBody = domain.bodyOf.get(body);
     assert.deepEqual(record.constraints.constraints.map(constraint => constraint.kind),

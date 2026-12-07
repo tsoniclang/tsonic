@@ -45,7 +45,7 @@ test("a constructed class receiver demands the selected method entry, not its lo
   const [chosen] = chosenEntries;
   assert.equal(chosen.execution.provided, 1);
   assert.deepEqual(chosen.execution.instance.bindings.bindings.selfBindings.map(binding => binding.owner), [box.tsonic.definition]);
-  assert.equal(typed.value.placedSignatureOf(chosen.execution.instance)?.request?.definition, read.tsonic.definition);
+  assert.equal(typed.value.placedSignatureByKey(instanceKey(chosen.execution.instance))?.request?.definition, read.tsonic.definition);
   assert.equal(operationsByBody.has(unselected.tsonic.body), false);
   assert.equal(operationsByBody.has(peerRead.tsonic.body), false);
   const matching = dependencies.filter(edge => edge.at.body === run.tsonic.body && edge.at.node === call.id);

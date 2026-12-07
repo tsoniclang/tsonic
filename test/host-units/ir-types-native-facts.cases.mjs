@@ -250,21 +250,12 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(facts.nativeIntegerWidths[0].bits, 128);
     assert.equal(facts.geometry.layouts[0].layout.addressWidth, 32);
-    assert.equal(product.nativeFactsKey(facts), product.nativeFactsKey(structuredClone(facts)));
-    const before = structuredClone(facts);
-    for (const field of ["divisionByZero", "remainderByZero", "signedQuotientOverflow"]) {
-      const changed = structuredClone(facts);
-      changed[field].at(-1).law = changed[field].at(-1).law === "unwind" ? "abort" : "unwind";
-      assert.notEqual(product.nativeFactsKey(changed), product.nativeFactsKey(facts), field);
-    }
-    assert.deepEqual(facts, before, "keying and validation never mutate supplied evidence");
     const declaration = facts.geometry.layouts[0].declaration;
     for (const field of Object.keys(declaration)) assert.notEqual(product.platformDeclarationKey({ ...declaration, [field]: "other" }), product.platformDeclarationKey(declaration), field);
   });
 
-  await suite.test("canonical facts identity observes every scalar, table and exact native-width value", () => {
+  await suite.test("native facts admit independently selected scalar, table and exact native-width values", () => {
     const original = nativeFactsFixture();
-    const originalKey = product.nativeFactsKey(original);
     const alternatives = { arrayIndexFailure: "abort", tupleIndexFailure: "unwind", fixedArrayIndexFailure: "abort",
       stringIndexFailure: "unwind", absentAccessFailure: "abort", typeTestFailure: "unwind", allocationFailure: "abort",
       handleActivation: "at-creation", destinationCheck: "after-value", byPlaceArgumentCheck: "before-later-arguments",
@@ -272,7 +263,6 @@ export async function nativeFactsCases(suite, product) {
     for (const [field, value] of Object.entries(alternatives)) {
       const changed = { ...original, [field]: value };
       assert.deepEqual(product.verifyNativeFacts(changed), []);
-      assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
     }
     const changes = {
       carrierHolding: row => { row.holding = row.holding === "by-reference" ? "in-place" : "by-reference"; },
@@ -289,7 +279,6 @@ export async function nativeFactsCases(suite, product) {
       const changed = structuredClone(original);
       change(changed[field][0]);
       assert.deepEqual(product.verifyNativeFacts(changed), []);
-      assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
     }
   });
 
@@ -298,7 +287,6 @@ export async function nativeFactsCases(suite, product) {
     const grant = { kind: "exact-length", extentFailure: "unwind", rangeCopy: "contiguous" };
     const selected = { ...original, arrayConstruction: grant };
     assert.deepEqual(product.verifyNativeFacts(selected), []);
-    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(original));
     for (const opposite of [
       { ...selected, arrayConstruction: { ...grant, extentFailure: "abort" } },
       { ...selected, allocationFailure: "abort" },
@@ -306,7 +294,6 @@ export async function nativeFactsCases(suite, product) {
       { ...selected, arrayExtents: nativeFactsFixture({ arrayExtent: "int32" }).arrayExtents },
     ]) {
       assert.deepEqual(product.verifyNativeFacts(opposite), []);
-      assert.notEqual(product.nativeFactsKey(opposite), product.nativeFactsKey(selected));
     }
     const { arrayConstruction, ...missing } = selected;
     void arrayConstruction;
@@ -381,14 +368,12 @@ export async function nativeFactsCases(suite, product) {
       const facts = nativeFactsFixture(); facts.conversions[0].outOfRange = result;
       facts.invalidShiftCount[0].law = { kind: "fail", failure: "abort" };
       assert.deepEqual(product.verifyNativeFacts(facts), []);
-      assert.equal(typeof product.nativeFactsKey(facts), "string");
     }
     const identity = nativeFactsFixture();
     identity.conversions = [{ from: "int64", to: "int64", rounding: "toward-zero",
       outOfRange: { kind: "not-applicable" }, notANumber: { kind: "not-applicable" },
       positiveInfinity: { kind: "not-applicable" }, negativeInfinity: { kind: "not-applicable" } }];
     assert.deepEqual(product.verifyNativeFacts(identity), []);
-    assert.equal(typeof product.nativeFactsKey(identity), "string");
     identity.conversions[0].to = "bigint";
     assert.deepEqual(product.verifyNativeFacts(identity), []);
   });
@@ -399,7 +384,6 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(facts), []);
     assert.equal(product.nativeCarrierHoldingOf(rows, "array"), "in-place");
     assert.equal(product.nativeCarrierHoldingOf(rows, "fixed-array"), "by-reference");
-    assert.notEqual(product.nativeFactsKey(facts), product.nativeFactsKey(nativeFactsFixture()));
     assert.equal(product.nativeCarrierHoldingOf(rows.filter(row => row.carrier !== "fixed-array"), "fixed-array"), null);
     const array = rows[0];
     const duplicate = [array, ...rows];
@@ -413,7 +397,6 @@ export async function nativeFactsCases(suite, product) {
     const selected = { ...facts, carrierHolding: [...rows, tuple] };
     assert.deepEqual(product.verifyNativeFacts(selected), []);
     assert.equal(product.nativeCarrierHoldingOf(selected.carrierHolding, "tuple"), "in-place");
-    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(facts));
     const ambiguous = [...selected.carrierHolding, { ...tuple, holding: "by-reference" }];
     assert.equal(product.nativeCarrierHoldingOf(ambiguous, "tuple"), null);
     assert.deepEqual(product.verifyNativeFacts({ ...selected, carrierHolding: ambiguous }), [issue("native-fact-unique", "carrierHolding", rows.length + 1)]);
@@ -508,12 +491,6 @@ export async function nativeFactsCases(suite, product) {
           signalingNaNObservable: false }), true);
       }
       for (const bits of [-1n, 1n << width, 1n << 4096n, 0, undefined]) assert.equal(product.floatingBitsFit(bits, format), false);
-      const key = product.nativeFactsKey(facts);
-      for (const field of ["nanSignObservable", "nanPayloadObservable", "signalingNaNObservable"]) {
-        const changed = { ...facts, floatingFormats: [{ ...format, [field]: false }] };
-        assert.notEqual(product.nativeFactsKey(changed), key, field);
-      }
-      assert.notEqual(product.nativeFactsKey({ ...facts, floatingFormats: [] }), key);
     }
     assert.equal(product.floatingBitsFit(0n, { ...facts.floatingFormats[0], interchange: "unknown" }), false);
     assert.equal(product.floatingFormatWidth({ ...facts.floatingFormats[0], interchange: "unknown" }), null);
@@ -552,7 +529,6 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", formatOnly, () => null), { kind: "complete", format: null });
     assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", { ...facts,
       floatingFormats: [{ ...exact, interchange: "ieee754-binary32" }] }, () => null), { kind: "complete", format: null });
-    assert.notEqual(product.nativeFactsKey({ ...facts, floatingArithmetic: [] }), product.nativeFactsKey(facts));
     const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
     assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
   });

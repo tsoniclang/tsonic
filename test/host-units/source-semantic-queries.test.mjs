@@ -1,3 +1,4 @@
+import { observeQueryCalls } from "./fixtures/query-calls.mjs";
 import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import { insertFixtureType } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
@@ -858,7 +859,16 @@ test("an unopened generic retains its authored native return as a qualified defe
   assert.deepEqual(terms[result], { kind: "primitive", primitive: "int32" });
 });
 
-test("a demanded generic settles the retained embedding once and publishes its authored identity", async () => {
+test("a demanded generic settles the retained embedding once and publishes its authored identity", async tester => {
+  const create = wiring.rules.createRuleTable;
+  let embeddings = 0;
+  tester.mock.method(wiring.rules, "createRuleTable", (...args) => {
+    const rules = create(...args);
+    return { ...rules, embed(input, work) {
+      if (work?.unit?.query === "boundEmbedding") embeddings += 1;
+      return rules.embed(input, work);
+    } };
+  });
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -884,8 +894,7 @@ test("a demanded generic settles the retained embedding once and publishes its a
   assert.strictEqual(completed.origin, original.origin);
   assert.deepEqual(completed.tsonic.conversion, { kind: "identity" });
   assert.equal(completed.tsonic.type, completed.tsonic.convertedType);
-  const [embedding] = typed.value.database.stats().filter(row => row.name === "boundEmbedding");
-  assert.equal(embedding.computed, 1);
+  assert.equal(embeddings, 1);
   const { result: output, summaries: outputSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
   const chapter = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -1849,7 +1858,7 @@ export function later(value: boolean): boolean { return !value; }`);
       bindingScopeOf: definition => source.descriptions.get(definition).generics,
       typeExpansion: selected.limits.instantiation.typeExpansion };
     const { cuts } = checkedInputs.checkedSourceViews(source.modules);
-    const database = query.createDatabase(declarations, { maximumRecords: 2 }, () => assert.fail("a stopped endpoint cannot recurse"), "off");
+    const database = query.createDatabase(declarations, { maximumRecords: 2 }, () => assert.fail("a stopped endpoint cannot recurse"));
     const endpoint = { name: "declaredSignatureOf", keyData: signatureRequestData, answerPolicy: { kind: "refusal-only" },
       compute: ({ inputs }, request) => {
         const result = declared(inputs, request, cuts);
@@ -1874,7 +1883,7 @@ export function later(value: boolean): boolean { return !value; }`);
 test("a native sum payload fits the actual advertised int32 arm before selecting injection", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { selectNativeSumPayload } = await import("../../packages/host/dist/rules/sums.js");
-  const { createTypePublicationWork, nativeFactsKey, typePublicationRefusalOf, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const { createTypePublicationWork, typePublicationRefusalOf, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
   const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
   const input = await buildNativeInt32Input(fixture, `
     export function widen(value: Native | string): Native | string { return value; }
@@ -1892,7 +1901,6 @@ test("a native sum payload fits the actual advertised int32 arm before selecting
   const source = literal.tsonic.value.views.read.value;
   const native = { ...input.snapshot.nativeFacts, nonOptionalSumConstruction: "native-value" };
   assert.deepEqual(verifyNativeFacts(native), []);
-  assert.notEqual(nativeFactsKey(native), nativeFactsKey(input.snapshot.nativeFacts));
   assert.deepEqual(fixture.types.readType(checked.value.types, offered), { kind: "primitive", primitive: "int32" });
   assert.deepEqual(fixture.types.readType(checked.value.types, storage).members.toSorted((left, right) => left - right),
     [offered, peer].toSorted((left, right) => left - right));
@@ -2952,7 +2960,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, 
   }, bindingScopeOf: scopes.bindingScopeOf, placementViews };
   const { queries } = registration.createSourceSemanticQueries(base, inputs);
   const noCycleInThisCase = () => assert.fail("these ready-group/declared-signature cases must not close an active key");
-  const database = query.createDatabase(base, { maximumRecords: 65536 }, noCycleInThisCase, "recorded");
+  const database = observeQueryCalls(query.createDatabase(base, { maximumRecords: 65536 }, noCycleInThisCase));
   const node = checked.tree.statements.nodes.find(row => row.tsonic?.signatures?.some(endpoint => endpoint.role === "api-body"));
   const endpoint = node.tsonic.signatures.find(endpoint => endpoint.role === "api-body");
   assert.equal(endpoint !== undefined, true);
@@ -3000,8 +3008,7 @@ test("WT-1 actual add declaration computes once when total requests it cold or w
     if (request.definition === declaration) requests.push(request);
     return producer(deps, request, cuts);
   });
-  const dependencies = program => program.database.trace()
-    .filter(row => row.kind === "dependency" && row.from !== null && row.to.query === "declaredSignatureOf" && row.to.key[0] === declaration);
+  const dependencies = program => program.database.requests.filter(row => row.query === "declaredSignatureOf" && row.key.definition === declaration);
   const resultOf = program => {
     const result = program.database.run(program.queries.solutionOf, totalGroup(program).id);
     assert.equal(result.kind, "completed", result.diagnostics[0]?.message);
@@ -3011,12 +3018,12 @@ test("WT-1 actual add declaration computes once when total requests it cold or w
   const coldSolution = resultOf(cold);
   assert.equal(requests.length, 1);
   const [request] = requests;
-  assert.deepEqual(dependencies(cold).map(row => row.state), ["cold"]);
+  assert.deepEqual(dependencies(cold).map(row => row.key), [request]);
   const warm = build();
   assert.equal(add(warm).tsonic.definition, request.definition);
   assert.equal(warm.database.run(warm.queries.declaredSignatureOf, request).kind, "completed");
   const warmSolution = resultOf(warm);
-  assert.deepEqual(dependencies(warm).map(row => row.state), ["warm"]);
+  assert.deepEqual(dependencies(warm).map(row => row.key), [request]);
   assert.equal(requests.length, 2);
   assert.equal(resultOf(warm) === warmSolution, true);
   assert.equal(requests.length, 2);
@@ -3176,7 +3183,7 @@ test("unused capture-free callable values retain their real templates without ac
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { instanceKey, nativeFactsKey, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
+  const { instanceKey, verifyNativeFacts } = await import("../../packages/host/dist/ir-types/index.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `export function run(flag: boolean): boolean {
     ((value: boolean): boolean => !value);
@@ -3209,7 +3216,6 @@ test("unused capture-free callable values retain their real templates without ac
   assert.notEqual(codeValues[0].tsonic.callable.template.body, codeValues[1].tsonic.callable.template.body);
   const program = analyzeHostProgram(selected);
   assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
-  assert.notEqual(program.value.index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
   const rows = program.value.modules.flatMap(module => module.bodies);
   const live = rows.find(row => row.kind === "selected" && row.tir.owner === ready.owner);
   for (const closure of codeValues) {
@@ -3826,10 +3832,8 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.equal("endpoint" in plan.target || "signature" in plan.target, false);
     }
   }
-  const actualEdges = program.database.trace().filter(event => event.kind === "dependency" &&
-    event.from?.query === "solutionOf" && event.from.key === group.id && event.to.query === "heritageOf");
-  assert.deepEqual(actualEdges.map(event => [event.to.key[0], event.state]),
-    [[leaf.tsonic.definition, "warm"], [middle.tsonic.definition, "warm"]]);
+  const actualEdges = program.database.requests.filter(event => event.from.query === "solutionOf" && event.from.key === group.id && event.query === "heritageOf");
+  assert.deepEqual(actualEdges.map(event => event.key.declaration), [leaf.tsonic.definition, middle.tsonic.definition]);
 });
 
 test("authored super uses the selected base constructor and completes with checked void", () => {
@@ -4312,7 +4316,6 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
   assert.deepEqual(initializerCalls[0].terminator.callee, { kind: "body", instance: { body: selected.value.body, bindings }, captures: selected.value.captures });
   assert.equal(moduleMir.places.some(place => place.base.kind === "static" && place.base.definition === initializer.owner), true,
     "module storage belongs to the actual variable definition, not a fabricated local");
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("actual plain local assignment retains the RHS embedding and writable target without a fabricated operator decision", () => {
@@ -4526,7 +4529,6 @@ for (const [authored, annotation, kind, expected] of [
   assert.equal(selected.tsonic.conversion.kind, "convert");
   assert.equal(selected.tsonic.conversion.operation.decision.operation.embedding === embedding, true);
   if (kind === "string") assert.equal(selected.tsonic.value, expected);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 
@@ -4637,7 +4639,6 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   const selectedCallable = select(callableSource, [selectedInitializer]);
   assert.equal(selectedCallable.params[0].initializer.kind, "ready-default");
   assert.equal(selectedCallable.params[0].initializer.root === selectedInitializer.root, true);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("an actual null return completes its inferred declaration and selected body with the one native absence type", async () => {
@@ -4701,7 +4702,6 @@ test("an actual null return completes its inferred declaration and selected body
   const selected = wiring.elaborate.elaborate(deps, { ...inputOf(callableSource),
     instance: { body: callable.body, bindings }, typing: { ...original.typing, template: callable } });
   assert.equal(selected.kind, "ok");
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
 });
 
 test("the production checked namespace retains exact body/item membership and declaration sources without global-node fallback", () => {
@@ -4795,8 +4795,7 @@ test("the actual annotated declaration row retains its typed request and a verif
   const cached = program.database.run(program.queries.declaredSignatureOf, { ...program.signature });
   assert.equal(cached.kind, "completed");
   assert.equal(cached.value === signature.value, true);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
-  assert.deepEqual(program.database.stats().map(stat => stat.name).sort(), ["declaredSignatureOf", "solutionOf"]);
+  assert.deepEqual([...new Set(program.database.started.map(fact => fact.query))].sort(), ["declaredSignatureOf", "solutionOf"]);
 });
 
 test("a real omitted return demands its one canonical group and projects its actual verified completed variable", () => {
@@ -4813,22 +4812,36 @@ test("a real omitted return demands its one canonical group and projects its act
   assert.equal(projected.type, outcome.value.result);
   assert.equal(projected.error, null);
   assert.deepEqual(projected.origin, { request: unit, position: { kind: "inference-variable", group: group.id, variable: 0 } });
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.from?.query === "solutionOf"
-    && event.to.query === "declaredSignatureOf" && event.to.encodedKey === fixture.ids.encodeKey(fixture.types.signatureRequestData(program.signature))), false,
+  assert.equal(program.database.requests.some(event => event.from.query === "solutionOf"
+    && event.query === "declaredSignatureOf" && fixture.ids.encodeKey(fixture.types.signatureRequestData(event.key)) === fixture.ids.encodeKey(fixture.types.signatureRequestData(program.signature))), false,
     "the current group never requests its own completed declaration");
 });
 
-test("real select default G1 completes before G2 and both declaration slots use the same projected origins", () => {
+test("real select default G1 completes before G2 and both declaration slots use the same projected origins", tester => {
   const program = ready("export function select(a: number, b = a) { return b; }\n");
+  const initializer = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "parameter-initializer"));
+  const returned = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "return"));
+  const done = [];
+  for (const name of ["solveGroup", "resumeSolveGroup"]) {
+    const solve = wiring.infer[name];
+    tester.mock.method(wiring.infer, name, (...args) => {
+      const step = solve(...args);
+      if (step.kind === "done" && step.value.kind === "ok") {
+        const group = step.value.value.solution.group;
+        if (group === returned.id) {
+          assert.deepEqual(program.database.errorOf({ request: { query: "solutionOf", key: initializer.id },
+            position: { kind: "result" } }), { kind: "completed", error: null });
+        }
+        done.push(group);
+      }
+      return step;
+    });
+  }
   const outcome = program.database.run(program.queries.declaredSignatureOf, program.signature);
   assert.equal(outcome.kind, "completed");
   assert.deepEqual(fixture.types.readType(program.interner, outcome.value.parameters[1].type), { kind: "primitive", primitive: "float64" });
   assert.equal(outcome.value.parameters[1].type, outcome.value.result);
-  const initializer = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "parameter-initializer"));
-  const returned = program.inputs.groups.find(group => group.signatures.some(part => part.part.kind === "return"));
-  const completions = program.database.trace().filter(event => event.kind === "completion" && event.fact.query === "solutionOf");
-  assert.equal(completions.findIndex(event => event.fact.key === initializer.id) < completions.findIndex(event => event.fact.key === returned.id), true);
+  assert.deepEqual(done, [initializer.id, returned.id]);
   for (const group of [initializer, returned]) {
     const solved = program.database.run(program.queries.solutionOf, group.id);
     assert.equal(solved.kind, "completed");
@@ -4839,8 +4852,7 @@ test("real select default G1 completes before G2 and both declaration slots use 
       assert.equal(program.database.errorOf(answer.origin).kind, "completed");
     }
   }
-  assert.equal(program.database.stats().find(stat => stat.name === "solutionOf").computed, 2);
-  assert.equal(program.database.trace().some(event => event.kind === "dependency" && event.state === "active"), false);
+  assert.equal(program.database.count("solutionOf"), 2);
 });
 
 test("ready annotated recursive endpoints do not turn declared recursion into an active complete-key cycle", () => {
@@ -4852,7 +4864,7 @@ test("ready annotated recursive endpoints do not turn declared recursion into an
     assert.equal(result.kind, "completed");
     assert.equal(result.diagnostics.length, 0);
   }
-  assert.equal(program.database.trace().filter(event => event.kind === "dependency" && event.from !== null).length, 0);
+  assert.equal(program.database.requests.length, 0);
 });
 
 test("unknown partition ownership and malformed projection inputs never become a known-null part", () => {
@@ -4878,14 +4890,13 @@ test("the actual solution resource refusal retains its original diagnostic witho
   const inputs = { ...program.inputs, inference: { ...program.inputs.inference,
     limits: { ...LIMITS, maximumVariablesPerGroup: 0 } } };
   const { queries } = registration.createSourceSemanticQueries(program.base, inputs);
-  const database = query.createDatabase(program.base, { maximumRecords: 65536 }, () => assert.fail("no cycle in this refusal case"), "recorded");
+  const database = query.createDatabase(program.base, { maximumRecords: 65536 }, () => assert.fail("no cycle in this refusal case"));
   const group = inputs.groups.find(group => group.signatures.length !== 0);
   const result = database.run(queries.solutionOf, group.id);
   assert.equal(result.kind, "refused");
   assert.equal(result.diagnostics.length, 1);
   assert.equal(result.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   assert.equal(database.errorOf({ request: { query: queries.solutionOf.name, key: group.id }, position: { kind: "result" } }).kind, "refused");
-  assert.equal(database.trace().some(event => event.kind === "completion" && event.outcome === "ok"), false);
   assert.equal(database.diagnostics()[0] === result.diagnostics[0], true);
 });
 
@@ -7496,9 +7507,8 @@ test("the real member contribution derives both declaration dependencies and kee
   const decision = decisions[0].member;
   assert.equal(decision.primary, field.tsonic.origins.value[0].declaration);
   assert.deepEqual(decision.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
-  const trace = program.database.trace();
-  const starts = trace.filter(event => event.kind === "start" && (event.fact.query === "membersOf" || event.fact.query === "memberTypeOf"));
-  assert.deepEqual(starts.map(event => [event.fact.query, event.fact.key]),
+  const starts = program.database.started.filter(fact => fact.query === "membersOf" || fact.query === "memberTypeOf");
+  assert.deepEqual(starts.map(fact => [fact.query, fact.key]),
     [["membersOf", receiver], ["memberTypeOf", expected]]);
   const information = program.database.errorOf({ request: { query: "memberTypeOf", key: expected },
     position: { kind: "result" } });
@@ -7528,7 +7538,7 @@ test("a real Query budget refusal abandons the member contribution without resum
   for (let maximumRecords = 1; maximumRecords <= 64 && proved.size < 2; maximumRecords += 1) {
     entered = 0;
     resumed = 0;
-    const database = query.createDatabase(program.base, { maximumRecords }, () => assert.fail("no member cycle"), "off");
+    const database = query.createDatabase(program.base, { maximumRecords }, () => assert.fail("no member cycle"));
     const result = database.run(queries.solutionOf, group.id);
     assert.equal(result.kind, "refused");
     const stop = result.diagnostics[0];

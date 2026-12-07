@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { analyzeOptionalSource } from "./fixtures/optional-default.mjs";
 
@@ -13,7 +12,6 @@ test("optional native number copies the selected float64 value and keeps supplie
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
   const native = nativeFactsFixture();
-  assert.equal(index.nativeFactsKey, nativeFactsKey(native));
   assert.equal(native.floatingFormats.find(format => format.carrier === "float64").interchange, "ieee754-binary64");
   const selected = modules.flatMap(module => module.bodies).filter(body => body.kind === "selected");
   const callee = selected.find(body => body.tir.params[0]?.questionToken?.kind === "QuestionToken");
@@ -148,7 +146,6 @@ test("bare numeric tokens preserve exact present binary64 inputs through verifie
   const { result: program } = await analyzeOptionalSource(source, {}, [...values.keys()].map((_, index) => `call${index}`));
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const { index, modules } = program.value;
-  assert.equal(index.nativeFactsKey, nativeFactsKey(nativeFactsFixture()));
   const active = modules.flatMap(module => module.bodies).filter(body => body.kind === "selected" && body.tir.root.kind === "Block");
   const callee = active.find(body => body.tir.params[0]?.questionToken?.kind === "QuestionToken");
   assert.ok(callee);

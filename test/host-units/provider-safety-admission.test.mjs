@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
 import { libraryExportKey } from "../../packages/host/dist/libraries/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -100,7 +99,6 @@ test("a registered provider guarantee belongs to its selected authored condition
   const { result: compiled, summaries: compiledSummaries, inventory: compiledInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(compiled.kind, "ok", JSON.stringify(compiled.diagnostics));
   const { index } = compiled.value;
-  assert.equal(index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
   const carrierTypes = [];
   for (const [ordinal, endpoint] of endpoints.entries()) {
     const summary = compiledSummaries.find(row => row.key.kind === "declared" && row.key.execution.request.definition === endpoint);

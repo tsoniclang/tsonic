@@ -17,7 +17,7 @@ import { parseSources, readImportGraph } from "../architecture/host/import-graph
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { runCase } from "../host-cases/case.mjs";
 import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, encodePackageId, localId, nodeId, sigId, tyId } from "../../packages/host/dist/ids/index.js";
-import { nativeFactsKey, signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
+import { signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
@@ -514,7 +514,6 @@ test("returned Program applies the guarantee only at its selected overload of an
   const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
-  assert.equal(index.nativeFactsKey, nativeFactsKey(input.snapshot.nativeFacts));
   for (const definition of [boolean, string, peerBoolean, peerString]) {
     const { module } = fixture.ids.decodeDefId(definition).value;
     const chapter = modules.find(row => row.module === module);

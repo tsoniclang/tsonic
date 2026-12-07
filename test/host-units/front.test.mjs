@@ -1386,11 +1386,9 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.equal(ready.guarantee, null);
   assert.deepEqual(ready.source, { kind: "item", value: { owner: chosen.tsonic.definition, node: chosen.id } });
   assert.deepEqual(typed.value.required.dependencies.filter(row => row.at.node === selected.invocation.node).map(row => row.reason), ["call"]);
-  const stats = typed.value.database.stats();
   assert.equal(typed.value.signatureIdOf(operation.execution.request), ready.placement.signature.id);
   assert.equal(typed.value.signatureIdOf({ ...operation.execution.request, ordinal: 1 }), null);
   assert.equal([...typed.value.required.declaredPlacements.values()].filter(row => row.signature === ready.placement.signature).length, 1);
-  assert.deepEqual(typed.value.database.stats(), stats);
 
   const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
   const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");

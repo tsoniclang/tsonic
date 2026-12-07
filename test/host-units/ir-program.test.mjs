@@ -1,3 +1,4 @@
+import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { admitFixtureTable } from "./fixtures/types-construction.mjs";
 import { createAccount, remainingWork, chargeWork, accountFailure } from "../../packages/host/dist/dataflow/index.js";
 import assert from "node:assert/strict";
@@ -53,6 +54,54 @@ before(async () => {
 });
 
 test("Program verifies a real externally selected static cell", checkSelectedStaticExposure);
+
+test("specialization binds only the selected declaration and Self, not an equally named nested or peer binder", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { createBindingLookup, createProjectionInventory, drainProjectionInventory, prepareBindingsProjection } =
+    await import("../../packages/host/dist/ir-program/program-values.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export interface Box<T> { use<T>(value:T):T; }
+    export interface Peer<T> { use<T>(value:T):T; }
+    export type Left = Box<boolean>;
+    export type Right = Peer<boolean>;
+  `);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok");
+  const checked = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [box, peer, left, right] = checked.tree.statements.nodes;
+  const parameter = node => node.typeParameters.nodes[0].tsonic.parameter.declaration;
+  const captured = { kind: "rigid", parameter: parameter(box) };
+  const nested = { kind: "rigid", parameter: parameter(box.members.nodes[0]) };
+  const peerParameter = { kind: "rigid", parameter: parameter(peer) };
+  const self = { kind: "rigid", owner: box.tsonic.definition };
+  const peerSelf = { kind: "rigid", owner: peer.tsonic.definition };
+  const original = { methodBindings: [nested], classBindings: [peerParameter], capturedBindings: [captured], selfBindings: [self, peerSelf] };
+  const boxType = left.type.tsonic.type.value;
+  const peerType = right.type.tsonic.type.value;
+  const actualType = fixture.types.readType(source.value.types, boxType).arguments[0];
+  assert.equal(fixture.types.readType(source.value.types, peerType).arguments[0], actualType);
+  assert.notEqual(boxType, peerType);
+  assert.notEqual(captured.parameter, nested.parameter);
+  for (const [selected, receiver, ownerType] of [[captured, self, boxType], [peerParameter, peerSelf, peerType]]) {
+    const binding = { ...selected, kind: "bound", type: actualType };
+    const owner = { ...receiver, kind: "bound", type: ownerType };
+    const meter = createInstantiationMeter(input.limits.instantiation);
+    const lookup = createBindingLookup(meter, { classBindings: [binding], methodBindings: [], capturedBindings: [], selfBindings: [owner] });
+    assert.equal(lookup.kind, "complete");
+    const scan = createProjectionInventory(meter, lookup.lookup, message => assert.fail(message), null);
+    const prepared = prepareBindingsProjection(scan, original);
+    assert.equal(prepared.kind, "copied");
+    assert.equal(drainProjectionInventory(scan), null);
+    const actual = prepared.value({ type: type => type, signature: () => assert.fail("bindings have no signature operand") });
+    assert.equal(actual.methodBindings[0] === nested, true);
+    assert.deepEqual(actual.classBindings, [selected === peerParameter ? binding : peerParameter]);
+    assert.deepEqual(actual.capturedBindings, [selected === captured ? binding : captured]);
+    assert.deepEqual(actual.selfBindings, [receiver === self ? owner : self, receiver === peerSelf ? owner : peerSelf]);
+    assert.equal(original.capturedBindings[0].kind, "rigid");
+    assert.equal(original.selfBindings[0].kind, "rigid");
+  }
+});
 test("Program verifies the module prefix that can execute before an authored throw", checkInterruptedModuleInitialization);
 test("module initialization proof and Program only retain each initialized static once", checkRepeatedStaticInitialization);
 test("Program retains the original type-only star and retains native static and intrinsic resolutions", async () => {
@@ -158,9 +207,9 @@ export function second(value:string):string { return echo<string>(value); }`, ["
   assert.equal(choices.length, 2);
   const instanceOf = body => ({ body: body.body, bindings: body.bindings });
   const instance = instanceOf(choices[0]);
-  const original = typed.value.placedSignatureOf(instanceOf(template));
-  const selected = typed.value.placedSignatureOf(instance);
-  const crossed = typed.value.placedSignatureOf(instanceOf(choices[1]));
+  const original = typed.value.placedSignatureByKey(instanceKey(instanceOf(template)));
+  const selected = typed.value.placedSignatureByKey(instanceKey(instance));
+  const crossed = typed.value.placedSignatureByKey(instanceKey(instanceOf(choices[1])));
   const resources = product.createSpecializationWork(input.limits.instantiation, account);
   const evidence = { replay: () => assert.fail("a substitution-ready body does not request candidate replay"),
     embedding: () => assert.fail("a substitution-ready body does not request embedding replay"),
@@ -207,8 +256,8 @@ test("specialization admits the actual Checked default without pulling the templ
   assert.equal(checkedSlot.kind, "checked-default");
   Object.defineProperty(sourceSlot, "root", { get() { assert.fail("a specialization cannot pull a template-owned ready child"); } });
   const instance = { body: selected.body, bindings: selected.bindings };
-  const placement = { kind: "endpoint", template: typed.value.placedSignatureOf({ body: template.body, bindings: template.bindings }),
-    selected: typed.value.placedSignatureOf(instance) };
+  const placement = { kind: "endpoint", template: typed.value.placedSignatureByKey(instanceKey({ body: template.body, bindings: template.bindings })),
+    selected: typed.value.placedSignatureByKey(instanceKey(instance)) };
   const run = (maximumWork, maximumCreatedRecords, refuse = false) => {
     const account = createAccount({ ...input.limits.dataflow, maximumWork });
     const work = product.createSpecializationWork({ ...input.limits.instantiation, maximumCreatedRecords }, account);
@@ -259,8 +308,8 @@ export function run(value:boolean):boolean { return take(value); }`, ["run"]);
     && body.root.statements.nodes.length === 2 && body.root.statements.nodes[0].kind === "ExpressionStatement");
   const ready = bodies.find(body => body.body === template.body && body.bindings.kind === "instantiated");
   const target = { body: ready.body, bindings: ready.bindings };
-  const placement = { kind: "endpoint", template: typed.value.placedSignatureOf({ body: template.body, bindings: template.bindings }),
-    selected: typed.value.placedSignatureOf(target) };
+  const placement = { kind: "endpoint", template: typed.value.placedSignatureByKey(instanceKey({ body: template.body, bindings: template.bindings })),
+    selected: typed.value.placedSignatureByKey(instanceKey(target)) };
   const maximumWork = input.limits.dataflow.maximumWork;
   const account = createAccount(input.limits.dataflow);
   const resources = product.createSpecializationWork(input.limits.instantiation, account);
@@ -301,7 +350,7 @@ test("Typed Source retains the actual placed endpoint through selected empty-sco
   const callable = bodies.filter(body => body.root.kind !== "SourceFile" && body.bindings.kind === "parametric");
   assert.equal(callable.length, 2);
   for (const template of callable) {
-    const placed = ready.placedSignatureOf({ body: template.body, bindings: template.bindings });
+    const placed = ready.placedSignatureByKey(instanceKey({ body: template.body, bindings: template.bindings }));
     const own = ready.declarationOf(template.owner).endpoints;
     assert.equal(own.length, 1);
     assert.equal(own[0].body, template.body);
@@ -309,18 +358,18 @@ test("Typed Source retains the actual placed endpoint through selected empty-sco
     assert.equal(placed.signature === table.signatures[template.signature], true);
     const selected = bodies.find(body => body.body === template.body && body.bindings.kind === "instantiated");
     const instantiation = { body: selected.body, bindings: selected.bindings };
-    const replayed = ready.placedSignatureOf(instantiation);
+    const replayed = ready.placedSignatureByKey(instanceKey(instantiation));
     assert.equal(replayed.request.bindings === selected.bindings && replayed.signature === placed.signature, true);
     assert.deepEqual(replayed.request, { ...placed.request, bindings: selected.bindings });
     assert.deepEqual(Object.values(selected.bindings.bindings).map(family => family.length), [0, 0, 0, 0]);
-    assert.equal(ready.placedSignatureOf(instantiation) === replayed, true, "a ready read borrows its completed evidence");
+    assert.equal(ready.placedSignatureByKey(instanceKey(instantiation)) === replayed, true, "a ready read borrows its completed evidence");
   }
   const module = bodies.find(body => body.root.kind === "SourceFile" && body.bindings.kind === "parametric");
-  const execution = ready.placedSignatureOf({ body: module.body, bindings: module.bindings });
+  const execution = ready.placedSignatureByKey(instanceKey({ body: module.body, bindings: module.bindings }));
   assert.equal(execution.request, null);
   assert.equal(execution.signature === table.signatures[module.signature], true);
-  assert.notEqual(ready.placedSignatureOf({ body: callable[0].body, bindings: callable[0].bindings }).signature.id,
-    ready.placedSignatureOf({ body: callable[1].body, bindings: callable[1].bindings }).signature.id);
+  assert.notEqual(ready.placedSignatureByKey(instanceKey({ body: callable[0].body, bindings: callable[0].bindings })).signature.id,
+    ready.placedSignatureByKey(instanceKey({ body: callable[1].body, bindings: callable[1].bindings })).signature.id);
 });
 
 test("Program carries the actual global environment and its intrinsic member origins", async () => {

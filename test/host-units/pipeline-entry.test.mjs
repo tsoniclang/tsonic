@@ -5,7 +5,7 @@ import { createAccount as createDataflowAccount } from "../../packages/host/dist
 import { sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { analysisInput, callableEndWork, checkFormalFieldRequirements, sdkMinimalComputedNameWork } from "./fixtures/front/analysis-input.mjs";
+import { analysisInput, checkFormalFieldRequirements } from "./fixtures/front/analysis-input.mjs";
 import { checkCapturedFieldRefinement, checkDocumentedRefinementWalkthrough, checkNativeRefinementWalkthrough } from "./fixtures/native-refinement-proofs.mjs";
 import { checkDeclaredNullableReferenceStorage, checkSavedReferencePresence } from "./fixtures/saved-reference-presence.mjs";
 import { checkNullableReferenceAliases } from "./fixtures/nullable-reference-alias.mjs";
@@ -16,6 +16,69 @@ import { checkCallShapedComputedDeclarationName, checkComputedDeclarationNames, 
 import { checkCommaSequence, checkCoalescingAssignment, checkOptionalEmbedding, checkLabelledTransfers, checkVoidOperand } from "./fixtures/typed-occurrence-witnesses.mjs";
 
 const createTypedAccount = input => createDataflowAccount(input.limits.dataflow);
+
+test("analysis validates the captured native selection before opening a source body", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal");
+  const original = input.snapshot.nativeFacts;
+  const row = original.carrierHolding[0];
+  const other = { ...row, holding: row.holding === "by-reference" ? "in-place" : "by-reference" };
+  let snapshots = 0;
+  let selections = 0;
+  const snapshot = { ...input.snapshot, get nativeFacts() {
+    selections += 1;
+    return selections === 1 ? { ...original, carrierHolding: [...original.carrierHolding, other] } : original;
+  } };
+  const result = analyzeHostProgram({ ...input, get snapshot() { snapshots += 1; return snapshot; } });
+  assert.equal(result.kind, "refused");
+  assert.deepEqual(result.diagnostics.map(({ code, message }) => [code.name, message]),
+    [["TSONIC_PROJECT_SNAPSHOT_INVALID", "Invalid project snapshot: native-facts-valid."]]);
+  assert.deepEqual([snapshots, selections], [1, 1]);
+});
+
+test("publication borrows the checked declaration list and charges the actual chapter before pulling it", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
+  for (const declarations of [0, 32]) {
+    const aliases = Array.from({ length: declarations }, (_, index) => `export type Alias${index}=boolean;`);
+    const input = analysisInput(fixture, "sdk-minimal", ["export function run(x:boolean):boolean{return x;}", ...aliases].join("\n"));
+    const upstream = createTypedAccount(input);
+    const source = captureSourceBarrier(input);
+    const typed = typeSourceBarrier(input, source.value, upstream);
+    const analysis = analyzeTypedSource(input, typed.value, upstream);
+    assert.equal(analysis.kind, "ok");
+    const checked = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    assert.equal(checked.items.length, 2 + declarations);
+    const modules = typed.value.modules;
+    const guarded = { ...typed.value, modules: { size: modules.size, values: () => ({
+      next: () => assert.fail("a stopped chapter must not be pulled"),
+    }) } };
+    for (const [maximumWork, maximumResultEntries] of [[1, 43], [348, 3]]) {
+      const meter = createDataflowAccount({ maximumWork, maximumResultEntries });
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const result = publishHostProgram(input, guarded, analysis.value, meter);
+        assert.equal(result.kind, "refused");
+        assert.equal(result.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
+      }
+    }
+    Object.defineProperty(checked.items, Symbol.iterator, { configurable: true,
+      value: () => assert.fail("publication must not enumerate an already ordered declaration list") });
+    try {
+      for (const [maximumWork, maximumResultEntries, expected] of [[347, 43, "refused"], [348, 42, "refused"], [348, 43, "ok"]]) {
+        const result = publishHostProgram(input, typed.value, analysis.value, createDataflowAccount({ maximumWork, maximumResultEntries }));
+        assert.equal(result.kind, expected);
+        if (result.kind !== "ok") continue;
+        const indexed = result.value.index.modules.find(row => row.module === checked.module);
+        assert.ok(indexed.items === checked.items);
+        assert.deepEqual(indexed.root, { definition: checked.tree.tsonic.definition, node: checked.tree.id });
+      }
+    } finally { delete checked.items[Symbol.iterator]; }
+  }
+});
 
 for (const library of ["es2024", "sdk-minimal"])
 test(`public Host analysis source barrier captures the complete actual ${library} declaration input before an exported add`, async () => {
@@ -327,8 +390,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
   checkFormalFieldRequirements(summaries, 3, 0);
-  const { measureHostAnalysis } = await import("./fixtures/front/analysis-input.mjs");
-  const { work: exactWork, entries: exactRecords } = await measureHostAnalysis(input);
+  const exactWork = 25559;
+  const exactRecords = 6418;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],

@@ -1,7 +1,6 @@
 import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { measureHostAnalysis } from "./fixtures/front/analysis-input.mjs";
 import { sourceMir } from "./fixtures/source-mir.mjs";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
@@ -117,10 +116,13 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
       .map(point => summary.arena.cells[point.cell].role).filter(role => role.kind === "static").map(role => role.declaration.definition);
     assert.deepEqual(needed, written ? [seed] : []);
   }
-  const { work, entries } = await measureHostAnalysis(input);
+  const work = 37628;
+  const entries = 10466;
   const limits = { maximumWork: work, maximumResultEntries: entries };
   const run = dataflow => analyzeHostProgram({ ...input, limits: { ...input.limits, dataflow } });
-  assert.deepEqual(run(limits), output);
+  const exact = run(limits);
+  assert.equal(exact.kind, "ok");
+  assert.deepEqual(exact, output);
   for (const [field, dimension] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
     const maximum = limits[field] - 1;
     const refused = run({ ...limits, [field]: maximum });

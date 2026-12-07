@@ -441,7 +441,7 @@ test("private Typed geometry uses the actual named extent without publishing the
   const descriptor = captured.value.checked.parentOf(property);
   const body = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
   const instance = { body: checked.body, bindings: body.bindings };
-  const placed = typed.value.placedSignatureOf(instance);
+  const placed = typed.value.placedSignatureByKey(instanceKey(instance));
   assert.equal(placed.request, null);
   assert.equal(typed.value.modules.get(original.module.module).bodies.includes(body), false);
   assert.equal(typed.value.required.entriesByInstance.has(instanceKey(instance)), false);
@@ -679,7 +679,7 @@ test("the first static value demand lowers only its selected initializer", async
       ["unrelated", ""]);
     assert.deepEqual(ready.result.value.constants.map(({ reference, value }) => [nameOf(reference.member), value.value.numerator]),
       [["First.Item", 2n], ["Later.Item", 3n]]);
-    assert.equal(ready.database.stats().find(row => row.name === "evaluateConstant")?.computed, 2);
+    assert.equal(events.filter(([event]) => event === "evaluate").length, 2);
   } finally {
     pipelineWiring.validate.safetyDiagnostics = originalSafety;
     pipelineWiring.lowerMir.lowerToMir = originalLower;

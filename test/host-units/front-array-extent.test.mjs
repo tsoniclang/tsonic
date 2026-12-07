@@ -8,7 +8,7 @@ import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { lowerMirDeps } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
-import { internType, instanceKey, nativeFactsKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
+import { internType, instanceKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
 
@@ -137,7 +137,6 @@ test("selected string extent preserves the primitive source, exact operand and U
   const stringExtent = { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 9007199254740991 };
   const nativeFacts = { ...base.snapshot.nativeFacts, stringExtent };
   assert.deepEqual(verifyNativeFacts(nativeFacts), []);
-  assert.notEqual(nativeFactsKey(nativeFacts), nativeFactsKey(base.snapshot.nativeFacts));
   for (const invalid of [{ maximumCodeUnits: 9007199254740992 }, { unit: "byte" }, { result: "int64" }]) {
     const findings = verifyNativeFacts({ ...nativeFacts, stringExtent: { ...stringExtent, ...invalid } });
     assert.deepEqual(findings.map(row => [row.rule, row.site.field]), [["native-fact-value", "stringExtent"]]);
