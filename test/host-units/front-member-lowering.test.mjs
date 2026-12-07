@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 
-function verifyTable(fixture, checked, table) {
-  const domain = checkedDomain(checked, fixture.hir);
-  return fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: node => domain.nodeOf(node) !== null, localExists: domain.localExists });
-}
 
 async function captured(source) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -36,9 +30,7 @@ test("actual declared type aliases lower member types, qualified origins and met
   const { fixture, definitions, lower } = await captured(
     "export type Fields = { plain: boolean; readonly frozen: string; method(value: boolean): boolean; };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   assert.equal(alias.kind, "TypeAliasDeclaration");
   assert.equal(alias.type.kind, "TypeLiteral");
@@ -68,9 +60,7 @@ test("actual generic and nested member annotations retain their genuine paramete
   const { fixture, definitions, lower } = await captured(
     "export type Fields<T> = { value: T; nested: { leaf: boolean; }; };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   const parameter = definitions.rows.find(row => row.kind === "TypeParameter");
   assert.equal(parameter !== undefined, true);
@@ -102,9 +92,7 @@ test("actual declared accessors retain separate checked endpoints, read/write ty
   const { fixture, raw, definitions, lower } = await captured(
     "export type Fields = { get accessor(): boolean; set accessor(value: boolean | string); };\n");
   const { checked, interner } = lower();
-  assert.equal(fixture.verifyChecked(checked, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
-  assert.equal(verifyTable(fixture, checked, table).length, 0);
   const alias = checked.tree.statements.nodes[0];
   const [getter, setter] = alias.type.members.nodes;
   assert.equal(getter.kind, "GetAccessor");

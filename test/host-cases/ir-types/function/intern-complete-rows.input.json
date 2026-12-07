@@ -1,9 +1,5 @@
 {
   "operation": "intern",
-  "limits": {
-    "maximumWork": 100000,
-    "maximumCreatedRecords": 4
-  },
   "terms": [
     {
       "kind": "primitive",

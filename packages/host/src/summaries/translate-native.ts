@@ -546,7 +546,7 @@ export function translateNativeSummary(account: DataflowAccount, raw: NativeStat
     arena: { cells: cells.cells, producers, projections, boundProducers, origins, boundaries,
       contexts: [{ id: context, receiver, arguments: argumentsOrigins, captures }] },
     parameters, captures: captureRows, result: originsId(raw.result), thrown: originsId(raw.thrown), writes: distinctWrites, retention,
-    callbacks: relations.callbacks, completionCells: relations.completionCells, backing: relations.backing,
+    callbacks: relations.callbacks, completionCells: relations.completionCells,
     suspends: raw.suspends, bindingDependent: raw.bindingDependent,
     concurrentWrites: relations.concurrentWrites, contentsOnReturn: relations.contentsOnReturn,
     contentsOnUnwind: relations.contentsOnUnwind, returns: relations.returns, unwinds: relations.unwinds,

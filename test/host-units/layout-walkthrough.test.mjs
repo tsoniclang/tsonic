@@ -63,28 +63,6 @@ test("a target default carries its selected declaration and its own checked type
   assert.notEqual(ordinarySignature.declaration, first.application.value.declaration);
   const ordinaryMarkers = ordinary.tsonic.core.markers;
   assert.ok(ordinaryMarkers.kind !== "available" || ordinaryMarkers.value.defaultValue === null);
-  const verify = () => fixture.verifyChecked(module, captured.value.types, otherModules,
-    definition => captured.value.descriptions.get(definition)?.generics ?? null);
-  assert.deepEqual(verify(), []);
-  const original = first.defaultValue;
-  const retainedApplication = call.tsonic.application.value;
-  const originalArguments = retainedApplication.typeArguments;
-  const reportsOriginalCall = () => verify().some(row => row.rule === "core-capture-reference"
-    && row.site.kind === "node" && row.site.node.kind === "body" && row.site.node.value.body === first.application.value.occurrence.body
-    && row.site.node.value.node === call.id);
-  try {
-    first.defaultValue = second.defaultValue;
-    assert.ok(reportsOriginalCall());
-    const element = call.typeArguments.nodes[0].typeArguments.nodes[0].tsonic.type;
-    assert.equal(element.kind, "available");
-    assert.notEqual(element.value, original.type.value);
-    first.defaultValue = { typeNode: original.typeNode, type: element };
-    retainedApplication.typeArguments = [element.value];
-    assert.ok(reportsOriginalCall());
-  } finally {
-    first.defaultValue = original;
-    retainedApplication.typeArguments = originalArguments;
-  }
 });
 
 test("WT-7 default construction returns the requested fixed array, not a different same-extent native carrier", async () => {

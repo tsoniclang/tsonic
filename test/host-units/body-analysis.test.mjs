@@ -6741,7 +6741,6 @@ test("actual boolean selection preserves both float64 return paths and exact sca
   assert.deepEqual(pair.summary.parameters.map(row => row.slot), [0, 1, 2].map(index => ({ kind: "parameter", index })));
   assert.deepEqual(pair.facts.origins.activations, []);
   assert.deepEqual(pair.summary.callbacks, []);
-  assert.deepEqual(pair.summary.backing, []);
 });
 
 test("real branch joins and loop backedges retain only definite initialization", () => {

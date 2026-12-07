@@ -43,7 +43,6 @@ test("authored failed type answers retain their original checker roots while act
     assert.deepEqual(node.tsonic.type, failure);
   }
   assert.equal(checked.value.tree.statements.nodes[2].type.tsonic.type.kind, "available");
-  assert.deepEqual(actual.fixture.verifyChecked(checked.value, actual.types), []);
 });
 
 test("type-operator grammar failures keep each actual original cause apart from legal symbol types", async () => {

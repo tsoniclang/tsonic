@@ -73,10 +73,6 @@ function admitProjection(meter: InstantiationMeter, work: number, records: numbe
   return null;
 }
 
-export function admitCheckedProjection(meter: InstantiationMeter, work: number, records: number): InstantiationAllocationStop | null {
-  return admitProjection(meter, work, records);
-}
-
 export function admitProgramReadyRow(resources: ProgramWork, work: number, records: number): InstantiationAllocationStop | null {
   return admitProjection(ProgramWork.state(resources), work, records);
 }

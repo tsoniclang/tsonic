@@ -1,5 +1,4 @@
-import type { BoundProducerId, DefId, NodeRef, OpenBoundaryId, OriginsId, ProjectionPathId, SigId, ValueContextId } from "../ids/contract.js";
-import type { PassingMode } from "../ir-types/contract.js";
+import type { BoundProducerId, DefId, OpenBoundaryId, OriginsId, ProjectionPathId, SigId, ValueContextId } from "../ids/contract.js";
 import type { ErrorValue, UnitRef } from "../diag/contract.js";
 import type { SummaryCallback } from "../snapshot/contract.js";
 import type { OpenBoundaryRef, RelationalArena } from "./arena-data.js";
@@ -20,10 +19,6 @@ export type EscapeTarget =
   | { readonly kind: "callback" | "suspension"; readonly at: RelationalSite }
   | { readonly kind: "external"; readonly boundary: OpenBoundaryId };
 
-export type PointerBackingOperation =
-  | { readonly family: "typed-location";
-      readonly operation: "allocate" | "address-of" | "bind-pointer" | "project-pointer"; readonly at: NodeRef }
-  | { readonly family: "raw-memory"; readonly operation: "reinterpret"; readonly at: NodeRef };
 
 export type EffectPaths =
   | { readonly kind: "complete"; readonly paths: readonly ProjectionPathId[] }
@@ -79,20 +74,10 @@ export interface SummaryRetention {
   readonly into: EscapeTarget;
 }
 
-export interface SummaryBacking {
-  readonly at: SummaryPosition;
-  readonly operation: PointerBackingOperation;
-  readonly pointer: OriginsId;
-  readonly cell: number;
-  readonly use:
-    | { readonly kind: "return" }
-    | { readonly kind: "argument"; readonly callee: SummaryKey; readonly slot: ParameterSlot; readonly passing: PassingMode };
-}
 
 export interface SummaryRelations extends SummaryCompletion {
   readonly callbacks: readonly CallbackExchange[];
   readonly completionCells: readonly SummaryCompletionCell[];
-  readonly backing: readonly SummaryBacking[];
 }
 
 export interface Summary extends SummaryRelations {

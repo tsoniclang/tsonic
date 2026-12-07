@@ -32,7 +32,6 @@ let openedModule;
 let lowerDepsFor;
 let checkedModuleOf;
 let checkedModulesOf;
-let verifyChecked;
 let captureSyntaxOf;
 
 function lowerWithReadyExports(deps, raw) {
@@ -60,7 +59,6 @@ test("written class fields and static blocks retain their own checked roots and 
   const neighbor = findClass("Neighbor");
   const parent = findClass("Parent");
   assert.ok(box && neighbor && parent);
-  assert.deepEqual(verifyChecked(checked, interner), []);
   assert.deepEqual(box.heritageClauses.nodes.map(clause => clause.token), ["ExtendsKeyword", "ImplementsKeyword"]);
   const [extendsClause, implementsClause] = box.heritageClauses.nodes;
   const [extendsBase] = extendsClause.types.nodes;
@@ -94,18 +92,6 @@ test("written class fields and static blocks retain their own checked roots and 
   assert.deepEqual(block.locals.map(row => row.name), ["local"]);
   assert.equal(later.initializer, null);
   assert.equal(later.tsonic.initializer, null);
-  const cross = () => verifyChecked(checked, interner);
-  const originalMembers = box.tsonic.members;
-  box.tsonic.members = [memberDefinition(neighbor.members.nodes[0]), ...originalMembers.slice(1)];
-  assert.ok(cross().some(row => row.rule === "definition-reference"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("own ordered checked members"))));
-  box.tsonic.members = originalMembers;
-  const originalInitializer = first.tsonic.initializer;
-  first.tsonic.initializer = neighbor.members.nodes[0].tsonic.initializer;
-  assert.ok(cross().some(row => row.rule === "body-owner"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("actual syntax initializer"))));
-  first.tsonic.initializer = originalInitializer;
-  assert.deepEqual(cross(), []);
 });
 
 test("a static class-field read uses the actual class value facet without converting its synthetic prototype", async () => {
@@ -141,7 +127,6 @@ test("a static class-field read uses the actual class value facet without conver
   const prototype = inventory.members.find(row => row.readKind === "class-prototype");
   assert.deepEqual(prototype.origins, [{ kind: "class-prototype", declaration: { module: raw.module, node: owner.id }, facet: "value" }]);
   assert.equal(prototype.write.kind, "unavailable");
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("native inferred storage keeps the exact alias of its binding, not its structural shape", () => {
@@ -180,14 +165,6 @@ test("checked inferred storage retains all cell inputs across an ordinary by-val
   const replacement = body.statements.nodes[2].expression.right;
   assert.equal(bound.owner, checked.tree.statements.nodes[0].tsonic.definition);
   assert.deepEqual(bound.sources, [declarationOf(checked).initializer.id, replacement.id]);
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const decoded = structuredClone(checked);
-  assert.deepEqual(verifyChecked(decoded, interner), []);
-  declarationOf(decoded).tsonic.inferredTypeBound.value.sources.pop();
-  assert.deepEqual(verifyChecked(decoded, interner).map(row => row.rule), ["inferred-type-bound"]);
-  const otherRead = body.statements.nodes[1].expression.arguments.nodes[0];
-  declarationOf(decoded).tsonic.inferredTypeBound.value.sources.push(otherRead.id);
-  assert.deepEqual(verifyChecked(decoded, interner).map(row => row.rule), ["inferred-type-bound"]);
 });
 
 test("inferred nominal storage names the selected instance and both original field reads", async () => {
@@ -209,12 +186,6 @@ test("inferred nominal storage names the selected instance and both original fie
   const replacement = conditional.thenStatement.expression.right;
   assert.deepEqual(bound.sources, [binding.initializer.id, replacement.id]);
   assert.equal(bound.owner, box.tsonic.definition);
-  assert.deepEqual(verifyChecked(module, interner), []);
-  bound.owner = pair.tsonic.definition;
-  assert.deepEqual(verifyChecked(module, interner).map(row => row.rule), ["inferred-type-bound"]);
-  bound.owner = box.tsonic.definition;
-  bound.sources[1] = returned.expression.id;
-  assert.deepEqual(verifyChecked(module, interner).map(row => row.rule), ["inferred-type-bound"]);
 });
 
 test("a checked nominal accessor retains independent read and write declaration evidence", async () => {
@@ -260,7 +231,6 @@ test("a checked nominal accessor retains independent read and write declaration 
   }
   assert.equal(receiverOf(value).kind, "declared");
   assert.equal(receiverOf(value).definition, owner.tsonic.definition);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 before(async () => {
@@ -276,7 +246,7 @@ before(async () => {
   ids = await import("../../packages/host/dist/ids/index.js");
   snapshots = await import("../../packages/host/dist/snapshot/index.js");
   ({ packageOf, moduleOf, bundled, projectSnapshot, preparedSource, openAndCapture, openedModule, lowerDepsFor,
-    checkedModuleOf, checkedModulesOf, verifyChecked, captureSyntaxOf } = await loadFrontFixture());
+    checkedModuleOf, checkedModulesOf, captureSyntaxOf } = await loadFrontFixture());
 });
 
 after(async () => {
@@ -311,7 +281,6 @@ test("checked scalar branches retain actual expression and arm identities, inclu
   for (const statements of ["if (flag) return a; else return b;", "if (flag) return a; return b;",
     "if (flag) { return a; } else { return b; }"]) {
     const { checked, interner } = checkedModuleOf(`export function choose(flag: boolean, a: number, b: number): number { ${statements} }`);
-    assert.deepEqual(verifyChecked(checked, interner), []);
     const callable = checked.tree.statements.nodes[0];
     const branch = callable.body.statements.nodes[0];
     assert.equal(branch.kind, "IfStatement");
@@ -407,7 +376,6 @@ test("actual imports retain their qualified B1 bindings without inventing declar
   ]) {
     const actual = checkedModulesOf({ "a.ts": declarations, "b.ts": imported + "\n" });
     const module = actual.modules[1];
-    for (const checked of actual.modules) assert.deepEqual(verifyChecked(checked, actual.interner, actual.modules), [], imported);
     const statement = module.tree.statements.nodes[0];
     assert.equal(statement.kind, "ImportDeclaration");
     assert.deepEqual(statement.tsonic.target, { kind: "available", value: { target: "project", module: actual.modules[0].module } });
@@ -708,19 +676,6 @@ test("layout capture retains the same selected application and authored operands
   assert.deepEqual(constructors.map(item => ids.decodeDefId(item.definition).value.segments.at(-1)),
     [{ name: "", ordinal: 0 }, { name: "", ordinal: 1 }]);
   assert.equal(new Set(constructors.map(item => pair.value.descriptions.get(item.definition).parent)).size, 1);
-  const { verifyHir } = await import("../../packages/host/dist/ir-hir/index.js");
-  const itemNodes = new Map(constructors.map((item, ordinal) => [item.definition, constructors[1 - ordinal].node]));
-  const crossed = { ...pairedModule.module, items: pairedModule.module.items.map(item => ({ ...item, node: itemNodes.get(item.definition) ?? item.node })) };
-  const findings = verifyHir(crossed, {
-    types: types.viewTypes(pair.value.types), moduleOf: module => pair.value.modules.find(row => row.module.module === module)?.module ?? null,
-    bodyPathOf: id => ids.decodeBodyId(id).value, definitionPathOf: id => pair.value.definitionPaths.get(id) ?? null,
-    bindingScopeOf: id => pair.value.descriptions.get(id)?.generics ?? null,
-    bindingScopeAt: ref => pair.value.descriptions.get(ref.kind === "item" ? ref.value.owner : pair.value.checked.bodies.get(ref.value.body)?.owner)?.generics ?? null,
-    nominalOf: pair.value.nominalOf, nativeArrayAnnotationOf: pair.value.nativeArrayAnnotationOf,
-    nodeOf: pair.value.checked.nodeOf, localExists: pair.value.checked.localExists,
-  });
-  assert.equal(findings.filter(row => row.rule === "definition-reference"
-    && row.detail.some(detail => detail.value === "a layout definition retains its exact authored unnamed sibling ordinal")).length, 2);
 });
 
 test("field constructor and offset preserve their independent actual selector slots and checked member identities", async () => {
@@ -788,26 +743,6 @@ test("field constructor and offset preserve their independent actual selector sl
   const parsed = structuredClone(chapter.module);
   const decoded = fixture.hir.indexSyntaxTree(parsed.tree);
   const [decodedField, decodedOffset] = decoded.filter(node => node.kind === "ArrowFunction" && node.tsonic.role === "layout-selector");
-  const source = checked.value;
-  const context = {
-    moduleOf: module => module === parsed.module ? parsed : source.modules.find(row => row.module.module === module)?.module ?? null,
-    types: fixture.types.viewTypes(source.types), bodyPathOf: body => ids.decodeBodyId(body).value,
-    definitionPathOf: definition => source.definitionPaths.get(definition) ?? null,
-    bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
-    bindingScopeAt: position => source.descriptions.get(position.kind === "item" ? position.value.owner
-      : source.checked.bodies.get(position.value.body)?.owner)?.generics ?? null,
-    nominalOf: source.nominalOf, nativeArrayAnnotationOf: source.nativeArrayAnnotationOf,
-    nodeOf: source.checked.nodeOf, localExists: source.checked.localExists,
-  };
-  const selectorFinding = finding => finding.rule === "node-reference"
-    && finding.detail.some(detail => detail.value === "a layout selector retains its actual call, formal and checked storage selection");
-  assert.equal(fixture.hir.verifyHir(parsed, context).some(selectorFinding), false);
-  const member = decodedField.tsonic.member;
-  decodedField.tsonic.member = { ...member, selectedDeclarations: [] };
-  assert.equal(fixture.hir.verifyHir(parsed, context).filter(selectorFinding).length, 1);
-  decodedField.tsonic.member = member;
-  decodedField.tsonic.formal = decodedOffset.tsonic.formal;
-  assert.equal(fixture.hir.verifyHir(parsed, context).filter(selectorFinding).length, 1);
   const invalid = capture(create(`${prefix}
     export const result = field<Header, boolean>({ select: (value: Header) => { return value.payload; },
       fieldlayout: word, byteoffset: 8, bytealignment: 8 });`));
@@ -1880,8 +1815,6 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
   assert.equal(checked.value.checkerDiagnostics === readyRaw.value.checkerDiagnostics, true);
   assert.deepEqual(checked.value.checkerDiagnostics, [checkerDiagnostics[0],
     { ...checkerDiagnostics[1], site: site("make", readyText.indexOf("make")) }]);
-  assert.deepEqual(checked.value.obligations, []);
-  assert.deepEqual(fixture.verifyChecked(checked.value, types), []);
 });
 
 const optionRecord = (policy, changes = {}) => ({ ...Object.fromEntries(optionModule.optionSet(policy).map(option => [option.name, option.value])), ...changes });
@@ -2352,8 +2285,7 @@ test("checkpoint 1: add is opened through the checker and the snapshot, captured
     [0, "a", "parameter", { kind: "item", value: { owner: aDefinition, node: 4 } }, { kind: "available", value: float64 }, true],
     [1, "b", "parameter", { kind: "item", value: { owner: bDefinition, node: 7 } }, { kind: "available", value: float64 }, true]]);
   assert.deepEqual(value.items.map(item => [item.definition, item.node]).sort(), [[aDefinition, 4], [bDefinition, 7], [addDefinition, 1]].sort());
-  assert.deepEqual([value.checkerDiagnostics, value.obligations], [[], []]);
-  assert.deepEqual(verifyChecked(value, interner), []);
+  assert.deepEqual(value.checkerDiagnostics, []);
   // A repeated open, capture and lowering of the same program, through the shared fixture's whole path, gives the same results.
   const again = checkedModuleOf(addSource);
   assert.deepEqual([again.module, again.raw, again.definitions, again.exports, again.checked], [module, raw.value, definitions.value, exported.value, value]);
@@ -2386,7 +2318,6 @@ test("checked prefix and postfix updates retain the same qualified slot for thei
     assert.equal(selected.fact.value.writable, true);
     assert.equal(selected.fact.value.declaration.node, callable.parameters.nodes[0].id);
   }
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 
@@ -2526,7 +2457,6 @@ test("enum definitions retain their nominal owner and only the authored initiali
       }
     }
   }
-  assert.deepEqual(verifyChecked(source.checked, source.interner), []);
 });
 
 test("original checker roots render through the public SDK and survive raw and checked capture with original UTF-16 ranges", async () => {
@@ -2556,7 +2486,6 @@ test("original checker roots render through the public SDK and survive raw and c
   const lowered = lowerWithReadyExports(lowerDepsFor(definitions.value, interner, source), result.value);
   assert.equal(lowered.kind, "ok");
   assert.equal(lowered.value.checkerDiagnostics === result.value.checkerDiagnostics, true);
-  assert.deepEqual(verifyChecked(lowered.value, interner), []);
   for (const maximum of [0, 1, 2, 3, 4]) {
     const limited = captureSingleModule(front, { ...opened.deps, navigationCapture: { ...navigationCapture, maximumCapturedFactsPerModule: maximum } }, opened.program, opened.module);
     assert.equal(limited.kind, "refused");
@@ -2693,7 +2622,6 @@ test("the checker diagnostic adapter preserves actual related records, source ow
 test("a genuine authored null and checked undefined parameter retain one native absence type without a fabricated literal tag", async () => {
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const actual = checkedModuleOf("export function absent() { return null; }\nexport function identity(value: undefined): undefined { return value; }\n");
-  assert.deepEqual(verifyChecked(actual.checked, actual.interner), []);
   const [absent, identity] = actual.checked.tree.statements.nodes;
   const returned = absent.body.statements.nodes[0].expression;
   assert.equal(returned.kind, "NullKeyword");
@@ -2719,7 +2647,6 @@ for (const [authored, type, expected] of [
   test(`real checked ${authored} retains its literal value separately from the SDK-selected base type`, async () => {
     const types = await import("../../packages/host/dist/ir-types/index.js");
     const actual = checkedModuleOf(`export function value(input: ${type} = ${authored}): ${type} { return ${authored}; }\n`);
-    assert.deepEqual(verifyChecked(actual.checked, actual.interner), []);
     const callable = actual.checked.tree.statements.nodes[0];
     const body = actual.checked.bodies.find(candidate => candidate.body === callable.tsonic.body);
     const returned = body.root.statements.nodes[0].expression;
@@ -2750,7 +2677,6 @@ test("real intrinsic annotations preserve checked types and distinguish void fro
   const source = entries.map(([keyword], index) => `export function identity${index}(value: ${keyword}): ${keyword} { return value; }`).join("\n") +
     "\nexport function nothing(): void {}\nexport function stop(): void { return; }\n";
   const captured = checkedModuleOf(source);
-  assert.deepEqual(verifyChecked(captured.checked, captured.interner), []);
   assert.deepEqual(captured.checked.checkerDiagnostics, []);
   const nodes = hir.indexSyntaxTree(captured.checked.tree);
   const functions = nodes.filter(node => node.kind === "FunctionDeclaration");
@@ -2791,7 +2717,6 @@ test("callable values retain real signatures and direct recursive calls retain t
   const types = await import("../../packages/host/dist/ir-types/index.js");
   const source = "export function left(n: number): number { return right(n); }\nexport function right(n: number): number { return left(n); }\n";
   const captured = checkedModuleOf(source);
-  assert.deepEqual(verifyChecked(captured.checked, captured.interner), []);
   const nodes = hir.indexSyntaxTree(captured.checked.tree);
   const functions = nodes.filter(node => node.kind === "FunctionDeclaration");
   assert.deepEqual(functions.map(node => node.name.text), ["left", "right"]);
@@ -2935,8 +2860,6 @@ test("await completions belong to their own operands and callable bodies keep th
   assert.deepEqual(raw.checkerDiagnostics, []);
   const library = lower(captured.find(entry => entry.module !== snapshot.entryPoint).raw).value;
   const checked = lower(raw).value;
-  const verify = () => fixture.verifyChecked(checked, interner, [library]);
-  assert.deepEqual(verify(), []);
   const [load, plain, values] = checked.tree.statements.nodes;
   const owners = [load, plain, values].map(node => checked.bodies.find(body => body.root === node.body));
   assert.deepEqual(owners.map(body => body.suspension?.kind ?? null), ["async", null, "generator"]);
@@ -2946,17 +2869,8 @@ test("await completions belong to their own operands and callable bodies keep th
   assert.notEqual(channel.type, immediate);
   assert.deepEqual(channel.component.path, [{ kind: "result", signature: load.tsonic.signatures[0].signature },
     { kind: "argument-place", index: 0 }]);
-  const saved = channel.component.root;
-  channel.component.root = { kind: "item", value: { owner: plain.tsonic.definition, node: plain.id } };
-  assert.deepEqual(verify().map(row => row.rule), ["body-owner"]);
-  channel.component.root = saved;
+  assert.deepEqual(channel.component.root, { kind: "item", value: { owner: load.tsonic.definition, node: load.id } });
   assert.equal(values.asteriskToken.kind, "AsteriskToken");
-  for (const body of owners) {
-    const original = body.suspension;
-    body.suspension = original === null ? owners[0].suspension : null;
-    assert.deepEqual(verify().map(row => row.rule), ["body-owner"]);
-    body.suspension = original;
-  }
   const awaits = load.body.statements.nodes.map(statement => statement.expression);
   const [asyncHeader, ...sites] = raw.protocols;
   assert.deepEqual(asyncHeader.node, { module: snapshot.entryPoint, node: load.id });
@@ -2986,10 +2900,6 @@ test("await completions belong to their own operands and callable bodies keep th
   assert.equal(first.tsonic.views.read.value, sameType.tsonic.views.read.value);
   assert.notEqual(first.tsonic.views.read.value, first.expression.tsonic.value.views.read.value);
   assert.notEqual(first.tsonic.views.read.value, second.tsonic.views.read.value);
-  const selected = first.tsonic.protocol;
-  first.tsonic.protocol = { kind: "available", value: { ...selected.value, completion: second.tsonic.views.read.value } };
-  assert.deepEqual(verify().map(row => row.rule), ["protocol-kind"]);
-  first.tsonic.protocol = selected;
   const [original, peer] = awaitSites;
   const crossed = changes => ({ ...raw, protocols: raw.protocols.map(row => row !== original ? row
     : { ...row, fact: { kind: "available", value: { ...row.fact.value, ...changes } } }) });
@@ -3055,16 +2965,6 @@ test("await routes keep independently checked native, immediate and structural s
   assert.deepEqual(rows.map(row => row.route.kind), ["native-promise", "immediate", "thenable", "thenable"]);
   assert.equal(new Set(rows.map(row => row.completion)).size, 1);
   assert.notDeepEqual(rows[2].route.member, rows[3].route.member);
-  const parsed = structuredClone(source);
-  const findings = () => fixture.verifyChecked(parsed, interner, [library], undefined, source).map(row => row.rule);
-  assert.deepEqual(findings(), []);
-  const candidate = select(parsed);
-  for (const [position, crossed] of [[0, candidate[1].route], [1, candidate[0].route], [2, candidate[3].route]]) {
-    const original = candidate[position].route;
-    candidate[position].route = crossed;
-    try { assert.deepEqual(findings(), ["protocol-kind"]); }
-    finally { candidate[position].route = original; }
-  }
 });
 
 test("async completion follows the actual Promise argument of its own signature", async () => {
@@ -3653,7 +3553,6 @@ test("Checked indexed assignment retains its actual receiver and key, and reject
       return values[index];
     }
   `);
-  assert.deepEqual(verifyChecked(checked, interner), []);
   const selected = checked.tree.statements.nodes[1].body.statements.nodes[0].expression;
   const target = selected.left;
   assert.equal(target.tsonic.role, "assignment-target");
@@ -3666,10 +3565,6 @@ test("Checked indexed assignment retains its actual receiver and key, and reject
   assert.equal(read.tsonic.role, "value");
   assert.deepEqual(read.tsonic.origins, target.tsonic.origins);
   assert.equal(read.tsonic.value.views.read.value, target.tsonic.place.value.write.value);
-  const crossed = structuredClone(checked);
-  const other = crossed.tree.statements.nodes[1].body.statements.nodes[0].expression;
-  other.left.tsonic.place.value.step.expression = other.right.id;
-  assert.equal(verifyChecked(crossed, interner).some(finding => finding.rule === "place-access-base-in-receiver"), true);
 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -3802,7 +3697,6 @@ test("real checked variables retain separate initializer executions, actual loca
   assert.deepEqual(b.initializer.tsonic.resolution, { kind: "local", local: { body: functionBody.body, local: 0 } });
   const nested = checked.bodies.find(body => body.root.kind === "Block" && body.params.length === 0);
   assert.deepEqual(nested.captures, [{ body: functionBody.body, local: 3 }]);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("K-3313.1: parameters target their body-local slot and keep their qualified item identity; functions, nested ones too, target their definition; a captured outer parameter resolves to its owner's local and is recorded as a capture", async () => {
@@ -3830,7 +3724,6 @@ test("K-3313.1: parameters target their body-local slot and keep their qualified
     [outerBody, [], [innerBody], [["a", { kind: "item", value: { owner: aDefinition, node: definitions.rows[2].node } }]]],
     [innerBody, [{ body: outerBody, local: 0 }], [], [["b", { kind: "item", value: { owner: bDefinition, node: definitions.rows[4].node } }],
       ["a", { kind: "item", value: { owner: aDefinition, node: definitions.rows[2].node } }]]]].sort());
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 // K-3313.2: core facts and passing come from the explicitly closed inventory. Expectations written before the run.
@@ -3961,7 +3854,6 @@ test("checked lowering retains the authored debugger leaf without replacing it w
   assert.equal(empty.kind, "EmptyStatement");
   assert.deepEqual(retained, source);
   assert.deepEqual(retainedEmpty, empty);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 test("checked expression assembly consumes a constructed 20000-parenthesis domain without source-depth recursion", async () => {
@@ -5392,21 +5284,6 @@ test("Checked closures own exact callable roots, formal slots and lexical captur
   }
   assert.notEqual(arrow.parameters.nodes[0].id, named.parameters.nodes[0].id);
   assert.notEqual(arrow.body.id, named.body.id);
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const parsed = structuredClone(checked);
-  assert.deepEqual(verifyChecked(parsed, interner), []);
-  const [parsedFirst, parsedSecond] = parsed.tree.statements.nodes[1].body.statements.nodes;
-  const firstClosure = parsedFirst.expression.arguments.nodes[0];
-  const peer = parsedSecond.expression.arguments.nodes[0];
-  const originalRead = firstClosure.tsonic.views.read;
-  firstClosure.tsonic.views.read = peer.tsonic.views.read;
-  assert.equal(verifyChecked(parsed, interner).some(row => row.rule === "candidate-endpoints"), true);
-  firstClosure.tsonic.views.read = originalRead;
-  firstClosure.tsonic.captures = [];
-  assert.equal(verifyChecked(parsed, interner).some(row => row.rule === "capture-owner"), true);
-  firstClosure.tsonic.body = peer.tsonic.body;
-  assert.throws(() => verifyChecked(parsed, interner),
-    /A checked parameter domain requires its actual checked callable, declarations and parameter locals/);
   const fixture = await loadFrontFixture();
   for (const [text, codes] of [[source, []], [source.replace("value !== flag", "value !== missing"), [2304]]]) {
     const captured = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", text, ["start"]));
@@ -5442,12 +5319,6 @@ test("Checked destructuring owns real leaf storage, not a synthetic container lo
     assert.deepEqual(element.tsonic.declaration, { kind: "local", local: { body: body.body, local: local.id } });
     assert.deepEqual(local.checkerSlot, element.tsonic.declaredType);
   }
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const parsed = structuredClone(checked);
-  assert.deepEqual(verifyChecked(parsed, interner), []);
-  const [borrowed, crossed] = parsed.tree.statements.nodes[1].body.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes;
-  crossed.tsonic.declaration = borrowed.tsonic.declaration;
-  assert.deepEqual(verifyChecked(parsed, interner).map(row => row.rule), ["binding-capture-owner", "local-reference"]);
 });
 
 test("a checked object pattern keeps its selector, local and default execution independently qualified", async () => {
@@ -5477,11 +5348,6 @@ test("a checked object pattern keeps its selector, local and default execution i
   assert.deepEqual(body.nestedBodies, [nested.body]);
   assert.deepEqual(nested.captures, [{ body: body.body, local: body.locals[1].id }]);
   assert.equal(checked.bodies.some(row => row.root === declaration.initializer), false);
-  assert.deepEqual(verifyChecked(checked, interner), []);
-  const wrong = { ...checked, bodies: checked.bodies.map(row => row === nested
-    ? { ...row, root: start.body.statements.nodes[1].expression } : row) };
-  assert.equal(verifyChecked(wrong, interner).some(row => row.rule === "body-owner"
-    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("a binding default retains"))), true);
 });
 
 test("an inline object annotation earns the same source holding as an authored alias", async () => {
@@ -5492,7 +5358,6 @@ test("an inline object annotation earns the same source holding as an authored a
     const { checked, interner } = checkedModuleOf(
       `${prefix} export function get(source: ${annotation}): boolean { return source.field; }`,
     );
-    assert.deepEqual(verifyChecked(checked, interner), []);
     const callable = checked.tree.statements.nodes.at(-1);
     const body = checked.bodies.find(row => row.root === callable.body);
     const nodes = hir.indexSyntaxTree(checked.tree);
@@ -5786,7 +5651,6 @@ test("K-3341 nested bodies: zero, one and many direct children in preorder, as t
   assert.deepEqual(nested.get(body(["outer", "two"])), [body(["outer", "two", "inner"])]);
   for (const leaf of [["lone"], ["outer", "one"], ["outer", "two", "inner"]]) assert.deepEqual(nested.get(body(leaf)), []);
   assert.equal(checked.bodies.length, 6);
-  assert.deepEqual(verifyChecked(checked, interner), []);
 });
 
 // K-3341: the first refusal stops capture before any further read. In `pick`, the facts are admitted in this order: the signature

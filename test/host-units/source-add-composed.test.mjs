@@ -659,7 +659,6 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   const source = `export function add(a: number, b: number)${resultAnnotation} { return a + b; }\n`;
   const { checked, interner, typeWork, module, snapshot } = fixture.checkedModuleOf(source);
   const { types, hir } = fixture;
-  assert.deepEqual(fixture.verifyChecked(checked, interner), [], "the actual checked source passes HIR");
   const nodes = hir.indexSyntaxTree(checked.tree);
   const domain = checkedDomain(checked, hir);
   const items = new Map(checked.items.map(item => [item.definition, nodes[item.node]]));

@@ -73,8 +73,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
               ?? fail("A selected execution requires its actual stable Facts projection."));
           }
         }
-        bodies.push({ ...common, kind: "selected", mirLocalCount: mir.locals.length, mirConstantCount: mir.constants.length,
-          mirPlaceCount: mir.places.length, mirBlockCount: mir.blocks.length });
+        bodies.push({ ...common, kind: "selected" });
         published.push({ kind: "selected", instance, tir, mir, observations, facts });
       }
       const placed = typed.placedSignatureOf(instance);
@@ -124,7 +123,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
   modules.sort((left, right) => compareText(left.module, right.module));
   const selectedNativeFactsKey = nativeFactsKey(inputs.snapshot.nativeFacts);
   const index: ProgramIndex = {
-    schema: 1, nativeFactsKey: selectedNativeFactsKey, rootPackage: inputs.snapshot.source.input.packages.rootPackage,
+    nativeFactsKey: selectedNativeFactsKey, rootPackage: inputs.snapshot.source.input.packages.rootPackage,
     packages: inputs.snapshot.source.input.packages.packages.map(record => ({ id: record.id, name: record.name,
       packageRoot: record.packageRoot, sourceRoot: record.sourceRoot,
       dependencies: record.dependencies.flatMap(dependency => dependency.resolved === null ? [] : [dependency.resolved]).sort(compareText), exports: record.exports })),

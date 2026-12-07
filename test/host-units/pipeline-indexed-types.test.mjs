@@ -668,36 +668,6 @@ test("Stage 3 preserves the actual mutable and readonly array declarations witho
   for (const alias of [mutable, immutable])
     assert.equal(module.bodies.some(body => body.tir.owner === alias.tsonic.definition), false);
 
-  const lower = pipelineWiring.front.lowerModule;
-  for (const field of ["type", "referencedDefinitions", "in-place-declaration", "nativeArrayAnnotationOf"]) {
-    let crossed = false;
-    try {
-      pipelineWiring.front.lowerModule = (...arguments_) => {
-        const checked = lower(...arguments_);
-        if (checked.kind !== "ok" || checked.value.module.module !== snapshot.entryPoint) return checked;
-        const [plain, readonly] = checked.value.module.tree.statements.nodes;
-        crossed = true;
-        if (field === "nativeArrayAnnotationOf")
-          return { ...checked, value: { ...checked.value, nativeArrayAnnotationOf: () => null } };
-        if (field === "in-place-declaration") {
-          const proof = checked.value.nativeArrayAnnotationOf(readonly.type.id);
-          assert.ok(proof);
-          const declarations = readonly.type.tsonic.referencedDefinitions;
-          assert.notEqual(declarations === proof.declarations, true);
-          declarations[0] = plain.type.tsonic.referencedDefinitions[0];
-          assert.deepEqual(proof.declarations, [expected[1]]);
-          return checked;
-        }
-        assert.notDeepEqual(readonly.type.tsonic[field], plain.type.tsonic[field]);
-        readonly.type.tsonic[field] = plain.type.tsonic[field];
-        return checked;
-      };
-      assert.throws(() => analyzeHostProgram(input), /actual Front checked module failed its owning HIR verification barrier: type-reference/u);
-      assert.equal(crossed, true);
-    } finally {
-      pipelineWiring.front.lowerModule = lower;
-    }
-  }
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
@@ -712,8 +682,7 @@ test("Stage 3 preserves the actual mutable and readonly array declarations witho
   const actual = [typedMutable.type, typedReadonly.type.type];
   const authored = [checkedMutable.type, checkedReadonly.type.type];
   for (const [index, type] of actual.entries()) {
-    const original = captured.value.nativeArrayAnnotationOf(snapshot.entryPoint, authored[index].id);
-    assert.deepEqual(type.tsonic.declarations, original.declarations);
+    assert.deepEqual(type.tsonic.declarations, authored[index].tsonic.referencedDefinitions);
     assert.equal(fixture.types.readType(captured.value.types, type.tsonic.type).readonly, index === 1);
   }
 });
@@ -912,12 +881,8 @@ test("a checked mapped tuple key retains its own native narrowing through Types 
   assert.equal(mapped.type.kind, "IndexedAccessType");
   const projection = mapped.type.indexType.tsonic.type;
   assert.equal(projection.kind, "available");
-  const published = fixture.types.exportTypes(result.value.types, input.limits.instantiation);
-  assert.equal(published.kind, "complete");
-  const { table, types } = published.value;
-
-  const terms = table.terms;
-  const index = terms[types[projection.value]];
+  const { terms } = fixture.types.viewTypes(result.value.types);
+  const index = terms[projection.value];
   assert.equal(index.kind, "projection");
   assert.equal(index.projection.kind, "substitution");
   assert.deepEqual(terms[index.source], { kind: "param", parameter: mapped.typeParameter.tsonic.parameter.declaration });

@@ -20,7 +20,7 @@ export async function applySummaryCases(suite) {
   const simple = () => {
     const summary = { key: { kind: "body", execution: execution("callee") }, signature: 0, arena: arena(), parameters: [], captures: [],
       result: 0, thrown: 0, writes: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
-      returns: true, unwinds: false, retention: [], callbacks: [], completionCells: [], backing: [], suspends: false, bindingDependent: false,
+      returns: true, unwinds: false, retention: [], callbacks: [], completionCells: [], suspends: false, bindingDependent: false,
       initialization: { cells: [], events: [], conditions: [no(), yes()], points: [{ kind: "return" }],
         rows: [{ point: 0, cell: null, condition: 0 }] } };
     return { summary, callee: structuredClone(summary.key), at: { execution: execution("caller"), point: { block: 0, statement: 0 } },
@@ -57,8 +57,6 @@ export async function applySummaryCases(suite) {
     { kind: "unknown", subject: reference(source, 1), boundary: { owner: { kind: "summary", key: source.key }, boundary: 0 },
       signatures: [0], constraint: null, invocationOnly: false }];
     source.completionCells = [{ exit: "return", value: 4, cell: 3, path: null }];
-    source.backing = [{ at, operation: { family: "typed-location", operation: "address-of", at: { body: body("callee"), node: 7 } },
-      pointer: 4, cell: 3, use: { kind: "return" } }];
     source.initialization = { cells: [0, 1], events: [{ kind: "callback", subject: reference(source, 0), exit: "return" }],
       conditions: [no(), yes(), { alternatives: [[0]] }], points: [
         { kind: "need", at, cell: 1, witness: { read: { kind: "body", value: { body: body("callee"), node: 5 } }, via: [] } },
@@ -124,8 +122,6 @@ export async function applySummaryCases(suite) {
     assert.equal(applied.callbacks[1].application, null);
     assert.equal(applied.callbacks[1].source.constraint, null);
     assert.equal(applied.completionCells[0].cell.same.cell, 3);
-    assert.equal(applied.backing[0].source.operation, input.summary.backing[0].operation);
-    assert.equal(applied.backing[0].cell, applied.completionCells[0].cell);
     assert.equal(applied.retention[0].value.value.origins, 3);
     assert.equal(applied.retention[0].source.at, input.summary.retention[0].at);
     assert.deepEqual(input, before);
@@ -177,7 +173,7 @@ export async function applySummaryCases(suite) {
         value.summary.callbacks[0].subject.owner.key.execution.provided = 0; },
       value => { value.summary.callbacks[0].subject.producer = 50; },
       value => { value.summary.callbacks[0].handle.producer = 50; },
-      value => { value.summary.completionCells[0].cell = 50; }, value => { value.summary.backing[0].cell = 50; },
+      value => { value.summary.completionCells[0].cell = 50; },
       value => { value.summary.contentsOnReturn[0].value = 50; },
       value => { value.summary.captures.push({ index: 1, reads: { kind: "complete", paths: [] }, writes: { kind: "complete", paths: [] } }); },
       value => { value.summary.parameters.push({ slot: { kind: "parameter", index: 5 }, reads: { kind: "complete", paths: [0] }, writes: { kind: "complete", paths: [] } }); },
@@ -221,7 +217,6 @@ export async function applySummaryCases(suite) {
       value => { value.initialization.points[0].witness.read.value.node = 6; },
       value => { value.initialization.rows[0].condition = 1; },
       value => { value.completionCells[0].cell = 2; },
-      value => { value.backing[0].operation.operation = "allocate"; },
       value => { value.returns = false; }, value => { value.unwinds = false; },
       value => { value.suspends = true; }, value => { value.bindingDependent = true; },
     ]) {

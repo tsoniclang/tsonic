@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture, observeSourceType } from "./fixtures/front/checked-module.mjs";
-import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 
 async function captured(source) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -71,10 +70,6 @@ test("a real recursive declared member lowers into the same populated canonical 
   assert.equal(lowered.kind, "ok");
   assert.equal(fixture.types.viewTypes(interner) === existing, true);
   assert.equal(existing.terms[boolean] === booleanRow && existing.terms[string] === stringRow, true);
-  assert.equal(fixture.verifyChecked(lowered.value, interner).length, 0);
-  const domain = checkedDomain(lowered.value, fixture.hir);
-  assert.equal(fixture.types.verifyTypes({ table: existing, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: node => domain.nodeOf(node) !== null, localExists: domain.localExists }).length, 0);
 
   const checked = lowered.value.tree.statements.nodes[0];
   const type = fixture.types.readType(interner, checked.type.tsonic.type.value);

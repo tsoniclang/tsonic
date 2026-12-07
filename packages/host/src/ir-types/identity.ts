@@ -262,4 +262,3 @@ function typeIdentity(value: IdentityValue): string {
 export const typeTermKey = (value: TypeTerm): string => typeIdentity(term(value));
 export const typeSignatureKey = (value: Signature | SignatureInput): string => typeIdentity(signature(value));
 export const typeMemberKey = (value: MemberKey): string => typeIdentity(memberKey(value));
-export const typeMemberOriginKey = (value: MemberOrigin): string => typeIdentity(origin(value));

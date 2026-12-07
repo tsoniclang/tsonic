@@ -1,4 +1,4 @@
-import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, PrefixOperatorOf, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, VerifyHir, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
+import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, PrefixOperatorOf, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, WalkCheckedModuleExecution, WalkSyntaxTree } from "./contract.js";
 import { childrenOfSyntax as children, iterateChildrenOfSyntax as iterateChildren, iterateSyntaxChildEdges as iterateEdges } from "./children.js";
 import type { IterateFunctionHeaderSlots, IterateParameterHeaderSlots, IterateSourceFileHeaderSlots, IterateSyntaxChildSlots,
   PrepareFunctionHeader, PrepareSourceFileHeader, PrepareSyntaxArgumentList, PrepareSyntaxStructure } from "./contract.js";
@@ -7,18 +7,17 @@ import { iterateFunctionHeaderSlots as functionSlots, iterateParameterHeaderSlot
   prepareFunctionHeader as functionShape, prepareSourceFileHeader as sourceFileShape, prepareSyntaxStructure as structure } from "./children.js";
 import { checkedResultLiteralOf as resultLiteral, checkedContextualTupleAssertionOf as contextualTupleAssertion, indexSyntaxTree as index, unparenthesizedExpression as unparenthesized,
   visitCheckedInferredTupleProducts as visitInferredTupleProducts,
-  walkCheckedModuleExecution as walkExecution, walkSyntaxForest as walkForest, walkSyntaxTree as walk } from "./walk.js";
+  walkCheckedModuleExecution as walkExecution, walkSyntaxTree as walk } from "./walk.js";
 import { prepareSyntaxArgumentList as argumentList } from "./control-slots.js";
 import type { CheckedResultLiteralOf, CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
-import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
-import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
-import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
+import type { PrepareSyntaxCopy } from "./contract.js";
+import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
-import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf, verifyHir as verify } from "./verify.js";
+import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf } from "./operators.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyOrdinal,
   checkedCallableBodyOf as callableBody, checkedClosedClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
@@ -120,17 +119,11 @@ export const prepareSourceFileHeader: PrepareSourceFileHeader = sourceFileShape;
 export const indexSyntaxTree: IndexSyntaxTree = index;
 export const walkSyntaxTree: WalkSyntaxTree = walk;
 export const walkCheckedModuleExecution: WalkCheckedModuleExecution = walkExecution;
-export const walkSyntaxForest: WalkSyntaxForest = walkForest;
-export const copySyntaxForest: CopySyntaxForest = copyForest;
 export const prepareSyntaxCopy: PrepareSyntaxCopy = prepareCopy;
-export const copyCheckedModule: CopyCheckedModule = copyModule;
-export const copyCheckedContent: CopyCheckedContent = copyContent;
-export const projectCheckedContent: ProjectCheckedContent = projectContent;
 export const unparenthesizedExpression: UnparenthesizedExpression = unparenthesized;
 export const checkedResultLiteralOf: CheckedResultLiteralOf = resultLiteral;
 export const checkedContextualTupleAssertionOf: CheckedContextualTupleAssertionOf = contextualTupleAssertion;
 export const visitCheckedInferredTupleProducts: VisitCheckedInferredTupleProducts = visitInferredTupleProducts;
-export const verifyHir: VerifyHir = verify;
 export const deriveDeclarationScopes: DeriveDeclarationScopes = declarationScopes;
 export const readSyntaxBindingScope: ReadSyntaxBindingScope = syntaxBindingScope;
 export const binaryOperatorOf: BinaryOperatorOf = operatorOf;

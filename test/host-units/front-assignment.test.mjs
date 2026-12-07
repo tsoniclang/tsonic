@@ -57,7 +57,6 @@ test("actual SDK plain assignment storage retains its expression, writable type 
   assert.equal(selected.writable, true);
   assert.equal(selected.symbol !== null, true);
   const { checked, types } = lower();
-  assert.equal(fixture.verifyChecked(checked, types).length, 0);
   const actual = checked.tree.statements.nodes[0];
   const expression = actual.parameters.nodes[1].initializer.expression;
   assert.equal(expression.tsonic.role, "assignment");

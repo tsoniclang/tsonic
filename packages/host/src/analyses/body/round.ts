@@ -2831,7 +2831,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     returns, unwinds: unwindAssigned !== null,
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },
-    completionCells: projectedCells?.results ?? [], backing: [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
+    completionCells: projectedCells?.results ?? [], suspends: suspensionFacts.length !== 0, bindingDependent: tir.dependence === "binding-dependent" };
   const completed = formedHandles === null && receivedHandles === null ? null
     : recordHandleCompletions(deps, mir, summary, formedHandles, receivedHandles, localSubjects, initializationPoints, initializationState, boundarySlots, calledSlot,
       local => capturedLocals.get(local)?.cell ?? staticCell(local),

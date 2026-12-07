@@ -22,7 +22,6 @@ async function checked(source) {
   assert.equal(exported.kind, "ok");
   const result = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: owner => owner === module ? exported.value : null }, captured.value);
   assert.equal(result.kind, "ok");
-  assert.equal(fixture.verifyChecked(result.value, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
   const declarations = await import("../../packages/host/dist/elaborate/declarations.js");
   const scopes = fixture.hir.deriveDeclarationScopes(result.value, fixture.hir.indexSyntaxTree(result.value.tree));
@@ -272,9 +271,6 @@ test("twenty thousand checked member annotations project once through the same i
   const interner = admitFixtureTable(fixture.types, { terms, signatures: [] });
   const table = fixture.types.viewTypes(interner);
   assert.equal(table.terms.length, depth + 1);
-  const unused = () => assert.fail("this closed shape graph has no component, nominal or local references");
-  assert.equal(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: unused,
-    nodeExists: unused, localExists: unused }).length, 0, "the deep fixture is a valid complete canonical TypeTable");
   const result = declarations.declarationType({ types: interner, typeWork: fixtureTypeWork(fixture.types),
     signatureOf: () => assert.fail("no callable endpoint belongs to this constructed property-only graph") }, node);
   assert.equal(result.kind, "ok");

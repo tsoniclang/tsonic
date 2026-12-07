@@ -297,12 +297,6 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     if (cell.kind === "discarded-completion" && cell.exit === row.exit) continue;
     completionCells.push({ source: row, value: pick(values.value.origins, row.value), cell: located(cell) });
   }
-  const backing: AppliedSummary["backing"][number][] = [];
-  for (const row of source.backing) {
-    const stop = grow(limits);
-    if (stop !== null) return stop;
-    backing.push({ source: row, pointer: pick(values.value.origins, row.pointer), cell: located(pick(cells, row.cell)) });
-  }
   const initialized: BoundInitializationCell[] = [];
   for (const cell of source.initialization.cells) {
     const stop = grow(limits);
@@ -324,5 +318,5 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     events: input.events, contexts,
     result: pick(values.value.origins, source.result), thrown: pick(values.value.origins, source.thrown), writes: history.value,
     concurrentWrites: concurrent.value, contentsOnReturn: returned.value, contentsOnUnwind: unwound.value,
-    parameters, captures, callbacks, retention, completionCells, backing, initialization: initialization.value } };
+    parameters, captures, callbacks, retention, completionCells, initialization: initialization.value } };
 }

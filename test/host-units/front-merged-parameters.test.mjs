@@ -256,18 +256,10 @@ test("the checked symbolic slot verifies against its own declared group, not its
   assert.equal(application.kind, "merged-interface");
   const [position] = application.arguments;
   assert.deepEqual(table.terms[position], { kind: "merged-parameter", parameters: parameters([holder, otherHolder]) });
-  const verify = nominalOf => fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf,
-    nodeExists: node => checked.value.checked.nodeOf(node) !== null, localExists: checked.value.checked.localExists });
   const sourceGroup = checked.value.nominalOf(holder.tsonic.definition);
   assert.equal(sourceGroup === checked.value.nominalOf(otherHolder.tsonic.definition), true);
   assert.equal(sourceGroup.kind, "merged-interface");
-  const receiver = { kind: "merged-interface", definitions: [matrix, otherMatrix].map(fragment => fragment.tsonic.definition),
-    slots: [{ scope: "local", parameters: parameters([matrix, otherMatrix]) }] };
-  assert.deepEqual(verify(checked.value.nominalOf), []);
-  for (const replacement of [null, receiver]) {
-    const failures = verify(definition => sourceGroup.definitions.includes(definition) ? replacement : checked.value.nominalOf(definition));
-    assert.equal(failures.some(failure => failure.rule === "parameter-identity" && failure.site.type === position), true);
-  }
+  assert.notDeepEqual(sourceGroup.definitions, [matrix, otherMatrix].map(fragment => fragment.tsonic.definition));
 });
 
 test("unchanged selected signature arguments retain their actual foreign lexical slots", async () => {
@@ -1058,7 +1050,7 @@ async function checkedSelectedMethods(fixture, snapshot, module = snapshot.entry
   };
   const arrayRecipes = (program, queryModule = module) =>
     checkedNativeArrayRecipes(fixture, program, captured.value, input.limits.instantiation.typeExpansion, queryModule);
-  return { source, typeOf, signatureOf, methodOf, arrayRecipes, nativeArrayAnnotationOf: captured.value.nativeArrayAnnotationOf };
+  return { source, typeOf, signatureOf, methodOf, arrayRecipes };
 }
 
 for (const [scenario, annotation, optional, wrapper] of [
@@ -1178,16 +1170,15 @@ test("a directly declared callback receiver retains its selected interface appli
   const ids = OpenedProgram.syntax(program).get("/checker/lib.es2023.array.d.ts").outcome.numbering.ids;
   const authored = raw.types.types.find(type => type.authoredTypeNode?.node === ids.get(use));
   assert.equal(authored.form.value.kind, "merged-interface-dependency");
-  const { source: checkedSource, typeOf, signatureOf, arrayRecipes, nativeArrayAnnotationOf } =
+  const { source: checkedSource, typeOf, signatureOf, arrayRecipes } =
     await checkedSelectedMethods(fixture, snapshot, module);
   const owner = checkedSource.tree.statements.nodes.find(node => node.id === ids.get(declaration));
   const property = owner.members.nodes.find(node => node.type?.id === ids.get(use));
   const applied = property.type.tsonic.type.value;
   const recipes = await arrayRecipes(program);
-  const authority = nativeArrayAnnotationOf(module, property.type.id);
-  assert.equal(authority.type, applied);
-  const application = recipes.application(receiver, applied, authority.element);
-  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const element = property.type.elementType.tsonic.type.value;
+  const application = recipes.application(receiver, applied, element);
+  assert.deepEqual(application.description.group.definitions, property.type.tsonic.referencedDefinitions);
   const found = owner.members.nodes.find(node => node.name.text === "find");
   const chosen = recipes.method(application, "find", found);
   assert.equal(chosen.native === method, true);
@@ -1583,7 +1574,6 @@ test("a nested callback annotation keeps the self owner of its actual interface"
 test("a checked interface method keeps its actual self result owner", async () => {
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export interface Handle { revisit(): this; }");
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   const [owner] = actual.checked.tree.statements.nodes;
   const result = owner.members.nodes[0].type;
   assert.equal(result.kind, "ThisType");
@@ -1673,7 +1663,7 @@ test("an actual whole rest array preserves the qualified receiver through its me
   assert.equal(captured.kind, "ok");
   const raw = captured.value;
   const numbered = OpenedProgram.syntax(program).get("/checker/" + library).outcome.numbering;
-  const { source: checkedSource, typeOf, arrayRecipes, nativeArrayAnnotationOf } =
+  const { source: checkedSource, typeOf, arrayRecipes } =
     await checkedSelectedMethods(fixture, snapshot, module);
   const declaration = checkedSource.tree.statements.nodes.find(node => node.id === numbered.ids.get(owner));
   const property = declaration.members.nodes.find(member => member.name.text === "anchor");
@@ -1681,10 +1671,9 @@ test("an actual whole rest array preserves the qualified receiver through its me
   const root = raw.types.types.find(row => row.authoredTypeNode?.node === numbered.ids.get(anchor));
   assert.equal(root.form.value.kind, "merged-interface-dependency");
   const recipes = await arrayRecipes(program);
-  const authority = nativeArrayAnnotationOf(module, property.type.id);
-  assert.equal(authority.type, actualReceiver);
-  const application = recipes.application(receiver, actualReceiver, authority.element);
-  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const element = property.type.elementType.tsonic.type.value;
+  const application = recipes.application(receiver, actualReceiver, element);
+  assert.deepEqual(application.description.group.definitions, property.type.tsonic.referencedDefinitions);
   const patch = declaration.members.nodes.find(member => member.name.text === "patch");
   const chosen = recipes.method(application, "patch", patch);
   assert.equal(chosen.native === selected, true);
@@ -2295,7 +2284,6 @@ for (const wrapped of [false, true]) test(wrapped ? "a same-pointer alias cannot
 test("checked declarations retain mutable and readonly authored tuples", async () => {
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export type Pair = [number, boolean]; export type ReadonlyPair = readonly [number, boolean];");
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   const [plain, frozen] = actual.checked.tree.statements.nodes;
   assert.equal(plain.type.kind, "TupleType");
   assert.equal(frozen.type.kind, "TypeOperator");

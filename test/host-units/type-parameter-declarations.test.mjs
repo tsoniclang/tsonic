@@ -78,27 +78,6 @@ test("canonical scope order and family authority do not follow declaration spell
     () => null).violations.length, 2);
 });
 
-test("publication and transport preserve sole declarations through type permutations and genuine original resource cuts", () => {
-  const build = reverse => {
-    const interner = types.createTypeInterner();
-    const parameters = reverse ? [nestedMapped, firstMapped, outer] : [outer, firstMapped, nestedMapped];
-    for (const parameter of parameters) insertFixtureType(types, interner, { kind: "param", parameter });
-    return interner;
-  };
-  const original = types.exportTypes(build(false), publication);
-  assert.equal(original.kind, "complete");
-  assert.deepEqual(types.exportTypes(build(true), publication).table, original.table);
-  for (const dimension of ["maximumWork", "maximumCreatedRecords"]) {
-    let boundary;
-    for (let maximum = 0; maximum < 200; maximum++) {
-      const result = types.exportTypes(build(false), { ...publication, [dimension]: maximum });
-      if (result.kind === "complete") { boundary = maximum; break; }
-      assert.equal(result.kind, "resource-limit");
-      assert.equal(result.maximum, maximum);
-    }
-    assert.equal(Number.isSafeInteger(boundary), true, "each actual dimension reaches its independent exact boundary");
-  }
-});
 
 test("the same binding account preserves both exact dimensions, sticky original stop and no post-stop input read", () => {
   const value = { vector: types.rigidBindings(scope()), scope: scope() };

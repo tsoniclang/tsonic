@@ -8,7 +8,7 @@ import type { TypeReferenceRewrite } from "./canonical-types.js";
 export function rewriteBodySyntax(
   rewrite: TypeReferenceRewrite, roots: AdmittedTirSyntax, syntax: PreparedTypedSyntax,
 ): SyntaxCopyResult<Pick<TirBody, "root" | "params">, InstantiationStop> {
-  const projected = syntax.materialize(rewrite, { expressionOf: source => source, declarationOf: source => source, sourceFileOf: source => source });
+  const projected = syntax.materialize(rewrite);
   if (projected.kind === "refused") return projected;
   const image = projected.value;
   for (const [index, parameter] of roots.params.entries())

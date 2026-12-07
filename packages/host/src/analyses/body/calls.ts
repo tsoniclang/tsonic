@@ -567,7 +567,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     ?? checkCompletion("unwind", createdUnwind, value.thrown);
   if (completion !== null) return completion;
   const effects = value.events.length + value.concurrentWrites.length
-    + value.callbacks.length + value.backing.length;
+    + value.callbacks.length;
   if (effects !== 0)
     return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
   for (let index = 0; index < value.completionCells.length; index += 1) {

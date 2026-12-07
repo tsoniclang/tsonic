@@ -163,7 +163,7 @@ function validReference(value: number, length: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0) && value < length;
 }
 
-export function* bindingChecks(bindings: readonly BindingVerificationInput[], typeCount: number): Generator<BindingStep, void> {
+function* bindingChecks(bindings: readonly BindingVerificationInput[], typeCount: number): Generator<BindingStep, void> {
   for (let vectorIndex = 0; vectorIndex < bindings.length; vectorIndex += 1) {
     yield { kind: "work", units: 1 };
     const entry = bindings[vectorIndex];

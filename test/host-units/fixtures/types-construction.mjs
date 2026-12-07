@@ -7,13 +7,13 @@ export function fixtureTypeWork(product) {
   return product.createTypePublicationWork(fixtureLimits);
 }
 
-export function publicationRewrite({ types, signatures }) {
-  const issued = (rows, id) => {
+export function fixtureTypePermutation({ terms, signatures }) {
+  const reversed = (rows, id) => {
     if (!Number.isSafeInteger(id) || id < 0 || Object.is(id, -0) || rows[id] === undefined)
       throw new TypeError("The test requires an actual issued type or signature.");
-    return rows[id];
+    return rows.length - id - 1;
   };
-  return { type: id => issued(types, id), signature: id => issued(signatures, id),
+  return { type: id => reversed(terms, id), signature: id => reversed(signatures, id),
     parameterBinding: value => value, selfBinding: value => value };
 }
 
@@ -43,7 +43,9 @@ export function fixtureTypeAdmission() {
 }
 
 export function admitFixtureTable(product, table) {
-  const admitted = product.admitTypeTable(table, fixtureTypeAdmission());
-  assert.equal(admitted.kind, "complete", admitted.violations?.map(row => row.rule).join(", ") ?? admitted.dimension);
-  return admitted.types;
+  const types = product.createTypeInterner();
+  const issued = insertFixtureGraph(product, types, table.terms, table.signatures);
+  for (const [position, mapped] of issued.types.entries()) assert.equal(mapped, position, "fixture type numbering");
+  for (const [position, mapped] of issued.signatures.entries()) assert.equal(mapped, position, "fixture signature numbering");
+  return types;
 }

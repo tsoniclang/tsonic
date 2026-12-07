@@ -105,7 +105,7 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     arena: { cells: [], projections: [], producers, boundProducers, origins, boundaries,
       contexts: [{ id: context, receiver, arguments: argumentsOrigins, captures: [] }] },
     parameters, captures: [], result: originsId(0), thrown: originsId(0), writes: [], retention,
-    callbacks, completionCells: [], backing: [], suspends: input.suspends, bindingDependent: input.bindingDependent,
+    callbacks, completionCells: [], suspends: input.suspends, bindingDependent: input.bindingDependent,
     concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: true,
     initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points, rows: points.map((_point, point) => ({ point, cell: null, condition: 0 })) } } };

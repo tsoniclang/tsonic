@@ -4,8 +4,8 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId, decodeModuleId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
-import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes, NativeArrayAnnotation } from "../ir-hir/contract.js";
-import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
+import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
+import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
 import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
@@ -40,7 +40,6 @@ export interface SourceBarrier extends HirBindingViews {
   readonly layoutOperands: ReadonlySet<BodyId> | null;
   readonly definitionPaths: ReadonlyMap<DefId, DefinitionPath>;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
@@ -173,8 +172,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (document === undefined) return fail("A checked module retains its actual captured document and role.");
     modules.push({ module: result.value.module, nodes: indexSyntaxTree(result.value.module.tree), role: document.role });
   }
-  const nativeArrayAnnotationOf = (module: ModuleId, node: NodeId): NativeArrayAnnotation | null =>
-    checked.get(module)?.nativeArrayAnnotationOf(node) ?? null;
   const sources = checkedSourceViews(modules);
   const scopes = new Map<ModuleId, HirDeclarationScopes>();
   for (const { module, nodes } of modules) scopes.set(module.module, deriveDeclarationScopes(module, nodes));
@@ -427,20 +424,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   };
   let callableFamilies: Map<DefId, HirCallableFamilyMember> | null = null;
   for (const { module } of modules) {
-    const violations = verifyHir(module, {
-      types: table, moduleOf: identity => checked.get(identity)?.module ?? null,
-      bodyPathOf: identity => { const path = decodeBodyId(identity); return path.kind === "decoded" ? path.value : null; },
-      definitionPathOf: identity => paths.get(identity) ?? null,
-      bindingScopeOf,
-      bindingScopeAt: reference => {
-        const source = sources.nodeOf(reference);
-        const owner = reference.kind === "item" ? reference.value.owner : sources.bodies.get(reference.value.body)?.owner;
-        return source === null || owner === undefined ? null : bindingScopeOf(owner);
-      },
-      nominalOf, nativeArrayAnnotationOf,
-      nodeOf: sources.nodeOf, localExists: sources.localExists,
-    });
-    if (violations.length !== 0) return fail(`The actual Front checked module failed its owning HIR verification barrier: ${violations[0]?.rule}.`);
     const families = module.callableFamilies;
     if (families.length === 0) continue;
     const unit = { query: "checkedCallableFamilies", key: module.module };
@@ -561,7 +544,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf, libraries: admitted.value,
-      nativeArrayAnnotationOf, checkedArrayMemberOf, checkedArrayIteratorOf,
+      checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

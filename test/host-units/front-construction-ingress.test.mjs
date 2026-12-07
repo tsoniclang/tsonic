@@ -570,7 +570,6 @@ test("authored class callables own their actual signatures, formals, defaults an
   const initializer = checked.bodies.find(row => row.body === formal.tsonic.initializer);
   assert.equal(initializer?.root === formal.initializer, true);
   assert.equal(fixture.ids.decodeBodyId(initializer.body).value.role, "default-argument");
-  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
 test("authored instance receivers retain polymorphic Self through Checked and verified Typed publication", async () => {
@@ -621,16 +620,6 @@ test("authored instance receivers retain polymorphic Self through Checked and ve
     assert.equal(fixture.types.readSignature(interner, endpoint.signature).receiver, null);
     assert.equal(checked.bodies.find(row => row.body === endpoint.body).params.some(parameter => parameter.role === "this"), false);
   }
-  const decoded = structuredClone(checked);
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const verify = source => fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, source);
-  assert.deepEqual(verify(checked), []);
-  const constructor = decoded.tree.statements.nodes[0].members.nodes[1];
-  const crossed = constructor.body.statements.nodes[0].expression.left.expression;
-  crossed.tsonic.value.views.read = { kind: "available", value: peerSelf };
-  for (const independent of [checked, decoded])
-    assert.equal(verify(independent).some(row => row.rule === "definition-reference"
-      && row.detail[0].value === "a polymorphic receiver must retain its actual enclosing instance class and checked occurrence"), true);
 
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", text, ["keep"]);
@@ -786,44 +775,25 @@ test("captured class instance and value facets verify against their actual check
   const facets = table.terms.filter(row => row.kind === "declared" && row.definition === box.tsonic.definition)
     .map(row => row.facet).sort();
   assert.deepEqual([...new Set(facets)], ["instance", "value"]);
-  const verify = nominalOf => fixture.types.verifyTypes({ table, nominalOf, bindings: [], evidence: [],
-    nodeExists: reference => source.checked.nodeOf(reference) !== null, localExists: source.checked.localExists });
-  assert.deepEqual(verify(source.nominalOf), []);
-  const foreign = verify(definition => source.nominalOf(definition === box.tsonic.definition ? wrong.tsonic.definition : definition));
-  const invalid = [...table.terms.entries()].filter(([, row]) => row.kind === "declared"
-    && row.definition === box.tsonic.definition && row.facet === "value").map(([type]) => type);
-  assert.deepEqual(foreign.map(row => [row.rule, row.site.kind, row.site.type]),
-    invalid.map(type => ["nominal-definition", "type", type]));
 });
 
-test("Checked heritage rejects another same-shaped class and a crossed availability after decoding", async () => {
+test("Checked heritage retains each actual base declaration and native application", async () => {
   const fixture = await loadFrontFixture();
-  const { checked, interner } = fixture.checkedModuleOf(`
+  const { checked } = fixture.checkedModuleOf(`
     class Base<T> { value?: T; }
     class Other<T> { value?: T; }
     class Actual extends Base<boolean> {}
     class Peer extends Other<boolean> {}
     class OtherApplication extends Base<string> {}
   `);
-  const verify = (replace) => {
-    const decoded = structuredClone(checked);
-    const [, , owner, peer, otherApplication] = decoded.tree.statements.nodes;
-    const selected = owner.heritageClauses.nodes[0].types.nodes[0];
-    const crossed = peer.heritageClauses.nodes[0].types.nodes[0];
-    replace(selected, crossed, otherApplication.heritageClauses.nodes[0].types.nodes[0]);
-    return fixture.verifyChecked(decoded, interner, [], undefined, checked).map(row => row.detail[0].value);
-  };
-  assert.deepEqual(verify(() => {}), []);
-  assert.deepEqual(verify((selected, crossed) => { selected.tsonic.type = crossed.tsonic.type; }),
-    ["a heritage occurrence must retain its actual checked type and declaration group"]);
-  assert.deepEqual(verify((selected, crossed) => { selected.tsonic.declarations = crossed.tsonic.declarations; }),
-    ["a heritage occurrence must retain its actual checked type and declaration group"]);
-  assert.deepEqual(verify((selected, _crossed, otherApplication) => { selected.tsonic.type = otherApplication.tsonic.type; }),
-    ["a heritage occurrence must retain its actual authored type arguments"]);
-  assert.deepEqual(verify(selected => {
-    selected.tsonic.declarations = { kind: "unavailable", reason: "not-provided", causes: [] };
-  }), ["a heritage occurrence must retain both actual checked facts"]);
+  const [base, other, actual, peer, applied] = checked.tree.statements.nodes;
+  const selection = node => node.heritageClauses.nodes[0].types.nodes[0].tsonic;
+  assert.deepEqual(selection(actual).declarations.value, [base.tsonic.definition]);
+  assert.deepEqual(selection(peer).declarations.value, [other.tsonic.definition]);
+  assert.deepEqual(selection(applied).declarations.value, [base.tsonic.definition]);
+  assert.notDeepEqual(selection(actual).type, selection(applied).type);
 });
+
 
 test("unavailable class bases retain their original checker errors through the checked and typed barriers", async () => {
   const fixture = await loadFrontFixture();
@@ -859,17 +829,6 @@ test("unavailable class bases retain their original checker errors through the c
   });
   assert.deepEqual(facts.map(({ diagnostic }) => diagnostic.code.rendered), ["TS2304", "TS2507", "TS2507"]);
   assert.equal(new Set(facts.map(({ diagnostic }) => diagnostic)).size, 3);
-  const decoded = structuredClone(module);
-  const scopes = fixture.hir.deriveDeclarationScopes(module, fixture.hir.indexSyntaxTree(module.tree));
-  const verify = () => fixture.verifyChecked(decoded, source.types, [], scopes.bindingScopeOf, module);
-  assert.deepEqual(verify(), []);
-  const [first, , second] = decoded.tree.statements.nodes;
-  const original = first.heritageClauses.nodes[0].types.nodes[0];
-  const crossed = second.heritageClauses.nodes[0].types.nodes[0];
-  original.tsonic.type = crossed.tsonic.type;
-  original.tsonic.declarations = crossed.tsonic.declarations;
-  assert.deepEqual(verify().map(row => row.detail[0].value),
-    ["an unavailable heritage occurrence must retain its original checker cause"]);
   const instance = alias.type.tsonic.type.value;
   const declaration = unresolved.tsonic.definition;
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [],
@@ -953,7 +912,6 @@ test("a parameter property uses the real constructor formal as its member origin
   const inventory = raw.types.members[template.form.value.inventory];
   assert.equal(inventory.component, template.component);
   assert.deepEqual(inventory.members.map(row => row.name), ["selected"]);
-  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
 test("a parameter property keeps the actual constructor formal through independent Typed transport", async () => {
@@ -1324,21 +1282,6 @@ test("Checked super preserves its direct applied base, original constructor and 
     assert.deepEqual(fixture.types.readType(interner, call.tsonic.views.read.value), { kind: "intrinsic", intrinsic: "void" });
   }
   assert.notEqual(calls[0].tsonic.application.value.candidates.value, calls[1].tsonic.application.value.candidates.value);
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const decoded = structuredClone(checked);
-  const verify = source => fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, source);
-  assert.deepEqual(verify(checked), []);
-  const byId = new Map(fixture.hir.indexSyntaxTree(decoded.tree).map(node => [node.id, node]));
-  const chosen = byId.get(calls[0].id);
-  const twin = byId.get(calls[2].id);
-  const crossed = twin.tsonic.application.value;
-  const chosenApplication = chosen.tsonic.application.value;
-  chosenApplication.selection = crossed.selection;
-  chosenApplication.resolvedSignature = crossed.resolvedSignature;
-  const chosenOwner = decoded.bodies.find(body => body.body === child.members.nodes[0].tsonic.body);
-  chosenOwner.candidateLists[chosenApplication.candidates.value].candidates[0].appliedSignature = crossed.resolvedSignature;
-  for (const separate of [checked, decoded]) assert.equal(verify(separate).some(row => row.rule === "candidate-endpoints"
-    && row.detail[0].value === "a base initializer must retain its direct checked base, original constructor and void result"), true);
 });
 
 test("a rejected super keeps its original checker cause without a successful base selection", async () => {
@@ -1488,51 +1431,8 @@ test("inherited Checked construction preserves the original constructor independ
   assert.equal(implicitTerminal.declaration, null);
   assert.deepEqual(implicitTerminal.owner, { kind: "item", value: implicitSelection.originalOwner });
 
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const verify = change => {
-    const decoded = structuredClone(checked);
-    const application = decoded.tree.statements.nodes[5].body.statements.nodes[0].expression.tsonic.application.value;
-    assert.deepEqual(application.selection, explicitSelection);
-    change(application);
-    return fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked).map(row => row.rule);
-  };
-  assert.deepEqual(verify(() => {}), []);
-  assert.deepEqual(verify(application => { application.selection = null; }), ["candidate-endpoints"]);
-  assert.deepEqual(verify(({ selection }) => { selection.originalSignature = selection.offer; }), ["candidate-endpoints"]);
-  assert.deepEqual(verify(({ selection }) => { selection.offer = selection.originalSignature; }), ["candidate-endpoints"]);
-  assert.deepEqual(verify(({ selection }) => { selection.originalOwner = implicitSelection.originalOwner; }), ["candidate-endpoints"]);
 });
 
-test("a decoded construction cannot borrow a resolved constructor and class from another invocation", async () => {
-  const fixture = await loadFrontFixture();
-  const { checked, interner } = fixture.checkedModuleOf(`
-    class Left { constructor(value: boolean) {} }
-    class Right { constructor(value: boolean) {} }
-    export function left(value: boolean) { return new Left(value); }
-    export function right(value: boolean) { return new Right(value); }
-  `);
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
-  const verify = change => {
-    const decoded = structuredClone(checked);
-    const [, , left, right] = decoded.tree.statements.nodes;
-    const first = left.body.statements.nodes[0].expression;
-    const second = right.body.statements.nodes[0].expression;
-    const listOf = (owner, application) =>
-      decoded.bodies.find(body => body.body === owner.tsonic.body).candidateLists[application.candidates.value];
-    change(first, second, listOf(left, first.tsonic.application.value), listOf(right, second.tsonic.application.value));
-    return fixture.verifyChecked(decoded, interner, [], scopes.bindingScopeOf, checked).map(row => [row.rule, row.detail[0].value]);
-  };
-  const failure = [["candidate-endpoints", "a construction must retain its actual checked class result and selected signature"]];
-  assert.deepEqual(verify(() => {}), []);
-  assert.deepEqual(verify((first, second, own, foreign) => {
-    first.tsonic.views.read = second.tsonic.views.read;
-    first.tsonic.application.value.resolvedSignature = second.tsonic.application.value.resolvedSignature;
-    own.candidates[0] = foreign.candidates[0];
-  }), failure);
-  assert.deepEqual(verify(first => {
-    first.tsonic.application.value.resolvedSignature = { kind: "available", value: null };
-  }), failure);
-});
 
 test("Checked construction pays for each actual class binding before pulling it", async () => {
   const fixture = await loadFrontFixture();

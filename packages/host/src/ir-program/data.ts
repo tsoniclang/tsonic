@@ -50,16 +50,13 @@ export type BodyRecord = {
   readonly root: NodeId;
 } & (
   | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mirLocalCount: number; readonly mirConstantCount: number;
-      readonly mirPlaceCount: number; readonly mirBlockCount: number }
+  | { readonly kind: "selected" }
 );
 
 export interface ConstantRecord {
   readonly reference: ConstantReference;
   readonly value: ConstValue;
 }
-
-export type SupportedProgramSchema = 1;
 
 export interface ResolvedExternalEntry {
   readonly module: ModuleId;
@@ -76,7 +73,6 @@ export interface ProgramInitialization {
 }
 
 export interface ProgramIndex {
-  readonly schema: number;
   readonly nativeFactsKey: string;
   readonly rootPackage: PackageId;
   readonly packages: readonly PackageRecord[];

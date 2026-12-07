@@ -96,7 +96,6 @@ export function declaredInvocationFixture() {
   selected.mir.blocks.push({ ...block, id: 1 });
   block.terminator = { ...at, kind: "call", callee: { kind: "direct", resolution }, receiver: null, arguments: [],
     destination: null, next: 1, unwind: { kind: "escape" }, step: null };
-  index.bodies.find(row => row.kind === "selected").mirBlockCount = selected.mir.blocks.length;
   const facts = selected.facts[0];
   const alternative = { resolution, context: 0, arguments: [], result: 0, thrown: 0, summary: key };
   facts.arena.contexts.push({ id: 0, receiver: null, arguments: [], captures: [] });

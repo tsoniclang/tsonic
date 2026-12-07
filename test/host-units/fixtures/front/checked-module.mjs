@@ -13,7 +13,6 @@ export const navigationCapture = { maximumCallableExpressionDepth: 64, maximumCa
   maximumCapturedEdgesPerModule: 100000 };
 const literalCapture = { maximumIntermediateBits: 4096, maximumResultBits: 4096, maximumArithmeticWork: 100000 };
 const byId = (left, right) => left.id < right.id ? -1 : 1;
-const arrayAuthorities = new WeakMap();
 
 export function captureSingleModule(front, deps, program, module) {
   const result = front.captureModules(deps, program, [module]);
@@ -38,12 +37,6 @@ export function lowerSingleCheckedModule(front, deps, raw) {
   const result = front.lowerModule(deps, raw);
   if (result.kind !== "ok") return result;
   assert.equal(result.value.module.module, raw.module);
-  let readers = arrayAuthorities.get(deps.types);
-  if (readers === undefined) {
-    readers = new Map();
-    arrayAuthorities.set(deps.types, readers);
-  }
-  readers.set(raw.module, result.value.nativeArrayAnnotationOf);
   return { ...result, value: result.value.module };
 }
 
@@ -95,7 +88,6 @@ export async function loadFrontFixture() {
   const snapshots = await import("../../../../packages/host/dist/snapshot/index.js");
   const types = await import("../../../../packages/host/dist/ir-types/index.js");
   const hir = await import("../../../../packages/host/dist/ir-hir/index.js");
-  const { checkedSourceViews } = await import("../../../../packages/host/dist/pipeline/checked-inputs.js");
   const sdk = await import("@tsonic/tsts");
   const packageOf = root => ids.encodePackageId(root);
   const moduleOf = (owner, path) => ids.encodeModuleId({ package: owner, path });
@@ -299,32 +291,6 @@ export async function loadFrontFixture() {
     return { modules, interner, snapshot, captured, deps };
   }
 
-  /**
-   * The HIR verifier's violations of a checked module. The checked module holds the interner's own type and signature
-   * identities, so the table it is verified against is the interner's rows in that numbering, read back one by one; the
-   * publication gives only the row counts (its table is renumbered canonically, and Pipeline has no publication step yet).
-   */
-  function verifyChecked(checked, interner, otherModules = [], bindingScopeOf = () =>
-    ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }), source = checked) {
-    const published = types.exportTypes(interner, { maximumWork: 1000000, maximumCreatedRecords: 100000 });
-    assert.equal(published.kind, "complete");
-    const table = { terms: published.value.types.map((unusedValue, position) => types.readType(interner, position)),
-      signatures: published.value.signatures.map((unusedValue, position) => types.readSignature(interner, position)) };
-    const modules = new Map([source, ...otherModules].map(module => [module.module, module]));
-    const domain = checkedSourceViews([...modules.values()].map(module => ({ module, nodes: hir.indexSyntaxTree(module.tree) })));
-    return hir.verifyHir(checked, {
-      moduleOf: actual => modules.get(actual) ?? null,
-      types: table,
-      bodyPathOf: body => { const decoded = ids.decodeBodyId(body); return decoded.kind === "decoded" ? decoded.value : null; },
-      definitionPathOf: identity => { const decoded = ids.decodeDefId(identity); return decoded.kind === "decoded" ? decoded.value : null; },
-      bindingScopeOf, bindingScopeAt: reference => {
-        const owner = reference.kind === "item" ? reference.value.owner : domain.bodies.get(reference.value.body)?.owner;
-        return owner === undefined ? null : bindingScopeOf(owner);
-      }, nominalOf: () => null, nodeOf: domain.nodeOf,
-      nativeArrayAnnotationOf: (module, node) => arrayAuthorities.get(interner)?.get(module)?.(node) ?? null,
-      localExists: domain.localExists,
-    });
-  }
 
   async function captureSyntaxOf(sourceText, module) {
     const { captureNode } = await import("../../../../packages/host/dist/front/syntax-capture.js");
@@ -354,5 +320,5 @@ export async function loadFrontFixture() {
   }
 
   return { front, ids, snapshots, types, hir, sdk, packageOf, moduleOf, bundled, projectSnapshot, preparedSource, openAndCapture,
-    openedModule, lowerDepsFor, checkedModuleOf, captureModulesOf, checkedModulesOf, verifyChecked, captureSyntaxOf };
+    openedModule, lowerDepsFor, checkedModuleOf, captureModulesOf, checkedModulesOf, captureSyntaxOf };
 }

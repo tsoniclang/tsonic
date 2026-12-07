@@ -1,7 +1,7 @@
-import type { TypeTerm, Signature, SignatureInput } from "./data.js";
+import type { TypeTerm, SignatureInput } from "./data.js";
 import type { LimitStop, TypePublicationWork, PublicationResult } from "./work.js";
 import { chargeWork, chargeCreated, workLimit, createdLimit } from "./work.js";
-import type { PublicationArray, PublicationNode, PublicationRecord, PublicationValue } from "./publication-fields.js";
+import type { PublicationArray, PublicationNode, PublicationValue } from "./publication-fields.js";
 import { isPublicationArray, publicationArrayElement, publicationReferences, publicationScalarField, publicationShape, publicationText, publicationWork } from "./publication-fields.js";
 
 type Phase = "read" | "emit" | "retain";
@@ -102,9 +102,6 @@ export const readSignatureData = (value: SignatureInput, budget: TypePublication
   shapeOrInvariant(readPublication(value, { kind: "signature-input", value }, count => chargeWork(budget, count) ? null : workLimit(budget),
     count => chargeCreated(budget, count) ? null : createdLimit(budget), phase, false));
 
-export const readSignatureRow = (value: Signature, budget: TypePublicationWork): PublicationResult<Signature> =>
-  shapeOrInvariant(readPublication(value, { kind: "signature", value }, count => chargeWork(budget, count) ? null : workLimit(budget),
-    borrowed, "read", false));
 
 export function admitGraphType<Stop extends LimitStop>(value: TypeTerm, work: CountAdmission<Stop>,
   retain: CountAdmission<Stop>): Stop | null {
@@ -123,10 +120,4 @@ export function readStagedGraph<Stop extends LimitStop>(work: CountAdmission<Sto
   readonly signature: (value: SignatureInput) => Stop | null;
 } {
   return { type: value => admitGraphType(value, work, borrowed), signature: value => admitGraphSignature(value, work, borrowed) };
-}
-
-export function admitForeignRow<Stop extends LimitStop>(row: Extract<PublicationRecord, { readonly kind: "type" | "signature" }>,
-  work: CountAdmission<Stop>, retain: CountAdmission<Stop>): Stop | Malformed | null {
-  const result = readPublication(row.value, row, work, retain, "retain", true);
-  return result.kind === "complete" ? null : result;
 }

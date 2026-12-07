@@ -5381,29 +5381,6 @@ test("S-7: public static fields and blocks follow authored order and write only 
   assert.deepEqual(uninitialized.diagnostics.map(row => row.code.name), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
 });
 
-test("S-7: Typed rejects a changed class-field role", async tester => {
-  const fixture = await loadFrontFixture();
-  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const input = analysisInput(fixture, "sdk-minimal",
-    "class Counter { static flag:boolean=false; static {Counter.flag=true;} } export function run():boolean{return Counter.flag;}", ["run"]);
-  const original = pipelineWiring.elaborate.elaborate;
-  let changed = 0;
-  tester.mock.method(pipelineWiring.elaborate, "elaborate", (deps, request) => {
-    const result = original(deps, request);
-    if (result.kind === "ok" && result.value.root.kind === "SourceFile" && result.value.root.origin.module === input.snapshot.entryPoint) {
-      const slot = result.value.root.statements.nodes.find(row => row.node.kind === "ClassDeclaration");
-      const field = slot.node.members.nodes.find(member => member.kind === "PropertyDeclaration");
-      assert.equal(field.tsonic.placement, "static");
-      field.tsonic.placement = "instance";
-      changed += 1;
-    }
-    return result;
-  });
-  assert.throws(() => analyzeHostProgram(input), /actual typed module violates static-reference-exact/u);
-  assert.ok(changed > 0);
-
-});
 
 // ---- S-2 ------------------------------------------------------------------------------------
 

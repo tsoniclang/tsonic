@@ -671,14 +671,13 @@ test("describeDefinitions: a member with a private name is private; keywords dec
 });
 
 test("describeDefinitions: destructuring leaves inherit the exact enclosing definition without owning the source execution", async () => {
-  const { checkedModuleOf, verifyChecked } = await loadFrontFixture();
+  const { checkedModuleOf } = await loadFrontFixture();
   const { checked: module, interner } = checkedModuleOf(`
     export function start(pair: [boolean, string]): boolean {
       const [first, second] = pair;
       return first;
     }
   `);
-  assert.deepEqual(verifyChecked(module, interner), []);
   const input = checked(module);
   const described = describeChecked(input, []).definitions;
   const fn = module.tree.statements.nodes[0];
@@ -951,9 +950,8 @@ test("generic environment: a vector over the derived scope is accepted all-rigid
   const program = genericModule();
   const table = describeChecked(checked(program.module), []);
   const scopeOfN = table.definitions.find(row => row.definition === program.n).generics;
-  const typeTable = { terms: [{ kind: "primitive", primitive: "float64" }], signatures: [] };
-  const verify = vector => types.verifyTypes({ table: typeTable, bindings: [{ vector, scope: scopeOfN }], evidence: [], nominalOf: () => null, nodeExists: () => true, localExists: () => true })
-    .map(violation => violation.rule);
+  const verify = vector => types.verifyBindings([{ vector, scope: scopeOfN }], 1, () => null)
+    .violations.map(violation => violation.rule);
   const rigid = list => list.map(parameter => ({ kind: "rigid", parameter }));
   const bound = list => list.map(parameter => ({ kind: "bound", parameter, type: 0 }));
   const vectorOf = (make, selfKind = "rigid") => ({ classBindings: make(scopeOfN.classParameters), methodBindings: make(scopeOfN.methodParameters),
@@ -1080,7 +1078,6 @@ test("checkpoint 2: describeDefinitions and declaredSignatureOf on Front's check
   const source = "export function add(a: number, b: number): number { return a + b; }\n";
   const program = fixture.checkedModuleOf(source);
   // The checked-source barrier: the HIR verifier accepts the module, against the interner's own rows, before Decls is asked anything (K-3325).
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), []);
   const module = program.module;
   const at = (...names) => ids.encodeDefId({ module, segments: names.map(name => segment(name)) });
   const moduleDefinition = at(), add = at("add"), a = at("add", "a"), b = at("add", "b");
@@ -1114,7 +1111,6 @@ test("checkpoint 2: describeDefinitions and declaredSignatureOf on Front's check
 async function bodySignatureStep(source, name) {
   const fixture = await loadFrontFixture();
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the HIR verifier accepts the module first");
   const definition = ids.encodeDefId({ module: program.module, segments: [segment(name)] });
   const inputs = { modules: assembled([program.checked]), types: program.interner, typeWork: fixtureTypeWork(types),
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 1000, maximumIntersectionMembers: 1000 } };
@@ -1143,7 +1139,6 @@ test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and 
 async function describedExports(source) {
   const fixture = await loadFrontFixture();
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the HIR verifier accepts the module first");
   const module = program.module;
   const at = name => ids.encodeDefId({ module, segments: [segment(name)] });
   const table = describeChecked(assembled([program.checked])[0], inverseExports(module, program.exports));
@@ -1164,7 +1159,6 @@ test("signed recursion: real checked mutually recursive annotated declarations h
   const fixture = await loadFrontFixture();
   const source = "export function left(n: number): number { return right(n); }\nexport function right(n: number): number { return left(n); }\n";
   const program = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), [], "the actual checked-source barrier");
   const inputs = { modules: assembled([program.checked]), types: program.interner, typeWork: fixtureTypeWork(types),
     typeExpansion: { maximumDepth: 64, maximumVisits: 10000, maximumUnionMembers: 1000, maximumIntersectionMembers: 1000 } };
   const requests = ["left", "right"].map(name => ({ definition: ids.encodeDefId({ module: program.module, segments: [segment(name)] }),

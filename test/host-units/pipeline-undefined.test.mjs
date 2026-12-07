@@ -3,12 +3,9 @@ import { test } from "node:test";
 import { captureSingleModule, loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
 import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js";
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
-import { decodeBodyId } from "../../packages/host/dist/ids/index.js";
-import { indexSyntaxTree, verifyHir } from "../../packages/host/dist/ir-hir/index.js";
 
 import { viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { checkedSourceViews } from "../../packages/host/dist/pipeline/checked-inputs.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 
 const limits = {
@@ -27,28 +24,6 @@ const limits = {
 
 const intrinsic = { kind: "intrinsic-value", intrinsic: "undefined" };
 
-function checkCheckedOpposite(source, hir, supplied, authored) {
-  const forgedHir = structuredClone(hir);
-  const nodes = indexSyntaxTree(forgedHir.tree);
-  const target = nodes[authored.id];
-  const value = target.tsonic;
-  target.tsonic = { core: value.core, role: "assignment-target", resolution: value.resolution,
-    views: value.value.views, place: value.value.place, access: "write" };
-  const checked = source.modules.map(row => row.module === hir ? { module: forgedHir, nodes } : row);
-  const views = checkedSourceViews(checked);
-  const bindingScopeOf = definition => source.descriptions.get(definition)?.generics ?? null;
-  const hirViolations = verifyHir(forgedHir, { types: viewTypes(source.types),
-    moduleOf: identity => checked.find(row => row.module.module === identity)?.module ?? null,
-    bodyPathOf: body => { const path = decodeBodyId(body); return path.kind === "decoded" ? path.value : null; },
-    definitionPathOf: definition => source.definitionPaths.get(definition) ?? null,
-    bindingScopeOf, bindingScopeAt: reference => {
-      const owner = reference.kind === "item" ? reference.value.owner : views.bodies.get(reference.value.body)?.owner;
-      return owner === undefined ? null : bindingScopeOf(owner);
-    }, nominalOf: source.nominalOf, nativeArrayAnnotationOf: source.nativeArrayAnnotationOf,
-    nodeOf: views.nodeOf, localExists: views.localExists });
-  assert.deepEqual(hirViolations.filter(row => row.rule === "intrinsic-value-use").map(row => row.site),
-    [{ kind: "node", node: { kind: "body", value: { body: supplied.body, node: authored.id } } }]);
-}
 
 function checkCall(index, caller, callee, provided) {
   const call = caller.tir.root.statements.nodes[0].expression;
@@ -160,7 +135,6 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.equal(local.argument.tsonic.type, constant.type);
   assert.deepEqual(local.argument.tsonic.resolution, { kind: "local", local: shadow.tir.params[0].tsonic.local });
   assert.equal(local.operand.kind, "place");
-  checkCheckedOpposite(checked.value, hir, supplied.instance, authored);
 });
 
 test("authored equality and inequality select native presence in either operand order", async () => {

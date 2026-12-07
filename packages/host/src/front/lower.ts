@@ -340,7 +340,7 @@ interface Lowering extends SuspensionConversion {
   readonly variableLocals: ReadonlyMap<BodyId, readonly Hir.HirLocal[]>;
   readonly associations: ReadonlyMap<NodeId, RawCallableAssociation>;
   readonly authoredTypes: ReadonlyMap<NodeId, RawTypeId>;
-  nativeArrayAnnotations: Map<NodeId, Hir.NativeArrayAnnotation> | null;
+  nativeArrayReferences: Map<NodeId, readonly DefId[]> | null;
   nativeArraySelections: Map<NodeId, NativeArrayMemberSource | NativeArrayIteratorSource> | null;
   readonly bodies: Hir.HirBody[];
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
@@ -761,10 +761,10 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
   return {
     core: node => coreOf(lowering, node), definitions: lowering.definitionAt, memory: node => memoryOf(lowering, node),
     nativeArrayReferencesOf: node => {
-      const annotation = lowering.nativeArrayAnnotations?.get(node);
-      if (annotation === undefined) return { kind: "complete", value: [] };
-      const paid = admitTypePublicationStep(lowering.typeWork, 1 + annotation.declarations.length, 1);
-      return paid ?? { kind: "complete", value: [...annotation.declarations] };
+      const declarations = lowering.nativeArrayReferences?.get(node);
+      if (declarations === undefined) return { kind: "complete", value: [] };
+      const paid = admitTypePublicationStep(lowering.typeWork, 1 + declarations.length, 1);
+      return paid ?? { kind: "complete", value: [...declarations] };
     },
     resolution: node => resolutionOf(lowering, node, "type"),
     heritage: node => {
@@ -861,13 +861,11 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       const application = form.value;
       if ((application.kind !== "declared" && application.kind !== "merged-interface-dependency")
         || application.nativeArrayReadonly === null) return typed;
-      const store = lowering.nativeArrayAnnotations;
-      const setup = admitTypePublicationStep(lowering.typeWork, 1, store === null ? 4 : 3);
+      const store = lowering.nativeArrayReferences;
+      const setup = admitTypePublicationStep(lowering.typeWork, 1, store === null ? 3 : 2);
       if (setup !== null) return setup;
       const elementSource = lowering.authoredTypes.get(array.elementType.id);
       if (elementSource === undefined) return throwInvariant(invariant("A native array retains its actual checked element annotation."));
-      const element = typeFactOf(lowering, { kind: "available", value: elementSource });
-      if (element.kind !== "complete") return element;
       const declarations: DefId[] = [];
       if (application.kind === "declared") {
         const read = admitTypePublicationStep(lowering.typeWork);
@@ -883,9 +881,8 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
           declarations.push(lowering.deps.definitionOf(declaration));
         }
       }
-      const annotations = store ?? (lowering.nativeArrayAnnotations = new Map());
-      annotations.set(node.id, { type: typed.value.value,
-        element: element.value.kind === "available" ? element.value.value : null, declarations });
+      const references = store ?? (lowering.nativeArrayReferences = new Map());
+      references.set(node.id, declarations);
       return typed;
     },
     numericLiteral: (type, spelling, kind) => {
@@ -2564,7 +2561,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
     calls, protocols, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
-    authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArraySelections: null,
+    authoredTypes: authoredAnnotations(raw), nativeArrayReferences: null, nativeArraySelections: null,
   };
   for (const { node, mutable, local, role } of structure.variables) {
     if (node.name?.kind !== "Identifier") return throwInvariant(invariant("A storage declaration has no actual identifier name."));
@@ -2696,10 +2693,8 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     classDescriptions.push({ definition: deps.definitionOf(row.owner), facet: row.facet, parameters,
       recipe: memberDescriptionRecipe(conversion, inventory, owner.origin, row.facet === "value" ? row.owner : null) });
   }
-  const nativeArrayAnnotations = lowering.nativeArrayAnnotations;
   const nativeArraySelections = lowering.nativeArraySelections;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
-    nativeArrayAnnotationOf: node => nativeArrayAnnotations?.get(node) ?? null,
     nativeArrayMemberOf: node => {
       const selection = nativeArraySelections?.get(node);
       return selection?.role === "member" ? selection : null;
@@ -2710,7 +2705,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     }, module: {
     module: raw.module, tree, items, bodies, exports: exported.entries,
     bindings: exported.bindings, moduleLinks: links, callableFamilies: callables.value.families,
-    checkerDiagnostics: raw.checkerDiagnostics, obligations: [] } } };
+    checkerDiagnostics: raw.checkerDiagnostics } } };
 }
 
 function publicationRefusal(raw: RawModule, stop: ConversionStop): Result<never> {

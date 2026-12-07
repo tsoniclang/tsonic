@@ -80,7 +80,6 @@ test("a later required formal blocks omission, and supplied absence needs the re
   assert.deepEqual(raw.types.candidates[rejected.candidates].candidates, []);
   const checked = lowerSingleCheckedModule(fixture.front, deps, raw);
   assert.equal(checked.kind, "ok");
-  assert.deepEqual(fixture.verifyChecked(checked.value, interner), []);
   const caller = checked.value.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "call");
   const call = caller.body.statements.nodes[0].expression;
   assert.equal(call.id, rejected.invocation.node);

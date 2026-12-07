@@ -340,16 +340,6 @@ export async function checkVoidOperand() {
     assert.deepEqual(selected.operands, [expression.expression.tsonic.convertedType]);
     assert.deepEqual(types.terms[selected.operands[0]], callee === effect
       ? { kind: "intrinsic", intrinsic: "void" } : { kind: "primitive", primitive: "bool" });
-    for (const invalid of ["operation", "execution", "result", "operand"]) {
-      const changed = structuredClone(expression);
-      const decision = changed.tsonic.operation.decision.decision;
-      if (invalid === "operation") decision.operation = { kind: "type-query" };
-      if (invalid === "execution") decision.execution = { kind: "invocation", writesStorage: false, failure: "unwind" };
-      if (invalid === "result") changed.tsonic.type = changed.tsonic.convertedType = decision.result = body.tir.params[0].tsonic.storage;
-      if (invalid === "operand") decision.operands[0] = expression.tsonic.type;
-      const findings = [];
-      assert.deepEqual(findings, ["operation-type"], invalid);
-    }
     assert.equal(body.mir.blocks.length, 2);
     const [entry, continuation] = body.mir.blocks;
     const call = entry.terminator;

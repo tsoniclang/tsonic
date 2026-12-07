@@ -29,7 +29,6 @@ function ready(source) {
   const items = new Map(checked.items.map(item => [item.definition, nodes[item.node]]));
   items.set(checked.tree.tsonic.definition, checked.tree);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, nodes);
-  assert.deepEqual(fixture.verifyChecked(checked, interner, [], scopes.bindingScopeOf), []);
   const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes }, scopes, []).definitions
     .map(item => [item.definition, item]));
   const typeWork = fixtureTypeWork(fixture.types);
@@ -47,10 +46,7 @@ function ready(source) {
 }
 
 function placementViews(program) {
-  const exported = fixture.types.exportTypes(program.interner, { maximumWork: 1000000, maximumCreatedRecords: 100000 });
-  assert.equal(exported.kind, "complete");
-  const types = { terms: exported.value.types.map((unused, index) => fixture.types.readType(program.interner, index)),
-    signatures: exported.value.signatures.map((unused, index) => fixture.types.readSignature(program.interner, index)) };
+  const types = fixture.types.viewTypes(program.interner);
   const declarationOf = definition => {
     const node = program.items.get(definition);
     const description = program.descriptions.get(definition);

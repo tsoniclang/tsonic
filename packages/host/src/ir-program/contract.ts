@@ -13,7 +13,7 @@ export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
 export type {
   BodyRecord, ConstantRecord, DefinitionNode, ModuleRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
-  ResolvedExternalEntry, SignatureRecord, SupportedProgramSchema,
+  ResolvedExternalEntry, SignatureRecord,
 } from "./data.js";
 
 export type PublishedBody = {

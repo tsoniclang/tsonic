@@ -1,5 +1,5 @@
-import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, UnitRef, Violation } from "../diag/contract.js";
+import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
 import type { TypeBinding, TypeTerm } from "../ir-types/contract.js";
@@ -5155,18 +5155,6 @@ export type CheckedParameterHeadersOf = (callable: HirNode, body: HirBody,
 
 export type DeclarationKind = "VariableDeclaration" | "Parameter" | "BindingElement" | "MissingDeclaration" | "FunctionDeclaration" | "ClassDeclaration" | "ClassExpression" | "InterfaceDeclaration" | "TypeAliasDeclaration" | "JSTypeAliasDeclaration" | "EnumMember" | "EnumDeclaration" | "ImportDeclaration" | "JSImportDeclaration" | "NamespaceImport" | "ExportAssignment" | "NamespaceExportDeclaration" | "NamespaceExport" | "ExportSpecifier" | "CallSignature" | "ConstructSignature" | "Constructor" | "GetAccessor" | "SetAccessor" | "IndexSignature" | "MethodSignature" | "MethodDeclaration" | "PropertySignature" | "PropertyDeclaration" | "SemicolonClassElement" | "ClassStaticBlockDeclaration" | "NoSubstitutionTemplateLiteral" | "BinaryExpression" | "ArrowFunction" | "FunctionExpression" | "CallExpression" | "ObjectLiteralExpression" | "SpreadAssignment" | "PropertyAssignment" | "ShorthandPropertyAssignment" | "MappedType" | "TypeLiteral" | "NamedTupleMember" | "FunctionType" | "ConstructorType" | "JsxAttributes" | "JsxAttribute" | "JSDocSignature" | "SourceFile" | "ModuleDeclaration" | "ImportEqualsDeclaration" | "ExportDeclaration" | "ImportClause" | "ImportSpecifier" | "TypeParameter" | "JSDocTypeLiteral";
 
-export type ProofObligation =
-  | { readonly kind: "write-fit"; readonly ordinal: number; readonly occurrence: NodeRef; readonly value: NodeRef;
-      readonly destination: SourceNodeRef; readonly destinationType: TyId }
-  | { readonly kind: "operator"; readonly ordinal: number; readonly occurrence: NodeRef; readonly operator: HirUnaryOperator | HirBinaryOperator;
-      readonly operands: readonly NodeRef[] }
-  | { readonly kind: "index"; readonly ordinal: number; readonly occurrence: NodeRef; readonly receiver: NodeRef; readonly key: NodeRef };
-
-export interface HirDiagnosticRoot {
-  readonly diagnostic: number;
-  readonly owner: SourceNodeRef;
-  readonly obligations: readonly ProofObligation[];
-}
 
 export type ModuleEvaluation = "eager" | "erased" | "deferred";
 
@@ -5199,24 +5187,8 @@ export interface HirModule {
   readonly moduleLinks: readonly HirModuleLink[];
   readonly callableFamilies: readonly HirCallableFamily[];
   readonly checkerDiagnostics: readonly Diagnostic[];
-  readonly obligations: readonly HirDiagnosticRoot[];
 }
 
-export type HirRule = "core-capture-reference" | "core-capture-kind" | "literal-type-child" | "inferred-type-bound" | "node-in-body-range" | "module-owner" | "definition-unique" | "definition-parent" | "definition-reference" | "ordinal-domain"
-  | "body-owner" | "body-unique" | "identity-path-exact" | "node-dense-preorder" | "node-reference" | "lexical-parent"
-  | "origin-range" | "local-dense" | "local-reference" | "capture-owner" | "parameter-order"
-  | "scope-parent" | "literal-exact" | "type-reference" | "signature-reference" | "candidate-original-order"
-  | "candidate-endpoints" | "binding-vector-complete" | "contribution-parameter" | "protocol-kind"
-  | "diagnostic-reference" | "diagnostic-root-owner" | "obligation-complete" | "obligation-order" | "stable-order"
-  | "cross-owner-qualified" | "candidate-list-dense" | "candidate-list-reference" | "export-type-only-star" | "module-link"
-  | "place-base-acyclic" | "place-access-base-in-receiver" | "intrinsic-value-use"
-  | "memory-capture-owner" | "memory-capture-reference" | "memory-layout-acyclic" | "observation-capture-owner" | "binding-capture-owner";
-
-export type HirSite =
-  | { readonly kind: "module"; readonly module: ModuleId }
-  | { readonly kind: "definition"; readonly definition: DefId }
-  | { readonly kind: "node"; readonly node: SourceNodeRef }
-  | { readonly kind: "body"; readonly body: BodyId };
 
 
 export type CheckedUnopenedDeclaration =
@@ -5252,24 +5224,6 @@ export type ReadSyntaxBindingScope = <P extends Phase, Stop extends object>(path
   admit: (work: number, records: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: BindingScope }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
-export interface NativeArrayAnnotation {
-  readonly type: TyId;
-  readonly element: TyId | null;
-  readonly declarations: readonly DefId[];
-}
-export interface HirVerificationContext {
-  readonly moduleOf: (module: ModuleId) => HirModule | null;
-  readonly types: TypeTable;
-  readonly bodyPathOf: (body: BodyId) => BodyPath | null;
-  readonly definitionPathOf: (definition: DefId) => DefinitionPath | null;
-  readonly bindingScopeOf: (definition: DefId) => BindingScope | null;
-  readonly bindingScopeAt: (node: SourceNodeRef) => BindingScope | null;
-  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
-  readonly nodeOf: (node: SourceNodeRef) => HirNode | null;
-  readonly localExists: (local: LocalRef) => boolean;
-}
-export type VerifyHir = (module: HirModule, context: HirVerificationContext) => readonly Violation<HirRule, HirSite>[];
 export type OrdinarySyntaxPhase<P extends Phase> = Phase & {
   readonly DefaultInitializer: Expression<P> | null;
   readonly CallArguments: NodeList<Expression<P>>;
@@ -5841,18 +5795,6 @@ export type PrepareSyntaxStructure = <P extends Phase, Stop>(
   admitList: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null,
 ) => SyntaxCopyResult<SyntaxStructureReceipt<P> | null, Stop>;
 
-export interface SyntaxRootSlot<P extends Phase> {
-  readonly path: string;
-  readonly read: () => SyntaxNode<P>;
-}
-
-export interface SyntaxForest<P extends Phase> {
-  readonly nodes: () => Iterable<SyntaxNode<P>>;
-  readonly wireOf: (node: SyntaxNode<P>) => number | undefined;
-  readonly firstRootSize: number;
-  readonly copy: <Stop, Image>(start: () => SyntaxCopyResult<SyntaxPhaseCopy<P, Stop, Image>, Stop>,
-    beforeNode: (node: SyntaxNode<P>) => Stop | null, image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
-}
 
 
 export type SyntaxCopyResult<Value, Stop> =
@@ -5997,7 +5939,6 @@ export interface SyntaxImage<P extends Phase> {
   readonly statementOf: (node: Statement<P>) => Statement<P> | null;
   readonly typeNodeOf: (node: TypeNode<P>) => TypeNode<P> | null;
   readonly modifierOf: (node: ModifierLike<P>) => ModifierLike<P> | null;
-  readonly sourceFileOf: (node: SourceFile<P>) => SourceFile<P> | null;
   readonly bodyRootOf: (node: SyntaxNode<P>) => BodyRoot<P> | null;
   readonly parameterOf: (node: ParameterDeclaration<P>) => ParameterDeclaration<P> | null;
 }
@@ -6020,10 +5961,6 @@ export interface SyntaxMaterialization<P extends Phase, Image> {
   readonly structure: (node: RetainedSyntaxNode<P>) => SyntaxStructureReceipt<P>;
 }
 
-export type CopySyntaxForest = <Stop, Image>(
-  syntax: SyntaxForest<CheckedPhase>, phase: SyntaxPhaseCopy<CheckedPhase, Stop, Image>,
-  beforeNode: (node: HirNode) => Stop | null, image: Image,
-) => SyntaxCopyResult<SyntaxImage<CheckedPhase>, Stop>;
 
 export type FinishSyntaxCopy<P extends Phase, Stop, Image> = (image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
 
@@ -6031,53 +5968,3 @@ export type PrepareSyntaxCopy = <P extends Phase, Stop, Image>(
   phase: SyntaxPhaseCopy<P, Stop, Image>, beforeNode: (node: SyntaxNode<P>) => Stop | null,
   discover: (prepare: (node: SyntaxNode<P>, ordinal: number) => Stop | null) => SyntaxCopyResult<SyntaxMaterialization<P, Image>, Stop>,
 ) => SyntaxCopyResult<FinishSyntaxCopy<P, Stop, Image>, Stop>;
-
-export interface CheckedProjection<Stop> {
-  readonly admit: (work: number, createdRecords: number) => Stop | null;
-  readonly syntaxNode: (node: HirNode) => Stop | null;
-  readonly type: (type: TyId) => SyntaxCopyResult<TyId, Stop>;
-  readonly signature: (signature: SigId) => SyntaxCopyResult<SigId, Stop>;
-  readonly bindings: (bindings: BindingVector) => SyntaxCopyResult<BindingVector, Stop>;
-  readonly parameter: (parameter: TypeParameter) => SyntaxCopyResult<TypeParameter, Stop>;
-  readonly component: (component: TypeComponent) => SyntaxCopyResult<TypeComponent, Stop>;
-  readonly core: (capture: HirCoreCapture) => SyntaxCopyResult<HirCoreCapture, Stop>;
-}
-
-export interface CheckedModuleImage {
-  readonly module: HirModule;
-  readonly syntax: SyntaxImage<CheckedPhase>;
-}
-
-export interface CheckedContentImage<Stop> {
-  readonly syntax: SyntaxImage<CheckedPhase>;
-  readonly projectModule: (module: HirModule) => SyntaxCopyResult<CheckedModuleImage, Stop>;
-}
-
-export type CopyCheckedContent = <Stop>(
-  forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
-) => SyntaxCopyResult<CheckedContentImage<Stop>, Stop>;
-
-export type ProjectCheckedContent = <Stop, SupplyStop>(
-  candidate: Iterable<SyntaxRootSlot<CheckedPhase>> | null,
-  walk: SyntaxWalkAdmission<CheckedPhase, Stop>, project: CheckedProjection<Stop>,
-  independent: (candidate: SyntaxImage<CheckedPhase> | null) =>
-    SyntaxCopyResult<Iterable<SyntaxRootSlot<CheckedPhase>> | null, Stop | SupplyStop>,
-) => SyntaxCopyResult<CheckedContentImage<Stop> | null, Stop | SupplyStop>;
-
-export type CopyCheckedModule = <Stop>(
-  module: HirModule, forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
-) => SyntaxCopyResult<CheckedModuleImage, Stop>;
-
-export interface SyntaxWalkAdmission<P extends Phase, Stop> {
-  readonly root: () => Stop | null;
-  readonly edge: () => Stop | null;
-  readonly node: (node: SyntaxNode<P>) => Stop | null;
-  readonly initializer: (node: DefaultInitializerOwner<P>) => Stop | null;
-  readonly structure: (node: RetainedSyntaxNode<P>) => Stop | null;
-  readonly list: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null;
-}
-
-export type WalkSyntaxForest = <P extends OrdinarySyntaxPhase<P>, Stop>(
-  roots: Iterable<SyntaxRootSlot<P>>,
-  admission: SyntaxWalkAdmission<P, Stop>,
-) => { readonly kind: "complete"; readonly value: SyntaxForest<P> } | Stop;

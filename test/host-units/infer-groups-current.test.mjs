@@ -23,7 +23,6 @@ const PAIR = "export function left(x: number): number { return right(x); }\nexpo
 
 function input(source = PAIR) {
   const { checked, interner } = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(checked, interner), [], "the actual Front source passes HIR before the grouping cases");
   const nodes = fixture.hir.indexSyntaxTree(checked.tree);
   const items = new Map(checked.items.map(item => [item.definition, nodes[item.node]]));
   items.set(checked.tree.tsonic.definition, checked.tree);
@@ -583,7 +582,6 @@ function aliasInput(count = 1, uses = 1, recursive = false) {
   const occurrence = program.checked.exports.find(entry => entry.name === "alias0").target.occurrence;
   for (const node of program.nodes) if (node.kind === "Identifier" && node.text === "right" && node.tsonic.role === "value")
     node.tsonic = { ...node.tsonic, resolution: { kind: "binding", occurrence } };
-  assert.deepEqual(fixture.verifyChecked(program.checked, program.interner), []);
   producer.type = null;
   return { program, reader, producer, occurrence };
 }
@@ -718,7 +716,6 @@ test("genuine multi-module source imports retain all nearest alias edges before 
   const bodies = new Map();
   const modules = [];
   for (const module of actual.modules) {
-    assert.deepEqual(fixture.verifyChecked(module, actual.interner, actual.modules), []);
     const nodes = fixture.hir.indexSyntaxTree(module.tree);
     modules.push({ module, nodes });
     items.set(module.tree.tsonic.definition, module.tree);

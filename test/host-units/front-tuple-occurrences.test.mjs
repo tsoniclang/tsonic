@@ -246,7 +246,7 @@ async function checkedTupleReceivers(text) {
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const result = captureSourceBarrier(input);
   assert.equal(result.kind, "ok");
-  const { modules, types, nativeArrayAnnotationOf } = result.value;
+  const { modules, types } = result.value;
   const recipes = await checkedNativeArrayRecipes(fixture, program, result.value, input.limits.instantiation.typeExpansion, module);
   const statements = modules.find(row => row.module.module === module).module.tree.statements.nodes;
   const build = statements.find(node => node.name?.text === "Build").members.nodes[0];
@@ -267,11 +267,10 @@ async function checkedTupleReceivers(text) {
     assert.equal(anchors.length, 1);
     const [authored] = anchors;
     assert.equal(checker.getTypeFromTypeNode(numbered.nodes[authored.id]).type === arrays[position], true);
-    const authority = nativeArrayAnnotationOf(module, authored.id);
-    assert.ok(authority);
-    assert.equal(authority.type, optional.value);
-    const selected = recipes.application(arrays[position], optional.value, authority.element);
-    assert.deepEqual(selected.description.group.definitions, authority.declarations);
+    assert.equal(authored.tsonic.type.value, optional.value);
+    const array = authored.kind === "ArrayType" ? authored : authored.type;
+    const selected = recipes.application(arrays[position], optional.value, array.elementType.tsonic.type.value);
+    assert.deepEqual(selected.description.group.definitions, authored.tsonic.referencedDefinitions);
     return selected;
   });
   return { build, form, signatureOf, declaration, recipes, receivers };

@@ -63,7 +63,7 @@ test("the selected operation inventory follows its actual body and does not open
 
 test("one Typed formal initializer slot admits its tag and only the reached phase root", async () => {
   const { chapterSyntaxSlots, admitDefaultInitializer } = await import("../../packages/host/dist/ir-tir/chapter-syntax.js");
-  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { createInstantiationMeter, emitInstantiationRecord, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
   const initial = await captureDefault();
   const formal = { ...initial.selected.params[0] };
@@ -82,7 +82,7 @@ test("one Typed formal initializer slot admits its tag and only the reached phas
     const slot = [...chapterSyntaxSlots({ kind: "formal", node: formal })].find(row => row.kind === "default-initializer");
     assert.deepEqual(reads, []);
     const meter = createInstantiationMeter(limits(maximumWork, maximumRecords));
-    const selected = admitDefaultInitializer(slot, () => admitCheckedProjection(meter, 1, 1), () => chargeInstantiationWork(meter),
+    const selected = admitDefaultInitializer(slot, () => emitInstantiationRecord(meter), () => chargeInstantiationWork(meter),
       borrow === null ? null : () => { reads.push("checked"); return borrow(meter); });
     return { selected, stop: meter.failure ?? accountFailure(meter.account) };
   };

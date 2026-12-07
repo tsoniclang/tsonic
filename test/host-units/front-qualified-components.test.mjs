@@ -108,7 +108,6 @@ test("local component roots retain the same ready header, function and separatel
   const fixture = await loadFrontFixture();
   const actual = fixture.checkedModuleOf("export function local(input:boolean,omitted:boolean=true):boolean{let value:boolean=input;const copy:boolean=value;return copy;}");
   const domain = await sourceViews(fixture, [actual.checked]);
-  assert.deepEqual(fixture.verifyChecked(actual.checked, actual.interner), []);
   const nodes = fixture.hir.indexSyntaxTree(actual.checked.tree);
   for (const component of actual.raw.types.components) {
     const source = actual.definitions.sourceOccurrences.find(source => source.node === component.root.node);

@@ -15,7 +15,6 @@ export async function checkOptionalNoInitializer() {
   assert.equal(written.initializer, null);
   assert.deepEqual(parameterOf(checked.tree).questionToken, written.questionToken);
   assert.ok(fixture.hir.indexSyntaxTree(checked.tree).every((node, position) => node.id === position));
-  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 
   let omitted;
   let requiredFormal;
@@ -120,7 +119,6 @@ export async function checkOptionalNoInitializer() {
   const missingSource = required + call("");
   const { raw: missingRaw, checked: missingChecked, interner: missingTypes, definitions: missingDefinitions }
     = fixture.checkedModuleOf(missingSource);
-  assert.deepEqual(fixture.verifyChecked(missingChecked, missingTypes), []);
   const [requiredDeclaration, rejectedCaller] = missingChecked.tree.statements.nodes;
   const missingFormal = requiredDeclaration.parameters.nodes[0];
   assert.deepEqual(missingDefinitions.rows.filter(row => row.node === missingFormal.id).map(row => row.definition),

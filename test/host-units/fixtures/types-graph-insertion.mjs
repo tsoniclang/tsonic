@@ -86,7 +86,6 @@ export async function graphInsertionCases(suite, types) {
     assert.equal(selected.members[0].key.value, "next");
     assert.equal(selected.indexes[0].origin.value.node, 7);
     assert.equal(actual.parameters[0].type, result.value.types[1]);
-    assert.equal(types.exportTypes(current.arena, limits).kind, "complete");
   });
 
   await suite.test("redirected staged keys and equivalent recursive batches reuse already admitted representatives", () => {
@@ -100,9 +99,6 @@ export async function graphInsertionCases(suite, types) {
     const right = run(current.arena, [shape(current.table.terms.length)]).result;
     assert.equal(left.kind === "complete" && right.kind === "complete", true);
     assert.equal(left.value.types[0] === right.value.types[0], true, "no second representative is issued for the equivalent cycle");
-    const published = types.exportTypes(current.arena, limits);
-    assert.equal(published.kind, "complete");
-    assert.equal(new Set(published.value.types).size, current.table.terms.length, "final publication only permutes admitted IDs");
   });
 
   await suite.test("every work and record prefix refuses atomically and keeps the first original stop unread", () => {

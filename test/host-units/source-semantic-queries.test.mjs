@@ -2896,7 +2896,6 @@ function ready(source, scope = "post-forms owner") {
   const captured = fixture.checkedModuleOf(source);
   const domain = checkedDomain(captured.checked, fixture.hir);
   const scopes = fixture.hir.deriveDeclarationScopes(captured.checked, domain.nodes);
-  assert.deepEqual(fixture.verifyChecked(captured.checked, captured.interner, [], scopes.bindingScopeOf), []);
   return readyChecked(captured, domain, scopes, scope);
 }
 
@@ -6020,7 +6019,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
-  const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
+  const { fixtureTypePermutation } = await import("./fixtures/types-construction.mjs");
   const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
   const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
@@ -6177,9 +6176,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         assert.deepEqual(plan.results, actual.resultArms);
         const priorPlan = structuredClone(plan);
         if (native) {
-          const publication = fixture.types.exportTypes(types, input.limits.instantiation);
-          assert.equal(publication.kind, "complete");
-          const rewrite = publicationRewrite(publication.value);
+          const rewrite = fixtureTypePermutation(fixture.types.viewTypes(types));
           const project = (maximumWork, maximumCreatedRecords) => {
             const meter = createInstantiationMeter({ ...input.limits.instantiation, maximumWork, maximumCreatedRecords });
             const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
@@ -6297,13 +6294,11 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
     assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.getter?.endpoint.body ?? null]),
       ["done", "value"].map((member, index) => [0, member, getters ? declarations[index].tsonic.body : null]));
     if (getters) {
-      const { publicationRewrite } = await import("./fixtures/types-construction.mjs");
+      const { fixtureTypePermutation } = await import("./fixtures/types-construction.mjs");
       const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
       const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
       const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
-      const published = fixture.types.exportTypes(captured.value.types, input.limits.instantiation);
-      assert.equal(published.kind, "complete");
-      const rewrite = publicationRewrite(published.value);
+      const rewrite = fixtureTypePermutation(fixture.types.viewTypes(captured.value.types));
       const meter = createInstantiationMeter(input.limits.instantiation);
       const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
       const image = finishProjection(scan, prepareSelectedIteration(scan, loop.tsonic, "iterator"), rewrite);

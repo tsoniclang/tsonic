@@ -1,13 +1,10 @@
-import type { AdmitMemberKeyEncoding, CompareAdmittedMemberKeys, CompareMemberKeys, FindMemberByKey, FixedTypeTerm, TypeTerm, Signature, SignatureInput, TypeTable, TypePublication, Member, IndexSignature, TypeComponent,
+import type { AdmitMemberKeyEncoding, CompareAdmittedMemberKeys, CompareMemberKeys, FindMemberByKey, FixedTypeTerm, TypeTerm, SignatureInput, Member, IndexSignature, TypeComponent,
   ComponentSelector, SumFamily, TypeProjection } from "./contract.js";
 import type { TyId, SigId } from "../ids/contract.js";
 import { admitIntegerKey } from "../ids/index.js";
-import type { LimitStop, TypePublicationWork, PublicationResult } from "./work.js";
-import { chargeCreated, chargeWork, createdLimit, workLimit } from "./work.js";
+import type { LimitStop } from "./work.js";
 import { typeIdentifier, signatureIdentifier, required, compareText, compareIndexSignatures } from "./value.js";
 import { typeTermKey, typeSignatureKey, typeMemberKey } from "./identity.js";
-import { readTypeData, readSignatureData } from "./publication-read.js";
-import { copyType, copySignature } from "./copy.js";
 import type { GraphIdentity } from "./arena.js";
 
 export function fixedTypeTerm(value: TypeTerm): value is FixedTypeTerm {
@@ -270,17 +267,6 @@ type Refinement = { readonly kind: "splitter"; readonly block: Block }
   | { readonly kind: "predicate"; readonly nodes: ReadonlyMap<number, GraphNode> };
 interface WorkLink { readonly value: Refinement; next: WorkLink | null }
 
-export function readGraphValue(data: GraphValue, work: TypePublicationWork): PublicationResult<GraphValue> {
-  if (data.kind === "type") {
-    const selected = readTypeData(data.value, work, "read");
-    return selected.kind === "resource-limit" ? selected : { kind: "complete", value: { kind: "type", value: selected.value } };
-  }
-  const value: SignatureInput = { declaration: data.value.declaration, owner: data.value.owner, composition: data.value.composition,
-    kind: data.value.kind, typeParameters: data.value.typeParameters, receiver: data.value.receiver,
-    parameters: data.value.parameters, result: data.value.result };
-  const selected = readSignatureData(value, work, "read");
-  return selected.kind === "resource-limit" ? selected : { kind: "complete", value: { kind: "signature", value: selected.value } };
-}
 
 function projectGraphReferences(data: GraphValue): { readonly shape: GraphValue; readonly references: readonly GraphReference[] } {
   let position = 0;
@@ -335,34 +321,6 @@ function connect(source: GraphNode, target: GraphNode, role: number): void {
   target.incoming.push(edge);
 }
 
-function graph(table: TypeTable, work: TypePublicationWork): PublicationResult<{
-  readonly types: readonly GraphNode[]; readonly signatures: readonly GraphNode[];
-}> {
-  if (!chargeWork(work, table.terms.length + table.signatures.length)) return workLimit(work);
-  const initial: Block = { id: 0, nodes: new Map() };
-  const node = (data: GraphValue, id: number): GraphNode => ({ id, data, label: "", block: initial,
-    incoming: [], outgoing: [], counts: new Map() });
-  const types = table.terms.map((value, position) => node({ kind: "type", value }, position));
-  const signatures = table.signatures.map((value, position) => node({ kind: "signature", value }, table.terms.length + position));
-  const typeNodes = new Map(types.map((value, position) => [position, value]));
-  const signatureNodes = new Map(signatures.map((value, position) => [position, value]));
-  const reference = (nodes: ReadonlyMap<number, GraphNode>, value: number): GraphNode => {
-    if (!Number.isSafeInteger(value) || value < 0 || Object.is(value, -0))
-      throw new Error("Canonical publication requires an issued nonnegative arena reference.");
-    return required(nodes, value);
-  };
-  for (const values of [types, signatures]) for (const selected of values) {
-    const checked = readGraphValue(selected.data, work);
-    if (checked.kind === "resource-limit") return checked;
-    const description = inspectGraphValue(checked.value);
-    selected.label = description.label;
-    for (const edge of description.references) {
-      if (!chargeWork(work, 1)) return workLimit(work);
-      connect(selected, reference(edge.kind === "type" ? typeNodes : signatureNodes, edge.identity), edge.role);
-    }
-  }
-  return { kind: "complete", value: { types, signatures } };
-}
 
 function orderedNumbers(values: Iterable<number>): readonly number[] {
   return [...values].sort((left, right) => left - right);
@@ -548,57 +506,4 @@ export function stagedEquivalences<Stop extends LimitStop>(
     redirects.push({ from: node.identity, to: representative });
   }
   return { kind: "complete", value: redirects };
-}
-
-function structuralKey(node: GraphNode, work: TypePublicationWork): PublicationResult<string> {
-  if (!chargeWork(work, 1)) return workLimit(work);
-  const roles = new Map<number, number[]>();
-  for (const edge of node.outgoing) {
-    if (!chargeWork(work, 1)) return workLimit(work);
-    const targets = roles.get(edge.role);
-    if (targets === undefined) roles.set(edge.role, [edge.target.block.id]);
-    else targets.push(edge.target.block.id);
-  }
-  const ordered: (readonly [number, number])[] = [];
-  for (const role of orderedNumbers(roles.keys()))
-    for (const target of orderedNumbers(required(roles, role))) ordered.push([role, target]);
-  return { kind: "complete", value: JSON.stringify([node.label, ordered]) };
-}
-
-export function canonicalTypes(input: TypePublication, work: TypePublicationWork): PublicationResult<TypePublication> {
-  const selected = graph(input.table, work);
-  if (selected.kind === "resource-limit") return selected;
-  const arena = selected.value;
-  const canonical = [...arena.types, ...arena.signatures];
-  const refinement = refine(canonical, count => chargeWork(work, count) ? null : workLimit(work));
-  if (refinement.kind === "resource-limit") return refinement;
-  const ordered: { readonly node: GraphNode; readonly key: string }[] = [];
-  for (const node of canonical) {
-    const key = structuralKey(node, work);
-    if (key.kind === "resource-limit") return key;
-    ordered.push({ node, key: key.value });
-  }
-  if (!chargeWork(work, ordered.length)) return workLimit(work);
-  ordered.sort((left, right) => compareText(left.key, right.key));
-  const types = ordered.filter(entry => entry.node.data.kind === "type");
-  const signatures = ordered.filter(entry => entry.node.data.kind === "signature");
-  const typeIds = new Map(types.map(({ node }, position) => [node.id, typeIdentifier(position)]));
-  const signatureIds = new Map(signatures.map(({ node }, position) => [node.id, signatureIdentifier(position)]));
-  const oldTypes = new Map(arena.types.map((node, position) => [position, required(typeIds, node.id)]));
-  const oldSignatures = new Map(arena.signatures.map((node, position) => [position, required(signatureIds, node.id)]));
-  const typeOf = (value: TyId): TyId => required(oldTypes, value);
-  const signatureOf = (value: SigId): SigId => required(oldSignatures, value);
-  const terms: TypeTerm[] = [];
-  const rows: Signature[] = [];
-  for (const { node } of ordered) {
-    if (!chargeWork(work, node.outgoing.length)) return workLimit(work);
-    if (!chargeCreated(work, 1 + node.outgoing.length)) return createdLimit(work);
-    switch (node.data.kind) {
-      case "type": terms.push(orderedTerm(remapTerm(node.data.value, typeOf, signatureOf))); break;
-      case "signature": rows.push({ id: signatureIdentifier(rows.length), ...orderedSignature(remapSignature(node.data.value, typeOf, signatureOf)) }); break;
-    }
-  }
-  if (!chargeWork(work, input.types.length + input.signatures.length)) return workLimit(work);
-  return { kind: "complete", value: ({ table: { terms: terms.map(copyType), signatures: rows.map(copySignature) },
-    types: (input.types.map(typeOf)), signatures: (input.signatures.map(signatureOf)) }) };
 }

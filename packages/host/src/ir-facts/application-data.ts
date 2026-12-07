@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowAccount } from "../dataflow/contract.js";
 import type { BoundProducerId, OriginsId, ValueContextId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type {
-  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryBacking, SummaryRetention, SummaryCompletionCell,
+  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryRetention, SummaryCompletionCell,
 } from "./summary-data.js";
 import type { LogicalCellRef } from "./cells-data.js";
 import type { MirPoint, RelationalOwner, SummaryKey } from "./relations-data.js";
@@ -113,5 +113,4 @@ export interface AppliedSummary {
   readonly callbacks: readonly AppliedCallback[];
   readonly initialization: readonly BoundInitializationRow[];
   readonly completionCells: readonly { readonly source: SummaryCompletionCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }[];
-  readonly backing: readonly { readonly source: SummaryBacking; readonly pointer: AppliedOriginsValue; readonly cell: AppliedCell }[];
 }

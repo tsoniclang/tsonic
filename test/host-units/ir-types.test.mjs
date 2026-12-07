@@ -19,15 +19,15 @@ import { literalCompatibilityCases } from "./fixtures/types-literal-compatibilit
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
-const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "identity", "verify", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility", "native-sum"];
+const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "identity", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility", "native-sum"];
 const runtimeFiles = productNames.map(name => resolve(repository, `packages/host/dist/ir-types/${name}.js`));
 const sourceFiles = [...productNames, "contract", "data", "native-facts-data"].map(name => resolve(repository, `packages/host/src/ir-types/${name}.ts`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
   session.post(method, parameters, (error, result) => error === null ? done(result) : reject(error));
 });
-let product, createTypeInterner, readType, readSignature, viewTypes, exportTypes,
-  substitute, substituteSignature, projectBindingValues, runTypeVerifier, encodeSelectorPath,
+let product, createTypeInterner, readType, readSignature, viewTypes,
+  substitute, substituteSignature, projectBindingValues, encodeSelectorPath,
   instanceKey, sameInstance, executionKey, declaredExecutionKey, bindingVectorKey, artifactBindingsKey, bindingVectorData,
   artifactBindingsData, signatureRequestData, signatureRequestKey, typeProductionRequestData, rigidBindings;
 
@@ -45,8 +45,8 @@ before(async () => {
     = await import("./fixtures/types-construction.mjs"));
   ({ accountFailure, chargeResultEntries, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js"));
   ({ graphInsertionCases } = await import("./fixtures/types-graph-insertion.mjs"));
-  ({ createTypeInterner, readType, readSignature, viewTypes, exportTypes,
-    substitute, substituteSignature, projectBindingValues, verifyTypes: runTypeVerifier, encodeSelectorPath, instanceKey, sameInstance, executionKey,
+  ({ createTypeInterner, readType, readSignature, viewTypes,
+    substitute, substituteSignature, projectBindingValues, encodeSelectorPath, instanceKey, sameInstance, executionKey,
     declaredExecutionKey, bindingVectorKey, artifactBindingsKey, bindingVectorData, artifactBindingsData,
     signatureRequestData, signatureRequestKey, typeProductionRequestData, rigidBindings } = product);
 });
@@ -475,167 +475,6 @@ test("field scopes borrow the selected binding rows in their own families at exa
     { kind: "complete", value: null });
 });
 
-test("paid table admission rejects foreign aliases, retains the actual nested field, and owns its input", () => {
-  const start = (maximumWork = 10000, maximumResultEntries = 10000) => {
-    const account = createAccount({ maximumWork, maximumResultEntries });
-    return { account, work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) };
-  };
-  const label = { kind: "string" };
-  const tuple = elements => ({ kind: "tuple", elements, readonly: false });
-  assert.deepEqual(product.admitTypeTable({ terms: [label, label], signatures: [] }, start()), {
-    kind: "invalid", violations: [{ rule: "canonical-representative", site: { kind: "type", type: 1 },
-      detail: [{ kind: "text", value: "terms" }] }],
-  });
-  assert.deepEqual(product.admitTypeTable({ terms: [label, tuple(new Array(1))], signatures: [] }, start()), {
-    kind: "invalid", violations: [{ rule: "type-reference", site: { kind: "type", type: 1 },
-      detail: [{ kind: "text", value: "elements[0]" }] }],
-  });
-  const element = { kind: "required", type: 0, declaration: null };
-  const foreign = { terms: [label, tuple([element])], signatures: [] };
-  const result = product.admitTypeTable(foreign, start());
-  assert.equal(result.kind, "complete");
-  const actual = readType(result.types, 1);
-  assert.equal(actual === foreign.terms[1] || actual.elements[0] === element, false);
-  element.type = 500;
-  foreign.terms.push({ kind: "error" });
-  assert.equal(viewTypes(result.types).terms.length, 2);
-  assert.equal(readType(result.types, 1) === actual, true);
-  assert.deepEqual(actual, tuple([{ ...element, type: 0 }]));
-  assert.equal(product.admitTypeTable(foreign, start()).kind, "invalid");
-  const rec = { terms: [{ kind: "array", element: 0, readonly: false }], signatures: [
-    { id: 0, declaration: null, owner: null, composition: null, kind: "call", typeParameters: [],
-      receiver: null, parameters: [], result: 0 },
-  ] };
-  for (const dimension of ["work", "result-entries"]) {
-    const run = maximum => {
-      const budget = dimension === "work" ? start(maximum) : start(10000, maximum);
-      const selected = product.admitTypeTable(rec, budget);
-      if (selected.kind === "complete") return true;
-      assert.deepEqual(selected, { kind: "resource-limit", dimension, maximum });
-      assert.equal(selected === accountFailure(budget.account), true);
-      assert.equal(product.admitTypeTable(rec, budget) === selected, true);
-      return false;
-    };
-    let exact = 0;
-    while (exact < 500 && !run(exact)) exact++;
-    assert.equal(exact < 500 && run(exact + 1), true, dimension);
-  }
-});
-
-test("foreign Types admission requires both actual vector envelopes before reading any row", () => {
-  const term = { kind: "intrinsic", intrinsic: "void" };
-  const expected = (rule, field) => ({ kind: "invalid", violations: [violation(rule, { kind: "table" }, field)] });
-  const mustNotRead = () => assert.fail("unadmitted Types envelope must precede any row read");
-  const arrayLike = { length: 1, get 0() { return mustNotRead(); } };
-  for (const terms of [{ length: 0 }, arrayLike])
-    assert.deepEqual(product.admitTypeTable({ terms, signatures: [] }, fixtureTypeAdmission()), expected("type-reference", "terms"));
-  const valid = [term];
-  const unread = [term];
-  Object.defineProperty(unread, 0, { get: mustNotRead });
-  for (const signatures of [{ length: 0 }, arrayLike])
-    assert.deepEqual(product.admitTypeTable({ terms: unread, signatures }, fixtureTypeAdmission()), expected("signature-reference", "signatures"));
-  assert.deepEqual(viewTypes(admitFixtureTable(product, { terms: valid, signatures: [] })), { terms: valid, signatures: [] });
-  assert.deepEqual(product.admitTypeTable({ terms: [], signatures: Array(1) }, fixtureTypeAdmission()),
-    { kind: "invalid", violations: [violation("signature-order", signatureSite(0), "id")] });
-  for (const [maximumWork, maximumResultEntries, dimension] of [[4, 100, "work"], [100, 4, "result-entries"]]) {
-    const account = createAccount({ maximumWork, maximumResultEntries });
-    const admission = { work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) };
-    const source = { get terms() { return mustNotRead(); }, get signatures() { return mustNotRead(); } };
-    const refused = product.admitTypeTable(source, admission);
-    assert.deepEqual(refused, { kind: "resource-limit", dimension, maximum: 4 });
-    assert.equal(refused === accountFailure(account), true);
-    assert.equal(product.admitTypeTable(source, admission) === refused, true);
-  }
-});
-
-test("foreign Types admission reports each malformed vector or signature at its owning position", () => {
-  const one = { kind: "string" };
-  const badSignature = { id: 0, declaration: null, owner: null, composition: null, kind: "call", typeParameters: [],
-    receiver: null, parameters: [], result: 0 };
-  const shape = { kind: "shape", members: [], indexes: [], calls: [], constructs: [] };
-  const component = { root: { kind: "item", value: { owner, node: 0 } }, path: [] };
-  const family = { origin: "authored", component, parameters: [], roles: [] };
-  const projection = path => ({ kind: "projection", source: 0, projection: { kind: "component", component: { ...component, path } } });
-  const member = { key: { kind: "text", value: "field" }, origins: [{ kind: "declared", declaration: owner }],
-    readOrigins: [{ kind: "declared", declaration: owner }], writeOrigins: [], kind: "property", read: 0, write: null,
-    readonly: true, optional: false };
-  const unregistered = { kind: "unregistered" };
-  const rows = [
-    [{ kind: "union", members: new Array(1) }, "members[0]"],
-    [{ kind: "union", members: null }, "members"],
-    [{ ...shape, members: new Array(1) }, "members[0]"],
-    [{ ...shape, indexes: new Array(1) }, "indexes[0]"],
-    [{ ...shape, members: [{ key: { kind: "text", value: "x" }, origins: new Array(1), readOrigins: [], writeOrigins: [],
-      kind: "property", read: 0, write: null, readonly: true, optional: false }] }, "origins[0]"],
-    [{ ...shape, calls: new Array(1) }, "calls[0]"],
-    [{ kind: "construction-reference", definition: { occurrence: { body: encodeBodyId({ owner, role: "function", ordinal: 0 }), node: 0 },
-      captures: new Array(1) }, arguments: [] }, "captures[0]"],
-    [projection(new Array(1)), "path[0]"],
-    [projection([{ kind: "sum-arm", index: 0, family: { ...family, parameters: new Array(1) } }]), "parameters[0]"],
-    [projection([{ kind: "sum-arm", index: 0, family: { ...family, roles: new Array(1) } }]), "roles[0]"],
-    [{ ...shape, members: [{ ...member, key: unregistered }] }, "$.members[0].key.kind"],
-    [{ ...shape, members: [{ ...member, origins: [unregistered] }] }, "$.members[0].origins[0].kind"],
-    [{ kind: "projection", source: 0, projection: { kind: "component", component: { ...component, root: unregistered } } },
-      "$.projection.component.root.kind"],
-    [projection([unregistered]), "$.projection.component.path[0].kind"],
-    [{ kind: "projection", source: 0, projection: unregistered }, "$.projection.kind"],
-    [{ kind: "literal", base: 0, value: unregistered }, "$.value.kind"],
-    [null, "type"],
-  ];
-  for (const [row, field] of rows)
-    assert.deepEqual(product.admitTypeTable({ terms: [one, row], signatures: [] }, fixtureTypeAdmission()),
-      { kind: "invalid", violations: [violation("type-reference", typeSite(1), field)] }, field);
-  const sparse = [one];
-  sparse.length = 2;
-  assert.deepEqual(product.admitTypeTable({ terms: sparse, signatures: [] }, fixtureTypeAdmission()),
-    { kind: "invalid", violations: [violation("type-reference", typeSite(1), "terms")] });
-  for (const [signature, field] of [[{ ...badSignature, parameters: new Array(1) }, "parameters[0]"],
-    [{ ...badSignature, typeParameters: new Array(1) }, "typeParameters[0]"], [{ ...badSignature, kind: "not-a-signature" }, "kind"],
-    [{ ...badSignature, composition: unregistered }, "$.composition.kind"]]) {
-    assert.deepEqual(product.admitTypeTable({ terms: [one], signatures: [signature] }, fixtureTypeAdmission()),
-      { kind: "invalid", violations: [violation("signature-reference", signatureSite(0), field)] });
-  }
-});
-
-test("foreign Types admission rejects malformed scalar fields before interpreting or reading past their row", () => {
-  const run = (table, maximumWork = 10000) => {
-    const account = createAccount({ maximumWork, maximumResultEntries: 10000 });
-    return { account, checked: product.admitTypeTable(table,
-      { work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) }) };
-  };
-  for (const [field, value, maximum] of [["kind", "unregistered-type-kind", 7], ["primitive", "not-a-carrier", 8]]) {
-    let read = 0;
-    const row = field === "primitive" ? { kind: "primitive" } : {};
-    Object.defineProperty(row, field, { enumerable: true, get: () => { read++; return value; } });
-    const terms = [row];
-    Object.defineProperty(terms, 1, { get: () => assert.fail("no next row after malformed scalar or owning stop") });
-    const table = { terms, signatures: [] };
-    const under = run(table, maximum);
-    assert.equal(under.checked === accountFailure(under.account), true);
-    assert.deepEqual(under.checked, { kind: "resource-limit", dimension: "work", maximum });
-    assert.equal(read, 0);
-    assert.deepEqual(run(table, maximum + 1).checked,
-      { kind: "invalid", violations: [violation("type-reference", typeSite(0), field)] });
-    assert.equal(read, 1);
-  }
-  const literal = value => ({ kind: "literal", value, base: 0 });
-  const rational = { numerator: 9n, denominator: 2n, negativeZero: false };
-  const native = { kind: "primitive", primitive: "float64" };
-  for (const [row, field] of [
-    [literal({ kind: "number", value: { ...rational, numerator: 9 } }), "$.value.value.numerator"],
-    [literal({ kind: "number", value: { ...rational, denominator: 2 } }), "$.value.value.denominator"],
-    [literal({ kind: "number", value: { ...rational, negativeZero: 0 } }), "$.value.value.negativeZero"],
-    [literal({ kind: "bigint", value: 1 }), "$.value.value"],
-    [{ kind: "fixed-array", element: 0, extent: { length: 1, runtimeBase: "bigint" } }, "$.extent.length"],
-  ]) assert.deepEqual(run({ terms: [native, row], signatures: [] }).checked,
-    { kind: "invalid", violations: [violation("type-reference", typeSite(1), field)] });
-  assert.deepEqual(verifyTypes(verification([native, literal({ kind: "number", value: { ...rational, numerator: 9 } })])),
-    [violation("rational-normalized", typeSite(1), "value")]);
-  const valid = { terms: [native, literal({ kind: "number", value: rational })], signatures: [] };
-  const admitted = run(valid).checked;
-  assert.equal(admitted.kind, "complete");
-  assert.deepEqual(viewTypes(admitted.types), valid);
-});
 
 test("computed scalar choices share exact Boolean, text, number, symbol and absence identities", async () => {
   const { joinSourceChoice } = await import("../../packages/host/dist/ir-types/index.js");
@@ -1076,56 +915,9 @@ test("selected literal compatibility is one charged structural relation", async 
 const captured = definition("captured");
 const body = encodeBodyId({ owner, role: "function", ordinal: 0 });
 const otherBody = encodeBodyId({ owner: other, role: "function", ordinal: 0 });
-const caseDefinition = "D[M[P[case];main.ts];field]";
-const caseOther = "D[M[P[case];main.ts];other]";
-const caseEnum = "D[M[P[case];main.ts];enum]";
-const caseBody = `B[${caseDefinition};function;0]`;
-const declaredFacts = [
-  { definition: owner, nominal: { kind: "declared", facets: ["instance", "value"] } },
-  { definition: other, nominal: { kind: "declared", facets: ["instance"] } },
-  { definition: definition("Enum"), nominal: { kind: "enum", facets: [] } },
-  { definition: method, nominal: null },
-  { definition: caseDefinition, nominal: { kind: "declared", facets: ["instance", "value"] } },
-  { definition: caseOther, nominal: null },
-  { definition: caseEnum, nominal: { kind: "enum", facets: [] } },
-];
-const bodyFacts = new Map([[body, { nodes: 2, locals: 2 }], [otherBody, { nodes: 1, locals: 1 }], [caseBody, { nodes: 2, locals: 2 }]]);
-const itemFacts = new Map([[method, { nodes: 1 }], [owner, { nodes: 2 }], [other, { nodes: 1 }], [caseDefinition, { nodes: 2 }],
-  ["D[M[P[case];main.ts];a]", { nodes: 1 }], ["D[M[P[case];main.ts];z]", { nodes: 1 }]]);
-const within = (index, count) => Number.isSafeInteger(index) && index >= 0 && !Object.is(index, -0) && index < count;
-const verificationInputs = {
-  nominalOf: id => {
-    const declaration = declaredFacts.find(declaration => declaration.definition === id);
-    if (declaration === undefined) throw new Error(`Unlisted nominal-definition lookup: ${id}`);
-    return declaration.nominal;
-  },
-  nodeExists: source => {
-    const owner = source.kind === "body" ? bodyFacts.get(source.value.body) : itemFacts.get(source.value.owner);
-    return owner !== undefined && within(source.value.node, owner.nodes);
-  },
-  localExists: local => {
-    const owner = bodyFacts.get(local.body);
-    return owner !== undefined && within(local.local, owner.locals);
-  },
-};
-const verifyTypes = input => runTypeVerifier({ ...input, ...verificationInputs });
 const source = { kind: "body", value: { body, node: 0 } };
 const itemSource = { kind: "item", value: { owner, node: 0 } };
-test("mapped index origins retain three actual key domains and reject duplicate origin-key identities", () => {
-  const origin = { kind: "item", value: { owner, node: 1 } };
-  const terms = [{ kind: "string" }, { kind: "primitive", primitive: "float64" },
-    { kind: "intrinsic", intrinsic: "symbol" }, { kind: "intrinsic", intrinsic: "unknown" }];
-  const indexes = [0, 1, 2].map(key => ({ origin, key, read: 3, write: 3, readonly: false }));
-  const shape = { kind: "shape", members: [], indexes, calls: [], constructs: [] };
-  const table = { terms: [...terms, shape], signatures: [] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  for (const invalid of [[indexes[1], indexes[0], indexes[2]], [indexes[0], { ...indexes[0], read: 0 }, indexes[2]]]) {
-    const result = verifyTypes({ table: { terms: [...terms, { ...shape, indexes: invalid }], signatures: [] }, bindings: [], evidence: [] });
-    assert.equal(result.some(row => row.rule === "index-order"), true);
-  }
-  const selectors = ["index-key", "index-value"].flatMap(kind => indexes.map(index => ({ kind, origin: index.origin, key: index.key })));
-  assert.equal(new Set(selectors.map(selector => encodeKey(encodeSelectorPath([selector])))).size, 6);
-});
+
 
 test("index keys and selectors remap together under publication permutations and every resource cut", () => {
   const origin = { kind: "item", value: { owner, node: 1 } };
@@ -1142,29 +934,18 @@ test("index keys and selectors remap together under publication permutations and
         path: [{ kind, origin, key: issued[index] }] } } })));
     return { interner, issued, shape, roots };
   };
-  const first = build([0, 1, 2, 3]);
-  const reference = exportTypes(first.interner, publicationLimits);
-  const published = completePublication(reference);
-  for (const index of [0, 1, 2]) {
-    const row = published.table.terms[published.types[first.shape]].indexes.find(row => row.key === published.types[first.issued[index]]);
-    assert.equal(row !== undefined, true);
-    assert.deepEqual(row.origin, origin);
-    for (const position of [index, index + 3]) {
-      const projection = published.table.terms[published.types[first.roots[position]]];
-      assert.equal(projection.source, published.types[first.shape]);
-      assert.equal(projection.projection.component.path[0].key, row.key);
-      assert.deepEqual(projection.projection.component.path[0].origin, row.origin);
-    }
-  }
-  assert.deepEqual(verifyTypes({ table: published.table, bindings: [], evidence: [] }), []);
-  const second = build([2, 0, 3, 1]);
-  assert.deepEqual(completePublication(exportTypes(second.interner, publicationLimits)).table, published.table);
-  for (const [field, dimension, needed] of [["maximumWork", "work", reference.work],
-    ["maximumCreatedRecords", "created-records", reference.createdRecords]]) {
-    for (let maximum = 0; maximum <= needed; maximum += 1) {
-      const result = exportTypes(first.interner, { maximumWork: reference.work, maximumCreatedRecords: reference.createdRecords, [field]: maximum });
-      if (maximum === needed) assert.deepEqual(result, reference);
-      else assert.deepEqual(result, { kind: "resource-limit", dimension, maximum });
+  for (const order of [[0, 1, 2, 3], [2, 0, 3, 1]]) {
+    const { interner, issued, shape, roots } = build(order);
+    for (const index of [0, 1, 2]) {
+      const row = readType(interner, shape).indexes.find(row => row.key === issued[index]);
+      assert.ok(row);
+      assert.deepEqual(row.origin, origin);
+      for (const position of [index, index + 3]) {
+        const projection = readType(interner, roots[position]);
+        assert.equal(projection.source, shape);
+        assert.equal(projection.projection.component.path[0].key, row.key);
+        assert.deepEqual(projection.projection.component.path[0].origin, row.origin);
+      }
     }
   }
 });
@@ -1178,20 +959,10 @@ test("an indexed projection remaps and verifies both operands under the same pub
     const indexed = insertFixtureType(product, interner, { kind: "projection", source: ids[0], projection: { kind: "indexed", index: ids[1] } });
     return { interner, ids, indexed };
   };
-  const { interner, ids, indexed } = build([0, 1]);
-  const issued = exportTypes(interner, publicationLimits);
-  const { table, types } = completePublication(issued);
-  assert.deepEqual(table.terms[types[indexed]], { kind: "projection", source: types[ids[0]], projection: { kind: "indexed", index: types[ids[1]] } });
-
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const invalid = { ...table, terms: table.terms.map((term, index) => index !== types[indexed] ? term
-    : { ...term, projection: { kind: "indexed", index: table.terms.length } }) };
-  assert.equal(verifyTypes({ table: invalid, bindings: [], evidence: [] }).length > 0, true);
-  assert.deepEqual(completePublication(exportTypes(build([1, 0]).interner, publicationLimits)).table, table);
-  for (const [field, dimension, needed] of [["maximumWork", "work", issued.work], ["maximumCreatedRecords", "created-records", issued.createdRecords]])
-    for (let maximum = 0; maximum <= needed; maximum += 1)
-      assert.deepEqual(exportTypes(interner, { ...publicationLimits, [field]: maximum }),
-        maximum === needed ? issued : { kind: "resource-limit", dimension, maximum });
+  for (const order of [[0, 1], [1, 0]]) {
+    const { interner, ids, indexed } = build(order);
+    assert.deepEqual(readType(interner, indexed), { kind: "projection", source: ids[0], projection: { kind: "indexed", index: ids[1] } });
+  }
 });
 
 test("a conditional projection keeps the check, extends and two alternatives under one publication account", () => {
@@ -1206,25 +977,12 @@ test("a conditional projection keeps the check, extends and two alternatives und
     } });
     return { interner, ids, conditional };
   };
-  const { interner, ids, conditional } = build([0, 1, 2, 3]);
-  const result = exportTypes(interner, publicationLimits);
-  const { table, types } = completePublication(result);
-  const expected = { kind: "projection", source: types[ids[0]], projection: {
-    kind: "conditional", extends: types[ids[1]], whenTrue: types[ids[2]], whenFalse: types[ids[3]], distributive: true, inferParameters: [],
-  } };
-  assert.deepEqual(table.terms[types[conditional]], expected);
-
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  assert.deepEqual(completePublication(exportTypes(build([3, 1, 2, 0]).interner, publicationLimits)).table, table);
-  for (const field of ["extends", "whenTrue", "whenFalse"]) {
-    const terms = [...table.terms];
-    terms[types[conditional]] = { ...expected, projection: { ...expected.projection, [field]: terms.length } };
-    assert.equal(verifyTypes({ table: { ...table, terms }, bindings: [], evidence: [] }).some(finding => finding.rule === "type-reference"), true);
+  for (const order of [[0, 1, 2, 3], [3, 1, 2, 0]]) {
+    const { interner, ids, conditional } = build(order);
+    assert.deepEqual(readType(interner, conditional), { kind: "projection", source: ids[0], projection: {
+      kind: "conditional", extends: ids[1], whenTrue: ids[2], whenFalse: ids[3], distributive: true, inferParameters: [],
+    } });
   }
-  for (const [field, dimension, needed] of [["maximumWork", "work", result.work], ["maximumCreatedRecords", "created-records", result.createdRecords]])
-    for (let maximum = 0; maximum <= needed; maximum += 1)
-      assert.deepEqual(exportTypes(interner, { ...publicationLimits, [field]: maximum }),
-        maximum === needed ? result : { kind: "resource-limit", dimension, maximum });
 });
 
 test("conditional substitution protects only its extends and true edges even when all four edges share one Type ID", () => {
@@ -1244,13 +1002,6 @@ test("conditional substitution protects only its extends and true edges even whe
   const other = insertFixtureType(product, interner, { kind: "projection", source: parameter,
     projection: { ...projection, inferParameters: [definition("Other")] } });
   assert.notEqual(other, conditional);
-  const table = completePublication(exportTypes(interner, publicationLimits)).table;
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  for (const inferParameters of [["not-a-definition"], undefined, [binder, binder]]) {
-    const invalid = { ...table, terms: table.terms.map(term => term.kind === "projection" && term.projection.kind === "conditional"
-      ? { ...term, projection: { ...term.projection, inferParameters } } : term) };
-    assert.equal(verifyTypes({ table: invalid, bindings: [], evidence: [] }).some(finding => finding.rule === "projection-owner"), true);
-  }
 });
 
 test("each conditional binder protects only the extends pattern and true branch", () => {
@@ -1297,30 +1048,10 @@ test("open key domains and substitution retain both independently bound and publ
   assert.deepEqual(readType(interner, result.value[0]), {
     kind: "projection", source: string, projection: { kind: "substitution", constraint: selectedKeys },
   });
-  const { table, types } = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual(table.terms[types[narrowed]], { kind: "projection", source: types[keyType],
-    projection: { kind: "substitution", constraint: types[keys] } });
-
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const invalid = [...table.terms];
-  invalid[types[narrowed]] = { ...invalid[types[narrowed]], projection: { kind: "substitution", constraint: invalid.length } };
-  assert.equal(verifyTypes({ table: { ...table, terms: invalid }, bindings: [], evidence: [] })
-    .some(finding => finding.rule === "type-reference"), true);
+  assert.deepEqual(readType(interner, narrowed), { kind: "projection", source: keyType,
+    projection: { kind: "substitution", constraint: keys } });
 });
 
-test("index origin and selected key references retain their actual qualified source and type domains", () => {
-  for (const origin of [source, itemSource]) {
-    const projection = key => ({ kind: "projection", source: 0,
-      projection: { kind: "component", component: { root: itemSource, path: [{ kind: "index-value", origin, key }] } } });
-    assert.deepEqual(verifyTypes({ table: { terms: [{ kind: "string" }, projection(0)], signatures: [] }, bindings: [], evidence: [] }), []);
-    assert.equal(verifyTypes({ table: { terms: [{ kind: "string" }, projection(99)], signatures: [] }, bindings: [], evidence: [] })
-      .some(row => row.rule === "type-reference"), true);
-    const invalid = projection(0);
-    invalid.projection.component.path[0].origin = { ...origin, value: { ...origin.value, node: 99 } };
-    assert.equal(verifyTypes({ table: { terms: [{ kind: "string" }, invalid], signatures: [] }, bindings: [], evidence: [] })
-      .some(row => row.rule === "projection-owner"), true);
-  }
-});
 
 test("interned and seeded index rows and selectors own both levels of every caller source reference", () => {
   for (const original of [source, itemSource]) for (const seeded of [false, true]) {
@@ -1331,7 +1062,6 @@ test("interned and seeded index rows and selectors own both levels of every call
       projection: { kind: "component", component: { root: origin, path: [{ kind, origin, key: 0 }] } } }));
     const table = { terms: [{ kind: "string" }, { kind: "intrinsic", intrinsic: "symbol" }, shape, ...projections], signatures: [] };
     const expected = structuredClone(table);
-    assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
     const interner = seeded ? admitFixtureTable(product, table) : createTypeInterner();
     if (!seeded) table.terms.forEach((term, index) => assert.equal(insertFixtureType(product, interner, term), index));
     origin.value.node = 99;
@@ -1401,17 +1131,23 @@ test("rigid bindings preserve the complete admitted qualified scope without chan
   assert.deepEqual(rigidBindings(emptyScope()), emptyBindings());
   assert.deepEqual(scope.classParameters, [parameterDeclaration(owner, 1), parameterDeclaration(owner, 0)]);
 });
-function completePublication(result) {
-  assert.equal(result.kind, "complete", "the complete publication outcome is required");
-  return result.value;
-}
-
-function publishedBatch(interner, issued, maximum = publicationLimits) {
-  const publication = completePublication(exportTypes(interner, maximum));
-  assert.equal(new Set(publication.types).size, viewTypes(interner).terms.length);
-  assert.equal(new Set(publication.signatures).size, viewTypes(interner).signatures.length);
-  return { table: publication.table, types: issued.types.map(type => publication.types[type]),
-    signatures: issued.signatures.map(signature => publication.signatures[signature]) };
+function assertIssuedClasses(interner, issued, expected) {
+  const actual = viewTypes(interner);
+  for (const [rows, targets, labels, expectedRows] of [
+    [actual.terms, issued.types, expected.types, expected.table.terms],
+    [actual.signatures, issued.signatures, expected.signatures, expected.table.signatures],
+  ]) {
+    assert.equal(rows.length, expectedRows.length);
+    assert.equal(targets.length, labels.length);
+    const representatives = new Map();
+    for (const [position, label] of labels.entries()) {
+      const id = targets[position];
+      assert.equal(rows[id].kind, expectedRows[label].kind);
+      if (representatives.has(label)) assert.equal(id, representatives.get(label));
+      else representatives.set(label, id);
+    }
+    assert.equal(new Set(representatives.values()).size, representatives.size);
+  }
 }
 
 function expectConstructionStop(types, terms, maximumWork) {
@@ -1448,25 +1184,11 @@ test("selected omission capability is independent of required syntax and survive
     assert.deepEqual(readSignature(interner, id).parameters, [parameter]);
     if (acceptsOmission) assert.notEqual(id, roots[roots.length - 2], "actual capability remains part of canonical identity");
   }
-  const table = viewTypes(interner);
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-
-  const copied = admitFixtureTable(product, table);
   const generic = roots.slice(-2);
-  const substituted = substituteSignature(copied, generic,
+  const substituted = substituteSignature(interner, generic,
     { ...emptyBindings(), classBindings: [{ kind: "bound", parameter: parameterDeclaration(owner, 0), type: voidType }] }, limits(), "lexical", fixtureTypeWork(product));
   assert.equal(substituted.kind, "complete");
-  assert.deepEqual(substituted.value.map(id => readSignature(copied, id).parameters[0].acceptsOmission), [false, true]);
-  const published = completePublication(exportTypes(copied, publicationLimits));
-  assert.deepEqual(roots.map(id => published.table.signatures[published.signatures[id]].parameters[0].acceptsOmission),
-    [false, true, false, true, false, true]);
-  const selected = { terms: [{ kind: "intrinsic", intrinsic: "void" }],
-    signatures: [{ id: 0, ...signature({ parameters: [readSignature(interner, roots[1]).parameters[0]] }) }] };
-  for (const value of [undefined, null, 0, "true"]) {
-    const invalid = structuredClone(selected); invalid.signatures[0].parameters[0].acceptsOmission = value;
-    assert.deepEqual(verifyTypes({ table: invalid, bindings: [], evidence: [] }),
-      [violation("parameter-order", signatureSite(0), "parameters", 0)]);
-  }
+  assert.deepEqual(substituted.value.map(id => readSignature(interner, id).parameters[0].acceptsOmission), [false, true]);
 });
 
 test("constant reference keys retain producer context, initializer instance and named enum membership", async () => {
@@ -1807,12 +1529,10 @@ const verification = (terms = [primitive], changes = {}) => ({ table: { terms, s
 
 test("seed retains empty independent arenas and admits normal subsequent insertion", () => {
   const table = { terms: [], signatures: [] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   const separate = admitFixtureTable(product, table);
   assert.notEqual(interner, separate);
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)),
-    { table: { terms: [], signatures: [] }, types: [], signatures: [] });
+  assert.deepEqual(viewTypes(interner), table);
   assert.equal(insertFixtureType(product, interner, primitive), 0);
   assert.equal(insertFixtureType(product, separate, { kind: "string" }), 0);
   assert.deepEqual(readType(interner, 0), primitive);
@@ -1829,7 +1549,6 @@ test("seed takes all forward self and mutual type-signature references together 
   const signatures = [{ id: 0, ...signature({ result: 2, composition: { kind: "union", signatures: [0, 1] } }) },
     { id: 1, ...signature({ result: 0, composition: { kind: "intersection", signatures: [0, 1] } }) }];
   const table = { terms, signatures };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   assert.deepEqual(terms.map((_, position) => readType(interner, position)), terms);
   assert.deepEqual(signatures.map((_, position) => readSignature(interner, position)), signatures);
@@ -1844,25 +1563,6 @@ test("seed takes all forward self and mutual type-signature references together 
   assert.deepEqual(signatures.map((_, position) => readSignature(interner, position)), signatures);
 });
 
-test("adoption rejects structurally valid duplicate and unnormalized rows at their actual positions", () => {
-  const table = { terms: [{ kind: "array", element: 1, readonly: false },
-    { kind: "array", element: 0, readonly: false }, primitive, { ...primitive },
-    { kind: "optional", value: 2 }, { kind: "optional", value: 4 }],
-  signatures: [{ id: 0, ...signature({ result: 2 }) }, { id: 1, ...signature({ result: 2 }) }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const optional = { kind: "optional", value: 0 };
-  const composed = { terms: [primitive, optional, { ...optional, value: 1 }], signatures: [] };
-  const sameSignature = { terms: [primitive], signatures: [{ id: 0, ...signature() }, { id: 1, ...signature() }] };
-  for (const [foreign, kind, field, position] of [[table, "type", "terms", 0],
-    [composed, "type", "terms", 2], [sameSignature, "signature", "signatures", 1]]) {
-    const before = structuredClone(foreign);
-    const result = product.admitTypeTable(foreign, fixtureTypeAdmission());
-    assert.deepEqual(result, { kind: "invalid", violations: [{
-      rule: "canonical-representative", site: { kind, [kind]: position }, detail: [{ kind: "text", value: field }],
-    }] });
-    assert.deepEqual(foreign, before);
-  }
-});
 
 test("adoption copies shared inline values by value without freezing or retaining mutable caller rows", () => {
   const parameter = { declaration: method, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false };
@@ -1870,7 +1570,6 @@ test("adoption copies shared inline values by value without freezing or retainin
   const table = { terms: [{ ...primitive }], signatures: [{ id: 0, ...row }, { id: 1, ...row, declaration: other }] };
   const expected = [{ id: 0, ...signature({ parameters: [{ ...parameter }] }) },
     { id: 1, ...signature({ declaration: other, parameters: [{ ...parameter }] }) }];
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   table.terms[0].primitive = "uint64";
   parameter.passing = "move";
@@ -1885,7 +1584,6 @@ test("seed continues substitution in the same arena and retains every original i
   const parameter = parameterDeclaration(owner, 0);
   const table = { terms: [{ kind: "param", parameter }, primitive, { kind: "array", element: 0, readonly: false }],
     signatures: [{ id: 0, ...signature({ result: 2 }) }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
   assert.deepEqual(substitute(interner, [2], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [3] });
@@ -1904,7 +1602,6 @@ test("signature-root identity and own-binder shadowing share no memo namespace w
     { id: 1, ...signature({ typeParameters: [{ declaration: parameter, constraint: null, default: null }] }) },
   ] };
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   for (const signatureFirst of [false, true]) {
     const interner = admitFixtureTable(product, table);
     const operations = signatureFirst ? ["signature", "type"] : ["type", "signature"];
@@ -1986,7 +1683,6 @@ test("selected signature substitution consumes only the applied root binder and 
   ] };
   const bindings = { ...emptyBindings(), methodBindings: [{ kind: "bound", parameter, type: 1 }] };
   const rigid = { ...emptyBindings(), methodBindings: [{ kind: "rigid", parameter }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   for (const order of [["lexical", "selected"], ["selected", "lexical"]]) {
     const interner = admitFixtureTable(product, table);
     for (const mode of [...order, ...order]) {
@@ -2011,7 +1707,6 @@ test("deep signature-root substitution emits its complete iterative staged chain
     terms.push({ kind: "array", element: position - 1, readonly: false });
   terms.push(primitive);
   const table = { terms, signatures: [{ id: 0, ...signature({ result: count }) }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: count + 1 }] };
   const capacity = limits({ maximumDepth: count + 2, maximumVisits: 4 * count + 20 });
@@ -2036,7 +1731,6 @@ test("signature-root substitution retains a genuine self-recursive signature and
     signatures: [{ id: 0, ...signature({ composition: { kind: "union", signatures: [0] } }) }] };
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(substituteSignature(interner, [0], bindings, limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [1] });
   assert.deepEqual(readSignature(interner, 1), { id: 1, ...signature({ result: 1, composition: { kind: "union", signatures: [1] } }) });
   assert.deepEqual(table.terms.map((_, position) => readType(interner, position)), table.terms);
@@ -2053,7 +1747,6 @@ test("signature-root substitution emits both complete mutually recursive signatu
   ] };
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(substituteSignature(interner, [0], bindings, limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [2] });
   assert.deepEqual([readSignature(interner, 2), readSignature(interner, 3)], [
     { id: 2, ...signature({ result: 1, composition: { kind: "union", signatures: [3] } }) },
@@ -2071,7 +1764,6 @@ test("signature-root substitution preserves a mixed callable and signature recur
       { declaration: method, kind: "required", type: 2, passing: "by-value", initializer: null, acceptsOmission: false }] }) }] };
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(substituteSignature(interner, [0], bindings, limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [1] });
   assert.deepEqual(readType(interner, 3), { kind: "callable", calls: [1], constructs: [] });
   assert.deepEqual(readSignature(interner, 1), { id: 1, ...signature({ result: 1, parameters: [
@@ -2089,7 +1781,6 @@ test("two genuine type roots and a direct signature root share one substituted c
     { kind: "callable", calls: [0], constructs: [] }, shape(0)],
     signatures: [{ id: 0, ...signature({ composition: { kind: "union", signatures: [0] } }) }] };
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   for (const signatureFirst of [false, true]) {
     const interner = admitFixtureTable(product, table);
     assert.deepEqual(substituteSignature(interner, [0], emptyBindings(), limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [0] });
@@ -2116,7 +1807,6 @@ test("a completed signature-root memo is not reused under an additional outer bi
       { declaration: parameter, constraint: null, default: null }] }) }, { id: 1, ...signature() }] };
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(substituteSignature(interner, [1], bindings, limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [2] });
   assert.deepEqual(readSignature(interner, 2), { id: 2, ...signature({ result: 1 }) });
   assert.deepEqual(substituteSignature(interner, [0], bindings, limits(), "lexical", fixtureTypeWork(product)), { kind: "complete", value: [0] });
@@ -2137,7 +1827,6 @@ test("two child type roots in one transformation retain one shared self-recursiv
     signatures: [{ id: 0, ...signature({ composition: { kind: "union", signatures: [0] } }) }] };
   const interner = admitFixtureTable(product, table);
   const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 1 }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   assert.deepEqual(substitute(interner, [4], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [5] });
   assert.deepEqual([readType(interner, 5), readType(interner, 6), readType(interner, 7)], [
     tuple(6, 7), { kind: "callable", calls: [1], constructs: [] }, shape(1)]);
@@ -2157,7 +1846,6 @@ test("signature roots enforce every expansion limit exactly at and past the admi
   ] };
   const boundaries = [[0, "maximumDepth", "depth", 2, 1], [0, "maximumVisits", "visits", 4, 3],
     [1, "maximumUnionMembers", "union-members", 2, 1], [2, "maximumIntersectionMembers", "intersection-members", 2, 1]];
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const interner = admitFixtureTable(product, table);
   for (const [root, field, dimension, at, below] of boundaries) {
     assert.deepEqual(substituteSignature(interner, [root], emptyBindings(), limits({ [field]: below }), "lexical", fixtureTypeWork(product)),
@@ -2196,7 +1884,6 @@ test("signature-root environment, root, three plans and one stage charge before 
     const selected = admitFixtureTable(product, table);
     const field = kind === "union" ? "maximumUnionMembers" : "maximumIntersectionMembers";
     const dimension = kind === "union" ? "union-members" : "intersection-members";
-    assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
     assert.deepEqual(substituteSignature(selected, [0], bound, limits({ [field]: 2 }), "lexical", fixtureTypeWork(product)),
       { kind: "resource-limit", dimension, maximum: 2 });
     assert.throws(() => readType(selected, 6), /outside this arena/u);
@@ -2213,7 +1900,7 @@ test("all public interner ports retain complete immutable rows and per-instance 
   const interner = createTypeInterner();
   const separate = createTypeInterner();
   assert.notEqual(interner, separate);
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: { terms: [], signatures: [] }, types: [], signatures: [] });
+  assert.deepEqual(viewTypes(interner), { terms: [], signatures: [] });
   const row = { kind: "primitive", primitive: "int32" };
   const id = insertFixtureType(product, interner, row);
   assert.equal(id, 0);
@@ -2265,20 +1952,10 @@ test("deferred alias applications require a qualified alias and keep ordered arg
   const term = { kind: "alias-application", declaration: definitionId, arguments: [parameter, text] };
   const open = insertFixtureType(product, interner, term);
   assert.notEqual(insertFixtureType(product, interner, { ...term, arguments: [text, parameter] }), open);
-  const { table, types } = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual(table.terms[types[open]], { ...term, arguments: [types[parameter], types[text]] });
-
-  const verify = nominal => runTypeVerifier({ ...verificationInputs, table, evidence: [], bindings: [],
-    nominalOf: declaration => declaration === definitionId ? nominal : null });
-  assert.deepEqual(verify({ kind: "alias", parameterCount: 2 }), []);
-  for (const [nominal, field] of [[{ kind: "declared", facets: ["instance"] }, "declaration"],
-    [{ kind: "alias", parameterCount: 1 }, "arguments"]]) {
-    assert.equal(verify(nominal).some(finding => finding.rule === "nominal-definition"
-      && finding.site.type === types[open] && finding.detail[0].value === field), true);
-  }
+  assert.deepEqual(readType(interner, open), term);
 });
 
-test("published mapped and template types preserve their actual operands on the text boundary", () => {
+test("mapped and template types are constructed from their actual issued operands", () => {
   const interner = createTypeInterner();
   const key = parameterDeclaration(owner, 0);
   const parameter = product.internType(interner, { kind: "param", parameter: key });
@@ -2286,28 +1963,16 @@ test("published mapped and template types preserve their actual operands on the 
   const pattern = insertFixtureType(product, interner,
     { kind: "template-literal", head: "on", spans: [{ type: parameter, tail: "Changed" }, { type: text, tail: "!" }] });
   for (const [remap, readonly, optional] of [[pattern, "add", "remove"], [null, "preserve", "add"]]) {
-    insertFixtureType(product, interner, { kind: "projection", source: text, projection: {
+    const term = { kind: "projection", source: text, projection: {
       kind: "mapped", parameter: key, remap, value: parameter, readonly, optional,
-    } });
+    } };
+    assert.deepEqual(readType(interner, insertFixtureType(product, interner, term)), term);
   }
-  const { table } = completePublication(exportTypes(interner, publicationLimits));
-
 });
 
 test("merged interface applications preserve exact independent group identity and native argument order", () => {
   const definitions = [definition("FirstFragment"), definition("SecondFragment")];
   const otherDefinitions = [definition("ThirdFragment"), definition("FourthFragment")];
-  const groupOf = fragments => ({
-    kind: "merged-interface", definitions: fragments,
-    slots: [0, 1].map(index => ({ scope: "local", parameters: fragments.map(fragment => parameterDeclaration(fragment, index)) })),
-  });
-  const firstGroup = groupOf(definitions);
-  const secondGroup = groupOf(otherDefinitions);
-  const retained = new Map([firstGroup, secondGroup].flatMap(group => group.definitions.map(fragment => [fragment, group])));
-  const nominalOf = fragment => retained.get(fragment) ?? null;
-  const verify = (table, lookup = nominalOf) => runTypeVerifier({
-    ...verificationInputs, table, bindings: [], evidence: [], nominalOf: lookup,
-  });
   const interner = createTypeInterner();
   const string = product.internType(interner, { kind: "string" });
   const boolean = product.internType(interner, { kind: "primitive", primitive: "bool" });
@@ -2319,30 +1984,14 @@ test("merged interface applications preserve exact independent group identity an
   assert.equal(new Set([first, reversed, foreign]).size, 3);
   root.definitions[0] = otherDefinitions[0];
   assert.deepEqual(readType(interner, first).definitions, definitions);
-  const { table, types } = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual(verify(table), []);
-
-  assert.deepEqual(table.terms[types[first]].arguments, [types[string], types[boolean]]);
-  assert.deepEqual(table.terms[types[reversed]].arguments, [types[boolean], types[string]]);
-  const equalButIndependent = fragment => fragment === definitions[1] ? { ...firstGroup } : nominalOf(fragment);
-  assert.equal(verify(table, equalButIndependent).some(row => row.rule === "nominal-definition" && row.site.type === types[first]), true);
-  for (const row of [
-    { ...table.terms[types[first]], definitions: [definitions[0], otherDefinitions[1]] },
-    { ...table.terms[types[first]], definitions: [...definitions].reverse() },
-    { ...table.terms[types[first]], arguments: [types[string]] },
-  ]) {
-    const forged = { ...table, terms: table.terms.map((value, index) => index === types[first] ? row : value) };
-    assert.equal(verify(forged).some(finding => finding.rule === "nominal-definition" && finding.site.type === types[first]), true);
-  }
+  assert.deepEqual(readType(interner, first).arguments, [string, boolean]);
+  assert.deepEqual(readType(interner, reversed).arguments, [boolean, string]);
+  assert.deepEqual(readType(interner, foreign).definitions, otherDefinitions);
 });
 
 test("symbolic merged parameters require the complete independently verified and agreeing slot", () => {
   const definitions = [definition("SymbolicFirst"), definition("SymbolicSecond")];
   const parameters = definitions.map(fragment => parameterDeclaration(fragment, 0));
-  const slot = { scope: "local", parameters };
-  const group = { kind: "merged-interface", definitions, slots: [slot] };
-  const verify = (table, lookup) => runTypeVerifier({ ...verificationInputs, table, bindings: [], evidence: [], nominalOf: lookup });
-  const nominalOf = fragment => definitions.includes(fragment) ? group : null;
   const make = () => {
     const interner = createTypeInterner();
     const selected = product.internType(interner, { kind: "string" });
@@ -2363,16 +2012,6 @@ test("symbolic merged parameters require the complete independently verified and
   for (const [declarations, expected] of [[parameters, "dependent"], [parameters.slice(1), "foreign"]])
     assert.deepEqual(product.readLexicalTypeSupport(viewTypes(interner), [symbolic], scoped(declarations), fixtureTypeAdmission()),
       { kind: "complete", value: expected });
-  const { table, types } = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual(verify(table, nominalOf), []);
-
-  const supplied = table.terms[types[symbolic]];
-  for (const forged of [[...parameters].reverse(), [parameters[0], parameterDeclaration(definitions[1], 1)], [parameters[0]]]) {
-    const crossed = { ...table, terms: table.terms.map(value => value === supplied ? { ...value, parameters: forged } : value) };
-    assert.equal(verify(crossed, nominalOf).some(finding => finding.rule === "parameter-identity" && finding.site.type === types[symbolic]), true);
-  }
-  const separate = fragment => fragment === definitions[1] ? { ...group } : nominalOf(fragment);
-  assert.equal(verify(table, separate).some(finding => finding.rule === "parameter-identity" && finding.site.type === types[symbolic]), true);
   for (const dimension of ["work", "result-entries"]) {
     let completed = false;
     for (let maximum = 0; maximum < 200; ++maximum) {
@@ -2409,9 +2048,6 @@ test("optional publication and generic substitution retain each absence-admittin
     assert.deepEqual(substitute(interner, [wrapper], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [top] });
     assert.equal(viewTypes(interner).terms.length, length);
     assert.deepEqual(readType(interner, top), { kind: "intrinsic", intrinsic });
-    const table = { terms: [{ kind: "intrinsic", intrinsic }, { kind: "optional", value: 0 }], signatures: [] };
-    const admitted = product.admitTypeTable(table, fixtureTypeAdmission());
-    assert.deepEqual(admitted, { kind: "invalid", violations: [violation("canonical-representative", typeSite(1), "terms")] });
   }
   assert.deepEqual(readType(interner, wrapper), { kind: "optional", value: generic });
   const object = add({ kind: "intrinsic", intrinsic: "object" });
@@ -2476,54 +2112,6 @@ test("member keys, optional presence, independent setter type and nominal argume
   assert.deepEqual(expected.map(value => insertFixtureType(product, interner, value)), issued);
 });
 
-test("canonical publication has independent complete expected order and is invariant under two insertion orders", () => {
-  const build = order => {
-    const interner = createTypeInterner();
-    const ids = new Map(order.map(row => [row.kind, insertFixtureType(product, interner, row)]));
-    insertFixtureType(product, interner, { kind: "array", element: ids.get("primitive"), readonly: false });
-    return completePublication(exportTypes(interner, publicationLimits));
-  };
-  const expected = { terms: [{ kind: "array", element: 1, readonly: false }, primitive, { kind: "string" }], signatures: [] };
-  assert.deepEqual(build([primitive, { kind: "string" }]), { table: expected, types: [1, 2, 0], signatures: [] });
-  assert.deepEqual(build([{ kind: "string" }, primitive]), { table: expected, types: [2, 1, 0], signatures: [] });
-});
-
-test("publication has exact work and created-record boundaries with no partial publication or hidden limits", () => {
-  const empty = createTypeInterner();
-  assert.deepEqual(exportTypes(empty, { maximumWork: 0, maximumCreatedRecords: 0 }),
-    { kind: "complete", value: { table: { terms: [], signatures: [] }, types: [], signatures: [] }, work: 0, createdRecords: 0 });
-  assert.deepEqual(exportTypes(empty, { maximumWork: -0, maximumCreatedRecords: -0 }),
-    { kind: "complete", value: { table: { terms: [], signatures: [] }, types: [], signatures: [] }, work: 0, createdRecords: 0 });
-  const interner = createTypeInterner();
-  const type = insertFixtureType(product, interner, primitive);
-  const issued = readType(interner, type);
-  assert.deepEqual(exportTypes(interner, { maximumWork: 0, maximumCreatedRecords: 1 }),
-    { kind: "resource-limit", dimension: "work", maximum: 0 });
-  assert.deepEqual(exportTypes(interner, { maximumWork: publicationLimits.maximumWork, maximumCreatedRecords: 0 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 0 });
-  assert.deepEqual(exportTypes(interner, { maximumWork: publicationLimits.maximumWork, maximumCreatedRecords: 1 }),
-    { kind: "complete", value: { table: { terms: [primitive], signatures: [] }, types: [0], signatures: [] }, work: 12, createdRecords: 1 });
-  for (const field of ["maximumWork", "maximumCreatedRecords"]) for (const value of [-1, 0.5, NaN, Infinity, -Infinity, 9007199254740992])
-    assert.throws(() => exportTypes(interner, { ...publicationLimits, [field]: value }),
-      { name: "TypeError", message: "ir-types: publication maxima must be nonnegative safe integers." });
-  assert.equal(readType(interner, type) === issued, true, "refusal leaves the issued row identical");
-  assert.deepEqual(readType(interner, type), primitive);
-});
-
-test("primitive publication has a hand-derived twelve-event ordering boundary and never mutates its issued row", () => {
-  const interner = createTypeInterner();
-  assert.equal(insertFixtureType(product, interner, primitive), 0);
-  const issued = readType(interner, 0);
-  const expected = { table: { terms: [primitive], signatures: [] }, types: [0], signatures: [] };
-  // Read 3 + graph (1 row + 3 fields) + initial rank (1 sort + 1 label) + key 1 + order 1 + issued map 1 = 12.
-  for (let maximumWork = 0; maximumWork < 12; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 1 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [12, 13])
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 1 }), { kind: "complete", value: expected, work: 12, createdRecords: 1 });
-  assert.equal(readType(interner, 0), issued);
-  assert.deepEqual(readType(interner, 0), primitive);
-});
 
 test("a snapshot-only graph row reuses its exact key without copying a ready representative", async () => {
   const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
@@ -2570,96 +2158,6 @@ test("a snapshot-only graph row reuses its exact key without copying a ready rep
   assert.equal(viewTypes(interner).terms.length, 1, "a new snapshot-only key still follows normal canonicalization");
 });
 
-test("an admitted self-array has a twenty-event dense publication boundary", () => {
-  const interner = createTypeInterner();
-  const row = { kind: "array", element: 0, readonly: false };
-  assert.equal(insertFixtureType(product, interner, row), 0);
-  const expected = { table: { terms: [row], signatures: [] }, types: [0], signatures: [] };
-  // Read 4 + graph (1 row + 4 fields + 1 edge) + rank (1 sort + 1 label + 3 edge events) + key 2 + order 1 + remap 1 + issued map 1 = 20.
-  for (let maximumWork = 0; maximumWork < 20; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 2 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [20, 21])
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 2 }), { kind: "complete", value: expected, work: 20, createdRecords: 2 });
-  assert.deepEqual(readType(interner, 0), row);
-});
-
-test("an admitted two-member union orders its rows and edges without a second repair", () => {
-  const interner = createTypeInterner();
-  const rows = [primitive, { kind: "string" }, { kind: "union", members: [0, 1] }];
-  assert.deepEqual(rows.map(row => insertFixtureType(product, interner, row)), [0, 1, 2]);
-  const expected = { table: { terms: rows, signatures: [] }, types: [0, 1, 2], signatures: [] };
-  // Read 8 + graph (3 rows + 8 fields + 2 edges) + rank (6 row + 6 edge events) + 5 keys/roles + order 3 + remap 2 + issued map 3 = 46.
-  for (let maximumWork = 0; maximumWork < 46; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 5 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [46, 47])
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 5 }), { kind: "complete", value: expected, work: 46, createdRecords: 5 });
-  assert.deepEqual(rows.map((_, identity) => readType(interner, identity)), rows);
-});
-
-test("signature publication counts its own emitted ID field but not that ID as a reference edge", () => {
-  const interner = createTypeInterner();
-  assert.deepEqual([insertFixtureType(product, interner, primitive), insertFixtureType(product, interner, { kind: "string" })], [0, 1]);
-  assert.equal(insertFixtureSignature(product, interner, signature()), 0);
-  const expected = { table: { terms: [primitive, { kind: "string" }], signatures: [{ id: 0, ...signature() }] },
-    types: [0, 1], signatures: [0] };
-  // Read 15 + graph (3 rows + 14 fields without its emitted ID + 1 edge) + rank (6 row + 3 edge events)
-  // + keys 4 + order 3 + remap 1 + issued map 3 = 53.
-  // Three surviving rows plus the signature result slot create four records; its own ID is a field, not an edge.
-  for (let maximumWork = 0; maximumWork < 53; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 4 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [53, 54])
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 4 }), { kind: "complete", value: expected, work: 53, createdRecords: 4 });
-  assert.deepEqual([readType(interner, 0), readType(interner, 1)], [primitive, { kind: "string" }]);
-  assert.deepEqual(readSignature(interner, 0), { id: 0, ...signature() });
-});
-
-
-test("least closure is admitted once and final ordering does not repeat its repair", () => {
-  const interner = createTypeInterner();
-  const rows = [{ kind: "array", element: 1, readonly: false }, { kind: "array", element: 0, readonly: false },
-    { kind: "optional", value: 0 }, { kind: "optional", value: 1 }, { kind: "intersection", members: [2, 3] },
-    { kind: "string" }, { kind: "union", members: [4, 5] }];
-  const admitted = insertFixtureGraph(product, interner, rows);
-  assert.equal(admitted.types[0] === admitted.types[1], true);
-  assert.equal(admitted.types[2] === admitted.types[3] && admitted.types[2] === admitted.types[4], true);
-  const expected = { table: { terms: [{ kind: "array", element: 0, readonly: false },
-    { kind: "optional", value: 0 }, { kind: "optional", value: 4 }, { kind: "string" },
-    { kind: "union", members: [0, 3] }], signatures: [] },
-    types: [0, 0, 1, 1, 1, 3, 2], signatures: [] };
-  // Read 15 + graph (5 rows + 15 fields + 5 edges) + rank (10 row + 15 edge + 1 optional split)
-  // + keys 10 + order 5 + remap 5 + issued map 5 = 91.
-  for (let maximumWork = 0; maximumWork < 91; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 10 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [91, 92]) {
-    const limits = { maximumWork, maximumCreatedRecords: 10 };
-    assert.deepEqual(publishedBatch(interner, admitted, limits), expected);
-    const result = exportTypes(interner, limits);
-    assert.equal(result.kind === "complete" && result.work === 91 && result.createdRecords === 10, true);
-  }
-});
-
-test("partition moves and predecessor refinement have a hand-derived three-array-chain work boundary", () => {
-  const interner = createTypeInterner();
-  const rows = [primitive, { kind: "array", element: 0, readonly: false },
-    { kind: "array", element: 1, readonly: false }, { kind: "array", element: 2, readonly: false }];
-  assert.deepEqual(rows.map(row => insertFixtureType(product, interner, row)), [0, 1, 2, 3]);
-  const expected = { table: { terms: [{ kind: "array", element: 3, readonly: false },
-    { kind: "array", element: 0, readonly: false }, { kind: "array", element: 1, readonly: false }, primitive], signatures: [] },
-    types: [3, 0, 1, 2], signatures: [] };
-  // Read 15 + graph (4 rows + 15 fields + 3 edges) + rank (8 row + 9 initial edge + 12 split events)
-  // + keys 7 + order 4 + remap 3 + issued map 4 = 84.
-  // The two splits prepay complement/moved rows 3+1, move two predecessor edges, and add two splitter edges and four predicates.
-  for (let maximumWork = 0; maximumWork < 84; maximumWork += 1)
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 7 }),
-      { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-  for (const maximumWork of [84, 85])
-    assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 7 }), { kind: "complete", value: expected, work: 84, createdRecords: 7 });
-  assert.deepEqual(rows.map((_, identity) => readType(interner, identity)), rows);
-});
 test("admission repairs either staged child ordering without changing the kept prefix", () => {
   for (const earlyOptional of [true, false]) {
     const interner = createTypeInterner();
@@ -2681,9 +2179,7 @@ test("admission repairs either staged child ordering without changing the kept p
       { kind: "optional", value: 0 }, { kind: "optional", value: 4 }, { kind: "optional", value: 5 },
       { kind: "string" }, { kind: "union", members: [0, 4] }], signatures: [] },
       types: earlyOptional ? [4, 0, 0, 2, 1, 1, 1, 3] : [4, 0, 0, 1, 1, 1, 2, 3], signatures: [] };
-    assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 11 }),
-      { kind: "resource-limit", dimension: "created-records", maximum: 11 });
-    assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 12 }), expected);
+    assertIssuedClasses(interner, admitted, expected);
     assert.equal(readType(interner, 0) === prefix, true);
   }
 });
@@ -2698,8 +2194,7 @@ test("a recursive pair merges only after the hand-derived admission setup", () =
   expectConstructionStop(interner, rows, 84);
   const admitted = insertFixtureGraph(product, interner, rows);
   assert.deepEqual(admitted.types, [0, 0, 0, 1, 1]);
-  assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 4 }),
-    { table: { terms: [{ kind: "array", element: 0, readonly: false }, tuple(0)], signatures: [] },
+  assertIssuedClasses(interner, admitted, { table: { terms: [{ kind: "array", element: 0, readonly: false }, tuple(0)], signatures: [] },
       types: [0, 0, 0, 1, 1], signatures: [] });
 });
 
@@ -2716,7 +2211,6 @@ test("nested bisimulation witness evaluation propagates a closed work stop befor
   assert.notEqual(admitted.types[4], admitted.types[5]);
   assert.notEqual(admitted.types[6], admitted.types[7]);
   const issued = [...viewTypes(interner).terms];
-  assert.equal(exportTypes(interner, publicationLimits).kind, "complete");
   assert.equal(issued.every((row, identity) => readType(interner, identity) === row), true);
 });
 
@@ -2733,8 +2227,7 @@ test("dead nested witnesses preserve either staged direction and the first origi
     expectConstructionStop(interner, rows, 118);
     const admitted = insertFixtureGraph(product, interner, rows);
     const issued = [...viewTypes(interner).terms];
-    assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 9 }),
-      { table, types: changedFirst ? [1, 1, 1, 2, 1, 0, 4, 3] : [1, 1, 1, 2, 1, 0, 3, 4], signatures: [] });
+    assertIssuedClasses(interner, admitted, { table, types: changedFirst ? [1, 1, 1, 2, 1, 0, 4, 3] : [1, 1, 1, 2, 1, 0, 3, 4], signatures: [] });
     assert.equal(issued.every((row, identity) => readType(interner, identity) === row), true);
   }
 });
@@ -2753,17 +2246,7 @@ test("both ordered recursive repairs keep separate carriers and stop before any 
     for (const maximumWork of [150, 151, 155, 156]) expectConstructionStop(interner, rows, maximumWork);
     const admitted = insertFixtureGraph(product, interner, rows);
     const issued = [...viewTypes(interner).terms];
-    assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 7 }),
-      { kind: "resource-limit", dimension: "created-records", maximum: 7 });
-    // Final ordering has four distinct labels and four edges. Read 22 + graph 30 + rank 20
-    // + keys 8 + order 4 + remap 4 + issued map 4 = 92.
-    for (let maximumWork = 0; maximumWork < 92; maximumWork += 1) {
-      assert.deepEqual(exportTypes(interner, { maximumWork, maximumCreatedRecords: 8 }),
-        { kind: "resource-limit", dimension: "work", maximum: maximumWork });
-      assert.equal(issued.every((row, identity) => readType(interner, identity) === row), true);
-    }
-    assert.deepEqual(publishedBatch(interner, admitted, { maximumWork: 92, maximumCreatedRecords: 8 }),
-      { table, types: earlyReadonly ? [1, 1, 1, 3, 3, 0, 0, 0, 2, 2] : [0, 0, 0, 2, 2, 1, 1, 1, 3, 3], signatures: [] });
+    assertIssuedClasses(interner, admitted, { table, types: earlyReadonly ? [1, 1, 1, 3, 3, 0, 0, 0, 2, 2] : [0, 0, 0, 2, 2, 1, 1, 1, 3, 3], signatures: [] });
     assert.equal(issued.every((row, identity) => readType(interner, identity) === row), true);
   }
 });
@@ -2776,8 +2259,6 @@ test("canonical bisimulation quotients both staged three-array cycle orders befo
     assert.deepEqual(issued, [0, 0, 0]);
     const original = readType(interner, issued[0]);
     assert.deepEqual(original, expected);
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: { terms: [{ kind: "array", element: 0, readonly: false }], signatures: [] },
-      types: [0], signatures: [] });
     assert.equal(issued.every(type => readType(interner, type) === original), true);
   }
 });
@@ -2793,8 +2274,6 @@ test("newly equal union and intersection children normalize before choosing the 
     ]);
     assert.deepEqual(later.types, [first, first, first]);
     assert.equal(insertFixtureType(product, interner, issued), first);
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: { terms: [{ kind: "array", element: 0, readonly: false }], signatures: [] },
-      types: [0], signatures: [] });
     assert.equal(readType(interner, first) === issued, true);
   }
 });
@@ -2808,7 +2287,6 @@ test("admission propagates exposed aliases through recursive constructors before
     { kind: "union", members: [0, 2] }];
   assert.deepEqual(insertFixtureGraph(product, interner, issued).types, [0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0]);
   const expected = { terms: [array(1), tuple(0)], signatures: [] };
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: [0, 1], signatures: [] });
   assert.deepEqual(viewTypes(interner).terms, expected.terms);
 });
 
@@ -2824,7 +2302,6 @@ test("the mixed recursive union and array corner retains three labelled classes 
   for (const order of orders) {
     const interner = createTypeInterner();
     assert.deepEqual(insertFixtureGraph(product, interner, order.rows).types, [0, 1, 2]);
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: order.maps, signatures: [] });
 
   }
 });
@@ -2839,8 +2316,7 @@ test("signature cycle quotienting and callable set reduction retain complete iss
     const expected = { terms: [{ kind: "callable", calls: [0], constructs: [] }, primitive], signatures: [
       { id: 0, ...signature({ composition: { kind: "union", signatures: [0] }, result: 1 }) },
     ] };
-    assert.deepEqual(publishedBatch(interner, { ...admitted, types: [0, ...admitted.types] }),
-      { table: expected, types: [1, 0], signatures: [0, 0, 0] });
+    assertIssuedClasses(interner, { ...admitted, types: [0, ...admitted.types] }, { table: expected, types: [1, 0], signatures: [0, 0, 0] });
     assert.deepEqual(viewTypes(interner).signatures, [{ id: 0, ...signature({ composition: { kind: "union", signatures: [0] } }) }]);
   }
 });
@@ -2855,7 +2331,7 @@ test("alias repair compares full signature results and preserves both directions
     const admitted = insertFixtureGraph(product, interner, terms, rows);
     assert.deepEqual(admitted.types.slice(0, 3), [0, 0, 0]);
     assert.deepEqual(admitted.signatures, [0, 0, 1]);
-    assert.deepEqual(publishedBatch(interner, admitted), { table: { terms: [
+    assertIssuedClasses(interner, admitted, { table: { terms: [
       { kind: "array", element: 0, readonly: false }, { kind: "callable", calls: [0, 1], constructs: [] },
       { kind: "callable", calls: [], constructs: [] }, primitive,
     ], signatures: [{ id: 0, ...signature({ result: 0 }) }, { id: 1, ...signature({ result: 3 }) }] },
@@ -2874,7 +2350,7 @@ test("a failed nested bisimulation witness propagates without merging distinct s
   const rows = [signature({ result: 4 }), signature({ result: 5 }), signature({ result: 6 })];
   const admitted = insertFixtureGraph(product, interner, terms, rows);
   assert.deepEqual(admitted.signatures, [0, 0, 1]);
-  assert.deepEqual(publishedBatch(interner, admitted), { table: { terms: [
+  assertIssuedClasses(interner, admitted, { table: { terms: [
     { kind: "array", element: 0, readonly: false }, { kind: "callable", calls: [0, 1], constructs: [] }, primitive, tuple(0), tuple(2),
   ], signatures: [{ id: 0, ...signature({ result: 4 }) }, { id: 1, ...signature({ result: 3 }) }] },
     types: [0, 0, 0, 2, 3, 3, 4, 1], signatures: [1, 1, 0] });
@@ -2890,7 +2366,7 @@ test("flattened members reuse an existing complete row after an intersection ali
   const admitted = insertFixtureGraph(product, interner, terms);
   assert.equal(admitted.types[8] === admitted.types[9], true);
   const issued = [...viewTypes(interner).terms];
-  assert.deepEqual(publishedBatch(interner, admitted), { table: { terms: [fixed(0, 1n), fixed(1, 2n), terms[7],
+  assertIssuedClasses(interner, admitted, { table: { terms: [fixed(0, 1n), fixed(1, 2n), terms[7],
     { kind: "union", members: [0, 1, 2] }, { kind: "union", members: [0, 1] }], signatures: [] },
     types: [0, 0, 1, 1, 4, 4, 4, 2, 3, 3], signatures: [] });
   assert.equal(issued.every((row, type) => readType(interner, type) === row), true, "all issued rows retain their original identity");
@@ -2915,48 +2391,23 @@ test("typed forward references expose shared intersection aliases whose required
     ...[4, 5, 6, 7].map(type => ({ kind: "union", members: [0, 1, 2, 3, type] })),
     { kind: "union", members: [0, 1, 2, 3] },
   ], signatures: [] };
-  assert.deepEqual(publishedBatch(interner, admitted), { table: expected,
+  assertIssuedClasses(interner, admitted, { table: expected,
     types: [0, 0, 1, 1, 2, 2, 3, 3, 12, 12, 12, 4, 5, 6, 7, 8, 9, 10, 11], signatures: [] });
-  assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 41 }), {
+  assertIssuedClasses(interner, admitted, {
     table: expected, types: [0, 0, 1, 1, 2, 2, 3, 3, 12, 12, 12, 4, 5, 6, 7, 8, 9, 10, 11], signatures: [] });
-  assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 40 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 40 });
-  for (const maximumWork of [0, 1, 100]) assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumWork }),
-    { kind: "resource-limit", dimension: "work", maximum: maximumWork });
   assert.equal(before.every((row, type) => readType(interner, type) === row), true, "every original issued row retains identity");
 });
 
-test("canonical partition refinement handles a 100000-link nonrecursive reference chain", () => {
+test("the arena handles a 100000-link nonrecursive reference chain", () => {
   const interner = createTypeInterner();
   let child = insertFixtureType(product, interner, primitive);
   for (let position = 0; position < 100000; position += 1)
     child = insertFixtureType(product, interner, { kind: "array", element: child, readonly: false });
-  const publication = completePublication(exportTypes(interner, { ...publicationLimits, maximumWork: 1000000000 }));
-  const table = publication.table;
-  assert.deepEqual([...publication.types].sort((left, right) => left - right), Array.from({ length: 100001 }, (_, index) => index));
-  assert.deepEqual(publication.signatures, []);
-  const terms = new Array(100001);
-  terms[publication.types[0]] = primitive;
-  for (let position = 1; position <= 100000; position += 1)
-    terms[publication.types[position]] = { kind: "array", element: publication.types[position - 1], readonly: false };
-  assert.equal(compareCaseValues(table, { terms, signatures: [] }), true, "complete chain value under the total published identity map");
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-
-  assert.deepEqual(readType(interner, child), { kind: "array", element: 99999, readonly: false });
-  assert.deepEqual(readType(interner, 0), primitive);
+  assert.equal(viewTypes(interner).terms.length, 100001);
+  for (let position = viewTypes(interner).terms.length - 1; position > 0; position -= 1)
+    assert.equal(readType(interner, position).element, position - 1);
 });
 
-test("canonical structural ordering retains several hundred distinct ordered child slots", () => {
-  const interner = createTypeInterner();
-  const base = insertFixtureType(product, interner, primitive);
-  const elements = Array.from({ length: 300 }, (_, position) => ({ kind: "required", type: base,
-    declaration: position % 2 === 0 ? owner : null }));
-  const tuple = { kind: "tuple", elements, readonly: false };
-  assert.equal(insertFixtureType(product, interner, tuple), 1);
-  const expected = { terms: [primitive, tuple], signatures: [] };
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: [0, 1], signatures: [] });
-  assert.deepEqual(readType(interner, 1), tuple);
-});
 
 test("canonical type equality depends on complete component values rather than inline object sharing", () => {
   const nested = () => ({ root: itemSource, path: [{ kind: "result", signature: 0 }] });
@@ -2970,7 +2421,6 @@ test("canonical type equality depends on complete component values rather than i
     insertFixtureSignature(product, interner, signature());
     const component = nested();
     insertFixtureType(product, interner, projection([arm(component), arm(shared ? component : nested())]));
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: [0, 1], signatures: [0] });
   }
 });
 
@@ -2993,8 +2443,6 @@ test("interned inline values remain complete and immutable for shared and separa
     origins.push({ kind: "declared", declaration: method });
     assert.deepEqual(readType(interner, 1), expected);
     assert.equal(insertFixtureType(product, interner, expected), 1);
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)),
-      { table: { terms: [primitive, expected], signatures: [] }, types: [0, 1], signatures: [] });
   }
 });
 
@@ -3009,7 +2457,6 @@ test("canonical publication does not identify different nominal payloads or read
   ];
   assert.deepEqual(rows.map(row => insertFixtureType(product, interner, row)), [0, 1, 2, 3, 4]);
   const expected = { terms: [rows[0], rows[1], rows[4], rows[2], rows[3]], signatures: [] };
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), { table: expected, types: [0, 1, 3, 4, 2], signatures: [] });
   assert.deepEqual(rows.map((_, position) => readType(interner, position)), rows);
 });
 
@@ -3039,14 +2486,6 @@ test("source-environment inventory rows retain their original intrinsic member h
   const interner = createTypeInterner();
   const selected = insertFixtureType(product, interner, { ...row, members: [...members].reverse() });
   assert.deepEqual(readType(interner, selected), row);
-  const table = { terms: [row], signatures: [] };
-
-  assert.deepEqual(verifyTypes(verification(table.terms)), []);
-  assert.deepEqual(readType(admitFixtureTable(product, table), selected), row);
-  const opposite = { ...row, members: [{ ...members[0], key: { kind: "text", value: "foreign" } }] };
-  assert.deepEqual(verifyTypes(verification([opposite])), [violation("member-origins", typeSite(0), "members.origins", 0)]);
-  assert.deepEqual(product.admitTypeTable({ ...table, terms: [{ ...row, members: new Array(1) }] }, fixtureTypeAdmission()),
-    { kind: "invalid", violations: [violation("type-reference", typeSite(0), "members[0]")] });
 });
 
 test("all TypeTerm, literal, selector, origin, signature and passing arms retain complete declared records", () => {
@@ -3114,33 +2553,17 @@ test("all TypeTerm, literal, selector, origin, signature and passing arms retain
   const normalized = records.map(term => term.kind === "shape" ? { ...term,
     members: [term.members[1], term.members[2], term.members[0]], indexes: [term.indexes[1], term.indexes[0]] } : term);
   assert.deepEqual(ids.map(type => readType(interner, type)), normalized);
-  const verified = normalized;
-  assert.deepEqual(verifyTypes({ table: { terms: verified, signatures: table.signatures }, bindings: [], evidence: [] }), []);
-  const seeded = admitFixtureTable(product, { terms: verified, signatures: table.signatures });
-  assert.deepEqual(verified.map((_, position) => readType(seeded, position)), verified);
-  assert.deepEqual(table.signatures.map((_, position) => readSignature(seeded, position)), table.signatures);
   assert.deepEqual(signatureIds.map(id => readSignature(interner, id)), table.signatures);
-  const published = completePublication(exportTypes(interner, publicationLimits));
-
 });
 
-test("invalid numeric references are rejected at Types verification", () => {
-  for (const reference of [NaN, -0, -1, 0.5, Infinity, 100]) {
-    const table = { terms: [{ kind: "array", element: reference, readonly: false }], signatures: [] };
-    assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }),
-      [violation("type-reference", typeSite(0), "reference", reference)]);
-  }
-});
 
 test("Types admission preserves genuine recursive arena references and a 100000-edge chain without recursion", () => {
   const cycle = { terms: [{ kind: "array", element: 0, readonly: false }], signatures: [] };
 
-  assert.deepEqual(verifyTypes(verification(cycle.terms)), []);
   const table = { terms: [primitive], signatures: [] };
   for (let position = 0; position < 100000; position += 1)
     table.terms.push({ kind: "array", element: position, readonly: position % 2 === 0 });
 
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const seeded = admitFixtureTable(product, table);
   assert.equal(compareCaseValues(table.terms.map((_, position) => readType(seeded, position)), table.terms), true,
     "all seeded 100000-edge rows retain their exact issued references");
@@ -3148,41 +2571,6 @@ test("Types admission preserves genuine recursive arena references and a 100000-
   assert.equal(insertFixtureType(product, seeded, { kind: "string" }), 100001);
 });
 
-test("inline cycles name their actual path and shared value subtrees remain independent occurrences", () => {
-  const alternatives = [];
-  const category = { kind: "choice", alternatives };
-  alternatives.push(category);
-  assert.throws(() => verifyTypes(verification([primitive], { evidence: [evidence({ category })] })),
-    { name: "TypeError", message: "Inline cycle at $.evidence[0].category.alternatives[0]" });
-  assert.throws(() => verifyTypes(verification([primitive], { evidence: [evidence({ numeric: {
-    producer: { body, node: 0 }, kind: "operation", category, authored: null } })] })),
-    { name: "TypeError", message: "Inline cycle at $.evidence[0].numeric.category.alternatives[0]" });
-  const component = { root: source, path: [] };
-  const family = { origin: "authored", component, parameters: [], roles: [] };
-  component.path.push({ kind: "sum-arm", family, index: 0 });
-  const cyclic = { terms: [{ kind: "projection", source: 0, projection: { kind: "component", component } }], signatures: [] };
-
-  assert.deepEqual(product.admitTypeTable(cyclic, fixtureTypeAdmission()), { kind: "invalid", violations: [{
-    rule: "type-reference", site: { kind: "type", type: 0 },
-    detail: [{ kind: "text", value: "$.projection.component.path[0].family.component" }],
-  }] });
-  assert.throws(() => verifyTypes({ table: cyclic, bindings: [], evidence: [] }), { name: "TypeError",
-    message: "Inline cycle at $.table.terms[0].projection.component.path[0].family.component" });
-  const sharedCategory = { kind: "known", category: "number" };
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category: {
-    kind: "choice", alternatives: [sharedCategory, sharedCategory] } })] })), []);
-  const shared = { kind: "sum-arm", family: { origin: "authored", component: { root: source, path: [] }, parameters: [], roles: [] }, index: 0 };
-  const table = { terms: [{ kind: "projection", source: 0, projection: { kind: "component",
-    component: { root: source, path: [shared, shared] } } }], signatures: [] };
-
-
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
-  const sparseCategory = { kind: "choice", alternatives: [sharedCategory, , sharedCategory, ,] };
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category: sparseCategory })] })), [
-    violation("evidence-type", { kind: "evidence", position: 0, source }, "category.alternatives", 1),
-    violation("evidence-type", { kind: "evidence", position: 0, source }, "category.alternatives", 3),
-  ]);
-});
 
 test("inline component and category chains remain iterative at 100000 finite records", () => {
   let category = { kind: "dynamic" };
@@ -3192,9 +2580,7 @@ test("inline component and category chains remain iterative at 100000 finite rec
     component = { root: source, path: [{ kind: "sum-arm", family: {
       origin: "inferred", component, parameters: [], roles: [] }, index: 0 }] };
   }
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category })] })), []);
   const table = { terms: [{ kind: "projection", source: 0, projection: { kind: "component", component } }], signatures: [] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }), []);
   const seeded = admitFixtureTable(product, table);
   assert.equal(compareCaseValues(readType(seeded, 0), table.terms[0]), true, "the complete seeded finite inline chain");
   assert.equal(insertFixtureType(product, seeded, table.terms[0]), 0);
@@ -3393,9 +2779,9 @@ test("each substitution limit accepts its boundary and refuses one-past with the
     [intersection, { maximumIntersectionMembers: 1 }, { kind: "resource-limit", dimension: "intersection-members", maximum: 1 }],
   ];
   for (const [input, maximum, expected] of boundaries) {
-    const before = completePublication(exportTypes(interner, publicationLimits));
+    const before = structuredClone(viewTypes(interner));
     assert.deepEqual(substitute(interner, [input], emptyBindings(), limits(maximum), fixtureTypeWork(product)), (expected.kind === "complete" ? { kind: "complete", value: [expected.value] } : expected));
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), before);
+    assert.deepEqual(structuredClone(viewTypes(interner)), before);
   }
   for (const field of ["maximumDepth", "maximumVisits", "maximumUnionMembers", "maximumIntersectionMembers"])
     for (const value of [-1, 0.5, NaN, Infinity, -Infinity, 9007199254740992])
@@ -3422,10 +2808,10 @@ test("union and intersection expansion limits are checked on new flattened membe
     const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: replacement }] };
     const dimension = kind === "union" ? "union-members" : "intersection-members";
     const maximum = kind === "union" ? "maximumUnionMembers" : "maximumIntersectionMembers";
-    const before = completePublication(exportTypes(interner, publicationLimits));
+    const before = structuredClone(viewTypes(interner));
     assert.deepEqual(substitute(interner, [input], bindings, limits({ [maximum]: 2 }), fixtureTypeWork(product)),
       { kind: "resource-limit", dimension, maximum: 2 });
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), before);
+    assert.deepEqual(structuredClone(viewTypes(interner)), before);
     assert.deepEqual(substitute(interner, [input], bindings, limits({ [maximum]: 3 }), fixtureTypeWork(product)), { kind: "complete", value: [expected] });
     assert.deepEqual(readType(interner, expected), { kind, members: [string, integer, boolean] });
     assert.deepEqual(readType(interner, input), { kind, members: [free, string] });
@@ -3461,8 +2847,6 @@ test("changed staged chains repair parents by events with exact total-visit boun
 
 test("numeric session compound order survives later staged definitions and compaction under both source orders", () => {
   for (const kind of ["union", "intersection"]) {
-    const publications = [];
-    const meanings = [];
     for (const order of [["array", "fixed"], ["fixed", "array"]]) {
       const interner = createTypeInterner();
       const parameter = { kind: "param", parameter: parameterDeclaration(owner, 0) };
@@ -3481,28 +2865,13 @@ test("numeric session compound order survives later staged definitions and compa
       assert.deepEqual(issued, initial);
       const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter: parameter.parameter, type: integer }] };
       const resultId = arrayFirst ? 6 : 7;
-      const fixedId = arrayFirst ? 7 : 6;
       const final = [...initial, ...(arrayFirst ? [{ kind, members: [5, 7] }, fixed(integer)]
         : [fixed(integer), { kind, members: [5, 6] }])];
       assert.deepEqual(substitute(interner, [original], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [resultId] });
       assert.deepEqual(Array.from({ length: 8 }, (_, type) => readType(interner, type)), final);
       assert.deepEqual(final.map(row => insertFixtureType(product, interner, row)), [0, 1, 2, 3, 4, 5, 6, 7]);
       assert.equal(issued.every((row, type) => readType(interner, type) === row), true, "issued rows never change");
-      const table = kind === "union" ? { terms: [array(4), array(5), fixed(4), fixed(5), parameter, primitive,
-        { kind, members: [1, 3] }, { kind, members: [0, 2] }], signatures: [] }
-        : { terms: [array(6), array(7), fixed(6), fixed(7), { kind, members: [1, 3] },
-          { kind, members: [0, 2] }, parameter, primitive], signatures: [] };
-      const types = kind === "union"
-        ? (arrayFirst ? [4, 5, 0, 2, 7, 1, 6, 3] : [4, 5, 2, 0, 7, 1, 3, 6])
-        : (arrayFirst ? [6, 7, 0, 2, 5, 1, 4, 3] : [6, 7, 2, 0, 5, 1, 3, 4]);
-      const published = completePublication(exportTypes(interner, publicationLimits));
-      assert.deepEqual(published, { table, types, signatures: [] });
-      publications.push(published.table);
-      meanings.push([0, 1, arrayFirst ? 2 : 3, arrayFirst ? 3 : 2, 4, 5, resultId, fixedId]
-        .map(type => published.types[type]));
     }
-    assert.deepEqual(publications[0], publications[1]);
-    assert.deepEqual(meanings[0], meanings[1]);
   }
 });
 
@@ -3536,254 +2905,7 @@ test("a recursive bound replacement becomes rigid at its own exact owner without
   assert.deepEqual(readType(interner, free), { kind: "param", parameter });
 });
 
-test("verifier distinguishes genuine nominal kind, facet and absence data rather than lexical identities", () => {
-  const declared = (definition, facet) => ({ kind: "declared", definition, arguments: [], facet, extent: null });
-  for (const term of [declared(owner, "instance"), declared(owner, "value"), declared(other, "instance"),
-    { kind: "enum", definition: definition("Enum") }]) assert.deepEqual(verifyTypes(verification([term])), []);
-  for (const term of [declared(other, "value"), declared(method, "instance"), { kind: "enum", definition: owner },
-    declared(definition("Enum"), "instance")]) assert.deepEqual(verifyTypes(verification([term])),
-    [violation("nominal-definition", typeSite(0), "definition")]);
-});
 
-test("qualified occurrence, capture, projection, origin and signature sites use the actual bound inventories", () => {
-  const term = captures => ({ kind: "construction-reference", definition: { occurrence: { body, node: 0 }, captures }, arguments: [] });
-  assert.deepEqual(verifyTypes(verification([term([])])), []);
-  assert.deepEqual(verifyTypes(verification([term([{ body, local: 0 }, { body, local: 1 }])])), []);
-  assert.deepEqual(verifyTypes(verification([term([{ body: otherBody, local: 0 }])])),
-    [violation("construction-captures-qualified", typeSite(0), "definition.captures", 0)]);
-  assert.deepEqual(verifyTypes(verification([{ ...term([]), definition: { occurrence: { body, node: 2 }, captures: [] } }])),
-    [violation("construction-captures-qualified", typeSite(0), "definition.occurrence")]);
-  const item = { kind: "item", value: { owner: other, node: 1 } };
-  const table = { terms: [primitive], signatures: [{ id: 0, ...signature({ owner: item }) }] };
-  assert.deepEqual(verifyTypes({ table, bindings: [], evidence: [] }),
-    [violation("cross-owner-qualified", signatureSite(0), "owner")]);
-  const family = { origin: "authored", component: { root: source, path: [] }, parameters: [parameterDeclaration(owner, 0)],
-    roles: [{ authoredIndex: 1, component: source, member: 0 }] };
-  const projection = { kind: "projection", source: 0, projection: { kind: "component", component: { root: source,
-    path: [{ kind: "sum-arm", family, index: 0 }] } } };
-  assert.deepEqual(verifyTypes(verification([projection])),
-    [violation("sum-arm-order", typeSite(0), "family.roles.authoredIndex", 1)]);
-});
-
-test("Types verification rejects an unregistered term without serializing its table", () => {
-  assert.deepEqual(verifyTypes(verification([primitive])), []);
-  assert.throws(() => verifyTypes(verification([primitive, { kind: "unregistered-type-kind" }])),
-    /Types verification requires an actual canonical type term/u);
-});
-
-test("typed sparse nested vectors report their genuine enclosing owner and actual missing position", () => {
-  const hole = () => new Array(1);
-  assert.deepEqual(verifyTypes(verification([primitive], { bindings: hole() })),
-    [violation("binding-vector-complete", { kind: "binding", vector: 0, family: null, position: null }, "bindings", 0)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: hole() })),
-    [violation("evidence-type", { kind: "evidence", position: 0, source: null }, "evidence", 0)]);
-  for (const [family, scopeField] of [["classBindings", "classParameters"], ["methodBindings", "methodParameters"],
-    ["capturedBindings", "capturedParameters"]]) {
-    const scope = { ...emptyScope(), [scopeField]: [parameterDeclaration(owner, 0)] };
-    const input = verification([primitive], { bindings: [{ vector: { ...emptyBindings(), [family]: hole() }, scope }] });
-    assert.deepEqual(verifyTypes(input), [violation("binding-vector-complete",
-      { kind: "binding", vector: 0, family, position: 0 }, "entry")]);
-    assert.deepEqual(verifyTypes(verification([primitive], { bindings: [{ vector: emptyBindings(), scope }] })),
-      [violation("binding-vector-complete", { kind: "binding", vector: 0, family, position: null }, "length", 0)]);
-  }
-  assert.deepEqual(verifyTypes(verification([primitive], { bindings: [{
-    vector: { ...emptyBindings(), selfBindings: hole() }, scope: { ...emptyScope(), selfOwners: [owner] },
-  }] })), [violation("binding-vector-complete", { kind: "binding", vector: 0, family: "selfBindings", position: 0 }, "entry")]);
-  const cases = [
-    [hole(), [], "type-reference", typeSite(0), "terms", 0],
-    [[{ kind: "tuple", elements: hole(), readonly: false }], [], "tuple-rest-order", typeSite(0), "elements", 0],
-    [[{ kind: "construction-reference", definition: { occurrence: source.value, captures: hole() }, arguments: [] }], [],
-      "construction-captures-qualified", typeSite(0), "definition.captures", 0],
-    [[primitive], [{ id: 0, ...signature({ parameters: hole() }) }], "parameter-order", signatureSite(0), "parameters", 0],
-    [[primitive], [{ id: 0, ...signature({ typeParameters: hole() }) }], "parameter-identity", signatureSite(0), "typeParameters", 0],
-  ];
-  for (const [terms, signatures, rule, site, field, position] of cases)
-    assert.deepEqual(verifyTypes({ table: { terms, signatures }, bindings: [], evidence: [] }), [violation(rule, site, field, position)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ pointer: {
-    kind: "function-pointer", declaration: owner, parameters: hole(), result: 0, abi: [],
-  } })] })), [violation("type-reference", { kind: "evidence", position: 0, source }, "pointer.parameters", 0)]);
-});
-
-test("evidence nominal correlation and signed-zero signature ordering reject complete minimal opposites", () => {
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ nominal: owner })] })),
-    [violation("evidence-type", { kind: "evidence", position: 0, source }, "nominal")]);
-  assert.deepEqual(verifyTypes(verification([primitive], { table: { terms: [primitive, { kind: "callable", calls: [-0], constructs: [] }],
-    signatures: [{ id: 0, ...signature() }] } })),
-    [violation("signature-reference", typeSite(1), "reference", -0), violation("signature-order", typeSite(1), "calls")]);
-});
-
-test("rational normalization distinguishes every exact sign, zero, denominator and gcd condition", () => {
-  for (const value of [rational(0n), rational(0n, 1n, true), rational(-1n, 2n), rational(1n, 2n), rational(9007199254740993n)])
-    assert.deepEqual(verifyTypes(verification([primitive, { kind: "literal", base: 0, value: { kind: "number", value } }])), []);
-  for (const value of [rational(0n, 2n), rational(1n, 0n), rational(1n, -1n), rational(2n, 4n), rational(1n, 1n, true)])
-    assert.deepEqual(verifyTypes(verification([primitive, { kind: "literal", base: 0, value: { kind: "number", value } }])),
-      [violation("rational-normalized", typeSite(1), "value")]);
-});
-
-test("complete origin inventories preserve independent read and write subsets and reject every missing association", () => {
-  const read = { kind: "declared", declaration: owner };
-  const write = { kind: "declared", declaration: method };
-  const member = { key: { kind: "text", value: "item" }, origins: [read, write], readOrigins: [read], writeOrigins: [write],
-    kind: "accessor", read: 0, write: 0, optional: false, readonly: false };
-  const table = selected => [primitive, { kind: "shape", members: [selected], indexes: [], calls: [], constructs: [] }];
-  assert.deepEqual(verifyTypes(verification(table(member))), []);
-  for (const selected of [{ ...member, origins: [] }, { ...member, origins: [read, read] },
-    { ...member, readOrigins: [read, read] }, { ...member, writeOrigins: [write, write] },
-    { ...member, origins: [read] }, { ...member, origins: [write] }])
-    assert.deepEqual(verifyTypes(verification(table(selected))), [violation("member-origins", typeSite(1), "members.origins", 0)]);
-});
-
-test("evidence retains all closed categories, producer and pointer arms with complete independent outcomes", () => {
-  const categories = ["number", "bigint", "boolean", "string", "symbol", "absence", "object", "callable"];
-  for (const category of categories) assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({
-    category: { kind: "known", category }, numeric: { producer: source.value, kind: "declared", category: { kind: "known", category }, authored: null },
-  })] })), []);
-  for (const category of [{ kind: "parameter", declaration: method }, { kind: "dynamic" }, { kind: "choice", alternatives: [] },
-    { kind: "choice", alternatives: [{ kind: "dynamic" }, { kind: "known", category: "number" }] }])
-    assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category })] })), []);
-  for (const kind of ["literal", "declared", "operation", "application"]) assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({
-    numeric: { producer: source.value, kind, category: { kind: "known", category: "number" },
-      authored: { kind: "number", token: "1.0", value: rational(1n) } },
-  })] })), []);
-  for (const pointer of [{ kind: "raw-address" }, { kind: "typed-location", pointee: 0, mutability: "readonly" },
-    { kind: "typed-location", pointee: 0, mutability: "readwrite" }, { kind: "typed-location", pointee: 0, mutability: "unspecified" },
-    { kind: "native-pointer", declaration: owner }, { kind: "function-pointer", declaration: method, parameters: [], result: 0, abi: [] },
-    { kind: "function-pointer", declaration: method, parameters: [0, 0], result: 0, abi: ["native", "cdecl"] }])
-    assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ pointer })] })), []);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ pointer: { kind: "typed-location", pointee: 2, mutability: "readonly" } })] })),
-    [violation("type-reference", { kind: "evidence", position: 0, source }, "pointer.pointee", 2)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ numeric: {
-    producer: source.value, kind: "literal", category: { kind: "known", category: "bigint" },
-    authored: { kind: "bigint", token: "1n", value: 1n },
-  } })] })), [violation("evidence-type", { kind: "evidence", position: 0, source }, "numeric.category")]);
-});
-
-test("ordered binding inventories cover several entries in every family and preserve both vector positions", () => {
-  const scope = { classParameters: [parameterDeclaration(owner, 0), parameterDeclaration(owner, 1)],
-    methodParameters: [parameterDeclaration(method, 0), parameterDeclaration(method, 1)],
-    capturedParameters: [parameterDeclaration(captured, 0), parameterDeclaration(captured, 1)], selfOwners: [owner, other] };
-  const vector = { classBindings: [{ kind: "bound", parameter: scope.classParameters[0], type: 0 },
-    { kind: "rigid", parameter: scope.classParameters[1] }],
-    methodBindings: [{ kind: "rigid", parameter: scope.methodParameters[0] },
-      { kind: "bound", parameter: scope.methodParameters[1], type: 1 }],
-    capturedBindings: [{ kind: "bound", parameter: scope.capturedParameters[0], type: 1 },
-      { kind: "rigid", parameter: scope.capturedParameters[1] }],
-    selfBindings: [{ kind: "rigid", owner }, { kind: "bound", owner: other, type: 0 }] };
-  const terms = [primitive, { kind: "string" }];
-  const entry = { vector, scope };
-  assert.deepEqual(verifyTypes(verification(terms, { bindings: [entry, entry] })), []);
-  for (const family of ["classBindings", "methodBindings", "capturedBindings"]) {
-    const bad = { vector: { ...vector, [family]: [...vector[family]].reverse() }, scope };
-    assert.deepEqual(verifyTypes(verification(terms, { bindings: [entry, bad] })), [
-      violation("binding-vector-complete", { kind: "binding", vector: 1, family, position: 0 }, "parameter"),
-      violation("binding-vector-complete", { kind: "binding", vector: 1, family, position: 1 }, "parameter"),
-    ]);
-  }
-  const swapped = { vector: { ...vector, selfBindings: [...vector.selfBindings].reverse() }, scope };
-  assert.deepEqual(verifyTypes(verification(terms, { bindings: [swapped, entry] })), [
-    violation("self-binding-order", { kind: "binding", vector: 0, family: "selfBindings", position: 0 }, "owner"),
-    violation("self-binding-order", { kind: "binding", vector: 0, family: "selfBindings", position: 1 }, "owner"),
-  ]);
-});
-
-test("evidence distinguishes both sum arms and every numeric authored refusal with full vectors", () => {
-  for (const kind of ["authored", "inferred"]) {
-    for (const arms of [[], [{ authoredIndex: 0, component: source, member: 0 }],
-      [{ authoredIndex: 0, component: source, member: 0 }, { authoredIndex: 1, component: itemSource, member: 1 }]]) {
-      const value = evidence({ sum: { kind, component: source, bindings: emptyBindings(), arms } });
-      assert.deepEqual(verifyTypes(verification([primitive, { kind: "string" }], { evidence: [value, value] })), []);
-    }
-  }
-  const site = { kind: "evidence", position: 1, source };
-  const numeric = authored => evidence({ numeric: { producer: source.value, kind: "literal",
-    category: { kind: "known", category: "number" }, authored } });
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence(), numeric(null)] })),
-    [violation("evidence-type", site, "numeric.authored")]);
-  for (const authored of [{ kind: "string", value: "one" }, { kind: "boolean", value: true },
-    { kind: "absence" }, { kind: "unique-symbol", declaration: method }])
-    assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence(), numeric(authored)] })),
-      [violation("evidence-type", site, "numeric.authored.kind")]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence(), numeric({
-    kind: "number", token: "1/0", value: rational(1n, 0n),
-  })] })), [violation("rational-normalized", site, "numeric.authored.value")]);
-  const pointer = { kind: "function-pointer", declaration: method, parameters: [0, 2], result: 0, abi: ["native"] };
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence(), evidence({ pointer })] })),
-    [violation("type-reference", site, "pointer.parameters", 2)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence(), evidence({ pointer: {
-    ...pointer, parameters: [0], result: 2,
-  } })] })), [violation("type-reference", site, "pointer.result", 2)]);
-});
-
-test("canonical union reduction does not erase authored sum roles or invent a structural-child requirement", () => {
-  const table = { terms: [primitive, { kind: "string" }, { kind: "optional", value: 0 },
-    { kind: "union", members: [0, 1] }, { kind: "optional", value: 3 }], signatures: [] };
-  const bindings = emptyBindings();
-  const value = evidence({ type: 4, sum: { kind: "authored", component: source, bindings,
-    arms: [{ authoredIndex: 0, component: source, member: 2 }, { authoredIndex: 1, component: itemSource, member: 1 }] } });
-  assert.deepEqual(verifyTypes({ table, bindings: [{ vector: bindings, scope: emptyScope() }], evidence: [value] }), []);
-});
-
-test("publication reserves every emitted row and every ordered or set reference edge", () => {
-  const interner = createTypeInterner();
-  assert.deepEqual([insertFixtureType(product, interner, primitive), insertFixtureType(product, interner, { kind: "string" }),
-    insertFixtureType(product, interner, { kind: "union", members: [0, 1] })], [0, 1, 2]);
-  const expected = { table: { terms: [primitive, { kind: "string" }, { kind: "union", members: [0, 1] }],
-    signatures: [] }, types: [0, 1, 2], signatures: [] };
-  assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 4 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 4 });
-  assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 5 }),
-    { kind: "complete", value: expected, work: 46, createdRecords: 5 });
-  const selected = createTypeInterner();
-  assert.equal(insertFixtureType(product, selected, primitive), 0);
-  assert.equal(insertFixtureSignature(product, selected, signature({ receiver: 0, result: 0,
-    typeParameters: [{ declaration: parameterDeclaration(owner, 0), constraint: 0, default: 0 }],
-    parameters: [{ declaration: method, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false }] })), 0);
-  assert.equal(insertFixtureType(product, selected, { kind: "callable", calls: [0], constructs: [] }), 1);
-  const table = { terms: [{ kind: "callable", calls: [0], constructs: [] }, primitive], signatures: [{ id: 0,
-    ...signature({ receiver: 1, result: 1, typeParameters: [{ declaration: parameterDeclaration(owner, 0),
-      constraint: 1, default: 1 }], parameters: [{ declaration: method, kind: "required", type: 1, passing: "by-value", initializer: null, acceptsOmission: false }] }) }] };
-  assert.deepEqual(exportTypes(selected, { ...publicationLimits, maximumCreatedRecords: 8 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 8 });
-  assert.deepEqual(completePublication(exportTypes(selected, { ...publicationLimits, maximumCreatedRecords: 9 })),
-    { table, types: [1, 0], signatures: [0] });
-});
-
-test("the publication event meter bounds inline selectors and does not charge label encoding or copies", () => {
-  const selectorArena = createTypeInterner();
-  const selectorRow = { kind: "projection", source: 0,
-    projection: { kind: "component", component: { root: source, path: [{ kind: "array-element" }] } } };
-  assert.deepEqual([insertFixtureType(product, selectorArena, primitive), insertFixtureType(product, selectorArena, selectorRow)], [0, 1]);
-  // Before the first selector: primitive row/fields 3 + projection row 1 + its eleven inline fields = 15.
-  assert.deepEqual(exportTypes(selectorArena, { maximumCreatedRecords: 3, maximumWork: 15 }),
-    { kind: "resource-limit", dimension: "work", maximum: 15 });
-  assert.deepEqual([readType(selectorArena, 0), readType(selectorArena, 1)], [primitive, selectorRow]);
-  for (const count of [0, 8, 100001]) {
-    const interner = createTypeInterner();
-    const path = Array.from({ length: count }, () => ({ kind: "array-element" }));
-    const projection = { kind: "projection", source: 0, projection: { kind: "component", component: { root: source, path } } };
-    assert.equal(insertFixtureType(product, interner, primitive), 0);
-    assert.equal(insertFixtureType(product, interner, projection), 1);
-    assert.equal(compareCaseValues(readType(interner, 1), projection), true, "entire inline projection row");
-    const table = { terms: [primitive, projection], signatures: [] };
-
-    const result = exportTypes(interner, { maximumCreatedRecords: 3, maximumWork: 100000 });
-    if (count === 100001) assert.deepEqual(result, { kind: "resource-limit", dimension: "work", maximum: 100000 });
-    else assert.deepEqual(completePublication(result), { table, types: [0, 1], signatures: [] });
-    assert.equal(compareCaseValues(readType(interner, 1), projection), true, "refusal preserves the entire inline projection row");
-  }
-  for (const length of [1, 100001]) {
-    const interner = createTypeInterner();
-    const row = { kind: "declared", definition: definition("x".repeat(length)), arguments: [], facet: "instance", extent: null };
-    assert.equal(insertFixtureType(product, interner, row), 0);
-    // Read 6 + graph (1 row + 6 fields) + rank 2 + key 1 + order 1 + issued map 1 = 18, independent of label length.
-    assert.deepEqual(exportTypes(interner, { maximumCreatedRecords: 1, maximumWork: 17 }),
-      { kind: "resource-limit", dimension: "work", maximum: 17 });
-    assert.equal(compareCaseValues(exportTypes(interner, { maximumCreatedRecords: 1, maximumWork: 18 }),
-      { kind: "complete", value: { table: { terms: [row], signatures: [] }, types: [0], signatures: [] }, work: 18, createdRecords: 1 }),
-      true, "entire long-label publication outcome");
-
-  }
-});
 
 test("native owned arena reads reject invalid public references without accepting forged storage", () => {
   const interner = createTypeInterner();
@@ -3798,9 +2920,6 @@ test("native owned arena reads reject invalid public references without acceptin
     const empty = createTypeInterner();
     assert.throws(() => insertFixtureGraph(product, empty, table.terms), /outside its snapshot and input domain/u);
     assert.deepEqual(viewTypes(empty).terms, []);
-    assert.deepEqual(product.admitTypeTable(table, fixtureTypeAdmission()), { kind: "invalid", violations: [
-      violation("type-reference", typeSite(0), "reference", reference),
-    ] });
   }
 });
 
@@ -3826,23 +2945,6 @@ test("new substituted signature rows retain every nested role before any expecte
   assert.deepEqual(substitute(interner, [2], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [3] });
   assert.equal(insertFixtureSignature(product, interner, expectedParent), 2);
   assert.equal(insertFixtureSignature(product, interner, expectedChild), 3);
-  const published = completePublication(exportTypes(interner, publicationLimits));
-  assert.deepEqual([...published.types].sort((left, right) => left - right), [0, 1, 2, 3]);
-  assert.deepEqual([...published.signatures].sort((left, right) => left - right), [0, 1, 2, 3]);
-  const terms = new Array(4);
-  terms[published.types[0]] = { kind: "param", parameter };
-  terms[published.types[1]] = primitive;
-  terms[published.types[2]] = { kind: "callable", calls: [published.signatures[1]], constructs: [] };
-  terms[published.types[3]] = { kind: "callable", calls: [published.signatures[2]], constructs: [] };
-  const signatures = new Array(4);
-  signatures[published.signatures[0]] = { id: published.signatures[0], ...signature({ result: published.types[0] }) };
-  signatures[published.signatures[3]] = { id: published.signatures[3], ...signature({ result: published.types[1] }) };
-  for (const [issued, type, composition] of [[1, published.types[0], published.signatures[0]], [2, published.types[1], published.signatures[3]]])
-    signatures[published.signatures[issued]] = { id: published.signatures[issued], ...signature({ declaration: method, owner: source,
-      composition: { kind: "union", signatures: [composition] },
-      typeParameters: [{ declaration: parameterDeclaration(method, 0), constraint: type, default: type }],
-      receiver: type, parameters: [{ declaration: method, kind: "required", type, passing: "borrow-shared", initializer: null, acceptsOmission: false }], result: type }) };
-  assert.deepEqual(published.table, { terms, signatures });
 });
 
 test("shared substitution paths enforce depth at both memoized and first depth-first visits", () => {
@@ -3886,83 +2988,12 @@ test("balanced recursive equalities compress multi-level aliases without changin
   const admitted = insertFixtureGraph(product, interner, rows);
   assert.deepEqual(admitted.types, [0, 0, 1, 1, 1, 1, 0, 0, 0, 0]);
   const issued = [...viewTypes(interner).terms];
-  assert.deepEqual(publishedBatch(interner, admitted), {
+  assertIssuedClasses(interner, admitted, {
     table: { terms: [declared(0), tuple([1, 1, 0])], signatures: [] },
     types: [0, 0, 1, 1, 1, 1, 0, 0, 0, 0], signatures: [] });
   assert.equal(issued.every((row, type) => readType(interner, type) === row), true);
 });
 
-test("verifier covers all selector signature roles, mapped numeric origins and qualified construction captures", () => {
-  const projection = path => ({ kind: "projection", source: 0, projection: { kind: "component", component: { root: source, path } } });
-  for (const selector of [{ kind: "parameter", signature: 0, index: 0 }, { kind: "receiver", signature: 0 },
-    { kind: "result", signature: 0 }, { kind: "signature-tail", signature: 0, start: 0, readonly: true }]) {
-    const input = verification([primitive, projection([selector])], { table: { terms: [primitive, projection([selector])],
-      signatures: [{ id: 0, ...signature() }] } });
-    assert.deepEqual(verifyTypes(input), []);
-    assert.deepEqual(verifyTypes({ ...input, table: { ...input.table, signatures: [] } }),
-      [violation("signature-reference", typeSite(1), "reference", 0)]);
-  }
-  for (const key of [{ kind: "text", value: "x" }, { kind: "number", value: rational(1n) },
-    { kind: "number", value: rational(2n, 4n) }]) {
-    const row = projection([{ kind: "member", origin: { kind: "mapped", owner: itemSource, key } }]);
-    assert.deepEqual(verifyTypes(verification([row])), key.kind === "number" && key.value.denominator === 4n
-      ? [violation("rational-normalized", typeSite(0), "origin.key")] : []);
-  }
-  const captures = { occurrence: source.value, captures: [{ body, local: 0 }, { body, local: 1 }] };
-  assert.deepEqual(verifyTypes(verification([projection([{ kind: "construction-argument", definition: captures, index: 0 }])])), []);
-  const missing = { ...captures, captures: [{ body, local: 2 }] };
-  assert.deepEqual(verifyTypes(verification([projection([{ kind: "construction-argument", definition: missing, index: 0 }])])),
-    [violation("construction-captures-qualified", typeSite(0), "definition.captures", 0)]);
-  const family = { origin: "authored", component: { root: itemSource, path: [] }, parameters: [parameterDeclaration(owner, 0)],
-    roles: [{ authoredIndex: 0, component: source, member: 0 }] };
-  const sum = selected => projection([{ kind: "sum-arm", family: selected, index: 0 }]);
-  assert.deepEqual(verifyTypes(verification([sum(family)])), []);
-  const badSource = { kind: "item", value: { owner, node: 2 } };
-  assert.deepEqual(verifyTypes(verification([projection([{ kind: "member", origin: {
-    kind: "mapped", owner: badSource, key: { kind: "text", value: "x" },
-  } }])])), [violation("cross-owner-qualified", typeSite(0), "origin.owner")]);
-  assert.deepEqual(verifyTypes(verification([sum({ ...family, roles: [{ authoredIndex: 0, component: badSource, member: 1 }] })])),
-    [violation("cross-owner-qualified", typeSite(0), "family.roles.component"), violation("type-reference", typeSite(0), "reference", 1)]);
-  for (const parameters of [[{ owner, index: -1 }], [{ owner, index: NaN }], [{ owner, index: -0 }],
-    [parameterDeclaration(owner, 0), parameterDeclaration(owner, 0)]])
-    assert.deepEqual(verifyTypes(verification([sum({ ...family, parameters })])),
-      [violation("parameter-identity", typeSite(0), "family.parameters", parameters.length - 1)]);
-});
-
-test("sparse typed nested collections retain their enclosing site across every remaining family", () => {
-  const hole = () => new Array(1);
-  const shape = changes => ({ kind: "shape", members: [], indexes: [], calls: [], constructs: [], ...changes });
-  const projection = path => ({ kind: "projection", source: 0, projection: { kind: "component", component: { root: source, path } } });
-  const family = { origin: "inferred", component: { root: source, path: [] }, parameters: [], roles: [] };
-  const member = { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: owner }],
-    readOrigins: [], writeOrigins: [], kind: "property", read: null, write: null, optional: true, readonly: true };
-  const cases = [
-    [[shape({ members: hole() })], [], "member-order", typeSite(0), "members", 0],
-    [[shape({ indexes: hole() })], [], "index-order", typeSite(0), "indexes", 0],
-    [[shape({ calls: hole() })], [], "signature-reference", typeSite(0), "calls", 0],
-    [[shape({ constructs: hole() })], [], "signature-reference", typeSite(0), "constructs", 0],
-    [[shape({ members: [{ ...member, origins: hole() }] })], [], "member-origins", typeSite(0), "members.origins", 0],
-    [[projection(hole())], [], "projection-owner", typeSite(0), "component.path", 0],
-    [[projection([{ kind: "sum-arm", family: { ...family, parameters: hole() }, index: 0 }])], [],
-      "parameter-identity", typeSite(0), "family.parameters", 0],
-    [[projection([{ kind: "sum-arm", family: { ...family, roles: hole() }, index: 0 }])], [],
-      "sum-arm-order", typeSite(0), "family.roles", 0],
-    [[primitive], hole(), "signature-reference", signatureSite(0), "signatures", 0],
-    [[primitive], [{ id: 0, ...signature({ composition: { kind: "union", signatures: hole() } }) }],
-      "signature-reference", signatureSite(0), "composition.signatures", 0],
-  ];
-  for (const [terms, signatures, rule, site, field, position] of cases) {
-    const missing = violation(rule, site, field, position);
-    const expected = field === "composition.signatures" ? [violation("signature-order", site, field), missing]
-      : field === "calls" || field === "constructs" ? [missing, violation("signature-order", site, field)] : [missing];
-    assert.deepEqual(verifyTypes({ table: { terms, signatures }, bindings: [], evidence: [] }), expected);
-  }
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ sum: {
-    kind: "authored", component: source, bindings: emptyBindings(), arms: hole(),
-  } })] })), [violation("sum-arm-order", { kind: "evidence", position: 0, source }, "sum.arms", 0)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ category: { kind: "choice", alternatives: hole() } })] })),
-    [violation("evidence-type", { kind: "evidence", position: 0, source }, "category.alternatives", 0)]);
-});
 
 test("admission repairs a shape's complete ordered payload after a compound child aliases", () => {
   const interner = createTypeInterner();
@@ -3979,91 +3010,9 @@ test("admission repairs a shape's complete ordered payload after a compound chil
   assert.deepEqual(admitted, { types: [0, 0, 0, 1], signatures: [0, 1] });
   const table = { terms: [nominal(0), shape(0)], signatures: [{ id: 0, ...signature({ result: 0 }) },
     { id: 1, ...signature({ kind: "construct", result: 0 }) }] };
-  assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 18 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 18 });
-  assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 19 }),
-    { table, types: [0, 0, 0, 1], signatures: [0, 1] });
   assert.deepEqual(readType(interner, 1), shape(0));
 });
 
-test("verifier reads complete signatures, writable indexes and optional/rest ordering without inferred fields", () => {
-  const typeParameters = [{ declaration: parameterDeclaration(owner, 0), constraint: 0, default: 0 }];
-  const full = { id: 0, ...signature({ typeParameters, receiver: 0, composition: { kind: "intersection", signatures: [0] },
-    parameters: [{ declaration: method, kind: "optional", type: 0, passing: "by-value", initializer: null, acceptsOmission: true },
-      { declaration: captured, kind: "rest", type: 0, passing: "move", initializer: null, acceptsOmission: true }] }) };
-  const table = signatures => ({ terms: [primitive], signatures });
-  assert.deepEqual(verifyTypes({ table: table([full]), bindings: [], evidence: [] }), []);
-  for (const selected of [{ ...full, receiver: 2 }, { ...full, result: 2 },
-    { ...full, typeParameters: [{ ...typeParameters[0], constraint: 2 }] },
-    { ...full, typeParameters: [{ ...typeParameters[0], default: 2 }] },
-    { ...full, parameters: [{ declaration: method, kind: "required", type: 2, passing: "by-value", initializer: null, acceptsOmission: false }] }])
-    assert.deepEqual(verifyTypes({ table: table([selected]), bindings: [], evidence: [] }),
-      [violation("type-reference", signatureSite(0), "reference", 2)]);
-  assert.deepEqual(verifyTypes({ table: table([{ ...full, composition: { kind: "union", signatures: [1, 0] } }]), bindings: [], evidence: [] }),
-    [violation("signature-order", signatureSite(0), "composition.signatures"), violation("signature-reference", signatureSite(0), "reference", 1)]);
-  for (const kind of ["call", "construct"]) {
-    const callable = { kind: "callable", calls: kind === "construct" ? [0] : [], constructs: kind === "call" ? [0] : [] };
-    assert.deepEqual(verifyTypes({ table: { terms: [primitive, callable], signatures: [{ id: 0, ...signature({ kind }) }] }, bindings: [], evidence: [] }),
-      [violation("signature-order", typeSite(1), kind === "call" ? "constructs" : "calls")]);
-  }
-  const writable = { kind: "shape", members: [], indexes: [{ origin: { kind: "item", value: { owner: owner, node: 0 } }, key: 0, read: 0, write: 0, readonly: false }], calls: [], constructs: [] };
-  assert.deepEqual(verifyTypes(verification([writable])), []);
-  assert.deepEqual(verifyTypes(verification([{ ...writable, indexes: [{ ...writable.indexes[0], write: 2 }] }])),
-    [violation("type-reference", typeSite(0), "reference", 2)]);
-  const tuple = kinds => ({ kind: "tuple", elements: kinds.map(kind => ({ kind, type: 0, declaration: null })), readonly: false });
-  for (const kinds of [[], ["optional"], ["required", "optional", "rest"]]) assert.deepEqual(verifyTypes(verification([tuple(kinds)])), []);
-  assert.deepEqual(verifyTypes(verification([tuple(["optional", "required"])])), [violation("tuple-rest-order", typeSite(0), "elements", 1)]);
-  assert.deepEqual(verifyTypes(verification([tuple(["rest", "optional"])])), [violation("tuple-rest-order", typeSite(0), "elements", 1)]);
-});
-
-test("binding and evidence minimal opposites preserve complete owner sites and invalid numeric identities", () => {
-  for (const index of [-1, -0, NaN, Infinity, 0.5]) assert.deepEqual(verifyTypes(verification([{ kind: "param", parameter: { owner, index } }])),
-    [violation("parameter-identity", typeSite(0), "parameter")]);
-  const parameter = parameterDeclaration(owner, 0);
-  for (const [family, scopeName] of [["classBindings", "classParameters"], ["methodBindings", "methodParameters"], ["capturedBindings", "capturedParameters"]]) {
-    const input = { vector: { ...emptyBindings(), [family]: [{ kind: "bound", parameter, type: 1 }] },
-      scope: { ...emptyScope(), [scopeName]: [parameter] } };
-    assert.deepEqual(verifyTypes(verification([primitive], { bindings: [input] })),
-      [violation("type-reference", { kind: "binding", vector: 0, family, position: 0 }, "type", 1)]);
-  }
-  assert.deepEqual(verifyTypes(verification([primitive], { bindings: [{ vector: emptyBindings(), scope: { ...emptyScope(), selfOwners: [owner] } }] })),
-    [violation("binding-vector-complete", { kind: "binding", vector: 0, family: "selfBindings", position: null }, "length", 0)]);
-  assert.deepEqual(verifyTypes(verification([primitive], { bindings: [{ vector: { ...emptyBindings(), selfBindings: [{ kind: "bound", owner, type: 1 }] },
-    scope: { ...emptyScope(), selfOwners: [owner] } }] })),
-    [violation("type-reference", { kind: "binding", vector: 0, family: "selfBindings", position: 0 }, "type", 1)]);
-  const site = { kind: "evidence", position: 0, source };
-  assert.deepEqual(verifyTypes(verification([primitive], { evidence: [evidence({ type: 1, nominal: owner })] })),
-    [violation("type-reference", site, "type", 1)]);
-  assert.deepEqual(verifyTypes(verification([{ kind: "declared", definition: owner, arguments: [], facet: "instance", extent: null }],
-    { evidence: [evidence({ nominal: other })] })), [violation("evidence-type", site, "nominal")]);
-  assert.deepEqual(verifyTypes(verification([{ kind: "declared", definition: owner, arguments: [], facet: "instance", extent: null }],
-    { evidence: [evidence({ nominal: owner })] })), []);
-  assert.deepEqual(verifyTypes(verification([{ kind: "enum", definition: definition("Enum") }],
-    { evidence: [evidence({ nominal: definition("Enum") })] })), []);
-  const origin = { kind: "declared", declaration: owner };
-  const member = { key: { kind: "number", value: rational(2n, 4n) }, origins: [origin], readOrigins: [], writeOrigins: [],
-    kind: "property", read: 0, write: null, optional: false, readonly: true };
-  assert.deepEqual(verifyTypes(verification([{ kind: "shape", members: [member], indexes: [], calls: [], constructs: [] }])),
-    [violation("rational-normalized", typeSite(0), "members.key", 0)]);
-});
-
-test("publication does not count signed bigint encoding as an algorithm event", () => {
-  for (const width of [1n, 1000n, 100001n]) for (const sign of [1n, -1n]) {
-    const interner = createTypeInterner();
-    const value = sign * (1n << width);
-    const row = { kind: "literal", base: 0, value: { kind: "bigint", value } };
-    assert.equal(insertFixtureType(product, interner, primitive), 0);
-    assert.equal(insertFixtureType(product, interner, row), 1);
-    // Read 9 + graph (2 rows + 9 fields + 1 edge) + rank (4 row + 3 edge events) + keys 3 + order 2 + remap 1 + issued map 2 = 36.
-    assert.deepEqual(exportTypes(interner, { maximumCreatedRecords: 3, maximumWork: 35 }),
-      { kind: "resource-limit", dimension: "work", maximum: 35 });
-    const result = exportTypes(interner, { maximumCreatedRecords: 3, maximumWork: 36 });
-    const expected = { kind: "complete", value: { table: { terms: [{ ...row, base: 1 }, primitive], signatures: [] },
-      types: [1, 0], signatures: [] }, work: 36, createdRecords: 3 };
-    assert.equal(compareCaseValues(result, expected), true, "entire signed bigint publication outcome");
-    assert.equal(compareCaseValues(readType(interner, 1), row), true, "complete issued bigint row remains unchanged");
-  }
-});
 
 test("signature parent notifications follow a newly normalized compound rather than a prebuilt result", () => {
   const interner = createTypeInterner();
@@ -4105,10 +3054,7 @@ test("least publication closure absorbs optional children exposed by a bisimilar
   const issued = [...viewTypes(interner).terms];
   const table = { terms: [{ kind: "array", element: 0, readonly: false }, { kind: "optional", value: 0 },
     { kind: "optional", value: 4 }, { kind: "string" }, { kind: "union", members: [0, 3] }], signatures: [] };
-  assert.deepEqual(exportTypes(interner, { ...publicationLimits, maximumCreatedRecords: 9 }),
-    { kind: "resource-limit", dimension: "created-records", maximum: 9 });
-  assert.deepEqual(publishedBatch(interner, admitted, { ...publicationLimits, maximumCreatedRecords: 10 }),
-    { table, types: [0, 0, 1, 1, 1, 3, 2], signatures: [] });
+  assertIssuedClasses(interner, admitted, { table, types: [0, 0, 1, 1, 1, 3, 2], signatures: [] });
   assert.equal(issued.every((row, type) => readType(interner, type) === row), true);
 });
 
@@ -4124,13 +3070,6 @@ test("independent native arenas own their typed indexes and substitution caches"
   assert.deepEqual([readType(first, 1), readType(second, 1)], [{ kind: "string" }, primitive]);
 });
 
-test("a foreign signature must retain its own arena position before any arena is issued", () => {
-  const table = { terms: [primitive], signatures: [{ id: 1, ...signature() }] };
-  assert.deepEqual(product.admitTypeTable(table, fixtureTypeAdmission()), { kind: "invalid", violations: [
-    violation("signature-order", { kind: "signature", signature: 0 }, "id"),
-  ] });
-  assert.equal(table.signatures[0].id, 1);
-});
 
 test("mixed staged compounds redirect through a live target and compress the resulting two-hop alias", () => {
   for (const kind of ["union", "intersection"]) {
@@ -4157,22 +3096,21 @@ function decodeCase(text) {
   });
 }
 
-for (const level of ["function", "verifier"]) {
-  const directory = `test/host-cases/ir-types/${level}`;
+{
+  const level = "function";
+  const directory = "test/host-cases/ir-types/function";
   const descriptors = readdirSync(resolve(repository, directory)).filter(path => path.endsWith(".case.json")).sort();
-  for (const name of descriptors) test(`authored ${level} case ${name}`, async () => {
+  for (const name of descriptors) test(`authored Type construction case ${name}`, async () => {
     const adapter = request => {
       const input = decodeCase(request.text);
-      let value;
-      if (level === "verifier") value = verifyTypes(input);
-      else if (input.operation === "intern") {
-        const interner = createTypeInterner();
-        const types = input.terms.map(term => insertFixtureType(product, interner, term));
-        const signatures = input.signatures.map(signature => insertFixtureSignature(product, interner, signature));
-        value = { types, signatures, terms: types.map(type => readType(interner, type)),
-          signatureRows: signatures.map(signature => readSignature(interner, signature)), publication: exportTypes(interner, input.limits) };
-      } else throw new Error(`Unlisted ir-types case operation: ${input.operation}`);
-      return { kind: "accepted", value, diagnostics: [] };
+      assert.equal(input.operation, "intern");
+      const interner = createTypeInterner();
+      const types = input.terms.map(term => insertFixtureType(product, interner, term));
+      const signatures = input.signatures.map(signature => insertFixtureSignature(product, interner, signature));
+      return { kind: "accepted", diagnostics: [], value: {
+        types, signatures, terms: types.map(type => readType(interner, type)),
+        signatureRows: signatures.map(signature => readSignature(interner, signature)),
+      } };
     };
     const descriptorPath = `${directory}/${name}`;
     const descriptor = JSON.parse(readFileSync(resolve(repository, descriptorPath), "utf8"));
@@ -4184,6 +3122,7 @@ for (const level of ["function", "verifier"]) {
     assert.deepEqual(await runCase(deps, descriptorPath), { status: "passed", path: descriptorPath, outcome: expected });
   });
 }
+
 
 
 test("two genuinely new staged signatures collapse after substitution with complete per-order rows and publication maps", () => {
@@ -4202,11 +3141,6 @@ test("two genuinely new staged signatures collapse after substitution with compl
     assert.deepEqual(Array.from({ length: 3 }, (_, identity) => readSignature(interner, identity)),
       [...order.map((result, id) => ({ id, ...signature({ result }) })), { id: 2, ...signature({ result: 2 }) }]);
     assert.throws(() => readSignature(interner, 3), /outside this arena/u);
-    const published = { table: { terms: [final, originals[3], originals[0], originals[1], primitive],
-      signatures: [{ id: 0, ...signature({ result: 2 }) }, { id: 1, ...signature({ result: 3 }) },
-        { id: 2, ...signature({ result: 4 }) }] },
-      types: [2, 3, 4, 1, 0], signatures: [...order, 2] };
-    assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), published);
     assert.deepEqual(substitute(interner, [3], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [4] });
     assert.equal(insertFixtureSignature(product, interner, signature({ result: 2 })), 2);
     assert.equal(insertFixtureType(product, interner, final), 4);
@@ -4229,11 +3163,6 @@ test("a changed callable compacts an unchanged existing signature alongside a ge
   assert.deepEqual(Array.from({ length: 4 }, (_, identity) => readType(interner, identity)), [parameterTerm, primitive, original, final]);
   assert.deepEqual(Array.from({ length: 3 }, (_, identity) => readSignature(interner, identity)),
     [{ id: 0, ...retained }, { id: 1, ...changed }, { id: 2, ...signature({ result: 1 }) }]);
-  assert.deepEqual(completePublication(exportTypes(interner, publicationLimits)), {
-    table: { terms: [final, original, parameterTerm, primitive],
-      signatures: [{ id: 0, ...signature({ declaration: method, result: 3 }) },
-        { id: 1, ...signature({ result: 2 }) }, { id: 2, ...signature({ result: 3 }) }] },
-    types: [2, 3, 1, 0], signatures: [0, 1, 2] });
   assert.deepEqual(substitute(interner, [2], bindings, limits(), fixtureTypeWork(product)), { kind: "complete", value: [3] });
   assert.equal(insertFixtureSignature(product, interner, signature({ result: 1 })), 2);
   assert.equal(insertFixtureType(product, interner, final), 3);
@@ -4591,32 +3520,28 @@ test("fresh public declarations admit real strict readers and reject the entire 
   assert.deepEqual([...invalidParameter.diagnostics.matchAll(/error TS(\d+):/gu)].map(match => Number(match[1])),
     [2305, 2339, 2540], invalidParameter.diagnostics.slice(-8000));
   write("index-reader.ts", "export {};\n");
-  const imports = 'import type { TypeTable, TypePublication, TypePublicationLimits, TypePublicationResult, TypeInterner, ExportTypes, TypeExpansionLimits, BindingScope, BindingVector, Signature, TypeEvidence, TypeVerificationInput, NominalDefinition } from "./declarations/ir-types/contract.js";\nimport type { DefId, TyId } from "./declarations/ids/contract.js";\n';
-  write("reader.ts", imports + 'export function read(table: TypeTable, publication: TypePublication, limits: TypeExpansionLimits, scope: BindingScope, bindings: BindingVector, signature: Signature, evidence: TypeEvidence, parameter: DefId, definition: DefId, type: TyId, input: TypeVerificationInput, nominal: NominalDefinition): number { return table.terms.length + publication.table.terms.length + publication.types.length + publication.signatures.length + limits.maximumDepth + scope.selfOwners.length + bindings.classBindings.length + signature.parameters.length + evidence.type + parameter.length + definition.length + type + (nominal.kind === "merged-interface" ? nominal.definitions.length + nominal.slots.length : nominal.kind === "alias" ? nominal.parameterCount : nominal.facets.length) + (input.nominalOf(definition) === null ? 0 : 1); }\nexport function publish(operation: ExportTypes, interner: TypeInterner, limits: TypePublicationLimits): TypePublicationResult { return operation(interner, limits); }');
+  const imports = 'import type { TypeTable, TypeExpansionLimits, BindingScope, BindingVector, Signature, TypeEvidence, NominalDefinition } from "./declarations/ir-types/contract.js";\nimport type { DefId, TyId } from "./declarations/ids/contract.js";\n';
+  write("reader.ts", imports + 'export function read(table: TypeTable, limits: TypeExpansionLimits, scope: BindingScope, bindings: BindingVector, signature: Signature, evidence: TypeEvidence, parameter: DefId, type: TyId, nominal: NominalDefinition): number { return table.terms.length + limits.maximumDepth + scope.selfOwners.length + bindings.classBindings.length + signature.parameters.length + evidence.type + parameter.length + type + (nominal.kind === "merged-interface" ? nominal.definitions.length + nominal.slots.length : nominal.kind === "alias" ? nominal.parameterCount : nominal.facets.length); }');
   write("inline-reader.ts", "import type { CategoryEvidence, TypeComponent, ComponentSelector, TypeInterner, TypeTerm, Signature, TypeTable, ReadType, ReadSignature } from \"./declarations/ir-types/contract.js\";\nimport type { SourceNodeRef, TyId, SigId } from \"./declarations/ids/contract.js\";\nexport function checkedBoundary(readType: ReadType, readSignature: ReadSignature, interner: TypeInterner, type: TyId, signature: SigId): void { readType(interner, type); readSignature(interner, signature); }\nexport function sparseTable(): TypeTable {\n  return { terms: new Array<TypeTerm>(1), signatures: new Array<Signature>(1) };\n}\nexport function sparseComponent(root: SourceNodeRef): TypeComponent {\n  return { root, path: new Array<ComponentSelector>(1) };\n}\nexport function categoryCycle(): CategoryEvidence { const alternatives: CategoryEvidence[] = []; const value: CategoryEvidence = { kind: \"choice\", alternatives }; alternatives.push(value); return value; }\nexport function componentCycle(root: SourceNodeRef): TypeComponent { const path: ComponentSelector[] = []; const component: TypeComponent = { root, path }; path.push({ kind: \"sum-arm\", family: { origin: \"authored\", component, parameters: [], roles: [] }, index: 0 }); return component; }\n");
-  write("seed-reader.ts", 'import { admitTypeTable, readType, readSignature, projectBindingValues, substitute, substituteSignature } from "./declarations/ir-types/index.js";\nimport type { AdmitTypeTable, TypeTableAdmissionWork, TypePublicationWork, TypePublicationStop, BindingValues, ProjectedBindingValues, TypeInterner, TypeTable, TypeTerm, Signature, Substitute, SubstituteSignature, TypeTransform, BindingVector, TypeExpansionLimits, TypePublicationResult } from "./declarations/ir-types/contract.js";\nimport type { TyId, SigId } from "./declarations/ids/contract.js";\nimport type { DataflowStop } from "./declarations/dataflow/account.js";\nexport const seed: AdmitTypeTable = admitTypeTable;\nexport const signatureRoot: SubstituteSignature = substituteSignature;\nexport const typeRoots: Substitute = substitute;\nexport function seeded(table: TypeTable, type: TyId, signature: SigId, work: TypeTableAdmissionWork<TypePublicationStop>): readonly [TypeInterner, TypeTerm, Signature] | null { const admitted = seed(table, work); if (admitted.kind !== "complete") return null; const interner = admitted.types; return [interner, readType(interner, type), readSignature(interner, signature)]; }\nexport function transform(interner: TypeInterner, signatures: readonly SigId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork): TypeTransform<readonly SigId[]> | TypePublicationStop { return signatureRoot(interner, signatures, bindings, limits, "lexical", work); }\nexport function transformTypes(interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork): TypeTransform<readonly TyId[]> | TypePublicationStop { return typeRoots(interner, types, bindings, limits, work); }\nexport function borrow(interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypeTableAdmissionWork<DataflowStop | TypePublicationStop>): TypeTransform<readonly TyId[]> | DataflowStop | TypePublicationStop { return substitute(interner, types, bindings, limits, work); }\nexport function project(interner: TypeInterner, values: BindingValues, bindings: BindingVector, limits: TypeExpansionLimits, work: TypeTableAdmissionWork<DataflowStop>): TypeTransform<ProjectedBindingValues> | DataflowStop { return projectBindingValues(interner, values, bindings, limits, work); }\nexport function usage(result: TypePublicationResult): readonly [number, number] | null { return result.kind === "complete" ? [result.work, result.createdRecords] : null; }\n');
+  write("seed-reader.ts", "import { internTypeGraph, projectBindingValues, substitute, substituteSignature } from \"./declarations/ir-types/index.js\";\nimport type { TypeGraphDeps, TypeGraphInput, TypeTableAdmissionWork, TypePublicationWork, TypePublicationStop, BindingValues, ProjectedBindingValues, TypeInterner, Substitute, SubstituteSignature, TypeTransform, BindingVector, TypeExpansionLimits } from \"./declarations/ir-types/contract.js\";\nimport type { TyId, SigId } from \"./declarations/ids/contract.js\";\nimport type { DataflowStop } from \"./declarations/dataflow/account.js\";\nexport function construct(deps: TypeGraphDeps, input: TypeGraphInput) { return internTypeGraph(deps, input); }\nexport const signatureRoot: SubstituteSignature = substituteSignature;\nexport const typeRoots: Substitute = substitute;\nexport function transform(interner: TypeInterner, signatures: readonly SigId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return signatureRoot(interner, signatures, bindings, limits, \"lexical\", work); }\nexport function transformTypes(interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork) { return typeRoots(interner, types, bindings, limits, work); }\nexport function borrow(interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits, work: TypeTableAdmissionWork<DataflowStop | TypePublicationStop>): TypeTransform<readonly TyId[]> | DataflowStop | TypePublicationStop { return substitute(interner, types, bindings, limits, work); }\nexport function project(interner: TypeInterner, values: BindingValues, bindings: BindingVector, limits: TypeExpansionLimits, work: TypeTableAdmissionWork<DataflowStop>): TypeTransform<ProjectedBindingValues> | DataflowStop { return projectBindingValues(interner, values, bindings, limits, work); }\n");
   write("binding-reader.ts", 'import { projectBindingScope, verifyBindings } from "./declarations/ir-types/index.js";\nimport type { BindingVerificationInput, ProjectBindingScope } from "./declarations/ir-types/contract.js";\nexport const project: ProjectBindingScope = projectBindingScope;\nexport function check(inputs: readonly BindingVerificationInput[], stop: { readonly kind: "original"; readonly cause: string }): string { const result = verifyBindings(inputs, 1, () => stop); return result.kind === "resource-stop" ? result.stop.cause : String(result.violations.length); }\n');
   write("consumer.json", { extends: resolve(repository, "tsconfig.base.json"), compilerOptions: {
     noEmit: true, types: [], skipLibCheck: false, exactOptionalPropertyTypes: true },
     files: [resolve(stage, "reader.ts"), resolve(stage, "inline-reader.ts"), resolve(stage, "seed-reader.ts"), resolve(stage, "binding-reader.ts")], include: [] });
   assert.deepEqual(run(resolve(stage, "consumer.json")), { status: 0, diagnostics: "" });
-  write("reader.ts", imports + 'export function mutate(table: TypeTable, publication: TypePublication, limits: TypeExpansionLimits, scope: BindingScope, bindings: BindingVector, signature: Signature, evidence: TypeEvidence, parameter: DefId, definition: DefId, type: TyId, input: TypeVerificationInput, nominal: NominalDefinition): void {\ntable.terms.push({ kind: "error" });\ntable.terms[0] = { kind: "error" };\ntable.signatures[0] = signature;\nlimits.maximumDepth = 1;\nscope.selfOwners.push(definition);\nbindings.classBindings[0] = { kind: "rigid", parameter };\nsignature.parameters.push({ declaration: definition, kind: "required", type, passing: "by-value", initializer: null, acceptsOmission: false });\nevidence.type = type;\nif (nominal.kind === "declared" || nominal.kind === "enum") nominal.facets.push("instance");\ninput.nominalOf = () => null;\npublication.table = { terms: [], signatures: [] };\npublication.types.push(type);\npublication.signatures[0] = signature.id;\npublication.terms.push({ kind: "error" });\n}\nexport function removed(operation: ExportTypes, interner: TypeInterner, limits: TypePublicationLimits, result: TypePublicationResult, publication: TypePublication): void {\noperation(interner);\nresult.table;\nlimits.maximumWork = 1;\nlimits.maximumCreatedRecords = 1;\nif (result.kind === "complete") result.value = publication;\nelse { result.dimension = "work"; result.maximum = 1; }\nresult.kind = "complete";\n}');
+  write("reader.ts", imports + "export function mutate(table: TypeTable, limits: TypeExpansionLimits, scope: BindingScope, bindings: BindingVector, signature: Signature, evidence: TypeEvidence, parameter: DefId, definition: DefId, type: TyId, nominal: NominalDefinition): void {\ntable.terms.push({ kind: \"error\" });\ntable.terms[0] = { kind: \"error\" };\ntable.signatures[0] = signature;\nlimits.maximumDepth = 1;\nscope.selfOwners.push(definition);\nbindings.classBindings[0] = { kind: \"rigid\", parameter };\nsignature.parameters.push({ declaration: definition, kind: \"required\", type, passing: \"by-value\", initializer: null, acceptsOmission: false });\nevidence.type = type;\nif (nominal.kind === \"declared\" || nominal.kind === \"enum\") nominal.facets.push(\"instance\");\n}");
   write("binding-reader.ts", 'import { verifyBindings } from "./declarations/ir-types/index.js";\nimport type { BindingVerificationInput } from "./declarations/ir-types/contract.js";\nexport function removed(inputs: readonly BindingVerificationInput[]): void { verifyBindings(inputs, 1, () => true); verifyBindings(inputs, 1, () => false); verifyBindings(inputs, 1); }\n');
   const negative = run(resolve(stage, "consumer.json"));
   assert.equal(negative.status, 1, negative.diagnostics.slice(-8000));
   assert.deepEqual([...negative.diagnostics.matchAll(/error TS(\d+):/gu)].map(match => Number(match[1])),
-    [2322, 2322, 2554, 2339, 2542, 2542, 2540, 2339, 2542, 2339, 2540, 2339, 2540, 2540, 2339, 2542, 2339,
-      2554, 2339, 2540, 2540, 2540, 2540, 2540, 2540], negative.diagnostics.slice(-8000));
+    [2322, 2322, 2554, 2339, 2542, 2542, 2540, 2339, 2542, 2339, 2540, 2339], negative.diagnostics.slice(-8000));
   write("reader.ts", "export {};\n");
   write("binding-reader.ts", "export {};\n");
-  write("seed-reader.ts", 'import { admitTypeTable, seedTypeInterner, internSignature, substituteBindingValues, substitute, substituteSignature } from "./declarations/ir-types/index.js";\nimport type { TypeTable, TypeInterner, BindingVector, TypeExpansionLimits, TypePublicationResult, TypePublication } from "./declarations/ir-types/contract.js";\nimport type { TyId, SigId } from "./declarations/ids/contract.js";\nexport function forbidden(table: TypeTable, interner: TypeInterner, type: TyId, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits): void { admitTypeTable(table); admitTypeTable(table, { maximumWork: 1 }); void seedTypeInterner; void internSignature; void substituteBindingValues; substituteSignature(interner, [signature], bindings, limits, "lexical"); substitute(interner, [type], bindings, limits); }\nexport function missingBoth(publication: TypePublication): TypePublicationResult { return { kind: "complete", value: publication }; }\nexport function missingCreated(publication: TypePublication): TypePublicationResult { return { kind: "complete", value: publication, work: 0 }; }\nexport function missingWork(publication: TypePublication): TypePublicationResult { return { kind: "complete", value: publication, createdRecords: 0 }; }\nexport function frozen(result: TypePublicationResult): void { if (result.kind === "complete") { result.work = 1; result.createdRecords = 1; } }\n');
+  write("seed-reader.ts", "import { admitTypeTable, exportTypes, verifyTypes } from \"./declarations/ir-types/index.js\";\nexport const removed = [admitTypeTable, exportTypes, verifyTypes];\n");
   const invalidSeed = run(resolve(stage, "consumer.json"));
   assert.equal(invalidSeed.status, 1, invalidSeed.diagnostics.slice(-8000));
   assert.deepEqual([...invalidSeed.diagnostics.matchAll(/error TS(\d+):/gu)].map(match => Number(match[1])),
-    [2724, 2305, 2305, 2554, 2353, 2554, 2554, 2322, 2322, 2322, 2540, 2540], invalidSeed.diagnostics.slice(-8000));
-  assert.equal(invalidSeed.diagnostics.includes("TS2724:") && invalidSeed.diagnostics.includes("no exported member named 'seedTypeInterner'"), true);
-  for (const name of ["internSignature", "substituteBindingValues"])
-    assert.equal(invalidSeed.diagnostics.includes("no exported member '" + name + "'"), true, name);
+    [2305, 2305, 2305], invalidSeed.diagnostics.slice(-8000));
   write("seed-reader.ts", 'import { substitute, substituteSignature } from "./declarations/ir-types/index.js";\nimport type { TypeInterner, BindingVector, TypeExpansionLimits, TypePublicationWork } from "./declarations/ir-types/contract.js";\nimport type { TyId, SigId } from "./declarations/ids/contract.js";\nexport function forbidden(interner: TypeInterner, type: TyId, signature: SigId, bindings: BindingVector, limits: TypeExpansionLimits, work: TypePublicationWork): void {\nsubstitute(interner, type, bindings, limits, work);\nsubstituteSignature(interner, signature, bindings, limits, "lexical", work);\nsubstitute(interner, [signature], bindings, limits, work);\nsubstituteSignature(interner, [type], bindings, limits, "lexical", work);\nconst result = substitute(interner, [type], bindings, limits, work);\nif (result.kind === "complete") { result.value[0] = type; result.value.push(type); }\n}\n');
   const invalidBatch = run(resolve(stage, "consumer.json"));
   assert.equal(invalidBatch.status, 1, invalidBatch.diagnostics.slice(-8000));

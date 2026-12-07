@@ -2716,24 +2716,6 @@ test("the source barrier keeps a checked struct marker distinct from an unmarked
     assert.deepEqual(markers(invocation).application, { kind: "available", value: { role,
       occurrence: { body: body.body, node: invocation.id }, declaration: fixture.types.readSignature(result.value.types, signature).declaration } });
   }
-  const original = markers(fieldCall).application;
-  const struct = markers(call).application.value;
-  const checkedApplication = fieldCall.tsonic.application.value;
-  const originalSignature = checkedApplication.resolvedSignature;
-  for (const [changed, selected] of [[{ declaration: struct.declaration }, originalSignature],
-    [{ occurrence: struct.occurrence }, originalSignature], [{ role: "struct" }, originalSignature],
-    [{ declaration: struct.declaration }, call.tsonic.application.value.resolvedSignature]]) {
-    markers(fieldCall).application = { kind: "available", value: { ...original.value, ...changed } };
-    checkedApplication.resolvedSignature = selected;
-    const violations = fixture.verifyChecked(module, result.value.types,
-      result.value.modules.map(entry => entry.module).filter(checked => checked !== module),
-      definition => result.value.descriptions.get(definition)?.generics ?? null);
-    assert.deepEqual(violations.filter(violation => violation.rule === "core-capture-reference"), [{ rule: "core-capture-reference",
-      site: { kind: "node", node: { kind: "body", value: { body: body.body, node: fieldCall.id } } },
-      detail: [{ kind: "text", value: "a marker application retains its exact checked call, marker payload and selected declaration" }] }]);
-  }
-  markers(fieldCall).application = original;
-  checkedApplication.resolvedSignature = originalSignature;
 });
 
 test("real public Host analysis retains an omitted initializer's actual captured boolean mutation", async () => {
@@ -2847,7 +2829,6 @@ test("real public AnalyzeHostProgram closes the exported float64 add and every a
   assert.equal(result.kind, "ok");
   assert.equal(result.diagnostics.some(diagnostic => diagnostic.severity === "error"), false);
   const { index, modules } = result.value;
-  assert.equal(index.schema, 1);
   assert.equal(index.modules.length, input.snapshot.source.input.packages.modules.length);
   assert.equal(modules.length, input.snapshot.source.input.packages.modules.length);
   const main = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");

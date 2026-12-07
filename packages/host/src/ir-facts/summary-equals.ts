@@ -13,7 +13,7 @@ import type { CallResultOrigin, Projection, RelationalArena } from "./arena-data
 import type { CreatedSlot, LogicalCell, LogicalCellOccurrence, StableReference } from "./cells-data.js";
 import type { FieldInputSubject, InitializationPoint, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 import type { BoundProducerRef, MirPoint, RelationalOwner, RelationalSite, SummaryKey } from "./relations-data.js";
-import type { CallbackExchange, EffectPaths, EscapeTarget, Summary, SummaryBacking, SummaryWrite } from "./summary-data.js";
+import type { CallbackExchange, EffectPaths, EscapeTarget, Summary, SummaryWrite } from "./summary-data.js";
 
 type Scalar = string | number | bigint | boolean | null;
 type Equal<Value> = (account: DataflowAccount, left: Value, right: Value) => boolean;
@@ -353,21 +353,13 @@ const captureEffectValue: Equal<Summary["captures"][number]> = (account, left, r
 const captureEffects: Equal<readonly Summary["captures"][number][]> = (account, left, right) => compareRows(account, left, right, captureEffectValue);
 const completionValue: Equal<Summary["completionCells"][number]> = (account, left, right) => fields(account, left, right, "exit", "value", "cell", "path");
 const completions: Equal<readonly Summary["completionCells"][number][]> = (account, left, right) => compareRows(account, left, right, completionValue);
-const operation: Equal<SummaryBacking["operation"]> =
-  (account, left, right) => fields(account, left, right, "family", "operation") && field(account, left, right, "at", node);
-const use: Equal<SummaryBacking["use"]> = (account, left, right) =>
-  admit(account) && (left.kind === "return" ? right.kind === "return" : right.kind === "argument"
-    && field(account, left, right, "callee", key) && field(account, left, right, "slot", slot) && fields(account, left, right, "passing"));
-const backingValue: Equal<SummaryBacking> = (account, left, right) => field(account, left, right, "at", position)
-  && field(account, left, right, "operation", operation) && fields(account, left, right, "pointer", "cell") && field(account, left, right, "use", use);
-const backing: Equal<readonly SummaryBacking[]> = (account, left, right) => compareRows(account, left, right, backingValue);
 const summary: Equal<Summary> = (account, left, right) => field(account, left, right, "key", key) && fields(account, left, right, "signature")
   && field(account, left, right, "arena", arena) && field(account, left, right, "parameters", parameterEffects) && field(account, left, right, "captures", captureEffects)
   && fields(account, left, right, "result", "thrown") && field(account, left, right, "writes", writes) && field(account, left, right, "retention", retention)
   && field(account, left, right, "callbacks", callbacks) && fields(account, left, right, "suspends", "bindingDependent")
   && field(account, left, right, "concurrentWrites", writes) && field(account, left, right, "contentsOnReturn", writes)
   && field(account, left, right, "contentsOnUnwind", writes) && fields(account, left, right, "returns", "unwinds")
-  && field(account, left, right, "initialization", initialization) && field(account, left, right, "completionCells", completions) && field(account, left, right, "backing", backing);
+  && field(account, left, right, "initialization", initialization) && field(account, left, right, "completionCells", completions);
 
 export function summaryEquals(left: Summary, right: Summary, account: DataflowAccount): DataflowResult<boolean> {
   const stop = chargeWork(account, 1);

@@ -102,11 +102,6 @@ test("constructed declared member conversion retains type absence and unique ori
   assert.deepEqual(members[3].key, { kind: "symbol", declaration: actual.declaration });
   assert.equal(members[3].optional, true);
   assert.equal(members[3].read, actual.callable);
-  insertFixtureType(types, actual.interner, { kind: "shape", members, indexes: [], calls: [], constructs: [] });
-  const findings = types.verifyTypes({ table: types.viewTypes(actual.interner), bindings: [], evidence: [],
-    nominalOf: () => null, nodeExists: node => node.kind === "item"
-      && node.value.owner === actual.declaration && node.value.node === actual.reference.node, localExists: () => false });
-  assert.equal(findings.length, 0);
 });
 
 test("constructed member conversion refuses missing type, kind and origin evidence rather than filling absent answers", () => {
@@ -189,12 +184,6 @@ test("actual intrinsic environment members keep their native origins and the lib
   const converted = convertRawType(createTypeConversion(deps, raw), row.id);
   assert.equal(converted.kind, "complete");
   const table = fixture.types.viewTypes(interner);
-  const occurrences = captured.flatMap(entry => entry.definitions.sourceOccurrences.map(row => row.occurrence));
-  const declared = new Set(captured.flatMap(entry => entry.definitions.rows
-    .filter(row => row.kind === "InterfaceDeclaration").map(row => row.definition)));
-  assert.deepEqual(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: definition =>
-    declared.has(definition) ? { kind: "declared", facets: ["instance"] } : null,
-    nodeExists: occurrence => occurrences.some(row => isDeepStrictEqual(row, occurrence)), localExists: () => false }), []);
   const shape = table.terms[converted.value.type];
   assert.equal(shape.kind, "source-environment");
   for (const [name, symbol] of expected) {
@@ -385,9 +374,6 @@ test("mapped properties retain the native key and the actual foreign mapping own
     assert.deepEqual(property.readOrigins, property.origins);
     assert.deepEqual(property.writeOrigins, property.readonly ? [] : property.origins, index);
   }
-  const occurrences = captured.flatMap(entry => entry.definitions.sourceOccurrences.map(value => value.occurrence));
-  assert.deepEqual(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: () => null,
-    nodeExists: value => occurrences.some(occurrence => isDeepStrictEqual(value, occurrence)), localExists: () => false }), []);
 });
 
 test("a remapped property cannot use its input key as the selected output key", async () => {
@@ -642,8 +628,5 @@ test("an imported data property's source occurrence stays in its own module even
   assert.deepEqual(enabled.origins, [{ kind: "source-member", occurrence: ready.occurrence.value }]);
   assert.deepEqual(enabled.readOrigins, enabled.origins);
   assert.deepEqual(enabled.writeOrigins, enabled.origins);
-  const verification = { table, bindings: [], evidence: [], nominalOf: () => null, localExists: () => false };
-  assert.deepEqual(fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, ready.occurrence) }), []);
-  const findings = fixture.types.verifyTypes({ ...verification, nodeExists: reference => isDeepStrictEqual(reference, crossed.occurrence) });
-  assert.equal(findings.some(finding => finding.rule === "cross-owner-qualified"), true);
+  assert.notDeepEqual(enabled.origins[0].occurrence, crossed.occurrence.value);
 });

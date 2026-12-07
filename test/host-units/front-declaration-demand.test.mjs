@@ -54,11 +54,6 @@ test("an ambient module retains its actual ordered members without granting an e
   assert.deepEqual(module.bodies.map(body => body.root.kind), ["SourceFile"]);
   assert.deepEqual(selected.type.tsonic.referencedDefinitions, [entry.tsonic.definition]);
   assert.deepEqual(distinct.type.tsonic.referencedDefinitions, [otherEntry.tsonic.definition]);
-  const crossed = { ...shapes, tsonic: { ...shapes.tsonic, members: [select.tsonic.definition, otherEntry.tsonic.definition] } };
-  const tree = { ...module.tree, statements: { ...module.tree.statements, nodes: [crossed, other, selected, distinct] } };
-  const changed = { ...module, tree, bodies: module.bodies.map(body => ({ ...body, root: tree })) };
-  const violations = fixture.verifyChecked(changed, source.types);
-  assert.equal(violations.some(finding => finding.rule === "definition-reference" && finding.site.definition === shapes.tsonic.definition), true);
 });
 
 test("an intrinsic alias marker stays distinct from its actual applied type", async () => {

@@ -62,7 +62,7 @@ export async function checkCompoundStaticAssignment() {
     assert.equal(typed.kind, "ok");
     const exact = typed.value.bodies.get(instanceKey(body.instance));
     const [returned] = exact.root.statements.nodes;
-    assert.equal(returned.expression.tsonic.calculation.decision.decision.operation.operator, "+");
+    assert.equal(returned.expression.tsonic.calculation.decision.decision.operation.operator, operator);
   }
 }
 

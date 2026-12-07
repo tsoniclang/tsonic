@@ -1,13 +1,12 @@
-import type { NativeFactsKey, NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, AdmitTypeTable, InternType, ReadType, ReadSignature, ViewTypes,
-  ExportTypes, Substitute, SubstituteSignature, VerifyTypes, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
+import type { NativeFactsKey, NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, FloatingBitsFit, ExactFloat64LiteralFit, FloatingFormatWidth, NativeCarrierOf, OptionalValueDomainOf, LiteralCompatibilityOf, NativeIntegerGeometryOf, PlatformDeclarationKey, VerifyNativeFacts, MemberStorageData, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes,
+  Substitute, SubstituteSignature, EncodeSelectorPath, CompareIndexSignatures, CompareMemberKeys, InstanceKey, SameInstance, ExecutionKey,
   DeclaredExecutionKey, BindingVectorKey, ReadBindingVectorKey, ArtifactBindingsKey, BindingVectorData, ArtifactBindingsData,
   SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
   AdmitTypePublicationStep, CreateTypePublicationWork, InternTypeGraph, RefuseTypeConstruction, TypePublicationRefusalOf } from "./contract.js";
-import { createTypeInterner as create, admitTypeTable as adopt, internType as intern,
-  readType as read, readSignature as readCallable, viewTypes as view, exportTypes as publish } from "./interner.js";
+import { createTypeInterner as create, internType as intern,
+  readType as read, readSignature as readCallable, viewTypes as view } from "./interner.js";
 import { substitute as transform, substituteSignature as transformSignature, projectBindingValues as projectBindings, projectSelectedSignature as projectSignature,
   hasLexicalTypeDependency as dependsOnLexicalType, readLexicalTypeSupport as readLexicalSupport } from "./substitute.js";
-import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerOrderOf } from "./contract.js";
@@ -74,20 +73,17 @@ export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = floatingAr
 export const platformDeclarationKey: PlatformDeclarationKey = platformKey;
 export const verifyNativeFacts: VerifyNativeFacts = verifyNative;
 export const memberStorageData: MemberStorageData = projectMemberStorage;
-export const admitTypeTable: AdmitTypeTable = adopt;
 export const internType: InternType = intern;
 export const readType: ReadType = read;
 export const readSignature: ReadSignature = readCallable;
 export const viewTypes: ViewTypes = view;
 export const constantReferenceKey: ConstantReferenceKey = constantReferenceKeyOf;
-export const exportTypes: ExportTypes = publish;
 export const substitute: Substitute = transform;
 export const substituteSignature: SubstituteSignature = transformSignature;
 export const projectBindingValues: ProjectBindingValues = projectBindings;
 export const projectSelectedSignature: ProjectSelectedSignature = projectSignature;
 export const hasLexicalTypeDependency: HasLexicalTypeDependency = dependsOnLexicalType;
 export const readLexicalTypeSupport: ReadLexicalTypeSupport = readLexicalSupport;
-export const verifyTypes: VerifyTypes = verify;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
 export const sameNativeCallableAbi: SameNativeCallableAbi = callableAbi;
 export const sameNativeSignatureAbi: SameNativeSignatureAbi = signatureAbi;

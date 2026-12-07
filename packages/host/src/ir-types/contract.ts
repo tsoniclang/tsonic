@@ -1,6 +1,6 @@
-import type { BodyId, ItemNodeRef, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
+import type { BodyId, ItemNodeRef, NodeId, TyId, SigId, DefId, KeyData, Origin } from "../ids/contract.js";
 import type { Result, UnitRequest, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeEvidence, TypeProductionRequest } from "./data.js";
+import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeProductionRequest } from "./data.js";
 import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
@@ -225,16 +225,10 @@ export type TypeTransform<Value> =
 
 export type CreateTypeInterner = () => TypeInterner;
 export type TypeTableAdmissionStop = LimitStop;
-export type TypeTableAdmissionSite = TypeSite | { readonly kind: "table" };
 export interface TypeTableAdmissionWork<Stop extends TypeTableAdmissionStop> {
   readonly work: (count: number) => Stop | null;
   readonly retain: (count: number) => Stop | null;
 }
-export type AdmitTypeTable = <Stop extends TypeTableAdmissionStop>(
-  table: TypeTable, admission: TypeTableAdmissionWork<Stop>,
-) => { readonly kind: "complete"; readonly types: TypeInterner }
-  | { readonly kind: "invalid"; readonly violations: readonly Violation<TypeRule, TypeTableAdmissionSite>[] }
-  | Stop;
 export type FixedTypeTerm = Extract<TypeTerm, { readonly kind:
   "primitive" | "string" | "intrinsic" | "enum" | "param" | "self" | "open" | "error" }>;
 export type InternType = (interner: TypeInterner, term: FixedTypeTerm) => TyId;
@@ -244,11 +238,6 @@ export type FixedFormalCount = (signature: Signature) => number;
 export type ViewTypes = (interner: TypeInterner) => TypeTable;
 export type TypeOf = (type: TyId) => TypeTerm;
 export type SignatureOf = (signature: SigId) => Signature;
-export interface TypePublication {
-  readonly table: TypeTable;
-  readonly types: readonly TyId[];
-  readonly signatures: readonly SigId[];
-}
 export type CreateTypePublicationWork = (limits: TypePublicationLimits) => TypePublicationWork;
 export type AdmitTypePublicationStep = (work: TypePublicationWork, count?: number, retained?: number) => TypePublicationStop | null;
 export type RefuseTypeConstruction = (work: TypePublicationWork, stop: TypePublicationStop, origin: Origin, request: UnitRequest) =>
@@ -274,10 +263,6 @@ export type InternTypeGraph = (deps: TypeGraphDeps, input: TypeGraphInput) => Ty
 export type SourceChoice = { readonly type: TyId; readonly category: CategoryEvidence };
 export type JoinSourceChoice = (deps: TypeGraphDeps, selected: readonly TyId[], limits: TypeExpansionLimits) =>
   TypeTransform<SourceChoice> | TypePublicationStop | { readonly kind: "unavailable"; readonly reason: "non-scalar" | "numeric-inclusion" };
-export type TypePublicationResult =
-  | { readonly kind: "complete"; readonly value: TypePublication; readonly work: number; readonly createdRecords: number }
-  | TypePublicationStop;
-export type ExportTypes = (interner: TypeInterner, limits: TypePublicationLimits) => TypePublicationResult;
 export type Substitute = <Stop extends TypeTableAdmissionStop = never>(
   interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits,
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
@@ -309,21 +294,11 @@ export type SubstituteSignature = <Stop extends TypeTableAdmissionStop = never>(
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
 ) => TypeTransform<readonly SigId[]> | TypePublicationStop | NoInfer<Stop>;
 
-export type TypeRule = "type-reference" | "signature-reference" | "nominal-definition" | "union-order"
-  | "intersection-order" | "member-order" | "member-origins" | "index-order" | "signature-order"
-  | "parameter-order" | "parameter-identity" | "binding-vector-complete" | "tuple-rest-order"
-  | "rational-normalized" | "literal-value-exact" | "extent-exact" | "construction-captures-qualified"
-  | "self-owner" | "self-binding-order"
-  | "projection-owner" | "sum-arm-order" | "evidence-type" | "cross-owner-qualified"
-  | "canonical-representative";
+export type TypeRule = "type-reference" | "binding-vector-complete" | "self-owner" | "self-binding-order";
 export type TypeSite =
-  | { readonly kind: "type"; readonly type: TyId }
-  | { readonly kind: "signature"; readonly signature: SigId }
-  | { readonly kind: "source"; readonly source: SourceNodeRef }
-  | { readonly kind: "binding"; readonly vector: number;
+  { readonly kind: "binding"; readonly vector: number;
       readonly family: "classBindings" | "methodBindings" | "capturedBindings" | "selfBindings" | null;
-      readonly position: number | null }
-  | { readonly kind: "evidence"; readonly position: number; readonly source: SourceNodeRef | null };
+    readonly position: number | null };
 
 export interface BindingScope {
   readonly classParameters: readonly DefId[];
@@ -402,16 +377,6 @@ export interface CheckedClassDescription {
 
 export type ClassDescriptionOf = (definition: DefId, facet: DeclaredFacet) => CheckedClassDescription | null;
 
-export interface TypeVerificationInput {
-  readonly table: TypeTable;
-  readonly bindings: readonly BindingVerificationInput[];
-  readonly evidence: readonly TypeEvidence[];
-  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nodeExists: (node: SourceNodeRef) => boolean;
-  readonly localExists: (local: LocalRef) => boolean;
-}
-
-export type VerifyTypes = (input: TypeVerificationInput) => readonly Violation<TypeRule, TypeSite>[];
 
 export type SameNativeCallableAbi = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
   admit: (work: number) => Stop | null) => boolean | Stop;
