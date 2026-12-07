@@ -955,13 +955,13 @@ const defectOfLowerMir = error => error instanceof Error && error.cause !== unde
 /** The frontier refusal that names `what`: a compiler defect of lower-mir, not a diagnostic and not a caller defect. */
 const notLoweredYet = what => error => error instanceof Error && error.cause !== undefined && error.cause !== null && error.cause.owner === "lower-mir"
   && error.message === `${FRONTIER}${what}`;
-const convertingNode = (b, name, node, fromType, toType, execution, backing) => ({ ...node, $: "converted", tsonic: at => {
+const convertingNode = (b, name, node, fromType, toType, execution, backing, rule) => ({ ...node, $: "converted", tsonic: at => {
   const original = typeof node.tsonic === "function" ? node.tsonic(at) : node.tsonic;
   const from = { root: { kind: "body", value: b.nodeRef(at("converted")) }, path: [] };
   const to = { root: { kind: "body", value: b.nodeRef(0) }, path: [{ kind: "result", signature: SIG[name] }] };
-  const embedding = { kind: "conversion", conversion: "numeric", proof: { steps: [{ from, to, rule: "numeric", premises: [] }], conclusion: 0 }, check: { kind: "none" } };
+  const embedding = { kind: "conversion", conversion: rule, proof: { steps: [{ from, to, rule, premises: [] }], conclusion: 0 }, check: { kind: "none" } };
   const identity = backing === "native" ? { kind: "conversion", from: fromType, to: toType, embedding }
-    : { kind: backing, declaration: def(`conversion.${backing}.int32-to-int64`), bindings: EMPTY_BINDINGS };
+    : { kind: backing, declaration: def(`conversion.${backing}.${name}`), bindings: EMPTY_BINDINGS };
   const conversion = typedOperation(selected(identity, [fromType], toType, execution));
   return { ...original, convertedType: toType, conversion: backing === "native"
     ? { kind: "convert", role: "return", operation: conversion } : { kind: "backed-convert", role: "return", operation: conversion, embedding } };
@@ -4388,7 +4388,7 @@ test("Boolean dispatch cannot erase a selected case conversion or trust crossed 
       const name = `switch.case.${form}.${kind}`;
       const program = shaped(name, [["flag", "required", T.bool]], T.void, builder => {
         const original = builder.keyword("TrueKeyword", literalTrue);
-        const leaf = kind === "conversion" ? convertingNode(builder, name, original, literalTrue, T.bool, EXECUTIONS.unwinds, "native")
+        const leaf = kind === "conversion" ? convertingNode(builder, name, original, literalTrue, T.bool, EXECUTIONS.unwinds, "library", "literal-fit")
           : kind === "narrowing" ? narrowingNode(builder, name, original, literalTrue, T.bool, "abort")
           : { ...original, tsonic: { ...original.tsonic,
             ...(kind === "demand" ? { demand: { kind: "never", control: null } } : {}),
@@ -4525,7 +4525,7 @@ test("a conditional labelled break and its normal fallthrough share one properly
   }
 });
 
-test("selected native and backed conversions retain raw carriers and exact source decisions under every execution decision", () => {
+test("native widening is pure and backed conversions retain their selected execution and raw carriers", () => {
   const sources = [
     ["parameter", b => b.id("a", 0, T.int32), 7, { kind: "place", place: 0 }],
     ["literal", b => b.num("1", T.int32), 6, { kind: "constant", constant: 0 }],
@@ -4536,9 +4536,15 @@ test("selected native and backed conversions retain raw carriers and exact sourc
   for (const backing of ["native", "core", "library"]) for (const [executionName, execution] of Object.entries(EXECUTIONS)) for (const [sourceName, source, records, operand] of sources) {
     const name = `conversion.${backing}.${executionName}.${sourceName}`;
     const program = shaped(name, sourceName === "literal" ? [] : [["a", "required", T.int32]], T.literalInt64,
-      b => b.block(b.returns(convertingNode(b, name, source(b), T.int32, T.literalInt64, execution, backing))));
+      b => b.block(b.returns(convertingNode(b, name, source(b), T.int32, T.literalInt64, execution, backing, "numeric"))));
     const conversion = program.tir.root.statements.nodes[0].expression.tsonic.conversion.operation;
-    const mir = lower(program);
+    const outcome = produced(deps, program.tir, []);
+    assert.equal(outcome.kind, "ok", name);
+    assert.deepEqual(outcome.diagnostics, [], name);
+    const mir = outcome.value;
+    const invalid = backing === "native" && execution.kind !== "pure";
+    assert.deepEqual(verified(mir, program).map(({ rule, site }) => ({ rule, site })), invalid
+      ? [{ rule: "operation-selected", site: { kind: "instruction", body: mir.body, block: 0, statement: null } }] : [], name);
     const convertedPlace = sourceName === "literal" ? 0 : sourceName === "binary" || sourceName === "unary" ? 2 : 1;
     if (execution.kind === "pure") {
       const stored = mir.blocks[0].statements.at(-1);
@@ -4566,7 +4572,7 @@ test("a selected writing conversion consumes its source then protects only an ea
   const name = "conversion.waiting";
   const program = shaped(name, [["a", "required", T.literalInt64, "byref-readwrite"], ["b", "required", T.int32, "byref-readwrite"]], T.literalInt64,
     b => b.block(b.returns(b.arithmetic(b.id("a", 0, T.literalInt64), "PlusToken",
-      convertingNode(b, name, b.id("b", 1, T.int32), T.int32, T.literalInt64, EXECUTIONS.writes, "native"),
+      convertingNode(b, name, b.id("b", 1, T.int32), T.int32, T.literalInt64, EXECUTIONS.writes, "library", "numeric"),
       T.literalInt64, plus("int64", T.literalInt64)))));
   const mir = lower(program);
   assert.deepEqual(mir.blocks[0].statements.filter(record => record.kind === "assign").map(record => record.value),
@@ -4614,7 +4620,7 @@ test("a selected narrowing precedes its conversion and an exposed refined read i
   const convertedName = "narrow.converted";
   const converted = shaped(convertedName, [["x", "required", T.optInt32]], T.literalInt64, b => b.block(b.returns(
     convertingNode(b, convertedName, narrowingNode(b, convertedName, b.id("x", 0, T.int32), T.optInt32, T.int32, "abort"),
-      T.int32, T.literalInt64, EXECUTIONS.unwinds, "native"))));
+      T.int32, T.literalInt64, EXECUTIONS.unwinds, "core", "numeric"))));
   const convertedMir = lower(converted, [], null, withAbsenceFailure(converted, "abort"));
   assert.deepEqual(convertedMir.blocks.map(block => block.terminator.kind), ["check", "invoke", "return"]);
   assert.deepEqual(convertedMir.blocks[1].terminator.operands, [{ kind: "place", place: 1 }]);
@@ -4656,7 +4662,7 @@ test("typed expression wrappers evaluate their operand only and retain actual co
     const converted = shaped(conversionName, [["x", "required", T.int32]], T.float64,
       b => b.block(b.returns(convertingNode(b, conversionName, { kind, expression: b.id("x", 0, T.int32),
         type: { kind: "NumberKeyword", tsonic: { type: T.float64, declarations: [] } }, tsonic: value(T.int32) },
-      T.int32, T.float64, EXECUTIONS.pure, "native"))));
+      T.int32, T.float64, EXECUTIONS.pure, "native", "integer-to-float"))));
     const mir = lower(converted);
     assert.deepEqual([mir.locals.map(local => local.storage), mir.places.map(place => place.storage)], [[T.int32, T.float64], [T.int32, T.float64]]);
     assert.deepEqual([mir.blocks[0].statements[1].value.kind, mir.blocks[0].statements[1].value.operand, mir.blocks[0].statements[1].tir],
