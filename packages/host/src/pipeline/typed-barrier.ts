@@ -6,8 +6,8 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
-import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
-import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
+import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, PlacedSignature } from "../ir-infer/contract.js";
+import { inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
@@ -217,23 +217,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       for (const body of group.bodies) for (const site of sitesByBody.get(body) ?? [])
         yield { kind: "forms-prerequisite", site, source: { kind: "body", value: { body, node: bodyOf(body).root.id } } };
     }, bindingScopeOf: scopeOf,
-  verification: (_group, constraints, result) => {
-    const owners = new Map<number, BodyId>();
-    for (const system of constraints.constraints) for (const variable of system.variables) owners.set(variable.id, system.body);
-    const ownerAt = (site: InferSite): DefId => {
-      if (site.kind === "body") return bodyOf(site.body).owner;
-      if (site.kind === "constraint" || site.kind === "proof") return bodyOf(site.constraint.body).owner;
-      if (site.kind === "variable") {
-        const body = owners.get(site.variable);
-        if (body !== undefined) return bodyOf(body).owner;
-      }
-      return fail("A binding occurrence requires its actual qualified inference producer owner.");
-    };
-    return { types: viewTypes(source.types), selectedNativeFacts: inputs.snapshot.nativeFacts, declarationOf, nominalOf: source.nominalOf,
-      nodeExists: reference => sources.nodeOf(reference) !== null, localExists: sources.localExists,
-      bindingScopes: inferenceBindingSites({ group: _group, constraints: constraints.constraints, solution: result.solution })
-        .map(binding => scopeOf(binding.definition ?? ownerAt(binding.site))) };
-  } });
+    placementViews: { types: viewTypes(source.types), declarationOf } });
   const solve = (body: BodyId): QueryRefusal | null => {
     const root = groupOf.get(body);
     if (root === undefined) return fail("Every project body requires its actual canonical inference group.");

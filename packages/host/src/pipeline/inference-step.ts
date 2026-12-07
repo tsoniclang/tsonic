@@ -4,9 +4,9 @@ import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
-import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
-import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
-import type { ArtifactBindings, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
+import { inferredPartKey } from "../ir-infer/index.js";
+import type { ArtifactBindings, BodyInstance, Signature, SignatureRequest, TypeTable } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
@@ -23,8 +23,10 @@ export interface InferencePublication extends Omit<GroupSolution, "memberInvento
   readonly placed: ReadonlyMap<BodyId, PlacedSignature>;
 }
 
-export type InferenceViews = Pick<InferVerificationInput,
-  "types" | "selectedNativeFacts" | "bindingScopes" | "declarationOf" | "nominalOf" | "nodeExists" | "localExists">;
+export interface InferencePlacementViews {
+  readonly types: TypeTable;
+  readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
+}
 
 export interface CompletedPlacement {
   readonly requests: readonly PlacementPaused["requests"][number][];
@@ -243,7 +245,7 @@ function sameSignatureOwner(expected: SourceNodeRef | null, actual: SourceNodeRe
 }
 
 function verifyPlacement(request: PlacementPaused["requests"][number], answer: PlacementAnswer, body: HirBody,
-  views: InferenceViews): PlacedSignature {
+  views: InferencePlacementViews): PlacedSignature {
   const ready = request.kind === "declaredSignatureOf" && answer.kind === "declaredSignatureOf"
     ? { request: request.request, signature: answer.value }
     : request.kind === "placeSignature" && answer.kind === "placeSignature" ? answer.value : null;
@@ -288,12 +290,9 @@ function verifyPlacement(request: PlacementPaused["requests"][number], answer: P
 }
 
 export function completeInference(group: InferenceGroup, constraints: GroupConstraints, result: GroupSolution,
-  views: InferenceViews, placements: CompletedPlacement, bodyOf: (body: BodyId) => HirBody,
-  readySourceField: InferVerificationInput["readySourceField"], authoredCallOffersOf: InferVerificationInput["authoredCallOffersOf"],
-  readyStaticField: InferVerificationInput["readyStaticField"], checkedIterationOf: InferVerificationInput["checkedIterationOf"],
-  checkedAwaitOf: InferVerificationInput["checkedAwaitOf"]): InferencePublication {
+  views: InferencePlacementViews, placements: CompletedPlacement, bodyOf: (body: BodyId) => HirBody): InferencePublication {
   if (placements.answers.length !== group.bodies.length || placements.requests.length !== group.bodies.length)
-    return fail("Inference verification needs the actual placement request and answer of every group body.");
+    return fail("Inference publication needs the actual placement request and answer of every group body.");
   const placed = new Map<BodyId, PlacedSignature>();
   for (const [position, body] of group.bodies.entries()) {
     const request = placements.requests[position];
@@ -304,10 +303,6 @@ export function completeInference(group: InferenceGroup, constraints: GroupConst
     if (checked.body !== body) return fail("An inference placement must retain its checked body identity.");
     placed.set(body, verifyPlacement(request, answer, checked, views));
   }
-  const violations = verifyInference({ ...views, group, constraints: constraints.constraints, ...result,
-    checkedBodyOf: bodyOf,
-    placedSignatureOf: body => placed.get(body)?.signature.id ?? null, readySourceField, readyStaticField, authoredCallOffersOf, checkedIterationOf, checkedAwaitOf });
-  if (violations.length !== 0) return fail(`The completed inference group violates ${violations[0]?.rule}.`);
   const signatureVariables = new Map<string, Extract<InferenceVariable, { readonly kind: "signature" }>>();
   let count = 0;
   for (const system of constraints.constraints) for (const variable of system.variables) {

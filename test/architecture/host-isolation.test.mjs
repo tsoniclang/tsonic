@@ -519,10 +519,8 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "text-syntax-statements.ts", "text-syntax-types.ts", "text-syntax-jsx.ts", "text-syntax-docs.ts",
       "verify.ts", "verify-occurrences.ts", "verify-applications.ts", "verify-instances.ts", "verify-interface.ts", "verify-class.ts", "verify-iterator.ts", "chapter-syntax.ts", "selection-key.ts", "syntax-compare.ts",
       ...["common", "docs", "jsx", "statements", "types", "values"].map(name => `syntax-compare-${name}.ts`)].map(name => `${host}/ir-tir/${name}`),
-    ...["capture-law.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "parse.ts", "print.ts", "suspension.ts", "text-capture-values.ts", "text-captures.ts", "text-errors.ts",
-      "text-constraints.ts", "text-contributions.ts", "text-data.ts", "text-decision-values.ts",
-      "text-decisions.ts", "text-evidence.ts", "text-invocations.ts", "text-operations.ts", "text-pointers.ts",
-      "text-rule-inputs.ts", "verify-contributions.ts", "verify-solution.ts", "verify.ts"].map(name => `${host}/ir-infer/${name}`),
+    ...["capture-law.ts", "contribution-order.ts", "embedding.ts", "index.ts", "inferred-parts.ts", "suspension.ts"]
+      .map(name => `${host}/ir-infer/${name}`),
     ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "operation-failure.ts", "parse.ts", "print.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
       "verify-accessor-results.ts", "verify-accessors.ts", "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
     ...["canonical-facts.ts", "canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts",
@@ -603,6 +601,8 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
     const imports = entries => entries.map(([owner, names]) =>
       `import type { ${names} } from ${JSON.stringify(resolve(repository, "packages/host/dist", owner, "contract.js"))};`).join("\n");
     const rows = [
+      ["removed-infer-document", [["ir-infer", "ParseConstraints"]],
+        "export function read(parse: ParseConstraints) { return parse; }", 2305],
       ["old-mir", [["ir-mir", "VerifyMir, MirBody"], ["ir-tir", "TirBody"], ["ir-types", "TypeOf, SignatureOf"]],
         "export function read(verify: VerifyMir, body: MirBody, source: TirBody, typeOf: TypeOf, signatureOf: SignatureOf) { return verify(body, source, typeOf, signatureOf); }", 2554],
       ["removed-decls-inputs-name", [["decls", "DeclsInputs"]],

@@ -1,9 +1,9 @@
-import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
+import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
+import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
-import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 import type { HirSuspension } from "../ir-hir/contract.js";
@@ -1423,37 +1423,11 @@ export interface Solution {
   readonly bodies: readonly BodyTyping[];
 }
 
-export type InferRule = "group-order" | "group-ownership" | "inferred-part-identity" | "variable-id-dense" | "variable-order"
-  | "constraint-reference" | "candidate-reference" | "candidate-order" | "open-term-resolves" | "open-term-owner"
-  | "contribution-key-unique" | "contribution-order" | "contribution-role"
-  | "contribution-reads-bounds-declared" | "contribution-footprint-complete"
-  | "one-publication-per-variable" | "solution-total" | "solution-order"
-  | "no-open-in-solution" | "check-recorded" | "flow-check-agreement" | "operation-types" | "decision-kind"
-  | "binding-vector-complete" | "parameter-mapping-total" | "endpoint-agreement"
-  | "proof-reference" | "proof-order" | "qualified-reference" | "body-completion-endpoints"
-  | "construction-part-total" | "protocol-channels" | "api-endpoint-role" | "deferred-invocation"
-  | "access-location" | "closure-capture-total" | "closure-capture-binding";
-
-export type InferSite =
-  | { readonly kind: "group"; readonly group: GroupId }
-  | { readonly kind: "variable"; readonly group: GroupId; readonly variable: number }
-  | { readonly kind: "constraint"; readonly constraint: ConstraintRef }
-  | { readonly kind: "contribution"; readonly key: ContributionKey }
-  | { readonly kind: "check"; readonly index: number }
-  | { readonly kind: "body"; readonly body: BodyId }
-  | { readonly kind: "proof"; readonly constraint: ConstraintRef; readonly step: number };
-
 export interface InferenceDeclaration {
   readonly scope: BindingScope;
   readonly parameterCount: number | null;
   readonly endpoints: readonly HirCallableEndpoint[];
   readonly family: HirCallableFamilyMember | null;
-}
-
-export interface InferenceBindingInput {
-  readonly group: InferenceGroup;
-  readonly constraints: readonly ConstraintSet[];
-  readonly solution: Solution | null;
 }
 
 export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedIntegerFlowFacts, SelectedStringExtentFacts, SelectedNativeSumFacts {
@@ -1473,38 +1447,6 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly destinationCheck: "before-value" | "after-value";
 }
 
-export interface InferVerificationInput extends InferenceBindingInput {
-  readonly checkedBodyOf: CheckedExecutionBodyOf;
-  readonly selectedNativeFacts: InferenceNativeFacts;
-  readonly contributions: readonly AtomicContribution[];
-  readonly types: TypeTable;
-  readonly bindingScopes: readonly BindingScope[];
-  readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
-  readonly placedSignatureOf: (body: BodyId) => SigId | null;
-  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nodeExists: (node: SourceNodeRef) => boolean;
-  readonly localExists: (local: LocalRef) => boolean;
-  readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
-  readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
-  readonly checkedIterationOf: (occurrence: NodeRef) => HirIteration | null;
-  readonly iteratorCallsOf: IteratorCallsOf;
-  readonly checkedAwaitOf: (occurrence: NodeRef) => Extract<HirNode, { readonly kind: "AwaitExpression" }> | null;
-  readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
-  readonly constructionOf: ConstructionOf;
-  readonly nativeMethodOf: NativeMethodOf;
-}
-
-export type PrintConstraints = (constraints: ConstraintSet) => string;
-export type ParseConstraints = (text: string) => TextParseResult<ConstraintSet>;
-export type PrintContributions = (contributions: readonly AtomicContribution[]) => string;
-export type ParseContributions = (text: string) => TextParseResult<readonly AtomicContribution[]>;
-export type PrintInferenceGroup = (group: InferenceGroup) => string;
-export type ParseInferenceGroup = (text: string) => TextParseResult<InferenceGroup>;
-export type PrintSolution = (solution: Solution) => string;
-export type ParseSolution = (text: string) => TextParseResult<Solution>;
-export type VerifyInference = (input: InferVerificationInput) => readonly Violation<InferRule, InferSite>[];
-export type InferenceBindingSites = (input: InferenceBindingInput) =>
-  readonly { readonly site: InferSite; readonly definition: DefId | null }[];
 export type CompareContributionKeys = (left: ContributionKey, right: ContributionKey) => number;
 export type CaptureRequiresLocation = (reassignable: boolean, incoming: CaptureSource) => boolean;
 export type SameCaptureSource = (left: CaptureSource, right: CaptureSource) => boolean;

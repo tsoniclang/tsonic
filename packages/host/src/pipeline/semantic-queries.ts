@@ -22,7 +22,7 @@ import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { Pause, Route } from "./driver.js";
 import { abandonAtReport, defineQuery, factRoute, nestedRoute, projectionRoute } from "./driver.js";
-import type { InferencePublication, InferenceViews } from "./inference-step.js";
+import type { InferencePublication, InferencePlacementViews } from "./inference-step.js";
 import { completeInference, projectInferredPart } from "./inference-step.js";
 import { pipelineWiring } from "./wiring.js";
 import type { MemberRuleContinuation } from "../rules/contract.js";
@@ -41,7 +41,7 @@ export interface SourceSemanticReady {
   readonly groupForms: (group: InferenceGroup) => Iterable<FormPrerequisite>;
   readonly projectForms: ReadonlyMap<FormDiagnosticSite, CheckedTypingCut>;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
-  readonly verification: (group: InferenceGroup, constraints: GroupConstraints, result: GroupSolution) => InferenceViews;
+  readonly placementViews: InferencePlacementViews;
 }
 
 interface FormPrerequisite {
@@ -252,20 +252,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (step.kind === "paused") return { ...step, paused: { kind: "solve", unit, group, constraints, state: step.paused, inference } };
     if (step.value.kind === "refused") return { kind: "done", value: step.value };
     const publication = completeInference(group, constraints, step.value.value,
-      inputs.verification(group, constraints, step.value.value), step.value.value.completedPlacement, inputs.inference.hirBody, inference.readySourceField,
-      (occurrence, list) => {
-        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
-        const application = node?.kind === "CallExpression" && node.tsonic.application.kind === "available"
-          ? node.tsonic.application.value : null;
-        return application?.kind === "call" && application.candidates.kind === "available" && application.candidates.value === list
-          ? application.authoredOffers : null;
-      }, inference.readyStaticField, occurrence => {
-        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
-        return node?.kind === "ForOfStatement" && node.tsonic.iteration.kind === "available" ? node.tsonic.iteration.value : null;
-      }, occurrence => {
-        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
-        return node?.kind === "AwaitExpression" ? node : null;
-      });
+      inputs.placementViews, step.value.value.completedPlacement, inputs.inference.hirBody);
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
       diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };
   }
