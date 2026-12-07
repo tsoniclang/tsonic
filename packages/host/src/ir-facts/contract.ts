@@ -21,7 +21,7 @@ import type { ProducerRef, ProjectionPath, RelationalArena } from "./arena-data.
 export type { BoundProducer, CallResultOrigin, CaptureBinding, CaptureLocation, CapturedValue, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueArgument, ValueContext } from "./arena-data.js";
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
-export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
+export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
   ModuleStaticCellRef, ProjectedCell, ProjectedCellAnchor, ProjectedCellOccurrence, ProjectedCellSource,
   StableReference } from "./cells-data.js";
 export type { FieldInputSubject, InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";

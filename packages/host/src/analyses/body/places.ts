@@ -221,13 +221,12 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
   const slots = preparedSlots ?? new Map<PlaceId, StorageSlot>();
   const cells: LogicalCellRow[] = [];
   for (const row of ordered.value) {
-    const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
+    const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
     if (growth !== null) return growth;
     slots.set(row.place, mir.locals.length + cells.length);
     cells.push({ id: locationCaptureCount + cells.length,
       role: { kind: "static", declaration: { definition: row.declaration.owner, bindings: row.bindings } },
-      occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: row.declaration } } },
-      lifetimes: [] });
+      occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: row.declaration } } } });
   }
   return { kind: "complete", value: { slots, cells, external } };
 }

@@ -77,12 +77,8 @@ export async function checkReturningField() {
     assert.equal(content.target, cell);
     assert.equal(factory.contentsOnReturn.length, 1);
     assert.deepEqual(factory.contentsOnUnwind, []);
-    const original = [...actual.facts.values()].find(facts => facts.execution === factory.key.execution);
-    const bodyCell = original.arena.cells.find(row => row.role.kind === "projected" && row.role.anchor.kind === "completion");
-    assert.equal(bodyCell.role.anchor.exit, "return");
-    assert.equal(bodyCell.role.anchor.value, value);
-    assert.equal(bodyCell.role.path, projected.role.path);
-    assert.equal(bodyCell.occurrence === projected.occurrence, true);
+    assert.equal(projected.role.anchor.exit, "return");
+    assert.equal(projected.role.anchor.value, value);
     const elected = succeed(publishHostProgram(input, typed, actual, account));
     const final = factoryOf(elected.index.summaries);
     assert.equal(final === factory, true, "publication borrows the actually produced summary");

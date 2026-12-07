@@ -3,7 +3,7 @@ export function constructedNativeCells(execution, statement, source) {
   const captureCells = statement.captures.map((capture, index) => ({ index: capture.index, cell: targets.length + index }));
   return { execution, origin: statement.identity,
     cells: [...targets, ...captureCells].map((_target, id) => ({ id, role: { kind: "detached" },
-      occurrence: { kind: "declared", at: { kind: "node", node: source } }, lifetimes: [] })),
+      occurrence: { kind: "declared", at: { kind: "node", node: source } } })),
     producers: targets.map((producer, cell) => ({ producer, cell })),
     captures: captureCells,
   };

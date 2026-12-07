@@ -62,18 +62,10 @@ export type LogicalCellOccurrence =
   | ProjectedCellOccurrence
   | { readonly kind: "declared"; readonly at: RelationalSite };
 
-export interface LogicalCellLifetime {
-  readonly kind: "live" | "dead";
-  readonly execution: Execution;
-  readonly point: MirPoint;
-  readonly local: LocalId;
-}
-
 export interface LogicalCellRow {
   readonly id: number;
   readonly role: LogicalCell;
   readonly occurrence: LogicalCellOccurrence;
-  readonly lifetimes: readonly LogicalCellLifetime[];
 }
 
 export interface DeclaredCellInventory {

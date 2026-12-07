@@ -213,11 +213,8 @@ const occurrence: Equal<LogicalCellOccurrence> = (account, left, right) => {
       && field(account, left, right, "point", point) && field(account, left, right, "source", projectedSource);
   }
 };
-const lifetimeValue: Equal<RelationalArena["cells"][number]["lifetimes"][number]> = (account, left, right) => fields(account, left, right, "kind")
-  && field(account, left, right, "execution", execution) && field(account, left, right, "point", point) && fields(account, left, right, "local");
-const lifetimes: Equal<readonly RelationalArena["cells"][number]["lifetimes"][number][]> = (account, left, right) => compareRows(account, left, right, lifetimeValue);
 const cellValue: Equal<RelationalArena["cells"][number]> = (account, left, right) => fields(account, left, right, "id")
-  && field(account, left, right, "role", cell) && field(account, left, right, "occurrence", occurrence) && field(account, left, right, "lifetimes", lifetimes);
+  && field(account, left, right, "role", cell) && field(account, left, right, "occurrence", occurrence);
 const cells: Equal<readonly RelationalArena["cells"][number][]> = (account, left, right) => compareRows(account, left, right, cellValue);
 const projectionValue: Equal<RelationalArena["projections"][number]> = (account, left, right) =>
   fields(account, left, right, "id", "parent") && field(account, left, right, "projection", projection);

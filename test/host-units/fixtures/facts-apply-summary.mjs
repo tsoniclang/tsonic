@@ -13,7 +13,7 @@ export async function applySummaryCases(suite) {
   const context = () => ({ id: 0, receiver: null, arguments: [], captures: [] });
   const origin = (id, producers = []) => ({ id, kind: "complete", producers, includesAbsence: false });
   const cell = (id, name) => ({ id, role: { kind: "detached" },
-    occurrence: { kind: "statement", execution: execution(name), point: { block: 0, statement: 0 } }, lifetimes: [] });
+    occurrence: { kind: "statement", execution: execution(name), point: { block: 0, statement: 0 } } });
   const arena = () => ({ cells: [], projections: [], producers: [], boundProducers: [], contexts: [context()], origins: [origin(0)], boundaries: [] });
   const no = () => ({ alternatives: [] });
   const yes = () => ({ alternatives: [[]] });
@@ -197,7 +197,6 @@ export async function applySummaryCases(suite) {
       value => { value.key.execution.provided = 1; },
       value => { value.signature = 1; },
       value => { value.arena.cells[0].occurrence.point.statement = 1; },
-      value => { value.arena.cells[0].lifetimes.push({ kind: "live", execution: value.key.execution, point: { block: 0, statement: 0 }, local: 0 }); },
       value => { value.arena.boundProducers[0].bindings.selfBindings.push({ kind: "rigid", owner: definition("other") }); },
       value => { value.arena.contexts[0].captures[0].cell = 1; },
       value => { value.arena.origins[0].includesAbsence = true; },

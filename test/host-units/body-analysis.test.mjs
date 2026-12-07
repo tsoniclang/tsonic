@@ -405,7 +405,6 @@ let assignedLattice;
 let assignedEntry;
 let taintUnwritten;
 let unwrittenCause;
-let localSlotLifetimes;
 let solveStorageLive;
 let storageLiveLattice;
 let callSummary;
@@ -459,7 +458,7 @@ before(async () => {
   ({ analyzeBodyRound, proveInitialization } = await import("../../packages/host/dist/analyses/body/index.js"));
   const storage = await import("../../packages/host/dist/analyses/body/storage.js");
   ({ transferAssigned, statementOperands, terminatorOperands, assignedLattice, assignedEntry,
-    localSlotLifetimes, solveStorageLive, storageLiveLattice, taintUnwritten, unwrittenCause } = storage);
+    solveStorageLive, storageLiveLattice, taintUnwritten, unwrittenCause } = storage);
   solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication, null, "immediate");
   ({ readLocal } = await import("../../packages/host/dist/analyses/body/places.js"));
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
@@ -737,7 +736,7 @@ test("a real placed captured-location initializer discharges its root read again
   const call = caller.input.mir.blocks.find(row => row.terminator.kind === "call");
   const source = caller.input.mir.places[call.terminator.callee.captures[0].place].base.local;
   assert.deepEqual(pair.facts.arena.cells, [{ id: 0, role: { kind: "local", local: source },
-    occurrence: { kind: "entry", execution: caller.execution, local: source }, lifetimes: [] }]);
+    occurrence: { kind: "entry", execution: caller.execution, local: source } }]);
   assert.deepEqual(pair.facts.arena.contexts[1].captures, [{ index: 0, location: 0, cell: 0 }]);
   const location = pair.facts.arena.producers[pair.facts.arena.boundProducers[0].producer];
   assert.deepEqual(location, { id: 2, path: null, kind: "local", local: caller.input.mir.locals[source].source });
@@ -1071,7 +1070,7 @@ test("actual ITEM declarations project only their genuine executing occurrence a
   } finally { variable.tsonic = original; }
 });
 
-test("body-local capture cells retain actual storage markers and discharge only initialized read-time content", () => {
+test("body-local captures use actual live storage and discharge only initialized read-time content", () => {
   for (const lexical of [false, true]) for (const initialized of [false, true]) {
     const { caller } = localCaptureProgram(`body-round.local-capture.${lexical}.${initialized}`, initialized, lexical);
     const result = analyzeBodyRound(caller.deps, caller.input);
@@ -1081,18 +1080,14 @@ test("body-local capture cells retain actual storage markers and discharge only 
       const cell = pair.facts.arena.cells[0];
       assert.equal(caller.program.tir.locals[0].declaration.kind, "item");
       assert.deepEqual(cell.occurrence, { kind: "declared", at: { kind: "node", node: { kind: "body", value: caller.program.nodeRef("a") } } });
-      assert.deepEqual(cell.lifetimes.map(marker => marker.kind), lexical ? ["live", "dead"] : ["live"]);
-      for (const marker of cell.lifetimes) {
-        const actual = caller.input.mir.blocks[marker.point.block].statements[marker.point.statement];
-        assert.equal(actual.kind, marker.kind === "live" ? "storage-live" : "storage-dead");
-        assert.equal(actual.local, cell.role.local);
-      }
+      const markers = caller.input.mir.blocks.flatMap(block => block.statements.filter(statement =>
+        (statement.kind === "storage-live" || statement.kind === "storage-dead") && statement.local === cell.role.local));
+      assert.deepEqual(markers.map(marker => marker.kind), lexical ? ["storage-live", "storage-dead"] : ["storage-live"]);
       assert.equal(pair.facts.arena.producers[pair.facts.arena.boundProducers[0].producer].kind, "local");
       assert.deepEqual(pair.summary.arena.cells, []);
       assert.deepEqual(pair.summary.arena.producers, []);
       assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }]);
-      for (const [dimension, needed] of [["maximumRelationalRecordsPerBody", lexical ? 8 : 7],
-        ["maximumRelationalReferencesPerBody", lexical ? 11 : 9]]) {
+      for (const [dimension, needed] of [["maximumRelationalRecordsPerBody", 6], ["maximumRelationalReferencesPerBody", 7]]) {
         for (let maximum = 0; maximum <= needed; maximum += 1) {
           const account = createAccount(limits);
           const deps = { ...caller.deps, account, limits: { ...analysisLimits, [dimension]: maximum } };
@@ -1129,32 +1124,6 @@ test("body-local capture cells retain actual storage markers and discharge only 
   }
 });
 
-test("actual storage-marker evidence has hand-counted bounds and skips genuine unreached blocks", () => {
-  const { caller } = localCaptureProgram("body-round.local-marker-budget", false);
-  assert.deepEqual(caller.input.mir.blocks.map(block => block.statements.map(statement => statement.kind)),
-    [["storage-live", "storage-live"], []]);
-  for (const [dimension, needed] of [["maximumWork", 9], ["maximumResultEntries", 11]]) {
-    for (let maximum = 0; maximum <= needed; maximum += 1) {
-      const account = createAccount({ ...limits, [dimension]: maximum });
-      const result = localSlotLifetimes(caller.input, [new Set(), new Set()], account);
-      if (maximum === needed) assert.equal(result.kind, "complete");
-      else {
-        assert.equal(result, accountFailure(account));
-        assert.equal(localSlotLifetimes(new Proxy({}, { get() { assert.fail("No marker input after stop."); } }), [], account), result);
-      }
-    }
-  }
-  const hidden = { ...caller.input, mir: { ...caller.input.mir, blocks: new Proxy(caller.input.mir.blocks, {
-    get(target, key, receiver) {
-      if (key === "0" || key === "1") assert.fail("Unreached marker payload is not read.");
-      return Reflect.get(target, key, receiver);
-    },
-  }) } };
-  const unused = localSlotLifetimes(hidden, [null, null], createAccount(limits));
-  assert.equal(unused.kind, "complete");
-  assert.equal(unused.value.size, 0);
-});
-
 test("an immediate body capture selects its current live local even when repeated markers share one object", () => {
   const { caller } = localCaptureProgram("body-round.local-marker-boundary", true);
   const mir = caller.input.mir;
@@ -1166,7 +1135,7 @@ test("an immediate body capture selects its current live local even when repeate
   const selected = { ...caller, input: { ...caller.input, mir: repeat } };
   const pair = checkedPair(selected, analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, selected.input));
   assert.deepEqual(pair.facts.arena.cells[0].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "body", value: caller.program.nodeRef("a") } } });
-  assert.deepEqual(pair.facts.arena.cells[0].lifetimes.map(row => row.point), [{ block: 0, statement: 0 }, { block: 0, statement: 1 }]);
+  assert.deepEqual(pair.facts.arena.cells[0].role, { kind: "local", local: slot.id });
   const temporary = { ...mir, locals: mir.locals.map(local => local === slot ? { ...local, role: { kind: "temporary" } } : local) };
   assert.throws(() => analyzeBodyRound({ ...caller.deps, account: createAccount(limits) }, { ...caller.input, mir: temporary }),
     /actual local lifetime and value-subject binding/);
@@ -1220,7 +1189,6 @@ test("immediate body captures reuse the symbolic current slot without carrying a
     assert.equal(pair.facts.arena.cells.length, 1);
     assert.deepEqual(pair.facts.arena.cells[0].occurrence, { kind: "declared", at: { kind: "node", node: { kind: "body", value: caller.program.nodeRef("a") } } });
     assert.deepEqual(pair.facts.arena.contexts.slice(1).map(row => row.captures[0].cell), [0, 0]);
-    assert.deepEqual(pair.facts.arena.cells[0].lifetimes.map(row => row.kind), restart ? ["live", "dead", "live"] : ["live"]);
     assert.equal(pair.facts.arena.producers.filter(producer => producer.kind === "local").length, 1);
     assert.equal(pair.facts.arena.boundProducers.length, 1);
     assert.deepEqual(pair.facts.arena.contexts.slice(1).map(row => row.captures[0].location), [0, 0]);
@@ -1259,7 +1227,6 @@ test("different branch starts select one current live slot only when every path 
   const current = { ...caller, deps: { ...caller.deps, account }, input: { ...caller.input, mir, ...storage.value } };
   const pair = checkedPair(current, analyzeBodyRound(current.deps, current.input));
   assert.equal(pair.facts.arena.cells.length, 1);
-  assert.deepEqual(pair.facts.arena.cells[0].lifetimes.map(row => row.point), [{ block: 1, statement: 0 }, { block: 2, statement: 0 }]);
   assert.deepEqual(pair.facts.arena.contexts[1].captures.map(row => row.cell), [0]);
   for (const right of [[], [marker, { ...marker, kind: "storage-dead" }]]) {
     const invalid = selected(right);
@@ -2715,7 +2682,7 @@ test("actual selected capture entries distinguish a copied scalar value from an 
       const pair = checkedPair(current, analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, current.input));
       assert.equal(pair.facts.arena, pair.summary.arena, "the projection borrows the same actual dense cell inventory");
       assert.deepEqual(pair.facts.arena.cells, [{ id: 0, role: { kind: "capture", index: 0 },
-        occurrence: { kind: "entry", execution: current.execution, local: captured.id }, lifetimes: [] }]);
+        occurrence: { kind: "entry", execution: current.execution, local: captured.id } }]);
       assert.deepEqual(pair.summary.arena.contexts[0].captures, [{ index: 0, location: 0, cell: 0 }]);
       assert.equal(pair.summary.arena.boundProducers[0].producer, pair.summary.arena.producers[0].id);
       assert.equal(pair.summary.arena.producers[0].path, null, "a root capture is not a fabricated dereference projection");
@@ -5859,7 +5826,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
     producers: [{ id: 0, kind: "capture", path: null, index: 0 }] } }), /A selected callee entry value requires its actual argument or capture transport/u);
   for (const role of [{ kind: "capture", index: 0 }, { kind: "parameter", index: 0 }])
     assert.throws(() => invoke(operation, { ...summary, arena: { ...summary.arena,
-      cells: [{ id: 0, role, occurrence: { kind: "entry", execution: summary.key.execution, local: 0 }, lifetimes: [] }] } }),
+      cells: [{ id: 0, role, occurrence: { kind: "entry", execution: summary.key.execution, local: 0 } }] } }),
     /actual static, capture or created-cell binding/);
   const enumeration = declareType("bodyRoundCallReferenceEnum", { kind: "enum", definition: def("bodyRoundCallReferenceEnum") });
   assert.throws(() => invoke(operation, summary, { signatureOf: () => ({ ...TABLE.signatures[summary.signature], result: enumeration }) }),

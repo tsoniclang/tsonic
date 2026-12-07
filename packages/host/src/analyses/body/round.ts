@@ -500,7 +500,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const copyCaptureCount = capturedEntries.length - locationCaptureCount;
   const baseRecords = 2 + formalCount + locationCaptureCount * 3 + copyCaptureCount * 2 + valueEntries.length * 2 + valueCaptureCount;
   let contextReferences = formalCount + locationCaptureCount * 5 + copyCaptureCount * 3 + valueEntries.length * 3 + valueCaptureCount;
-  let lifetimeRecords = 0;
   const bound = bounded("maximumRelationalRecordsPerBody", baseRecords + directStatics.length + (hasAbsence ? 1 : 0))
     ?? bounded("maximumRelationalReferencesPerBody", contextReferences)
     ?? bounded("maximumConditionAlternatives", 1)
@@ -669,7 +668,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const entryCaptures: CaptureBinding[] = [];
   for (let index = 0; index < capturedEntries.length; index += 1) {
-    const captureWork = chargeWork(account, 1) ?? chargeResultEntries(account, 10);
+    const captureWork = chargeWork(account, 1) ?? chargeResultEntries(account, 9);
     if (captureWork !== null) return captureWork;
     const { local, mode } = requirePresent(capturedEntries[index], { owner: "analyses/body", query: null, origin: null,
       message: "A verified selected capture inventory retains every actual incoming MIR local." });
@@ -677,7 +676,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const location = boundProducerId(boundProducers.length);
     if (mode === "captured-location") {
       const cell = cells.length;
-      cells.push({ id: cell, role: { kind: "capture", index }, occurrence: { kind: "entry", execution, local }, lifetimes: [] });
+      cells.push({ id: cell, role: { kind: "capture", index }, occurrence: { kind: "entry", execution, local } });
       cellLocals.push(local);
       boundarySlots.push(local);
       const binding = { index, location, cell };
@@ -737,7 +736,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     origins: originRows } satisfies BodyRoundValue["facts"]["arena"];
   const admitRelations = (records: number, references: number): DataflowStop | null => {
     const stop = bounded("maximumRelationalRecordsPerBody", records, arena.cells.length + arena.boundProducers.length
-      + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + arena.projections.length + lifetimeRecords)
+      + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + arena.projections.length)
       ?? bounded("maximumRelationalReferencesPerBody", references, contextReferences);
     if (stop !== null) return stop;
     contextReferences += references;
@@ -1099,7 +1098,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     capturedLocals, cellLocals, bounded, contextReferences);
   if (callLocations.kind !== "complete") return callLocations;
   contextReferences = callLocations.value.references;
-  lifetimeRecords = callLocations.value.lifetimes;
   const firstAppliedField = cells.length;
   const appliedProjections = !appliesCompletionFields || createdReturns === null || localEffects === null ? null
     : bindCompletionProjections(account, execution, createdReturns, cells, localEffects.resultPath, admitRelations);
@@ -1234,7 +1232,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const alternatives = bounded("maximumOriginAlternatives", count);
     if (alternatives !== null || !retain) return alternatives;
     const bound = bounded("maximumRelationalRecordsPerBody", 1, arena.cells.length + arena.boundProducers.length
-        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + arena.projections.length + lifetimeRecords)
+        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + arena.projections.length)
       ?? bounded("maximumRelationalReferencesPerBody", count, contextReferences);
     if (bound !== null) return bound;
     contextReferences += count;
@@ -1997,7 +1995,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const openContext = summary.arena.boundaries.length === 0 ? null : transport?.contextOf(terminator) ?? null;
       if (openContext !== null && typeof openContext !== "number") return openContext;
       const bound = bounded("maximumRelationalRecordsPerBody", arena.cells.length + arena.boundProducers.length
-        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + lifetimeRecords + (openContext === null ? 1 : 0))
+        + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + (openContext === null ? 1 : 0))
         ?? bounded("maximumRelationalReferencesPerBody", references, contextReferences);
       if (bound !== null) return bound;
       contextReferences += references;

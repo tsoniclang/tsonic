@@ -67,11 +67,11 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
         if (kind !== "primitive" && kind !== "absence")
           return bodyFrontier("An applied static cell needs its actual incoming non-scalar value contents.");
         const allocation = admit(additional.length + 1, absent.size !== 0 || kind === "absence")
-          ?? chargeResultEntries(account, kind === "absence" ? 7 : 6);
+          ?? chargeResultEntries(account, kind === "absence" ? 6 : 5);
         if (allocation !== null) return allocation;
         const position = direct.length + additional.length;
         actual = { id: locationCaptureCount + position, role: { kind: "static", declaration },
-          occurrence: { kind: "declared", at: { kind: "node", node: source } }, lifetimes: [] };
+          occurrence: { kind: "declared", at: { kind: "node", node: source } } };
         if (kind === "absence") absent.add(input.mir.locals.length + position);
         byIdentity.set(key, actual);
         additional.push(actual);

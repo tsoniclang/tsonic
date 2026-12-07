@@ -253,7 +253,7 @@ function emptySummary(binding, changes = {}) {
 function detachedCells(binding, count) {
   return Array.from({ length: count }, (_, id) => ({ id, role: { kind: "detached" },
     occurrence: { kind: "declared", at: { kind: "node",
-      node: { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } } } }, lifetimes: [] }));
+      node: { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } } } } }));
 }
 
 function authoredSummary(identity, changes = {}) {

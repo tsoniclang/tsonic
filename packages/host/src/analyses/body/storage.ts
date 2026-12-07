@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../da
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
-import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
+import type { Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir, mirInvocationFailureOf, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
@@ -44,40 +44,6 @@ function arrayLocal(body: MirBody, place: PlaceId): LocalId {
   const base = body.places[place]?.base;
   if (base?.kind !== "local") return bodyFrontier("A staged array retains its verified temporary.");
   return base.local;
-}
-
-export function localSlotLifetimes(input: BodyRoundInput, entries: readonly StorageReach[],
-  account: DataflowAccount): DataflowResult<ReadonlyMap<LocalId, readonly LogicalCellLifetime[]>> {
-  const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-  if (admitted !== null) return admitted;
-  const slots = new Map<LocalId, LogicalCellLifetime[]>();
-  for (let blockIndex = 0; blockIndex < input.mir.blocks.length; blockIndex += 1) {
-    const blockWork = chargeWork(account, 2);
-    if (blockWork !== null) return blockWork;
-    if (entries[blockIndex] === null || entries[blockIndex] === undefined) continue;
-    const block = requirePresent(input.mir.blocks[blockIndex], { owner: "analyses/body", query: null, origin: null,
-      message: "A reached storage-marker block remains in the verified MIR." });
-    for (let position = 0; position < block.statements.length; position += 1) {
-      const statementWork = chargeWork(account, 1);
-      if (statementWork !== null) return statementWork;
-      const statement = requirePresent(block.statements[position], { owner: "analyses/body", query: null, origin: block.origin,
-        message: "A reached storage marker retains its actual statement occurrence." });
-      if (statement.kind !== "storage-live" && statement.kind !== "storage-dead") continue;
-      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
-      if (growth !== null) return growth;
-      let slot = slots.get(statement.local);
-      if (slot === undefined) {
-        const entry = chargeResultEntries(account, 2);
-        if (entry !== null) return entry;
-        slot = [];
-        slots.set(statement.local, slot);
-      }
-      const point = { block: block.id, statement: position };
-      slot.push({ kind: statement.kind === "storage-live" ? "live" : "dead", execution: input.execution,
-        point, local: statement.local });
-    }
-  }
-  return { kind: "complete", value: slots };
 }
 
 export type StorageLive = ReadonlySet<LocalId> | null;

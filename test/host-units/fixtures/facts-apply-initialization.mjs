@@ -11,7 +11,7 @@ export async function applyInitializationCases(suite) {
   const location = producer => ({ owner: { kind: "body", execution }, producer });
   const symbolicCell = index => ({ kind: "parameter", index });
   const arena = roles => ({ cells: roles.map((role, id) => ({ id, role,
-    occurrence: { kind: "entry", execution, local: id }, lifetimes: [] })),
+    occurrence: { kind: "entry", execution, local: id } })),
     projections: [], producers: [], contexts: [], boundProducers: [], origins: [], boundaries: [] });
   const event = { kind: "callback", subject: location(0), exit: "return" };
   const no = () => ({ alternatives: [] });
@@ -51,8 +51,7 @@ export async function applyInitializationCases(suite) {
     const normal = { kind: "return" };
     const base = { key: { kind: "body", execution }, callbacks: [], returns: true, arena: {
       ...arena([]), cells: [{ id: 0, role: { kind: "static", declaration },
-        occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: { owner: definition, node: 1 } } } },
-        lifetimes: [] }],
+        occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item", value: { owner: definition, node: 1 } } } } }],
     }, initialization: { cells: [0], events: [], conditions: [no(), yes()], points: [need, need, normal],
       rows: [0, 1, 2].flatMap(point => [{ point, cell: null, condition: 0 }, { point, cell: 0, condition: point === 2 ? 1 : 0 }]) } };
     const resources = () => ({ ...limits(), eventCount: 0 });

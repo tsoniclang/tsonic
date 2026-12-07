@@ -3,12 +3,12 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, LocalId, NodeId, SourceNodeRef } from "../../ids/contract.js";
 import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
-import type { BoundProducer, CaptureLocation, LogicalCellLifetime, LogicalCellRow, Producer, RelationalArena } from "../../ir-facts/contract.js";
+import type { BoundProducer, CaptureLocation, LogicalCellRow, Producer, RelationalArena } from "../../ir-facts/contract.js";
 import type { TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import type { CallCaptureTransport } from "./calls.js";
 import type { StorageLive, StorageReach } from "./storage.js";
-import { localSlotLifetimes, solveStorageLive } from "./storage.js";
+import { solveStorageLive } from "./storage.js";
 import { bodyFrontier, readLocal } from "./places.js";
 
 type CaptureArena = Pick<RelationalArena, "contexts" | "origins"> & {
@@ -24,7 +24,7 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
   capturedLocals: ReadonlyMap<number, CaptureLocation>,
   cellLocals: number[], bounded: AdmitCaptures, contextReferences: number):
   DataflowResult<{ readonly calls: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>;
-    readonly references: number; readonly lifetimes: number }> {
+    readonly references: number }> {
   const { account } = deps;
   const prior = accountFailure(account) ?? chargeWork(account, 1);
   if (prior !== null) return prior;
@@ -35,9 +35,7 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
   const calls = new Map<BlockId, readonly CallCaptureTransport[]>();
   const callerCaptures = new Map<LocalId, CaptureLocation>();
   let callerLocalSubjects: Map<LocalId, BoundProducerId> | null = null;
-  let localSlots: { readonly lifetimes: ReadonlyMap<LocalId, readonly LogicalCellLifetime[]>;
-    readonly live: readonly StorageLive[] } | null = null;
-  let lifetimeRecords = 0;
+  let localSlots: readonly StorageLive[] | null = null;
   for (const block of mir.blocks) {
     if (reachable[block.id] !== true || entry[block.id] === null) continue;
     const terminator = block.terminator;
@@ -67,27 +65,20 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
       if (sourceWork !== null) return sourceWork;
       const actual = requirePresent(mir.locals[local], { owner: "analyses/body", query: null, origin: terminator.origin,
         message: "A verified capture retains its actual executing local." });
-      let lifetimes: readonly LogicalCellLifetime[] | undefined;
       if (incoming === undefined && actual.role.kind === "user") {
         if (localSlots === null) {
-          const evidence = localSlotLifetimes(input, entry, account);
-          if (evidence.kind !== "complete") return evidence;
           const live = solveStorageLive(input, entry, account);
           if (live.kind !== "complete") return live;
-          const retained = chargeResultEntries(account, 1);
-          if (retained !== null) return retained;
-          localSlots = { lifetimes: evidence.value, live: live.value };
+          localSlots = live.value;
         }
-        const lookup = chargeWork(account, 2);
+        const lookup = chargeWork(account, 1);
         if (lookup !== null) return lookup;
-        const live = localSlots.live[block.id]?.has(local) === true;
-        lifetimes = localSlots.lifetimes.get(local);
-        if (!live || lifetimes === undefined)
+        if (localSlots[block.id]?.has(local) !== true)
           return bodyFrontier("BodyAnalysis requires the actual must-live-at-call relation for this captured local slot.");
       }
       let binding = incoming ?? callerCaptures.get(local);
       if (binding === undefined) {
-        const growth = chargeWork(account, 2) ?? chargeResultEntries(account, 12);
+        const growth = chargeWork(account, 2) ?? chargeResultEntries(account, 11);
         if (growth !== null) return growth;
         const callerLocal = actual;
         if (callerLocal.role.kind !== "parameter" && callerLocal.role.kind !== "receiver" && callerLocal.role.kind !== "user")
@@ -113,25 +104,15 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
         const subjectRows = subject === undefined ? 2 : 0;
         const subjectReferences = subject === undefined ? 5 : 3;
         const bound = bounded("maximumRelationalRecordsPerBody", arena.cells.length + arena.boundProducers.length
-          + arena.producers.length + arena.contexts.length + arena.origins.length + lifetimeRecords + 2 + subjectRows)
+          + arena.producers.length + arena.contexts.length + arena.origins.length + 2 + subjectRows)
           ?? bounded("maximumRelationalReferencesPerBody", subjectReferences, contextReferences);
         if (bound !== null) return bound;
         const cell = cells.length;
         const location = subject ?? boundProducerId(boundProducers.length);
         const producer = producerId(producers.length);
-        if (lifetimes !== undefined) {
-          const markers = lifetimes.length;
-          const retained = arena.cells.length + arena.boundProducers.length + arena.producers.length
-            + arena.contexts.length + arena.origins.length + lifetimeRecords + 2 + subjectRows;
-          const markerBound = bounded("maximumRelationalRecordsPerBody", markers, retained)
-            ?? bounded("maximumRelationalReferencesPerBody", markers * 2, contextReferences + subjectReferences);
-          if (markerBound !== null) return markerBound;
-          lifetimeRecords += markers;
-          contextReferences += markers * 2;
-        }
         cells.push({ id: cell, role: { kind: "local", local }, occurrence: at !== null
           ? { kind: "declared", at: { kind: "node", node: at } }
-          : { kind: "entry", execution, local }, lifetimes: lifetimes ?? [] });
+          : { kind: "entry", execution, local } });
         cellLocals.push(local);
         if (subject === undefined) {
           if (callerLocalSubjects === null) {
@@ -154,5 +135,5 @@ export function prepareCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput, 
     }
     calls.set(block.id, callCaptures);
   }
-  return { kind: "complete", value: { calls, references: contextReferences, lifetimes: lifetimeRecords } };
+  return { kind: "complete", value: { calls, references: contextReferences } };
 }

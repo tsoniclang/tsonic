@@ -64,10 +64,10 @@ export function bindReceiverProjections(account: DataflowAccount, execution: Exe
     if (bound?.kind !== "receiver" || bound.path !== null) continue;
     const path = pathOf(summary.arena.projections, cell.role.path);
     if (typeof path !== "number") return path;
-    const reserve = admit(1, 2) ?? chargeResultEntries(account, 6 + (projected === null ? 1 : 0));
+    const reserve = admit(1, 2) ?? chargeResultEntries(account, 5 + (projected === null ? 1 : 0));
     if (reserve !== null) return reserve;
     const id = cells.length;
-    const row: LogicalCellRow = { id, lifetimes: [],
+    const row: LogicalCellRow = { id,
       role: { kind: "projected", anchor: { kind: "held", producer }, path },
       occurrence: { kind: "projected", execution, point: { block, statement: null },
         source: { kind: "application", summary: summary.key, cell: cell.id } } };
@@ -102,10 +102,10 @@ export function bindCompletionProjections(account: DataflowAccount, execution: E
         return bodyFrontier("An exact completion projection requires its actual definite reference on that exit.");
       const path = pathOf(summary.arena.projections, role.path);
       if (typeof path !== "number") return path;
-      const reserve = admit(1, 2) ?? chargeResultEntries(account, 6 + (completed.projected === null ? 1 : 0));
+      const reserve = admit(1, 2) ?? chargeResultEntries(account, 5 + (completed.projected === null ? 1 : 0));
       if (reserve !== null) return reserve;
       const id = cells.length;
-      const next: LogicalCellRow = { id, lifetimes: [],
+      const next: LogicalCellRow = { id,
         role: { kind: "projected", anchor: { kind: "held", producer: completed.producer }, path },
         occurrence: { kind: "projected", execution, point: { block, statement: null },
           source: { kind: "application", summary: summary.key, cell: result.cell } } };
@@ -172,7 +172,7 @@ function receiverExits(account: DataflowAccount, incoming: ReceiverFieldExits | 
 }
 
 export function finishCompletionProjections(account: DataflowAccount, execution: Execution, arena: RelationalArena,
-  bodyCells: LogicalCellRow[], boundaryCount: number, result: OriginsId, returned: InitializedFields | null | undefined,
+  bodyCells: readonly LogicalCellRow[], boundaryCount: number, result: OriginsId, returned: InitializedFields | null | undefined,
   thrown: OriginsId, thrownFields: InitializedFields | null | undefined, applied: boolean,
   incoming: ReceiverFieldExits | null, admit: AdmitRelations): DataflowResult<CompletionProjections | null> {
   const receiver = receiverExits(account, incoming);
@@ -222,9 +222,7 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
     onReturn: OriginsId | null, onUnwind: OriginsId | null): number => {
     const role: ProjectedCell = { kind: "projected", anchor, path };
     const occurrence: ProjectedCellOccurrence = { kind: "projected", execution, point: store.point, source: store.source };
-    const original = { id: bodyCells.length, role, occurrence, lifetimes: [] };
-    const projected = { id: cells.length, role, occurrence, lifetimes: original.lifetimes };
-    bodyCells.push(original);
+    const projected = { id: cells.length, role, occurrence };
     cells.push(projected);
     if (onReturn !== null) contents.push({ target: projected.id, value: onReturn });
     if (onUnwind !== null) (unwound ??= []).push({ target: projected.id, value: onUnwind });
@@ -232,7 +230,7 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
   };
   const append = (exit: "return" | "unwind", value: OriginsId, entries: readonly Entry[]): DataflowStop | null => {
     for (const { path, store } of entries) {
-      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 8);
+      const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 6);
       if (admitted !== null) return admitted;
       const cell = addCell(path, store, { kind: "completion", exit, value }, exit === "return" ? store.value : null,
         exit === "unwind" ? store.value : null);
@@ -246,7 +244,7 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
     const store = row.onReturn ?? row.onUnwind;
     if (store === null) continue;
     const admitted = chargeWork(account, 2) ?? admit(1, 2)
-      ?? chargeResultEntries(account, 7 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
+      ?? chargeResultEntries(account, 5 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
     if (admitted !== null) return admitted;
     addCell(row.path, store, { kind: "held", producer: incoming.receiver }, row.onReturn?.value ?? null, row.onUnwind?.value ?? null);
   }
