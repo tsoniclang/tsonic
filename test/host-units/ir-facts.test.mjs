@@ -47,7 +47,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await applySummaryCases(suite);
   await suite.test("every exported value is an exact current own-contract port", () => {
     assert.deepEqual(Object.keys(product).sort(), ["admitArtifactIdentity", "admitBindingIdentity", "admitSelectionIdentity",
-      "admitStorageIdentity", "admitSummaryIdentity", "applySummary", "bindInitialization", "compareBoundActivations",
+      "admitStorageIdentity", "admitSummaryIdentity", "applySummary", "bindInitialization",
       "conditionAnd", "conditionEquals", "conditionOr", "conditionSubstitute", "dependencyReasonData", "escapeTargetKey",
       "fieldProjectionIdentityData", "projectCallFields", "staticDeclarationKey", "staticInitializationCellOf",
       "staticInitializationOf", "summaryEquals", "summaryKey", "summaryPositionKey"].sort());

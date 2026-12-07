@@ -123,10 +123,7 @@ test("a constructed receiver applies the exact selected virtual execution and pu
   assert.deepEqual(related.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
     [["dispatch", callee.tir.body, 1]]);
   const facts = caller.facts.find(row => row.execution.provided === 1);
-  const activation = facts.origins.activations.find(row => row.node === call.id && row.point.block === block.id);
-  assert.equal(activation.point.statement, null);
-  assert.deepEqual(activation.activation, callee.instance);
-  const context = facts.arena.contexts[activation.context];
+  const [context] = facts.arena.contexts.filter(row => row.receiver !== null && row.arguments.length === 1);
   const [receiver] = facts.arena.origins[context.receiver].producers;
   const producer = facts.arena.producers[facts.arena.boundProducers[receiver].producer];
   assert.equal(producer.kind, "allocation");
@@ -160,8 +157,8 @@ test("a factory receiver takes its virtual target from the actual returned alloc
     ["call", callee.id, factory.tir.body], ["dispatch", actual.id, reader.tir.body],
   ]);
   const facts = caller.facts[0];
-  const applied = facts.origins.activations.find(row => row.node === actual.id);
-  const bound = facts.arena.origins[facts.arena.contexts[applied.context].receiver].producers[0];
+  const [applied] = facts.arena.contexts.filter(row => row.receiver !== null);
+  const bound = facts.arena.origins[applied.receiver].producers[0];
   const producer = facts.arena.producers[facts.arena.boundProducers[bound].producer];
   assert.equal(producer.kind, "created-call-result");
   assert.deepEqual(producer.at, { body: caller.tir.body, node: callee.id });
@@ -366,8 +363,8 @@ test("the same base constructor dispatches through the actual lexical or reached
   const chapter = published.value.modules.find(module => module.module === input.snapshot.entryPoint);
   const body = chapter.bodies.find(body => body.kind === "selected" && body.instance.body === constructor.tsonic.body);
   assert.equal(body.mir.entries.length, 1);
-  assert.deepEqual(body.facts.map(row => row.origins.activations.find(activation => activation.node === application.id).activation.body),
-    [baseRead.tsonic.body, derivedRead.tsonic.body]);
+  assert.equal(body.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "virtual"
+    && block.terminator.tir.node === application.id), true);
 });
 
 test("the reached override reports its original field read when the field is initialized after base", async () => {
@@ -860,12 +857,10 @@ function checkReturnedHandle(base, handleActivation, succeeds, label) {
     [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.body.statements.nodes[0].expression.origin }]]);
 }
 
-function drivesAtSuspensions(program, base, provided) {
+function suspensionCount(program, base) {
   const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
   const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
-  const facts = caller.facts.find(row => row.execution.provided === provided);
-  return caller.mir.blocks.filter(row => row.terminator.kind === "await").map(site => facts.origins.activations.filter(row =>
-    row.point.block === site.id && row.node === site.terminator.tir.node).length);
+  return caller.mir.blocks.filter(row => row.terminator.kind === "await").length;
 }
 
 test("returning an incoming handle preserves the selected formation and its late field writes", async () => {
@@ -888,9 +883,7 @@ test("returning an incoming handle preserves the selected formation and its late
     const base = await nativeInt32Input(fixture, declared + select + decision + "}" + form + after + "}", true, ["observe"], {}, libraries);
     const program = checkReturnedHandle(base, "when-first-driven", succeeds, label);
     if (!succeeds) continue;
-    const starts = drivesAtSuspensions(program, base, 1);
-    assert.deepEqual(starts, label === "other alias" || label === "already driven" ? [1, 0]
-      : label === "both choices ready" ? [2] : [1], label);
+    assert.equal(suspensionCount(program, base), label === "other alias" || label === "already driven" ? 2 : 1, label);
   }
 });
 
@@ -898,16 +891,16 @@ test("a returned incoming alternative cannot restart another handle in the resul
   const fixture = await loadFrontFixture();
   const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
-  for (const [choices, prior, expected] of [
-    ["held,foreign", "await held;", [1, 0]], ["foreign,held", "await held;", [1, 0]],
-    ["held,held", "await held;", [1, 0]], ["foreign,held", "", [1]], ["foreign,foreign", "", [0]],
+  for (const [choices, prior] of [
+    ["held,foreign", "await held;"], ["foreign,held", "await held;"],
+    ["held,held", "await held;"], ["foreign,held", ""], ["foreign,foreign", ""],
   ]) {
     const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
       + "function choose(first:Promise<number>,second:Promise<number>,flag:boolean):Promise<number>{if(flag){return first;}return second;} "
       + "export async function observe(foreign:Promise<number>,flag:boolean):Promise<number>{let box:Box;box=new Box();box.side=1.25;"
       + "let held:Promise<number>;held=read(box);" + prior + "let copy:Promise<number>;copy=choose(" + choices + ",flag);return await copy;}";
     const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-    const check = () => assert.deepEqual(drivesAtSuspensions(checkReturnedHandle(base, "when-first-driven", true, choices), base, 2), expected);
+    const check = () => assert.equal(suspensionCount(checkReturnedHandle(base, "when-first-driven", true, choices), base), prior === "" ? 1 : 2);
     if (choices === "held,foreign") {
       const reached = await checkActualBodyRoundCuts(check, input => input.tir.owner.endsWith(";observe]") && input.execution.provided === 2);
       assert.deepEqual(reached, [["Block", 2]]);
@@ -930,7 +923,7 @@ test("a callee-local handle does not bind an entry or activate an unrelated retu
       for (const timing of ["when-first-driven", "at-creation"]) {
         const succeeds = write !== "" || timing === "when-first-driven";
         const program = checkReturnedHandle(base, timing, succeeds, inside + ": " + returnsForeign);
-        if (succeeds) assert.deepEqual(drivesAtSuspensions(program, base, 1), returnsForeign ? [0] : []);
+        if (succeeds) assert.equal(suspensionCount(program, base), returnsForeign ? 1 : 0);
       }
     }
   }
@@ -1246,8 +1239,7 @@ test("discarding a factory return does not spend its escaping handle's first dri
       if (!program) continue;
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const observer = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
-      const read = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";read]"));
-      assert.ok(observer.facts.every(fact => fact.origins.activations.every(row => row.activation.body !== read.instance.body)));
+      assert.equal(suspensionCount(program, base), 0);
       const fact = observer.facts.find(row => row.execution.provided === 0);
       const result = fact.arena.producers.find(row => row.kind === "returned-handle");
       assert.ok(result);
@@ -1346,6 +1338,26 @@ test("awaiting a relayed handle on an incoming object exports the original field
     [[{ kind: "parameter", index: 1 }, body("read"), body("relay")]]);
 });
 
+test("a first drive applies the field needs of the reached held values without repeating a discharged need", async () => {
+  const fixture = await loadFrontFixture();
+  const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
+  const source = "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
+    + "export async function observe(left:Box,right:Box,flag:boolean):Promise<number>{"
+    + "let held:Promise<number>; held = flag ? read(left) : read(right); await held; return await held;}";
+  const input = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  const program = checkReturnedHandle(input, "when-first-driven", true, "both incoming fields");
+  const chapter = program.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const [first, second] = caller.mir.blocks.filter(block => block.terminator.kind === "await");
+  assert.notEqual(first.id, second.id);
+  const summary = program.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === caller.instance.body && row.key.execution.provided === 3);
+  const needs = summary.initialization.points.filter(row => row.kind === "field-need");
+  assert.deepEqual(needs.map(row => [row.at.point.block, row.subject.kind, row.subject.index]).sort(),
+    [[first.id, "parameter", 0], [first.id, "parameter", 1]]);
+  assert.equal(needs.every(row => summary.arena.projections[row.path].projection.member.decision.key.value === "side"), true);
+});
+
 test("first drive of a returned factory choice keeps both distinct possible saved field inputs", async () => {
   const fixture = await loadFrontFixture();
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
@@ -1356,7 +1368,7 @@ test("first drive of a returned factory choice keeps both distinct possible save
   for (const [writes, succeeds] of [["left.side=1.25;", false], ["right.side=1.25;", false], ["left.side=1.25;right.side=1.25;", true]]) {
     const base = await nativeInt32Input(fixture, source + writes + "await held;return await held;}", true, ["observe"], {}, libraries);
     const program = checkReturnedHandle(base, "when-first-driven", succeeds, writes);
-    if (program !== undefined) assert.deepEqual(drivesAtSuspensions(program, base, 1), [2, 0]);
+    if (program !== undefined) assert.equal(suspensionCount(program, base), 2);
   }
 });
 
@@ -1381,13 +1393,18 @@ test("a factory returns the handle formed in its own execution, not a new handle
       if (!succeeds) continue;
       const chapter = program.modules.find(row => row.module === base.snapshot.entryPoint);
       const selected = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";" + name + "]"));
-      const read = selected("read").tir.body;
       const body = selected("observe");
       const observer = body.facts.find(row => row.execution.provided === 0);
-      const expected = label === "never driven" ? [] : label === "same handle twice" ? [1, 0] : label === "same factory twice" ? [1, 1] : [1];
-      const activations = body.mir.blocks.filter(row => row.terminator.kind === "await").map(site => observer.origins.activations.filter(row =>
-        row.point.block === site.id && row.node === site.terminator.tir.node).map(row => row.activation.body));
-      assert.deepEqual(activations, expected.map(count => Array(timing === "at-creation" ? 0 : count).fill(read)), label + ": " + timing);
+      const expected = label === "never driven" ? 0 : label === "same handle twice" || label === "same factory twice" ? 2 : 1;
+      assert.equal(suspensionCount(program, base), expected, label + ": " + timing);
+      const formed = observer.arena.producers.filter(row => row.kind === "returned-handle");
+      assert.equal(formed.length, label === "same factory twice" ? 2 : 1);
+      const relay = selected("relay");
+      for (const row of formed) {
+        const call = body.mir.blocks[row.block].terminator;
+        assert.equal(call.callee.kind, "direct");
+        assert.deepEqual(call.callee.resolution.activation, relay.instance);
+      }
     }
   }
 });

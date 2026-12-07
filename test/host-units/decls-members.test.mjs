@@ -889,7 +889,7 @@ test("native member type demand follows both actual Checked occurrences and thei
     return { kind: "memberTypeOf", request: exactCopy(request), value, origin, error: null };
   });
   const rules = table({ types: liveDeclarations.types, typeExpansion: input.limits.instantiation.typeExpansion,
-    selectedNativeFacts: input.snapshot.nativeFacts, libraries: capture.value.libraries });
+    selectedNativeFacts: input.snapshot.nativeFacts });
   const { request: original, node } = live[0];
   const emptyBindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const reader = (receiver, occurrence, work) => rules.member({ context: { occurrence, bindings: emptyBindings, origin: node.origin },

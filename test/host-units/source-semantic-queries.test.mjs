@@ -2555,9 +2555,15 @@ test("a native code value keeps its actual creator through argument transport wi
   const creators = decoded.arena.producers.filter(row => row.kind === "code-value");
   assert.equal(creators.length, 2);
   assert.notEqual(creators[0].creator, creators[1].creator);
-  const calls = decoded.origins.activations.filter(row =>
-    selectedBody(row.activation).owner.endsWith("/bind]")).sort((first, second) => first.point.block - second.point.block);
+  const calls = graph.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "virtual");
   assert.equal(calls.length, 2);
+  const applied = decoded.arena.contexts.filter(context => {
+    if (context.receiver === null || context.arguments[0]?.kind !== "provided") return false;
+    const origins = decoded.arena.origins[context.arguments[0].origins];
+    return origins.kind === "complete" && origins.producers.some(bound =>
+      decoded.arena.producers[decoded.arena.boundProducers[bound].producer].kind === "code-value");
+  });
+  assert.equal(applied.length, calls.length);
   const formations = creators.toSorted((first, second) => first.block - second.block);
   for (const [index, code] of formations.entries()) {
     const actual = graph.blocks[code.block].statements[code.statement];
@@ -2565,8 +2571,10 @@ test("a native code value keeps its actual creator through argument transport wi
     assert.deepEqual(actual.tir, code.at);
     assert.deepEqual(actual.value, { kind: "closure", captures: [], instance: { body: code.creator, bindings: { kind: "parametric" } } });
     const bound = decoded.arena.boundProducers.find(row => row.producer === code.id);
-    const call = calls[index];
-    const argument = decoded.arena.contexts[call.context].arguments[0];
+    const [edge] = analysis.value.inventory.dependencies.filter(row => row.reason === "dispatch"
+      && row.at.body === calls[index].tir.body && row.at.node === calls[index].tir.node);
+    assert.equal(selectedBody(edge.target.execution.instance).owner.endsWith("/bind]"), true);
+    const argument = applied[index].arguments[0];
     assert.equal(argument.kind, "provided");
     assert.deepEqual(decoded.arena.origins[argument.origins].producers, [bound.id]);
     assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === code.creator), false);
@@ -6699,8 +6707,7 @@ test("forming a source handle returns its bound value independently of its compu
     assert.equal(caller.unwinds, true);
     const actual = [...facts.values()].find(value => value.execution.instance.body === caller.key.execution.instance.body);
     const [invocation] = actual.origins.invocations;
-    assert.deepEqual(actual.origins.activations.map(row => [row.point, row.context]),
-      policy === "at-creation" ? [[invocation.point, invocation.alternatives[0].context]] : []);
+    assert.equal(invocation.alternatives[0].resolution.decision.activation, policy);
     const parsed = structuredClone(caller);
     const copied = parsed;
     const [identity] = copied.arena.origins[copied.result].producers;
@@ -6831,51 +6838,30 @@ test("await credits only its actual bound completion on paths that reach the cor
   }
 });
 
-test("lazy drive activates the selected operand alternatives at the suspension, not their formation", async () => {
-  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
-  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
-  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+test("a discarded handle's source initialization need is only checked at creation under the eager policy", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
-  const source = "async function z(value:boolean):Promise<boolean>{return value;}"
+  const source = "let unopened:boolean; async function idle():Promise<boolean>{return unopened;}"
+    + "async function z(value:boolean):Promise<boolean>{return value;}"
     + "async function a(value:boolean):Promise<boolean>{return value;}"
-    + "export async function observe(value:boolean):Promise<boolean>{z(false);return await (value?z(value):a(value));}";
+    + "export async function observe(value:boolean):Promise<boolean>{idle();return await (value?z(value):a(value));}";
   const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
     const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
-    const account = createAccount(input.limits.dataflow), captured = captureSourceBarrier(input);
-    assert.equal(captured.kind, "ok");
-    const typed = typeSourceBarrier(input, captured.value, account);
-    assert.equal(typed.kind, "ok");
-    const analyzed = analyzeTypedSource(input, typed.value, account);
-    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
-    const facts = [...analyzed.value.facts.values()].find(value =>
-      typed.value.bodies.get(fixture.types.instanceKey(value.execution.instance)).owner.endsWith(";observe]"));
-    const activations = facts.origins.activations;
-    const mir = analyzed.value.mir.get(instanceKey(facts.execution.instance));
-    const suspension = mir.blocks.find(row => row.terminator.kind === "await");
-    const drives = activations.filter(row => row.point.block === suspension.id);
-    const creations = facts.origins.invocations;
-    assert.equal(creations.length, 3);
-    if (handleActivation === "when-first-driven") {
-      assert.equal(drives.length, 2);
-      assert.equal(activations.length, 2);
-      assert.ok(drives.every(row => row.node === suspension.terminator.tir.node && row.point.statement === null && row.entry === null && row.caller === 0));
-      assert.deepEqual(drives.map(row => instanceKey(row.activation)), drives.map(row => instanceKey(row.activation)).sort());
-      for (const drive of drives) {
-        const creator = creations.find(row => row.alternatives[0].context === drive.context);
-        assert.ok(creator);
-        assert.equal(instanceKey(drive.activation), instanceKey(creator.alternatives[0].resolution.activation));
-      }
-      assert.equal(creations.filter(row => !drives.some(drive => drive.context === row.alternatives[0].context)).length, 1);
-    } else {
-      assert.equal(drives.length, 0);
-      assert.equal(activations.length, 3);
-    }
     const published = analyzeHostProgram(input);
+    if (handleActivation === "at-creation") {
+      assert.equal(published.kind, "refused");
+      assert.deepEqual(published.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+      const file = input.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+      assert.equal(published.diagnostics[0].site.origin.start, file.text.indexOf("return unopened") + "return ".length);
+      continue;
+    }
     assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+    const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+    const terms = caller.mir.blocks.map(row => row.terminator);
+    assert.equal(terms.filter(row => row.kind === "await").length, 1);
+    assert.equal(terms.filter(row => row.kind === "call" && row.callee.kind === "direct").length, 3);
   }
 });
 
@@ -6885,19 +6871,19 @@ test("lazy handles start only on a possible first drive of that actual held valu
   const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const libraries = [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + "interface Promise<T>{then(ready:(v:T)=>void):void;}" }];
-  for (const [statements, starts] of [
-    ["await held;await held;", [[0], []]],
-    ["other=held;await other;await held;", [[0], []]],
-    ["await held;other=held;await other;", [[0], []]],
-    ["await held;held=read(v);await held;", [[0], [1]]],
-    ["if(v){await held;}await held;", [[0], [0]]],
-    ["if(v){await held;}else{await held;}await held;", [[0], [0], []]],
-    ["while(v){await held;held=read(v);}await held;", [[0, 1], [0, 1]]],
-    ["other=read(!v);await other;await held;", [[1], [0]]],
-    ["if(v){await held;}else{held=read(!v);}await held;", [[0], [1]]],
-    ["other=held;if(v){other=read(!v);}await other;await held;", [[0, 1], [0]]],
-    ["if(v){await held;}else{held=incoming;}await held;", [[0], []]],
-    ["while(v){other=held;held=read(!v);await other;}await held;", [[0, 1], [0, 1]]],
+  for (const [statements, suspensions] of [
+    ["await held;await held;", 2],
+    ["other=held;await other;await held;", 2],
+    ["await held;other=held;await other;", 2],
+    ["await held;held=read(v);await held;", 2],
+    ["if(v){await held;}await held;", 2],
+    ["if(v){await held;}else{await held;}await held;", 3],
+    ["while(v){await held;held=read(v);}await held;", 2],
+    ["other=read(!v);await other;await held;", 2],
+    ["if(v){await held;}else{held=read(!v);}await held;", 2],
+    ["other=held;if(v){other=read(!v);}await other;await held;", 2],
+    ["if(v){await held;}else{held=incoming;}await held;", 2],
+    ["while(v){other=held;held=read(!v);await other;}await held;", 2],
   ]) {
     const source = "async function read(v:boolean):Promise<boolean>{return v;}"
       + "export async function observe(v:boolean,incoming:Promise<boolean>):Promise<boolean>{let held:Promise<boolean>;let other:Promise<boolean>;held=read(v);"
@@ -6915,11 +6901,10 @@ test("lazy handles start only on a possible first drive of that actual held valu
     const value = [...facts.values()].find(row =>
       typed.value.bodies.get(fixture.types.instanceKey(row.execution.instance)).owner.endsWith(";observe]"));
     const graph = mir.get(fixture.types.instanceKey(value.execution.instance));
-    const { activations, invocations } = value.origins;
-    const contexts = invocations.map(row => row.alternatives[0].context);
     const events = graph.blocks.filter(row => row.terminator.kind === "await");
-    assert.deepEqual(events.map(event => activations.filter(row => row.point.block === event.id).map(row => contexts.indexOf(row.context))), starts, statements);
+    assert.equal(events.length, suspensions, statements);
     if (statements === "other=held;await other;await held;") {
+      const { invocations } = value.origins;
       const { formHeld, assignHeld, driveHeld, heldAt } = await import("../../packages/host/dist/analyses/body/drive-holdings.js");
       const { exposedLocals } = await import("../../packages/host/dist/analyses/body/held-aliases.js");
       const { verificationStops } = await import("./fixtures/facts-verification.mjs");

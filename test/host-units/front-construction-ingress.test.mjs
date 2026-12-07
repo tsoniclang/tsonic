@@ -264,10 +264,7 @@ test("written construction and super apply the exact provided entry on one physi
     assert.equal(call.arguments[0].kind, provided === 0 ? "omitted" : "value");
     assert.equal(call.destination, null);
     const [facts] = row.facts;
-    const activation = facts.origins.activations.find(row => row.point.block === block.id);
-    assert.ok(activation);
-    assert.deepEqual(activation.activation, call.callee.execution.instance);
-    const context = facts.arena.contexts[activation.context];
+    const context = facts.arena.contexts.find(row => row.receiver !== null && row.arguments.length === 1);
     assert.notEqual(context.receiver, null);
     assert.equal(context.arguments[0].kind, provided === 0 ? "omitted" : "provided");
     return { block, call, facts, context, target: bodyOf(call.callee.execution.instance) };
@@ -360,10 +357,10 @@ test("instance field placement uses the exact ready result and selected base ord
         else assert.deepEqual(type, { kind: "primitive", primitive: "bool" });
         assert.equal(terminator.callee.execution.provided, 0);
         const write = facts.origins.writes.find(write => write.point.block === block.id && write.point.statement === null);
-        const activation = facts.origins.activations.find(activation => activation.point.block === block.id && activation.point.statement === null);
         assert.equal(write.operation, "initialization");
         assert.equal(write.destination, "member");
-        assert.deepEqual(write.targets, facts.arena.origins[facts.arena.contexts[activation.context].receiver].producers);
+        const incoming = facts.arena.contexts[0].receiver;
+        assert.deepEqual(write.targets, facts.arena.origins[incoming].producers);
       }
       block = derived.mir.blocks[terminator.next];
     }
@@ -512,6 +509,7 @@ test("an inherited parameter property uses the actual applied base without rebas
 test("a non-returning instance field initializer does not store or activate later fields", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     function fail():boolean { throw true; }
     class C { first:boolean = fail(); later:boolean = true; }
@@ -527,9 +525,13 @@ test("a non-returning instance field initializer does not store or activate late
   const expression = caller.tir.root.statements.nodes[0].expression;
   const steps = expression.tsonic.classConstruction.steps;
   assert.equal(steps.length, 2);
-  const activations = caller.facts[0].origins.activations.filter(row => row.node === expression.id);
-  assert.equal(activations.length, 1);
-  assert.deepEqual(activations[0].activation, steps[0].initializer);
+  const first = caller.mir.blocks.find(block => block.terminator.kind === "call"
+    && block.terminator.callee.kind === "construction" && block.terminator.callee.placement === 0);
+  assert.deepEqual(first.terminator.callee.execution.instance, steps[0].initializer);
+  const failed = index.summaries.find(row => row.key.kind === "body"
+    && instanceKey(row.key.execution.instance) === instanceKey(steps[0].initializer));
+  assert.equal(failed.returns, false);
+  assert.equal(failed.unwinds, true);
   assert.notEqual(steps[0].initializer.body, steps[1].initializer.body);
   assert.equal(caller.facts[0].origins.writes.some(row => row.node === expression.id && row.destination === "member"), false);
   const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);

@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
-import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
+import type { ArgumentTransport, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, EffectPaths, InitializationPoint, InitializationRow, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
 import type { InitializationWitness } from "../../ir-facts/contract.js";
 import type { ReferenceArgumentView } from "../../ir-types/contract.js";
@@ -46,7 +46,7 @@ import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueRetention } from "./exits.js";
-import { prepareSuspensions, recordHandleDrives, retainSuspensionSurvivors } from "./suspension.js";
+import { enterHeldComputations, prepareSuspensions, retainSuspensionSurvivors } from "./suspension.js";
 import type { EscapeTarget } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
@@ -1201,7 +1201,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const writes: WriteFact[] = [];
-  const activations: BoundActivation[] = [];
   const invocations: InvocationFact[] = [];
   const callbacks: Extract<CallbackExchange, { readonly kind: "known" }>[] = [];
   const retention: ValueRetention[] = [];
@@ -2176,11 +2175,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (terminator.callee.resolution.decision.activation === "at-creation") {
           const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator, null);
           if (unmet !== null) return unmet;
-          const growth = chargeResultEntries(account, 2);
-          if (growth !== null) return growth;
-          const activation = terminator.callee.resolution.activation;
-          if (activation === null) return bodyFrontier("An activated handle retains its selected body.");
-          activations.push({ node: terminator.tir.node, point, activation, context, caller: valueContextId(0), entry: null });
+          const selected = chargeWork(account, 1);
+          if (selected !== null) return selected;
+          if (terminator.callee.resolution.activation === null) return bodyFrontier("An activated handle retains its selected body.");
         }
         continue;
       }
@@ -2360,8 +2357,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (next.kind !== "complete") return next;
         currentOrigins = next.value.origins;
       }
-      if (summary.key.kind === "body") activations.push({ node: terminator.tir.node, point, activation: summary.key.execution.instance, context,
-        caller: valueContextId(0), entry: null });
       if (terminator.callee.kind === "direct") {
         const invocationWork = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
         if (invocationWork !== null) return invocationWork;
@@ -2506,7 +2501,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const lookup = groups === undefined ? null : chargeWork(account, 2);
         if (lookup !== null) return lookup;
         const dormant = groups === undefined ? undefined : heldAt(mir, groups, source);
-        const driven = recordHandleDrives(deps, arena, handles, receivedHandles, operand, dormant, terminator.tir.node, point, activations, (formed, summary) => {
+        const driven = enterHeldComputations(deps, arena, handles, receivedHandles, operand, dormant, (formed, summary) => {
           const pull = chargeWork(account, 1);
           if (pull !== null) return pull;
           const cells = formed.cells ?? callCells(formed.call, summary, [], createdReturns?.get(formed.block) ?? null,
@@ -2771,7 +2766,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (write.kind !== "complete") return write;
     captureEffects.push({ index, reads: read.value, writes: write.value });
   }
-  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes, invocations, activations } },
+  const value: BodyRoundValue = { facts: { execution, arena, origins: { writes, invocations } },
     summary: { ...summary, parameters: effects, captures: captureEffects } };
   return { kind: "complete", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] } };
 

@@ -2,11 +2,11 @@ import { admitArtifactIdentity as admitArtifact, admitBindingIdentity as admitBi
   admitStorageIdentity as admitStorage } from "./verification.js";
 import type { DependencyReasonData, SummaryIdentity } from "./contract.js";
 import { admitSummaryIdentity as admitIdentity, dependencyReasonData as reasonData, summaryKey as identifySummary, summaryPositionKey as identifyPosition } from "./summary-key.js";
-import { compareBoundActivations as compareActivations, fieldProjectionIdentityData as identifyFieldProjection } from "./relational-keys.js";
+import { fieldProjectionIdentityData as identifyFieldProjection } from "./relational-keys.js";
 import { conditionAnd as andConditions, conditionOr as orConditions, conditionEquals as equalConditions, conditionSubstitute as substituteConditions } from "./conditions.js";
 import type { ConditionAnd, ConditionOr, ConditionEquals, ConditionSubstitute } from "./contract.js";
 import type { ApplySummary, BindInitialization, StaticDeclarationKey, StaticInitializationCellOf, StaticInitializationOf, SummaryEquals } from "./contract.js";
-import type { AdmitArtifactIdentity, AdmitBindingIdentity, AdmitSelectionIdentity, AdmitStorageIdentity, AdmitSummaryIdentity, CompareBoundActivations,
+import type { AdmitArtifactIdentity, AdmitBindingIdentity, AdmitSelectionIdentity, AdmitStorageIdentity, AdmitSummaryIdentity,
   EscapeTargetKey, FieldProjectionIdentityData, SummaryPositionKey } from "./contract.js";
 import { escapeTargetKey as identifyEscapeTarget } from "./escape-key.js";
 import { applySummary as apply, projectCallFields as projectFields } from "./apply-summary.js";
@@ -30,7 +30,6 @@ export const admitBindingIdentity: AdmitBindingIdentity = admitBindings;
 export const admitSelectionIdentity: AdmitSelectionIdentity = admitSelection;
 export const fieldProjectionIdentityData: FieldProjectionIdentityData = identifyFieldProjection;
 export const admitStorageIdentity: AdmitStorageIdentity = admitStorage;
-export const compareBoundActivations: CompareBoundActivations = compareActivations;
 export const applySummary: ApplySummary = apply;
 export const bindInitialization: BindInitialization = bind;
 export const staticInitializationCellOf: StaticInitializationCellOf = readStaticCell;

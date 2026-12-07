@@ -2726,7 +2726,7 @@ test("real public Host analysis retains an omitted initializer's actual captured
   assert.equal(mutations[0].operation, "mutation");
   assert.deepEqual(mutations[0].targets, [child.facts[0].arena.contexts[0].captures[0].location]);
   assert.deepEqual(caller.facts.map(facts => facts.execution.provided), [1, 2]);
-  assert.deepEqual(caller.facts.map(facts => facts.origins.activations.length), [1, 0]);
+  assert.deepEqual(caller.mir.entries.map(entry => entry.provided).toSorted(), [1, 2]);
 });
 
 test("real public Host analysis transports a captured string replacement through its actual omitted initializer", async () => {
@@ -3531,9 +3531,10 @@ test("applied field reads follow the actual forwarded object rather than the cal
   }
   for (const [caller, callee, slot, actual] of [[forward, peek, 0, 1], [top, forward, 1, 0]]) {
     const [facts] = caller.facts;
-    const activation = facts.origins.activations.find(row => row.activation.body === callee.instance.body && row.entry === null);
-    assert.equal(activation !== undefined, true);
-    const argument = facts.arena.contexts[activation.context].arguments[slot];
+    const invocation = facts.origins.invocations.find(row => row.alternatives.some(alternative =>
+      alternative.summary.kind === "body" && alternative.summary.execution.instance.body === callee.instance.body));
+    const [applied] = invocation.alternatives;
+    const argument = facts.arena.contexts[applied.context].arguments[slot];
     assert.equal(argument.kind, "provided");
     const [bound] = facts.arena.origins[argument.origins].producers;
     assert.equal(facts.arena.producers[facts.arena.boundProducers[bound].producer].index, actual);
@@ -4454,14 +4455,10 @@ test("real public Host analysis retains one current local cell across two distin
     && block.terminator.callee.kind === "body" && children.includes(block.terminator.callee.instance.body));
   assert.equal(calls.length, 2);
   for (const block of calls) {
-    const activation = facts.origins.activations.find(row => row.point.block === block.id && row.point.statement === null);
-    assert.equal(activation !== undefined, true);
-    const capture = facts.arena.contexts[activation.context].captures[0];
-    assert.equal(capture.cell, cell.id);
-    const bound = facts.arena.boundProducers[capture.location];
-    const producer = facts.arena.producers[bound.producer];
-    assert.equal(producer.kind, "local");
-    assert.deepEqual(producer.local, source);
+    const [captured] = block.terminator.callee.captures;
+    assert.equal(captured.capture, "captured-location");
+    assert.deepEqual(captured.local, source);
+    assert.deepEqual(caller.mir.places[captured.place].base, cell.role);
   }
   const summary = result.value.index.summaries.find(summary => summary.key.kind === "body"
     && summary.key.execution.instance.body === caller.instance.body);
@@ -4756,8 +4753,6 @@ test("real public Host analysis closes a direct zero-argument scalar call throug
   assert.notEqual(callee, undefined);
   assert.notEqual(callee, caller);
   assert.equal(call.arguments.length, 0);
-  assert.equal(caller.facts.some(facts => facts.origins.activations.some(row => row.node === call.tir.node
-    && row.point.block === block.id && row.point.statement === null && sameInstance(row.activation, callee.instance))), true);
   assert.equal(result.value.index.dependencyInventory.dependencies.some(edge => edge.reason === "call"
     && sameInstance(edge.dependent.instance, caller.instance) && edge.dependent.provided === 0
     && edge.target.kind === "body" && sameInstance(edge.target.execution.instance, callee.instance)
@@ -11904,10 +11899,11 @@ test("parenthesizing a selected ordinary callable preserves the direct call and 
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";use];function;0]"));
-    const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+    const calls = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call");
+    assert.equal(calls.length, 1);
+    const [call] = calls;
     assert.equal(call.callee.kind, "direct");
     assert.equal(call.arguments.length, 1);
-    assert.equal(body.facts[0].origins.activations.length, 1);
     return { api: call.callee.resolution.decision.api.declaration, activation: call.callee.resolution.activation };
   };
   const direct = analyze("pass");

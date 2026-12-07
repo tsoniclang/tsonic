@@ -65,8 +65,9 @@ test("native code delivered to one physical formal invokes only the reached capt
   const call = body.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === occurrence.id).terminator;
   assert.equal(call.callee.kind, "indirect");
   assert.equal(call.callee.operand.kind, "place");
-  assert.equal(body.facts.every(row => row.origins.activations.some(activation => activation.node === occurrence.id
-    && activation.activation.body === row.execution.environment.formals[0].reached.instance.body)), true);
+  assert.equal(body.facts.every(row => edges.some(edge =>
+    fixture.types.executionKey(edge.dependent) === fixture.types.executionKey(row.execution)
+    && edge.target.execution.instance.body === row.execution.environment.formals[0].reached.instance.body)), true);
 });
 
 test("WT-2 publishes both bound generic callbacks and its independently reached interface implementation", async () => {

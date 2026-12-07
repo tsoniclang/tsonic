@@ -61,9 +61,9 @@ export async function checkSavedReferencePresence() {
       const applied = summary.initialization.points.find(point => point.kind === "field-need" && point.witness.via[0]?.key.execution?.instance.body === body.instance.body);
       assert.deepEqual(applied?.subject, { kind: "parameter", index: 0 }, label);
       assert.deepEqual(path(applied.path), ["part", "flag"], label);
-      const activation = read.facts[0].origins.activations.find(row => row.activation.body === body.instance.body);
-      const binding = read.facts[0].arena.contexts[activation.context].captures[storage.role.index];
-      assert.equal(read.facts[0].arena.origins[binding.origins].includesAbsence, true, label);
+      const [call] = read.mir.blocks.map(block => block.terminator).filter(row => row.kind === "call"
+        && row.callee.kind === "body" && row.callee.instance.body === body.instance.body);
+      assert.equal(call.callee.captures[storage.role.index].capture, "captured-value", label);
     }
   }
 }

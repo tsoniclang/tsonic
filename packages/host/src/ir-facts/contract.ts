@@ -44,8 +44,6 @@ export type AdmitBindingIdentity = (bindings: BindingVector, account: DataflowAc
 export type AdmitStorageIdentity = (member: MemberStorageSelection, account: DataflowAccount) => DataflowStop | null;
 export type AdmitSelectionIdentity = (selection: MemberSelection, account: DataflowAccount) => DataflowStop | null;
 export type FieldProjectionIdentityData = (member: MemberSelection) => KeyData;
-export type CompareBoundActivations = (left: BoundActivation, leftInstance: string, leftTransport: string,
-  right: BoundActivation, rightInstance: string, rightTransport: string) => number;
 
 export interface AnalysisLimits {
   readonly maximumProjectionDepth: number;
@@ -136,19 +134,9 @@ export interface InvocationFact {
 }
 
 
-export interface BoundActivation {
-  readonly node: NodeId;
-  readonly point: MirPoint;
-  readonly activation: BodyInstance;
-  readonly context: ValueContextId;
-  readonly caller: ValueContextId | null;
-  readonly entry: ArgumentTransport | null;
-}
-
 export interface OriginFacts {
   readonly writes: readonly WriteFact[];
   readonly invocations: readonly InvocationFact[];
-  readonly activations: readonly BoundActivation[];
 }
 
 

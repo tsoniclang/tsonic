@@ -1252,10 +1252,11 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   }
   const result = captureSourceBarrier({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions });
   assert.equal(result.kind, "ok");
-  const [library] = result.value.libraries.sources;
-  assert.equal(library.id, registration.reference.package);
-  assert.equal(library.declarations.length, 2);
-  const [model] = library.modules;
+  const publicDocument = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "public");
+  assert.equal(publicDocument.document.package, registration.reference.package);
+  const publicCapture = captureSingleModule(front, opened.deps, opened.program, publicDocument.document.module);
+  assert.equal(publicCapture.kind, "ok");
+  const model = publicCapture.value.publicLibraryModule;
   assert.deepEqual(model.identity, owner.document.provider);
   const [libraryRead] = model.exports;
   assert.deepEqual([libraryRead.id, libraryRead.exportName], ["ReadNative", "read"]);
@@ -1315,9 +1316,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const role = identity => ({ identity, role: "default-value" });
   const claimed = withClaims(registration.reference.package, [role(declarationRow.identity)], []);
   assert.equal(claimed.kind, "ok", JSON.stringify(claimed.diagnostics));
-  assert.deepEqual(claimed.value.libraries.sourceRoles, [
-    { identity: declarationRow.identity, role: "default-value", definition: declaration.definition },
-  ]);
+  assert.equal(claimed.value.checked.declarationSourceOf(declaration.definition).value.owner, declaration.definition);
   const crossed = withClaims(snapshot.source.input.packages.rootPackage, [role(declarationRow.identity)], []);
   assert.equal(crossed.kind, "refused");
   assert.equal(crossed.diagnostics[0].code.rendered, "TSONIC_PROVIDER_LIBRARY_INVALID");
@@ -1331,8 +1330,9 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     suspends: false, bindingDependent: false };
   const withoutCall = withClaims(registration.reference.package, [], [guarantee]);
   assert.equal(withoutCall.kind, "ok");
-  assert.equal(withoutCall.value.libraries.guarantees[0].statement, guarantee);
-  assert.equal(withoutCall.value.libraries.guarantees[0].declaration, types[1].declaration);
+  const admitted = withoutCall.value.nativeGuaranteeOf(types[1].declaration);
+  assert.equal(admitted.statement, guarantee);
+  assert.equal(admitted.declaration, types[1].declaration);
   const wrongPackage = withClaims(snapshot.source.input.packages.rootPackage, [], [guarantee]);
   assert.equal(wrongPackage.kind, "refused");
   assert.equal(wrongPackage.diagnostics[0].site.path, "/project/library.json");
@@ -1482,7 +1482,6 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.deepEqual(invocation.alternatives[0].summary, declaredSummary.key);
   assert.equal(invocation.boundaries.length, 1);
   assert.equal(callers[0].arena.boundaries[invocation.boundaries[0]].kind, "opaque-invocation");
-  assert.deepEqual(callers[0].origins.activations, []);
 
   const siblingGuarantee = { ...guarantee, identity: signatures[0].identity };
   for (const [declarations, chosenStatement] of [[[siblingGuarantee], null], [[siblingGuarantee, guarantee], guarantee]]) {
@@ -1492,7 +1491,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
     const typed = typeSourceBarrier(input, claimed.value, createAccount(input.limits.dataflow));
     assert.equal(typed.kind, "ok");
     const [selection] = typed.value.required.declared.values();
-    assert.equal(selection.guarantee, claimed.value.libraries.guarantees.find(row => row.statement === chosenStatement) ?? null);
+    assert.equal(selection.guarantee, claimed.value.nativeGuaranteeOf(chosen.tsonic.definition));
     assert.equal(selection.guarantee?.statement ?? null, chosenStatement);
     assert.equal(selection.execution.request.definition, chosen.tsonic.definition);
     const completed = analyzeHostProgram(input);
