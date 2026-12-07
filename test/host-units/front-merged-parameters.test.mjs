@@ -793,7 +793,7 @@ for (const nested of ["(Box<T>)", "Identity<Box<T>>", "Box<Identity<T>>"]) {
     assert.deepEqual(raw.types.types[proved.arguments[0]].form.value,
       { kind: "parameter", parameter: parameters[0], constraint: null, default: null });
     const retained = raw.types.types[wrapped.arguments[0]];
-    if (nested === "Box<Identity<T>>") {
+    if (nested === "Box<Identity<T>>" || nested === "(Box<T>)") {
       assert.deepEqual(retained.form.value, { kind: "parameter", parameter: parameters[1], constraint: null, default: null });
     } else {
       assert.equal(retained.authoredTypeNode, null);

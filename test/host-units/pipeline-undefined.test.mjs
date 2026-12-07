@@ -200,7 +200,8 @@ export function shadow(undefined: undefined): undefined { return undefined; }` }
   const stop = new Error("the actual intrinsic reference reader stopped");
   let reads = 0;
   const guarded = () => { reads += 1; throw stop; };
-  for (const [limit, firstRead] of [["maximumCapturedEdgesPerModule", 18], ["maximumCapturedFactsPerModule", 16]]) {
+  const callableEndWork = 9;
+  for (const [limit, firstRead] of [["maximumCapturedEdgesPerModule", 18 + callableEndWork], ["maximumCapturedFactsPerModule", 16]]) {
     for (let maximum = 0; maximum < firstRead; maximum += 1) {
       reads = 0;
       assert.deepEqual(capture(guarded, { [limit]: maximum }),

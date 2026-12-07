@@ -161,10 +161,13 @@ test("plain assignment capture admits every fact and edge before publishing its 
     return { module, result: captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, [dimension]: maximum } }, opened.program, module) };
   };
+  const callableEndWork = 9;
   const authored = 3;
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 73 + 1 + 2 * authored], ["maximumCapturedEdgesPerModule", 67 + authored]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 73 + 1 + 2 * authored],
+    ["maximumCapturedEdgesPerModule", 67 + authored + callableEndWork]]) {
     for (let maximum = 0; maximum < exact; maximum += 1) {
       const { module, result } = await run(dimension, maximum);
+      assert.equal(result.kind, "refused", `${dimension} at ${maximum}`);
       assert.deepEqual(result, { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
         limit: `front.${dimension}`, maximum, site: { kind: "file", path: "/project/src/main.ts" },
         unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })] });
@@ -191,12 +194,14 @@ test("capture refuses before the actual storage query and preserves an original 
     return { module, result: captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, [dimension]: maximum } }, guarded, module) };
   };
+  const callableEndWork = 9;
   const authoredBeforeStorage = 2;
   for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 36 + 1 + 2 * authoredBeforeStorage],
-    ["maximumCapturedEdgesPerModule", 43 + authoredBeforeStorage]]) {
+    ["maximumCapturedEdgesPerModule", 43 + authoredBeforeStorage + callableEndWork]]) {
     for (let maximum = 0; maximum < firstRead; maximum += 1) {
       reads = 0;
       const { module, result } = await run(dimension, maximum);
+      assert.equal(result.kind, "refused", `${dimension} at ${maximum}`);
       assert.deepEqual(result, { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
         limit: `front.${dimension}`, maximum, site: { kind: "file", path: "/project/src/main.ts" },
         unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })] });

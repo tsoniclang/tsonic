@@ -326,8 +326,9 @@ test("backing capture pays the SDK read and the complete evidence before publish
     } } };
   } };
   const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program));
+  const callableEndWork = 9;
   for (const [dimension, beforeRead, exact] of [
-    ["maximumCapturedFactsPerModule", 40, 42], ["maximumCapturedEdgesPerModule", 26, 40],
+    ["maximumCapturedFactsPerModule", 40, 42], ["maximumCapturedEdgesPerModule", 26 + callableEndWork, 40 + callableEndWork],
   ]) for (let maximum = beforeRead; maximum <= exact; maximum += 1) {
     reads = 0;
     const outcome = captureSingleModule(fixture.front, { ...opened.deps,
