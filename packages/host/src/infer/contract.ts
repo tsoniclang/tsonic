@@ -160,7 +160,7 @@ export interface ClosureSolveContinuation<State> {
 }
 
 export interface IteratorSolveContinuation<State> {
-  readonly resume: (answer: IteratorCallAnswer | IteratorResultAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+  readonly resume: (answer: IteratorCallAnswer | IteratorResultAnswer | MemberRuleAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 }
 
 export interface ClassSelectionSolveContinuation<State> {

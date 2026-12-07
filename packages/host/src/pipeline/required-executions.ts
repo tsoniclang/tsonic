@@ -649,7 +649,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const { qualified, origin } = proof;
       const { request, selection, endpoint } = qualified;
       if (selection.role !== role || selection.access !== access || selection.occurrence.body !== at.body || selection.occurrence.node !== at.node
-        || selection.operand.body !== at.body || selection.operand.node !== original.expression.id || proof.receiver !== ready.inventory.receiver
+        || !("operand" in selection) || selection.operand.body !== at.body || selection.operand.node !== original.expression.id || proof.receiver !== ready.inventory.receiver
         || (endpoint.role === "api-body" ? endpoint.body === null : endpoint.role !== "api-signature" || endpoint.body !== null)
         || origin.request !== qualified.unit || origin.position.kind !== "result"
         || request.bindings.kind !== "instantiated" || proof.signatureId !== application.signature)
@@ -732,7 +732,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
           memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
         operation.execution, body, at, loop, acquire, (role, request, signature, site, scope, method, application) => {
-          const target = retainDeclared(request, 0, signature, site, scope, method, "iterator", application);
+          const target = retainDeclared(request, 0, signature, site, scope, method, typeof role === "string" ? "iterator" : "getter", application);
           return target === null ? accountFailure(account) ?? fail("A declared iterator requires its selected entry.")
             : recordDispatch(at, role, target, signature);
         },
@@ -872,7 +872,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         firstEntryPlacement ??= edge.at;
         ++entryPlacementCount;
       }
-      const role = edge.reason === "dispatch" ? "method" : edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter"
+      const role = edge.reason === "dispatch" ? "method" : typeof edge.reason !== "string" || edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter"
         || edge.reason === "acquire" || edge.reason === "next" || edge.reason === "close" ? edge.reason : null;
       if (role === null) continue;
       const read = discoveredDispatch(account, edge.dependent, edge.at, role);

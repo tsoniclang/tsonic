@@ -12,6 +12,7 @@ import {
   projectRead, projectRecord, projectRows,
 } from "./program-values.js";
 import { prepareCallee, prepareIndirectCallee, prepareMirAccessorCallee, prepareSelection, prepareTypedOperation, prepareVirtualCallee } from "./instantiate-phase.js";
+import { prepareIteratorCall } from "./instantiate-iterator.js";
 
 export function projectMirBody(scan: ProjectionInventory, body: MirBody, rewrite: TypeReferenceRewrite, at: string):
   ProjectionResult<MirBody> {
@@ -37,6 +38,7 @@ export function projectMirBody(scan: ProjectionInventory, body: MirBody, rewrite
     indirectCallee: value => finishProjection(scan, prepareIndirectCallee(scan, value), rewrite),
     virtualCallee: value => finishProjection(scan, prepareVirtualCallee(scan, value), rewrite),
     accessorCallee: value => finishProjection(scan, prepareMirAccessorCallee(scan, value), rewrite),
+    iteratorCall: value => finishProjection(scan, prepareIteratorCall(scan, () => value), rewrite),
   };
 
   const keyWork: MirConstantKeyWork<InstantiationStop, MirCopyRefusal<InstantiationStop>> = {

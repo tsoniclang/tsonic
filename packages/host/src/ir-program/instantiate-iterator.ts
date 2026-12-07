@@ -8,7 +8,7 @@ import type { ProjectionInventory } from "./program-values.js";
 
 type SelectedIteration = Extract<TypedIteration, { readonly role: "iterator" }>;
 
-function prepareIteratorCall(scan: ProjectionInventory, read: () => IteratorCallDecision): PreparedPhase<IteratorCallDecision> {
+export function prepareIteratorCall(scan: ProjectionInventory, read: () => IteratorCallDecision): PreparedPhase<IteratorCallDecision> {
   return paidPhase(scan, 3, () => {
     const call = read();
     return withPlan(prepareEndpoint(scan, () => call.endpoint, "image"), endpoint => {
@@ -22,7 +22,7 @@ function prepareIteratorCall(scan: ProjectionInventory, read: () => IteratorCall
 }
 
 function prepareCalls(scan: ProjectionInventory, read: () => IteratorDecision): PreparedPhase<IteratorDecision> {
-  return paidPhase(scan, 4, () => {
+  return paidPhase(scan, 5, () => {
     const calls = read();
     return withPlan(typePhase(scan, calls.receiver), receiver => {
       const close = deferProjection(scan, () => {
@@ -34,9 +34,18 @@ function prepareCalls(scan: ProjectionInventory, read: () => IteratorDecision): 
             ({ kind: "copied", value: image => ({ optional, call: call(image) }) }));
         });
       });
+      const reads = deferProjection(scan, () => {
+        const paid = inventoryFields(scan, 1);
+        if (paid !== null) return { kind: "refused", stop: paid };
+        return { kind: "copied", value: prepareProjectionRows(scan, calls.reads, read => paidPhase(scan, 3, () => {
+          const { arm, member, getter } = read();
+          return withPlan(withOptionalPlan(getter, entry => prepareIteratorCall(scan, () => entry)), application =>
+            ({ kind: "copied", value: image => ({ arm, member, getter: application(image) }) }));
+        })) };
+      });
       const next = deferProjection(scan, () => prepareIteratorCall(scan, () => calls.next));
       const acquire = deferProjection(scan, () => prepareIteratorCall(scan, () => calls.acquire));
-      return { kind: "copied", value: image => ({ receiver: receiver(image), acquire: acquire(image), next: next(image), close: close(image) }) };
+      return { kind: "copied", value: image => ({ receiver: receiver(image), acquire: acquire(image), next: next(image), reads: reads(image), close: close(image) }) };
     });
   });
 }

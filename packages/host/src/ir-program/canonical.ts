@@ -3,7 +3,7 @@ import type {
   ConstantRecord, ModuleBodies, ResolvedExternalEntry, SignatureRecord,
 } from "./contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
-import type { BodyFacts, BodyObservations, MetadataRecord, Summary, SummaryKey } from "../ir-facts/contract.js";
+import type { BodyFacts, BodyObservations, ExecutionDependency, MetadataRecord, Summary, SummaryKey } from "../ir-facts/contract.js";
 import type { TirBody, TirModule } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { BodyInstance, Execution } from "../ir-types/contract.js";
@@ -114,8 +114,12 @@ function projectIndex(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, 
       const edges = projectRows(scan, dependencies, read => projectRecord(scan, 4, () => {
         const row = read();
         return followingProjection(executionImage(row.dependent), dependent =>
-          followingProjection(keyImage(row.target), target =>
-            copiedProjection({ dependent, at: row.at, reason: row.reason, target })));
+          followingProjection(keyImage(row.target), (target): ProjectionResult<ExecutionDependency> => {
+            const at = row.at;
+            const reason = row.reason;
+            if (typeof reason === "string") return copiedProjection({ dependent, at, reason, target });
+            return projectRecord(scan, 2, () => copiedProjection({ dependent, at, reason: { arm: reason.arm, member: reason.member }, target }));
+          }));
       }));
       if (edges.kind === "refused") return edges;
       return copiedProjection({ operations: mapped.value, dependencies: edges.value, components });

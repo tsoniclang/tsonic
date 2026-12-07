@@ -36,4 +36,5 @@ export const isMirCompletionControl: IsMirCompletionControl = isCompletionContro
 export const transferMirCompletion: TransferMirCompletion = transferCompletion;
 export const prepareMirExecutionGraph: PrepareMirExecutionGraph = prepareExecutionGraph;
 export const mirDispatchRoleOf: MirDispatchRoleOf = callee => callee.kind === "virtual" ? "method"
+  : callee.kind === "iterator" ? callee.role
   : callee.kind === "accessor" && callee.endpoint.role === "api-body" ? callee.role : null;

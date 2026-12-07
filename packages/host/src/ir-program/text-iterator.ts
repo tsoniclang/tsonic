@@ -2,7 +2,7 @@ import type { HirIteratorRead, HirIteratorResultArm } from "../ir-hir/contract.j
 import type { IteratorCallDecision, IteratorDecision } from "../ir-infer/contract.js";
 import { textHirCallableEndpoint } from "./text-core.js";
 import { textBindingVector } from "./text-types.js";
-import { boolean, deferred, field, numericIdentity, record, text, textItemNodeRef, token } from "./text-values.js";
+import { boolean, deferred, field, numeric, numericIdentity, record, sequence, text, textItemNodeRef, token } from "./text-values.js";
 import type { TextWork } from "./text-values.js";
 
 function textCall(value: IteratorCallDecision): TextWork {
@@ -18,6 +18,10 @@ export function textIteratorCalls(value: IteratorDecision): TextWork {
     field("receiver", numericIdentity("t", value.receiver)),
     field("acquire", textCall(value.acquire)),
     field("next", textCall(value.next)),
+    field("reads", sequence(value.reads, row => deferred(row, () => record("IteratorReadDecision", [
+      field("arm", numeric(row.arm)), field("member", text(row.member)),
+      field("getter", row.getter === null ? token("null") : textCall(row.getter)),
+    ])))),
     field("close", value.close === null ? token("null") : textClose(value.close)),
   ]));
 }

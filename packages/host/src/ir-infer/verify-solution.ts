@@ -1,7 +1,7 @@
 import type { Violation } from "../diag/contract.js";
 import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
-import type { HirCallableEndpoint, HirIteratorCall } from "../ir-hir/contract.js";
+import type { HirCallableEndpoint, HirIteratorCall, HirIteratorRead, HirIteratorResultArm } from "../ir-hir/contract.js";
 import type { IteratorCallRequest } from "./contract.js";
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
@@ -12,7 +12,7 @@ import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, checkedExecutionChannelsOf, checkedPromiseCompletionOf, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { bindingVectorKey, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   nativeCarrierOf, nativeCoalescingResultOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumHasArm, optionalValueDomainOf,
-  nativeStringConcatenationOf, sameNativeCallableAbi, signatureRequestKey } from "../ir-types/index.js";
+  memberTypeRequestData, nativeStringConcatenationOf, sameNativeCallableAbi, signatureRequestKey } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { integerArgumentFitOf, integerEmbeddingMatches, isIntegerArgumentFit } from "./embedding.js";
 import { printDocument } from "./print.js";
@@ -88,6 +88,51 @@ function iterationReferences(input: InferVerificationInput, constraint: Protocol
   };
   call(acquire, decision.acquire, "acquire");
   call(next, decision.next, "next");
+  let reached = 0;
+  function memberRead(arm: HirIteratorResultArm, position: number, role: "done" | "value", original: HirIteratorRead | null): void {
+    if (original === null) return;
+    const selected = decision.reads[reached];
+    const proof = ready?.reads[reached++];
+    const fail = () => emit(output, "endpoint-agreement", site, "iteration result " + role);
+    if (proof === undefined || ready === null || selected === undefined || selected.arm !== position || selected.member !== role
+      || !ordinal(proof.ordinal)) return fail();
+    const source = proof.input;
+    const entry = proof.inventory.members[proof.ordinal];
+    if (source.subject.next !== ready.next || source.subject.arm !== position || source.subject.member !== role
+      || source.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node
+      || source.original !== original || source.receiver !== arm.type || proof.inventory.receiver !== arm.type
+      || proof.inventory.completeness.kind !== "complete" || entry?.key.kind !== "text" || entry.key.value !== role
+      || !entry.readOrigins.some(origin => origin.kind === "declared" && origin.declaration === original.declaration.owner)) return fail();
+    if (proof.kind === "property") {
+      const answer = proof.answer;
+      if (selected.getter !== null || entry.kind !== "property" || answer.error !== null || answer.request.access !== "read" || answer.value.access !== "read"
+        || answer.request.receiver !== arm.type || answer.request.member !== proof.ordinal || answer.value.read !== original.type
+        || answer.origin.position.kind !== "result" || answer.origin.request.query !== "memberTypeOf"
+        || encodeKey(answer.origin.request.key) !== encodeKey(memberTypeRequestData(answer.request))) fail();
+    } else {
+      const getter = proof.getter;
+      const qualified = getter.qualified;
+      const selection = qualified.selection;
+      const signature = getter.signature;
+      if (entry.kind !== "accessor" || !("result" in selection) || selection.result !== source.subject || selection.ordinal !== proof.ordinal
+        || selection.origins !== entry.readOrigins || selection.key !== entry.key || selection.receiver !== arm.type || getter.receiver !== arm.type
+        || selection.occurrence !== source.occurrence || selection.role !== "getter" || selection.access !== "read"
+        || qualified.endpoint.declaration !== original.declaration.owner || !actualEndpoint(input, qualified.endpoint, endpoints)
+        || qualified.request.bindings.kind !== "instantiated" || selected.getter === null || selected.getter.signature !== getter.signatureId
+        || callableEndpointKey(selected.getter.endpoint) !== callableEndpointKey(qualified.endpoint)
+        || bindingVectorKey(selected.getter.bindings) !== bindingVectorKey(qualified.request.bindings.bindings)
+        || qualified.request.definition !== qualified.endpoint.declaration
+        || qualified.request.endpoint !== qualified.endpoint.role || getter.origin.position.kind !== "result"
+        || getter.origin.request !== qualified.unit || qualified.unit.query !== "declaredSignatureOf"
+        || encodeKey(qualified.unit.key) !== signatureRequestKey(qualified.request) || input.types.signatures[getter.signatureId] !== signature
+        || signature.declaration !== qualified.endpoint.declaration || signature.parameters.length !== 0 || signature.result !== original.type) fail();
+    }
+  }
+  for (const [position, arm] of iteration.mechanism.execution.resultArms.entries()) {
+    memberRead(arm, position, "done", arm.done.kind === "read" ? arm.done.member : null);
+    memberRead(arm, position, "value", arm.value);
+  }
+  if (reached !== ready?.reads.length || reached !== decision.reads.length) emit(output, "endpoint-agreement", site, "iteration result inventory");
   if (close.kind === "none" || decision.close === null) {
     if (close.kind !== "none" || decision.close !== null || ready?.close != null) emit(output, "endpoint-agreement", site, "close");
   } else {

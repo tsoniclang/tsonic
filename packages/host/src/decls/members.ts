@@ -1,5 +1,6 @@
 import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
-import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
+import type { DefId, ItemNodeRef, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { AccessorArmRequest, IteratorResultSubject } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
   readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
@@ -140,29 +141,24 @@ function declarationNode(deps: DeclsDeps, declaration: DefId, unit: UnitRequest)
   return node;
 }
 
-export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) => {
-  const deps = input.declarations;
-  const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
-  const stopped = (stop: NonNullable<ReturnType<typeof admit>>) => {
-    const prior = typePublicationRefusalOf(deps.typeWork);
-    return prior?.kind === "refused" ? prior : refuseTypeConstruction(deps.typeWork, stop, selection.origin, unit);
-  };
-  const first = admit(1, 1);
-  if (first !== null) return stopped(first);
+type AccessorAdmission = (work?: number, retained?: number) => TypePublicationStop | null;
+
+function authoredAccessorDefinition<Marker>(input: MemberQualificationDeps<Marker>,
+  selection: Extract<AccessorArmRequest, { readonly operand: NodeRef }>, admit: AccessorAdmission): DefId | TypePublicationStop {
   const { occurrence, operand, access, role } = selection;
   const sourceWork = admit(2 + occurrence.body.length + operand.body.length, 1);
-  if (sourceWork !== null) return stopped(sourceWork);
+  if (sourceWork !== null) return sourceWork;
   const node = input.nodeOf({ kind: "body", value: occurrence });
   if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression" || node.id !== occurrence.node || node.origin !== selection.origin
     || occurrence.body !== operand.body || (role === "getter" ? access === "write" : access === "read"))
     throw new TypeError("decls: an accessor needs the exact checked occurrence and reached role");
   const receiverWork = admit(1, 1);
-  if (receiverWork !== null) return stopped(receiverWork);
+  if (receiverWork !== null) return receiverWork;
   const receiver = input.nodeOf({ kind: "body", value: operand });
   if (receiver === null || receiver.id !== operand.node || node.expression !== receiver || node.questionDotToken !== null)
     throw new TypeError("decls: an accessor needs its actual original receiver operand");
   const selectorWork = admit(3);
-  if (selectorWork !== null) return stopped(selectorWork);
+  if (selectorWork !== null) return selectorWork;
   const checked = node.tsonic;
   if (access === "read" ? checked.role !== "value" : checked.role !== "assignment-target" || checked.access !== access)
     throw new TypeError("decls: an accessor cannot borrow a different checked access mode");
@@ -171,7 +167,7 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     throw new TypeError("decls: an accessor requires its actual checked member selector");
   if (node.kind === "ElementAccessExpression") {
     const keyWork = admit(2 + occurrence.body.length, 2);
-    if (keyWork !== null) return stopped(keyWork);
+    if (keyWork !== null) return keyWork;
     const original = node.argumentExpression;
     if (input.nodeOf({ kind: "body", value: { body: occurrence.body, node: original.id } }) !== original)
       throw new TypeError("decls: a named bracket accessor needs its exact checked key operand");
@@ -185,9 +181,9 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     return null;
   };
   const selector = checkSelector(nameKey);
-  if (selector !== null) return stopped(selector);
+  if (selector !== null) return selector;
   const armWork = admit(2);
-  if (armWork !== null) return stopped(armWork);
+  if (armWork !== null) return armWork;
   let originals: readonly MemberOrigin[];
   if (role === "getter") {
     const origins = checked.role === "value" || checked.role === "assignment-target" ? checked.origins : null;
@@ -202,16 +198,82 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     if (base.kind !== "receiver" || base.node !== operand.node || step?.kind !== "member")
       throw new TypeError("decls: a setter needs the actual checked receiver and member step");
     const stepWork = admit(2);
-    if (stepWork !== null) return stopped(stepWork);
+    if (stepWork !== null) return stepWork;
     const writeSelector = checkSelector(step.key);
-    if (writeSelector !== null) return stopped(writeSelector);
+    if (writeSelector !== null) return writeSelector;
     originals = step.origins;
   }
   const originalWork = admit();
-  if (originalWork !== null) return stopped(originalWork);
+  if (originalWork !== null) return originalWork;
   const actual = originals.length === 1 ? originals[0] : undefined;
   if (actual?.kind !== "declared") throw new TypeError("decls: an accessor needs one actual original declared arm");
-  const definition = actual.declaration;
+  return actual.declaration;
+}
+
+function iteratorAccessorDeclaration<Marker>(input: MemberQualificationDeps<Marker>,
+  selection: Extract<AccessorArmRequest, { readonly result: IteratorResultSubject }>, admit: AccessorAdmission): ItemNodeRef | TypePublicationStop {
+  const start = admit(3);
+  if (start !== null) return start;
+  const { occurrence, result } = selection;
+  const lookup = admit(6 + occurrence.body.length, 1);
+  if (lookup !== null) return lookup;
+  const loop = input.nodeOf({ kind: "body", value: occurrence });
+  if (loop?.kind !== "ForOfStatement" || loop.id !== occurrence.node || loop.origin !== selection.origin || loop.awaitModifier !== null
+    || selection.role !== "getter" || selection.access !== "read")
+    throw new TypeError("decls: an iterator getter needs the original selected synchronous loop");
+  const captured = loop.tsonic.iteration;
+  if (captured.kind !== "available" || captured.value.mechanism.kind !== "synchronous-iterator-protocol"
+    || captured.value.mechanism.execution.kind !== "selected")
+    throw new TypeError("decls: an iterator getter needs its original checked next call");
+  const checked = captured.value.mechanism.execution;
+  const receipt = admit(13);
+  if (receipt !== null) return receipt;
+  const next = result.next;
+  const evidence = next.kind === "iterator-result" ? next.request : next;
+  const qualified = evidence.call;
+  const source = qualified.selection;
+  const at = source.occurrence;
+  const identity = admit(2 + at.body.length + occurrence.body.length);
+  if (identity !== null) return identity;
+  if (source.role !== "next" || at.body !== occurrence.body || at.node !== occurrence.node
+    || qualified.original !== checked.next || evidence.error !== null || evidence.origin.request !== qualified.unit
+    || evidence.origin.position.kind !== "result" || next.signature !== readSignature(input.declarations.types, checked.next.signature))
+    throw new TypeError("decls: an iterator getter requires the completed next of that loop");
+  const slot = admit(5);
+  if (slot !== null) return slot;
+  const position = result.arm;
+  const arm = Number.isSafeInteger(position) && position >= 0 ? checked.resultArms[position] : undefined;
+  const member = result.member;
+  if (arm === undefined || arm.type !== selection.receiver || member !== "done" && member !== "value")
+    throw new TypeError("decls: an iterator getter needs its own selected result alternative");
+  const access = admit(4);
+  if (access !== null) return access;
+  const done = member === "done" ? arm.done : null;
+  const read = done === null ? arm.value : done.kind === "read" ? done.member : null;
+  const key = selection.key;
+  if (read === null || key.kind !== "text")
+    throw new TypeError("decls: an iterator getter needs an actual read in its selected result alternative");
+  const name = key.value;
+  const keyWork = admit(name.length + member.length);
+  if (keyWork !== null) return keyWork;
+  if (name !== member) throw new TypeError("decls: an iterator getter cannot borrow the other result member");
+  return read.declaration;
+}
+
+export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) => {
+  const deps = input.declarations;
+  const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
+  const stopped = (stop: NonNullable<ReturnType<typeof admit>>) => {
+    const prior = typePublicationRefusalOf(deps.typeWork);
+    return prior?.kind === "refused" ? prior : refuseTypeConstruction(deps.typeWork, stop, selection.origin, unit);
+  };
+  const first = admit(1, 1);
+  if (first !== null) return stopped(first);
+  const original = "operand" in selection ? authoredAccessorDefinition(input, selection, admit)
+    : iteratorAccessorDeclaration(input, selection, admit);
+  if (typeof original !== "string" && "kind" in original) return stopped(original);
+  const definition = typeof original === "string" ? original : original.owner;
+  const role = selection.role;
   const offeredOrigins = selection.origins;
   let found = false;
   for (let position = 0; position < offeredOrigins.length; ++position) {
@@ -232,7 +294,8 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   const declarationRead = admit(1 + definition.length);
   if (declarationRead !== null) return stopped(declarationRead);
   const declarationRef = input.declarationSourceOf(definition);
-  if (declarationRef?.kind !== "item" || declarationRef.value.owner !== definition)
+  if (declarationRef?.kind !== "item" || declarationRef.value.owner !== definition
+    || typeof original !== "string" && declarationRef.value.node !== original.node)
     throw new TypeError("decls: an accessor needs its actual qualified declaration");
   const declaration = input.nodeOf(declarationRef);
   if (declaration === null || declaration.id !== declarationRef.value.node

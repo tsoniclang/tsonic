@@ -1,13 +1,14 @@
 import type { NodeRef } from "../ids/contract.js";
-import type { Execution } from "../ir-types/contract.js";
+import type { Execution, IteratorCallRole, IteratorReadRole } from "../ir-types/contract.js";
 import type { SummaryKey } from "./relations-data.js";
 
-export type DeclaredExecutionRole = "call" | "getter" | "setter" | "acquire" | "next" | "close";
+export type DeclaredExecutionRole = "call" | "getter" | "setter" | IteratorCallRole | IteratorReadRole;
+export type ExecutionDependencyReason = DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "code" | "protocol";
 
 export interface ExecutionDependency {
   readonly dependent: Execution;
   readonly at: NodeRef;
-  readonly reason: DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "code" | "protocol";
+  readonly reason: ExecutionDependencyReason;
   readonly target: SummaryKey;
 }
 

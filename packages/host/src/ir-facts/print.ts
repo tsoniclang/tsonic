@@ -836,7 +836,11 @@ const dependencyComponent = (writer: Writer, value: DependencyComponent): void =
     ["dependencies", () => sequence(writer, value.dependencies, item => scalar(writer, item))]]);
 const executionDependency = (writer: Writer, value: ExecutionDependency): void => record(writer, "ExecutionDependency", [
   ["dependent", () => execution(writer, value.dependent)], ["at", () => nodeRef(writer, value.at)],
-  ["reason", () => scalar(writer, value.reason)], ["target", () => summaryKey(writer, value.target)],
+  ["reason", () => {
+    const reason = value.reason;
+    if (typeof reason === "string") scalar(writer, reason);
+    else record(writer, "IteratorReadRole", [["arm", () => scalar(writer, reason.arm)], ["member", () => scalar(writer, reason.member)]]);
+  }], ["target", () => summaryKey(writer, value.target)],
 ]);
 const dependencyInventory = (writer: Writer, value: DependencyInventory): void => record(writer, "DependencyInventory", [
   ["operations", () => sequence(writer, value.operations, item => summaryKey(writer, item))],

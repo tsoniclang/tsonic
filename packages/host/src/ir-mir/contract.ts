@@ -13,9 +13,9 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, IteratorCallRole, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
-import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { InferenceDeclaration, IteratorCallDecision, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { FailureKind } from "../ir-infer/contract.js";
@@ -250,10 +250,11 @@ export type MirCallee =
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: TirIndirectCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
   | MirAccessorCallee
+  | { readonly kind: "iterator"; readonly role: IteratorCallRole; readonly selection: IteratorCallDecision }
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
-export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | null;
+export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | IteratorCallRole | null;
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge
 // or protocol step, and has one representation:
@@ -504,6 +505,7 @@ export interface MirCopyOps<Stop extends object, Failure extends MirCopyRefusal<
   readonly callee: (value: ResolvedCallee) => MirCopyResult<ResolvedCallee, Failure>;
   readonly indirectCallee: (value: TirIndirectCallee) => MirCopyResult<TirIndirectCallee, Failure>;
   readonly virtualCallee: (value: TirVirtualCallee) => MirCopyResult<TirVirtualCallee, Failure>;
+  readonly iteratorCall: (value: IteratorCallDecision) => MirCopyResult<IteratorCallDecision, Failure>;
   readonly accessorCallee: (value: MirAccessorCallee) => MirCopyResult<MirAccessorCallee, Failure>;
 }
 export type MirConstantOf = (prior: ConstId) => ConstId;

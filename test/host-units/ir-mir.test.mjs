@@ -19,8 +19,119 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkNativeArrayVerification, nativeArrayInitialization } from "./fixtures/native-array-initialization.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { selectedMirOwner } from "./fixtures/front/selected-mir.mjs";
 
 test("staged native array verification rejects an incomplete or crossed backing", checkNativeArrayVerification);
+
+test("decoded MIR iterator callees preserve each actual method but cannot execute at another call site", async () => {
+  const { selected, lower } = await selectedMirOwner(`
+    interface Value {done:false; value:boolean} interface End {done:true; value:undefined}
+    interface Cursor {next():Value|End; return?():End} interface Stream {[Symbol.iterator]():Cursor}
+    export function consume(stream:Stream):boolean {for(const value of stream){return value;} return false;}
+    function echo(flag:boolean):boolean {return flag;}
+    export function plain(flag:boolean):boolean {return echo(flag);}
+  `, ["consume", "plain"]);
+  const loop = selected("consume").root.statements.nodes.find(row => row.kind === "ForOfStatement");
+  assert.equal(loop.tsonic.role, "iterator");
+  const { body, context } = lower("plain");
+  const block = body.blocks.find(row => row.terminator.kind === "call");
+  assert.equal(block.terminator.callee.kind, "direct");
+  for (const role of ["acquire", "next", "close"]) {
+    const calls = loop.tsonic.calls;
+    const selection = role === "close" ? calls.close.call : calls[role];
+    const callee = { kind: "iterator", role, selection };
+    const crossed = { ...body, blocks: body.blocks.map(row => row === block ? { ...row, terminator: { ...row.terminator, callee } } : row) };
+    const text = product.printMir(crossed);
+    const decoded = product.parseMir(text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(product.printMir(decoded.value), text);
+    assert.deepEqual(decoded.value.blocks[block.id].terminator.callee, callee);
+    const result = product.verifyMir(decoded.value, context);
+    assert.equal(result.kind, "complete");
+    assert.equal(result.violations.some(row => row.rule === "operation-selected" && row.site.block === block.id), true, role);
+  }
+});
+
+test("iterator next and close require their own saved acquisition across equal-typed nested loops", async () => {
+  const owner = await selectedMirOwner(`
+    interface Value {done:false; value:boolean} interface End {done:true; value:undefined}
+    interface Cursor {next():Value|End; return():End} interface Stream {[Symbol.iterator]():Cursor}
+    export function pair(left:Stream,right:Stream,flag:boolean):boolean {
+      for (const first of left) { for (const second of right) { return flag; } } return flag;
+    }`, ["pair"]);
+  const context = owner.verification("pair");
+  const tir = context.source;
+  const [outer, returned] = tir.root.statements.nodes;
+  const [inner] = outer.statement.statements.nodes;
+  assert.equal(outer.tsonic.role, "iterator");
+  assert.equal(inner.tsonic.role, "iterator");
+  const locals = tir.params.map((formal, index) => {
+    const { local, passing } = formal.tsonic;
+    return { id: index, storage: tir.locals[local.local].storage, role: { kind: "parameter", index },
+      mode: passing, source: local, origin: formal.origin };
+  });
+  const places = locals.map(local => ({ id: local.id, storage: local.storage, base: { kind: "local", local: local.id }, origin: local.origin }));
+  const blocks = [];
+  const site = node => ({ tir: { body: tir.body, node: node.id }, origin: node.origin });
+  const emit = (loop, role, receiver) => {
+    const selection = role === "close" ? loop.tsonic.calls.close.call : loop.tsonic.calls[role];
+    const storage = context.types.signatures[selection.signature].result;
+    const destination = role === "close" ? null : places.length;
+    if (destination !== null) {
+      locals.push({ id: destination, storage, role: { kind: "temporary" }, mode: "local", source: null, origin: loop.origin });
+      places.push({ id: destination, storage, base: { kind: "local", local: destination }, origin: loop.origin });
+    }
+    const id = blocks.length;
+    const statements = destination === null ? [] : [{ ...site(loop), kind: "storage-live", local: destination }];
+    blocks.push({ id, ...site(loop), statements, terminator: { ...site(loop), kind: "call", callee: { kind: "iterator", role, selection },
+      receiver: { kind: "place", place: receiver }, arguments: [], destination, next: id + 1, unwind: { kind: "escape" }, step: null } });
+    return destination;
+  };
+  const outerCursor = emit(outer, "acquire", 0);
+  emit(outer, "next", outerCursor);
+  const innerCursor = emit(inner, "acquire", 1);
+  emit(inner, "next", innerCursor);
+  emit(inner, "close", innerCursor);
+  emit(outer, "close", outerCursor);
+  blocks.push({ ...site(returned), id: blocks.length, statements: [],
+    terminator: { ...site(returned), kind: "return", value: { kind: "place", place: 2 } } });
+  const image = { body: tir.body, bindings: tir.bindings, result: tir.completion, locals, places, constants: [], blocks,
+    entries: [{ provided: 3, block: 0 }] };
+  assert.equal(places[innerCursor].storage, places[outerCursor].storage);
+  const verify = candidate => {
+    const parsed = product.parseMir(product.printMir(candidate));
+    assert.equal(parsed.kind, "parsed");
+    const result = product.verifyMir(parsed.value, context);
+    assert.equal(result.kind, "complete");
+    return result.violations;
+  };
+  assert.deepEqual(verify(image), []);
+  for (const [id, peer] of [[0, 1], [2, 0]]) {
+    const crossed = blocks.map(row => row.id !== id ? row : { ...row,
+      terminator: { ...row.terminator, receiver: { kind: "place", place: peer } } });
+    assert.equal(verify({ ...image, blocks: crossed }).some(row => row.rule === "operation-selected" && row.site.block === id), true,
+      `authored iterable at block ${id}`);
+  }
+  for (const [id, peer] of [[1, innerCursor], [3, outerCursor], [4, outerCursor], [5, innerCursor]]) {
+    const crossed = blocks.map(row => row.id !== id ? row : { ...row,
+      terminator: { ...row.terminator, receiver: { kind: "place", place: peer } } });
+    assert.equal(verify({ ...image, blocks: crossed }).some(row => row.rule === "call-receiver-exact" && row.site.block === id), true, `role at block ${id}`);
+  }
+  const replace = { ...site(inner), kind: "assign", place: innerCursor, value: { kind: "use", operand: { kind: "place", place: outerCursor } }, step: null };
+  const overwritten = blocks.map(row => row.id === 3 ? { ...row, statements: [...row.statements, replace] } : row);
+  assert.equal(verify({ ...image, blocks: overwritten }).some(row => row.rule === "receiver-stable" && row.site.block === 2), true);
+  const duplicate = blocks.map(row => row.id === 2 ? { ...row, ...site(outer),
+    terminator: { ...row.terminator, ...site(outer), callee: blocks[0].terminator.callee } } : row);
+  const missing = verify({ ...image, blocks: duplicate });
+  assert.equal(missing.some(row => row.rule === "effect-site-unique" && row.site.block === 2), true);
+  assert.equal(missing.some(row => row.rule === "call-receiver-exact" && row.site.block === 3), true);
+  for (const [id, consumer] of [[0, 1], [2, 3]]) {
+    const converged = blocks.map(row => row.id !== id ? row : { ...row,
+      terminator: { ...row.terminator, unwind: { kind: "handler", target: consumer, exception: null } } });
+    assert.equal(verify({ ...image, blocks: converged }).some(row => row.rule === "call-receiver-exact" && row.site.block === consumer),
+      true, `failed acquisition at block ${id}`);
+  }
+});
 
 test("MIR stages a native array through its actual extent, allocation and completion boundaries", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

@@ -20,16 +20,21 @@ export async function selectedMirOwner(source, entries) {
   const interner = checked.value.types;
   const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
-  return { selected, lower(name) {
+  function verification(name) {
     const tir = selected(name);
     const key = instanceKey({ body: tir.body, bindings: tir.bindings });
     const { provided } = typed.value.required.entriesByInstance.get(key);
-    const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
-    const lowered = lowerToMir(lowerMirDeps({ defs, interner, lowering: input.limits.lowering }, unit), tir, [], provided);
-    assert.equal(lowered.kind, "ok");
-    const context = { source: tir, types: viewTypes(interner), limits: input.limits.mirVerification, requiredEntries: provided,
+    return { source: tir, types: viewTypes(interner), limits: input.limits.mirVerification, requiredEntries: provided,
       selectedNativeFacts: input.snapshot.nativeFacts, declarationOf: typed.value.declarationOf,
       bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner, bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
+  }
+  return { selected, verification, lower(name) {
+    const context = verification(name);
+    const tir = context.source;
+    const key = instanceKey({ body: tir.body, bindings: tir.bindings });
+    const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+    const lowered = lowerToMir(lowerMirDeps({ defs, interner, lowering: input.limits.lowering }, unit), tir, [], context.requiredEntries);
+    assert.equal(lowered.kind, "ok");
     assert.deepEqual(verifyMir(lowered.value, context), { kind: "complete", violations: [] });
     return { body: lowered.value, context };
   } };

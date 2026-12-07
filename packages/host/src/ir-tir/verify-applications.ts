@@ -940,7 +940,7 @@ export function verifyReachedAccessor<Stop extends object>(input: TirSemanticVer
   const { qualified, origin } = proof;
   const { selection, request } = qualified;
   if (selection.role !== role || selection.access !== access || selection.occurrence.body !== at.body
-    || selection.occurrence.node !== at.node || selection.operand.body !== operand.body || selection.operand.node !== operand.node
+    || selection.occurrence.node !== at.node || !("operand" in selection) || selection.operand.body !== operand.body || selection.operand.node !== operand.node
     || proof.receiver !== receiver || origin.position.kind !== "result" || origin.request !== qualified.unit
     || request.bindings.kind !== "instantiated" || application.signature !== proof.signatureId)
     return invalid();

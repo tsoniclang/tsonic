@@ -6791,10 +6791,25 @@ test("selected iterator verifies the exact calls and each reached result arm in 
             if (proof.kind === "iterator-result") assert.equal(proof.request === selected.answer, true);
           }
           assert.equal(publication.iteratorCallsOf({ ...at, node: loop.expression.id }), null);
-          if (crossed !== "ready-role" && crossed !== "ready-unit") return step;
+          const members = actual.resultArms.flatMap((arm, position) => [
+            ...(arm.done.kind === "read" ? [[position, "done", arm.done.member]] : []),
+            ...(arm.value === null ? [] : [[position, "value", arm.value]]),
+          ]);
+          assert.equal(evidence.reads.length, members.length);
+          members.forEach(([arm, role, original], index) => {
+            const read = evidence.reads[index];
+            assert.equal(read.kind, "property");
+            assert.equal(read.input.subject.next === evidence.next, true);
+            assert.deepEqual([read.input.subject.arm, read.input.subject.member], [arm, role]);
+            assert.equal(read.input.original === original, true);
+            assert.equal(read.answer.value.read, original.type);
+            assert.equal(read.answer.request.member, read.ordinal);
+          });
+          if (crossed !== "ready-role" && crossed !== "ready-unit" && crossed !== "ready-read") return step;
           const iteratorCallsOf = occurrence => {
             const calls = publication.iteratorCallsOf(occurrence);
             if (calls === null) return null;
+            if (crossed === "ready-read") return { ...calls, reads: [...calls.reads].reverse() };
             if (crossed === "ready-role") return { ...calls, next: calls.acquire };
             const peer = calls.close.kind === "iterator-result" ? calls.close.request : calls.close;
             const next = calls.next;
@@ -6807,6 +6822,13 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         const [{ kind, request }] = paused.requests;
         const [answer] = answers;
         assert.equal(answers.length, 1);
+        if (kind === "membersOf" || kind === "memberTypeOf") {
+          assert.equal(answer.kind, kind);
+          assert.equal(answer.request === request, true);
+          const receiver = kind === "membersOf" ? answer.value.receiver : request.receiver;
+          assert.equal(actual.resultArms.some(arm => arm.type === receiver), true);
+          return resume(deps, paused, answers);
+        }
         if (kind === "iterator-result") {
           assert.equal(answer.kind, "iterator-result");
           assert.equal(answer.request === request, true);
@@ -6856,7 +6878,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         return elaborate(deps, current);
       };
       const run = () => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-      if (crossed === "ready-role" || crossed === "ready-unit") {
+      if (crossed === "ready-role" || crossed === "ready-unit" || crossed === "ready-read") {
         assert.throws(run, /completed inference group violates endpoint-agreement/u);
         assert.deepEqual(reached.map(row => row.role), ["acquire", "next", "close"]);
       } else if (crossed === "call") {
@@ -6904,6 +6926,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
               get receiver() { reads.push("receiver"); return plan.calls.receiver; },
               get acquire() { reads.push("acquire"); return plan.calls.acquire; },
               get next() { reads.push("next"); return plan.calls.next; },
+              get reads() { reads.push("reads"); return plan.calls.reads; },
               get close() { reads.push("close"); return plan.calls.close; },
             };
             const source = {
@@ -6928,8 +6951,9 @@ test("selected iterator verifies the exact calls and each reached result arm in 
           const limits = input.limits.instantiation;
           const full = project(limits.maximumWork, limits.maximumCreatedRecords);
           assert.equal(full.outcome.kind, "copied");
-          assert.deepEqual(full.reads, ["calls", "receiver", "acquire", "next", "close", "results", "storage", "conversion"]);
+          assert.deepEqual(full.reads, ["calls", "receiver", "acquire", "next", "reads", "close", "results", "storage", "conversion"]);
           const image = full.outcome.value;
+          assert.deepEqual(image.calls.reads, plan.calls.reads);
           assert.notEqual(image.calls.next.signature, plan.calls.next.signature);
           assert.equal(image.calls.receiver, rewrite.type(plan.calls.receiver));
           assert.equal(image.storage, rewrite.type(plan.storage));
@@ -6997,7 +7021,134 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   solve(true, "result");
   solve(true, "signature");
   solve(false, "ready-role");
+  solve(false, "ready-read");
   solve(true, "ready-unit");
+});
+
+test("an iterator result's actual getter bodies are demanded at the loop; data fields do not create calls", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { parseDependencyInventory, printDependencyInventory } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  for (const getters of [false, true]) {
+    const members = getters ? "get done():false{return false;} get value():boolean{return true;}"
+      : "done:false=false; value:boolean=true;";
+    const input = analysisInput(fixture, "es2024", `class Step { ${members} }
+      class Cursor { next():Step { return new Step(); } } class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+      export function run():boolean { const stream=new Stream(); for (const value of stream) return value; return false; }`, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const { bodies, required, sourceNodeOf } = typed.value;
+    const caller = [...bodies.values()].find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(";run]"));
+    const loop = caller.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+    const [result] = loop.tsonic.results;
+    const declarations = [result.done.member, result.value].map(read => sourceNodeOf({ kind: "item", value: read.declaration }));
+    assert.deepEqual(declarations.map(node => node.kind), Array(2).fill(getters ? "GetAccessor" : "PropertyDeclaration"));
+    const edges = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id);
+    assert.deepEqual(edges.filter(edge => edge.reason === "acquire" || edge.reason === "next").map(edge => edge.reason), ["acquire", "next"]);
+    const reads = edges.filter(edge => edge.reason !== "acquire" && edge.reason !== "next");
+    assert.deepEqual(reads.map(edge => edge.reason), getters ? [{ arm: 0, member: "done" }, { arm: 0, member: "value" }] : []);
+    assert.deepEqual(reads.map(edge => [edge.target.kind, edge.target.execution.instance.body, edge.target.execution.provided]),
+      getters ? declarations.map(node => ["body", node.tsonic.body, 0]) : []);
+    assert.equal(reads.every(edge => required.operations.includes(edge.target)), true);
+    const calls = loop.tsonic.calls;
+    assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.getter?.endpoint.body ?? null]),
+      ["done", "value"].map((member, index) => [0, member, getters ? declarations[index].tsonic.body : null]));
+    const decodedBody = parseTir(printTir(caller));
+    assert.equal(decodedBody.kind, "parsed");
+    assert.deepEqual(decodedBody.value.root.statements.nodes.find(node => node.id === loop.id).tsonic.calls.reads, calls.reads);
+    const authority = typed.value.verifierOf(input.snapshot.entryPoint);
+    assert.deepEqual(verify(authority, caller), []);
+    if (getters) {
+      const [done, value] = calls.reads;
+      for (const crossed of [{ ...done, getter: null }, { ...done, getter: value.getter }, { ...done, member: "value" }]) {
+        loop.tsonic.calls = { ...calls, reads: [crossed, value] };
+        try {
+          assert.equal(verify(authority, caller).some(issue => issue.rule === "protocol-total"), true);
+        } finally { loop.tsonic.calls = calls; }
+      }
+      const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+      const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+      const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
+      const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
+      const published = fixture.types.exportTypes(captured.value.types, input.limits.instantiation);
+      assert.equal(published.kind, "complete");
+      const rewrite = publicationRewrite(published.value);
+      const meter = createInstantiationMeter(input.limits.instantiation);
+      const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
+      const image = finishProjection(scan, prepareSelectedIteration(scan, loop.tsonic, "iterator"), rewrite);
+      assert.equal(image.kind, "copied");
+      assert.equal(calls.reads.some(row => rewrite.signature(row.getter.signature) !== row.getter.signature), true);
+      for (const [index, row] of image.value.calls.reads.entries()) {
+        const source = calls.reads[index];
+        assert.deepEqual([row.arm, row.member, row.getter.endpoint.body], [source.arm, source.member, source.getter.endpoint.body]);
+        assert.equal(row.getter.signature, rewrite.signature(source.getter.signature));
+        assert.equal(row.getter.endpoint.signature, rewrite.signature(source.getter.endpoint.signature));
+        for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"])
+          assert.deepEqual(row.getter.bindings[family], source.getter.bindings[family].map(binding =>
+            binding.kind === "bound" ? { ...binding, type: rewrite.type(binding.type) } : binding));
+      }
+      const account = createAccount(input.limits.dataflow);
+      const scheduled = pipelineWiring.summaries.componentsOf({ account, maximumComponentSize: input.limits.summaries.maximumComponentSize,
+        get componentRefusal() { assert.fail("The actual iterator getter component fits."); } }, required);
+      assert.equal(scheduled.kind, "complete");
+      const decoded = parseDependencyInventory(printDependencyInventory(scheduled.value));
+      assert.equal(decoded.kind, "parsed");
+      const roles = decoded.value.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && typeof edge.reason !== "string");
+      assert.deepEqual(roles, reads);
+      for (const [index, edge] of roles.entries()) {
+        const placed = required.dispatchAt(account, edge.dependent, edge.at, edge.reason);
+        assert.equal(placed.kind, "complete");
+        assert.equal(placed.value.target === reads[index].target, true);
+        assert.equal(placed.value.signature, loop.tsonic.calls.reads[index].getter.signature);
+        const peer = required.dispatchAt(account, edge.dependent, edge.at, { ...edge.reason, arm: 1 });
+        assert.deepEqual(peer, { kind: "complete", value: null });
+      }
+    }
+  }
+});
+
+test("declared iterator result getters retain separate zero-provided entries at their actual loop", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    interface Step { get done():false; get value():boolean; }
+    interface Cursor { next():Step; } interface Stream { [Symbol.iterator]():Cursor; }
+    export function run(stream:Stream):boolean { for(const value of stream) return value; return false; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const { required, bodies } = typed.value;
+  const caller = [...bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";run]"));
+  const loop = caller.root.statements.nodes.find(node => node.kind === "ForOfStatement");
+  const edges = required.dependencies.filter(edge => edge.at.body === caller.body && edge.at.node === loop.id && typeof edge.reason !== "string");
+  assert.deepEqual(edges.map(edge => edge.reason), [{ arm: 0, member: "done" }, { arm: 0, member: "value" }]);
+  for (const [position, edge] of edges.entries()) {
+    assert.equal(edge.target.kind, "declared");
+    assert.equal(edge.target.execution.provided, 0);
+    const row = required.declared.get(summaryKey(edge.target));
+    const { getter } = loop.tsonic.calls.reads[position];
+    assert.equal(row.kind, "getter");
+    assert.equal(row.placement.request.definition, getter.endpoint.declaration);
+    assert.equal(row.placement.signature.parameters.length, 0);
+    assert.equal(getter.endpoint.body, null);
+    const resolved = required.dispatchAt(account, edge.dependent, edge.at, edge.reason);
+    assert.equal(resolved.kind, "complete");
+    assert.equal(resolved.value.target === edge.target, true);
+    assert.equal(resolved.value.signature, getter.signature);
+  }
 });
 
 test("iterator dependencies belong to the loop, its acquired receiver and the actual per-role execution", async tester => {
@@ -7030,7 +7181,7 @@ test("iterator dependencies belong to the loop, its acquired receiver and the ac
       }
       const selected = deps.iteratorAt(at, loop, acquire);
       assert.equal(selected.kind, "complete");
-      return { kind: "complete", value: { acquisition: selected.value.acquisition, onIterator: (role, application) => {
+      return { kind: "complete", value: { ...selected.value, onIterator: (role, application) => {
         roles.push(role);
         if (cut !== role) return selected.value.onIterator(role, application);
         exhaust(deps.account);

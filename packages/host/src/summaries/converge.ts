@@ -4,7 +4,7 @@ import { unitPositionData } from "../diag/index.js";
 import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { ExecutionStorageUse, InitializationWitnessSource, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
-import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
+import { admitSummaryIdentity, dependencyReasonData, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
 import { executionKey, sameInstance } from "../ir-types/index.js";
 import type { Execution } from "../ir-types/contract.js";
 import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody } from "./contract.js";
@@ -14,9 +14,11 @@ type RoundLeast = Extract<RoundCallRead, { readonly kind: "least" }>;
 type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
 type DeclaredAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["declaredAt"];
 type DeclaredRole = Parameters<DeclaredAt>[1];
-type DeclaredOccurrence = NodeId | `${Exclude<DeclaredRole, "call">}:${number}`;
+type DeclaredOccurrence = NodeId | string;
 const declaredRoleKeyWork = 24;
-const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrence => role === "call" ? node : `${role}:${node}`;
+const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrence =>
+  role === "call" ? node : typeof role === "string" ? `${role}:${node}` : encodeKey([node, dependencyReasonData(role)]);
+const roleWork = (role: DeclaredRole): number => typeof role === "string" ? declaredRoleKeyWork : declaredRoleKeyWork + 25;
 const noDeclaredCall = () => null;
 type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
 const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
@@ -88,12 +90,12 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     const dependent = members.get(summaryKey(source));
     if (dependent === undefined) throw new TypeError("Every component row is dependent on one of its members.");
     if (dependency.target.kind === "declared"
-      && (dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter"
+      && (typeof dependency.reason !== "string" || dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter"
         || dependency.reason === "acquire" || dependency.reason === "next" || dependency.reason === "close")) {
       if (dependency.at.body !== dependency.dependent.instance.body)
         throw new TypeError("A declared call retains its actual dependent occurrence.");
       if (dependency.reason !== "call") {
-        const paid = chargeWork(account, declaredRoleKeyWork);
+        const paid = chargeWork(account, roleWork(dependency.reason));
         if (paid !== null) return paid;
       }
       const occurrence = declaredOccurrence(dependency.at.node, dependency.reason);
@@ -189,7 +191,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       entryPlacementAt: entryPlacement ? (at, entry) => deps.verification.entryPlacementAt(account, member.execution, at, entry) : noEntryPlacement,
       declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
         if (at.body !== member.execution.instance.body
-          || role !== "call" && chargeWork(account, declaredRoleKeyWork) !== null) return null;
+          || role !== "call" && chargeWork(account, roleWork(role)) !== null) return null;
         return calls.get(declaredOccurrence(at.node, role)) ?? null;
       } });
   }

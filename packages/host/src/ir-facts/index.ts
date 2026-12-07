@@ -12,7 +12,8 @@ import { admitArtifactIdentity as admitArtifact, admitBindingIdentity as admitBi
 import { verifyLiveness as checkLiveness } from "./verify-liveness.js";
 import { verifyMetadata as checkMetadata } from "./verify-metadata.js";
 import { verifySummary as checkSummary } from "./verify-summary.js";
-import { admitSummaryIdentity as admitIdentity, summaryKey as identifySummary, summaryPositionKey as identifyPosition } from "./summary-key.js";
+import type { DependencyReasonData } from "./contract.js";
+import { admitSummaryIdentity as admitIdentity, dependencyReasonData as reasonData, summaryKey as identifySummary, summaryPositionKey as identifyPosition } from "./summary-key.js";
 import { verifyObservations as checkObservations } from "./verify-observations.js";
 import { fieldProjectionIdentityData as identifyFieldProjection } from "./verify-relations.js";
 import { conditionAnd as andConditions, conditionOr as orConditions, conditionEquals as equalConditions, conditionSubstitute as substituteConditions } from "./conditions.js";
@@ -49,6 +50,7 @@ export const printSummary: PrintSummary = writeSummary;
 export const parseSummary: ParseSummary = readSummary;
 export const verifySummary: VerifySummary = checkSummary;
 export const summaryKey: SummaryIdentity = identifySummary;
+export const dependencyReasonData: DependencyReasonData = reasonData;
 export const summaryPositionKey: SummaryPositionKey = identifyPosition;
 export const escapeTargetKey: EscapeTargetKey = identifyEscapeTarget;
 export const admitSummaryIdentity: AdmitSummaryIdentity = admitIdentity;

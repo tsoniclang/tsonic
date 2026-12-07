@@ -1,7 +1,8 @@
 import type { Diagnostic, ErrorValue, Result, UnitRequest } from "../diag/contract.js";
 import type { Origin, TyId } from "../ids/contract.js";
-import type { HirIteratorCall } from "../ir-hir/contract.js";
-import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, ProtocolConstraint, ReadyIteratorCall } from "../ir-infer/contract.js";
+import type { HirIteratorCall, HirIteratorRead, HirIteratorResultArm } from "../ir-hir/contract.js";
+import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, MemberRuleCompletion, MemberRuleStep, MemberTypeAnswer, MemberTypeNeed,
+  ProtocolConstraint, ReadyIteratorCall, ReadyIteratorMember } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest, IteratorSolveContinuation } from "./contract.js";
 import type { SolveFrame } from "./solve-pause.js";
@@ -81,11 +82,101 @@ export function selectIteration<State>(frame: SolveFrame<InferDeps<State>, Group
           return callerDefect("ResumeSolveGroup", "iteration requires the actual pending alias result projection");
         return next({ endpoint: call.endpoint, signature: result.signature.id, bindings }, result);
       } };
-      const pending = issueIteratorSolve(deps, { kind: "iterator-result", request: answer }, projected);
+      const pending = issueIteratorSolve(deps, occurrence, { kind: "iterator-result", request: answer }, projected);
       return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
     } };
-    const pending = issueIteratorSolve(deps, { kind: "iterator-call", request }, continuation);
+    const pending = issueIteratorSolve(deps, occurrence, { kind: "iterator-call", request }, continuation);
     return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
+  }
+
+  function readResults(arms: readonly HirIteratorResultArm[], next: ReadyIteratorCall,
+    complete: (reads: readonly ReadyIteratorMember[], decisions: IteratorDecision["reads"]) => Step<State>): Step<State> {
+    const retain = admitTypePublicationStep(typeWork, 3, 5);
+    if (retain !== null) return refuse(refuseTypeConstruction(typeWork, retain, origin, unit));
+    const reads: ReadyIteratorMember[] = [];
+    const decisions: IteratorDecision["reads"][number][] = [];
+    const work = { typeWork, unit };
+    function readArm(start: number): Step<State> {
+      for (let position = start; position < arms.length; ++position) {
+        const header = admitTypePublicationStep(typeWork, 4);
+        if (header !== null) return refuse(refuseTypeConstruction(typeWork, header, origin, unit));
+        const arm = arms[position];
+        if (arm === undefined) return callerDefect("SolveGroup", "a selected iterator must retain each next-result alternative");
+        const done = arm.done;
+        const first = done.kind === "read" ? done.member : arm.value;
+        if (first !== null) return inventoryOf(position, arm, done.kind === "read" ? "done" : "value", first);
+      }
+      return complete(reads, decisions);
+    }
+    function inventoryOf(position: number, arm: HirIteratorResultArm, member: "done" | "value", original: HirIteratorRead): Step<State> {
+      const begin = admitTypePublicationStep(typeWork, 2, 6);
+      if (begin !== null) return refuse(refuseTypeConstruction(typeWork, begin, origin, unit));
+      const receiver = arm.type;
+      const request: MemberTypeNeed = { kind: "membersOf", request: receiver };
+      const continuation: IteratorSolveContinuation<State> = { resume: answer => {
+        const checked = admitTypePublicationStep(typeWork, 4);
+        if (checked !== null) return refuse(refuseTypeConstruction(typeWork, checked, origin, unit));
+        if (answer.kind !== "membersOf" || answer.request !== receiver || answer.value.receiver !== receiver)
+          return callerDefect("ResumeSolveGroup", "an iterator requires the actual inventory of its next-result alternative");
+        return readMember(position, arm, answer, member, original);
+      } };
+      const pending = issueIteratorSolve(deps, occurrence, request, continuation);
+      return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
+    }
+    function readMember(position: number, arm: HirIteratorResultArm, inventory: Extract<MemberTypeAnswer, { kind: "membersOf" }>,
+      member: "done" | "value", original: HirIteratorRead): Step<State> {
+      const selected = admitTypePublicationStep(typeWork, 3, 4);
+      if (selected !== null) return refuse(refuseTypeConstruction(typeWork, selected, origin, unit));
+      const subject = { next, arm: position, member };
+      const input = { subject, receiver: inventory.value.receiver, occurrence, original, origin };
+      const settle = (step: MemberRuleStep<MemberRuleCompletion, State>): Step<State> => {
+        if (step.kind === "done") {
+          if (step.value.kind === "refused") return refuse(step.value);
+          const answer = step.value.value;
+          if (answer.kind !== "iterator-read") return callerDefect("SolveGroup", "an iterator must complete its selected result read");
+          if (answer.value.kind === "error") return finish(answer.value);
+          const proof = answer.value;
+          const keep = admitTypePublicationStep(typeWork, 6, 3);
+          if (keep !== null) return refuse(refuseTypeConstruction(typeWork, keep, origin, unit));
+          if (proof.input !== input || proof.inventory !== inventory.value)
+            return callerDefect("SolveGroup", "an iterator cannot reuse another result member's proof");
+          let getter: IteratorCallDecision | null = null;
+          if (proof.kind === "getter") {
+            const applied = admitTypePublicationStep(typeWork, 4, 1);
+            if (applied !== null) return refuse(refuseTypeConstruction(typeWork, applied, origin, unit));
+            const { qualified, signatureId } = proof.getter;
+            const artifact = qualified.request.bindings;
+            if (artifact.kind !== "instantiated") return callerDefect("SolveGroup", "an iterator getter needs its actual receiver bindings");
+            getter = { endpoint: qualified.endpoint, signature: signatureId, bindings: artifact.bindings };
+          }
+          decisions.push({ arm: position, member, getter });
+          reads.push(proof);
+          if (member === "done") {
+            const field = admitTypePublicationStep(typeWork);
+            if (field !== null) return refuse(refuseTypeConstruction(typeWork, field, origin, unit));
+            const value = arm.value;
+            if (value !== null) return readMember(position, arm, inventory, "value", value);
+          }
+          return readArm(position + 1);
+        }
+        const suspend = admitTypePublicationStep(typeWork, 2, 6);
+        if (suspend !== null) return refuse(refuseTypeConstruction(typeWork, suspend, origin, unit));
+        const request = step.requests[0];
+        if (step.requests.length !== 1 || request === undefined || request.kind === "membersOf")
+          return callerDefect("SolveGroup", "an iterator member needs only its reached type or getter request");
+        const continuation: IteratorSolveContinuation<State> = { resume: answer => {
+          const result = admitTypePublicationStep(typeWork, 1, 1);
+          if (result !== null) return refuse(refuseTypeConstruction(typeWork, result, origin, unit));
+          if (answer.kind !== request.kind)
+            return callerDefect("ResumeSolveGroup", "an iterator member needs the answer to its actual request");
+          return settle(deps.rules.resumeMember(step.paused, [answer], work));
+        } };
+        const pending = issueIteratorSolve(deps, occurrence, request, continuation);
+        return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
+      };
+      return settle(deps.rules.iteratorMember(input, inventory, work));
+    }
+    return readArm(0);
   }
 
   const receiver = selected.value.iterable;
@@ -93,7 +184,7 @@ export function selectIteration<State>(frame: SolveFrame<InferDeps<State>, Group
     const pairWork = admitTypePublicationStep(typeWork, 2);
     if (pairWork !== null) return refuse(refuseTypeConstruction(typeWork, pairWork, origin, unit));
     const iterator = readSignature(deps.types, acquire.signature).result;
-    return read("next", () => execution.next, iterator, false, (next, nextSource) => {
+    return read("next", () => execution.next, iterator, false, (next, nextSource) => readResults(execution.resultArms, nextSource, (reads, decisions) => {
       const closeWork = admitTypePublicationStep(typeWork, 1, 2);
       if (closeWork !== null) return refuse(refuseTypeConstruction(typeWork, closeWork, origin, unit));
       const close = execution.close;
@@ -107,12 +198,12 @@ export function selectIteration<State>(frame: SolveFrame<InferDeps<State>, Group
           sites = new Map();
           (frame.iteratorEvidence ??= new Map()).set(occurrence.body, sites);
         }
-        sites.set(occurrence.node, { acquire: acquireSource, next: nextSource, close: closeSource });
-        return finish({ receiver, acquire, next, close: selected });
+        sites.set(occurrence.node, { acquire: acquireSource, next: nextSource, reads, close: closeSource });
+        return finish({ receiver, acquire, next, reads: decisions, close: selected });
       };
       if (close.kind === "none") return complete(null, null);
       return read("close", () => close.call, iterator, close.kind === "optional", (call, source) =>
         complete({ optional: close.kind === "optional", call }, source));
-    });
+    }));
   });
 }

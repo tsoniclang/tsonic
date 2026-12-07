@@ -3,7 +3,7 @@ import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId, TyId } f
 import { encodeKey } from "../ids/index.js";
 import type { BinaryExpression, ElementAccessExpression, Expression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision, InferenceDeclaration, ParameterMapping } from "../ir-infer/contract.js";
+import type { ApplicationDecision, InferenceDeclaration, IteratorCallDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirIndirectCallee, TirProtocol, TirProtocolStep, TirSelectedArguments, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
@@ -339,6 +339,7 @@ export function verifyCompletionControl(body: MirBody, control: ControlInventory
 
 export interface SourceNode {
   readonly node: TirSyntaxOccurrence;
+  readonly iteratorOperand?: Expression<TypedPhase>;
   readonly suspensionOperand?: Expression<TypedPhase> | null;
   readonly bindingOrdinal: number | null;
   readonly operations: ReadonlySet<string>;
@@ -387,6 +388,7 @@ export interface WireTexts {
   readonly indirectCallee: (selected: TirIndirectCallee, admit: (work: number) => boolean) => string | null;
   readonly virtualCallee: (selected: TirVirtualCallee, admit: (work: number) => boolean) => string | null;
   readonly accessor: (selected: TirAccessorApplication, admit: (work: number) => boolean) => string | null;
+  readonly iterator: (selected: IteratorCallDecision, admit: (work: number) => boolean) => string | null;
   readonly endpoint: (selected: HirCallableEndpoint, admit: (work: number) => boolean) => string | null;
   readonly operation: (selected: TypedOperation) => string;
 }
@@ -398,6 +400,7 @@ export function createWireTexts(wires: DecisionWires): WireTexts {
     indirectCallee: (selected, admit) => admitWireText(wires.indirectCalleeWire, selected, admit),
     virtualCallee: (selected, admit) => admitWireText(wires.virtualCalleeWire, selected, admit),
     accessor: (selected, admit) => admitWireText(wires.accessorWire, selected, admit),
+    iterator: (selected, admit) => admitWireText(wires.iteratorCallWire, selected, admit),
     endpoint: (selected, admit) => admitWireText(wires.endpointWire, selected, admit),
     callee: selected => {
       let text = callees.get(selected);
@@ -688,10 +691,24 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
       }
       steps.push(row);
     }
-    const entry: SourceNode & { suspensionOperand?: Expression<TypedPhase> | null } = {
+    const entry: SourceNode & { suspensionOperand?: Expression<TypedPhase> | null; iteratorOperand?: Expression<TypedPhase> } = {
       node, bindingOrdinal: bindingOrdinal(node), operations, callees, protocols, steps, bodies,
     };
     if (node.kind === "YieldExpression" && !admitWork(meter, 1)) return null;
+    if (node.kind === "ForOfStatement" && node.tsonic.role === "iterator") {
+      if (!admitWork(meter, 2)) return null;
+      const source = extentReceiver(node.expression, meter);
+      if (source === null) return null;
+      entry.iteratorOperand = source;
+      if (source.kind === "CallExpression") {
+        savedCallResults = retainCallResult(savedCallResults, source.id, meter);
+        if (savedCallResults === null) return null;
+      } else if (source.kind === "Identifier" && source.tsonic.role === "value" && source.tsonic.resolution.kind === "local"
+        || selectedStaticRead(source) !== null) {
+        if (!admitWork(meter, callableReads === null ? 2 : 1)) return null;
+        (callableReads ??= new Set()).add(source.id);
+      }
+    }
     if (node.kind === "AwaitExpression" || node.kind === "YieldExpression" && node.asteriskToken === null) {
       if (!admitWork(meter, 2)) return null;
       const expression = node.expression;
@@ -1115,6 +1132,26 @@ export function verifySelections(
         if (call.receiver?.kind !== "place") report("call-receiver-exact", site);
         definition(slot.decision.api.declaration, site);
         definition(slot.decision.advertised.declaration, site);
+      } else if (block.terminator.callee.kind === "iterator") {
+        const admit = (units: number) => admitWork(meter, units);
+        if (!admit(7)) return violations;
+        const call = block.terminator;
+        const selected = block.terminator.callee;
+        const role = selected.role;
+        const syntax = source?.node;
+        const calls = syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "iterator" ? syntax.tsonic.calls : null;
+        const expected = calls === null ? null : role === "close" ? calls.close?.call ?? null : calls[role];
+        const actual = selected.selection;
+        let exact = expected !== null && call.step === null;
+        if (expected !== null && expected !== actual) {
+          const expectedKey = texts.iterator(expected, admit);
+          if (expectedKey === null) return violations;
+          const actualKey = texts.iterator(actual, admit);
+          if (actualKey === null || !admit(expectedKey.length + actualKey.length)) return violations;
+          exact &&= expectedKey === actualKey;
+        }
+        if (!exact) report("operation-selected", site);
+        definition(actual.endpoint.declaration, site);
       } else if (block.terminator.callee.kind === "accessor") {
         if (!admitWork(meter, 2)) return violations;
         const call = block.terminator;

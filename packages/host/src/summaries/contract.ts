@@ -8,7 +8,8 @@ import type { CallExpression, ElementAccessExpression, ForOfStatement, PropertyA
 import type { ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectApplication, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { AdmittedNativeGuarantee, NativeExportAssociation } from "../libraries/contract.js";
-import type { AppliedIteratorCall, IteratorCallDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { AppliedIteratorCall, IteratorCallDecision, IteratorReadDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { IteratorReadRole } from "../ir-types/contract.js";
 import type {
   DeclaredCellInventory, ParameterSlot, Summary, SummaryRelations,
   DependencyInventory, RequiredOperations, SummaryKey, SummaryAnswer, FactsVerificationContext, SummaryVerificationResources,
@@ -59,6 +60,7 @@ export interface DependencyDeps {
   readonly iteratorAt: (at: NodeRef, loop: ForOfStatement<TypedPhase>, acquire: IteratorCallDecision) => DataflowResult<{
     readonly acquisition: SummaryKey;
     readonly onIterator: (role: "next" | "close", application: IteratorCallDecision) => DataflowResult<SummaryKey>;
+    readonly onResult: (position: number, decision: IteratorReadDecision) => DataflowResult<{ readonly role: IteratorReadRole; readonly target: SummaryKey } | null>;
   }>;
   readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>, role: "getter" | "setter",
     application: TirAccessorApplication) => DataflowResult<SummaryKey>;

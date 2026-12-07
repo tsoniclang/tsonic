@@ -405,7 +405,7 @@ export function narrowOptionalRead(deps: RulesDeps, occurrence: NodeRef, source:
       rule: "identity", premises: [] }], conclusion: 0 } };
 }
 
-function hasMethodOrigin(origins: readonly MemberOrigin[], declaration: DefId,
+function hasDeclaredOrigin(origins: readonly MemberOrigin[], declaration: DefId,
   admit: (work: number) => TypePublicationStop | null): boolean | TypePublicationStop {
   for (let position = 0; position < origins.length; position += 1) {
     const read = admit(1);
@@ -437,7 +437,7 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
   const paid = admitTypePublicationStep(work.typeWork);
   if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, request.origin, work.unit) };
   const answer = answers[0];
-  if (destination.kind !== "contribution" || answers.length !== 1 || answer?.kind !== "accessorArm")
+  if (destination.kind === "member" || answers.length !== 1 || answer?.kind !== "accessorArm")
     return callerDefect("an accessor must resume with its own completed qualified endpoint", request.origin);
   const { arm, error } = answer;
   const { qualified, origin: completed } = arm;
@@ -457,6 +457,15 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
   const parameters = signature.parameters;
   if (parameters.length !== (request.role === "getter" ? 0 : 1))
     return callerDefect("an accessor arm needs its actual getter or setter formal list", request.origin);
+  if (destination.kind === "iterator-read") {
+    const keep = admitTypePublicationStep(work.typeWork, 7, 3);
+    if (keep !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, keep, request.origin, work.unit) };
+    const { input, inventory } = destination;
+    if (!("result" in request) || request.result !== input.subject || request.occurrence !== input.occurrence
+      || arm.receiver !== input.receiver || arm.signatureId !== signature.id || signature.result !== input.original.type)
+      return callerDefect("an iterator read requires its own completed zero-argument getter", request.origin);
+    return { kind: "done", value: ok({ kind: "iterator-read", value: { kind: "getter", input, inventory, ordinal: request.ordinal, getter: arm } }) };
+  }
   const sourceWork = admitTypePublicationStep(work.typeWork, 1,
     request.role === "getter" && request.access === "read-write" ? 1 : 0);
   if (sourceWork !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, sourceWork, request.origin, work.unit) };
@@ -501,14 +510,20 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
 
 function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspension, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
   const { phase, origin, destination } = MemberSuspension.consume(owner, paused);
+  return answerMember(deps, owner, phase, origin, destination, answers, work);
+}
+
+function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | {
+  readonly kind: "iterator-inventory"; readonly request: TyId; readonly key: { readonly kind: "text"; readonly value: "done" | "value" };
+}, origin: Origin, destination: MemberDestination, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
   if (phase.kind === "accessor") return resumeAccessor(deps, owner, phase, destination, answers, work);
   const admit = (read = 1, records = 0) => admitTypePublicationStep(work.typeWork, read, records);
-  if (phase.kind === "method-inventory" || phase.kind === "method-type") {
+  if (phase.kind === "method-inventory" || phase.kind === "method-type" || destination.kind === "iterator-read") {
     const stop = admit();
     if (stop !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, origin, work.unit) };
   }
   const answer = answers[0];
-  if (phase.kind === "inventory" || phase.kind === "method-inventory") {
+  if (phase.kind === "inventory" || phase.kind === "method-inventory" || phase.kind === "iterator-inventory") {
     const request = phase.kind === "inventory" ? phase.receiver : phase.request;
     const receiver = typeof request === "number" ? request : request.receiver;
     if (answers.length !== 1 || answer?.kind !== "membersOf" || answer.request !== request || answer.value.receiver !== receiver)
@@ -519,16 +534,17 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
     let lower = 0;
     let upper = inventory.members.length;
     while (lower < upper) {
-      if (phase.kind === "method-inventory") {
+      if (phase.kind !== "inventory") {
         const row = admit();
         if (row !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, row, origin, work.unit) };
       }
       const middle = lower + Math.floor((upper - lower) / 2);
       const member = inventory.members[middle];
       if (member === undefined) return callerDefect("a receiver inventory must retain every canonical member", origin);
-      const comparison = phase.kind === "method-inventory" || member.key.kind === "number" || phase.key.kind === "number"
-        ? compareAdmittedMemberKeys(member.key, phase.key, units => admitTypePublicationStep(work.typeWork, units) === null)
-        : compareMemberKeys(member.key, phase.key);
+      const key = member.key;
+      const comparison = phase.kind !== "inventory" || key.kind === "number" || phase.key.kind === "number"
+        ? compareAdmittedMemberKeys(key, phase.key, units => admitTypePublicationStep(work.typeWork, units) === null)
+        : compareMemberKeys(key, phase.key);
       if (comparison === null) {
         const stop = admitTypePublicationStep(work.typeWork, 0);
         if (stop === null) return callerDefect("an unadmitted member key must retain its original stop", origin);
@@ -537,11 +553,31 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
       if (comparison < 0) lower = middle + 1;
       else if (comparison > 0) upper = middle;
       else {
+        if (phase.kind === "iterator-inventory") {
+          if (destination.kind !== "iterator-read" || destination.inventory !== inventory)
+            return callerDefect("an iterator result needs the completed inventory of its actual alternative", origin);
+          const paid = admit(5);
+          if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+          const { input } = destination;
+          const origins = member.readOrigins;
+          const found = hasDeclaredOrigin(origins, input.original.declaration.owner, admit);
+          if (typeof found !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, found, origin, work.unit) };
+          const kind = member.kind;
+          if (!found || kind !== "property" && kind !== "accessor")
+            return callerDefect("an iterator result needs the actual readable declaration of its selected member", origin);
+          const retain = admit(4, 8);
+          if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+          if (kind === "accessor") return MemberSuspension.pause(owner, { kind: "accessor", inventory: member, getter: null,
+            request: { occurrence: input.occurrence, result: input.subject, ordinal: middle, receiver, access: "read", role: "getter",
+              key, origins, origin } }, destination, origin);
+          return MemberSuspension.pause(owner, { kind: "type", request: { receiver, member: middle, access: "read" },
+            inventory: member, storage: null }, destination, origin);
+        }
         if (phase.kind === "method-inventory") {
           const { method } = phase;
           if (member.kind !== "method" || member.optional)
             return callerDefect("a method designator requires its actual required method inventory entry", origin);
-          const found = hasMethodOrigin(member.readOrigins, method.declaration, admit);
+          const found = hasDeclaredOrigin(member.readOrigins, method.declaration, admit);
           if (typeof found !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, found, origin, work.unit) };
           if (!found) return callerDefect("a method designator must retain its original callable declaration", origin);
           const retain = admit(2, 8);
@@ -606,6 +642,14 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
     return callerDefect("a member access must retain the cause of its own actual type answer", origin);
   if (answer.error !== null)
     return finishMember(deps, destination, { kind: "error", causes: [{ kind: "unit", unit: answer.origin }] });
+  if (destination.kind === "iterator-read") {
+    const paid = admit(4, 3);
+    if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+    if (phase.kind !== "type" || access !== "read" || typeof member !== "number" || answer.request !== phase.request || read !== destination.input.original.type)
+      return callerDefect("an iterator property read requires the actual type answer of its reached result member", origin);
+    return { kind: "done", value: ok({ kind: "iterator-read", value: { kind: "property", input: destination.input,
+      inventory: destination.inventory, ordinal: member, answer } }) };
+  }
   if (phase.kind === "checked-type")
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
   if (phase.kind === "method-type") {
@@ -719,6 +763,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
 }
 
 function finishMember(deps: RulesDeps, destination: MemberDestination, error: ErrorValue): MemberStep {
+  if (destination.kind === "iterator-read") return { kind: "done", value: ok({ kind: "iterator-read", value: error }) };
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "error", error } }) };
   const { occurrence, key, result } = destination;
   return { kind: "done", value: ok({ kind: "contribution", value: selectionError(internType(deps.types, { kind: "error" }),
@@ -733,11 +778,17 @@ function selectionError(type: TyId, error: NonNullable<InferenceValue["error"]>,
     decision: { kind: "error", error }, selectedCandidate: null };
 }
 
-export function memberRules(deps: RulesDeps): Pick<RuleTable<MemberSuspension>, "member" | "resumeMember"> & {
+export function memberRules(deps: RulesDeps): Pick<RuleTable<MemberSuspension>, "member" | "resumeMember" | "iteratorMember"> & {
   readonly scheme: MemberContributionScheme<MemberSuspension>;
 } {
   const owner: MemberOwner = { kind: "member-rules" };
   return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver, storage, { kind: "member" }, work),
+    iteratorMember: (input, answer, work) => {
+      const paid = admitTypePublicationStep(work.typeWork, 4, 4);
+      if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit) };
+      return answerMember(deps, owner, { kind: "iterator-inventory", request: input.receiver, key: { kind: "text", value: input.subject.member } },
+        input.origin, { kind: "iterator-read", input, inventory: answer.value }, [answer], work);
+    },
     resumeMember: (paused, answers, work) => resumeMember(deps, owner, paused, answers, work), scheme: memberScheme(deps, owner) };
 }
 
@@ -769,7 +820,7 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         if (constraint.access !== "call" || constraint.occurrence.body !== method.call.body || constraint.occurrence.node === method.call.node
           || input.storage !== null || input.checkedRead !== null)
           return callerDefect("a method designator requires its actual enclosing call and non-storage role", input.origin);
-        const selection = hasMethodOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
+        const selection = hasDeclaredOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
         if (typeof selection !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, selection, input.origin, work.unit) };
         if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);

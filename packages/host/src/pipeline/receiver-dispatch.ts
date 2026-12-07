@@ -15,7 +15,9 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
 type AccessorDispatch = { getter: ExecutionDispatchSelection | null; setter: ExecutionDispatchSelection | null };
-type IteratorDispatch = { acquire: ExecutionDispatchSelection | null; next: ExecutionDispatchSelection | null; close: ExecutionDispatchSelection | null };
+type ResultDispatch = { done: ExecutionDispatchSelection | null; value: ExecutionDispatchSelection | null };
+type IteratorDispatch = { acquire: ExecutionDispatchSelection | null; next: ExecutionDispatchSelection | null; close: ExecutionDispatchSelection | null;
+  reads?: Map<number, ResultDispatch> };
 type FixedDispatchRole = "method" | "code";
 type DispatchOccurrence = (ExecutionDispatchSelection & { readonly role: FixedDispatchRole }) | AccessorDispatch | IteratorDispatch;
 export type DispatchIndex = Map<string, Map<NodeId, DispatchOccurrence>>;
@@ -61,13 +63,29 @@ export function retainDispatch(account: DataflowAccount, index: DispatchIndex | 
   if (stop !== null) return stop;
   const site = chargeWork(account, at.body.length);
   if (site !== null) return site;
-  if (dependent.instance.body !== at.body || target.kind !== "body" && role !== "acquire" && role !== "next" && role !== "close")
+  if (dependent.instance.body !== at.body || target.kind !== "body" && typeof role === "string" && role !== "acquire" && role !== "next" && role !== "close")
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch retains its actual caller occurrence." });
   const key = executionKey(dependent);
   const prior = index?.get(key);
   const previous = prior?.get(at.node);
   const accessors = previous !== undefined && "getter" in previous ? previous : undefined;
   const iterators = previous !== undefined && "acquire" in previous ? previous : undefined;
+  if (typeof role !== "string") {
+    const read = chargeWork(account, 4);
+    if (read !== null) return read;
+    const { arm, member } = role;
+    if (index === null || iterators?.next == null || !Number.isSafeInteger(arm) || arm < 0 || Object.is(arm, -0) || member !== "done" && member !== "value")
+      return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A result getter belongs to its own reached next and result arm." });
+    const existing = iterators.reads?.get(arm);
+    if (existing !== undefined && existing[member] !== null)
+      return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "An iterator result role has one reached getter." });
+    const keep = chargeResultEntries(account, 1 + Number(iterators.reads === undefined) + (existing === undefined ? 2 : 0));
+    if (keep !== null) return keep;
+    const row = existing ?? { done: null, value: null };
+    row[member] = { target, signature };
+    if (existing === undefined) (iterators.reads ??= new Map()).set(arm, row);
+    return { kind: "complete", value: index };
+  }
   if (previous !== undefined && (role === "method" || role === "code"
     || (role === "getter" || role === "setter" ? accessors?.[role] !== null : iterators?.[role] !== null)))
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch role has one actual reached execution at its occurrence." });
@@ -100,6 +118,11 @@ export function dispatchReader(index: DispatchIndex | null): ExecutionDispatchAt
     const paid = chargeWork(account, 1 + at.body.length) ?? admitSummaryIdentity({ kind: "body", execution }, account);
     if (paid !== null) return paid;
     const row = execution.instance.body === at.body ? index.get(executionKey(execution))?.get(at.node) : undefined;
+    if (typeof role !== "string") {
+      const read = chargeWork(account, 3);
+      if (read !== null) return read;
+      return { kind: "complete", value: row !== undefined && "acquire" in row ? row.reads?.get(role.arm)?.[role.member] ?? null : null };
+    }
     return { kind: "complete", value: row === undefined ? null
       : "target" in row ? role === row.role ? row : null : role === "method" || role === "code" ? null
       : role === "getter" || role === "setter" ? "getter" in row ? row[role] : null : "acquire" in row ? row[role] : null };

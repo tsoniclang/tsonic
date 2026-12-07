@@ -51,7 +51,7 @@ function checkThrowOperandUse(deps: RulesDeps, { instance, statement, operand, o
 }
 
 export const createRuleTable: CreateRuleTable = deps => {
-  const { member, resumeMember, scheme } = memberRules(deps);
+  const { member, iteratorMember, resumeMember, scheme } = memberRules(deps);
   return {
     decideCaptureModes: input => decideCaptureModes(deps, input),
     checkThrowOperandUse: input => checkThrowOperandUse(deps, input),
@@ -59,6 +59,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     domainFit: atContext("domain-fit"),
     memoryEquivalent: atContext("memory-equivalent"),
     member,
+    iteratorMember,
     resumeMember,
     index: input => decided(decideIndex(deps, input)),
     indexedIteration: (input, work) => decideIndexedIteration(deps, input, work),

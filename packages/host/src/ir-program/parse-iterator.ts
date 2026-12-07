@@ -7,7 +7,7 @@ import { readHirCallableEndpointText } from "./parse-core.js";
 import { readItemNodeRef } from "./parse-diagnostics.js";
 import { readConversionDecisionText } from "./parse-tir.js";
 import { readBindings } from "./parse-types.js";
-import { acceptText, arrayText, atomicText, closeRecord, fieldText, nullableText, openRecord, readBoolean, readSignatureId, readStringChoice, readTypeId } from "./parse-values.js";
+import { acceptText, arrayText, atomicText, closeRecord, fieldText, nullableText, openRecord, readBoolean, readNumber, readSignatureId, readStringChoice, readTypeId } from "./parse-values.js";
 import type { Cursor, RecordFields, TextStep } from "./parse-values.js";
 
 type Close = NonNullable<IteratorDecision["close"]>;
@@ -27,13 +27,23 @@ function readClose<Root>(cursor: Cursor, finish: (value: Close) => TextStep<Root
       atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ optional, call }, finish)))));
 }
 
+function readSelected<Root>(cursor: Cursor, finish: (value: IteratorDecision["reads"][number]) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "IteratorReadDecision"), fields =>
+    fieldText<number, Root>(cursor, fields, "arm", (next, done) => atomicText(next, readNumber, done), arm =>
+    fieldText<"done" | "value", Root>(cursor, fields, "member",
+      (next, done) => atomicText(next, current => readStringChoice(current, ["done", "value"]), done), member =>
+    fieldText<IteratorCallDecision | null, Root>(cursor, fields, "getter", (next, done) => nullableText(next, readCall, done), getter =>
+      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ arm, member, getter }, finish))))));
+}
+
 function readCalls<Root>(cursor: Cursor, finish: (value: IteratorDecision) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "IteratorDecision"), fields =>
     fieldText<TyId, Root>(cursor, fields, "receiver", (next, done) => atomicText(next, readTypeId, done), receiver =>
     fieldText<IteratorCallDecision, Root>(cursor, fields, "acquire", readCall, acquire =>
     fieldText<IteratorCallDecision, Root>(cursor, fields, "next", readCall, next =>
+    fieldText<IteratorDecision["reads"], Root>(cursor, fields, "reads", (next, done) => arrayText(next, readSelected, done), reads =>
     fieldText<Close | null, Root>(cursor, fields, "close", (next, done) => nullableText(next, readClose, done), close =>
-      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ receiver, acquire, next, close }, finish)))))));
+      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ receiver, acquire, next, reads, close }, finish))))))));
 }
 
 function readIteratorMember<Root>(cursor: Cursor, finish: (value: HirIteratorRead) => TextStep<Root>): TextStep<Root> {

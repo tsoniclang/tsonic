@@ -474,6 +474,12 @@ export function decisionReferences(
         const slot = block.terminator.callee.slot;
         types.push({ type: slot.carrier, site });
         application(slot.decision, site);
+      } else if (block.terminator.callee.kind === "iterator") {
+        if (!admit(3)) return [];
+        const selection = block.terminator.callee.selection;
+        const endpoint = selection.endpoint;
+        signatures.push({ signature: endpoint.signature, site }, { signature: selection.signature, site });
+        vector(selection.bindings, endpoint.declaration, site);
       } else if (block.terminator.callee.kind === "accessor") {
         const selected = block.terminator.callee;
         if (!admit(1)) return [];

@@ -3203,8 +3203,12 @@ test("selected iterator decisions have exact standalone text with and without cl
     signature: signatureGolden, body: nullGolden });
   const call = recordGolden("IteratorCallDecision", { endpoint, signature: signatureGolden, bindings: bindingGolden });
   const close = recordGolden("IteratorCloseDecision", { optional: scalarGolden(true), call });
+  const reads = arrayGolden([
+    recordGolden("IteratorReadDecision", { arm: scalarGolden(0), member: scalarGolden("done"), getter: nullGolden }),
+    recordGolden("IteratorReadDecision", { arm: scalarGolden(0), member: scalarGolden("value"), getter: call }),
+  ]);
   const selection = closing => recordGolden("iteration", { iteration: recordGolden("IteratorDecision", {
-    receiver: typeGolden, acquire: call, next: call, close: closing,
+    receiver: typeGolden, acquire: call, next: call, reads, close: closing,
   }) }, "iteration");
   for (const closing of [nullGolden, close]) {
     const selected = selection(closing);

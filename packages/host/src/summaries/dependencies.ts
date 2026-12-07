@@ -4,7 +4,7 @@ import type { BodyId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression } from "../ir-hir/contract.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
-import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
+import { admitSummaryIdentity, dependencyReasonData, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
 import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirIndirectApplication, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
@@ -87,7 +87,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       known.add(key);
       operations.push(target);
     }
-    const occurrence = encodeKey([at.node, reason, key]);
+    if (typeof reason !== "string") {
+      const paid = chargeWork(account, 2);
+      if (paid !== null) return paid;
+    }
+    const occurrence = encodeKey([at.node, dependencyReasonData(reason), key]);
     if (occurrences.has(occurrence)) return null;
     const growth = chargeResultEntries(account, 6);
     if (growth !== null) return growth;
@@ -343,6 +347,21 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           if (next.kind !== "complete") return next;
           const advanced = add(at, "next", next.value) ?? chargeWork(account, 1);
           if (advanced !== null) return advanced;
+          const reads = calls.reads;
+          for (let position = 0; position < reads.length; ++position) {
+            const paid = chargeWork(account, 1);
+            if (paid !== null) return paid;
+            const read = reads[position];
+            if (read === undefined) throw new TypeError("An iterator must retain each selected result read in order.");
+            const resolved = acquire.value.onResult(position, read);
+            if (resolved.kind !== "complete") return resolved;
+            if (resolved.value !== null) {
+              const kept = add(at, resolved.value.role, resolved.value.target);
+              if (kept !== null) return kept;
+            }
+          }
+          const beforeClose = chargeWork(account, 1);
+          if (beforeClose !== null) return beforeClose;
           const close = calls.close;
           if (close !== null) {
             const read = chargeWork(account, 1);

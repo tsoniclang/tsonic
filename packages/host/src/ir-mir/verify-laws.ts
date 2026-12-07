@@ -987,11 +987,23 @@ export function verifyLaws(
     let occurrence: string | null = null;
     switch (terminator.kind) {
       case "call": {
+        if (terminator.callee.kind === "iterator") {
+          if (!admitWork(meter, 1)) return violations;
+          if (terminator.callee.role === "acquire") {
+            if (!admitWork(meter, 6)) return violations;
+            const base = terminator.destination === null ? undefined : body.places[terminator.destination]?.base;
+            const owner = base?.kind === "local" ? body.locals[base.local] : undefined;
+            if (owner?.role.kind !== "temporary" || owner.source !== null || owner.mode !== "local"
+              || cellWrites[owner.id] !== 1 || handedOut[owner.id] !== 0)
+              reportAt("receiver-stable", block.id, null);
+          }
+        }
         const callee = terminator.callee.kind === "direct" ? texts.callee(terminator.callee.resolution) : null;
         step(terminator.step, source, callee, null, terminator.destination, block.id, null);
         occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}`
           : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}`
           : terminator.callee.kind === "accessor" ? `accessor:${terminator.callee.role}`
+          : terminator.callee.kind === "iterator" ? `iterator:${terminator.callee.role}`
             : terminator.callee.kind === "indirect" ? "call:indirect" : `call:${callee}`;
         break;
       }

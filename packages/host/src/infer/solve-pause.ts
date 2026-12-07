@@ -141,6 +141,7 @@ export interface ClassSelectionSolvePause<Suspension> {
 }
 
 export type IteratorSolveRequest =
+  | MemberRuleNeed
   | { readonly kind: "iterator-call"; readonly request: IteratorCallRequest }
   | { readonly kind: "iterator-result"; readonly request: AppliedIteratorCall };
 
@@ -238,10 +239,9 @@ export function takeClassSelectionSolve<Deps, Continuation>(deps: Deps,
   return state.kind === "class-selection" ? state.continuation : badPause("class-selection");
 }
 
-export function issueIteratorSolve<Deps, Continuation>(deps: Deps, request: IteratorSolveRequest,
+export function issueIteratorSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: IteratorSolveRequest,
   continuation: Continuation): IteratorSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
   const state: PendingSolve<Deps, never, never, Continuation> = { kind: "iteration", deps, continuation, issued: null };
-  const occurrence = request.kind === "iterator-call" ? request.request.occurrence : request.request.call.selection.occurrence;
   return SolveSuspension.issue(authority, state,
     (suspension: SolveSuspension<Deps, never, never, Continuation>) =>
       ({ kind: "iteration", occurrence, requests: [request], suspension }));

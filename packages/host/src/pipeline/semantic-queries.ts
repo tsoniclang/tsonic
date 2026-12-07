@@ -329,7 +329,8 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
     if (paused.state.kind === "iteration") {
-      const actual = answers.map(answer => !("part" in answer) && (answer.kind === "iterator-call" || answer.kind === "iterator-result")
+      const actual = answers.map(answer => !("part" in answer) && (answer.kind === "iterator-call" || answer.kind === "iterator-result"
+        || answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm")
         ? answer : fail("Iteration must consume its actual selected call answer."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
@@ -452,8 +453,9 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
   });
   function accessorRoute(selection: AccessorArmRequest, paused: InferencePause):
     Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
-    if (paused.kind !== "solve" || paused.state.kind !== "member" || paused.state.requests[0].kind !== "accessorArm"
-      || paused.state.requests[0].request !== selection)
+    if (paused.kind !== "solve" || paused.state.kind !== "member" && paused.state.kind !== "iteration"
+      || paused.state.requests[0].kind !== "accessorArm" || paused.state.requests[0].request !== selection
+      || (paused.state.kind === "iteration") !== ("result" in selection))
       return fail("An accessor arm must belong to its actual pending member contribution.");
     const selected = pipelineWiring.decls.qualifyAccessorArm({
       declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,

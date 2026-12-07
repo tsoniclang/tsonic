@@ -6,7 +6,7 @@ import type { ReachedClass } from "../ir-types/contract.js";
 import { sameNativeSignatureAbi, verifyBindings } from "../ir-types/index.js";
 import type { DependencyComponent, DependencyRule, FactsSite, SummaryKey, VerifyDependencyInventory } from "./contract.js";
 import { acceptsProvided } from "./execution-entry.js";
-import { admitSummaryIdentity, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
+import { admitSummaryIdentity, dependencyReasonData, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import { recordFinding, selectedMirBody } from "./verification.js";
 import { validIndex } from "./verify-relations.js";
 
@@ -210,14 +210,24 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       const stop = report("call-site-resolves", site, "A dependency retains an actual selected typed source occurrence.");
       if (stop !== null) return stop;
     }
-    const identity = encodeKey([summaryKey(dependent), dependency.at.body, dependency.at.node, dependency.reason, summaryKey(dependency.target)]);
+    const reason = dependency.reason;
+    if (typeof reason !== "string") {
+      const paid = chargeWork(account, 2);
+      if (paid !== null) return paid;
+      if (!Number.isSafeInteger(reason.arm) || reason.arm < 0 || Object.is(reason.arm, -0) || reason.member !== "done" && reason.member !== "value") {
+        const stop = report("dependency-resolves", site, "An iterator result read belongs to a nonnegative arm and its selected member.");
+        if (stop !== null) return stop;
+        continue;
+      }
+    }
+    const identity = encodeKey([summaryKey(dependent), dependency.at.body, dependency.at.node, dependencyReasonData(reason), summaryKey(dependency.target)]);
     if (edges.has(identity)) {
       const stop = report("dependency-unique", site, "A complete dependent, occurrence, target and reason identify one dependency.");
       if (stop !== null) return stop;
     } else {
-      const iterator = dependency.reason === "acquire" || dependency.reason === "next" || dependency.reason === "close";
-      const role = dependency.reason === "code" ? "code" : dependency.reason === "dispatch" ? "method" : iterator
-        || dependency.target.kind === "body" && (dependency.reason === "getter" || dependency.reason === "setter") ? dependency.reason : null;
+      const iterator = typeof reason !== "string" || reason === "acquire" || reason === "next" || reason === "close";
+      const role = reason === "code" ? "code" : reason === "dispatch" ? "method" : iterator
+        || dependency.target.kind === "body" && (reason === "getter" || reason === "setter") ? reason : null;
       if (role !== null) {
         const expected = context.dispatchAt(account, dependency.dependent, dependency.at, role);
         if (expected.kind !== "complete") return expected;

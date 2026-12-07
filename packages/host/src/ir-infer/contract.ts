@@ -2,11 +2,12 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
-import type { NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
+import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 import type { HirSuspension } from "../ir-hir/contract.js";
+import type { HirIteratorRead } from "../ir-hir/contract.js";
 
 export type InferredPart =
   | { readonly kind: "return" | "yield" | "variable" | "field" }
@@ -1052,16 +1053,39 @@ export type MemberTypeAnswer =
   | { readonly kind: "memberTypeOf"; readonly request: MemberTypeRequest; readonly value: MemberTypes;
       readonly origin: UnitRef; readonly error: ErrorValue | null };
 
-export interface AccessorArmRequest {
+interface AccessorRequestSite {
   readonly occurrence: NodeRef;
-  readonly operand: NodeRef;
   readonly receiver: TyId;
-  readonly access: MemberTypeAccess;
-  readonly role: "getter" | "setter";
   readonly key: MemberKey;
   readonly origins: readonly MemberOrigin[];
   readonly origin: Origin;
 }
+
+export interface IteratorResultSubject extends IteratorReadRole {
+  readonly next: ReadyIteratorCall;
+}
+
+export interface IteratorMemberInput {
+  readonly subject: IteratorResultSubject;
+  readonly occurrence: NodeRef;
+  readonly receiver: TyId;
+  readonly original: HirIteratorRead;
+  readonly origin: Origin;
+}
+
+export type ReadyIteratorMember = {
+  readonly input: IteratorMemberInput;
+  readonly inventory: MemberInventory;
+  readonly ordinal: number;
+} & (
+  | { readonly kind: "property"; readonly answer: Extract<MemberTypeAnswer, { readonly kind: "memberTypeOf" }> }
+  | { readonly kind: "getter"; readonly getter: AppliedAccessorArm }
+);
+
+export type AccessorArmRequest = AccessorRequestSite & (
+  | { readonly operand: NodeRef; readonly access: MemberTypeAccess; readonly role: "getter" | "setter" }
+  | { readonly result: IteratorResultSubject; readonly ordinal: number; readonly access: "read"; readonly role: "getter" }
+);
 
 export interface QualifiedAccessorArm {
   readonly selection: AccessorArmRequest;
@@ -1072,7 +1096,7 @@ export interface QualifiedAccessorArm {
 
 export interface IteratorCallRequest {
   readonly occurrence: NodeRef;
-  readonly role: "acquire" | "next" | "close";
+  readonly role: IteratorCallRole;
   readonly origin: Origin;
 }
 
@@ -1109,6 +1133,7 @@ export type ReadyIteratorCall = AppliedIteratorCall | IteratorResultAnswer;
 export interface ReadyIteratorCalls {
   readonly acquire: ReadyIteratorCall;
   readonly next: ReadyIteratorCall;
+  readonly reads: readonly ReadyIteratorMember[];
   readonly close: ReadyIteratorCall | null;
 }
 
@@ -1120,10 +1145,15 @@ export interface IteratorCallDecision {
   readonly bindings: BindingVector;
 }
 
+export interface IteratorReadDecision extends IteratorReadRole {
+  readonly getter: IteratorCallDecision | null;
+}
+
 export interface IteratorDecision {
   readonly receiver: TyId;
   readonly acquire: IteratorCallDecision;
   readonly next: IteratorCallDecision;
+  readonly reads: readonly IteratorReadDecision[];
   readonly close: { readonly optional: boolean; readonly call: IteratorCallDecision } | null;
 }
 
@@ -1159,6 +1189,7 @@ export type MemberRuleResult =
   | { readonly kind: "error"; readonly error: ErrorValue };
 
 export type MemberRuleCompletion =
+  | { readonly kind: "iterator-read"; readonly value: ReadyIteratorMember | ErrorValue }
   | { readonly kind: "member"; readonly value: MemberRuleResult }
   | { readonly kind: "contribution"; readonly value: ContributionOutcome }
   | { readonly kind: "accessor"; readonly value: ContributionOutcome; readonly accessors: AppliedAccessorSelection };
@@ -1343,6 +1374,8 @@ export interface RuleTable<State> {
   readonly domainFit: (input: DomainFitInput) => Result<RuleOutcome<boolean>>;
   readonly memoryEquivalent: (input: MemoryEquivalentInput) => Result<RuleOutcome<boolean>>;
   readonly member: (input: MemberInput, storage: BoundMemberStorage | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
+  readonly iteratorMember: (input: IteratorMemberInput, inventory: Extract<MemberTypeAnswer, { readonly kind: "membersOf" }>,
+    work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;

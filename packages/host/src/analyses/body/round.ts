@@ -2047,10 +2047,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         continue;
       }
       const provided = summary.key.execution.provided;
-      const selectedRest = terminator.callee.kind === "body" || terminator.callee.kind === "accessor" ? null : terminator.callee.kind === "construction"
+      const selectedRest = terminator.callee.kind === "body" || terminator.callee.kind === "accessor" || terminator.callee.kind === "iterator" ? null : terminator.callee.kind === "construction"
         ? construction?.parameters.at(-1) : (terminator.callee.kind === "virtual"
           ? terminator.callee.slot.decision : terminator.callee.resolution.decision).parameters.at(-1);
-      const contextArguments = provided + (selectedRest?.kind === "array-rest" ? 1 : 0);
+      let contextArguments = provided + (selectedRest?.kind === "array-rest" ? 1 : 0);
+      if (terminator.callee.kind === "iterator" && terminator.arguments.length !== 0) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        if (terminator.arguments.at(-1)?.kind === "value") ++contextArguments;
+      }
       let receiverPlace: PlaceId | null = null;
       const receiver = callReceiverOrigins(deps, terminator, operand => {
         if (operand.kind === "place") receiverPlace = operand.place;

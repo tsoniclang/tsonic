@@ -144,11 +144,17 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       const target = call.callee.kind === "construction" && call.tir.body === body.body
         ? classConstructionOf(findSourceNode(nodes, call.tir.node)?.node)?.decision.target : undefined;
       const mapping = call.callee.kind === "construction" ? target?.kind === "declared" ? target.parameters.at(-1) : undefined
-        : call.callee.kind === "accessor" ? undefined
+        : call.callee.kind === "accessor" || call.callee.kind === "iterator" ? undefined
           : (call.callee.kind === "virtual" ? call.callee.slot.decision : call.callee.resolution.decision).parameters.at(-1);
-      if (mapping?.kind === "array-rest") {
+      let restPosition = mapping?.kind === "array-rest" ? mapping.parameter : null;
+      if (call.callee.kind === "iterator" && call.arguments.length > 0) {
         if (!admitWork(meter, 1)) return [];
-        const actual = call.arguments[mapping.parameter];
+        const signature = types.signatures[call.callee.selection.signature];
+        if (signature?.parameters.at(-1)?.kind === "rest") restPosition = signature.parameters.length - 1;
+      }
+      if (restPosition !== null) {
+        if (!admitWork(meter, 1)) return [];
+        const actual = call.arguments[restPosition];
         const place = restStages?.get(call.tir.node);
         if (actual?.kind !== "value" || actual.passing !== "by-value" || actual.operand.kind !== "place"
           || place === undefined || actual.operand.place !== place) reject(block.id, null, "rest-backing");

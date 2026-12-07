@@ -5,6 +5,7 @@ import type { ConversionDecision, TirBody, TirReadyReadAdmission, TirSemanticVer
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import { typedValueOf } from "./verify-occurrences.js";
 import type { BindingScope, BindingVector, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import { projectSelectedSignature, verifyBindings } from "../ir-types/index.js";
 
 type Loop = ForInStatement<TypedPhase> | ForOfStatement<TypedPhase>;
 type MergedInterface = Extract<TypeTerm, { readonly kind: "merged-interface" }>;
@@ -152,16 +153,19 @@ export function verifyIterator<Stop extends object>(input: TirSemanticVerifierIn
       if (formal === undefined || formal.kind !== "rest" && !formal.acceptsOmission)
         emit("protocol-total", node, "an iterator cannot invent an argument for its " + role + " method");
     }
-    const vector = actual.bindings;
+    return verifyReceiver(declaration.scope, actual.bindings, receiver, observed.declaringApplication ?? receiver, role);
+  }
+
+  function verifyReceiver(scope: BindingScope, vector: BindingVector, receiver: TyId, application: TyId, role: string): Stop | null {
     const runtime = input.types.terms[receiver];
-    const lexical = input.types.terms[observed.declaringApplication ?? receiver];
-    const owner = declaration.scope.selfOwners.at(-1);
+    const lexical = input.types.terms[application];
+    const owner = scope.selfOwners.at(-1);
     if (owner !== undefined) {
       const self = vector.selfBindings.at(-1);
       if (self?.owner !== owner || (self.kind === "bound" ? self.type !== receiver : runtime?.kind !== "self" || runtime.owner !== owner))
         emit("protocol-total", node, "an iterator must retain its actual " + role + " receiver binding");
     }
-    if (lexical?.kind === "merged-interface") return verifyMergedBindings(input, lexical, declaration.scope, vector, pay, () => {
+    if (lexical?.kind === "merged-interface") return verifyMergedBindings(input, lexical, scope, vector, pay, () => {
       emit("protocol-total", node, "an iterator cannot substitute a peer " + role + " lexical argument");
       return null;
     });
@@ -196,6 +200,69 @@ export function verifyIterator<Stop extends object>(input: TirSemanticVerifierIn
   if (list !== null) return list;
   const results = plan.results;
   const expected = execution.resultArms;
+  const reads = calls.reads;
+  let reached = 0;
+  function verifyRead(position: number, member: "done" | "value", receiver: TyId, observed: HirIteratorRead | null): Stop | null {
+    if (observed === null) return null;
+    const paid = pay(5);
+    if (paid !== null) return paid;
+    const selected = reads[reached++];
+    const invalid = () => {
+      emit("protocol-total", node, "an iterator result read must retain its own checked declaration and selected getter or property");
+      return null;
+    };
+    if (selected === undefined || selected.arm !== position || selected.member !== member) return invalid();
+    const site = observed.declaration;
+    const identify = admit({ kind: "source-declaration", definition: site.owner });
+    if (identify !== null) return identify;
+    const reference = input.declarationSourceOf(site.owner);
+    if (reference?.kind !== "item" || reference.value.node !== site.node || reference.value.owner !== site.owner) return invalid();
+    const lookup = pay(3 + site.owner.length);
+    if (lookup !== null) return lookup;
+    const source = input.nodeOf(reference);
+    if (source === null || source.id !== site.node) return invalid();
+    const getter = selected.getter;
+    if (source.kind !== "GetAccessor") return getter === null && (source.kind === "PropertyDeclaration" || source.kind === "PropertySignature"
+      || source.kind === "PropertyAssignment" || source.kind === "ShorthandPropertyAssignment") ? null : invalid();
+    if (getter === null) return invalid();
+    const header = pay(10);
+    if (header !== null) return header;
+    const endpoint = getter.endpoint;
+    const endpoints = source.tsonic.signatures;
+    const actual = endpoints.length === 1 ? endpoints[0] : undefined;
+    const definition = source.tsonic.definition;
+    const declaration = input.declarationOf(site.owner);
+    const signature = input.types.signatures[getter.signature];
+    if (definition !== site.owner || declaration === null || actual === undefined || actual.role === "advertised"
+      || endpoint.declaration !== definition || actual.declaration !== definition || actual.body !== endpoint.body
+      || actual.role !== endpoint.role || actual.signature !== endpoint.signature || signature?.kind !== "call"
+      || signature.declaration !== definition || signature.parameters.length !== 0 || signature.result !== observed.type) return invalid();
+    const bindings = getter.bindings;
+    const before = admit({ kind: "bindings", bindings });
+    if (before !== null) return before;
+    const setup = pay(3, 2);
+    if (setup !== null) return setup;
+    const checkedBindings = verifyBindings([{ vector: bindings, scope: declaration.scope }], input.types.terms.length, pay);
+    if (checkedBindings.kind === "resource-stop") return checkedBindings.stop;
+    if (checkedBindings.violations.length !== 0) return invalid();
+    const stopped = verifyReceiver(declaration.scope, bindings, receiver, receiver, member);
+    if (stopped !== null) return stopped;
+    const projection = input.bindingProjection;
+    if (projection === undefined) return invalid();
+    const debit = (units: number, records: number): { readonly kind: "refused"; readonly stop: Stop } | null => {
+      const stop = pay(units, records);
+      return stop === null ? null : { kind: "refused", stop };
+    };
+    const projected = projectSelectedSignature(projection.interner, endpoint.signature, bindings, projection.limits,
+      { work: count => debit(count, 0), retain: count => debit(0, count) });
+    if (projected.kind === "refused") return projected.stop;
+    if (projected.kind === "resource-limit") {
+      const limit = admit({ kind: "binding-projection-limit", body: body.body, origin: source.origin, limit: projected });
+      if (limit === null) throw new TypeError("An iterator getter signature projection limit requires its actual verification refusal.");
+      return limit;
+    }
+    return projected.value === getter.signature ? null : invalid();
+  }
   if (results.length === 0 || results.length !== expected.length)
     emit("protocol-total", node, "an iterator must retain every actual next-result arm");
   for (let position = 0; position < Math.min(results.length, expected.length); position += 1) {
@@ -213,7 +280,11 @@ export function verifyIterator<Stop extends object>(input: TirSemanticVerifierIn
       || done.kind !== originalDone.kind || (done.kind === "read" && originalDone.kind === "read" &&
         (done.optional !== originalDone.optional || !sameRead(done.member, originalDone.member))))
       emit("protocol-total", node, "an iterator must test and read the value of its own next-result arm");
+    const stopped = verifyRead(position, "done", actual.type, originalDone.kind === "read" ? originalDone.member : null)
+      ?? verifyRead(position, "value", actual.type, actual.value);
+    if (stopped !== null) return stopped;
   }
+  if (reached !== reads.length) emit("protocol-total", node, "an iterator retains only reached result reads");
   const closeRead = pay(3);
   if (closeRead !== null) return closeRead;
   const close = calls.close;

@@ -363,6 +363,7 @@ interface StorageChange {
 interface StorageUse {
   readonly fact: number;
   readonly site: MirViolationSite;
+  readonly receiver?: true;
 }
 
 type AccessorInstruction = Extract<MirStatement, { readonly kind: "assign" }> | MirTerminator;
@@ -462,7 +463,8 @@ export function verifyStorage(
   const reaches = placeSets(body, places, sets, empty, span, receivers);
   if (reaches === "exhausted") return [];
   const callable = receivers?.callable ?? null;
-  const finding = (fact: number, site: MirViolationSite): Violation<MirRule, MirViolationSite> => fact < locals
+  const finding = (fact: number, site: MirViolationSite, receiver?: true): Violation<MirRule, MirViolationSite> => receiver
+    ? { rule: "call-receiver-exact", site, detail: [] } : fact < locals
     ? { rule: "storage-live-before-use", site, detail: [{ kind: "number", value: fact }] }
     : { rule: callable?.hasFact(fact) === true ? "operation-selected" : fact < accessorStart ? "projection-valid" : "accessor-path-exact", site, detail: [] };
   // An execution starts at block 0 or at the block of any entry. A block that does not stand at its own position is
@@ -487,9 +489,9 @@ export function verifyStorage(
     const marked: number[] = [];
     const decided: Violation<MirRule, MirViolationSite>[] = [];
     const awaiting: StorageUse[] = [];
-    const requireFact = (fact: number, site: MirViolationSite): void => {
-      if (markedIn[fact] !== serial) awaiting.push({ fact, site });
-      else if (presentAfter[fact] === 0) decided.push(finding(fact, site));
+    const requireFact = (fact: number, site: MirViolationSite, receiver?: true): void => {
+      if (markedIn[fact] !== serial) awaiting.push(receiver ? { fact, site, receiver } : { fact, site });
+      else if (presentAfter[fact] === 0) decided.push(finding(fact, site, receiver));
     };
     // Within one record, operands in their order, each operand's locals in ascending order, each local once. False:
     // the account is exhausted.
@@ -583,6 +585,11 @@ export function verifyStorage(
     const terminator = block.terminator;
     const terminalSite: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     if (!use(terminatorOperands(terminator), terminalSite) || !usesAccessorFact(terminator, terminalSite)) return [];
+    if (receivers?.iteratorUses != null && terminator.kind === "call") {
+      if (!admitWork(meter, 2)) return [];
+      const fact = receivers.iteratorUses.get(terminator);
+      if (fact !== undefined) requireFact(fact, terminalSite, true);
+    }
     if (callable !== null && !callable.requireAt(terminator.tir, fact => requireFact(fact, terminalSite))) return [];
     if ("destination" in terminator && terminator.destination !== null && !clearSavedReceiver(terminator.destination, undefined)) return [];
     let transfer: StorageReading["transfer"] = null;
@@ -734,7 +741,7 @@ export function verifyStorage(
         if (present === null) return [];
         answer[use.fact] = present ? 1 : 0;
       }
-      if (answer[use.fact] === 0) late.push(finding(use.fact, use.site));
+      if (answer[use.fact] === 0) late.push(finding(use.fact, use.site, use.receiver));
     }
   }
   for (const violation of late) violations.push(violation);
@@ -756,6 +763,7 @@ interface ProjectionReceiverStorage {
   readonly results: ReadonlyMap<MirTerminator, number> | null;
   readonly overwritten: ReadonlyMap<LocalId, number> | null;
   readonly callable: SavedCallableStorage | null;
+  readonly iteratorUses: ReadonlyMap<MirTerminator, number> | null;
 }
 
 interface SavedCallableStorage {
@@ -783,6 +791,8 @@ interface ProjectionReceiverUses {
     | { readonly site: PlaceSite; readonly local: LocalRef | null }
     | { readonly site: Extract<MirViolationSite, { readonly kind: "instruction" }>; readonly local: LocalRef | null;
         readonly consumer: NodeId }
+    | { readonly site: Extract<MirViolationSite, { readonly kind: "instruction" }>; readonly local: LocalRef | null;
+        readonly iterator: Extract<MirTerminator, { readonly kind: "call" }> }
   ))[];
 }
 
@@ -1045,7 +1055,7 @@ export function verifyValues(
       else {
         if (!admitWork(meter, 1)) return null;
         const authored = extentReceiver(occurrence.expression, meter);
-        if (authored === null || !verifyExtentOperand(authored, value.operand, occurrence.id, site)) return null;
+        if (authored === null || !verifySourceOperand(authored, value.operand, occurrence.id, site)) return null;
       }
     }
     if (identity.kind === "class-test") {
@@ -1159,15 +1169,16 @@ export function verifyValues(
     return holder;
   };
   const retainExpressionUse = (cell: LocalId, node: NodeId, local: LocalRef | null,
-    site: Extract<MirViolationSite, { readonly kind: "instruction" }>, consumer: NodeId): boolean => {
+    site: Extract<MirViolationSite, { readonly kind: "instruction" }>, consumer: NodeId | Extract<MirTerminator, { readonly kind: "call" }>): boolean => {
     const holder = receiverHolder(cell);
     if (holder === null || !admitWork(meter, 2)) return false;
     const ready = projectionReceivers;
     if (ready === null) throw new Error("A callable holder requires its owning projection inventory.");
-    ready.uses.push({ holder, node, local, site, consumer });
+    ready.uses.push(typeof consumer === "number" ? { holder, node, local, site, consumer } : { holder, node, local, site, iterator: consumer });
     return true;
   };
-  const verifyExtentOperand = (expression: Expression<TypedPhase>, operand: MirOperand, consumer: NodeId, site: MirViolationSite): boolean => {
+  const verifySourceOperand = (expression: Expression<TypedPhase>, operand: MirOperand,
+    consumer: NodeId | Extract<MirTerminator, { readonly kind: "call" }>, site: MirViolationSite): boolean => {
     if (!admitWork(meter, 1)) return false;
     if (operand.kind === "constant") {
       const value = body.constants[operand.constant]?.value;
@@ -1185,6 +1196,8 @@ export function verifyValues(
     if ((base?.kind === "place" || base?.kind === "checked") && base.tir.body === body.body && base.tir.node === expression.id) return true;
     if (expression.kind === "Identifier" && expression.tsonic.role === "value" && expression.tsonic.resolution.kind === "local") {
       const root = base?.kind === "local" ? body.locals[base.local] : undefined;
+      if (typeof consumer !== "number" && root?.role.kind === "temporary" && site.kind === "instruction")
+        return retainExpressionUse(root.id, expression.id, expression.tsonic.resolution.local, site, consumer);
       if (!sameSourceLocal(root?.source, expression.tsonic.resolution.local)) report("operation-selected", site);
       return true;
     }
@@ -1727,6 +1740,51 @@ export function verifyValues(
           } else if (terminator.destination !== null) placeType(terminator.destination, site);
           break;
         }
+        if (terminator.callee.kind === "iterator") {
+          if (!admitWork(meter, 6)) return result;
+          const { role, selection } = terminator.callee;
+          const syntax = sourceNode?.node;
+          const calls = syntax?.kind === "ForOfStatement" && syntax.tsonic.role === "iterator" ? syntax.tsonic.calls : null;
+          if (!signatureReference(selection.signature, site) || !signatureReference(selection.endpoint.signature, site)) return result;
+          const signature = context.types.signatures[selection.signature];
+          const receiverType = calls === null ? null : role === "acquire" ? calls.receiver : context.types.signatures[calls.acquire.signature]?.result;
+          if (terminator.receiver?.kind !== "place" || receiverType == null) report("call-receiver-exact", site);
+          else match(operandType(terminator.receiver, site), receiverType, "call-receiver-exact", site);
+          if (calls !== null) {
+            if (!admitWork(meter, 3)) return result;
+            if (role === "acquire" && terminator.receiver !== null) {
+              const source = sourceNode?.iteratorOperand;
+              if (source === undefined) report("operation-selected", site);
+              else if (!verifySourceOperand(source, terminator.receiver, terminator, site)) return result;
+            }
+            const place = role === "acquire" ? terminator.destination : terminator.receiver?.kind === "place" ? terminator.receiver.place : null;
+            const location = place === null ? undefined : places.get(place);
+            if (location?.direct !== true || location.root?.role.kind !== "temporary") report("call-receiver-exact", site);
+            else if (role === "acquire") {
+              const holder = receiverHolder(location.root.id);
+              if (holder === null || !admitWork(meter, 2)) return result;
+              if (holder.loaded !== null) report("receiver-stable", site);
+              else holder.loaded = { node: terminator.tir.node, local: null, block, statement: null };
+            } else if (!retainExpressionUse(location.root.id, terminator.tir.node, null, site, terminator)) return result;
+          }
+          if (signature === undefined) break;
+          if (terminator.destination !== null) match(placeType(terminator.destination, site), signature.result, "call-destination-type", site);
+          else if (role !== "close") report("call-destination-type", site);
+          if (terminator.arguments.length !== signature.parameters.length) report("call-arguments-total", site);
+          for (let index = 0; index < signature.parameters.length; index += 1) {
+            if (!admitWork(meter, 2)) return result;
+            const formal = signature.parameters[index];
+            const argument = terminator.arguments[index];
+            if (formal?.kind === "rest") {
+              result.stages = true;
+              if (index + 1 !== signature.parameters.length || formal.passing !== "by-value"
+                || argument?.kind !== "value" || argument.passing !== "by-value" || argument.operand.kind !== "place")
+                report("call-arguments-total", site);
+              else match(operandType(argument.operand, site), formal.type, "argument-passing-exact", site);
+            } else if (!formal?.acceptsOmission || argument?.kind !== "omitted") report("omission-admitted", site);
+          }
+          break;
+        }
         if (terminator.callee.kind === "accessor") {
           const { endpoint, application, role } = terminator.callee;
           if (!signatureReference(endpoint.signature, site) || !signatureReference(application.signature, site)) return result;
@@ -1956,6 +2014,7 @@ export function verifyValues(
     results: Map<MirTerminator, number> | null;
     overwritten: Map<LocalId, number> | null;
     callable: SavedCallableStorage | null;
+    iteratorUses: Map<MirTerminator, number> | null;
   } | null = null;
   let callable: { readonly facts: Set<number>; readonly sites: Map<NodeId, number> } | null = null;
   if (projectionReceivers !== null) for (let position = 0; position < projectionReceivers.uses.length; position += 1) {
@@ -1963,14 +2022,24 @@ export function verifyValues(
     const use = projectionReceivers.uses[position];
     if (use === undefined) throw new Error("A retained receiver must have its actual projection.");
     const loaded = use.holder.loaded;
+    if ("iterator" in use && use.iterator.callee.kind === "iterator" && use.iterator.callee.role !== "acquire") {
+      if (!admitWork(meter, 4)) return result;
+      const producer = loaded?.block.terminator;
+      if (loaded?.statement !== null || producer?.kind !== "call" || producer.callee.kind !== "iterator" || producer.callee.role !== "acquire"
+        || producer.destination === null || use.iterator.receiver?.kind !== "place"
+        || producer.destination !== use.iterator.receiver.place || loaded.node !== use.node) {
+        report("call-receiver-exact", use.site);
+        continue;
+      }
+    }
     if (loaded === null || !Object.is(loaded.node, use.node)
       || (use.local === null ? loaded.local !== null : !sameSourceLocal(loaded.local, use.local))) {
-      report("consumer" in use ? "operation-selected" : "projection-valid", use.site);
+      report("iterator" in use ? "call-receiver-exact" : "consumer" in use ? "operation-selected" : "projection-valid", use.site);
       continue;
     }
     if (admitted === null) {
       if (!admitWork(meter, 4)) return result;
-      admitted = { byLocal: new Map(), byPlace: new Map(), byBlock: new Map(), results: null, overwritten: null, callable: null };
+      admitted = { byLocal: new Map(), byPlace: new Map(), byBlock: new Map(), results: null, overwritten: null, callable: null, iteratorUses: null };
     }
     if (!admitWork(meter, 1)) return result;
     let fact = admitted.byLocal.get(use.holder.cell);
@@ -1993,7 +2062,11 @@ export function verifyValues(
       admitted.byLocal.set(use.holder.cell, fact);
     }
     if (!admitWork(meter, 1)) return result;
-    if ("consumer" in use) {
+    if ("iterator" in use) {
+      if (!admitWork(meter, (admitted.iteratorUses === null ? 2 : 1) + (admitted.overwritten === null ? 2 : 1))) return result;
+      (admitted.iteratorUses ??= new Map()).set(use.iterator, fact);
+      (admitted.overwritten ??= new Map()).set(use.holder.cell, fact);
+    } else if ("consumer" in use) {
       if (!admitWork(meter, callable === null ? 7 : 3)) return result;
       const owned = callable ??= { facts: new Set(), sites: new Map() };
       (admitted.overwritten ??= new Map()).set(use.holder.cell, fact);

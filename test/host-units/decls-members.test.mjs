@@ -20,6 +20,66 @@ let definition;
 let origin;
 let source;
 
+test("iterator result getters qualify the original result member before its endpoint at every resource cut", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    interface Step { get done():boolean; get value():boolean; }
+    interface Cursor { next():Step; } interface Stream { [Symbol.iterator]():Cursor; }
+    export function run(stream:Stream):boolean { for(const value of stream) return value; return false; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const saved = new Map();
+  const qualify = pipelineWiring.decls.qualifyAccessorArm;
+  tester.mock.method(pipelineWiring.decls, "qualifyAccessorArm", (deps, selection, unit) => {
+    const answer = qualify(deps, selection, unit);
+    if ("result" in selection) saved.set(selection.result.member, { deps, selection, unit });
+    return answer;
+  });
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  assert.deepEqual([...saved.keys()], ["done", "value"]);
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  for (const [role, { deps, selection, unit }] of saved) {
+    const peer = saved.get(role === "done" ? "value" : "done").selection;
+    assert.equal(peer.receiver, selection.receiver);
+    const run = (typeWork, reads, request) => qualify({ ...deps, declarations: { ...deps.declarations, typeWork },
+      nodeOf: reference => { reads.push(reference.kind + ":" + reference.value.node); return deps.nodeOf(reference); },
+      declarationSourceOf: definition => { reads.push(definition); return deps.declarationSourceOf(definition); },
+    }, request, unit);
+    const ample = fixture.types.createTypePublicationWork(limits);
+    const opened = [];
+    const ready = run(ample, opened, selection);
+    assert.equal(ready.kind, "ok");
+    assert.equal(ready.value.arm.endpoint.declaration, selection.origins[0].declaration);
+    assert.equal(ready.value.arm.selection === selection, true);
+    assert.throws(() => run(fixture.types.createTypePublicationWork(limits), [], { ...selection, result: peer.result }),
+      /cannot borrow the other result member/u);
+    assert.throws(() => run(fixture.types.createTypePublicationWork(limits), [], { ...selection, origins: peer.origins }),
+      /independently checked declaration/u);
+    for (const [dimension, exact] of [["maximumWork", usedPublicationWork(ample)], ["maximumCreatedRecords", usedPublicationRecords(ample)]]) {
+      assert.equal(run(fixture.types.createTypePublicationWork({ ...limits, [dimension]: exact }), [], selection).kind, "ok");
+      for (let cap = 0; cap < exact; ++cap) {
+        const account = fixture.types.createTypePublicationWork({ ...limits, [dimension]: cap });
+        const reads = [];
+        const stop = run(account, reads, selection);
+        assert.equal(stop.kind, "refused", role + ":" + dimension + ":" + cap);
+        assert.deepEqual(reads, opened.slice(0, reads.length));
+        if (cap === 0) assert.deepEqual(reads, []);
+        const retry = [];
+        assert.equal(run(account, retry, new Proxy(selection, { get: () => assert.fail("A sticky refusal cannot read the next getter.") })) === stop, true);
+        assert.deepEqual(retry, []);
+      }
+    }
+  }
+});
+
 test("selected iterator calls qualify their actual receiver and endpoint without opening an absent arm", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

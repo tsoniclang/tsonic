@@ -19,7 +19,7 @@ export function printBody(body: MirBody): string {
 export function createBodyWire(): Wire<MirBody> {
   const scalars = createScalarWires();
   const { numberWire } = scalars;
-  const { accessorWire, artifactWire, blockWire, bodyWire, calleeWire, indirectCalleeWire, virtualCalleeWire, constantWire, definitionWire, endpointWire, instanceWire, itemRef, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
+  const { accessorWire, artifactWire, blockWire, bodyWire, calleeWire, indirectCalleeWire, virtualCalleeWire, iteratorCallWire, constantWire, definitionWire, endpointWire, instanceWire, itemRef, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
   function siteFields<Value extends MirSite>(tail: (origin: Origin, tir: NodeRef) => Fields<Value>): Fields<Value> {
     return field("origin", () => originWire, value => value.origin, origin =>
       field("tir", () => nodeRefWire, value => value.tir, tir => tail(origin, tir)));
@@ -350,6 +350,9 @@ export function createBodyWire(): Wire<MirBody> {
       field("resolution", () => indirectCalleeWire, value => value.resolution, resolution => finish(() => ({ kind: "indirect", operand, resolution })))));
   const virtualCallee = record<MirCallee & { readonly kind: "virtual" }>("virtual", () =>
     field("slot", () => virtualCalleeWire, value => value.slot, slot => finish(() => ({ kind: "virtual", slot }))));
+  const iteratorCallee = record<Extract<MirCallee, { readonly kind: "iterator" }>>("iterator", () =>
+    field("role", () => literals(["acquire", "next", "close"]), value => value.role, role =>
+      field("selection", () => iteratorCallWire, value => value.selection, selection => finish(() => ({ kind: "iterator", role, selection })))));
   const accessorCallee = record<Extract<MirCallee, { readonly kind: "accessor" }>>("accessor", () =>
     field("role", () => literals(["getter", "setter"]), value => value.role, role =>
       field("endpoint", () => endpointWire, value => value.endpoint, endpoint =>
@@ -367,13 +370,14 @@ export function createBodyWire(): Wire<MirBody> {
           finish(() => ({ kind: "construction", placement, execution: { instance, provided } }))))));
 
   const mirCallee: Wire<MirCallee> = variants([choice("direct", () => directCallee), choice("indirect", () => indirectCallee), choice("virtual", () => virtualCallee),
-    choice("accessor", () => accessorCallee), choice("body", () => bodyCallee), choice("construction", () => constructionCallee)],
+    choice("accessor", () => accessorCallee), choice("iterator", () => iteratorCallee), choice("body", () => bodyCallee), choice("construction", () => constructionCallee)],
     (value, path, next) => {
       switch (value.kind) {
         case "direct": return directCallee.write(value, path, next);
         case "indirect": return indirectCallee.write(value, path, next);
         case "virtual": return virtualCallee.write(value, path, next);
         case "accessor": return accessorCallee.write(value, path, next);
+        case "iterator": return iteratorCallee.write(value, path, next);
         case "body": return bodyCallee.write(value, path, next);
         case "construction": return constructionCallee.write(value, path, next);
       }

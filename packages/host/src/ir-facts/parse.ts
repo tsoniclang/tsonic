@@ -1139,11 +1139,16 @@ const dependencyComponent: Decode<DependencyComponent> = (state, input) => then(
       then(readField(state, values, "rows", (state, input) => sequence(state, input, scalarNumber)), rows =>
       then(readField(state, values, "dependencies", (state, input) => sequence(state, input, scalarNumber)), dependencies =>
         finishRecord<DependencyComponent>(state, values, { kind, members, rows, dependencies }))))));
+const dependencyReason: Decode<ExecutionDependency["reason"]> = (state, input) => input.kind === "word" && input.text === "IteratorReadRole"
+  ? then(fields(state, input, "IteratorReadRole"), values =>
+    then(readField(state, values, "arm", scalarNumber), arm =>
+    then(readField(state, values, "member", (state, input) => literal(state, input, ["done", "value"])), member =>
+      finishRecord<ExecutionDependency["reason"]>(state, values, { arm, member }))))
+  : literal(state, input, ["call", "getter", "setter", "acquire", "next", "close", "constructor", "initializer", "activation", "dispatch", "code", "protocol"]);
 const executionDependency: Decode<ExecutionDependency> = (state, input) => then(fields(state, input, "ExecutionDependency"), values =>
   then(readField(state, values, "dependent", execution), dependent =>
   then(readField(state, values, "at", nodeRef), at =>
-  then(readField(state, values, "reason", (state, input) => literal(state, input,
-    ["call", "getter", "setter", "acquire", "next", "close", "constructor", "initializer", "activation", "dispatch", "code", "protocol"])), reason =>
+  then(readField(state, values, "reason", dependencyReason), reason =>
   then(readField(state, values, "target", summaryKey), target =>
     finishRecord<ExecutionDependency>(state, values, { dependent, at, reason, target }))))));
 const dependencyInventory: Decode<DependencyInventory> = (state, input) => then(fields(state, input, "DependencyInventory"), values =>

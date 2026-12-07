@@ -297,13 +297,23 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     const call = read("call", () => iteratorCallSchema, value => value.call);
     return { fields: [optional, call], value: () => ({ optional: optional.value(), call: call.value() }) };
   });
+  const resultRole = enumSchema("IteratorResultMember", ["done", "value"]);
+  const iteratorRead = recordSchema<IteratorDecision["reads"][number]>("IteratorReadDecision", "IteratorReadDecision", read => {
+    const arm = read("arm", () => numberSchema, value => value.arm);
+    const member = read("member", () => resultRole, value => value.member);
+    const getter = read("getter", () => nullableSchema(iteratorCallSchema), value => value.getter);
+    return { fields: [arm, member, getter], value: () => ({
+      arm: arm.value(), member: member.value(), getter: getter.value(),
+    }) };
+  });
   const iteratorSchema = recordSchema<IteratorDecision>("IteratorDecision", "IteratorDecision", read => {
     const receiver = read("receiver", () => tSchema, value => value.receiver);
     const acquire = read("acquire", () => iteratorCallSchema, value => value.acquire);
     const next = read("next", () => iteratorCallSchema, value => value.next);
+    const reads = read("reads", () => arraySchema(iteratorRead), value => value.reads);
     const close = read("close", () => nullableSchema(iteratorCloseSchema), value => value.close);
-    return { fields: [receiver, acquire, next, close], value: () => ({
-      receiver: receiver.value(), acquire: acquire.value(), next: next.value(), close: close.value(),
+    return { fields: [receiver, acquire, next, reads, close], value: () => ({
+      receiver: receiver.value(), acquire: acquire.value(), next: next.value(), reads: reads.value(), close: close.value(),
     }) };
   });
   const iterationDecisionSchema = recordSchema<Extract<ConstraintDecision, { readonly kind: "iteration" }>>("IterationDecision", "iteration", read => {

@@ -14,7 +14,7 @@ import type { MirPoint, RelationalOwner, StoreEdge, SummaryKey } from "./relatio
 import type { EscapeTarget, PointerBackingOperation, Summary, SummaryWrite } from "./summary-data.js";
 import type { ProjectedCellProof } from "./cells-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
-import type { DependencyInventory } from "./dependency-data.js";
+import type { DependencyInventory, ExecutionDependencyReason } from "./dependency-data.js";
 import type { BoundInitializationRow, InitializationApplicationInput, StaticInitializationCell, StaticInitializationEffect, SummaryPosition } from "./initialization-data.js";
 export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue, AppliedProducerValue, AppliedSubject,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
@@ -290,6 +290,7 @@ export type ArgumentTransport = {
 });
 
 export type SummaryIdentity = (key: SummaryKey) => string;
+export type DependencyReasonData = (role: ExecutionDependencyReason) => KeyData;
 export type SummaryPositionKey = (at: SummaryPosition) => string;
 export type EscapeTargetKey = (target: EscapeTarget, account: DataflowAccount) => DataflowResult<string>;
 

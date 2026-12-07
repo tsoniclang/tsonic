@@ -1180,7 +1180,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const { selection, request } = qualified;
       if (qualified.endpoint !== endpoint || selection.role !== role || selection.access !== access
         || selection.occurrence.body !== body.body || selection.occurrence.node !== node.id
-        || selection.operand.body !== body.body || selection.operand.node !== receiver.id
+        || !("operand" in selection) || selection.operand.body !== body.body || selection.operand.node !== receiver.id
         || values[nodePosition(receiver.id)]?.convertedType !== proof.receiver
         || origin.request !== qualified.unit || origin.position.kind !== "result"
         || deps.signatureOf(proof.signatureId) !== signature || signature.declaration !== endpoint.declaration

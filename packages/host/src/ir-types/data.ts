@@ -74,7 +74,12 @@ export interface ExecutionEnvironment {
 export type Execution = BodyEntrySelection | (BodyEntry & { readonly environment: ExecutionEnvironment });
 
 export type ClassDispatchRole = "method" | "getter" | "setter";
-export type ExecutionDispatchRole = ClassDispatchRole | "code" | "acquire" | "next" | "close";
+export type IteratorCallRole = "acquire" | "next" | "close";
+export interface IteratorReadRole {
+  readonly arm: number;
+  readonly member: "done" | "value";
+}
+export type ExecutionDispatchRole = ClassDispatchRole | "code" | IteratorCallRole | IteratorReadRole;
 
 export type ConstantReference =
   | { readonly context: "enum-member"; readonly member: DefId; readonly bindings: ArtifactBindings }

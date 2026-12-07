@@ -1,7 +1,7 @@
 import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BodyInstance, Execution } from "../ir-types/contract.js";
 import { declaredExecutionKey, executionKey } from "../ir-types/index.js";
-import type { AdmitSummaryIdentity, ExecutionDispatchSelection, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
+import type { AdmitSummaryIdentity, DependencyReasonData, ExecutionDispatchSelection, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
 import { admitOwnerIdentity } from "./verification.js";
 import type { DefId } from "../ids/contract.js";
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
@@ -12,6 +12,8 @@ import type { Summary } from "./summary-data.js";
 
 export const summaryKey: SummaryIdentity = key => encodeKey([key.kind, key.kind === "body"
   ? executionKey(key.execution) : declaredExecutionKey(key.execution)]);
+
+export const dependencyReasonData: DependencyReasonData = role => typeof role === "string" ? role : ["iterator-read", role.arm, role.member];
 
 export const admitSummaryIdentity: AdmitSummaryIdentity = (key, account) =>
   admitOwnerIdentity({ kind: "summary", key }, account);
@@ -37,7 +39,12 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
   const reached = virtual?.target;
-  if (reached !== undefined && reached.kind !== "body") return { kind: "complete", value: null };
+  if (reached?.kind === "declared") {
+    if (callee.kind !== "iterator" || virtual === null || reached.execution.provided !== 0
+      || reached.execution.request.definition !== callee.selection.endpoint.declaration) return { kind: "complete", value: null };
+    const summary = qualifiedBodySummary(reached, context, account);
+    return summary.kind === "complete" && summary.value?.signature !== virtual.signature ? { kind: "complete", value: null } : summary;
+  }
   const instance = reached?.execution.instance ?? (callee.kind === "body" ? callee.instance
     : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };

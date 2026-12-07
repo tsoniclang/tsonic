@@ -143,7 +143,7 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 }
 
 export function hasPhysicalReceiver(operation: Call): boolean {
-  return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "accessor"
+  return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "accessor" || operation.callee.kind === "iterator"
     || operation.callee.kind === "direct" && operation.callee.resolution.activation === null && operation.receiver !== null
     || operation.callee.kind === "body" && operation.receiver !== null;
 }
@@ -190,18 +190,19 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
-  const classRole = mirDispatchRoleOf(callee);
-  const role = callee.kind === "indirect" ? "code" : classRole;
+  const receiverRole = mirDispatchRoleOf(callee);
+  const role = callee.kind === "indirect" ? "code" : receiverRole;
   const dispatch = role === null ? null : deps.dispatchAt(operation.tir, role);
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
   const reached = virtual?.target;
-  if (classRole !== null && virtual === null || reached !== undefined && reached.kind !== "body")
+  if (receiverRole !== null && virtual === null || reached?.kind === "declared" && callee.kind !== "iterator")
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
     : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint : null;
-  const instance = declaredEndpoint === null && callee.kind !== "indirect" ? reached?.execution.instance ?? callInstance(operation) : null;
+  const instance = declaredEndpoint === null && callee.kind !== "indirect" && reached?.kind !== "declared"
+    ? reached?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
@@ -261,10 +262,26 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   let provided = 0;
   let contextual = false;
   let signature: Signature | null = null;
+  if (callee.kind === "iterator") {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    signature = deps.signatureOf(callee.selection.signature);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    if (signature.id !== callee.selection.signature || signature.parameters.length !== operation.arguments.length)
+      return frontier(operation, "An iterator requires the original applied zero-operand signature.");
+  }
   if (operation.callee.kind !== "body") for (let index = 0; index < operation.arguments.length; index += 1) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
     const argument = operation.arguments[index];
+    if (callee.kind === "iterator") {
+      const formal = signature?.parameters[index];
+      if (formal?.kind === "rest" ? index + 1 !== operation.arguments.length || argument?.kind !== "value"
+        || argument.passing !== "by-value" || argument.operand.kind !== "place" : !formal?.acceptsOmission || argument?.kind !== "omitted")
+        return frontier(operation, "An iterator call uses its original omitted fixed formals and its own empty rest.");
+      continue;
+    }
     const selected = parameters?.[index];
     if (selected?.kind === "array-rest") {
       if (selected.parameter !== index || index !== operation.arguments.length - 1 || argument?.kind !== "value"
@@ -307,6 +324,9 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
   if (callee.kind === "accessor" && provided !== (callee.role === "getter" ? 0 : 1))
     return frontier(operation, "An accessor retains its actual role and provided value count.");
+  if (callee.kind === "iterator" && (provided !== 0 || reached?.kind === "declared"
+    && reached.execution.request.definition !== callee.selection.endpoint.declaration))
+    return frontier(operation, "An iterator retains its actual selected method and zero authored arguments.");
   if (callee.kind === "indirect") {
     const operand = ordinary === null ? undefined : callee.operand;
     if (ordinary === null || operand === undefined)
@@ -830,7 +850,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   const arguments_: HeldArgument[] = [];
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
-    const omitted = operation.callee.kind === "construction" ? argument?.kind === "omitted"
+    const omitted = operation.callee.kind === "construction" || operation.callee.kind === "iterator" ? argument?.kind === "omitted"
       : index >= provided && (operation.callee.kind === "body" || operation.callee.kind === "accessor" || (operation.callee.kind === "virtual"
         ? operation.callee.slot.decision : operation.callee.resolution.decision).parameters[index]?.kind !== "array-rest");
     if (omitted) {
