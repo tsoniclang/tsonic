@@ -7,7 +7,7 @@ import { resourceLimitDiagnostic } from "../../packages/host/dist/diag/index.js"
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
 import { decodeBodyId } from "../../packages/host/dist/ids/index.js";
 import { indexSyntaxTree, parseHir, printHir, verifyHir } from "../../packages/host/dist/ir-hir/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
+
 import { parseTir, printTir, verifyTir as verifyTirOperation } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
@@ -204,10 +204,6 @@ export function shadow(undefined: undefined): undefined { return choose(undefine
   assert.equal(local.argument.tsonic.type, constant.type);
   assert.deepEqual(local.argument.tsonic.resolution, { kind: "local", local: shadow.tir.params[0].tsonic.local });
   assert.equal(local.operand.kind, "place");
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
   checkLinkedOpposites(inputs, checked.value, hir, supplied.instance, shadow.instance, authored, shadowed);
 });
 

@@ -3,44 +3,6 @@ import { readyModuleStatements } from "./chapter-syntax.mjs";
 import { analysisInput } from "./front/analysis-input.mjs";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 
-function checkInitializationWire(text, parse, definition) {
-  const externalLabel = "ResolvedExternalEntry";
-  const storageLabel = "ModuleStaticCellRef";
-  const external = text.indexOf(externalLabel, text.indexOf("initialization=ProgramInitialization("));
-  const storage = text.indexOf(storageLabel, external);
-  assert.ok(external > 0 && storage > external);
-  const after = (token, start) => {
-    const found = text.indexOf(token, start);
-    assert.ok(found >= start, token);
-    return found + token.length;
-  };
-  const cell = after("cell=", storage);
-  const closesCell = text.indexOf(")", cell);
-  const closesEntry = after(")]", closesCell);
-  assert.equal(text[closesEntry], ")");
-  const groups = after("definitions=", external);
-  const canonicalGroup = `[def:${JSON.stringify(definition)}]`;
-  assert.equal(text.slice(groups, groups + canonicalGroup.length), canonicalGroup);
-  const refusal = (source, offset, expected) => {
-    const lines = source.slice(0, offset).split(/\r\n|\r|\n/);
-    assert.deepEqual(parse(source), { kind: "invalid-text", offset, line: lines.length, column: lines.at(-1).length + 1,
-      expected, found: source[offset] });
-  };
-  for (const [offset, ...tokens] of [
-    [external + externalLabel.length, "("],
-    [after("module=", external), "mod:"],
-    [after("name=", external), "string"],
-    [groups, "["],
-    [storage + storageLabel.length, "("],
-    [after("execution=", storage), "Execution", "ContextualExecution"],
-    [cell, "number"],
-  ]) refusal(text.slice(0, offset) + "@" + text.slice(offset + 1), offset, tokens);
-  for (const offset of [closesCell, closesEntry])
-    refusal(text.slice(0, offset) + " @" + text.slice(offset + 1), offset + 1, [")"]);
-  const emptyGroup = text.slice(0, groups) + "[]" + text.slice(groups + canonicalGroup.length);
-  refusal(emptyGroup, groups + 2, ["nonempty declaration group"]);
-}
-
 async function verifyInitializationCuts(run, limits, expected) {
   const { accountFailure, createAccount, refuseAccount } = await import("../../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../../packages/host/dist/dataflow/account.js");
@@ -68,7 +30,6 @@ async function verifyInitializationCuts(run, limits, expected) {
 export async function checkSelectedStaticExposure() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { parseProgramIndex, printProgramIndex } = await import("../../../packages/host/dist/ir-program/index.js");
   const { programLookup } = await import("../../../packages/host/dist/ir-program/program-values.js");
   const { verifyInitialization, verifyInitializationEffects } = await import("../../../packages/host/dist/ir-program/verify-initialization.js");
   const { createAccount } = await import("../../../packages/host/dist/dataflow/index.js");
@@ -100,21 +61,14 @@ export async function checkSelectedStaticExposure() {
     assert.equal(summary.arena.cells[reference.cell].role.declaration.definition, definition);
     assert.equal(summary.contentsOnReturn.some(row => row.target === reference.cell), true);
     assert.deepEqual(initialization.entries, []);
-    const printed = printProgramIndex(index);
-    const decoded = parseProgramIndex(printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(decoded.value.initialization, initialization);
-    assert.equal(printProgramIndex(decoded.value), printed);
-    assert.equal(parseProgramIndex(printed.replace(/(ModuleStaticCellRef\(.*?, cell=)0/, "$1-0")).kind, "invalid-text");
-    if (declaration.startsWith("export const")) checkInitializationWire(printed, parseProgramIndex, definition);
     const checked = (plan, account = createAccount(input.limits.dataflow)) =>
       verifyInitialization({ ...index, initialization: plan }, lookup, initialization, account);
     const effects = (plan, facts = lookup, account = createAccount(input.limits.dataflow)) => verifyInitializationEffects(plan, facts, {
       account, maximumConditionAlternatives: input.limits.analyses.maximumConditionAlternatives,
       eventCount: 0, refusal: { kind: "refused", diagnostics: [] },
     });
-    assert.deepEqual(checked(decoded.value.initialization), { kind: "complete", value: [] });
-    assert.deepEqual(effects(decoded.value.initialization), { kind: "complete", value: null });
+    assert.deepEqual(checked(initialization), { kind: "complete", value: [] });
+    assert.deepEqual(effects(initialization), { kind: "complete", value: null });
     for (const storage of [[{ ...reference, cell: reference.cell + 1 }], [reference, reference], [
       { ...reference, owner: { kind: "summary", key: { kind: "body", execution: initialization.modules[0] } } },
     ]]) {

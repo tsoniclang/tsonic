@@ -4,8 +4,6 @@ import { test } from "node:test";
 import { encodeDefId, encodeModuleId, encodePackageId } from "../../packages/host/dist/ids/index.js";
 import * as types from "../../packages/host/dist/ir-types/index.js";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount, refuseAccount } from "../../packages/host/dist/dataflow/index.js";
-import { publicationFixture } from "./fixtures/program-publication.mjs";
-import { parseProgramIndex, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 
 const module = encodeModuleId({ package: encodePackageId("/parameters"), path: "aliases.ts" });
 const alias = encodeDefId({ module, segments: [{ name: "Alias", ordinal: 0 }] });
@@ -80,7 +78,7 @@ test("canonical scope order and family authority do not follow declaration spell
     () => null).violations.length, 2);
 });
 
-test("parameter and embedded Program codecs retain declarations and reject retired identity records", () => {
+test("the Types codec retains declarations and reject retired identity records", () => {
   const current = fixture();
   const table = types.viewTypes(current.interner);
   const document = types.printTypes(table);
@@ -91,14 +89,6 @@ test("parameter and embedded Program codecs retain declarations and reject retir
   assert.equal(document.includes(`parameter=def:${JSON.stringify(outer)}`), true);
   assert.equal(types.parseTypes(document.replace(`parameter=def:${JSON.stringify(outer)}`, `parameter=${retired}`)).kind, "invalid-text");
   assert.equal(types.parseTypes(document.replace("TypeParameter(declaration=", `TypeParameter(identity=${retired}, declaration=`)).kind, "invalid-text");
-  const program = publicationFixture().index;
-  const retained = { ...program, types: table };
-  const programText = printProgramIndex(retained);
-  const decoded = parseProgramIndex(programText);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text"
-    ? JSON.stringify({ expected: decoded.expected, at: programText.slice(Math.max(0, decoded.offset - 30), decoded.offset + 30) }) : "actual Program codec");
-  assert.deepEqual(decoded.value, retained);
-  assert.equal(parseProgramIndex(programText.replace("TypeParameter(declaration=", `TypeParameter(identity=${retired}, declaration=`)).kind, "invalid-text");
 });
 
 test("publication and transport preserve sole declarations through type permutations and genuine original resource cuts", () => {

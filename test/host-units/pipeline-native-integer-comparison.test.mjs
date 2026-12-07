@@ -7,7 +7,7 @@ import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
 import { printMir, parseMir } from "../../packages/host/dist/ir-mir/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 
@@ -39,12 +39,6 @@ test("ordered comparisons preserve both native integer domains and their operand
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const { types } = answer.value.index;
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
-  const index = parseProgramIndex(printProgramIndex(answer.value.index));
-  assert.equal(index.kind, "parsed");
-  const text = printModuleBodies(answer.value.index, chapter);
-  const reconstructed = parseModuleBodies(index.value, text);
-  assert.equal(reconstructed.kind, "parsed", reconstructed.message);
-  assert.equal(printModuleBodies(index.value, reconstructed.value) === text, true);
   for (const [name, operator, left, right] of [["left", "<", "int64", "int32"], ["right", ">", "int32", "int64"]]) {
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
     const decoded = parseMir(printMir(body.mir));

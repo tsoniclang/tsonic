@@ -262,7 +262,6 @@ test("S-1 keeps the actual receiver through paid parentheses in a binding and it
 test("S-1 composes an actual field default with a once-evaluated tuple producer and ordered spread", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const original = analysisInput(fixture, "sdk-minimal", `
     function pair(value: boolean): [boolean, boolean] { return [value, true]; }
     function later(): boolean { return false; }
@@ -289,10 +288,6 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const result = run(work, records);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
-  const encoded = printModuleBodies(result.value.index, chapter);
-  const decoded = parseModuleBodies(result.value.index, encoded);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(result.value.index, decoded.value), encoded);
   const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
   for (const name of ["maybe", "present"]) {
     const declaration = declarations.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
@@ -530,11 +525,8 @@ test("a finite spread of a checked tuple literal constructs its one product befo
       const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
       const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
       const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
-      const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-      const { index } = result.value;
       for (const [print, parse, value] of [
         [printTir, parseTir, body.tir], [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
-        [module => printModuleBodies(index, module), source => parseModuleBodies(index, source), chapter],
       ]) {
         const text = print(value);
         const decoded = parse(text);
@@ -1310,7 +1302,7 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     function pure(formal: { sibling: boolean; child: { flag: boolean } | null }): boolean { return true; }
     export function read(caller: { child: null | { flag: boolean }; sibling: boolean }): boolean {
@@ -1342,8 +1334,7 @@ test("a selected by-value reference view keeps the original operand, formal and 
   const facts = selected.facts.find(row => row.execution.provided === 1);
   assert.deepEqual(facts.refinements.refinements.map(row => [row.kind, row.guards]), [["proven", [guard.expression.id]]]);
   const { index } = result.value;
-  for (const [value, print, parse] of [[selected.tir, printTir, parseTir], [selected.mir, printMir, parseMir],
-    [chapter, value => printModuleBodies(index, value), text => parseModuleBodies(index, text)]]) {
+  for (const [value, print, parse] of [[selected.tir, printTir, parseTir], [selected.mir, printMir, parseMir]]) {
     const text = print(value);
     const decoded = parse(text);
     assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
@@ -1626,7 +1617,7 @@ test("verified Typed object bindings retain a native absence split and their sep
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function bind(source: { first: boolean; second?: boolean }): boolean {
@@ -1698,10 +1689,6 @@ test("verified Typed object bindings retain a native absence split and their sep
   const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === enclosing.body);
   assert.deepEqual(summary.parameters[0].reads.paths.map(path => summary.arena.projections[path].projection.member.decision.key.value).sort(),
     ["first", "second"]);
-  const programText = printModuleBodies(index, module);
-  const programParsed = parseModuleBodies(index, programText);
-  assert.equal(programParsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, programParsed.value), programText);
 
   const ready = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: index.types,
     limits: input.limits.mirVerification, requiredEntries: mir.entries.map(entry => entry.provided), declarationOf: result.value.declarationOf,
@@ -3219,7 +3206,7 @@ test("public Host analysis keeps call-shaped declaration keys out of runtime cal
 test("public Host analysis retains authored optional dots in declaration-only keys", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { instantiate, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { instantiate } = await import("../../packages/host/dist/ir-program/index.js");
   const source = "export interface Shape { [keys?.key]: boolean; [keys?.nested.key](): boolean; }";
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: [{ name: "lib.es5.d.ts",
     text: fixture.sdk.barebonesLibContent + '\ndeclare const keys: { readonly key: "chosen"; readonly nested: { readonly key: "deep" } };' }] });
@@ -3251,7 +3238,6 @@ test("public Host analysis retains authored optional dots in declaration-only ke
   const selected = module.bodies.find(body => body.kind === "selected");
   assert.deepEqual(selected.mir.constants, []);
   assert.equal(selected.mir.blocks.every(block => block.statements.length === 0 && block.terminator.kind !== "call"), true);
-  assert.deepEqual(parseModuleBodies(index, printModuleBodies(index, module)), { kind: "parsed", value: module });
   const template = module.bodies.find(body => body.kind === "template");
   const replayed = instantiate(index, { ...module, bodies: [template] }, { kind: "tir", body: template.instance.body },
     selected.instance.bindings.bindings, input.limits.instantiation);
@@ -5923,7 +5909,6 @@ test("checked and published export tables retain a transitive type-only star's a
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { checkedSourceViews } = await import("../../packages/host/dist/pipeline/checked-inputs.js");
   const { parseHir, printHir } = await import("../../packages/host/dist/ir-hir/index.js");
-  const { parseProgramIndex, printProgramIndex } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal");
   input.snapshot = fixture.projectSnapshot({ sourceFiles: {
     "main.ts": "export * from './types.js';",
@@ -5952,9 +5937,7 @@ test("checked and published export tables retain a transitive type-only star's a
   assert.deepEqual(decoded.value.exports, [root]);
   const actual = analyzeHostProgram(input);
   assert.equal(actual.kind, "ok");
-  const index = parseProgramIndex(printProgramIndex(actual.value.index));
-  assert.equal(index.kind, "parsed");
-  assert.deepEqual(index.value.modules.find(row => row.module === input.snapshot.entryPoint).exports, [root]);
+  assert.deepEqual(actual.value.index.modules.find(row => row.module === input.snapshot.entryPoint).exports, [root]);
 });
 
 for (const selection of ["configured", "none", "named-type-only", "star-type-only", "alias-through-type-star", "star-through-type-alias"]) {
@@ -7787,7 +7770,7 @@ test("a selected class predicate reads the original caught value with one MIR op
   const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await nativeInt32Input(fixture, `
     class Failure { constructor(readonly code: Native) {} }
     class Peer { constructor(readonly code: Native) {} }
@@ -7825,8 +7808,7 @@ test("a selected class predicate reads the original caught value with one MIR op
   assert.deepEqual(tests[0].value.operation.decision, decision);
   assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "throw"
     && row.terminator.operand.place === call.unwind.exception && row.terminator.unwind.kind === "escape"), true);
-  for (const [value, print, parse] of [[caller.tir, printTir, parseTir], [caller.mir, printMir, parseMir],
-    [chapter, value => printModuleBodies(result.value.index, value), text => parseModuleBodies(result.value.index, text)]]) {
+  for (const [value, print, parse] of [[caller.tir, printTir, parseTir], [caller.mir, printMir, parseMir]]) {
     const text = print(value);
     const decoded = parse(text);
     assert.equal(decoded.kind, "parsed");
@@ -7988,7 +7970,6 @@ test("S-3 publishes the actual caught field and preserves a held payload through
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const analyze = async (source, entry) => {
     const prepared = await nativeInt32Input(fixture, source, true, [entry]);
     const facts = prepared.snapshot.nativeFacts;
@@ -8000,11 +7981,6 @@ test("S-3 publishes the actual caught field and preserves a held payload through
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const { index, modules } = result.value;
     const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
-    const wire = printModuleBodies(index, chapter);
-    const decoded = parseModuleBodies(index, wire);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printModuleBodies(index, decoded.value), wire);
-    assert.match(wire, /class-narrowed\(/u);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${entry}]`));
     return { body, types: index.types };
   };
@@ -8017,6 +7993,7 @@ test("S-3 publishes the actual caught field and preserves a held payload through
   `, "s3");
   const [branch, rethrow] = body.tir.root.statements.nodes[0].catchClause.block.statements.nodes;
   const field = branch.thenStatement.expression.left;
+  assert.equal(field.expression.tsonic.narrowing?.kind, "class-narrowed");
   const [facts] = body.facts;
   assert.equal(facts.initialization.reads.some(row => row.node === field.id && row.assigned), true);
   const application = facts.arena.cells.find(row => row.role.kind === "projected" && row.occurrence.source.kind === "application");
@@ -9926,7 +9903,6 @@ test("authored empty loop bodies preserve each form's actual control and effects
 test("module-level empty statements survive publication without adding executable work", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const run = source => {
     const input = analysisInput(fixture, "sdk-minimal", source);
     const result = analyzeHostProgram(input);
@@ -9934,10 +9910,6 @@ test("module-level empty statements survive publication without adding executabl
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
     const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === readyModuleRoot(module.tree).tsonic.template.body);
-    const text = printModuleBodies(index, module);
-    const parsed = parseModuleBodies(index, text);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printModuleBodies(index, parsed.value), text);
     return { index, module, body, statements: body.mir.blocks.flatMap(block => block.statements) };
   };
 
@@ -9982,7 +9954,6 @@ test("module-level empty statements survive publication without adding executabl
 test("lexical type-only declarations survive publication without runtime work", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const source = `export function read(input: boolean): boolean {
     type Outer = boolean;
     {
@@ -10014,10 +9985,6 @@ test("lexical type-only declarations survive publication without runtime work", 
       || row.statements.some(statement => statement.tir.node === node.id)), false);
   };
   for (const node of [outer, shape, local]) checkNoRuntimeWork(module, selected, node);
-  const artifact = printModuleBodies(index, module);
-  const parsed = parseModuleBodies(index, artifact);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value), artifact);
 
   const inSwitch = run(`export function read(input: boolean): boolean {
     switch (input) {
@@ -12083,7 +12050,6 @@ test("initialization follows the runtime dependency graph, not the compilation r
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { planModuleInitialization } = await import("../../packages/host/dist/pipeline/module-initialization.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { parseProgramIndex, printProgramIndex } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyInitialization } = await import("../../packages/host/dist/ir-program/verify-initialization.js");
   const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
   const { createAccount, accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
@@ -12140,12 +12106,6 @@ test("initialization follows the runtime dependency graph, not the compilation r
       { module: moduleOf("later"), name: "late", definitions: [callable], storage: [] },
       { module: moduleOf("earlier"), name: "early", definitions: [callable], storage: [] },
     ]);
-    const printed = printProgramIndex(index);
-    const decoded = parseProgramIndex(printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.deepEqual(decoded.value.initialization, initialization);
-    assert.equal(printProgramIndex(decoded.value), printed);
-    assert.equal(parseProgramIndex(printed.slice(0, printed.lastIndexOf(", initialization=")) + ")").kind, "invalid-text");
     const canonical = canonicalizeProgram(result.value, { table: index.types,
       types: index.types.terms.map((_row, position) => position), signatures: index.types.signatures.map((_row, position) => position) },
     createProgramVerificationWork(input.limits.instantiation, createAccount(input.limits.dataflow)), { kind: "data-only" });
@@ -12153,7 +12113,7 @@ test("initialization follows the runtime dependency graph, not the compilation r
     assert.deepEqual(canonical.value.index.initialization, initialization);
     const checked = (candidate, limits = input.limits.dataflow) =>
       verifyInitialization(candidate, programLookup(index), initialization, createAccount(limits));
-    assert.deepEqual(checked(decoded.value), { kind: "complete", value: [] });
+    assert.deepEqual(checked(canonical.value.index), { kind: "complete", value: [] });
     for (const [changes, rule] of [
       [{ entry: moduleOf("unused") }, "initialization-entry-exact"],
       [{ external: [...initialization.external].reverse() }, "initialization-exposure-exact"],
@@ -12163,11 +12123,11 @@ test("initialization follows the runtime dependency graph, not the compilation r
       [{ modules: [initialization.modules[1], ...initialization.modules.slice(1)] }, "initialization-executions-exact"],
       [{ entries: [{ ...initialization.entries[0], provided: 0 }] }, "initialization-executions-exact"],
     ]) {
-      const opposite = checked({ ...decoded.value, initialization: { ...initialization, ...changes } });
+      const opposite = checked({ ...canonical.value.index, initialization: { ...initialization, ...changes } });
       assert.equal(opposite.kind, "complete");
       assert.equal(opposite.value.some(issue => issue.rule === rule), true);
     }
-    const unread = { ...decoded.value, get initialization() { assert.fail("no plan read after account refusal"); } };
+    const unread = { ...canonical.value.index, get initialization() { assert.fail("no plan read after account refusal"); } };
     assert.equal(checked(unread, { maximumWork: 0, maximumResultEntries: 10000 }).kind, "resource-limit");
     for (const name of ["unused", "types"])
       assert.equal(index.modules.some(module => module.module === moduleOf(name)), true, "compilation modules still publish");

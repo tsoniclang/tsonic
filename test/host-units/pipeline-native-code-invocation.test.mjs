@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { verifyDependencyInventory, verifyFacts } from "../../packages/host/dist/ir-facts/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
@@ -80,15 +80,6 @@ test("native code delivered to one physical formal invokes only the reached capt
   const noOperand = verifyFacts(forged, initialBody, verification, createAccount(input.limits.dataflow));
   assert.equal(noOperand.kind, "complete");
   assert.equal(noOperand.violations.some(row => row.rule === "cross-owner-qualified" && row.site.at?.value.node === occurrence.id), true);
-  const indexText = printProgramIndex(program.value.index);
-  const chapterText = printModuleBodies(program.value.index, chapter);
-  assert.equal(indexText.includes("CodeFormal"), true);
-  const decodedIndex = parseProgramIndex(indexText);
-  assert.equal(decodedIndex.kind, "parsed", decodedIndex.message);
-  assert.equal(printProgramIndex(decodedIndex.value) === indexText, true);
-  const decodedChapter = parseModuleBodies(decodedIndex.value, chapterText);
-  assert.equal(decodedChapter.kind, "parsed", decodedChapter.message);
-  assert.equal(printModuleBodies(decodedIndex.value, decodedChapter.value) === chapterText, true);
 });
 
 test("WT-2 publishes both bound generic callbacks and its independently reached interface implementation", async () => {

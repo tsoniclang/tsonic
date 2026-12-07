@@ -3,7 +3,6 @@ import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { test } from "node:test";
 import { loadFrontFixture, navigationCapture } from "./fixtures/front/checked-module.mjs";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
 
 const limits = {
   navigationCapture, query: { maximumRecords: 100000 },
@@ -76,10 +75,6 @@ export function choose(flag${annotation} = null)${annotation} { return flag; }
 export function callWithNull() { return choose(null); }
 export function callWithoutArgument() { return choose(); }`, ["callWithNull", "callWithoutArgument"]);
   assert.equal(callers.length, 2);
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
   const supplied = callers.find(row => row.tir.root.statements.nodes[0].expression.arguments.nodes.length === 1);
   const omitted = callers.find(row => row.tir.root.statements.nodes[0].expression.arguments.nodes.length === 0);
   assert.ok(supplied);

@@ -13,7 +13,6 @@ import type { ArtifactBindings, BindingVerificationInput, ConstantReference, Nat
 import type { Violation } from "../diag/contract.js";
 import type {
   ProgramIndex,
-  ProgramRule,
   ProgramSite,
   ProgramVerificationContext,
   ProgramVerificationResult,
@@ -30,8 +29,6 @@ import { matchesProgramTypeTable, refuseVerification, verificationContext, verif
 import { verifyBindingBounds, verifyBodyInventory, verifyModules, verifyPackages } from "./verify-structure.js";
 import { verifyModuleBindings } from "./verify-module-bindings.js";
 import { verifyInitialization, verifyInitializationEffects } from "./verify-initialization.js";
-import { textModuleBinding, textModuleExport } from "./text-module-bindings.js";
-import { emitText, sequence, textDiagnostic } from "./text-values.js";
 
 function numericPosition(value: number, length: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0) && value < length;
@@ -145,13 +142,6 @@ function verifySourceInventory(
       violations.push({ rule: "tir-valid", site: { kind: "module", module: record.module }, detail: [textDetail("missing-module-data")] });
       continue;
     }
-    const inventories: readonly (readonly [string, string, ProgramRule])[] = [
-      [emitText(sequence(record.exports, textModuleExport), "exports"), emitText(sequence(input.source.exports, textModuleExport), "exports"), "export-target-resolves"],
-      [emitText(sequence(record.bindings, textModuleBinding), "bindings"), emitText(sequence(input.source.bindings, textModuleBinding), "bindings"), "binding-target-resolves"],
-      [emitText(sequence(record.checkerDiagnostics, textDiagnostic), "checkerDiagnostics"), emitText(sequence(input.source.checkerDiagnostics, textDiagnostic), "checkerDiagnostics"), "binding-diagnostic-resolves"],
-    ];
-    for (const [actual, expected, rule] of inventories) if (actual !== expected)
-      violations.push({ rule, site: { kind: "module", module: record.module }, detail: [textDetail("checked-module-inventory-exact")] });
     const nodes = indexSyntaxTree(input.source.tree);
     nodeCounts.set(record.module, nodes.length);
     const byId = uniqueRows(nodes, node => node.id);

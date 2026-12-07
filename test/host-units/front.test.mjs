@@ -913,7 +913,6 @@ test("field constructor and offset preserve their independent actual selector sl
 test("field offsets follow the actual containing layout and publish the selected qualified field", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { create } = layoutInput(await loadFrontFixture());
   const source = (fields, selected, aliased = false) => `interface Header { tag: boolean; payload: boolean }
     const word = make<boolean>({ datalayout: Abi, bytesize: 8, bytealignment: 8, stride: 8, fields: [] });
@@ -933,10 +932,6 @@ test("field offsets follow the actual containing layout and publish the selected
   assert.equal(row.operation, "field-offset");
   assert.equal(row.value, 8n);
   assert.notEqual(row.field.metadata.definition, row.layout.metadata.definition);
-  const wire = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, wire);
-  assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-  assert.equal(printModuleBodies(index, decoded.value), wire);
   const missing = analyzeHostProgram(create(source("tag", "payload")));
   assert.equal(missing.kind, "refused");
   assert.equal(missing.diagnostics.some(row => row.source === "metadata"
@@ -991,16 +986,11 @@ test("field offsets follow the actual containing layout and publish the selected
   assert.deepEqual(observed.layout, row.layout);
   assert.equal(aliasModule.bodies.some(entry => entry.kind === "selected" && entry.tir.root.kind === "Identifier" &&
     entry.tir.root.text === "first" && entry.tir.root.tsonic.resolution.kind === "static"), true);
-  const aliasWire = printModuleBodies(published.value.index, aliasModule);
-  const aliasDecode = parseModuleBodies(published.value.index, aliasWire);
-  assert.equal(aliasDecode.kind, "parsed");
-  assert.equal(printModuleBodies(published.value.index, aliasDecode.value), aliasWire);
 });
 
 test("selected native layout geometry reaches verified Program through the real constant and observation demands", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printProgramIndex, parseProgramIndex, printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { create: makeInput, native, baseline } = layoutInput(await loadFrontFixture());
   const descriptor = (byteSize, dataLayout = "Abi") =>
     `make<boolean>({ stride: 8, fields: [], bytesize: ${byteSize}, bytealignment: 8, datalayout: ${dataLayout} })`;
@@ -1035,13 +1025,6 @@ test("selected native layout geometry reaches verified Program through the real 
     assert.equal(layouts.some(layout => isDeepStrictEqual(layout.key, observations[0].layout.metadata)
       && layout.root === observations[0].layout.layout), true);
     assert.equal(index.dependencyInventory.operations.every(operation => operation.kind === "body"), true);
-    for (const [program, print, parse] of [[index, printProgramIndex, parseProgramIndex],
-      [selected, module => printModuleBodies(index, module), wire => parseModuleBodies(index, wire)]]) {
-      const wire = print(program);
-      const decoded = parse(wire);
-      assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-      assert.equal(print(decoded.value), wire);
-    }
   }
   const opaque = analyzeHostProgram(makeInput(`export const width = measure(${descriptor("8", "false")});`, baseline));
   assert.equal(opaque.kind, "refused");
@@ -1122,7 +1105,6 @@ test("a mixed enum and layout cycle refuses once without publishing partial geom
 test("selected array layouts publish the actual number and wider-than-number bigint extent", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printProgramIndex, parseProgramIndex } = await import("../../packages/host/dist/ir-program/index.js");
   const { create } = layoutInput(await loadFrontFixture());
   for (const [token, length, runtimeBase, elementSize, size, expectedValue] of [
     ["2", 2n, "number", 8, 16, { kind: "floating", bits: 0x4000000000000000n }],
@@ -1142,10 +1124,6 @@ test("selected array layouts publish the actual number and wider-than-number big
     const constant = index.constants.find(row => row.reference.context === "fixed-array-extent");
     assert.equal(ids.decodeBodyId(constant.reference.initializer.body).value.role, "layout-operand");
     assert.deepEqual(constant.value, { ...expectedValue, type: constant.value.type });
-    const wire = printProgramIndex(index);
-    const decoded = parseProgramIndex(wire);
-    assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-    assert.equal(printProgramIndex(decoded.value), wire);
   }
 });
 

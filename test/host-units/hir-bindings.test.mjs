@@ -4,8 +4,6 @@ import { isDeepStrictEqual } from "node:util";
 import { createModuleBindingViews, resolveModuleBinding, resolveModuleExport } from "../../packages/host/dist/ir-hir/index.js";
 import { encodeBodyId, encodeDefId, encodeModuleId, encodePackageId, nodeId } from "../../packages/host/dist/ids/index.js";
 import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { moduleFixture } from "./ir-program-fixtures.mjs";
-import { parseProgramIndex, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 
 const module = encodeModuleId({ package: encodePackageId("/bindings"), path: "source.ts" });
 const owner = encodeDefId({ module, segments: [] });
@@ -183,7 +181,7 @@ function ownerOf(definitions) {
   return definitions.rows.find(row => row.kind === "SourceFile").definition;
 }
 
-test("real checked aliases use the same B1 inventories through HIR and Program text transport", async () => {
+test("real checked aliases retain the actual B1 inventories in HIR", async () => {
   const fixture = await loadFrontFixture();
   const source = "function add(a:number,b:number):number { return a+b; } export { add, add as sum };";
   const actual = fixture.checkedModuleOf(source);
@@ -194,18 +192,9 @@ test("real checked aliases use the same B1 inventories through HIR and Program t
   const parsed = fixture.hir.parseHir(text);
   assert.equal(parsed.kind, "parsed");
   assert.equal(isDeepStrictEqual(parsed.value, actual.checked), true, "HIR preserves complete binding targets and occurrence ownership");
-  const program = moduleFixture();
-  program.index.modules = [{ module: actual.module, package: program.index.rootPackage, items: actual.checked.items,
-    exports: actual.checked.exports, bindings: actual.checked.bindings, checkerDiagnostics: actual.checked.checkerDiagnostics }];
-  const programText = printProgramIndex(program.index);
-  const received = parseProgramIndex(programText);
-  assert.equal(received.kind, "parsed");
-  assert.equal(isDeepStrictEqual(received.value.modules, program.index.modules), true, "Program carries the same qualified relation");
   const empty = structuredClone(actual.checked);
   empty.exports[0].target = { kind: "declarations", definitions: [] };
   assert.equal(fixture.hir.parseHir(fixture.hir.printHir(empty)).kind, "invalid-text", "empty declaration groups are not a replacement binding form");
-  program.index.modules[0].exports = empty.exports;
-  assert.equal(parseProgramIndex(printProgramIndex(program.index)).kind, "invalid-text", "Program rejects the same removed empty form");
   const missing = structuredClone(actual.checked);
   missing.bindings = [];
   assert.equal(fixture.verifyChecked(missing, actual.interner).some(violation => violation.rule === "binding-capture-owner"), true,

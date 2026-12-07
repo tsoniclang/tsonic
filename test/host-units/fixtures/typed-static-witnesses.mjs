@@ -227,7 +227,6 @@ export async function checkStaticUpdates() {
 export async function checkQualifiedStaticRead() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../../packages/host/dist/ir-program/index.js");
   const { parseTir, printTir, verifyTir: verifyTirOperation } = await import("../../../packages/host/dist/ir-tir/index.js");
   const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
   const freshAdmission = await tirFixtureAdmission();
@@ -276,10 +275,6 @@ export async function checkQualifiedStaticRead() {
     const parsedTir = parseTir(typedText);
     assert.equal(parsedTir.kind, "parsed");
     assert.equal(printTir(parsedTir.value), typedText);
-    const text = printModuleBodies(index, module);
-    const parsed = parseModuleBodies(index, text);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printModuleBodies(index, parsed.value), text);
     if (fromImport) {
       const captured = captureSourceBarrier(selected);
       assert.equal(captured.kind, "ok");

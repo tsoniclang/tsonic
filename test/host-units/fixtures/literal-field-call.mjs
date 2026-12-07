@@ -103,9 +103,4 @@ export async function checkLiteralFieldCall(kind = "text") {
   assert.equal(reads.kind, "complete");
   assert.deepEqual(reads.paths.map(path => callerSummary.arena.projections[path].projection.member.decision.primary), [callerField]);
   assert.deepEqual(callerSummary.arena.projections[reads.paths[0]].projection.member.decision.key, key);
-  const { parseModuleBodies, printModuleBodies } = await import("../../../packages/host/dist/ir-program/index.js");
-  const text = printModuleBodies(result.value.index, chapter);
-  const restored = parseModuleBodies(result.value.index, text);
-  assert.equal(restored.kind, "parsed");
-  assert.equal(printModuleBodies(result.value.index, restored.value) === text, true);
 }

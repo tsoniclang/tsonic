@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { nativeFactsKey } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { analyzeOptionalSource } from "./fixtures/optional-default.mjs";
 
@@ -117,50 +116,44 @@ test("plain assignment to optional Float64 storage retains the exact selected li
   const main = modules.find(module => module.tree.kind === "ready-root" && module.tree.root.statements.nodes.some(slot =>
     slot.kind === "ready-callable" && slot.node.name.text === "writeLocal"));
   assert.ok(main);
-  const text = printModuleBodies(index, main);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  for (const module of [main, decoded.value]) {
-    const body = module.bodies.find(body => body.kind === "selected" && body.tir.root.kind === "Block");
-    const assignment = body.tir.root.statements.nodes.find(node => node.kind === "ExpressionStatement").expression;
-    assert.equal(assignment.operatorToken.kind, "EqualsToken");
-    assert.equal(assignment.tsonic.role, "assignment");
-    assert.equal(assignment.tsonic.calculation, null);
-    const { storage } = assignment.tsonic;
-    const { right } = assignment;
-    assert.equal(right.kind, "ParenthesizedExpression");
-    assert.equal(right.expression.kind, "NumericLiteral");
-    assert.deepEqual(right.expression.tsonic.value, expected);
-    const [term, domain] = [right.tsonic.type, storage].map(type => index.types.terms[type]);
-    assert.equal(term.kind, "literal");
-    assert.deepEqual(term.value, { kind: "number", value: expected });
-    assert.deepEqual(domain, { kind: "optional", value: term.base });
-    assert.deepEqual(index.types.terms[term.base], { kind: "primitive", primitive: "float64" });
-    assert.equal(right.tsonic.convertedType, storage);
-    const conversion = right.tsonic.conversion;
-    assert.equal(conversion.kind, "convert");
-    assert.equal(conversion.role, "assignment");
-    const embedding = conversion.operation.decision.operation.embedding;
-    assert.deepEqual(embedding, { kind: "conversion", conversion: "union-injection", check: { kind: "none" },
-      proof: { conclusion: 0, steps: [{
-        from: { root: { kind: "body", value: { body: body.instance.body, node: right.id } }, path: [] },
-        to: { root: { kind: "body", value: { body: body.instance.body, node: assignment.left.id } }, path: [] },
-        rule: "union-injection", premises: [],
-      }] } });
-    const statements = body.mir.blocks.flatMap(block => block.statements);
-    const converted = statements.filter(row => row.kind === "assign" && row.value.kind === "convert"
-      && row.value.operation.decision.operation.to === storage && row.value.operation.decision.operation.from === right.tsonic.type);
-    assert.equal(converted.length, 1);
-    assert.equal(converted[0].value.operand.kind, "constant");
-    const constant = body.mir.constants[converted[0].value.operand.constant];
-    assert.deepEqual({ type: constant.type, value: constant.value }, { type: right.tsonic.type,
-      value: { kind: "literal", value: { kind: "number", token: "1.25", value: expected } } });
-    const stored = statements.find(row => row.kind === "assign" && row.tir.node === assignment.id
-      && row.value.kind === "use" && body.mir.places[row.place].storage === storage);
-    assert.ok(stored);
-    assert.equal(body.mir.places[stored.place].base.kind, "local");
-  }
-  assert.equal(printModuleBodies(index, decoded.value) === text, true);
+  const body = main.bodies.find(body => body.kind === "selected" && body.tir.root.kind === "Block");
+  const assignment = body.tir.root.statements.nodes.find(node => node.kind === "ExpressionStatement").expression;
+  assert.equal(assignment.operatorToken.kind, "EqualsToken");
+  assert.equal(assignment.tsonic.role, "assignment");
+  assert.equal(assignment.tsonic.calculation, null);
+  const { storage } = assignment.tsonic;
+  const { right } = assignment;
+  assert.equal(right.kind, "ParenthesizedExpression");
+  assert.equal(right.expression.kind, "NumericLiteral");
+  assert.deepEqual(right.expression.tsonic.value, expected);
+  const [term, domain] = [right.tsonic.type, storage].map(type => index.types.terms[type]);
+  assert.equal(term.kind, "literal");
+  assert.deepEqual(term.value, { kind: "number", value: expected });
+  assert.deepEqual(domain, { kind: "optional", value: term.base });
+  assert.deepEqual(index.types.terms[term.base], { kind: "primitive", primitive: "float64" });
+  assert.equal(right.tsonic.convertedType, storage);
+  const conversion = right.tsonic.conversion;
+  assert.equal(conversion.kind, "convert");
+  assert.equal(conversion.role, "assignment");
+  const embedding = conversion.operation.decision.operation.embedding;
+  assert.deepEqual(embedding, { kind: "conversion", conversion: "union-injection", check: { kind: "none" },
+    proof: { conclusion: 0, steps: [{
+      from: { root: { kind: "body", value: { body: body.instance.body, node: right.id } }, path: [] },
+      to: { root: { kind: "body", value: { body: body.instance.body, node: assignment.left.id } }, path: [] },
+      rule: "union-injection", premises: [],
+    }] } });
+  const statements = body.mir.blocks.flatMap(block => block.statements);
+  const converted = statements.filter(row => row.kind === "assign" && row.value.kind === "convert"
+    && row.value.operation.decision.operation.to === storage && row.value.operation.decision.operation.from === right.tsonic.type);
+  assert.equal(converted.length, 1);
+  assert.equal(converted[0].value.operand.kind, "constant");
+  const constant = body.mir.constants[converted[0].value.operand.constant];
+  assert.deepEqual({ type: constant.type, value: constant.value }, { type: right.tsonic.type,
+    value: { kind: "literal", value: { kind: "number", token: "1.25", value: expected } } });
+  const stored = statements.find(row => row.kind === "assign" && row.tir.node === assignment.id
+    && row.value.kind === "use" && body.mir.places[row.place].storage === storage);
+  assert.ok(stored);
+  assert.equal(body.mir.places[stored.place].base.kind, "local");
   await assert.rejects(analyzeOptionalSource(source.replaceAll("1.25", "0.1"), {}, ["writeLocal"]), /the embedding of .*\(assignment\)/u);
 });
 
@@ -208,9 +201,4 @@ test("bare numeric tokens preserve exact present binary64 inputs through verifie
     assert.equal(facts.arena.contexts[invocation.context].arguments[0].kind, "provided");
   }
   assert.deepEqual(seen.sort(), [...values.keys()].sort());
-  const module = modules.find(row => row.bodies.includes(callee));
-  const printed = printModuleBodies(index, module);
-  const parsed = parseModuleBodies(index, printed);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value), printed);
 });

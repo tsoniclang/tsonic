@@ -5,7 +5,7 @@ import { evaluate, resumeEvaluate } from "../../packages/host/dist/evaluate/inde
 import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex, tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
+import { tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
 import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
@@ -129,7 +129,6 @@ test("WT-7 default construction returns the requested fixed array, not a differe
     assert.equal(selectedCall.decision.bindings.methodBindings[0].type, requested);
     assert.equal(returned.expression.tsonic.operation, null);
   }
-  roundTrip(answer.value, module);
 });
 
 test("the exact source-package target default publishes without a virtual declaration receipt", async () => {
@@ -166,7 +165,6 @@ test("the exact source-package target default publishes without a virtual declar
   assert.equal(result.value.index.types.signatures[decision.api.signature].declaration, marker.declaration);
   assert.equal(result.value.index.types.terms[decision.result].primitive, "uint32");
   assert.equal(call.operation, null);
-  roundTrip(result.value, snapshot.entryPoint);
 });
 
 function nameOf(definition) {
@@ -175,18 +173,6 @@ function nameOf(definition) {
   return decoded.value.segments.map(segment => segment.name).join(".");
 }
 
-function roundTrip(program, module) {
-  const wire = printProgramIndex(program.index);
-  const index = parseProgramIndex(wire);
-  assert.equal(index.kind, "parsed", JSON.stringify(index.diagnostics));
-  assert.equal(printProgramIndex(index.value), wire);
-  const chapter = program.modules.find(row => row.module === module);
-  assert.ok(chapter);
-  const chapterWire = printModuleBodies(program.index, chapter);
-  const decoded = parseModuleBodies(index.value, chapterWire);
-  assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
-  assert.equal(printModuleBodies(index.value, decoded.value), chapterWire);
-}
 
 test("actual native fields and unsigned layout observations evaluate the authored sum", async () => {
   const fixture = await loadFrontFixture();
@@ -259,7 +245,6 @@ test("actual native fields and unsigned layout observations evaluate the authore
   assert.equal(step.value.kind, "ok");
   assert.deepEqual(step.value.value, { kind: "value", value: { kind: "number", type,
     value: { numerator: 22n, denominator: 1n, negativeZero: false } } });
-  roundTrip(result.value, input.snapshot.entryPoint);
 });
 
 test("the early enum producer observes the two actual layout descriptors, including immutable alias and stride", async () => {
@@ -325,7 +310,6 @@ test("the early enum producer observes the two actual layout descriptors, includ
   ]));
   assert.equal(index.dependencyInventory.operations.some(operation => operation.kind === "body" &&
     decodeBodyId(operation.execution.instance.body).value.role === "enum-member-initializer"), false);
-  roundTrip(result.value, input.snapshot.entryPoint);
 });
 
 test("the selected layout constructor consumes the checked typeof extent and independently evaluated length", async () => {
@@ -349,7 +333,6 @@ test("the selected layout constructor consumes the checked typeof extent and ind
   assert.ok(extent);
   assert.equal(decodeBodyId(extent.reference.initializer.body).value.role, "layout-operand");
   assert.deepEqual(extent.value, { kind: "floating", type: extent.value.type, bits: 0x4010000000000000n });
-  roundTrip(result.value, selected.snapshot.entryPoint);
   const crossed = analyzeHostProgram(input("12"));
   assert.equal(crossed.kind, "refused");
   assert.equal("value" in crossed, false);
@@ -436,7 +419,6 @@ test("a selected named extent evaluates the actual immutable initializer through
     const decoded = parseTir(text);
     assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
     assert.equal(printTir(decoded.value), text);
-    roundTrip(result.value, input.snapshot.entryPoint);
 
     entered.length = 0;
     prepared.length = 0;

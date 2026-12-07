@@ -638,7 +638,6 @@ test("authored MIR: array destinations check at the selected time and reuse the 
 test("authored MIR: switch evaluates selected labels in order and reads the subject once", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { evaluate, resumeEvaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const product = await import("../../packages/host/dist/ir-types/index.js");
@@ -673,10 +672,6 @@ test("authored MIR: switch evaluates selected labels in order and reads the subj
     const { index, modules } = output.value;
     const { types } = index;
     const module = modules.find(row => row.module === input.snapshot.entryPoint);
-    const text = printModuleBodies(index, module);
-    const parsed = parseModuleBodies(index, text);
-    assert.equal(parsed.kind, "parsed", name);
-    assert.equal(printModuleBodies(index, parsed.value), text, name);
     assert.equal(module.tree.kind, "ready-root", name);
     const declarations = module.tree.root.statements.nodes;
     const bodyOf = declaration => {
@@ -5404,17 +5399,12 @@ for (const order of ["fields-first", "base-first"]) {
 test("S-7: public static fields and blocks follow authored order and write only on normal completion", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const publish = (source, entries = ["run"]) => {
     const input = analysisInput(fixture, "sdk-minimal", source, entries);
     const result = analyzeHostProgram(input);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const program = result.value;
     const chapter = program.modules.find(module => module.module === input.snapshot.entryPoint);
-    const text = printModuleBodies(program.index, chapter);
-    const decoded = parseModuleBodies(program.index, text);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printModuleBodies(program.index, decoded.value), text);
     const selected = chapter.bodies.filter(body => body.kind === "selected");
     const moduleBody = selected.find(body => body.tir.root.kind === "SourceFile");
     return { selected, module: moduleBody.mir, syntax: moduleBody.tir.root, bodies: chapter.bodies };

@@ -198,7 +198,6 @@ test("public implicit construction allocates one reference with its exact native
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   for (const allocationFailure of ["abort", "observable"]) {
     const raw = analysisInput(fixture, "sdk-minimal", `
       class Base {}
@@ -239,7 +238,6 @@ test("public implicit construction allocates one reference with its exact native
     assert.deepEqual(producer.at, producers[0].at);
     for (const [encoded, parse, print] of [
       [printMir(selected.mir), parseMir, printMir],
-      [printModuleBodies(index, module), text => parseModuleBodies(index, text), value => printModuleBodies(index, value)],
     ]) {
       const parsed = parse(encoded);
       assert.equal(parsed.kind, "parsed");
@@ -312,7 +310,6 @@ test("written construction and super apply the exact provided entry on one physi
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Base { constructor(value:boolean = true) {} }
     class Derived extends Base { constructor(value:boolean) { super(value); } }
@@ -386,16 +383,11 @@ test("written construction and super apply the exact provided entry on one physi
         omitted.tir.root.statements.nodes[0].expression, 0).call.callee.execution.instance).instance);
     }
   }
-  const text = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), text);
 });
 
 test("instance field placement uses the exact ready result and selected base order on one receiver", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   for (const derivedFieldInitialization of ["before-base", "after-base"]) {
@@ -473,10 +465,6 @@ test("instance field placement uses the exact ready result and selected base ord
       bodyOwner: body => module.bodies.find(row => row.kind === "selected" && row.tir.body === body)?.tir.owner ?? null });
     assert.equal(checked.kind, "complete");
     assert.ok(checked.violations.some(violation => violation.rule === "projection-valid" && violation.site.place === firstField.destination.id));
-    const printed = printModuleBodies(index, module);
-    const parsed = parseModuleBodies(index, printed);
-    assert.equal(parsed.kind, "parsed");
-    assert.equal(printModuleBodies(index, parsed.value), printed);
   }
 });
 
@@ -574,7 +562,7 @@ test("an inherited parameter property uses the actual applied base without rebas
   const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const { tirReadyReadAdmission, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -663,10 +651,6 @@ test("an inherited parameter property uses the actual applied base without rebas
   const physicalType = published.value.index.types.terms[physicalReceiver.storage];
   assert.equal(physicalType.definition, leafClass.tsonic.definition);
   assert.equal(field.base.projection.member.decision.primary, fieldDefinition);
-  const bytes = printModuleBodies(published.value.index, chapter);
-  const decoded = parseModuleBodies(published.value.index, bytes);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(published.value.index, decoded.value) === bytes, true);
 });
 
 test("a non-returning instance field initializer does not store or activate later fields", async () => {
@@ -896,7 +880,7 @@ test("a specialized class body lowers its physical receiver without an authored 
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { instantiate, printModuleBodies, parseModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { instantiate, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyClassReceiver } = await import("../../packages/host/dist/ir-tir/verify-class.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
@@ -927,10 +911,6 @@ test("a specialized class body lowers its physical receiver without an authored 
   const nominal = index.types.terms.findIndex(type => type.kind === "declared" && type.facet === "instance"
     && type.definition === declaration.owner);
   assert.ok(nominal >= 0);
-  const syntax = printModuleBodies(index, module);
-  const parsed = parseModuleBodies(index, syntax);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value), syntax);
   for (const member of box.members.nodes.filter(node => node.kind === "Constructor" || node.kind === "MethodDeclaration")) {
     const id = member.tsonic.template.body;
     const source = module.bodies.find(row => row.kind === "template" && row.tir.body === id).tir;
@@ -1228,7 +1208,7 @@ test("a parameter property keeps the actual constructor formal through independe
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
   const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
@@ -1306,11 +1286,7 @@ test("a parameter property keeps the actual constructor formal through independe
   const program = analyzeHostProgram(input);
   assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
   const chapter = program.value.modules.find(row => row.module === module.module);
-  const bytes = printModuleBodies(program.value.index, chapter);
-  const decoded = parseModuleBodies(program.value.index, bytes);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(program.value.index, decoded.value), bytes);
-  for (const declaration of [owner, derived]) {
+  for (const [declaration, placement] of [[owner, "entry"], [derived, "after-base"]]) {
     const [constructor] = declaration.members.nodes;
     const row = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === constructor.tsonic.body);
     const [property] = row.tir.params;
@@ -1319,8 +1295,8 @@ test("a parameter property keeps the actual constructor formal through independe
     assert.equal(write.operation, "initialization");
     assert.equal(write.destination, "member");
     assert.deepEqual(write.targets.map(target => facts.arena.producers[facts.arena.boundProducers[target].producer].kind), ["receiver"]);
-    const retained = decoded.value.bodies.find(body => body.kind === "selected" && body.instance.body === row.instance.body);
-    assert.equal(retained.tir.params[0].tsonic.receiverField, property.tsonic.receiverField);
+    assert.equal(property.id, constructor.parameters.nodes[0].id);
+    assert.equal(property.tsonic.receiverField, placement);
   }
 });
 

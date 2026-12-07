@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { loadFrontFixture } from "./front/checked-module.mjs";
 import { analyzeOptionalSource } from "./optional-default.mjs";
-import { parseModuleBodies, printModuleBodies } from "../../../packages/host/dist/ir-program/index.js";
 
 const declaration = "export function pass(value?: boolean): boolean | undefined { return value; }";
 const required = "export function pass(value: boolean | undefined): boolean | undefined { return value; }";
@@ -120,10 +119,6 @@ export async function checkOptionalNoInitializer() {
         owner: formal.declaration, node: optional ? header.id : header.type.id,
       } }, path: [] });
     }
-    const printed = printModuleBodies(index, module);
-    const decoded = parseModuleBodies(index, printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printModuleBodies(index, decoded.value), printed);
   }
   const missingSource = required + call("");
   const { raw: missingRaw, checked: missingChecked, interner: missingTypes, definitions: missingDefinitions }
@@ -267,9 +262,4 @@ export async function checkOptionalReferenceNoInitializer() {
     assert.deepEqual(summary.retention.map(row => [row.source, row.into]), retained.map(bound => [bound, { kind: "return" }]));
   }
   assert.deepEqual(dispositions.sort(), ["omitted", "present", "supplied-absence"]);
-  const module = modules.find(row => row.bodies.includes(callee));
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
 }

@@ -7,7 +7,7 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
+
 import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { instanceKey, verifyNativeFacts, viewTypes } from "../../packages/host/dist/ir-types/index.js";
 import { tirFixtureBodyVerifier } from "./fixtures/typed-occurrence-witnesses.mjs";
@@ -28,9 +28,7 @@ test("two narrowing spread slots are checked in source order before the invocati
   const answer = analyzeHostProgram(input);
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === original.snapshot.entryPoint);
-  const decoded = parseModuleBodies(answer.value.index, printModuleBodies(answer.value.index, chapter));
-  assert.equal(decoded.kind, "parsed");
-  const { mir, instance } = decoded.value.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";entry]"));
+  const { mir, instance } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";entry]"));
   const checks = mir.blocks.flatMap(block => block.terminator.kind === "invoke" ? [block.terminator] : []);
   assert.equal(checks.length, 2);
   assert.equal(mir.blocks[checks[0].next].terminator === checks[1], true);
@@ -129,9 +127,7 @@ test("the counted generator checks the original wide induction value before yiel
   const answer = analyzeHostProgram(input);
   assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
   const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
-  const wire = parseModuleBodies(answer.value.index, printModuleBodies(answer.value.index, chapter));
-  assert.equal(wire.kind, "parsed");
-  const selected = wire.value.bodies.find(row => row.kind === "selected" && row.tir.generator);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.generator);
   const check = selected.mir.blocks.map(row => row.terminator).find(term => term.kind === "invoke");
   const suspension = selected.mir.blocks[check.next].terminator;
   assert.equal(check.unwind.kind, "escape");
@@ -195,7 +191,5 @@ test("the counted generator's natural end supplies native absence, not its consu
   const result = summary.arena.origins[summary.result];
   assert.equal(result.includesAbsence, true);
   assert.deepEqual(result.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].channel), ["return"]);
-  const decoded = parseModuleBodies(program.value.index, printModuleBodies(program.value.index, chapter));
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(decoded.value.bodies.find(row => row.kind === "selected" && row.tir.generator).tir.reachesEnd, true);
+  assert.equal(chapter.bodies.find(row => row.kind === "selected" && row.tir.generator).tir.reachesEnd, true);
 });

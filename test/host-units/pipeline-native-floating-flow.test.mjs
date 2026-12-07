@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluate } from "../../packages/host/dist/evaluate/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
@@ -47,14 +47,6 @@ test("actual native int32 flow retains its source value and widens to selected b
     assert.equal(evaluation.value.kind, "ok");
     assert.deepEqual(evaluation.value.value, { kind: "value", value: { kind: "floating", type: decision.result, bits } });
   }
-  const indexText = printProgramIndex(index);
-  const chapterText = printModuleBodies(index, chapter);
-  const decodedIndex = parseProgramIndex(indexText);
-  assert.equal(decodedIndex.kind, "parsed", decodedIndex.message);
-  const decodedChapter = parseModuleBodies(decodedIndex.value, chapterText);
-  assert.equal(decodedChapter.kind, "parsed", decodedChapter.message);
-  assert.equal(printModuleBodies(decodedIndex.value, decodedChapter.value) === chapterText, true);
-
   const nonfit = await nativeInt32Input(fixture, "export function nonfit(): number { const value = 1; return value; }",
     true, ["nonfit"]);
   const rejected = analyzeHostProgram(nonfit);

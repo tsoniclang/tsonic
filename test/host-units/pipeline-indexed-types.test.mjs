@@ -668,14 +668,7 @@ test("Stage 3 preserves the actual mutable and readonly array declarations witho
   assert.equal(module.bodies.some(body => body.kind === "selected" && body.tir.owner === ready.tsonic.definition), true);
   for (const alias of [mutable, immutable])
     assert.equal(module.bodies.some(body => body.tir.owner === alias.tsonic.definition), false);
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
-  const text = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  const [decodedMutable, decodedReadonly] = publishedStatements(decoded.value);
-  assert.deepEqual([decodedMutable.type, decodedReadonly.type, decodedReadonly.type.type].map(node => node.tsonic.declarations),
-    [[expected[0]], [expected[1]], [expected[1]]]);
-  assert.equal(printModuleBodies(index, decoded.value) === text, true);
+
   const lower = pipelineWiring.front.lowerModule;
   for (const field of ["type", "referencedDefinitions", "in-place-declaration", "nativeArrayAnnotationOf"]) {
     let crossed = false;

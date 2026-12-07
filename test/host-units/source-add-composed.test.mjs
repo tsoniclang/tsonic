@@ -39,7 +39,7 @@ const EXPANSION = { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 
 
 test("an authored overload family survives independent Program publication without an activation", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { createProgramVerificationWork, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { createProgramVerificationWork } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyCallableFamilies } = await import("../../packages/host/dist/ir-program/verify-module.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
@@ -69,11 +69,6 @@ test("an authored overload family survives independent Program publication witho
   assert.equal(implementationBodies.length, 1);
   assert.equal(implementationBodies[0].kind, "template");
   assert.equal(index.dependencyInventory.operations.length, 1);
-  const bytes = printModuleBodies(index, chapter);
-  const decoded = parseModuleBodies(index, bytes);
-  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
-  assert.deepEqual(decoded.value.callableFamilies, chapter.callableFamilies);
-  assert.equal(printModuleBodies(index, decoded.value), bytes);
 
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
@@ -82,7 +77,7 @@ test("an authored overload family survives independent Program publication witho
   const proof = typed.value.verifierOf(input.snapshot.entryPoint);
   const findings = [];
   const resources = createProgramVerificationWork(input.limits.instantiation, createAccount(input.limits.dataflow));
-  assert.equal(verifyCallableFamilies(decoded.value, proof, resources, findings), null);
+  assert.equal(verifyCallableFamilies(chapter, proof, resources, findings), null);
   assert.deepEqual(findings, []);
   const [family] = chapter.callableFamilies;
   const changed = { ...chapter, callableFamilies: [{ ...family, headers: [...family.headers].reverse() }] };
@@ -111,7 +106,7 @@ test("an exported alias retains each actual overload endpoint across the Program
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { createProgramVerificationWork, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { createProgramVerificationWork } = await import("../../packages/host/dist/ir-program/index.js");
   const { verifyCallableFamilies } = await import("../../packages/host/dist/ir-program/verify-module.js");
   const snapshot = fixture.projectSnapshot({ sourceFiles: {
     "main.ts": 'export { pick as exposed } from "./original.js";',
@@ -151,8 +146,6 @@ test("an exported alias retains each actual overload endpoint across the Program
   for (const endpoint of finalEndpoints) assert.equal(index.types.signatures[endpoint.signature].declaration, endpoint.declaration);
   assert.deepEqual(index.bodies.filter(row => definitions.includes(row.owner)).map(row => [row.kind, row.owner]),
     [["template", family.implementation]]);
-  const decoded = parseModuleBodies(index, printModuleBodies(index, chapter));
-  assert.equal(decoded.kind, "parsed");
   const independent = typed.value.verifierOf(original);
   const verify = module => {
     const violations = [];
@@ -160,10 +153,10 @@ test("an exported alias retains each actual overload endpoint across the Program
     assert.equal(verifyCallableFamilies(module, independent, resources, violations), null);
     return violations.map(row => row.rule);
   };
-  assert.deepEqual(verify(decoded.value), []);
+  assert.deepEqual(verify(chapter), []);
   for (const crossed of [{ ...family, implementation: peer.implementation }, { ...family, headers: [family.headers[0], family.headers[0]] },
     { ...family, headers: [...family.headers].reverse() }]) {
-    assert.deepEqual(verify({ ...decoded.value, callableFamilies: [crossed, peer] }), ["chunk-callable-families-exact"]);
+    assert.deepEqual(verify({ ...chapter, callableFamilies: [crossed, peer] }), ["chunk-callable-families-exact"]);
   }
 });
 
@@ -256,7 +249,6 @@ test("a selected overload keeps its own header and separate actual implementatio
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const source = `
     function pick(value:true):boolean;
     function pick(value:boolean):boolean;
@@ -339,10 +331,6 @@ test("a selected overload keeps its own header and separate actual implementatio
   assert.equal(templateImage.kind, "parsed");
   assert.equal(irTir.printTir(templateImage.value), templateWire);
   assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.owner === foreign.implementation), false);
-  const wire = printModuleBodies(index, chapter);
-  const parsed = parseModuleBodies(index, wire);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value) === wire, true);
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
@@ -566,7 +554,6 @@ test("checked enum members share only their actual authored execution roots with
 
 test("verified enum evaluation publishes named numeric and text constants without granting runtime activation", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printProgramIndex, parseProgramIndex } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", 'export enum Code { Start=2, End=Start+3, Next }'
     + 'export enum Word { Yes="yes" } export enum State { Pending, Done }'
     + 'export enum Code { Other=8, OneMore } export enum Empty {}');
@@ -600,12 +587,6 @@ test("verified enum evaluation publishes named numeric and text constants withou
     }
   }
   assert.equal(index.dependencyInventory.operations.length, 1, "only the actual module initializer is a runtime operation");
-  const printed = printProgramIndex(index);
-  assert.match(printed, /EnumConstantReference\(member=def:/u);
-  const roundTrip = parseProgramIndex(printed);
-  assert.equal(roundTrip.kind, "parsed");
-  assert.deepEqual(roundTrip.value.constants, index.constants);
-
   const bounded = { ...input, limits: { ...input.limits, evaluation: { ...input.limits.evaluation, maximumSteps: 0 } } };
   const refused = analyzeHostProgram(bounded);
   assert.equal(refused.kind, "refused");
@@ -614,11 +595,10 @@ test("verified enum evaluation publishes named numeric and text constants withou
   assert.deepEqual(refused.diagnostics[0].arguments, [{ kind: "text", value: "evaluation.maximumSteps" }, { kind: "number", value: 0 }]);
 });
 
-test("an enum read keeps its verified member and value carrier through both syntax codecs", async () => {
+test("an enum read keeps its verified member and value carrier through Program publication", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export enum Code { Start=2, Other=2, End=Start+3 }");
   const captured = captureSourceBarrier(input);
@@ -653,18 +633,15 @@ test("an enum read keeps its verified member and value carrier through both synt
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const actual = analyzed.value.modules.find(module => module.module === input.snapshot.entryPoint);
-  const document = printModuleBodies(analyzed.value.index, actual);
-  assert.match(document, /enum-member\(/u);
-  const parsed = parseModuleBodies(analyzed.value.index, document);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(analyzed.value.index, parsed.value), document);
+  const published = actual.bodies.find(row => row.tir.owner === consumer.owner && row.tir.bindings.kind === "parametric");
+  assert.equal(published.tir.root.left.tsonic.resolution.kind, "enum-member");
+  assert.deepEqual(published.tir.root.left.tsonic.resolution.declaration, selected.value);
 });
 
 test("a qualified enum constant uses its actual declaration qualifier rather than opening a runtime receiver", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const source = "export enum Code { Start=2, Same=2, End=Code.Start+3 } export enum Other { Start=2 }";
   const input = analysisInput(fixture, "sdk-minimal", source);
@@ -703,11 +680,8 @@ test("a qualified enum constant uses its actual declaration qualifier rather tha
   const analyzed = analyzeHostProgram(input);
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const actual = analyzed.value.modules.find(module => module.module === input.snapshot.entryPoint);
-  const document = printModuleBodies(analyzed.value.index, actual);
-  assert.match(document, /enum-qualifier/u);
-  const parsed = parseModuleBodies(analyzed.value.index, document);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(analyzed.value.index, parsed.value), document);
+  const published = actual.bodies.find(row => row.tir.owner === consumer.owner && row.tir.bindings.kind === "parametric");
+  assert.deepEqual(published.tir.root.left.expression.tsonic, { role: "enum-qualifier", nominal: code.tsonic.definition });
 });
 
 test("a qualified enum constant crosses an actual import binding without borrowing a namespace value", async () => {

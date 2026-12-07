@@ -5,7 +5,6 @@ export async function checkQualifiedTypeHolding() {
   const { analysisInput } = await import("./front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../../packages/host/dist/ir-program/index.js");
   const fixture = await loadFrontFixture();
   const main = `
     import type * as Names from "./base.js";
@@ -54,8 +53,4 @@ export async function checkQualifiedTypeHolding() {
     const places = body.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
     assert.deepEqual(places.map(row => row.base.projection.member.decision.primary), callable.name.text === "query" ? [] : [field]);
   }
-  const text = printModuleBodies(index, chapter);
-  const roundtrip = parseModuleBodies(index, text);
-  assert.equal(roundtrip.kind, "parsed");
-  assert.equal(printModuleBodies(index, roundtrip.value), text);
 }

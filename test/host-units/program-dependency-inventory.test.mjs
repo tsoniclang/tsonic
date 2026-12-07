@@ -3,24 +3,14 @@ import { test } from "node:test";
 import { pairedModuleFixture } from "./ir-program-fixtures.mjs";
 import { publicationFixture } from "./fixtures/program-publication.mjs";
 import { accountFailure, createAccount, refuseAccount } from "../../packages/host/dist/dataflow/index.js";
-import { createProgramVerificationWork, parseProgramIndex, printProgramIndex, verifyModuleBodies, verifyProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+import { createProgramVerificationWork, verifyModuleBodies, verifyProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { ProgramWork } from "../../packages/host/dist/ir-program/work.js";
 
-test("constructed Program publication has one required operation inventory and rejects the retired execution vector", () => {
+test("constructed Program publication has one required operation inventory", () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const fixture = publicationFixture();
   assert.deepEqual(verifyProgramIndex(fixture.index, fixture.context), { kind: "complete", violations: [] });
   assert.deepEqual(verifyModuleBodies(fixture.index, fixture.module, fixture.context), { kind: "complete", violations: [] });
-  const text = printProgramIndex(fixture.index);
-  assert.equal(text.includes("dependencyInventory=DependencyInventory("), true);
-  assert.equal(text.includes("executions="), false);
-  assert.deepEqual(parseProgramIndex(text), { kind: "parsed", value: fixture.index });
-  const empty = { ...fixture.index, dependencyInventory: { operations: [], dependencies: [], components: [] } };
-  const document = printProgramIndex(empty);
-  assert.equal(parseProgramIndex(document.replace("dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[])", "executions=[]")).kind,
-    "invalid-text");
-  assert.equal(parseProgramIndex(document.replace("dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[]), ", "")).kind,
-    "invalid-text");
 });
 
 test("constructed Program handoff verifies complete operation identity and the same dependency row domain", () => {

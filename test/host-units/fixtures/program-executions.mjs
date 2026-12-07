@@ -236,7 +236,7 @@ await suite.test("the Program retains the exact selected native record identity 
   }
 });
 
-await suite.test("selected floating constants retain exact bits through publication and current codecs", () => {
+await suite.test("selected floating constants retain exact bits through publication", () => {
   const fixture = publicationFixture();
   fixture.index.types.terms.push({ kind: "primitive", primitive: "float64" });
   const reference = { initializer: fixture.instance, context: "compile-time" };
@@ -245,26 +245,10 @@ await suite.test("selected floating constants retain exact bits through publicat
   for (const bits of bitsValues) {
     fixture.index.constants = [{ reference, value: { kind: "floating", type: 1, bits } }];
     assert.deepEqual(program.verifyProgramIndex(fixture.index, fixture.context), { kind: "complete", violations: [] });
-    const text = program.printProgramIndex(fixture.index);
-    assert.equal(text.includes(`floating(type=t:1, bits=${bits}n)`), true);
-    const parsed = program.parseProgramIndex(text);
-    assert.equal(isDeepStrictEqual(parsed, { kind: "parsed", value: fixture.index }), true, "exact floating encoding round trip");
     const publication = { table: { terms: [fixture.index.types.terms[1], fixture.index.types.terms[0]],
       signatures: [{ ...fixture.index.types.signatures[0], result: 1 }] }, types: [1, 0], signatures: [0] };
     const published = projectFixtureProgram({ index: fixture.index, modules: [] }, publication);
     assert.deepEqual(published.index.constants[0].value, { kind: "floating", type: 0, bits });
-    const old = text.replace(`bits=${bits}n`, `value=${bits}n`);
-    assert.equal(program.parseProgramIndex(old).kind, "invalid-text");
-    for (const malformed of [text.replace("floating(type=t:1", "floating(type=x:1"),
-      text.replace(`bits=${bits}n)`, `bits=${bits}n;)`)]) {
-      const result = program.parseProgramIndex(malformed);
-      assert.equal(result.kind, "invalid-text");
-      const offset = malformed.indexOf("floating(type=x:") !== -1 ? malformed.indexOf("type=x:", malformed.indexOf("floating(")) + 5
-        : malformed.indexOf(";)", malformed.indexOf("floating("));
-      const lines = malformed.slice(0, offset).split("\n");
-      assert.deepEqual(result, { kind: "invalid-text", offset, line: lines.length, column: lines[lines.length - 1].length + 1,
-        expected: malformed[offset] === "x" ? ["t:"] : [")"], found: malformed[offset] });
-    }
   }
 });
 
@@ -339,7 +323,6 @@ await suite.test("Program validates the native payload of an evaluated optional 
   fixture.index.constants = [constant];
   const expected = { kind: "complete", violations: [] };
   assert.deepEqual(program.verifyProgramIndex(fixture.index, fixture.context), expected);
-  assert.deepEqual(program.parseProgramIndex(program.printProgramIndex(fixture.index)), { kind: "parsed", value: fixture.index });
   const limits = ProgramWork.state(fixture.context.resources).limits;
   const run = (constants, maximumWork) => {
     const account = createAccount({ maximumWork, maximumResultEntries: 1000000 });
@@ -396,15 +379,6 @@ await suite.test("Program validates the native payload of an evaluated optional 
       { kind: "text", value: "type" }, { kind: "number", value: bool + 2 }, { kind: "text", value: "reference" },
       { kind: "number", value: 999 }],
   }] });
-});
-
-await suite.test("Program codec rejects the former complete index that omitted selected native identity", () => {
-  const fixture = publicationFixture();
-  const current = program.printProgramIndex(fixture.index);
-  const removed = current.slice(0, current.lastIndexOf(", nativeFactsKey=")) + ")\n";
-  const result = program.parseProgramIndex(removed);
-  assert.equal(result.kind, "invalid-text");
-  assert.deepEqual(result.expected, [","]);
 });
 
 await suite.test("index and module verification share original carrier-read refusal and exact literal-base counts", () => {
@@ -601,10 +575,6 @@ await suite.test("execution-keyed publication keeps one TIR/MIR and its actual s
   assert.deepEqual(fixture.index.dependencyInventory.operations, [{ kind: "body", execution: { instance: fixture.instance, provided: 0 } }]);
   assert.equal(fixture.module.bodies.length, 2);
   assert.equal(fixture.selected.facts.length, 1);
-  const text = program.printModuleBodies(fixture.index, fixture.module);
-  assert.equal(isDeepStrictEqual(program.parseModuleBodies(fixture.index, text), { kind: "parsed", value: fixture.module }), true, "whole current module document");
-  const index = program.printProgramIndex(fixture.index);
-  assert.equal(isDeepStrictEqual(program.parseProgramIndex(index), { kind: "parsed", value: fixture.index }), true, "whole current index document");
 });
 
 await suite.test("module verification borrows only the lookup of its exact successfully verified index", () => {

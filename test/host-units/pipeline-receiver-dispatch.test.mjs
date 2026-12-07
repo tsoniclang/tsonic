@@ -9,7 +9,6 @@ import { parseSummary, printSummary, staticInitializationOf, verifyDependencyInv
 import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
 import { verifyRelationalArena } from "../../packages/host/dist/ir-facts/verify-relations.js";
 import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -114,12 +113,11 @@ test("two concrete arguments reach different implementations through one physica
   const virtual = selected.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === at).terminator;
   assert.equal(virtual.callee.kind, "virtual");
   assert.equal(virtual.callee.slot.decision.api.declaration, shape.members.nodes[0].tsonic.definition);
-  const indexText = printProgramIndex(result.value.index);
-  assert.equal(indexText.includes("ContextualExecution"), true);
-  assert.equal(indexText.includes("ClassFormal"), true);
-  const decoded = parseProgramIndex(indexText);
-  assert.equal(decoded.kind, "parsed", decoded.message);
-  assert.equal(printProgramIndex(decoded.value) === indexText, true);
+  assert.equal(selected.facts.every(row => row.execution.environment?.formals?.[0]?.formal === 0), true);
+  const contextual = result.value.index.dependencyInventory.dependencies.filter(row => row.reason === "dispatch"
+    && row.dependent.instance.body === through.tsonic.body);
+  assert.equal(contextual.length, 2);
+  assert.equal(contextual.every(row => row.dependent.environment?.formals?.[0]?.formal === 0), true);
 });
 
 test("a constructed receiver applies the exact selected virtual execution and publishes its activation", async () => {
@@ -334,17 +332,6 @@ test("distinct reached classes share a physical constructor entry without sharin
     return program.value.index.types.terms[type].definition;
   });
   assert.deepEqual(finalClasses.toSorted(), [left.tsonic.definition, right.tsonic.definition].toSorted());
-  const { index } = program.value;
-  const indexText = printProgramIndex(index);
-  const chapterText = printModuleBodies(index, chapter);
-  assert.equal(indexText.includes("ContextualExecution"), true);
-  assert.equal(chapterText.includes("ContextualExecution"), true);
-  for (const [raw, parse, print] of [[indexText, parseProgramIndex, printProgramIndex],
-    [chapterText, raw => parseModuleBodies(index, raw), module => printModuleBodies(index, module)]]) {
-    const parsed = parse(raw);
-    assert.equal(parsed.kind, "parsed", parsed.message);
-    assert.equal(print(parsed.value) === raw, true);
-  }
 });
 
 test("the same base constructor dispatches through the actual lexical or reached receiver", async () => {
@@ -1342,10 +1329,6 @@ test("S-7 selects the native constructor and static initialization orders on the
     const storeSource = created.arena.cells[stored.cell].occurrence.source;
     assert.equal(storeSource.kind, "initializer");
     assert.equal(storeSource.summary.execution.instance.body, field.tsonic.initializer);
-    const wire = printProgramIndex(result.value.index);
-    const decoded = parseProgramIndex(wire);
-    assert.equal(decoded.kind, "parsed", decoded.message);
-    assert.equal(printProgramIndex(decoded.value) === wire, true);
     const moduleBody = chapter.bodies.find(body => body.kind === "selected" && body.tir.root.kind === "SourceFile");
     const calls = moduleBody.mir.blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "body");
     assert.deepEqual(calls.map(row => row.callee.instance.body), [count.tsonic.initializer, staticBlock.tsonic.body]);

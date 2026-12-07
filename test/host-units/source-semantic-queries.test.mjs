@@ -27,7 +27,6 @@ test("native await retains the selected route of a scalar, a promise parameter a
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await buildNativeInt32Input(fixture, `
     function load(value:Promise<Native>):Promise<Native> {return value;}
     export async function observe(value:Native, handle:Promise<Native>):Promise<Native> {
@@ -51,11 +50,8 @@ test("native await retains the selected route of a scalar, a promise parameter a
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
-  const wire = printModuleBodies(index, modules.find(row => row.module === input.snapshot.entryPoint));
-  const decoded = parseModuleBodies(index, wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value) === wire, true);
-  const selected = decoded.value.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
   const { mir, tir } = selected;
   const events = selected.facts.find(row => row.execution.provided === 2).suspension.suspensions;
   assert.equal(events.length, 3);
@@ -587,7 +583,6 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
 
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
@@ -650,10 +645,6 @@ test("selected source rest calls stage the actual array before transfer and reta
   assert.equal(backing.statements[1]?.kind, "array-range");
   assert.equal(backing.terminator.kind, "call");
   assert.notEqual(backing.terminator.tir.node, range.invoked.terminator.tir.node);
-  const bytes = printModuleBodies(index, chapter);
-  const parsed = parseModuleBodies(index, bytes);
-  assert.equal(parsed.kind, "parsed", JSON.stringify(parsed.kind === "invalid-text" ? parsed : null));
-  assert.equal(printModuleBodies(index, parsed.value) === bytes, true);
   const reached = await checkActualBodyRoundCuts(() => {
     assert.equal(analyzeHostProgram(run).kind, "ok");
   }, input => input.execution.instance.body === empty.selected.instance.body || input.execution.instance.body === range.selected.instance.body);
@@ -846,7 +837,6 @@ test("external native rest uses one incoming array at both fixed counts", async 
 test("one evaluated tuple feeds fixed and rest slots without crossing their physical projections", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");
   const source = `
     function receive(first:Native,...values:Native[]):Native { return values.length; }
@@ -877,10 +867,6 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
   assert.deepEqual(selected.arguments.filter(row => row.kind === "provided").map(row => [
     row.authoredIndex, row.parameterIndex, entry.arena.projections[row.projection].projection.constant,
   ]), [[0, 0, 0n], [0, 1, 1n], [0, 1, 2n]]);
-  const wire = printModuleBodies(index, chapter);
-  const parsed = parseModuleBodies(index, wire);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value) === wire, true);
 
   const callSyntax = run.tir.root.statements.nodes[0].expression;
   const application = callSyntax.tsonic.application.decision;
@@ -1700,7 +1686,6 @@ test("excluded executable expressions report only their authored outer Forms occ
 test("type-only import retains its actual declaration and leaves an excluded dependency unopened", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const { printHir, parseHir } = await import("../../packages/host/dist/ir-hir/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const root = "/project/node_modules/dependency";
@@ -1733,6 +1718,9 @@ test("type-only import retains its actual declaration and leaves an excluded dep
   const chapter = modules.find(row => row.module === dependency);
   assert.equal(chapter.tree.kind, "checked-root");
   assert.equal(chapter.bodies.length, 0);
+  const excluded = chapter.tree.root.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  assert.equal(excluded.body.statements.nodes[0].expression.kind, "ExcludedExpression");
+  assert.equal(excluded.body.statements.nodes[0].expression.form, "DynamicImport");
   assert.equal(index.initialization.modules.some(row => {
     const body = fixture.ids.decodeBodyId(row.instance.body);
     assert.equal(body.kind, "decoded");
@@ -1740,18 +1728,6 @@ test("type-only import retains its actual declaration and leaves an excluded dep
     assert.equal(owner.kind, "decoded");
     return owner.value.module === dependency;
   }), false);
-  const wire = printModuleBodies(index, chapter);
-  assert.equal(wire.includes("ExcludedExpression("), true);
-  const decoded = parseModuleBodies(index, wire);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), wire);
-  const invalidForm = wire.replace('form="DynamicImport"', 'form="CallExpression"');
-  assert.equal(invalidForm !== wire, true);
-  assert.equal(parseModuleBodies(index, invalidForm).kind, "invalid-text");
-  const readyWire = printModuleBodies(index, modules.find(row => row.module === input.snapshot.entryPoint));
-  const invalidTyped = readyWire.replace(/^(n:\d+=)TrueKeyword\(/m, "$1ExcludedExpression(");
-  assert.equal(invalidTyped !== readyWire, true);
-  assert.equal(parseModuleBodies(index, invalidTyped).kind, "invalid-text");
   const entered = analyzeHostProgram(make("import {denied} from 'dependency'; export function run(): boolean { return denied(); }", ["run"]));
   assert.equal(entered.kind, "refused");
   assert.deepEqual(entered.diagnostics.map(row => [row.code.rendered, row.site.origin.module]),
@@ -2142,7 +2118,7 @@ test("an authored overload retains its native argument payload in the wider impl
   const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
   const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const { parseFacts, printFacts } = await import("../../packages/host/dist/ir-facts/index.js");
-  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await buildNativeInt32Input(fixture, `
     function choose(value: Native): boolean;
     function choose(value: string): boolean;
@@ -2244,10 +2220,6 @@ test("an authored overload retains its native argument payload in the wider impl
     assert.equal(admitted.kind, "parsed");
     assert.equal(printFacts(admitted.value), wire);
   }
-  const published = printModuleBodies(complete.value.index, chapter);
-  const loaded = parseModuleBodies(complete.value.index, published);
-  assert.equal(loaded.kind, "parsed");
-  assert.equal(printModuleBodies(complete.value.index, loaded.value), published);
 });
 
 test("an unexecuted overload keeps a qualified wider result obligation rather than publishing a decided call", async () => {
@@ -6154,7 +6126,6 @@ test("qualified static method applications retain the actual method binding with
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const box = `class Box<Item> {
     static choose<Value>(value:Value):Value { return value; }
   }`;
@@ -6198,10 +6169,6 @@ test("qualified static method applications retain the actual method binding with
     assert.equal(parseTir(bare).kind, "invalid-text");
   }
   assert.notEqual(chosen[0], chosen[1]);
-  const text = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value) === text, true);
   const held = analysisInput(fixture, "sdk-minimal", `${box}
     function effect(value:string):string { return value; }
     export function held(box:typeof Box, value:string):string {
@@ -6215,7 +6182,6 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box<T> { static choose<U>(value:U):U { return value; } }
     function first(fail:boolean, value:string):string { if (fail) throw value; return value; }
@@ -6270,8 +6236,6 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
   assert.equal(row.mir.locals.some(local => result.value.index.types.terms[local.storage].facet === "value"), false);
   for (const [text, parse, print] of [
     [printTir(row.tir), parseTir, printTir],
-    [printModuleBodies(result.value.index, chapter), text => parseModuleBodies(result.value.index, text),
-      module => printModuleBodies(result.value.index, module)],
   ]) {
     const decoded = parse(text);
     assert.equal(decoded.kind, "parsed");
@@ -6498,7 +6462,6 @@ test("a bundled well-known class key retains one value decision without a runtim
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "es2024", `
     class Sample { [Symbol.iterator]():boolean { return true; } }
     export function run():boolean { return true; }
@@ -6525,10 +6488,6 @@ test("a bundled well-known class key retains one value decision without a runtim
   assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
   assert.equal(printTir(decoded.value), bodyText);
   assert.deepEqual(keyOf(decoded.value).expression.tsonic, name.expression.tsonic);
-  const chapterText = printModuleBodies(index, chapter);
-  const decodedChapter = parseModuleBodies(index, chapterText);
-  assert.equal(decodedChapter.kind, "parsed", decodedChapter.kind === "parsed" ? undefined : JSON.stringify(decodedChapter));
-  assert.equal(printModuleBodies(index, decodedChapter.value), chapterText);
 });
 
 test("bundled Iterable close retains its actual optional formal after applying an absence-admitting type", async () => {
@@ -6568,9 +6527,6 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
-  const { readTypedIterationText } = await import("../../packages/host/dist/ir-program/parse-phase.js");
-  const { textTypedIteration } = await import("../../packages/host/dist/ir-program/text-phase.js");
-  const { emitText } = await import("../../packages/host/dist/ir-program/text-values.js");
   const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
   const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
   const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
@@ -6732,14 +6688,6 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
         assert.equal(printTir(decoded.value), wire);
         assert.deepEqual(decoded.value.root.statements.nodes[0].tsonic, plan);
-        const text = emitText(textTypedIteration(plan), "IteratorPhaseFixture");
-        const cursor = { text, offset: 0, identities: { type: fixture.ids.tyId, signature: fixture.ids.sigId,
-          node: fixture.ids.nodeId, local: fixture.ids.localId, expansion: fixture.ids.expansionId, hostCode: hostDiagnosticCode } };
-        let step = readTypedIterationText(cursor, value => ({ kind: "complete", result: { kind: "parsed", value } }));
-        while (step.kind === "step") step = step.run();
-        assert.equal(step.result.kind, "parsed");
-        assert.equal(cursor.offset, text.trimEnd().length);
-        assert.deepEqual(step.result.value, plan);
         if (native) {
           const publication = fixture.types.exportTypes(types, input.limits.instantiation);
           assert.equal(publication.kind, "complete");
@@ -6983,7 +6931,6 @@ test("declared iterator result getters retain separate zero-provided entries at 
 test("a selected synchronous loop calls its getters on the successful next result in the published MIR", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
   const input = analysisInput(fixture, "es2024", `class Step {
       get done():false {return false;} get value():boolean {return true;}
     }
@@ -6994,9 +6941,7 @@ test("a selected synchronous loop calls its getters on the successful next resul
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const index = result.value.index;
   const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
-  const decoded = parseModuleBodies(index, printModuleBodies(index, chapter));
-  assert.equal(decoded.kind, "parsed");
-  const selected = decoded.value.bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(";run]"));
+  const selected = chapter.bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(";run]"));
   const loop = selected.tir.root.statements.nodes.find(node => node.kind === "ForOfStatement");
   const calls = selected.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "iterator");
   assert.deepEqual(calls.map(call => call.callee.role), ["acquire", "next", { arm: 0, member: "done" }, { arm: 0, member: "value" }]);

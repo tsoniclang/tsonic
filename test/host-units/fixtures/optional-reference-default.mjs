@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { parseModuleBodies, printModuleBodies } from "../../../packages/host/dist/ir-program/index.js";
 import { analyzeOptionalSource } from "./optional-default.mjs";
 
 function originValue(arena, origins) {
@@ -105,8 +104,4 @@ export async function checkOptionalReferenceDefault() {
       .map(actor => [actor, { kind: "return" }]));
   }
   assert.deepEqual(exits.sort(), ["omitted", "supplied", "undefined"]);
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
 }

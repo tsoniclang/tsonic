@@ -1,4 +1,4 @@
-import type { TextParseResult, Violation } from "../diag/contract.js";
+import type { Violation } from "../diag/contract.js";
 import type { DefId, DefinitionPath, ItemNodeRef, ModuleId, ModulePath, NodeId, SigId, TyId } from "../ids/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, SelectedNativeFacts, SignatureEndpoint, SignatureRequest, TypeInterner, TypePublication, TypeTable,
@@ -114,10 +114,6 @@ export interface ProgramEvidence {
   readonly layoutOperands: readonly ProgramLayoutOperand[] | null;
 }
 
-export type PrintProgramIndex = (index: ProgramIndex) => string;
-export type ParseProgramIndex = (text: string) => TextParseResult<ProgramIndex>;
-export type PrintModuleBodies = (index: ProgramIndex, module: ModuleBodies) => string;
-export type ParseModuleBodies = (index: ProgramIndex, text: string) => TextParseResult<ModuleBodies>;
 export type ProgramVerificationWork = ProgramWork;
 export type TirSpecializationPlacement =
   | { readonly kind: "endpoint"; readonly template: PlacedSignature; readonly selected: PlacedSignature }

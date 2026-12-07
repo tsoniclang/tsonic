@@ -59,8 +59,6 @@ export async function checkComputedDeclarationNames() {
   assert.equal(selected.mir.constants.length, 0);
   assert.equal(selected.mir.blocks.every(block => block.statements.length === 0), true);
   assert.deepEqual(index.dependencyInventory.operations, [{ kind: "body", execution: { instance: selected.instance, provided: 0 } }]);
-  const text = program.printModuleBodies(index, module);
-  assert.deepEqual(program.parseModuleBodies(index, text), { kind: "parsed", value: module });
   const projected = program.instantiate(index, { ...module, bodies: [template] }, { kind: "tir", body: template.instance.body },
     selected.instance.bindings.bindings, input.limits.instantiation);
   assert.equal(projected.kind, "instantiated");
@@ -71,7 +69,7 @@ export async function checkComputedDeclarationNames() {
 export async function checkNestedComputedDeclarationNames() {
   const front = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { printModuleBodies, parseModuleBodies, instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
+  const { instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
   const source = 'export type Alias = { ["literal"]: boolean; [names.key](): boolean; }; '
     + 'export interface Box { nested: { [key]: boolean; ["inner"](): boolean; [`co\\u006Fk`]: boolean; }; }';
   const ambient = 'declare const key: "named"; declare const names: { readonly key: "qualified" };';
@@ -121,7 +119,6 @@ export async function checkNestedComputedDeclarationNames() {
   assert.deepEqual(index.dependencyInventory.operations, [{ kind: "body", execution: { instance: selected.instance, provided: 0 } }]);
   assert.equal(selected.mir.constants.length, 0);
   assert.equal(selected.mir.blocks.every(block => block.statements.length === 0), true);
-  assert.deepEqual(parseModuleBodies(index, printModuleBodies(index, module)), { kind: "parsed", value: module });
   const reified = instantiate(index, { ...module, bodies: [template] }, { kind: "tir", body: template.instance.body },
     selected.instance.bindings.bindings, input.limits.instantiation);
   assert.equal(reified.kind, "instantiated");
@@ -133,7 +130,7 @@ export async function checkParenthesizedComputedDeclarationNames() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
-  const { printModuleBodies, parseModuleBodies, instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
+  const { instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
   const { verifyDeclarationNames } = await import("../../../packages/host/dist/ir-tir/verify-instances.js");
   const { printTir, parseTir } = await import("../../../packages/host/dist/ir-tir/index.js");
   const source = 'export interface Shape { [( ("packed") )]: boolean; }'
@@ -177,7 +174,6 @@ export async function checkParenthesizedComputedDeclarationNames() {
   assert.deepEqual(moduleBody.mir.constants, []);
   assert.equal(moduleBody.mir.blocks.every(block => block.statements.length === 0), true);
   assert.deepEqual(parseTir(printTir(moduleBody.tir)), { kind: "parsed", value: moduleBody.tir });
-  assert.deepEqual(parseModuleBodies(index, printModuleBodies(index, module)), { kind: "parsed", value: module });
   const projected = instantiate(index, { ...module, bodies: module.bodies.filter(row => row !== moduleBody) },
     { kind: "tir", body: template.instance.body }, moduleBody.instance.bindings.bindings, input.limits.instantiation);
   assert.equal(projected.kind, "instantiated");
@@ -203,7 +199,7 @@ export async function checkCallShapedComputedDeclarationName() {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
-  const { parseModuleBodies, printModuleBodies, instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
+  const { instantiate } = await import("../../../packages/host/dist/ir-program/index.js");
   const { parseTir, printTir } = await import("../../../packages/host/dist/ir-tir/index.js");
   const source = 'export interface Box { [(pick("field"))]: boolean; }'
     + 'export function identity(value: boolean): boolean { return value; }'
@@ -263,7 +259,6 @@ export async function checkCallShapedComputedDeclarationName() {
   assert.deepEqual(moduleBody.mir.constants, []);
   assert.equal(moduleBody.mir.blocks.every(block => block.statements.length === 0 && block.terminator.kind !== "call"), true);
   assert.deepEqual(parseTir(printTir(moduleBody.tir)), { kind: "parsed", value: moduleBody.tir });
-  assert.deepEqual(parseModuleBodies(index, printModuleBodies(index, module)), { kind: "parsed", value: module });
   const template = module.bodies.find(row => row.kind === "template" && row.instance.body === moduleBody.instance.body);
   assert.ok(template);
   const activationOf = body => readyModuleStatements(body.root)[2].body.statements.nodes[0].expression.tsonic.application.decision.callee.activation;

@@ -1,1 +1,0 @@
-{"kind":"accepted","value":{"kind":"invalid-text","offset":2444,"line":4,"column":2283,"expected":["pragma key in UTF-16 order"],"found":"0"},"diagnostics":[]}

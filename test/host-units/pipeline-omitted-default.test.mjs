@@ -29,14 +29,10 @@ export function call(): boolean { ${provided === 0 ? "" : "const supplied: boole
     const extensions = fixture.front.createCheckerExtensions([]);
     const inputs = { snapshot, extensions, limits };
     const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-    const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+
     const result = analyzeHostProgram(inputs);
     assert.equal(result.kind, "ok", result.kind === "ok" ? undefined : JSON.stringify(result.diagnostics));
     const module = result.value.modules.find(row => row.module === snapshot.entryPoint);
-    const printed = printModuleBodies(result.value.index, module);
-    const decoded = parseModuleBodies(result.value.index, printed);
-    assert.equal(decoded.kind, "parsed");
-    assert.equal(printModuleBodies(result.value.index, decoded.value), printed);
     const lowered = { types: result.value.index.types, bodies: module.bodies };
     const inventory = result.value.index.dependencyInventory;
     assert.notEqual(inventory, null);

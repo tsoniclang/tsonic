@@ -9,7 +9,6 @@ import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/p
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { instanceKey, internType, viewTypes } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
 
 const limits = {
   navigationCapture, query: { maximumRecords: 100000 },
@@ -40,10 +39,6 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.equal(result.kind, "ok");
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
-  const printed = printModuleBodies(index, module);
-  const decoded = parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(printModuleBodies(index, decoded.value), printed);
   const bodies = module.bodies.filter(row => row.kind === "selected" && row.tir.root.kind === "Block");
   const callee = bodies.find(row => row.tir.params.length === 1);
   const caller = bodies.find(row => row.tir.params.length === 0);

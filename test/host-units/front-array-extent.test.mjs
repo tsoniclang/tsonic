@@ -7,7 +7,6 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { parseTir, printTir } from "../../packages/host/dist/ir-tir/index.js";
 import { parseMir, printMir, verifyMir } from "../../packages/host/dist/ir-mir/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { lowerMirDeps, mirVerificationContext } from "../../packages/host/dist/pipeline/lower-mir-step.js";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
@@ -91,9 +90,7 @@ test("a native extent reads the original receiver once and uses the independentl
     const place = body.mir.places[operand.place];
     assert.equal(place.base.kind, "local");
     assert.deepEqual(body.mir.locals[place.base.local].source, property.expression.tsonic.resolution.local);
-    const index = result.value.index;
-    for (const [write, read, value] of [[printTir, parseTir, body.tir], [printMir, parseMir, body.mir],
-      [value => printModuleBodies(index, value), wire => parseModuleBodies(index, wire), chapter]]) {
+    for (const [write, read, value] of [[printTir, parseTir, body.tir], [printMir, parseMir, body.mir]]) {
       const wire = write(value);
       const parsed = read(wire);
       assert.equal(parsed.kind, "parsed", receiver);
@@ -249,6 +246,4 @@ test("selected string extent preserves the primitive source, exact operand and U
   }
   const published = analyzeHostProgram(inputs);
   assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
-  const chapter = published.value.modules.find(row => row.module === inputs.snapshot.entryPoint);
-  compareArtifact(chapter, value => printModuleBodies(published.value.index, value), text => parseModuleBodies(published.value.index, text));
 });

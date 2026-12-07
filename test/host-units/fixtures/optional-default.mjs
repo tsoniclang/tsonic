@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { loadFrontFixture, navigationCapture } from "./front/checked-module.mjs";
 import { summaryKey } from "../../../packages/host/dist/ir-facts/index.js";
-import { parseModuleBodies, printModuleBodies } from "../../../packages/host/dist/ir-program/index.js";
 import { analyzeHostProgram } from "../../../packages/host/dist/pipeline/index.js";
 
 const limits = {
@@ -157,9 +156,5 @@ export async function checkOptionalDefault(mode) {
   assert.deepEqual(summary.retention, [], "an optional Boolean is still by value");
   assert.deepEqual(callee.facts.find(row => row.execution.provided === provided).origins.escapes, []);
 
-  const text = printModuleBodies(index, module);
-  const parsed = parseModuleBodies(index, text);
-  assert.equal(parsed.kind, "parsed");
-  assert.equal(printModuleBodies(index, parsed.value), text);
   return { types: index.types, initializer, defaultValue };
 }

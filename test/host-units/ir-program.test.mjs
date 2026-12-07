@@ -15,8 +15,7 @@ import { serialize } from "node:v8";
 import { runCase } from "../host-cases/case.mjs";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, expansionId, localId, nodeId, sigId, tyId } from "../../packages/host/dist/ids/index.js";
-import { hostDiagnosticCode } from "../../packages/host/dist/diag/index.js";
+import { encodeBodyId, encodeDefId, encodeKey, encodeModuleId, nodeId, tyId } from "../../packages/host/dist/ids/index.js";
 import { summaryKey } from "../../packages/host/dist/ir-facts/index.js";
 import { artifactBindingsData, executionKey } from "../../packages/host/dist/ir-types/index.js";
 import { cellTransportCases } from "./fixtures/program-cells.mjs";
@@ -30,20 +29,32 @@ import { memberScenario } from "./fixtures/tir-member-scenario.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeNames = [
-  "index", "canonical", "canonical-types", "canonical-tir",
-  "canonical-facts", "canonical-syntax", "chapter-projection", "print", "parse", "verify-index", "verify-module", "instantiate",
-  "canonical-phase", "syntax-arena",
-  "text-module-bindings", "verify-module-bindings", "text-values", "text-types", "text-inference", "text-phase", "print-syntax-statements",
-  "print-syntax-expressions", "print-syntax-types", "print-syntax-auxiliary",
-  "text-core", "text-causes", "text-tir", "text-phase-declarations", "print-syntax",
-  "parse-values", "parse-types", "parse-diagnostics",
-  "program-values", "verify-structure", "parse-core", "parse-inference",
-  "parse-tir", "parse-phase-declarations", "parse-phase",
-  "parse-syntax-values", "parse-syntax-statements", "parse-syntax-expressions", "parse-syntax-types",
-  "parse-syntax-auxiliary", "parse-syntax-jsdoc", "parse-syntax-references", "parse-syntax", "instantiate-phase",
-  "verification-work", "work", "verify-metadata-operands",
-  "instantiate-tir", "instantiate-facts", "instantiate-syntax", "instantiate-construction", "initialization-text", "verify-initialization",
-  "parse-class-construction", "text-class-construction", "member-image",
+  "canonical-facts",
+  "canonical-phase",
+  "canonical-syntax",
+  "canonical-tir",
+  "canonical-types",
+  "canonical",
+  "chapter-projection",
+  "index",
+  "instantiate-construction",
+  "instantiate-facts",
+  "instantiate-iterator",
+  "instantiate-phase",
+  "instantiate-syntax",
+  "instantiate-tir",
+  "instantiate",
+  "member-image",
+  "program-values",
+  "syntax-arena",
+  "verification-work",
+  "verify-index",
+  "verify-initialization",
+  "verify-metadata-operands",
+  "verify-module-bindings",
+  "verify-module",
+  "verify-structure",
+  "work",
 ];
 const typeOnlyNames = ["contract", "data", "work-data"];
 const sourceFiles = [...typeOnlyNames, ...runtimeNames].map(name => `packages/host/src/ir-program/${name}.ts`);
@@ -70,7 +81,7 @@ const { projectFixtureProgram, programForEvidence } = await import("./fixtures/p
 const { encodeContextKey, authoredMethodGraph, callerComponentCycle, callerSyntaxCycle, dualInstanceFixture, joinModuleFixtures, moduleBoundaryFixture, moduleFixture, pairedModuleFixture, verificationContext } = await import("./ir-program-fixtures.mjs");
 const { genericMetadataSelectionFixture, metadataBindingFixture, metadataFieldFixture, metadataOperationFixture, publishedArtifactFixture,
   repeatedMetadataFixture } = await import("./fixtures/program-metadata.mjs");
-const { expectedSyntaxKinds, genericCarrierCase, mirTransportCases, nullableSyntaxCases, relationalTransportArtifacts, syntaxPhysicalNodes, syntaxTransportFamilies, syntaxTransportModule, transportTypeTable } = await import("./ir-program-transport-fixtures.mjs");
+const { genericCarrierCase, mirTransportCases, nullableSyntaxCases, relationalTransportArtifacts, syntaxPhysicalNodes, syntaxTransportFamilies, syntaxTransportModule, transportTypeTable } = await import("./ir-program-transport-fixtures.mjs");
 let product;
 function moduleViolations(index, module, context) {
   const outcome = product.verifyModuleBodies(index, module, context);
@@ -134,7 +145,7 @@ before(async () => {
 });
 
 test("Program canonical logical-cell transport and pre-copy budget", cellTransportCases);
-test("Program verifies and round-trips a real externally selected static cell", checkSelectedStaticExposure);
+test("Program verifies a real externally selected static cell", checkSelectedStaticExposure);
 test("Program verifies the module prefix that can execute before an authored throw", checkInterruptedModuleInitialization);
 test("module initialization proof and Program only retain each initialized static once", checkRepeatedStaticInitialization);
 test("Program keeps declaration-only computed names as nonexecuting syntax through instantiation", checkComputedDeclarationNames);
@@ -144,27 +155,13 @@ test("Program keeps call-shaped declaration keys separate from the runtime call 
 
 function evaluate(input) {
   switch (input.operation) {
-    case "six-codec": {
-      const text = product.printModuleBodies(input.index, input.module);
-      return { parsed: product.parseModuleBodies(input.index, text),
-        canonical: projectFixtureProgram({ index: input.index, modules: [input.module] }, input.publication) };
+    case "project-shared-chapter": {
+      input.module.bodies[0].tir.root = input.module.tree.root;
+      const alternatives = input.module.bodies[0].tir.evidence[0].category.alternatives;
+      alternatives[1] = alternatives[0];
     }
-    case "index-roundtrip": {
-      const printed = product.printProgramIndex(input.index);
-      const parsed = product.parseProgramIndex(printed);
-      return { printed, parsed };
-    }
-    case "phase-codec":
-    case "phase-inline-sharing": {
-      if (input.operation === "phase-inline-sharing") {
-        input.module.bodies[0].tir.root = input.module.tree.root;
-        const alternatives = input.module.bodies[0].tir.evidence[0].category.alternatives;
-        alternatives[1] = alternatives[0];
-      }
-      const printed = product.printModuleBodies(input.index, input.module);
-      return { printed, parsed: product.parseModuleBodies(input.index, printed),
-        canonical: projectFixtureProgram({ index: input.index, modules: [input.module] }, input.publication) };
-    }
+    case "project-chapter":
+      return projectFixtureProgram({ index: input.index, modules: [input.module] }, input.publication);
     case "canonicalize": return projectFixtureProgram(input.program, input.publication);
     case "canonicalize-pair-issue-order": {
       const { first, second } = pairedModuleFixture("/program", { kind: "instantiated", bindings: {
@@ -201,34 +198,21 @@ function evaluate(input) {
         signatures: signatures.map(signature => ({ ...signature, result: 1 })) },
       types: input.reverse ? [0, 1] : [1, 0], signatures: input.reverse ? [1, 0] : [0, 1] };
       const program = projectFixtureProgram({ index: first.index, modules }, publication);
-      const parsedModules = program.modules.map(module => product.parseModuleBodies(program.index, product.printModuleBodies(program.index, module)));
-      return { program, printedIndex: product.printProgramIndex(program.index),
-        printedModules: program.modules.map(module => product.printModuleBodies(program.index, module)),
-        sharedRoots: program.modules.map(module => Object.is(module.tree.root, module.bodies[0].tir.root)),
-        parsedIndex: product.parseProgramIndex(product.printProgramIndex(program.index)),
-        parsedModules, parsedModuleRoots: parsedModules.map(parsed => parsed.kind === "parsed"
-          && Object.is(parsed.value.tree.root, parsed.value.bodies[0].tir.root)) };
+      return { program, sharedRoots: program.modules.map(module => Object.is(module.tree.root, module.bodies[0].tir.root)) };
     }
-    case "canonicalize-method-fixture":
+    case "canonicalize-method-fixture": {
       authoredMethodGraph(input.program.modules[0]);
-      return projectFixtureProgram(input.program, input.publication);
-    case "method-program-roundtrip": {
-      const { program } = decodeFixtureJson(readFileSync(resolve(repository,
-        "test/host-cases/ir-program/function/binding-value-publication-identity.input.json"), "utf8"));
-      const module = program.modules[0];
-      authoredMethodGraph(module);
-      const index = product.parseProgramIndex(product.printProgramIndex(program.index));
-      const parsed = product.parseModuleBodies(program.index, product.printModuleBodies(program.index, module));
-      if (parsed.kind !== "parsed") return { index, parsed };
-      const method = parsed.value.tree.root.statements.nodes[0].node.members.nodes[0];
+      const program = projectFixtureProgram(input.program, input.publication);
+      const [module] = program.modules;
+      const method = module.tree.root.statements.nodes[0].node.members.nodes[0];
       const nested = method.body.statements.nodes[0];
-      const shares = parsed.value.bodies.map(body => body.instance.body === method.tsonic.template.body
-        ? Object.is(body.tir.root, method.body) : body.instance.body === nested.tsonic.template.body
-          && Object.is(body.tir.root, nested.body));
-      return { index, parsed, shares };
+      for (const body of module.bodies) {
+        const root = body.instance.body === method.tsonic.template.body ? method.body : nested.body;
+        assert.equal(body.tir.root === root, true, "publication preserves the actual nested callable root");
+      }
+      return program;
     }
-    case "parse-index": return product.parseProgramIndex(input.text);
-    case "deep-syntax-roundtrip": {
+    case "verify-deep-syntax": {
       const fixture = moduleBoundaryFixture("control", publicationFixture());
       const tree = fixture.module.tree.root;
       const nodes = [];
@@ -255,14 +239,19 @@ function evaluate(input) {
           fixture.answers.set(encodeContextKey(["nodeOf", reference]), node);
         }
       }
-      const parsed = product.parseModuleBodies(fixture.index, product.printModuleBodies(fixture.index, fixture.module));
-      if (parsed.kind !== "parsed") return { parsed };
+      const resources = product.createProgramVerificationWork({
+        ...ProgramWork.state(fixture.context.resources).limits, maximumCreatedRecords: 10000000,
+      }, createAccount({ maximumWork: 10000000, maximumResultEntries: 10000000 }));
+      const projection = product.canonicalizeProgram({ index: fixture.index, modules: [fixture.module] },
+        { table: fixture.index.types, types: [0], signatures: [0] }, resources, { kind: "data-only" });
+      assert.equal(projection.kind, "complete");
+      const [module] = projection.value.modules;
       const shape = module => ({ ...module, tree: null, bodies: module.bodies.map(body => ({ ...body, tir: { ...body.tir, root: null } })) });
       const flat = node => node.kind === "Block" || node.kind === "SourceFile"
         ? { ...node, statements: { ...node.statements, nodes: [] } } : node;
       let original = tree;
-      let actual = parsed.value.tree.root;
-      let complete = isDeepStrictEqual(shape(parsed.value), shape(fixture.module));
+      let actual = module.tree.root;
+      let complete = isDeepStrictEqual(shape(module), shape(fixture.module));
       let count = 0;
       for (;;) {
         complete = isDeepStrictEqual(flat(actual), flat(original)) && complete;
@@ -273,14 +262,8 @@ function evaluate(input) {
         original = original.kind === "SourceFile" ? original.statements.nodes[0].node : original.statements.nodes[0];
       }
       fixture.context.resources = product.createProgramVerificationWork(ProgramWork.state(fixture.context.resources).limits, createAccount({ maximumWork: 10000 + (input.depth + 3) * (64 + 8 * fixture.bodyId.length), maximumResultEntries: 1000000000 }));
-      return { complete, chainNodes: count, sharedRoot: Object.is(parsed.value.tree.root, parsed.value.bodies[0].tir.root),
+      return { complete, chainNodes: count, sharedRoot: Object.is(module.tree.root, module.bodies[0].tir.root),
         violations: moduleViolations(fixture.index, fixture.module, fixture.context) };
-    }
-    case "parse-module": return product.parseModuleBodies(input.index, input.text);
-    case "parse-module-sharing": {
-      const parsed = product.parseModuleBodies(input.index, input.text);
-      return { parsed, shared: parsed.kind === "parsed" &&
-        Object.is(parsed.value.tree.root.statements.nodes[0].node, parsed.value.tree.root.statements.nodes[1].node) };
     }
     case "verify-index": return product.verifyProgramIndex(input.index, verificationContext(input));
     case "verify-path-fixture": {
@@ -583,23 +566,6 @@ for (const path of casePaths) {
   });
 }
 
-test("ir-program deferred index wire requires its result and rejects the retired call access", () => {
-  const { index, module } = decodeFixtureJson(readFileSync(resolve(repository,
-    "test/host-cases/ir-program/function/six-deferred-index-read-write.input.json"), "utf8"));
-  const source = product.printModuleBodies(index, module);
-  assert.equal(product.parseModuleBodies(index, source).kind, "parsed");
-  const access = 'access="read-write"';
-  const selection = access + ", result=t:0";
-  const offset = source.indexOf(selection);
-  assert.notEqual(offset, -1);
-  const missing = product.parseModuleBodies(index, source.replace(selection, access));
-  assert.equal(missing.kind, "invalid-text");
-  assert.deepEqual([missing.offset, missing.expected, missing.found], [offset + access.length, [","], ")"]);
-  const retired = product.parseModuleBodies(index, source.replace(selection, 'access="call", result=t:0'));
-  assert.equal(retired.kind, "invalid-text");
-  assert.deepEqual([retired.offset, retired.expected], [offset + "access=".length, ['"read"', '"write"', '"read-write"']]);
-});
-
 test("ir-program binding inventories retain real checked aliases and closed targets through their owning barrier", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { checkedSourceViews } = await import("../../packages/host/dist/pipeline/checked-inputs.js");
@@ -624,27 +590,19 @@ test("ir-program binding inventories retain real checked aliases and closed targ
   assert.deepStrictEqual(verify([record]), []);
   const first = record.bindings[0];
   const replacing = value => ({ ...record, bindings: [{ ...first, target: { kind: "available", value } }, ...record.bindings.slice(1)] });
-  const roundtrip = changed => {
-    const index = { ...fixture.index, modules: [changed] };
-    assert.deepStrictEqual(product.parseProgramIndex(product.printProgramIndex(index)), { kind: "parsed", value: index });
-  };
-  roundtrip(record);
   for (const value of [{ kind: "binding", occurrence: record.bindings[1].occurrence }, { kind: "module", module: actual.module },
     { kind: "member", through: { kind: "declarations", definitions: [record.items[0].definition] },
       key: { kind: "available", value: { kind: "text", value: "member" } }, origins: { kind: "available", value: [] } }]) {
     const changed = replacing(value);
     assert.deepStrictEqual(verify([changed]), []);
-    roundtrip(changed);
   }
   const diagnostic = { severity: "error", code: { kind: "checker", number: 2304, rendered: "TS2304" }, arguments: [],
     site: { kind: "none" }, source: null, evidence: [], message: "name is not defined", related: [], fix: null };
   const diagnosed = { ...replacing({ kind: "unresolved", diagnostics: [{ module: actual.module, index: 0 }] }), checkerDiagnostics: [diagnostic] };
   assert.deepStrictEqual(verify([diagnosed]), []);
-  roundtrip(diagnosed);
   for (const reason of ["not-provided", "checker-error", "parameter-dependent", "missing-original-component", "incomplete-association", "unsupported-checked-structure"]) {
     const changed = { ...record, bindings: [{ ...first, target: { kind: "unavailable", reason, causes: [] } }, ...record.bindings.slice(1)] };
     assert.deepStrictEqual(verify([changed]), []);
-    roundtrip(changed);
   }
   const missing = { ...first.occurrence, value: { ...first.occurrence.value, node: actual.checked.tree.endOfFileToken.id } };
   assert.deepStrictEqual(verify([replacing({ kind: "binding", occurrence: missing })]), [
@@ -660,10 +618,8 @@ test("ir-program binding inventories retain real checked aliases and closed targ
   assert.deepStrictEqual(verify([reversed]), [violation("export-target-resolves", "a declaration group must retain distinct source inventory order")]);
   const empty = { ...record, exports: [{ name: "invalid", typeOnlyStar: null, target: { kind: "declarations", definitions: [] } }] };
   assert.deepStrictEqual(verify([empty]), [violation("export-target-resolves", "a declaration group must be nonempty")]);
-  assert.equal(product.parseProgramIndex(product.printProgramIndex({ ...fixture.index, modules: [empty] })).kind, "invalid-text");
   const noRoots = replacing({ kind: "unresolved", diagnostics: [] });
   assert.deepStrictEqual(verify([noRoots]), [violation("binding-diagnostic-resolves", "an unresolved target requires its original checker diagnostic roots")]);
-  assert.equal(product.parseProgramIndex(product.printProgramIndex({ ...fixture.index, modules: [noRoots] })).kind, "invalid-text");
   const missingRows = [violation("binding-capture-owner", "binding rows require distinct preorder syntax and their exact qualified owner"),
     ...record.exports.map(() => violation("binding-target-resolves", "a binding edge must retain its actual nearest-target row"))];
   const badOwner = encodeDefId({ module: actual.module, segments: [{ name: "missing", ordinal: 0 }] });
@@ -691,7 +647,7 @@ test("ir-program binding inventories retain real checked aliases and closed targ
   assert.deepStrictEqual(verifyModuleBindings(programLookup(index), index, context, noDefault), missingRows);
 });
 
-test("Program verifies the original type-only star and round-trips native static and intrinsic resolutions", async () => {
+test("Program verifies the original type-only star and retains native static and intrinsic resolutions", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -738,38 +694,23 @@ test("Program verifies the original type-only star and round-trips native static
     assert.deepEqual(verify(opposite), [{ rule: "export-target-resolves", site: { kind: "module", module: main.module },
       detail: [{ kind: "text", value: "a type-only star must name the actual authored export declaration" }] }]);
   }
-  const indexText = product.printProgramIndex(index);
-  assert.deepEqual(product.parseProgramIndex(indexText), { kind: "parsed", value: index });
-  const template = /BodyRecord\(kind="template"[^]*?root=n:\d+(?=\))/u.exec(indexText);
-  assert.ok(template);
-  const closing = template.index + template[0].length;
-  const malformed = product.parseProgramIndex(indexText.slice(0, closing) + " @" + indexText.slice(closing));
-  assert.deepEqual({ kind: malformed.kind, offset: malformed.offset, expected: malformed.expected },
-    { kind: "invalid-text", offset: closing + 1, expected: [")"] });
   const provider = modules.find(row => row.module === moduleOf("provider"));
-  const text = product.printModuleBodies(index, provider);
-  assert.equal(text.includes("static(declaration="), true);
-  assert.equal(text.includes('intrinsic-value(intrinsic="undefined")'), true);
-  const decoded = product.parseModuleBodies(index, text);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(product.printModuleBodies(index, decoded.value), text);
   const consumer = modules.find(row => row.module === moduleOf("values"));
-  const printedConsumer = product.printModuleBodies(index, consumer);
-  const decodedConsumer = product.parseModuleBodies(index, printedConsumer);
-  assert.equal(decodedConsumer.kind, "parsed");
-  assert.equal(product.printModuleBodies(index, decodedConsumer.value), printedConsumer);
   const resolution = module => module.tree.root.statements.nodes
     .find(slot => slot.kind === "ready-callable" && slot.node.name.text === "fromAlias")
     .node.body.statements.nodes[0].expression.tsonic.resolution;
-  for (const current of [consumer, decodedConsumer.value]) {
-    const selected = resolution(current);
-    assert.equal(selected.kind, "static");
-    assert.deepEqual(selected.aliases, checkedOf("values").bindings.map(binding => binding.occurrence));
-    assert.equal(selected.aliases.length, 1);
-  }
+  const selected = resolution(consumer);
+  assert.equal(selected.kind, "static");
+  assert.deepEqual(selected.aliases, checkedOf("values").bindings.map(binding => binding.occurrence));
+  assert.equal(selected.aliases.length, 1);
+  const returned = name => provider.tree.root.statements.nodes
+    .find(slot => slot.kind === "ready-callable" && slot.node.name.text === name)
+    .node.body.statements.nodes[0].expression.tsonic.resolution;
+  assert.equal(returned("stored").kind, "static");
+  assert.deepEqual(returned("absent"), { kind: "intrinsic-value", intrinsic: "undefined" });
 });
 
-test("Program wire distinguishes bodyless callable and noncallable index formals from an executing formal", async () => {
+test("Program distinguishes bodyless callable and noncallable index formals from an executing formal", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -782,27 +723,21 @@ test("Program wire distinguishes bodyless callable and noncallable index formals
   const { index, modules } = program.value;
   const main = modules.find(module => module.module === input.snapshot.entryPoint);
   const record = index.modules.find(module => module.module === main.module);
-  const printed = product.printModuleBodies(index, main);
-  const decoded = product.parseModuleBodies(index, printed);
-  assert.equal(decoded.kind, "parsed");
-  assert.equal(product.printModuleBodies(index, decoded.value) === printed, true);
-  for (const module of [main, decoded.value]) {
-    const [tableSlot, readSlot] = module.tree.root.statements.nodes;
-    assert.deepEqual([tableSlot.kind, readSlot.kind], ["ready-statement", "ready-callable"]);
-    const { node: table } = tableSlot;
-    const { node: read } = readSlot;
-    const [method, indexed] = table.members.nodes;
-    assert.deepEqual([method.kind, indexed.kind, read.kind], ["MethodSignature", "IndexSignature", "FunctionDeclaration"]);
-    const formals = [method, indexed, read].map(node => node.parameters.nodes[0]);
-    assert.deepEqual(formals.map(formal => [formal.tsonic.local === null, formal.tsonic.passing]),
-      [[true, "by-value"], [true, null], [false, "by-value"]]);
-    assert.equal(new Set(formals.map(formal => formal.tsonic.declaration)).size, formals.length);
-    for (const formal of formals)
-      assert.equal(record.items.some(row => row.definition === formal.tsonic.declaration && row.node === formal.id), true);
-    const executions = module.bodies.filter(body => body.kind === "selected");
-    assert.deepEqual(executions.map(body => body.tir.root.kind).sort(), ["Block", "SourceFile"]);
-    assert.equal(formals[2].tsonic.local.body, executions.find(body => body.tir.root.kind === "Block").instance.body);
-  }
+  const [tableSlot, readSlot] = main.tree.root.statements.nodes;
+  assert.deepEqual([tableSlot.kind, readSlot.kind], ["ready-statement", "ready-callable"]);
+  const { node: table } = tableSlot;
+  const { node: read } = readSlot;
+  const [method, indexed] = table.members.nodes;
+  assert.deepEqual([method.kind, indexed.kind, read.kind], ["MethodSignature", "IndexSignature", "FunctionDeclaration"]);
+  const formals = [method, indexed, read].map(node => node.parameters.nodes[0]);
+  assert.deepEqual(formals.map(formal => [formal.tsonic.local === null, formal.tsonic.passing]),
+    [[true, "by-value"], [true, null], [false, "by-value"]]);
+  assert.equal(new Set(formals.map(formal => formal.tsonic.declaration)).size, formals.length);
+  for (const formal of formals)
+    assert.equal(record.items.some(row => row.definition === formal.tsonic.declaration && row.node === formal.id), true);
+  const executions = main.bodies.filter(body => body.kind === "selected");
+  assert.deepEqual(executions.map(body => body.tir.root.kind).sort(), ["Block", "SourceFile"]);
+  assert.equal(formals[2].tsonic.local.body, executions.find(body => body.tir.root.kind === "Block").instance.body);
 });
 
 test("Program type publication borrows the real captured location and entry producer vectors", async () => {
@@ -833,15 +768,12 @@ test("Program type publication borrows the real captured location and entry prod
     assert.equal(summary.arena.producers === rewritten.index.summaries[position].arena.producers, true);
   }
   completeProgramValue(rewritten, accepted.value, "the shared producer vectors do not change any published value or identity number");
-  const text = product.printModuleBodies(rewritten.index, mainAfter);
-  completeProgramValue(product.parseModuleBodies(rewritten.index, text), { kind: "parsed", value: mainAfter },
-    "the actual local's owner and selected entry relations survive the Program wire");
 });
 
 test("ir-program public values are exactly its locked ports", () => {
   assert.deepEqual(Object.keys(product).sort(), [
-    "admitProgramReadyRow", "canonicalizeProgram", "createProgramVerificationWork", "instantiate", "parseModuleBodies", "parseProgramIndex",
-    "printModuleBodies", "printProgramIndex", "specializeTir", "tirReadyReadAdmission", "verifyModuleBodies", "verifyProgramIndex",
+    "admitProgramReadyRow", "canonicalizeProgram", "createProgramVerificationWork", "instantiate",
+    "specializeTir", "tirReadyReadAdmission", "verifyModuleBodies", "verifyProgramIndex",
   ].sort());
 });
 
@@ -1067,13 +999,6 @@ test("Program source and signature verifier reads require their complete paid id
   }
 });
 
-test("ir-program print rejects a genuine child cycle at its actual field path", () => {
-  const fixture = callerSyntaxCycle();
-  const expected = "Syntax child cycle at ModuleBodies.tree.root.statements.nodes[0].expression.left";
-  assert.throws(() => product.printModuleBodies(fixture.index, fixture.module),
-    error => error instanceof TypeError && error.message === expected);
-});
-
 test("ir-program canonicalization rejects a genuine child cycle at its actual field path", () => {
   const fixture = callerSyntaxCycle();
   const expected = "Syntax child cycle at HostProgram.modules[0].tree.root.statements.nodes[0].expression.left";
@@ -1194,13 +1119,6 @@ test("constant publication receipts retain each selected producer context", asyn
   published.mir.constants = [{ id: 0, type: 0, value: { kind: "constant", reference: references[0] } }];
   fixture.index.bodies.find(body => body.kind === "selected").mirConstantCount = 1;
   assert.deepEqual(product.verifyProgramIndex(fixture.index, fixture.context), { kind: "complete", violations: [] });
-  const printed = product.printProgramIndex(fixture.index);
-  completeProgramValue(product.parseProgramIndex(printed), { kind: "parsed", value: fixture.index }, "all actual contexts round-trip");
-  const removed = printed.replace(/reference=ConstantReference\(initializer=(BodyInstance\(.*?\)), context="[^"]+"\)/u, "initializer=$1");
-  assert.notEqual(removed, printed);
-  assert.equal(product.parseProgramIndex(removed).kind, "invalid-text", "the old context-free publication record is removed");
-  assert.equal(product.parseProgramIndex(printed.replace('context="compile-time"', 'context="enum-member"')).kind, "invalid-text",
-    "an enum publication reference cannot be constructed from an initializer instance");
   completeProgramValue(moduleViolations(fixture.index, fixture.module, fixture.context), [], "an exact selected context has its receipt");
   const missingReceipt = { ...fixture.index, constants: fixture.index.constants.filter(row => row.reference.context !== "fixed-array-extent") };
   assert.equal(moduleViolations(missingReceipt, fixture.module, fixture.context).some(row => row.rule === "binding-artifact-present"), true,
@@ -1284,9 +1202,6 @@ test("ir-program retains one actual selected-native identity at its ready and pu
   for (const key of [undefined, null, "", "different"]) assert.deepEqual(
     product.verifyProgramIndex({ ...fixture.index, nativeFactsKey: key }, fixture.context),
     { kind: "complete", violations: [{ rule: "native-facts-identity", site: { kind: "index" }, detail: [] }] });
-  const printed = product.printProgramIndex(fixture.index);
-  const without = printed.slice(0, printed.lastIndexOf(", nativeFactsKey=")) + ")\n";
-  assert.equal(product.parseProgramIndex(without).kind, "invalid-text", "removed identity-free index grammar is rejected");
 });
 
 test("ir-program negative-zero binding maximum is a caller-input defect", () => {
@@ -1659,10 +1574,6 @@ for (const [name, message] of [
   ["duplicate-self", "Duplicate requested self binding"],
   ["duplicate-template", "Duplicate parametric artifact"],
   ["duplicate-exact", "Duplicate instantiated artifact"],
-  ["sparse-packages", "Inline array hole at ProgramIndex.packages[0]"],
-  ["undefined-packages", "Inline array hole at ProgramIndex.packages[0]"],
-  ["inline-record-cycle", "Inline cycle at ModuleBodies.bodies[0].tir.evidence[0].category.alternatives[0]"],
-  ["inline-array-cycle", "Inline cycle at ModuleBodies.bodies[0].tir.evidence[0].category.alternatives[0].alternatives"],
   ["artifact-component-cycle", "Inline cycle in instantiation TypeComponent"],
 ]) {
   test(`ir-program genuine caller defect: ${name}`, () => {
@@ -1687,22 +1598,6 @@ for (const [name, message] of [
       case "duplicate-template": fixture.module.bodies.push(fixture.module.bodies[0]); break;
       case "duplicate-exact":
         fixture.module.bodies.push(fixture.selected); break;
-      case "sparse-packages":
-        fixture.index.packages = Array(1);
-        invoke = () => product.printProgramIndex(fixture.index); break;
-      case "undefined-packages":
-        fixture.index.packages = [undefined];
-        invoke = () => product.printProgramIndex(fixture.index); break;
-      case "inline-record-cycle":
-      case "inline-array-cycle": {
-        const category = { kind: "choice", alternatives: [] };
-        category.alternatives.push(name === "inline-record-cycle" ? category
-          : { kind: "choice", alternatives: category.alternatives });
-        fixture.module.bodies[0].tir.evidence = [{ type: 0,
-          component: { kind: "body", value: { body: fixture.bodyId, node: 0 } },
-          category, numeric: null, sum: null, nominal: null, pointer: null }];
-        invoke = () => product.printModuleBodies(fixture.index, fixture.module); break;
-      }
     }
     if (name.startsWith("duplicate-") || name === "artifact-component-cycle") invoke = () => product.instantiate(fixture.index, fixture.module,
       { kind: "tir", body: fixture.bodyId }, bindings, { ...ProgramWork.state(fixture.context.resources).limits, maximumWork: 1000000 });
@@ -1776,42 +1671,7 @@ test("ir-program finite shared expression components retain complete instantiati
   assert.equal(isDeepStrictEqual(actual, expected), true, "complete finite expression component result");
 });
 
-const fieldFaults = new Map();
-const valueFaults = new Map();
-const closingFaults = new Map();
-const punctuationFaults = new Map();
-const recordFaults = new Map();
-const extraFieldFaults = new Map();
-const recordChoices = new Map([
-  ...["ProgramIndex", "PackageRecord", "PackageExport", "ModuleRecord", "DefinitionNode", "HirModuleExport", "HirModuleBinding", "CheckerDiagnosticRef", "BodyRecord", "ConstantRecord",
-    "Diagnostic", "RelatedDiagnostic", "DiagnosticFix", "TextEdit", "LocalRef", "NodeRef", "ItemNodeRef", "LibraryModuleIdentity",
-    "CommentDirective", "HirAttribute", "BindingVector"].map(name => [name, [name]]),
-  ...["advertised", "api-signature", "api-body"].map(name => [name, ["advertised", "api-signature", "api-body"]]),
-  ...["ConstantReference", "EnumConstantReference"].map(name => [name, ["ConstantReference", "EnumConstantReference"]]),
-  ...["parametric", "instantiated"].map(name => [name, ["parametric", "instantiated"]]),
-  ...["bound", "rigid"].map(name => [name, ["bound", "rigid"]]),
-  ...["host", "checker", "extension"].map(name => [name, ["host", "checker", "extension"]]),
-  ...["lowering", "expansion"].map(name => [name, ["lowering", "expansion"]]),
-]);
-const delegatedRecords = new Set(["TypeTable", "BodyFacts", "BodyObservations", "MirBody", "Summary", "DependencyInventory", "data-layout", "memory-layout", "memory-field"]);
-const declarationNamePhases = new Set(["TypedName", "TypedString", "TypedNumber", "TypedMember"]);
-const alternateFirstFields = new Map([
-  ...["TypedName", "TypedString", "TypedNumber", "TypedBigInt", "TypedKeyword", "TypedPrefix", "TypedMember", "TypedConstruction", "TypedInstantiation"]
-    .map(name => [name, ["type", "role"]]),
-  ["TypedBindingElement", ["declaration", "role"]],
-]);
-const authoredDocuments = [];
-for (const path of casePaths.filter(path => path.includes("/function/"))) {
-  const descriptor = JSON.parse(readFileSync(resolve(repository, path), "utf8"));
-  const input = decodeFixtureJson(readFileSync(resolve(repository, descriptor.input), "utf8"));
-  const expected = decodeFixtureJson(readFileSync(resolve(repository, descriptor.expected), "utf8"));
-  const documents = [expected.value?.printed, expected.value?.printedIndex, ...(expected.value?.printedModules ?? [])]
-    .filter(value => typeof value === "string");
-  for (const text of documents) authoredDocuments.push({ text, index: expected.value?.program?.index ?? input.index });
-}
-const signatureFixture = moduleFixture();
-
-test("Program binding facts retain the same complete original cause relation through the required schema", () => {
+test("Program projection retains original binding causes", () => {
   const fixture = moduleFixture();
   const causes = [...capturedCauses(fixture.module.module, fixture.definition, fixture.bodyId), ...[
     { kind: "execution-result", execution: "opaque provided count 1" },
@@ -1821,449 +1681,8 @@ test("Program binding facts retain the same complete original cause relation thr
   const index = { ...fixture.index, modules: [{ ...fixture.index.modules[0], bindings: [
     { occurrence: { kind: "item", value: { owner: fixture.definition, node: 0 } }, target },
   ] }] };
-  const text = product.printProgramIndex(index);
-  const parsed = product.parseProgramIndex(text);
-  assert.equal(parsed.kind, "parsed", parsed.kind === "parsed" ? undefined : JSON.stringify(parsed));
-  assert.deepEqual(parsed.value.modules[0].bindings[0].target, target);
-  assert.equal(product.parseProgramIndex(text.replace("causes=[diagnostic(", "removedCauses=[diagnostic(")).kind, "invalid-text");
-  assert.equal(product.parseProgramIndex(text.replace("execution-source-node(execution=", "execution-source-node(removed=")).kind, "invalid-text");
-  assert.equal(product.parseProgramIndex(text.replace('execution-source-node(execution="opaque provided count 2", node=NodeRef(',
-    'execution-source-node(execution="opaque provided count 2", node=ItemNodeRef(')).kind, "invalid-text");
-  const group = causes.find(cause => cause.kind === "unit" && cause.unit.position.kind === "inference-variable").unit.position.group;
-  for (const malformed of ["7", JSON.stringify("not-a-group")])
-    assert.equal(product.parseProgramIndex(text.replace(`group=${JSON.stringify(group)}`, `group=${malformed}`)).kind, "invalid-text");
-});
-const emptyWireIndex = { schema: 1, nativeFactsKey: signatureFixture.index.nativeFactsKey, rootPackage: signatureFixture.index.rootPackage, packages: [], modules: [],
-  types: { terms: [], signatures: [] }, signatures: [], bodies: [], dependencyInventory: { operations: [], dependencies: [], components: [] }, metadata: [], summaries: [], constants: [], diagnostics: [],
-  initialization: { entry: signatureFixture.module.module, external: [], modules: [], entries: [] } };
-const emptyInitializationWire = `ProgramInitialization(entry=mod:${JSON.stringify(emptyWireIndex.initialization.entry)}, external=[], modules=[], entries=[])`;
-for (const kind of ["advertised", "api-signature", "api-body"]) for (const body of kind === "api-body" ? [null, signatureFixture.bodyId] : [undefined]) {
-  const record = { definition: signatureFixture.definition, bindings: { kind: "parametric" }, ordinal: 0, signature: 0, kind,
-    ...(body === undefined ? {} : { body }) };
-  const text = `ProgramIndex(schema=1, rootPackage=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, packages=[], modules=[], types=TypeTable(terms=[], signatures=[]), signatures=[${kind}(definition=def:${JSON.stringify(record.definition)}, bindings=parametric(), ordinal=0, signature=sig:0${body === undefined ? "" : `, body=${body === null ? "null" : `body:${JSON.stringify(body)}`}`})], bodies=[], dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[]), metadata=[], summaries=[], constants=[], diagnostics=[], nativeFactsKey=${JSON.stringify(emptyWireIndex.nativeFactsKey)}, initialization=${emptyInitializationWire})`;
-  const index = { ...emptyWireIndex, signatures: [record] };
-  authoredDocuments.push({ text, index });
-  test(`ir-program independent ${kind}/${String(body)} complete literal retains every signature-record field`, () => {
-    completeProgramValue(product.parseProgramIndex(text), { kind: "parsed", value: index }, "complete independent signature-record grammar");
-    assert.equal(product.printProgramIndex(index), text + "\n", "one canonical document and exactly one final newline");
-  });
-  for (const prefix of ["pkg", "def", ...(body === null || body === undefined ? [] : ["body"])]) test(`ir-program independent ${kind}/${String(body)} rejects the complete malformed ${prefix} identity at its actual first byte`, () => {
-    const offset = text.indexOf(`${prefix}:"`) + prefix.length + 2;
-    const changed = text.slice(0, offset) + "X" + text.slice(offset + 1);
-    completeProgramValue(product.parseProgramIndex(changed), { kind: "invalid-text", offset, line: 1, column: offset + 1,
-      expected: [`${prefix} identity`], found: "X" }, "public identity decoding owns the complete malformed identity result");
-  });
-  test(`ir-program independent ${kind}/${String(body)} rejects trailing text after the whole index`, () => {
-    completeProgramValue(product.parseProgramIndex(text + " @"), { kind: "invalid-text", offset: text.length + 1,
-      line: 1, column: text.length + 2, expected: ["end of input"], found: "@" }, "sole root EOF authority");
-  });
-}
-{
-  const other = moduleFixture("src/other.ts").definition;
-  const parameter = index => typeParameterDeclaration(signatureFixture.definition, index);
-  const vector = { classBindings: [{ kind: "rigid", parameter: parameter(0) }, { kind: "bound", parameter: parameter(1), type: 0 }],
-    methodBindings: [], capturedBindings: [], selfBindings: [{ kind: "rigid", owner: signatureFixture.definition }, { kind: "bound", owner: other, type: 0 }] };
-  const definition = JSON.stringify(signatureFixture.definition);
-  const bindings = `instantiated(bindings=BindingVector(classBindings=[rigid(parameter=def:${JSON.stringify(parameter(0))}), bound(parameter=def:${JSON.stringify(parameter(1))}, type=t:0)], methodBindings=[], capturedBindings=[], selfBindings=[rigid(owner=def:${definition}), bound(owner=def:${JSON.stringify(other)}, type=t:0)]))`;
-  const text = `ProgramIndex(schema=1, rootPackage=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, packages=[], modules=[], types=TypeTable(terms=[], signatures=[]), signatures=[advertised(definition=def:${definition}, bindings=${bindings}, ordinal=0, signature=sig:0)], bodies=[], dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[]), metadata=[], summaries=[], constants=[], diagnostics=[], nativeFactsKey=${JSON.stringify(emptyWireIndex.nativeFactsKey)}, initialization=${emptyInitializationWire})`;
-  const index = { ...emptyWireIndex, signatures: [{ kind: "advertised", definition: signatureFixture.definition,
-    bindings: { kind: "instantiated", bindings: vector }, ordinal: 0, signature: 0 }] };
-  authoredDocuments.push({ text, index });
-  test("ir-program independent complete binding records preserve both rigid and bound owner-qualified forms", () => {
-    completeProgramValue(product.parseProgramIndex(text), { kind: "parsed", value: index }, "the complete structural binding grammar does not pretend that this deliberately unverified index is semantically valid");
-    assert.equal(product.printProgramIndex(index), text + "\n");
-    const retired = text.replace(`parameter=def:${JSON.stringify(parameter(0))}`,
-      `parameter=TypeParameterIdentity(owner=def:${definition}, index=0)`);
-    assert.equal(product.parseProgramIndex(retired).kind, "invalid-text");
-  });
-}
-{
-  const input = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.input.json"), "utf8"));
-  const prior = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.expected.json"), "utf8")).value.printed;
-  const node = input.module.tree.root.statements.nodes[0].node.expression;
-  const body = signatureFixture.bodyId;
-  const definition = signatureFixture.definition;
-  const ref = { kind: "item", value: { owner: definition, node: 2 } };
-  const bodyRef = { body, node: 2 };
-  const empty = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
-  const unavailable = { kind: "unavailable", reason: "not-provided", causes: [] };
-  const captured = Object.fromEntries(["provider", "markers", "pointerType", "pointerOperation", "fieldBinding", "recordBinding", "attribute", "safety", "argumentPassing", "flowState"].map(name => [name, unavailable]));
-  captured.pointerOperation = { kind: "available", value: { family: "raw-memory", operation: "raw-to-address-integer", raw: ref,
-    integer: { width: 32, runtimeBase: "number", signedness: "unsigned" }, dataLayout: ref } };
-  const evidence = { type: 0, component: { kind: "body", value: bodyRef }, category: { kind: "known", category: "number" },
-    numeric: null, sum: null, nominal: null, pointer: null };
-  const invocation = { rule: "core", input: { context: { occurrence: bodyRef, origin: node.origin, bindings: empty },
-    captured, declaration: definition, operands: [], result: evidence, permissionScope: bodyRef } };
-  const parameterless = "BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[])";
-  const sourceRef = `item(value=ItemNodeRef(owner=def:${JSON.stringify(definition)}, node=n:2))`;
-  const nodeRef = `NodeRef(body=body:${JSON.stringify(body)}, node=n:2)`;
-  const origin = `Origin(module=mod:${JSON.stringify(node.origin.module)}, start=0, length=0, derived=[])`;
-  const pointer = `available(value=HirPointerOperationCapture(family="raw-memory", operation="raw-to-address-integer", raw=${sourceRef}, integer=HirAddressIntegerCapture(width=32, runtimeBase="number", signedness="unsigned"), dataLayout=${sourceRef}))`;
-  const core = `HirCoreCapture(provider=unavailable(reason="not-provided", causes=[]), markers=unavailable(reason="not-provided", causes=[]), pointerType=unavailable(reason="not-provided", causes=[]), pointerOperation=${pointer}, fieldBinding=unavailable(reason="not-provided", causes=[]), recordBinding=unavailable(reason="not-provided", causes=[]), attribute=unavailable(reason="not-provided", causes=[]), safety=unavailable(reason="not-provided", causes=[]), argumentPassing=unavailable(reason="not-provided", causes=[]), flowState=unavailable(reason="not-provided", causes=[]))`;
-  const result = `TypeEvidence(type=t:0, component=body(value=${nodeRef}), category=known(category="number"), numeric=null, sum=null, nominal=null, pointer=null)`;
-  const decision = `DeferredDecision(invocation=DeferredInvocation(rule="core", input=CoreInput(context=RuleContext(occurrence=${nodeRef}, origin=${origin}, bindings=${parameterless}), captured=${core}, declaration=def:${JSON.stringify(definition)}, operands=[], result=${result}, permissionScope=${nodeRef})), result=t:0)`;
-  const phase = `TypedNumber(type=t:0, convertedType=t:0, conversion=deferred(deferred=${decision}), narrowing=null, evidenceIndex=null, demand=always(), role="value", value=ExactRational(numerator=1n, denominator=1n, negativeZero=false))`;
-  const original = `TypedNumber(role="declaration-name", declaration=definition(definition=def:${JSON.stringify(node.tsonic.declaration.definition)}))`;
-  assert.equal(prior.includes(original), true, "the independent base literal contains exactly the preauthored phase being replaced");
-  const text = prior.replace(original, phase);
-  node.tsonic = { role: "value", type: 0, convertedType: 0, conversion: { kind: "deferred", deferred: { invocation, result: 0 } },
-    narrowing: null, evidenceIndex: null, demand: { kind: "always" }, value: { numerator: 1n, denominator: 1n, negativeZero: false } };
-  authoredDocuments.push({ text, index: input.index });
-  test("ir-program independently authored complete core capture and qualified item reference retain their whole values", () => {
-    completeProgramValue(product.parseModuleBodies(input.index, text), { kind: "parsed", value: input.module }, "all fields follow the hand-authored shared-record wire, not printer output");
-    assert.equal(product.printModuleBodies(input.index, input.module), text);
-    const offset = text.indexOf("width=32") + "width=".length;
-    completeTextFault(input.index, text.slice(0, offset) + "7" + text.slice(offset + 2), offset, ["32", "64"], false);
-  });
-}
-{
-  const definition = signatureFixture.definition;
-  const module = signatureFixture.module.module;
-  const owner = `def:${JSON.stringify(definition)}`;
-  const moduleText = `mod:${JSON.stringify(module)}`;
-  const item = node => `item(value=ItemNodeRef(owner=${owner}, node=n:${node}))`;
-  const body = node => `body(value=NodeRef(body=body:${JSON.stringify(signatureFixture.bodyId)}, node=n:${node}))`;
-  const occurrence = node => node === 1 ? { kind: "body", value: { body: signatureFixture.bodyId, node } }
-    : { kind: "item", value: { owner: definition, node } };
-  const values = [
-    [{ kind: "available", value: { kind: "declarations", definitions: [definition] } }, `available(value=declarations(definitions=[${owner}]))`],
-    [{ kind: "available", value: { kind: "binding", occurrence: occurrence(0) } }, `available(value=binding(occurrence=${item(0)}))`],
-    [{ kind: "available", value: { kind: "module", module } }, `available(value=module(module=${moduleText}))`],
-    [{ kind: "available", value: { kind: "member", through: { kind: "binding", occurrence: occurrence(0) },
-      key: { kind: "available", value: { kind: "text", value: "field" } }, origins: { kind: "available", value: [{ kind: "declared", declaration: definition }] } } },
-      `available(value=member(through=binding(occurrence=${item(0)}), key=available(value=text(value="field")), origins=available(value=[declared(declaration=${owner})])))`],
-    [{ kind: "available", value: { kind: "unresolved", diagnostics: [{ module, index: 0 }] } },
-      `available(value=unresolved(diagnostics=[CheckerDiagnosticRef(module=${moduleText}, index=0)]))`],
-    [{ kind: "unavailable", reason: "incomplete-association", causes: [] }, 'unavailable(reason="incomplete-association", causes=[])'],
-  ];
-  const bindings = values.map(([target], node) => ({ occurrence: occurrence(node), target }));
-  const exports = [{ name: "direct", typeOnlyStar: occurrence(1), target: { kind: "declarations", definitions: [definition] } },
-    { name: "alias", typeOnlyStar: null, target: { kind: "binding", occurrence: occurrence(0) } }];
-  const moduleRecord = `ModuleRecord(module=${moduleText}, package=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, items=[DefinitionNode(definition=${owner}, node=n:0)], exports=[HirModuleExport(name="direct", target=declarations(definitions=[${owner}]), typeOnlyStar=${body(1)}), HirModuleExport(name="alias", target=binding(occurrence=${item(0)}), typeOnlyStar=null)], bindings=[${values.map(([, target], node) => `HirModuleBinding(occurrence=${node === 1 ? body(node) : item(node)}, target=${target})`).join(", ")}], checkerDiagnostics=[])`;
-  const text = `ProgramIndex(schema=1, rootPackage=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, packages=[], modules=[${moduleRecord}], types=TypeTable(terms=[], signatures=[]), signatures=[], bodies=[], dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[]), metadata=[], summaries=[], constants=[], diagnostics=[], nativeFactsKey=${JSON.stringify(emptyWireIndex.nativeFactsKey)}, initialization=${emptyInitializationWire})`;
-  const index = { ...emptyWireIndex, modules: [{ module, package: emptyWireIndex.rootPackage, items: [{ definition, node: 0 }], exports, bindings, checkerDiagnostics: [] }] };
-  authoredDocuments.push({ text, index });
-  test("ir-program independently authored binding grammar retains every closed target without claiming semantic verification", () => {
-    completeProgramValue(product.parseProgramIndex(text), { kind: "parsed", value: index }, "the complete independently authored structural binding grammar");
-    assert.equal(product.printProgramIndex(index), text + "\n");
-    for (const [needle, choices] of [["target=declarations(", ["declarations", "binding"]],
-      ["value=declarations(", ["declarations", "binding", "module", "member", "unresolved"]]]) {
-      const offset = text.indexOf(needle) + needle.indexOf("=") + 1;
-      const changed = text.slice(0, offset) + "wrong" + text.slice(offset + "declarations".length);
-      completeTextFault(index, changed, offset, choices);
-    }
-  });
-}
-
-{
-  const path = "test/host-cases/ir-program/function/phase-name-value";
-  const input = decodeFixtureJson(readFileSync(resolve(repository, `${path}.input.json`), "utf8"));
-  const prior = decodeFixtureJson(readFileSync(resolve(repository, `${path}.expected.json`), "utf8")).value.printed;
-  const node = input.module.tree.root.statements.nodes[0].node.expression;
-  const body = input.module.tree.root.tsonic.template.body;
-  const binding = { kind: "body", value: { body, node: node.id } };
-  const start = prior.lastIndexOf("tsonic=TypedName(");
-  const end = prior.indexOf("\n", start);
-  const phase = `tsonic=TypedName(role="binding-name", binding=body(value=NodeRef(body=body:${JSON.stringify(body)}, node=n:${node.id}))))`;
-  const text = prior.slice(0, start) + phase + prior.slice(end);
-  node.tsonic = { role: "binding-name", binding };
-  authoredDocuments.push({ text, index: input.index });
-  test("ir-program independently authored binding-name wire retains its qualified occurrence without a fake definition", () => {
-    completeProgramValue(product.parseModuleBodies(input.index, text), { kind: "parsed", value: input.module }, "structural binding-name transport, not semantic source verification");
-    assert.equal(product.printModuleBodies(input.index, input.module), text);
-  });
-}
-
-for (const { text, index } of authoredDocuments) {
-    const records = [];
-    const tokens = /"(?:[^"\\]|\\.)*"|([A-Za-z_$][A-Za-z0-9_$-]*)([=(])|([()[\]])/g;
-    for (const token of text.matchAll(tokens)) {
-      if (token[2] === "(") {
-        if (!records.some(record => delegatedRecords.has(record.name)) && !delegatedRecords.has(token[1])) {
-          const firstField = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)=/.exec(text.slice(token.index + token[0].length))?.[1] ?? "";
-          const key = `${records.at(-1)?.name}/${token[1]}:${firstField}:open`;
-          if (!punctuationFaults.has(key)) punctuationFaults.set(key, { text, index, offset: token.index + token[1].length, expectedItems: ["("] });
-          const choices = recordChoices.get(token[1]) ?? (["body", "item"].includes(token[1]) && /^\s*value=/.test(text.slice(token.index + token[0].length))
-            ? ["body", "item"] : undefined);
-          if (choices !== undefined && !recordFaults.has(key)) recordFaults.set(key, { text, index, offset: token.index, choices });
-        }
-        records.push({ name: token[1], fields: 0, firstField: null, open: token.index + token[0].length });
-      }
-      else if (token[2] === "=") {
-        const record = records.at(-1);
-        const first = record.fields++ === 0;
-        if (first) record.firstField = token[1];
-        if (record.name === "PragmaArguments") continue;
-        const key = `${records.slice(-2).map(value => value.name).join("/")}:${record.firstField}.${token[1]}`;
-        if (!records.some(record => delegatedRecords.has(record.name))) {
-          if (!punctuationFaults.has(`${key}:equals`)) punctuationFaults.set(`${key}:equals`, {
-            text, index, offset: token.index + token[1].length, expectedItems: ["="],
-          });
-          let comma = token.index - 1;
-          while (/\s/.test(text[comma])) comma -= 1;
-          if (text[comma] === "," && !punctuationFaults.has(`${key}:comma`)) punctuationFaults.set(`${key}:comma`, {
-            text, index, offset: comma, expectedItems: [","],
-          });
-        }
-        const fields = first && alternateFirstFields.has(record.name) ? alternateFirstFields.get(record.name) : [token[1]];
-        if (!records.some(record => delegatedRecords.has(record.name)) && !fieldFaults.has(key)) fieldFaults.set(key, { index, text, offset: token.index, field: token[1], fields });
-        if (!records.some(record => delegatedRecords.has(record.name))) {
-          let offset = token.index + token[1].length + 1;
-          while (/\s/.test(text[offset])) offset += 1;
-          const tail = text.slice(offset);
-          let expectedItems;
-          let replacement = "@";
-          if (tail.startsWith("[")) expectedItems = ["["];
-          else if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?(?=[\s,)\]])/.test(tail)
-            || /^(?:NaN|\+Infinity|-Infinity)(?=[\s,)\]])/.test(tail)) expectedItems = ["number"];
-          else if (/^-?(?:0|[1-9][0-9]*)n(?=[\s,)\]])/.test(tail)) expectedItems = ["bigint"];
-          else if (/^(?:true|false)(?=[\s,)\]])/.test(tail)) expectedItems = ["true", "false"];
-          else if (tail.startsWith("null") && (token[1] === "tsonic" || record.name === "DefaultClause" && token[1] === "expression")) expectedItems = ["null"];
-          else if (/^[a-z]+:/.test(tail)) expectedItems = [/^[a-z]+:/.exec(tail)[0]];
-          else if (/^[A-Z][A-Za-z0-9_]*\(/.test(tail)) {
-            const label = /^[A-Z][A-Za-z0-9_]*/.exec(tail)[0];
-            const nameable = token[1] === "tsonic" && (declarationNamePhases.has(label)
-              || (record.name === "ParenthesizedExpression" || record.name === "NonNullExpression") && label === "TypedValue"
-              || record.name === "CallExpression" && label === "TypedApplication");
-            expectedItems = record.name === "CheckJsDirective" && token[1] === "range"
-              ? ["SingleLineCommentTrivia", "MultiLineCommentTrivia"]
-              : record.name === "ConstantRecord" && token[1] === "reference" ? ["ConstantReference", "EnumConstantReference"]
-                : record.name === "PublishedBody" && token[1] === "tir" ? ["TirBody", "TirClassBody"]
-                  : nameable ? [label, "DeclarationNameExpression"] : [label];
-            replacement = tail[0] === "Z" ? "Y" : "Z";
-          }
-          if (expectedItems !== undefined && !valueFaults.has(key)) valueFaults.set(key, {
-            index, isIndex: text.startsWith("ProgramIndex("), text, offset, expectedItems, replacement,
-          });
-          if (tail.startsWith('"') && !valueFaults.has(`${key}:escape`)) valueFaults.set(`${key}:escape`, {
-            index, isIndex: text.startsWith("ProgramIndex("), text, offset: offset + 1, expectedItems: ["JSON escape"], replacement: "\\q", insert: true,
-          });
-          const identity = /^[a-z]+:\s*"/.exec(tail);
-          if (identity !== null && !valueFaults.has(`${key}:identity-string`)) valueFaults.set(`${key}:identity-string`, {
-            index, text, offset: offset + identity[0].length - 1, expectedItems: ["string"], replacement: "@",
-          });
-          if (identity !== null && !valueFaults.has(`${key}:identity-escape`)) valueFaults.set(`${key}:identity-escape`, {
-            index, text, offset: offset + identity[0].length, expectedItems: ["JSON escape"], replacement: "\\q", insert: true,
-          });
-        }
-      } else if (token[3] === "[") records.push({ name: "array", fields: 0 });
-      else if (token[3] === ")" || token[3] === "]") {
-        if (token[3] === ")" && !records.some(record => delegatedRecords.has(record.name))) {
-          const record = records.at(-1);
-          const key = `${records.slice(-2).map(record => record.name).join("/")}:${record.firstField ?? ""}`;
-          const expectedItems = record.name === "PragmaArguments" ? [text.slice(record.open, token.index).trim().length === 0 ? "pragma key" : ","]
-            : record.name === "CheckedDeclarations" ? ["newline"] : record.name === "TypedDeclarations" ? ["n:"] : [")"];
-          if (!closingFaults.has(key)) closingFaults.set(key, { index, isIndex: text.startsWith("ProgramIndex("), text, offset: token.index, expectedItems });
-          if (record.name !== "PragmaArguments" && record.firstField !== null && !extraFieldFaults.has(key))
-            extraFieldFaults.set(key, { index, text, offset: token.index, firstField: record.firstField });
-        }
-        records.pop();
-        if (records.at(-1)?.name === "array" && !records.some(record => delegatedRecords.has(record.name))) {
-          let offset = token.index + 1;
-          while (/\s/.test(text[offset])) offset += 1;
-          const key = `${records.slice(-2).map(record => record.name).join("/")}:element-comma`;
-          if (text[offset] === "," && !punctuationFaults.has(key)) punctuationFaults.set(key, { text, index, offset, expectedItems: [","] });
-        }
-      }
-    }
-}
-
-function completeTextFault(index, text, offset, expected, isIndex = true) {
-  const lines = text.slice(0, offset).split(/\r\n|\r|\n/);
-  completeProgramValue(isIndex ? product.parseProgramIndex(text) : product.parseModuleBodies(index, text), {
-    kind: "invalid-text", offset, line: lines.length, column: lines.at(-1).length + 1, expected, found: text[offset] ?? null,
-  }, "the entire first-fault result follows the independently authored literal grammar and source coordinates");
-}
-
-test("ir-program retains exact first faults from the delegated dependency codec at their whole-document coordinates", () => {
-  const { value } = decodeFixtureJson(readFileSync(resolve(repository,
-    "test/host-cases/ir-program/function/publication-pair-forward-issue-order.expected.json"), "utf8"));
-  const { printedIndex: text, program: { index } } = value;
-  const inventory = text.indexOf("dependencyInventory=DependencyInventory(") + "dependencyInventory=".length;
-  assert.equal(text.startsWith("DependencyInventory(", inventory), true);
-  for (const [offset, expected] of [
-    [inventory, ["DependencyInventory"]],
-    [text.indexOf("operations=[", inventory) + "operations=".length, ["array"]],
-    [text.indexOf("members=[", inventory) + "members=".length, ["array"]],
-  ]) {
-    assert.equal(offset >= inventory, true);
-    completeTextFault(index, text.slice(0, offset) + "@" + text.slice(offset + 1), offset, expected);
-  }
-});
-
-for (const [name, { index, text, offset, field, fields }] of fieldFaults) test(`ir-program authored ${name} first-field deviation retains its complete original document location`, () => {
-  const found = field[0] === "z" ? "y" : "z";
-  const changed = text.slice(0, offset) + found + text.slice(offset + 1);
-  completeTextFault(index, changed, offset, fields, text.startsWith("ProgramIndex("));
-});
-
-test("ir-program refuses an unknown value and a missing last field of each check, location, activation, execution and failure field at its own position", () => {
-  for (const [name, slot, unknown, values] of [
-    ["s2-11-conversion-check-required-abort", 'check=required(failure="abort")', "proved()", ["none", "required"]],
-    ["s2-11-member-data-required-unwind-by-reference", 'location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"]],
-    ["s2-11-application-activation-when-first-driven", 'activation="when-first-driven"', '"proved"', ['"at-creation"', '"when-first-driven"']],
-    ["s2-11-operation-invocation-writes-abort", 'execution=invocation(writesStorage=true, failure="abort")', "proved()", ["pure", "array-initialization", "suspension", "invocation"]],
-    ["s2-11-narrowing-failure-abort", 'failure="abort"', '"proved"', ['"unwind"', '"abort"']],
-  ]) {
-    const input = decodeFixtureJson(readFileSync(resolve(repository, `test/host-cases/ir-program/function/${name}.input.json`), "utf8"));
-    const text = product.printModuleBodies(input.index, input.module);
-    const start = text.indexOf(slot);
-    assert.equal(start >= 0 && text.indexOf(slot, start + 1) === -1, true, `${name} states the field once`);
-    assert.equal(text.slice(start - 2, start) === ", " && text[start + slot.length] === ")", true, `${name}: the field is the last of its record`);
-    const value = start + slot.indexOf("=") + 1;
-    completeTextFault(input.index, text.slice(0, value) + unknown + text.slice(start + slot.length), value, values, false);
-    completeTextFault(input.index, text.slice(0, start - 2) + text.slice(start + slot.length), start - 2, [","], false);
-  }
-  const location = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/s2-11-member-data-required-unwind-by-reference.input.json"), "utf8"));
-  const text = product.printModuleBodies(location.index, location.module);
-  const data = 'data(check=required(failure="unwind"), receiver="by-reference")';
-  for (const [changed, at, expected] of [
-    ['data(receiver="by-reference", check=required(failure="unwind"))', "data(".length, ["check"]],
-    ['data(check=required(failure="none"), receiver="by-reference")', 'data(check=required(failure='.length, ['"unwind"', '"abort"']],
-    ['data(check=required(failure="unwind"), receiver="proved")', 'data(check=required(failure="unwind"), receiver='.length, ['"in-place"', '"by-reference"']],
-  ]) completeTextFault(location.index, text.replace(data, changed), text.indexOf(data) + at, expected, false);
-});
-
-test("ir-program refuses the earlier capture forms at their own position: a typed closure's list, bare logical captures, saved evidence without its incoming storage, a resolved callee's list", () => {
-  const load = name => decodeFixtureJson(readFileSync(resolve(repository, `test/host-cases/ir-program/function/${name}.input.json`), "utf8"));
-  const decided = load("s2-9-closure-capture-value");
-  const decidedText = product.printModuleBodies(decided.index, decided.module);
-  const row = decidedText.match(/CaptureRow\(local=LocalRef\([^)]*\), capture="captured-value"\)/u)[0];
-  const closureAt = decidedText.indexOf(", closure=decided(");
-  assert.equal(closureAt > 0 && decidedText.indexOf(", closure=decided(", closureAt + 1) === -1, true, "one decided closure");
-  const local = row.slice("CaptureRow(local=".length, row.indexOf("), capture=") + 1);
-  // the field name is read against the expected one character by character: the fault is at the first that differs
-  completeTextFault(decided.index, `${decidedText.slice(0, closureAt)}, captures=[${local}]${decidedText.slice(closureAt)}`, closureAt + 3, ["closure"], false);
-  const bare = decidedText.replace(row, '"captured-value"');
-  completeTextFault(decided.index, bare, bare.indexOf('"captured-value"'), ["CaptureRow"], false);
-  const deferredCase = load("s2-9-closure-deferred");
-  const deferredText = product.printModuleBodies(deferredCase.index, deferredCase.module);
-  const incoming = ", incoming=binding()";
-  const incomingAt = deferredText.indexOf(incoming);
-  assert.equal(incomingAt > 0, true, "the saved evidence states its incoming storage");
-  completeTextFault(deferredCase.index, deferredText.slice(0, incomingAt) + deferredText.slice(incomingAt + incoming.length), incomingAt, [","], false);
-  const callee = /ResolvedCallee\(decision=/u;
-  const calleeInput = load("s2-11-application-activation-at-creation");
-  const calleeText = product.printModuleBodies(calleeInput.index, calleeInput.module);
-  assert.equal(callee.test(calleeText), true, "the case prints a resolved callee");
-  const start = calleeText.search(callee);
-  let depth = 0; let end = start;
-  for (; end < calleeText.length; end += 1) { if (calleeText[end] === "(") depth += 1; if (calleeText[end] === ")") { depth -= 1; if (depth === 0) break; } }
-  completeTextFault(calleeInput.index, `${calleeText.slice(0, end)}, captures=[]${calleeText.slice(end)}`, end + 2, ["end of record"], false);
-});
-
-test("ir-program carries every incoming storage of a saved captured binding and every capture of a body row through its text", () => {
-  const input = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/s2-9-closure-deferred.input.json"), "utf8"));
-  const sources = [{ kind: "binding" },
-    ...["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"].map(passing => ({ kind: "parameter", passing })),
-    { kind: "capture", capture: "captured-value" }, { kind: "capture", capture: "captured-location" }];
-  const pending = [input.module];
-  let saved = null;
-  for (let value = pending.pop(); value !== undefined && saved === null; value = pending.pop()) {
-    if (value === null || typeof value !== "object") continue;
-    if (!Array.isArray(value) && value.rule === "closure" && value.input !== undefined) saved = value.input;
-    else for (const child of Object.values(value)) pending.push(child);
-  }
-  assert.notEqual(saved, null, "the case saves the closure rule's input");
-  const [first] = saved.captures;
-  saved.captures = sources.map(incoming => ({ ...first, incoming }));
-  const text = product.printModuleBodies(input.index, input.module);
-  for (const source of sources) assert.equal(text.includes(source.kind === "binding" ? "incoming=binding()" : source.kind === "parameter"
-    ? `incoming=parameter(passing="${source.passing}")` : `incoming=capture(capture="${source.capture}")`), true, JSON.stringify(source));
-  completeProgramValue(product.parseModuleBodies(input.index, text), { kind: "parsed", value: input.module }, "every incoming storage parses back");
-  const fixture = moduleFixture();
-  const body = fixture.module.bodies[0].tir;
-  const local = { body: fixture.bodyId, local: 0 };
-  body.captures = [{ local, capture: null }, { local, capture: "captured-value" }, { local, capture: "captured-location" }];
-  const rows = product.printModuleBodies(fixture.index, fixture.module);
-  assert.equal(rows.includes("capture=null)") && rows.includes('capture="captured-value")') && rows.includes('capture="captured-location")'), true);
-  completeProgramValue(product.parseModuleBodies(fixture.index, rows), { kind: "parsed", value: fixture.module }, "a body row's capture, null included, parses back");
-});
-
-test("ir-program all native source newline forms retain the same complete first-fault coordinates", () => {
-  for (const newline of ["\n", "\r", "\r\n"]) {
-    const text = `${newline}ProgramIndex(schema=@)`;
-    completeProgramValue(product.parseProgramIndex(text), { kind: "invalid-text", offset: newline.length + 20,
-      line: 2, column: 21, expected: ["number"], found: "@" }, "CR, LF and CRLF each denote one source line break");
-  }
-});
-
-for (const [name, fault] of valueFaults) test(`ir-program independently authored ${name} value fault retains its complete first-fault result`, () => {
-  const { index, text, offset, expectedItems, replacement, insert } = fault;
-  const changed = text.slice(0, offset) + replacement + text.slice(offset + (insert ? 0 : 1));
-  completeTextFault(index, changed, offset, expectedItems, text.startsWith("ProgramIndex("));
-});
-
-for (const [name, { index, text, offset, expectedItems }] of closingFaults) test(`ir-program independently authored ${name} record must close at its exact whole-document coordinate`, () => {
-  const changed = text.slice(0, offset) + " @" + text.slice(offset + 1);
-  completeTextFault(index, changed, offset + 1, expectedItems, text.startsWith("ProgramIndex("));
-});
-
-for (const [name, { index, text, offset, expectedItems }] of punctuationFaults) test(`ir-program authored ${name} punctuation fault preserves the exact complete parser result`, () => {
-  const changed = text.slice(0, offset) + " @" + text.slice(offset + 1);
-  completeTextFault(index, changed, offset + 1, expectedItems, text.startsWith("ProgramIndex("));
-});
-
-for (const [name, { index, text, offset, choices }] of recordFaults) test(`ir-program independently authored ${name} rejects the wrong complete record kind`, () => {
-  completeTextFault(index, text.slice(0, offset) + "Z" + text.slice(offset + 1), offset, choices, text.startsWith("ProgramIndex("));
-});
-
-for (const [name, { index, text, offset, firstField }] of extraFieldFaults)
-  test(`ir-program independently authored ${name} rejects both duplicate and unknown fields after its complete payload`, () => {
-    for (const [field, expected] of [[firstField, "unique record field"], ["@", "end of record"], ["unexpectedField", "end of record"]])
-      completeTextFault(index, text.slice(0, offset) + `, ${field}=null` + text.slice(offset), offset + 2, [expected], text.startsWith("ProgramIndex("));
-  });
-
-test("ir-program independent complete escaped package strings retain every decoded UTF16 code unit", () => {
-  const pkg = JSON.stringify(emptyWireIndex.rootPackage);
-  const text = `ProgramIndex("sch\\u0065ma"=1, rootPackage=pkg:${pkg}, packages=[PackageRecord(id=pkg:${pkg}, name="quote\\\"\\/slash\\\\\\b\\f\\n\\r\\t\\u00AF\\uD800", packageRoot="/program", sourceRoot="/program/src", dependencies=[], exports=[])], modules=[], types=TypeTable(terms=[], signatures=[]), signatures=[], bodies=[], dependencyInventory=DependencyInventory(operations=[], dependencies=[], components=[]), metadata=[], summaries=[], constants=[], diagnostics=[], nativeFactsKey=${JSON.stringify(emptyWireIndex.nativeFactsKey)}, initialization=${emptyInitializationWire})`;
-  const index = { ...emptyWireIndex, packages: [{ id: emptyWireIndex.rootPackage, name: 'quote"/slash\\\b\f\n\r\t\u00af\ud800',
-    packageRoot: "/program", sourceRoot: "/program/src", dependencies: [], exports: [] }] };
-  completeProgramValue(product.parseProgramIndex(text), { kind: "parsed", value: index }, "complete escapes include uppercase hexadecimal, quoted field spelling and a lone UTF16 surrogate");
-  completeProgramValue(product.parseProgramIndex(product.printProgramIndex(index)), { kind: "parsed", value: index }, "the one canonical printer preserves the complete independently authored value");
-});
-
-test("ir-program root EOF and empty decoded identities retain their complete original failure", () => {
-  for (const [text, offset, expected] of [["", 0, ["ProgramIndex"]], ["ProgramIndex(", 13, ["schema"]],
-    ['ProgramIndex(schema=1, rootPackage=pkg:"")', 40, ["pkg identity"]]]) completeTextFault(emptyWireIndex, text, offset, expected);
-});
-
-test("ir-program a malformed opaque child retains its complete own first-fault result at both delimiters", () => {
-  const prefix = `ProgramIndex(schema=1, rootPackage=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, packages=[], modules=[], types=`;
-  for (const suffix of [",", ")"]) completeTextFault(emptyWireIndex, prefix + "@" + suffix, prefix.length, ["identifier"]);
-  const modulePrefix = `ProgramIndex(schema=1, rootPackage=pkg:${JSON.stringify(emptyWireIndex.rootPackage)}, packages=[], modules=[ModuleRecord(module=mod:`;
-  completeTextFault(emptyWireIndex, modulePrefix + '"")])', modulePrefix.length + 1, ["mod identity"]);
-});
-
-test("ir-program syntax journal boundaries retain complete literal coordinates and trailing whitespace", () => {
-  const input = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.input.json"), "utf8"));
-  const text = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.expected.json"), "utf8")).value.printed;
-  completeProgramValue(product.parseModuleBodies(input.index, text + " \t\n"), { kind: "parsed", value: input.module }, "journal trailing whitespace reaches the sole EOF authority");
-  const newline = text.indexOf("\n");
-  completeTextFault(input.index, text.slice(0, newline) + " " + text.slice(newline + 1), newline, ["newline"], false);
-  const equals = text.indexOf("n:0=TirModuleRoot") + "n:0".length;
-  completeTextFault(input.index, text.slice(0, equals) + " @" + text.slice(equals + 1), equals + 1, ["="], false);
-  const kind = equals + 1;
-  completeTextFault(input.index, text.slice(0, kind) + "Z" + text.slice(kind + 1), kind,
-    [...expectedSyntaxKinds.filter(name => name !== "Parameter"), "TirModuleRoot", "TirReadyCallable", "TirFormal"], false);
-});
-
-test("ir-program pragma faults retain lexical and UTF16-order first-fault precedence", () => {
-  const input = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.input.json"), "utf8"));
-  const original = decodeFixtureJson(readFileSync(resolve(repository, "test/host-cases/ir-program/function/phase-number-declaration.expected.json"), "utf8")).value.printed;
-  const argument = 'PragmaArgument(pos=0, end=1, name="a", value="a")';
-  for (const [args, key, expected] of [[`b=${argument}, "a\\q"=${argument}`, '"a\\q"', ["pragma key in UTF-16 order"]],
-    [`a=${argument}, "b\\q"=${argument}`, '\\q', ["JSON escape"]], [`a@${argument}`, "@", ["="]]]) {
-    const text = original.replace("pragmas=[]", `pragmas=[SingleLineCommentTrivia(pos=0, end=1, hasTrailingNewLine=false, name="a", args=PragmaArguments(${args}))]`);
-    const position = text.indexOf(key, text.indexOf("PragmaArguments("));
-    const offset = position + (key[0] === '"' ? 1 : 0);
-    completeTextFault(input.index, text, offset, expected, false);
-  }
-  for (const [field, value, expected] of [["commentDirectives", "Unknown(loc=TextRange(pos=0, end=1))", ["Unknown", "ExpectError", "Ignore"]],
-    ["pragmas", `SingleLineCommentTrivia(pos=0, end=1, hasTrailingNewLine=false, name="a", args=PragmaArguments())`, ["SingleLineCommentTrivia", "MultiLineCommentTrivia"]]]) {
-    const text = original.replace(`${field}=[]`, `${field}=[Z${value.slice(1)}]`);
-    completeTextFault(input.index, text, text.indexOf(`${field}=[`) + field.length + 2, expected, false);
-  }
+  const projected = projectFixtureProgram({ index, modules: [] }, { table: index.types, types: [0], signatures: [0] });
+  assert.deepEqual(projected.index.modules[0].bindings[0].target, target);
 });
 
 const syntaxExamples = new Map();
@@ -2289,7 +1708,7 @@ for (const [kind, example] of syntaxExamples) for (const { field } of nullableSy
     completeSyntaxTransport(envelope, module, types);
   });
 
-for (const { family, kinds } of syntaxTransportFamilies) for (const kind of kinds) test(`ir-program complete ${kind} retains its actual ${family} parent slot through publication and text`, () => {
+for (const { family, kinds } of syntaxTransportFamilies) for (const kind of kinds) test(`ir-program complete ${kind} retains its actual ${family} parent slot through publication`, () => {
   const example = syntaxExamples.get(kind);
   assert.notEqual(example, undefined, "every selected syntax kind has an existing complete independently authored example");
   const { input, node } = example;
@@ -2297,13 +1716,13 @@ for (const { family, kinds } of syntaxTransportFamilies) for (const kind of kind
   const types = { terms: input.index.types.terms.length === 0 ? envelope.index.types.terms : input.index.types.terms,
     signatures: input.index.types.signatures.length === 0 ? envelope.index.types.signatures : input.index.types.signatures };
   const module = syntaxTransportModule({ module: envelope.module }, node, family);
-  const parsed = completeSyntaxTransport(envelope, module, types);
-  assert.equal(Object.is(parsed.tree.root, parsed.bodies[0].tir.root), family !== "BodyRoot", "the parsed graph retains exactly the authored module/body root sharing");
+  const projected = completeSyntaxTransport(envelope, module, types);
+  assert.equal(Object.is(projected.tree.root, projected.bodies[0].tir.root), family !== "BodyRoot", "the projected graph retains exactly the authored module/body root sharing");
 });
 
 const transportedKinds = new Set(syntaxTransportFamilies.flatMap(family => family.kinds));
 for (const [kind, { input, node }] of syntaxExamples) if (!transportedKinds.has(kind))
-  test(`ir-program complete auxiliary ${kind} retains every original field in all three structural transports`, () => {
+  test(`ir-program complete auxiliary ${kind} retains every original field through both projections`, () => {
     const fixture = moduleFixture();
     const types = { terms: input.index.types.terms.length === 0 ? fixture.index.types.terms : input.index.types.terms,
       signatures: input.index.types.signatures.length === 0 ? fixture.index.types.signatures : input.index.types.signatures };
@@ -2352,19 +1771,16 @@ for (const kind of ["literal", "union", "intersection", "array", "fixed-array", 
 function completeSyntaxTransport(fixture, module, types = fixture.index.types) {
   const index = { ...fixture.index, types };
   const program = { index, modules: [module] };
-  completeProgramValue(projectFixtureProgram(program, { table: types,
-    types: types.terms.map((_value, position) => position), signatures: types.signatures.map((_value, position) => position) }),
-  program, "the complete typed syntax and all unrelated records retain their independent identity image");
-  const parsed = product.parseModuleBodies(index, product.printModuleBodies(index, module));
-  completeProgramValue(parsed, { kind: "parsed", value: module },
-    "the entire typed syntax document preserves its declared carrier values");
+  const projected = projectFixtureProgram(program, { table: types,
+    types: types.terms.map((_value, position) => position), signatures: types.signatures.map((_value, position) => position) });
+  completeProgramValue(projected, program, "the complete typed syntax and all unrelated records retain their independent identity image");
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   completeProgramValue(product.instantiate(index, module, { kind: "tir", body: fixture.bodyId }, bindings,
     { maximumWork: 10000000, maximumCreatedRecords: 10000000, maximumBindingVectorsPerArtifact: 8,
       typeExpansion: { maximumDepth: 256, maximumVisits: 100000, maximumUnionMembers: 256, maximumIntersectionMembers: 256 } }),
   { kind: "instantiated", artifact: { kind: "tir", body: { ...module.bodies[0].tir, bindings: { kind: "instantiated", bindings } } }, types },
   "the complete artifact projection retains the independently supplied records and seed prefixes");
-  return parsed.value;
+  return projected.modules[0];
 }
 
 function evidencedSyntax(node) {
@@ -2659,7 +2075,7 @@ test("ir-program binding capture records move the Instantiate work and created-r
 test("ir-program binding capture types and bound types are renumbered by an independent publication; nodes are not", () => {
   const read = name => decodeFixtureJson(readFileSync(resolve(repository, `test/host-cases/ir-program/function/six-core-pointerOperation-null.${name}.json`), "utf8"));
   const input = read("input");
-  const expected = read("expected").value.canonical;
+  const expected = read("expected").value;
   assert.deepStrictEqual(input.publication.types, [1, 0], "the fixture publication exchanges types 0 and 1");
   const captureOf = root => {
     const pending = [root];
@@ -2699,21 +2115,9 @@ test("ir-program binding capture types and bound types are renumbered by an inde
     "owner, pointee, source and every bound type follow the publication; occurrence, expressions and descriptor references are copied");
 });
 
-async function readProgramLeaf(reader, text) {
-  const { evaluateText } = await import("../../packages/host/dist/ir-program/parse-values.js");
-  const cursor = { text, offset: 0,
-    identities: { type: tyId, signature: sigId, node: nodeId, local: localId, expansion: expansionId, hostCode: hostDiagnosticCode } };
-  const result = evaluateText(reader(cursor, value => ({ kind: "complete", result: { kind: "parsed", value } })));
-  if (result.kind === "parsed") assert.equal(cursor.offset, text.length);
-  return result;
-}
-
 test("Program carries the actual global environment and its intrinsic member origins", async () => {
   const front = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
-  const { readMemberOriginText } = await import("../../packages/host/dist/ir-program/parse-types.js");
-  const { textMemberOrigin } = await import("../../packages/host/dist/ir-program/text-types.js");
-  const { emitText } = await import("../../packages/host/dist/ir-program/text-values.js");
   const input = analysisInput(front, "sdk-minimal", "export type Environment = typeof globalThis; "
     + "export function id(value: boolean): boolean { return value; }");
   const result = analyzeHostProgram(input);
@@ -2724,33 +2128,6 @@ test("Program carries the actual global environment and its intrinsic member ori
   for (const [name, symbol] of [["globalThis", "global-this"], ["undefined", "undefined"]]) {
     const member = environment.members.find(member => member.key.kind === "text" && member.key.value === name);
     assert.deepEqual(member.origins, [{ kind: "intrinsic", symbol }]);
-    const origin = member.origins[0];
-    const text = emitText(textMemberOrigin(origin), "member-origin");
-    assert.equal(text, `intrinsic(symbol="${symbol}")`);
-    assert.deepEqual(await readProgramLeaf(readMemberOriginText, text), { kind: "parsed", value: origin });
-    assert.equal((await readProgramLeaf(readMemberOriginText, text.replace(`"${symbol}"`, '"plain"'))).kind, "invalid-text");
-  }
-  completeProgramValue(product.parseProgramIndex(product.printProgramIndex(index)), { kind: "parsed", value: index },
-    "the complete public Program index preserves the actual recursive environment");
-});
-
-test("Program core codec retains each actual checked struct and field application", async () => {
-  const { marked, call, fieldCall } = await captureCheckedMarkers();
-  const { readHirCoreCaptureText } = await import("../../packages/host/dist/ir-program/parse-core.js");
-  const { textHirCoreCapture } = await import("../../packages/host/dist/ir-program/text-core.js");
-  const { emitText } = await import("../../packages/host/dist/ir-program/text-values.js");
-  for (const [node, role] of [[call, "struct"], [fieldCall, "field"], [marked, null]]) {
-    const actual = node.tsonic.core;
-    const application = actual.markers.value.application;
-    assert.equal(application.kind, "available");
-    assert.equal(application.value?.role ?? null, role);
-    const text = emitText(textHirCoreCapture(actual), "core-capture");
-    assert.deepEqual(await readProgramLeaf(readHirCoreCaptureText, text), { kind: "parsed", value: actual });
-    if (role !== null) {
-      const altered = text.replace(`HirMarkerApplication(role="${role}"`, 'HirMarkerApplication(role="plain"');
-      assert.notEqual(altered, text);
-      assert.equal((await readProgramLeaf(readHirCoreCaptureText, altered)).kind, "invalid-text");
-    }
   }
 });
 
@@ -2845,12 +2222,6 @@ test("Program index and type seed retain a source member's exact body occurrence
   fixture.index.types.terms.push({ kind: "shape", members: [{ key: { kind: "text", value: "enabled" },
     origins: [origin], readOrigins: [origin], writeOrigins: [], kind: "property", read: 0, write: null,
     optional: false, readonly: true }], indexes: [], calls: [], constructs: [] });
-  const printed = product.printProgramIndex(fixture.index);
-  const wire = `source-member(occurrence=NodeRef(body=body:"${fixture.bodyId}", node=n:3))`;
-  assert.equal(printed.includes(wire), true);
-  completeProgramValue(product.parseProgramIndex(printed), { kind: "parsed", value: fixture.index }, "body-qualified member origin");
-  const invalid = printed.replace(wire, `source-member(occurrence=ItemNodeRef(owner=def:"${fixture.definition}", node=n:3))`);
-  assert.equal(product.parseProgramIndex(invalid).kind, "invalid-text");
   completeSyntaxTransport(fixture, fixture.module);
 });
 
@@ -3025,24 +2396,21 @@ test("ir-program two bodies of one module are metered separately", () => {
     "the refusal names the body that passed its limit, not the first body of the module");
 });
 
-test("ir-program checks exact type-table agreement for shared, decoded and mismatched evidence", () => {
+test("ir-program checks exact type-table agreement for shared, separate and mismatched evidence", () => {
   const fixture = publicationFixture();
   const published = fixture.index.types;
-  const text = product.printProgramIndex(fixture.index);
-  const factsCopy = product.parseProgramIndex(text);
-  const checkedCopy = product.parseProgramIndex(text);
-  assert.equal(factsCopy.kind, "parsed");
-  assert.equal(checkedCopy.kind, "parsed");
-  assert.notEqual(factsCopy.value.types, published);
-  assert.notEqual(checkedCopy.value.types, factsCopy.value.types);
+  const factsCopy = structuredClone(published);
+  const checkedCopy = structuredClone(published);
+  assert.notEqual(factsCopy, published);
+  assert.notEqual(checkedCopy, factsCopy);
   const foreign = { ...published, terms: [...published.terms, { kind: "primitive", primitive: "bool" }] };
   const finding = site => [{ rule: "shared-type-table", site, detail: [] }];
   for (const [name, facts, checked, matchesIndex, matchesModule] of [
     ["one identity", published, published, true, true],
-    ["distinct Facts table", factsCopy.value.types, published, true, true],
-    ["distinct checked table", published, checkedCopy.value.types, true, true],
-    ["shared decoded table", factsCopy.value.types, factsCopy.value.types, true, true],
-    ["independent decoded tables", factsCopy.value.types, checkedCopy.value.types, true, true],
+    ["distinct Facts table", factsCopy, published, true, true],
+    ["distinct checked table", published, checkedCopy, true, true],
+    ["shared separately copied table", factsCopy, factsCopy, true, true],
+    ["independent separately copied tables", factsCopy, checkedCopy, true, true],
     ["conflicting Facts table", foreign, published, false, false],
     ["conflicting checked table", published, foreign, true, false],
   ]) {
@@ -3458,7 +2826,7 @@ test("canonical body ordering admits the second key only on an equal group", asy
     const exact = anchor(rows, full.work);
     assert.equal(exact.result.kind, "complete");
     assert.deepEqual(exact.reads, full.reads);
-    assert.equal(product.printProgramIndex(exact.result.value.index), product.printProgramIndex(full.result.value.index));
+    completeProgramValue(exact.result.value.index, full.result.value.index, "exact allowance retains the complete ordered index");
   }
 });
 
@@ -4631,9 +3999,6 @@ test("ir-program pragma dictionary keys preserve native UTF16 order, own prototy
   const argumentValue = 'quote"\\\b\f\n\r\t\0\ud800';
   const args = keys.toSorted().map(name => ({ name, value: { pos: 0, end: 0, name, value: argumentValue } }));
   fixture.module.tree.root.pragmas = [{ kind: "SingleLineCommentTrivia", pos: 0, end: 0, hasTrailingNewLine: false, name: "transport", args }];
-  const text = product.printModuleBodies(fixture.index, fixture.module);
-  const fields = keys.toSorted().map(name => `${/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name)}=PragmaArgument(pos=0, end=0, name=${JSON.stringify(name)}, value=${JSON.stringify(argumentValue)})`).join(", ");
-  assert.equal(text.includes(`args=PragmaArguments(${fields})`), true, "complete independently specified key order, spelling and payload");
   completeSyntaxTransport(fixture, fixture.module);
 });
 
@@ -4669,21 +4034,19 @@ for (const target of ["project", "library"]) test(`ir-program complete ${target}
   completeSyntaxTransport(fixture, syntaxTransportModule({ module: fixture.module }, node, "Expression"));
 });
 
-for (const name of mirTransportCases(moduleFixture()).map(value => value.name)) test(`ir-program complete MIR ${name} preserves all fields through publication, text and exact selection`, () => {
+for (const name of mirTransportCases(moduleFixture()).map(value => value.name)) test(`ir-program complete MIR ${name} preserves all fields through publication and exact selection`, () => {
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const fixture = moduleFixture(undefined, undefined, { kind: "instantiated", bindings });
   fixture.module.bodies[0].mir = mirTransportCases(fixture).find(value => value.name === name).body;
   const program = { index: fixture.index, modules: [fixture.module] };
   const publication = { table: fixture.index.types, types: [0], signatures: [0] };
   completeProgramValue(projectFixtureProgram(program, publication), program, "the complete typed MIR carrier is preserved without claiming semantic verification");
-  completeProgramValue(product.parseModuleBodies(fixture.index, product.printModuleBodies(fixture.index, fixture.module)),
-    { kind: "parsed", value: fixture.module }, "every actual shared decision, operand and qualified record is retained");
   completeProgramValue(product.instantiate(fixture.index, fixture.module, { kind: "mir", body: fixture.bodyId }, bindings, { ...ProgramWork.state(fixture.context.resources).limits, maximumWork: 1000000 }),
     { kind: "instantiated", artifact: { kind: "mir", body: fixture.module.bodies[0].mir },
       types: fixture.index.types }, "the exact selected MIR preserves all independent fields and original table rows");
 });
 
-test("ir-program conversion carriers retain native versus backed identity and reject the retired refinement value", () => {
+test("ir-program conversion carriers retain native versus backed identity", () => {
   const fixture = moduleFixture();
   const header = { id: 2, origin: fixture.module.tree.root.origin, parent: 1, flags: [], loc: fixture.module.tree.root.loc };
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
@@ -4700,18 +4063,9 @@ test("ir-program conversion carriers retain native versus backed identity and re
     tsonic: { ...value, role: "value", operation: { kind: "decided", decision: { permissionScope: null, decision: { kind: "selected",
       operation: { kind: "conversion", from: 0, to: 0, embedding: { kind: "identity" } }, operands: [0], result: 0, execution: { kind: "pure" } } } } } };
   completeSyntaxTransport(fixture, syntaxTransportModule({ module: fixture.module }, prefix, "Expression"));
-  const mir = mirTransportCases(fixture).find(entry => entry.name === "rvalue-0-use").body;
-  fixture.module.bodies[0].mir = mir;
-  const text = product.printModuleBodies(fixture.index, fixture.module);
-  const old = "value=use(operand=constant(constant=c:0))";
-  assert.equal(text.includes(old), true);
-  const replaced = text.replace(old, "value=refine(operand=constant(constant=c:0), to=t:0)");
-  const refused = product.parseModuleBodies(fixture.index, replaced);
-  assert.equal(refused.kind, "invalid-text");
-  assert.equal(refused.offset, replaced.indexOf("refine("));
 });
 
-for (const kind of ["tir", "mir", "facts", "summary"]) test(`ir-program ${kind} retains every typed relational carrier through its public document and artifact transport`, () => {
+for (const kind of ["tir", "mir", "facts", "summary"]) test(`ir-program ${kind} retains every typed relational carrier through publication and artifact projection`, () => {
   const { first } = metadataBindingFixture("record", "field");
   const relational = relationalTransportArtifacts(first);
   first.selected.facts = [relational.facts];
@@ -4729,10 +4083,6 @@ for (const kind of ["tir", "mir", "facts", "summary"]) test(`ir-program ${kind} 
   const publication = { table: first.index.types, types: first.index.types.terms.map((_value, position) => position),
     signatures: first.index.types.signatures.map((_value, position) => position) };
   completeProgramValue(projectFixtureProgram(program, publication), program, "all typed relational records retain their complete identity-publication value");
-  completeProgramValue(product.parseProgramIndex(product.printProgramIndex(first.index)), { kind: "parsed", value: first.index },
-    "the complete index includes actual memory-field/layout metadata, signatures and declaration rows");
-  completeProgramValue(product.parseModuleBodies(first.index, product.printModuleBodies(first.index, first.module)),
-    { kind: "parsed", value: first.module }, "the complete module retains every supplied relational carrier without asserting semantic analysis");
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const source = kind === "summary" ? first.index.summaries[0] : kind === "facts" ? first.selected.facts[0] : first.selected[kind];
   const execution = { instance: { body: first.bodyId, bindings: { kind: "instantiated", bindings } }, provided: relational.facts.execution.provided };
@@ -4906,8 +4256,6 @@ test("ir-program every signature record role and actual constant payload retains
   const program = { index: fixture.index, modules: [fixture.module] };
   completeProgramValue(projectFixtureProgram(program, { table: fixture.index.types, types: [0], signatures: [0] }), program,
     "all complete signature/constant records retain their fields and original ordinal, kind and body identity");
-  completeProgramValue(product.parseProgramIndex(product.printProgramIndex(fixture.index)), { kind: "parsed", value: fixture.index },
-    "all complete structural records roundtrip independently of later semantic index validation");
 });
 
 test("ir-program metadata authorization retains exact selected field and record descriptor evidence", () => {
@@ -5363,51 +4711,6 @@ test("a real parametric body Summary stops before copying an unpaid projection",
   Object.defineProperty(template, "signature", { enumerable: true, get: () => { signatureReads++; return signature; } });
   assert.deepEqual(invoke(budget), { kind: "resource-limit", dimension: "work", maximum: budget });
   assert.equal(signatureReads, 0);
-});
-
-test("Execution and DeclaredExecution text forms round trip and refuse a wrong field (COMMON-DATA section 1; K-3367 D)", async () => {
-  const { textExecution, textDeclaredExecution } = await import("../../packages/host/dist/ir-program/text-types.js");
-  const { readExecution, readDeclaredExecution } = await import("../../packages/host/dist/ir-program/parse-types.js");
-  const { emitText } = await import("../../packages/host/dist/ir-program/text-values.js");
-  const ids = await import("../../packages/host/dist/ids/index.js");
-  const cursorOf = text => ({ text, offset: 0, identities: { type: ids.tyId, signature: ids.sigId, node: ids.nodeId, local: ids.localId,
-    expansion: value => value, hostCode: value => value } });
-  const module = ids.encodeModuleId({ package: ids.encodePackageId("ir-program-tests"), path: "main.ts" });
-  const definition = ids.encodeDefId({ module, segments: [{ name: "f", ordinal: 0 }] });
-  const body = ids.encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
-  const vector = { classBindings: [{ kind: "bound", parameter: typeParameterDeclaration(definition, 0), type: 3 }], methodBindings: [],
-    capturedBindings: [], selfBindings: [] };
-  const executions = [{ instance: { body, bindings: { kind: "parametric" } }, provided: 0 },
-    { instance: { body, bindings: { kind: "instantiated", bindings: vector } }, provided: 2 }];
-  for (const execution of executions) {
-    const text = emitText(textExecution(execution), "execution");
-    const parsed = readExecution(cursorOf(text));
-    assert.equal(parsed.kind, "parsed", text);
-    assert.deepEqual(parsed.value, execution);
-  }
-  const declared = { request: { definition, endpoint: "api-signature", ordinal: 1, bindings: { kind: "instantiated", bindings: vector } }, provided: 1 };
-  const declaredText = emitText(textDeclaredExecution(declared), "declared");
-  const parsedDeclared = readDeclaredExecution(cursorOf(declaredText));
-  assert.equal(parsedDeclared.kind, "parsed", declaredText);
-  assert.deepEqual(parsedDeclared.value, declared);
-  const executionText = emitText(textExecution(executions[1]), "execution");
-  for (const [label, broken, read] of [
-    ["another record name", executionText.replace("Execution", "Executio"), readExecution],
-    ["a malformed instance", executionText.replace("BodyInstance", "BodyInstanc"), readExecution],
-    ["a provided count that is not a number", executionText.replace(/provided[^0-9]*2/, match => match.replace("2", "x")), readExecution],
-    ["an unclosed execution", executionText.slice(0, executionText.lastIndexOf(")")), readExecution],
-    ["another declared record name", declaredText.replace("DeclaredExecution", "DeclaredExecutio"), readDeclaredExecution],
-    ["another request record name", declaredText.replace("SignatureRequest", "SignatureReques"), readDeclaredExecution],
-    ["a malformed definition", declaredText.replace("def:", "dfe:"), readDeclaredExecution],
-    ["an unknown endpoint", declaredText.replace("api-signature", "api-other"), readDeclaredExecution],
-    ["an ordinal that is not a number", declaredText.replace(/ordinal[^0-9]*1/, match => match.replace("1", "x")), readDeclaredExecution],
-    ["malformed request bindings", declaredText.replace("instantiated", "instantiate"), readDeclaredExecution],
-    ["an unclosed request", declaredText.replace(/\)\s*,?\s*provided/, " provided"), readDeclaredExecution],
-    ["a declared provided count that is not a number", declaredText.replace(/provided[^0-9]*1(?![^]*provided)/, match => match.replace("1", "x")), readDeclaredExecution],
-    ["an unclosed declared execution", declaredText.slice(0, declaredText.lastIndexOf(")")), readDeclaredExecution],
-  ]) {
-    assert.equal(read(cursorOf(broken)).kind, "invalid-text", label);
-  }
 });
 
 test("ir-program existing nonempty binding keys consume their actual selection work before borrowing", () => {
