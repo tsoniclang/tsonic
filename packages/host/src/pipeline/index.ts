@@ -10,6 +10,7 @@ import { publishHostProgram } from "./publication.js";
 
 export const prepareImports: PrepareImports = prepareSourceImports;
 export const importPreparationOf: ImportPreparationOf = readPreparation;
+export { createCheckerExtensions } from "../front/index.js";
 
 export const analyzeHostProgram: AnalyzeHostProgram = request => {
   const { snapshot: supplied, extensions, limits } = request;

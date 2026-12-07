@@ -1,12 +1,17 @@
 {
   "name": "@tsonic/host",
   "version": "0.1.2",
-  "description": "Tsonic Host contracts; no runtime entrypoint",
+  "description": "Tsonic source compilation and selected target handoff",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "files": [],
-  "exports": {},
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/orchestration/index.d.ts",
+      "import": "./dist/orchestration/index.js"
+    }
+  },
   "dependencies": { "@tsonic/tsts": "0.1.2" },
   "engines": { "node": ">=22.18.0" }
 }
