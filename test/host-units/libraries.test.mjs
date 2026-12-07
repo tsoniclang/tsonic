@@ -115,8 +115,8 @@ function moduleValue(changes = {}) {
   return { identity: identity(), types: [], imports: [], exports: [], roles: [], ...changes };
 }
 
-function catalogue(modules = [], declarations = []) {
-  return { sources: [{ id: "source", modules, declarations }] };
+function catalogue(modules = []) {
+  return { sources: [{ id: "source", modules }] };
 }
 
 function finding(rule, site, ...detail) {
@@ -209,7 +209,7 @@ async function bindNativeBatch(bound, declared, associations, suppliedRelations 
   const bindDeclaredSummary = await useDeclaredBinding();
   const summaries = [];
   const diagnostics = [];
-  for (const guarantee of admitted.value.guarantees) {
+  for (const guarantee of admitted.value) {
     const selected = associations.find(association => identityKey(association.identity) === identityKey(guarantee.statement.identity));
     assert.equal(selected?.kind, "callable", "a successfully admitted native guarantee has its actual selected callable association");
     const execution = summaryExecutionKey(selected).execution;
@@ -329,27 +329,27 @@ test("provider catalogue binds package claims only to actual public export origi
   const foreign = encodePackageId("/foreign");
   const module = moduleValue({ exports: [declaration({ signatures: [signature()] })] });
   const exportRow = exportIdentity(module.identity);
-  const text = { package: packageId, identity: module.identity, fileName: "/provider/virtual.d.ts", sourceText: "declare function value(): void;" };
+  const document = { package: packageId, identity: module.identity, fileName: "/provider/virtual.d.ts" };
   const origin = { package: packageId, identity: exportRow, definition: definitionId("export") };
-  const capture = { models: [{ package: packageId, model: module }], texts: [text], origins: [origin] };
+  const capture = { models: [{ package: packageId, model: module }], documents: [document], origins: [origin] };
   const role = { package: packageId, path: "/provider/library.json",
     roles: [{ identity: exportRow, role: "default-value" }], declaredSummaries: [] };
   const proof = product.bindProviderLibraries(capture, [role]);
   assert.equal(proof.kind, "ok");
-  assert.deepEqual(proof.value.sourceRoles, [{ ...role.roles[0], definition: origin.definition }]);
-  assert.deepEqual(proof.value.sources[0].declarations,
-    [{ fileName: text.fileName, sourceText: text.sourceText, module: module.identity }]);
-  assert.deepEqual(product.bindProviderLibraries(capture, []).value.sourceRoles, []);
+  assert.deepEqual(proof.value, []);
+  assert.deepEqual(product.bindProviderLibraries(capture, []), { kind: "ok", value: [], diagnostics: [] });
   const summarized = authoredSummary({ ...exportRow, signatureId: "signature" });
   const signatureOrigin = { ...origin, identity: summarized.identity, definition: definitionId("signature") };
   const claimed = [{ ...role, declaredSummaries: [summarized] }];
   const admitted = product.bindProviderLibraries({ ...capture, origins: [origin, signatureOrigin] }, claimed);
-  assert.equal(admitted.value.guarantees[0].statement, summarized);
-  assert.equal(admitted.value.guarantees[0].declaration, signatureOrigin.definition);
+  assert.equal(admitted.value[0].statement, summarized);
+  assert.equal(admitted.value[0].declaration, signatureOrigin.definition);
   assert.deepEqual(product.bindProviderLibraries(capture, claimed), { kind: "refused", diagnostics: [summaryError(summarized.identity)] });
   for (const [actual, data, message] of [
     [{ ...capture, models: [...capture.models, capture.models[0]] }, [], "one public model"],
-    [{ ...capture, texts: [{ ...text, package: foreign }] }, [], "actual registered package and public model"],
+    [{ ...capture, documents: [{ ...document, package: foreign }] }, [], "actual registered package and public model"],
+    [{ ...capture, documents: [{ ...document, identity: { ...document.identity, providerId: "unregistered" } }] },
+      [], "actual registered package and public model"],
     [{ ...capture, origins: [{ ...origin, package: foreign }] }, [], "independently checked origin"],
     [{ ...capture, origins: [origin, origin] }, [], "independently checked origin"],
     [{ ...capture, origins: [{ ...origin, identity: { ...exportRow, exportId: "unknown" } }] }, [], "name an export"],
@@ -361,10 +361,12 @@ test("provider catalogue binds package claims only to actual public export origi
     const result = product.bindProviderLibraries(actual, data);
     assert.equal(result.kind, "refused");
     assert.equal(result.diagnostics[0].message.includes(message), true);
+    if (message === "actual registered package and public model")
+      assert.deepEqual(result.diagnostics[0].site, { kind: "file", path: document.fileName });
   }
 });
 
-test("provider catalogue orders distinct packages, modules, roles and guarantees without collapsing identities", () => {
+test("provider catalogue admits guarantees in order without collapsing selected declaration identities", () => {
   const primary = encodePackageId("/primary");
   const another = encodePackageId("/another");
   const first = moduleValue({ identity: identity({ providerId: "first" }),
@@ -378,16 +380,12 @@ test("provider catalogue orders distinct packages, modules, roles and guarantees
   const origins = [finalRole, initialRole].map(({ identity }) => ({ package: primary, identity, definition: definitionOf(identity) }));
   const result = product.bindProviderLibraries({
     models: [{ package: primary, model: last }, { package: another, model: other }, { package: primary, model: first }],
-    texts: [{ package: primary, identity: last.identity, fileName: "/primary/z.d.ts", sourceText: "" },
-      { package: primary, identity: first.identity, fileName: "/primary/a.d.ts", sourceText: "" }],
+    documents: [{ package: primary, identity: last.identity, fileName: "/primary/z.d.ts" },
+      { package: primary, identity: first.identity, fileName: "/primary/a.d.ts" }],
     origins,
   }, [{ package: primary, path: "/primary/library.json", roles: [finalRole, initialRole], declaredSummaries: authored }]);
   assert.equal(result.kind, "ok");
-  assert.deepEqual(result.value.sources.map(source => source.id), [another, primary]);
-  assert.deepEqual(result.value.sources[1].modules.map(module => module.identity), [first.identity, last.identity]);
-  assert.deepEqual(result.value.sources[1].declarations.map(document => document.fileName), ["/primary/a.d.ts", "/primary/z.d.ts"]);
-  assert.deepEqual(result.value.sourceRoles, [initialRole, finalRole].map(role => ({ ...role, definition: definitionOf(role.identity) })));
-  assert.deepEqual(result.value.guarantees, [authored[1], authored[0]].map(statement => ({ statement, declaration: definitionOf(statement.identity) })));
+  assert.deepEqual(result.value, [authored[1], authored[0]].map(statement => ({ statement, declaration: definitionOf(statement.identity) })));
 });
 
 function providerEndpointInput(fixture, calling) {
@@ -563,13 +561,11 @@ for (const [level, name] of [["verifier", "empty-catalogue"], ["verifier", "dupl
   });
 }
 
-test("catalogue empty, one and several sources/modules/documents are complete and immutable", () => {
+test("catalogue empty, one and several sources and modules are complete and immutable", () => {
   const first = moduleValue({ identity: identity({ providerId: "a" }) });
   const second = moduleValue({ identity: identity({ providerId: "z", packageName: "package" }) });
-  const inputs = [{ sources: [] }, catalogue(), catalogue([first]), catalogue([first, second], [
-    { fileName: "global.d.ts", sourceText: "", module: null },
-    { fileName: "module.d.ts", sourceText: "actual authored text", module: first.identity },
-  ]), { sources: [{ id: "a", modules: [first], declarations: [] }, { id: "z", modules: [second], declarations: [] }] }];
+  const inputs = [{ sources: [] }, catalogue(), catalogue([first]), catalogue([first, second]),
+    { sources: [{ id: "a", modules: [first] }, { id: "z", modules: [second] }] }];
   for (const input of inputs) assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
 });
 
@@ -628,7 +624,7 @@ test("every factual type arm/native primitive/passing mode/property/visibility a
   assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
 });
 
-test("source IDs, complete module identities and associated text each have their minimal full opposite", () => {
+test("source IDs and complete module identities each have their minimal full opposite", () => {
   const firstIdentity = identity({ providerId: "a" });
   const secondIdentity = identity({ providerId: "z" });
   const first = moduleValue({ identity: firstIdentity });
@@ -637,16 +633,13 @@ test("source IDs, complete module identities and associated text each have their
     [finding("module-identities-order", { kind: "module", module: firstIdentity })]);
   assert.deepEqual(product.verifyLibraryCatalogue((catalogue([first, { ...first, identity: { ...firstIdentity } }]))),
     [finding("module-identities-unique", { kind: "module", module: firstIdentity })]);
-  assert.deepEqual(product.verifyLibraryCatalogue((catalogue([first], [
-    { fileName: "missing.d.ts", sourceText: "unchanged", module: secondIdentity },
-  ]))), [finding("text-module-resolves", { kind: "text", fileName: "missing.d.ts" })]);
   const variants = [
     firstIdentity, { ...firstIdentity, providerVersion: "2" }, { ...firstIdentity, packageName: "null" },
     { ...firstIdentity, moduleSpecifier: "other" }, { ...firstIdentity, providerModuleId: "other" },
   ];
   for (const changed of variants.slice(1)) {
-    const input = { sources: [{ id: "first", modules: [first], declarations: [] },
-      { id: "second", modules: [moduleValue({ identity: changed })], declarations: [] }] };
+    const input = { sources: [{ id: "first", modules: [first] },
+      { id: "second", modules: [moduleValue({ identity: changed })] }] };
     assert.deepEqual(product.verifyLibraryCatalogue((input)), []);
   }
 });
@@ -1582,8 +1575,8 @@ test("legal aliases use one admitted native guarantee origin independent of enco
   for (const associations of [aliases, [...aliases].reverse()]) {
     const admitted = product.admitGuarantees(bound, [raw], origin);
     assert.equal(admitted.kind, "ok");
-    assert.equal(admitted.value.guarantees.length, 1, "one authored origin is admitted, not one copy per alias");
-    assert.equal(admitted.value.guarantees[0].statement === raw, true);
+    assert.equal(admitted.value.length, 1, "one authored origin is admitted, not one copy per alias");
+    assert.equal(admitted.value[0].statement === raw, true);
     assert.deepEqual(await bindNativeBatch(bound, [raw], associations), { kind: "ok", value: [expected], diagnostics: [] });
     assert.deepEqual(product.admitGuarantees(bound, [raw, authoredSummary(second)], origin),
       { kind: "refused", diagnostics: [summaryError(second)] }, "a second alias statement cannot replace or duplicate the canonical origin");
@@ -1591,7 +1584,7 @@ test("legal aliases use one admitted native guarantee origin independent of enco
   for (const identities of [[first, second], [second, first]]) {
     const absent = identities.map(identity => readyAssociation(identity, binding, null));
     assert.deepEqual(product.admitGuarantees(bound, [], authoredOriginOf(absent)),
-      { kind: "ok", value: { ...bound, guarantees: [] }, diagnostics: [] }, "genuine no-guarantee aliases retain their known absence");
+      { kind: "ok", value: [], diagnostics: [] }, "genuine no-guarantee aliases retain their known absence");
   }
 });
 
@@ -1615,7 +1608,7 @@ test("authored guarantee origins and selected alias agreement are independent ex
   const execution = summaryExecutionKey(a).execution;
   const source = { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } };
   const deps = { signature: binding.signature, transport: { kind: "ordinary", parameters: [] }, source, callables: [] };
-  const bind = associations => bindDeclaredSummary(deps, { kind: "native", guarantee: admitted.value.guarantees[0],
+  const bind = associations => bindDeclaredSummary(deps, { kind: "native", guarantee: admitted.value[0],
     associations, execution, relations: constructedNativeRelations(execution, source),
     cells: constructedNativeCells(execution, firstRaw, source) });
   const exactFailure = { kind: "refused", diagnostics: [lateSummaryError(a.request)] };
@@ -2250,10 +2243,10 @@ test("binding remaps the complete relational graph into signature-order formals 
   assert.equal(result.value[0].arena.projections[4].projection.member === methodMember, true);
 });
 
-test("native guarantee admission preserves source/role vectors without constructing execution summaries", () => {
+test("native guarantee admission yields only actual guarantees, not execution summaries", () => {
   const bound = { sources: [], sourceRoles: [] };
   assert.deepEqual(product.admitGuarantees(bound, [], () => assert.fail("No unclaimed origin is demanded.")),
-    { kind: "ok", value: { ...bound, guarantees: [] }, diagnostics: [] });
+    { kind: "ok", value: [], diagnostics: [] });
   const { input, summary } = summaryInput();
   const selected = readyAssociation(summary.identity, exportBinding(definitionId("api")));
   const staged = { sources: input.sources, sourceRoles: [] };
@@ -2262,9 +2255,7 @@ test("native guarantee admission preserves source/role vectors without construct
   const role = { identity: summary.identity, definition: selected.request.definition };
   assert.deepEqual(product.admitGuarantees({ ...staged, sourceRoles: [role, role] }, [summary], origin),
     { kind: "refused", diagnostics: [summaryError(summary.identity)] });
-  assert.deepEqual(actual, { kind: "ok", value: { ...staged, guarantees: [{ statement: summary, declaration: selected.request.definition }] }, diagnostics: [] });
-  assert.equal(actual.value.sources === staged.sources && actual.value.sourceRoles === staged.sourceRoles, true);
-  assert.equal("declaredSummaries" in actual.value, false, "Libraries never publishes a premature Facts.Summary");
+  assert.deepEqual(actual, { kind: "ok", value: [{ statement: summary, declaration: selected.request.definition }], diagnostics: [] });
   for (const associations of [[], [selected, selected], [{ ...selected, kind: "noncallable", declaration: selected.request.definition,
     bindings: selected.request.bindings.bindings }]]) {
     assert.deepEqual(product.admitGuarantees(staged, [summary], authoredOriginOf(associations)),
@@ -2323,7 +2314,7 @@ test("late native specialization retains every bound and rigid family and refuse
   const deps = { signature: selected.signature, transport: { kind: "ordinary", parameters: [] },
     callables: [], source: { kind: "item", value: { owner, node: nodeId(0) } } };
   const execution = summaryExecutionKey(selected).execution;
-  const request = { kind: "native", guarantee: admitted.value.guarantees[0], associations: [selected], execution,
+  const request = { kind: "native", guarantee: admitted.value[0], associations: [selected], execution,
     cells: constructedNativeCells(execution, summary, deps.source), relations: constructedNativeRelations(execution, deps.source) };
   const result = bindDeclaredSummary(deps, request);
   assert.deepEqual(result, { kind: "ok", value: emptySummary(selected), diagnostics: [] });
@@ -2367,7 +2358,7 @@ export function inspect(catalogue: Port.LibraryCatalogue, bound: Port.BoundLibra
   const summaries = Libraries.admitGuarantees(bound, declared, definitionOfExport);
   if (roles.kind === "ok") void roles.value.sourceRoles;
   else void roles.diagnostics;
-  if (summaries.kind === "ok") void summaries.value.guarantees;
+  if (summaries.kind === "ok") for (const guarantee of summaries.value) void guarantee.statement;
   else void summaries.diagnostics;
   for (const binding of Libraries.libraryRolesOf(bound, role)) {
     const endpoint: LibraryExportIdentity = binding.identity;
@@ -2383,7 +2374,7 @@ export function inspect(catalogue: Port.LibraryCatalogue, bound: Port.BoundLibra
     ["readonly-source.mts", 'import type { LibraryCatalogue } from "./libraries/contract.js"; export function change(value: LibraryCatalogue): void { value.sources = []; }', 2540],
     ["readonly-binding.mts", 'import type { BoundLibraries } from "./libraries/contract.js"; export function change(value: BoundLibraries): void { value.sourceRoles.push(); }', 2339],
     ["definition-only-role.mts", 'import { libraryRolesOf } from "./libraries/index.js"; import type { BoundLibraries } from "./libraries/contract.js"; import type { DefId } from "./ids/contract.js"; export function lookup(value: BoundLibraries): readonly DefId[] { return libraryRolesOf(value, "pointer"); }', 2322],
-    ["readonly-summary.mts", 'import type { Libraries } from "./libraries/contract.js"; export function change(value: Libraries): void { value.guarantees.push(); }', 2339],
+    ["readonly-guarantee.mts", 'import type { AdmittedNativeGuarantee } from "./libraries/contract.js"; export function change(value: readonly AdmittedNativeGuarantee[]): void { value.push(); }', 2339],
     ["missing-reader.mts", 'import { admitGuarantees } from "./libraries/index.js"; admitGuarantees({ sources: [], sourceRoles: [] }, []);', 2554],
     ["static-register.mts", 'import { registerLibraries } from "./libraries/index.js"; void registerLibraries;', 2305],
     ["bound-replay.mts", 'import { verifyBoundLibraries } from "./libraries/index.js"; void verifyBoundLibraries;', 2305],

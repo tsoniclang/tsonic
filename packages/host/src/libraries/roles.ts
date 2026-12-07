@@ -41,7 +41,7 @@ export function bindIndexedRoles(catalogue: LibraryCatalogue, index: CatalogueIn
   const ordered = [...groups.values()].sort((left, right) => compareExports(left.entry.identity, right.entry.identity));
   for (const group of ordered) {
     const entry = group.entry;
-    const declared = index.exports.get(exportKey(entry.identity));
+    const declared = index.get(exportKey(entry.identity));
     if (group.count !== 1 || !group.local || declared === undefined || declared === null) {
       diagnostics.push(roleDiagnostic(entry.identity));
       continue;

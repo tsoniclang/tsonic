@@ -81,7 +81,7 @@ export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: 
   const site = (table: "projection" | "producer" | "origins" | "boundary" | "parameter" | "capture" |
     "write" | "retention" | "callback", position: number | null): LocatedSite =>
     ({ kind: "authored-summary", identity: summary.identity, table, index: position });
-  const entry = index.exports.get(exportKey(summary.identity));
+  const entry = index.get(exportKey(summary.identity));
   if (entry === undefined || entry === null || entry.signature === null) {
     output.push(violation("authored-summary-identity-resolves", site("parameter", null)));
   }
@@ -135,7 +135,7 @@ export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: 
       output.push(violation("authored-summary-path-parent-precedes", owner));
     }
     const declaration = projection.projection.kind === "field" || projection.projection.kind === "method-value"
-      ? index.exports.get(exportKey(projection.projection.identity)) : undefined;
+      ? index.get(exportKey(projection.projection.identity)) : undefined;
     if ((projection.projection.kind === "field" || projection.projection.kind === "method-value") &&
       (declaration === undefined || declaration === null)) {
       output.push(violation("authored-summary-reference-resolves", owner, "export", exportKey(projection.projection.identity)));
@@ -154,7 +154,7 @@ export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: 
       case "capture": capture(producer.index, owner); break;
       case "allocation": logicalSite(producer.site, owner); break;
       case "shared":
-        const declaration = index.exports.get(exportKey(producer.identity));
+        const declaration = index.get(exportKey(producer.identity));
         if (declaration === undefined || declaration === null) {
           output.push(violation("authored-summary-reference-resolves", owner, "export", exportKey(producer.identity)));
         }
@@ -231,7 +231,7 @@ export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: 
     switch (target.kind) {
       case "shared":
         path(target.path, owner);
-        const declaration = index.exports.get(exportKey(target.identity));
+        const declaration = index.get(exportKey(target.identity));
         if (declaration === undefined || declaration === null) {
           output.push(violation("authored-summary-reference-resolves", owner, "export", exportKey(target.identity)));
         }

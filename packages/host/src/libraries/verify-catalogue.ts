@@ -21,10 +21,7 @@ export interface ExportEntry {
   readonly signature: LibrarySignature | null;
 }
 
-export interface CatalogueIndex {
-  readonly modules: ReadonlyMap<string, LibraryModule | null>;
-  readonly exports: ReadonlyMap<string, ExportEntry | null>;
-}
+export type CatalogueIndex = ReadonlyMap<string, ExportEntry | null>;
 
 export function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -68,7 +65,6 @@ function siteData(site: LocatedSite): readonly KeyData[] {
     case "module": return [site.kind, moduleIdentityData(site.module)];
     case "type": return [site.kind, moduleIdentityData(site.module), site.type];
     case "export": return [site.kind, exportIdentityData(site.identity)];
-    case "text": return [site.kind, site.fileName];
     case "authored-summary": return [site.kind, exportIdentityData(site.identity), site.table, site.index];
   }
 }
@@ -84,7 +80,6 @@ export function orderedViolations(values: readonly LibraryViolation[]): readonly
 }
 
 export function catalogueIndex(catalogue: LibraryCatalogue): CatalogueIndex {
-  const modules = new Map<string, LibraryModule | null>();
   const exports = new Map<string, ExportEntry | null>();
   const add = (entry: ExportEntry): void => {
     const key = exportKey(entry.identity);
@@ -92,8 +87,6 @@ export function catalogueIndex(catalogue: LibraryCatalogue): CatalogueIndex {
   };
   for (const source of catalogue.sources) {
     for (const module of source.modules) {
-      const key = moduleKey(module.identity);
-      modules.set(key, modules.has(key) ? null : module);
       for (const declaration of module.exports) {
         const identity: LibraryExportIdentity = {
           module: module.identity, exportId: declaration.id, memberId: null, signatureId: null,
@@ -112,7 +105,7 @@ export function catalogueIndex(catalogue: LibraryCatalogue): CatalogueIndex {
       }
     }
   }
-  return { modules, exports };
+  return exports;
 }
 
 export function exactRational(value: ExactRational): boolean {
@@ -291,7 +284,7 @@ function verifyModule(module: LibraryModule, index: CatalogueIndex, output: Libr
     previousRole = role.identity;
     if (roles.has(key)) output.push(violation("role-identities-unique", roleSite));
     roles.add(key);
-    const declaration = index.exports.get(key);
+    const declaration = index.get(key);
     if (moduleKey(role.identity.module) !== moduleKey(module.identity) || declaration === undefined || declaration === null) {
       output.push(violation("role-export-resolves", roleSite));
     }
@@ -372,12 +365,6 @@ export function checkIndexedLibraryCatalogue(catalogue: LibraryCatalogue, index:
       if (modules.has(key)) output.push(violation("module-identities-unique", site));
       modules.add(key);
       verifyModule(module, index, output);
-    }
-    for (const text of source.declarations) {
-      const declared = text.module === null ? null : index.modules.get(moduleKey(text.module));
-      if (text.module !== null && (declared === undefined || declared === null)) {
-        output.push(violation("text-module-resolves", { kind: "text", fileName: text.fileName }));
-      }
     }
   }
   return orderedViolations(output);

@@ -2,7 +2,7 @@ import type { Diagnostic } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { PackageId } from "../ids/contract.js";
 import type { LibraryAuthoredSummary, LibraryRoleEntry } from "../snapshot/contract.js";
-import type { BindProviderLibraries, LibraryModule, LibraryText, ProviderLibraryModel, ProviderLibraryOrigin, SourceLibrary } from "./contract.js";
+import type { BindProviderLibraries, LibraryModule, ProviderLibraryModel, ProviderLibraryOrigin, SourceLibrary } from "./contract.js";
 import { bindIndexedRoles } from "./roles.js";
 import { admitIndexedGuarantees } from "./admit-guarantees.js";
 import { catalogueIndex, checkIndexedLibraryCatalogue, compareExports, compareModules, compareText, exportKey, moduleKey } from "./verify-catalogue.js";
@@ -16,17 +16,12 @@ function diagnostic(evidence: string, path: string | null, message: string): Dia
 
 interface ModuleEntry extends ProviderLibraryModel {
   readonly roles: LibraryRoleEntry[];
-  readonly source: SourceEntry;
-}
-
-interface SourceEntry {
   readonly modules: LibraryModule[];
-  readonly declarations: LibraryText[];
 }
 
 export const bindProviderLibraries: BindProviderLibraries = (capture, data) => {
   const modules = new Map<string, ModuleEntry>();
-  const sources = new Map<PackageId, SourceEntry>();
+  const sources = new Map<PackageId, LibraryModule[]>();
   for (const entry of capture.models) {
     const key = moduleKey(entry.model.identity);
     if (modules.has(key)) return { kind: "refused", diagnostics: [
@@ -34,18 +29,17 @@ export const bindProviderLibraries: BindProviderLibraries = (capture, data) => {
     ] };
     let source = sources.get(entry.package);
     if (source === undefined) {
-      source = { modules: [], declarations: [] };
+      source = [];
       sources.set(entry.package, source);
     }
-    modules.set(key, { ...entry, roles: [], source });
+    modules.set(key, { ...entry, roles: [], modules: source });
   }
-  for (const text of capture.texts) {
-    const key = moduleKey(text.identity);
+  for (const document of capture.documents) {
+    const key = moduleKey(document.identity);
     const module = modules.get(key);
-    if (module?.package !== text.package) return { kind: "refused", diagnostics: [
-      diagnostic(key, text.fileName, "A provider document requires its actual registered package and public model."),
+    if (module?.package !== document.package) return { kind: "refused", diagnostics: [
+      diagnostic(key, document.fileName, "A provider document requires its actual registered package and public model."),
     ] };
-    module.source.declarations.push({ fileName: text.fileName, sourceText: text.sourceText, module: module.model.identity });
   }
   const origins = new Map<string, ProviderLibraryOrigin>();
   for (const origin of capture.origins) {
@@ -76,13 +70,12 @@ export const bindProviderLibraries: BindProviderLibraries = (capture, data) => {
   for (const entry of modules.values()) {
     entry.roles.sort((left, right) => compareExports(left.identity, right.identity));
     const { identity, types, imports, exports } = entry.model;
-    entry.source.modules.push({ identity, types, imports, exports, roles: entry.roles });
+    entry.modules.push({ identity, types, imports, exports, roles: entry.roles });
   }
   const catalogue: SourceLibrary[] = [];
   for (const [id, source] of sources) {
-    source.modules.sort((left, right) => compareModules(left.identity, right.identity));
-    source.declarations.sort((left, right) => compareText(left.fileName, right.fileName));
-    catalogue.push({ id, modules: source.modules, declarations: source.declarations });
+    source.sort((left, right) => compareModules(left.identity, right.identity));
+    catalogue.push({ id, modules: source });
   }
   catalogue.sort((left, right) => compareText(left.id, right.id));
   const projected = { sources: catalogue };
@@ -92,7 +85,7 @@ export const bindProviderLibraries: BindProviderLibraries = (capture, data) => {
     diagnostic(violation.rule, null, "The admitted provider catalogue has an invalid declaration, type or claim."),
   ] };
   for (const key of origins.keys()) {
-    if (!index.exports.get(key)) return { kind: "refused", diagnostics: [
+    if (!index.get(key)) return { kind: "refused", diagnostics: [
       diagnostic(key, null, "A canonical provider declaration must name an export in its actual public model."),
     ] };
   }

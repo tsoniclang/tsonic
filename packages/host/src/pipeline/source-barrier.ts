@@ -6,7 +6,7 @@ import { decodeBodyId, decodeModuleId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
-import type { AdmittedNativeGuarantee, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
+import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryModel, ProviderLibraryOrigin } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
 import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -504,7 +504,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     }
   }
   const libraryModels: ProviderLibraryModel[] = [];
-  const libraryTexts: ProviderLibraryText[] = [];
+  const libraryDocuments: ProviderLibraryDocument[] = [];
   const libraryOrigins: ProviderLibraryOrigin[] = [];
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
@@ -513,7 +513,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     const location = decodeModuleId(document.module);
     if (captured === undefined || location.kind !== "decoded" || location.value.package !== document.package)
       return fail("A provider library must retain its opened source document and registering package.");
-    libraryTexts.push({ package: document.package, identity: document.provider, fileName: location.value.path, sourceText: document.text });
+    libraryDocuments.push({ package: document.package, identity: document.provider, fileName: location.value.path });
     if (document.artifact === "public") {
       const model = captured.publicLibraryModule;
       if (model?.identity !== document.provider || captured.providerDeclarations.length !== 0)
@@ -533,11 +533,11 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       libraryOrigins.push({ package: document.package, identity: row.identity, definition });
     }
   }
-  const admitted = bindProviderLibraries({ models: libraryModels, texts: libraryTexts, origins: libraryOrigins },
+  const admitted = bindProviderLibraries({ models: libraryModels, documents: libraryDocuments, origins: libraryOrigins },
     inputs.snapshot.source.input.packages.libraryData);
   if (admitted.kind === "refused") return admitted;
-  const nativeGuarantees = admitted.value.guarantees.length === 0 ? null : new Map<DefId, AdmittedNativeGuarantee>();
-  if (nativeGuarantees !== null) for (const guarantee of admitted.value.guarantees) {
+  const nativeGuarantees = admitted.value.length === 0 ? null : new Map<DefId, AdmittedNativeGuarantee>();
+  if (nativeGuarantees !== null) for (const guarantee of admitted.value) {
     if (nativeGuarantees.has(guarantee.declaration)) return fail("An actual canonical provider signature owns one authored guarantee.");
     nativeGuarantees.set(guarantee.declaration, guarantee);
   }

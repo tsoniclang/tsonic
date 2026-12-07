@@ -36,7 +36,7 @@ function fixture(parameters = []) {
     returnType: 0, typeParameters: [], documentation: null };
   const exported = { id: "operation", name: "operation", exportName: "operation", exportKind: "named", kind: "function", typeFamily: null, type: null,
     typeParameters: [], heritage: [], members: [], signatures: [nativeSignature], documentation: null };
-  const bound = { sources: [{ id: "source", modules: [{ identity: module, types: [{ id: 0, kind: "unknown" }], imports: [], exports: [exported], roles: [] }], declarations: [] }], sourceRoles: [] };
+  const bound = { sources: [{ id: "source", modules: [{ identity: module, types: [{ id: 0, kind: "unknown" }], imports: [], exports: [exported], roles: [] }] }], sourceRoles: [] };
   const provided = parameters.filter(parameter => parameter.kind !== "rest").length;
   const mappings = parameters.map((parameter, position) => parameter.kind === "rest"
     ? { kind: "rest", parameter: position, arguments: [], passing: parameter.passing }
@@ -92,11 +92,8 @@ test("Libraries admits a raw guarantee once without publishing any premature sem
   const value = fixture();
   const result = admitGuarantees(value.bound, [value.statement], origin => origin === value.identity ? value.declaration : null);
   assert.equal(result.kind, "ok");
-  assert.equal(result.value.sources === value.bound.sources, true);
-  assert.equal(result.value.sourceRoles === value.bound.sourceRoles, true);
-  assert.equal(result.value.guarantees[0].statement === value.statement, true);
-  assert.deepEqual(Object.keys(result.value).sort(), ["guarantees", "sourceRoles", "sources"]);
-  assert.deepEqual(result.value.guarantees.map(row => row.declaration), [value.declaration]);
+  assert.equal(result.value[0].statement === value.statement, true);
+  assert.deepEqual(result.value, [{ statement: value.statement, declaration: value.declaration }]);
 });
 
 test("late binding retains the complete endpoint request, provided count and selected semantic signature", () => {
