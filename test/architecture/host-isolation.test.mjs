@@ -609,7 +609,7 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
       ["old-backward", [["dataflow", "BackwardProblem, BlockState"], ["ir-mir", "MirTerminator"]],
         "export function read(problem: BackwardProblem<number>, term: MirTerminator, states: readonly BlockState<number>[]) { return problem.terminator(term, states); }", 2554],
       ["removed-program-proof-context", [["ir-program", "ProgramVerificationContext"]],
-        "export type Removed = ProgramVerificationContext;", 2305],
+        "export type Removed = ProgramVerificationContext;", 2724],
       ["removed-unpaid-seed", [["ir-types", "SeedTypeInterner"]],
         "export type Removed = SeedTypeInterner;", 2724],
       ["admit-table-without-work", [["ir-types", "AdmitTypeTable, TypeTable"]],
@@ -675,7 +675,7 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
     ];
     const positive = imports([
       ["ir-mir", "VerifyMir, MirBody, MirVerificationContext, MirTerminator"],
-      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SupportedProgramSchema, SignatureRecord"],
+      ["dataflow", "BackwardProblem, BlockState, DataflowAccount"], ["ir-program", "SupportedProgramSchema, SignatureRecord, PublishedBody"],
       ["ir-types", "AdmitTypeTable, TypeTableAdmissionStop, TypeTableAdmissionWork, TypePublicationWork, TypeTable, TypePublicationResult, SubstituteSignature, TypeInterner, BindingVector, TypeExpansionLimits"],
       ["ir-tir", "TypedBinding, TypedBindingElement, VerifyTir, VerifyTirModule, TirVerifierInput, TirModule, TirBody, TirSite, TirReadyReadAdmission"], ["libraries", "LibraryRoleVerificationContext"],
       ["ids", "LibraryExportIdentity, ModuleId, NodeId, BlockId, SigId"],
