@@ -51,6 +51,7 @@ export interface PreparedReferenceOrigins {
   readonly storedValue?: ReadStoredValue;
   readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
   readonly suspensions?: ReadonlyMap<BlockId, ReachedSuspension>;
+  readonly nativeAggregateWrites?: ReadonlyMap<BlockId, ReadonlySet<LocalId>>;
 }
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
@@ -539,7 +540,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   const join = (before: OriginsId, after: OriginsId) => joinOrigins(deps, values, before, after, admit);
   const visitSubjects = (value: OriginsId, visit: (subject: BoundProducerId) => DataflowStop | null): DataflowStop | null =>
     visitValueSubjects(deps, values.rows, value, visit);
-  const opaque = (state: CurrentValues, boundary: OpenBoundaryId): DataflowResult<CurrentValues> => {
+  const opaque = (state: CurrentValues, boundary: OpenBoundaryId, nativeWrites: ReadonlySet<number> | null): DataflowResult<CurrentValues> => {
     let present: OriginsId | null = null;
     let optional: OriginsId | null = null;
     const openContents = (): OriginsId | DataflowStop => {
@@ -578,6 +579,24 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     if (changed !== undefined && changed.kind !== "complete") return changed;
     let origins: OriginsId[] | null = null;
     let exposedCells: number[] | null = null;
+    const expose = (local: number): DataflowStop | null => {
+      const keep = chargeResultEntries(account, exposedCells === null ? 2 : 1);
+      if (keep !== null) return keep;
+      (exposedCells ??= []).push(local);
+      return null;
+    };
+    const widenLocal = (local: number, storage: TyId, previous: OriginsId): DataflowStop | null => {
+      const value = widen(storage, previous);
+      if (typeof value !== "number") return value;
+      if (value === previous) return null;
+      if (origins === null) {
+        const copy = chargeWork(account, state.origins.length) ?? chargeResultEntries(account, state.origins.length + 1);
+        if (copy !== null) return copy;
+        origins = [...state.origins];
+      }
+      origins[local] = value;
+      return null;
+    };
     for (let index = 0; index < cellSlots.length; index += 1) {
       const read = chargeWork(account, 2);
       if (read !== null) return read;
@@ -585,9 +604,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const cell = arena.cells[index];
       if (local === undefined || cell?.id !== index) return bodyFrontier("An affected cell retains its actual storage and contents.");
       if (cell.role.kind !== "static" && cell.role.kind !== "capture") continue;
-      const keep = chargeResultEntries(account, exposedCells === null ? 2 : 1);
-      if (keep !== null) return keep;
-      (exposedCells ??= []).push(local);
+      if (nativeWrites !== null && cell.role.kind === "capture") {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        if (nativeWrites.has(local)) continue;
+      }
+      const marked = expose(local);
+      if (marked !== null) return marked;
       let storage: TyId;
       if (cell.role.kind === "static") {
         const admission = chargeWork(account, 3);
@@ -609,15 +632,17 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
       if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) continue;
-      const value = widen(storage, previous);
-      if (typeof value !== "number") return value;
-      if (value === previous) continue;
-      if (origins === null) {
-        const copy = chargeWork(account, state.origins.length) ?? chargeResultEntries(account, state.origins.length + 1);
-        if (copy !== null) return copy;
-        origins = [...state.origins];
-      }
-      origins[local] = value;
+      const opened = widenLocal(local, storage, previous);
+      if (opened !== null) return opened;
+    }
+    if (nativeWrites !== null) for (const local of nativeWrites) {
+      const read = chargeWork(account, 3);
+      if (read !== null) return read;
+      const storage = input.mir.locals[local]?.storage;
+      const previous = state.origins[local];
+      if (storage === undefined || previous === undefined) return bodyFrontier("An opaque native aggregate write retains its actual local contents.");
+      const opened = expose(local) ?? widenLocal(local, storage, previous);
+      if (opened !== null) return opened;
     }
     const contents = exposedCells === null ? null : mergeContents(deps, state.contents, exposedCells, null);
     if (contents !== null && contents.kind !== "complete") return contents;
@@ -682,7 +707,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       : exposed.kind !== "complete" ? exposed : keepFields(state, exposed.value);
   };
   const transferAmbient = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    summary: Summary, readBoundary: ReadCallBoundary): DataflowResult<CurrentValues> => {
+    summary: Summary, readBoundary: ReadCallBoundary, nativeWrites: ReadonlySet<LocalId> | null): DataflowResult<CurrentValues> => {
     for (const source of summary.arena.boundaries) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -693,7 +718,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       if (retained !== null) return retained;
       const boundary = readBoundary({ owner: { kind: "summary", key: summary.key }, boundary: source.id });
       if (typeof boundary !== "number") return boundary;
-      return opaque(exposed.value, boundary);
+      return opaque(exposed.value, boundary, nativeWrites);
     }
     return { kind: "complete", value: state };
   };
@@ -1063,7 +1088,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (result.kind !== "value") return outgoing;
           const before = exposeCall(state, terminator);
           if (before.kind !== "complete") return outgoing;
-          const transferred = before.value.projected == null && tracked.size === 0 ? before : opaque(before.value, result.boundary);
+          const transferred = before.value.projected == null && tracked.size === 0 ? before : opaque(before.value, result.boundary, null);
           if (transferred.kind !== "complete") return outgoing;
           const next = writeImmediate(transferred.value, result.returned, null, null);
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, transferred.value, () => result.thrown);
@@ -1084,11 +1109,14 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,
           state.drives ?? null, receive, prepared?.driveExposures !== undefined);
         if (result.kind !== "complete") return outgoing;
-        const ambient = (state.projected != null || tracked.size !== 0) && selected.arena.boundaries.length !== 0;
+        const aggregateWrites = prepared?.nativeAggregateWrites;
+        if (aggregateWrites !== undefined && chargeWork(account, 1) !== null) return outgoing;
+        const nativeWrites = aggregateWrites?.get(block) ?? null;
+        const ambient = (state.projected != null || tracked.size !== 0 || nativeWrites !== null) && selected.arena.boundaries.length !== 0;
         const boundary = ambient || result.value.kind === "applied"
           ? transport?.forCall(block, terminator, selected, null) ?? noCallBoundary : noCallBoundary;
         if (typeof boundary !== "function") return outgoing;
-        const touched = ambient ? transferAmbient(state, terminator, selected, boundary) : null;
+        const touched = ambient ? transferAmbient(state, terminator, selected, boundary, nativeWrites) : null;
         if (touched !== null && touched.kind !== "complete") return outgoing;
         const beforeResult = touched?.value ?? state;
         if (result.value.kind === "applied") {

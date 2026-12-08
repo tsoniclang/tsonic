@@ -85,7 +85,7 @@ export interface HandleFormation {
 
 export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | HandleFormation;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
-export type ObserveCallOutput = (place: PlaceId) => DataflowStop | null;
+export type ObserveCallOutput = (place: PlaceId, effect: "initialize-on-return" | "native-aggregate-write") => DataflowStop | null;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
   return selected === least;
@@ -251,6 +251,11 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         || applied.callee.decision.api.declaration !== declaredEndpoint.declaration
         || applied.callee.decision.completion.signature !== callee.resolution.decision.completion.signature)
         return frontier(operation, "A declared receiver call must retain its actual bound method and selected receiver.");
+      if (applied.receiver.kind === "bound-place") {
+        if (operation.receiver.kind !== "place") return frontier(operation, "An in-place receiver requires its actual selected place.");
+        const tracked = observeOutput(operation.receiver.place, "native-aggregate-write");
+        if (tracked !== null) return tracked;
+      }
     }
   }
   if (operation.callee.kind === "body") for (let index = 0; index < operation.callee.captures.length; index += 1) {
@@ -345,13 +350,18 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" || selected.component !== null
         || selected.parameter !== index || selected.passing !== argument.passing || place?.base.kind !== "local"
         || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite" && argument.passing !== "byref-writeonly-must-init")
-        return frontier(operation, "BodyAnalysis requires the actual selected scalar by-reference transport for this call.");
+        return frontier(operation, "BodyAnalysis requires the actual selected by-reference transport for this call.");
       const kind = valueKind(deps, place.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;
-      if (kind !== "primitive") return frontier(operation, "A scalar by-reference call requires its actual primitive local storage.");
+      if (kind !== "primitive" && kind !== "native-aggregate")
+        return frontier(operation, "A native by-reference call requires its actual selected primitive or aggregate local storage.");
+      if (kind === "native-aggregate" && argument.passing !== "byref-readonly") {
+        const tracked = observeOutput(argument.place, "native-aggregate-write");
+        if (tracked !== null) return tracked;
+      }
       if (argument.passing === "byref-writeonly-must-init") {
-        const retained = observeOutput(argument.place);
+        const retained = observeOutput(argument.place, "initialize-on-return");
         if (retained !== null) return retained;
       }
     } else if (argument.passing !== "by-value") {

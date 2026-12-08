@@ -437,6 +437,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   staticSlot: StaticCalleeCells | null = null):
   DataflowResult<StorageAssignment & { readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean; readonly hasHandleCalls: boolean;
+    readonly nativeAggregateWrites: ReadonlyMap<BlockId, ReadonlySet<LocalId>> | null;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
     readonly immutableOperations: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "invoke" }>> | null;
     readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
@@ -455,6 +456,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
   let callOutputs: Map<BlockId, PlaceId[]> | null = null;
+  let nativeAggregateWrites: Map<BlockId, Set<LocalId>> | null = null;
   let hasValueCalls = false;
   let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
@@ -482,9 +484,22 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     if (known !== undefined) return { kind: "complete", value: known };
     const keep = chargeResultEntries(account, 1);
     if (keep !== null) return keep;
-    const answer = callSummary(deps, body, term, source, place => {
+    const answer = callSummary(deps, body, term, source, (place, effect) => {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
+      if (effect === "native-aggregate-write") {
+        const read = chargeWork(account, 3);
+        if (read !== null) return read;
+        const base = body.places[place]?.base;
+        if (base?.kind !== "local") return bodyFrontier("An opaque native aggregate write requires its actual local place.");
+        const writes = nativeAggregateWrites?.get(block);
+        if (writes?.has(base.local) === true) return null;
+        const keep = chargeResultEntries(account, writes !== undefined ? 1 : nativeAggregateWrites === null ? 3 : 2);
+        if (keep !== null) return keep;
+        if (writes === undefined) (nativeAggregateWrites ??= new Map()).set(block, new Set([base.local]));
+        else writes.add(base.local);
+        return null;
+      }
       const outputs = callOutputs?.get(block);
       const retained = chargeResultEntries(account, outputs !== undefined ? 1 : callOutputs === null ? 3 : 2);
       if (retained !== null) return retained;
@@ -703,7 +718,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     const keep = chargeResultEntries(account, 2);
     if (keep !== null) return keep;
     return { kind: "complete", value: { kind: "reached", entry: reached.value.entry, reachable: reached.value.reachable,
-      error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations,
+      error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations, nativeAggregateWrites,
       assign: awaited => {
         const original = accountFailure(account);
         if (original !== null) return original;
@@ -715,5 +730,6 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { kind: "assigned", entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, classes, immutableOperations } };
+  return { kind: "complete", value: { kind: "assigned", entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, hasHandleCalls, arrays, classes,
+    immutableOperations, nativeAggregateWrites } };
 }

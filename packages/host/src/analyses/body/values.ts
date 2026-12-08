@@ -204,11 +204,11 @@ type InlineProduct = Extract<TypeTerm, { readonly kind: "tuple" | "fixed-array" 
 type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
 
 type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
-  | "primitive-sum" | "reference-sum" | "opaque-input" | "handle" | OriginFreeProduct | null;
+  | "primitive-sum" | "reference-sum" | "native-aggregate" | "opaque-input" | "handle" | OriginFreeProduct | null;
 
 export function hasValueOrigins(kind: ValueKind): boolean {
   return kind === "reference" || kind === "array-reference" || kind === "reference-optional"
-    || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum" || kind === "opaque-input" || kind === "handle";
+    || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum" || kind === "native-aggregate" || kind === "opaque-input" || kind === "handle";
 }
 
 export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
@@ -296,7 +296,7 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
     const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
     if (holding.kind !== "complete") return null;
     if (holding.value === "by-reference") return "reference";
-    if (holding.value === "in-place") return "opaque-input";
+    if (holding.value === "in-place") return "native-aggregate";
   }
   if (term.kind === "optional") {
     const domain = optionalValueDomainOf(term, read);

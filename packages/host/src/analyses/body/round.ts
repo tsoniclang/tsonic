@@ -1138,7 +1138,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return bound;
   };
   const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || createdUnwinds !== null
-    || suspensions !== null || immutableOperations !== null || formedHandles !== null;
+    || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
   const tracksDrives = (receivesHandles || formsDeferred) && suspensions !== null;
@@ -1146,6 +1146,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath, storedValue } : {}),
+      ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
   const localSubjects = boundProducers.length - firstLocalBound;
