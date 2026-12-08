@@ -280,7 +280,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     if (kind === null && local.source !== null && (local.role.kind === "capture" ||
       local.source.body === tir.body && (local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"))) {
-      const formal = deps.sourceObjectHolding(account, local.source, local.storage);
+      const formal = deps.sourceObjectHolding(account, input.execution.instance, local.source, local.storage);
       if (formal.kind !== "complete") return formal;
       if (formal.value !== null) {
         if (local.role.kind === "parameter") {

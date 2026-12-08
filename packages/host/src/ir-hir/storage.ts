@@ -320,19 +320,20 @@ function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read
   return null;
 }
 
-export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = (body, local, storage, read) => {
+export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = (body, local, storage, read, admitsAppliedStorage) => {
   if (!read.admit(3, 0) || local.body !== body.body) return false;
   const row = body.locals[local.local];
-  if (row?.id !== local.local || row.checkerSlot.kind !== "available" || row.checkerSlot.value !== storage) return false;
-  const annotation = formalObjectAnnotation(body, row, storage, read);
+  if (row?.id !== local.local || row.checkerSlot.kind !== "available") return false;
+  const original = row.checkerSlot.value;
+  const annotation = formalObjectAnnotation(body, row, original, read);
   if (annotation === null || !read.admit(2, 0) || !ordinaryObjectRepresentation(annotation.tsonic.core)) return false;
-  const term = read.typeOf(storage);
-  return visitNominalInstanceDeclarations<never>(term, work => read.admit(work, 0) ? null : false, owner => {
+  const term = read.typeOf(original);
+  return term !== undefined && visitNominalInstanceDeclarations<never>(term, work => read.admit(work, 0) ? null : false, owner => {
     const declaration = read.itemOf(owner);
     if (declaration?.kind !== "InterfaceDeclaration") return false;
     const actual = declaration.tsonic.definition;
     return read.admit(actual.length, 0) && actual === owner && ordinaryObjectRepresentation(declaration.tsonic.core);
-  });
+  }) && (original === storage || admitsAppliedStorage(term));
 };
 
 function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,

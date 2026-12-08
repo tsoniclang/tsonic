@@ -6,7 +6,7 @@ import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
-    "analyzeHostProgram", "compilePreparedTarget", "createCheckerExtensions", "hostDiagnosticCode", "importPreparationOf", "prepareImports",
+    "analyzeHostProgram", "compilePreparedTarget", "createCheckerExtensions", "hostDiagnosticCode", "importPreparationOf", "instanceKey", "prepareImports",
   ]);
   await assert.rejects(import("@tsonic/host/dist/pipeline/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
   const fixtures = await loadFrontFixture();
@@ -54,7 +54,8 @@ test("the Host package prepares source and hands off only the completed selected
       assert.equal(calls.length, 1);
       const [terminator] = calls;
       assert.equal(terminator.callee.kind, "direct");
-      const add = actual.bodies.find(row => row.kind === "selected" && row.instance.body === terminator.callee.resolution.activation.body);
+      const activation = host.instanceKey(terminator.callee.resolution.activation);
+      const add = actual.bodies.find(row => row.kind === "selected" && host.instanceKey(row.instance) === activation);
       const signature = program.index.types.signatures[add.tir.signature];
       assert.deepEqual(signature.parameters.map(formal => program.index.types.terms[formal.type].primitive), ["int32", "int32"]);
       assert.equal(program.index.types.terms[body.mir.result].primitive, "int32");

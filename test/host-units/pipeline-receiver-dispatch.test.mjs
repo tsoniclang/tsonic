@@ -16,6 +16,62 @@ import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { conditionRefusal } from "./fixtures/facts-verification.mjs";
 
+test("specialized interface formals keep the reference of their own applied local", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Box<T> { value:T; }
+    function pick<T>(box:Box<T>, value:T):T { box; return value; }
+    export function chooseBoolean(box:Box<boolean>, value:boolean):boolean { return pick(box, value); }
+    export function chooseDouble(box:Box<number>, value:number):number { return pick(box, value); }
+  `, ["chooseBoolean", "chooseDouble"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" } } };
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const chapter = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [box, pick] = chapter.tree.statements.nodes;
+  const original = pipelineWiring.bodyAnalysis.analyzeBodyRound;
+  const applied = new Map();
+  try {
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, round) => {
+      if (round.tir.body === pick.tsonic.body) {
+        const instance = round.execution.instance;
+        const formal = round.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0);
+        const carrier = deps.typeOf(formal.storage);
+        assert.equal(carrier.kind, "declared");
+        assert.equal(carrier.definition, box.tsonic.definition);
+        const argument = deps.typeOf(carrier.arguments[0]);
+        assert.equal(argument.kind, "primitive");
+        applied.set(argument.primitive, { instance, formal, holding: deps.sourceObjectHolding });
+      }
+      return original(deps, round);
+    };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  } finally {
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = original;
+  }
+  assert.deepEqual([...applied.keys()].sort(), ["bool", "float64"]);
+  const left = applied.get("bool");
+  const right = applied.get("float64");
+  assert.deepEqual(left.formal.source, right.formal.source);
+  assert.notEqual(left.formal.storage, right.formal.storage);
+  for (const [selected, peer] of [[left, right], [right, left]]) {
+    const { holding, instance, formal } = selected;
+    const account = createAccount(input.limits.dataflow);
+    assert.deepEqual(holding(account, instance, formal.source, formal.storage), { kind: "complete", value: "reference" });
+    assert.deepEqual(holding(createAccount(input.limits.dataflow), peer.instance, formal.source, formal.storage), { kind: "complete", value: null });
+    const { work, entries } = InvocationAccount.stateOf(account);
+    assert.deepEqual(holding(createAccount({ ...input.limits.dataflow, maximumWork: work, maximumResultEntries: entries }),
+      instance, formal.source, formal.storage), { kind: "complete", value: "reference" });
+    for (let maximumWork = 0; maximumWork < work; maximumWork += 1) {
+      const cut = createAccount({ ...input.limits.dataflow, maximumWork });
+      const refusal = holding(cut, instance, formal.source, formal.storage);
+      assert.equal(refusal === accountFailure(cut), true);
+      assert.equal(holding(cut, instance, formal.source, formal.storage) === refusal, true);
+    }
+  }
+});
+
 async function captureDispatch() {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

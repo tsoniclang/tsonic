@@ -3865,17 +3865,20 @@ test("called static reads bind the complete declaration identity and preserve th
   assert.equal(borrowed.role.kind, "static");
   const direct = facts.arena.cells.filter(cell => cell.role.kind === "static");
   assert.equal(direct.filter(cell => cell.role.declaration.definition === borrowed.role.declaration.definition).length, 1);
-  const run = (account, admit = () => null, declared = direct, overrides = {}) => staticCallInventory({
+  const run = (account, admit = () => null, declared = direct, overrides = {}, observe = () => {}) => staticCallInventory({
     account, types: index.types, typeOf: type => index.types.terms[type], staticTypeOf: () => index.types.terms.findIndex(type =>
       type.kind === "primitive" && type.primitive === "bool"), ...overrides,
   }, { tir: actual.tir, mir: actual.mir }, declared,
-  actual.tir.captures.filter(capture => capture.capture === "captured-location").length, admit);
+  actual.tir.captures.filter(capture => capture.capture === "captured-location").length, admit, observe);
   const exact = createAccount(limits);
-  const current = run(exact);
+  const readRoles = [];
+  const current = run(exact, undefined, undefined, undefined, role => { readRoles.push(role); });
   assert.equal(current.kind, "complete");
   const view = current.value;
   assert.equal(view.include(source), null);
   assert.equal(view.include(source), null);
+  assert.equal(readRoles.length, source.arena.cells.length);
+  assert.equal(readRoles.every((role, position) => role === source.arena.cells[position].role), true);
   assert.deepEqual(view.additional, []);
   const expected = direct.find(cell => cell.role.declaration.definition === borrowed.role.declaration.definition).id;
   assert.equal(view.cellOf(source, borrowed.id), expected);

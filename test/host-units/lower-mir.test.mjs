@@ -3336,7 +3336,8 @@ test("place argument input defects do not select a value conversion, missing loc
 test("call frontiers and mismatched selected inputs never invent a callee, receiver or parameter", () => {
   const cases = [
     ["nonexecuting", node => { node.tsonic = { role: "declaration-name-expression" }; }, true, "a nonexecuting declaration name in an executable call"],
-    ["operation", node => { node.tsonic.operation = { kind: "decided", decision: typedOperation(plus("int32", T.int32)) }; }, false, "a call with a selected operation"],
+    ["operation-on-body-call", node => { node.tsonic.operation = { kind: "decided", decision: typedOperation(plus("int32", T.int32)) }; }, true,
+      "a selected source operation requires its actual direct bodyless call"],
     ["deferred", node => { node.tsonic.application = { kind: "deferred", deferred: { invocation: { rule: "embed", input: null }, result: T.int32 } }; }, true, "a deferred call application"],
     ["crossed-static-qualifier", node => {
       node.tsonic.application.decision.receiver = { node: node.expression.id, sequenceTerminal: null };

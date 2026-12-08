@@ -1,4 +1,5 @@
 export { hostDiagnosticCode } from "../diag/index.js";
+export { instanceKey } from "../ir-types/index.js";
 export { analyzeHostProgram, createCheckerExtensions, importPreparationOf, prepareImports } from "../pipeline/index.js";
 export { compilePreparedTarget } from "./handoff.js";
 export type { CompilerLimits, HostAnalysisInputs, HostAnalysisResult, PreparedAnalysisSnapshot } from "../pipeline/contract.js";

@@ -3521,7 +3521,8 @@ test("applied field reads follow the actual forwarded object rather than the cal
     pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, round) => {
       if (round.tir.params.length === 2 && round.tir.root.statements.nodes.length === 1) {
         const local = round.mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 1);
-        witness = { ...local, sourceObjectHolding: deps.sourceObjectHolding, scalar: deps.signatureOf(round.tir.signature).result };
+        witness = { ...local, instance: round.execution.instance, sourceObjectHolding: deps.sourceObjectHolding,
+          scalar: deps.signatureOf(round.tir.signature).result };
       }
       return original(deps, round);
     };
@@ -3560,18 +3561,18 @@ test("applied field reads follow the actual forwarded object rather than the cal
     assert.deepEqual(source.local, caller.tir.params[actual].tsonic.local);
   }
   assert.equal(witness !== null, true);
-  const { sourceObjectHolding, source, storage, scalar } = witness;
+  const { sourceObjectHolding, instance, source, storage, scalar } = witness;
   const limits = input.limits.dataflow;
   const account = createAccount(limits);
-  assert.deepEqual(sourceObjectHolding(account, source, storage), { kind: "complete", value: "reference" });
+  assert.deepEqual(sourceObjectHolding(account, instance, source, storage), { kind: "complete", value: "reference" });
   const { work } = InvocationAccount.stateOf(account);
-  assert.deepEqual(sourceObjectHolding(createAccount({ ...limits, maximumWork: work }), source, storage), { kind: "complete", value: "reference" });
-  assert.deepEqual(sourceObjectHolding(createAccount(limits), source, scalar), { kind: "complete", value: null });
+  assert.deepEqual(sourceObjectHolding(createAccount({ ...limits, maximumWork: work }), instance, source, storage), { kind: "complete", value: "reference" });
+  assert.deepEqual(sourceObjectHolding(createAccount(limits), instance, source, scalar), { kind: "complete", value: null });
   for (let maximumWork = 0; maximumWork < work; maximumWork += 1) {
     const cut = createAccount({ ...limits, maximumWork });
-    const refusal = sourceObjectHolding(cut, source, storage);
+    const refusal = sourceObjectHolding(cut, instance, source, storage);
     assert.equal(refusal === accountFailure(cut), true);
-    assert.equal(sourceObjectHolding(cut, source, storage) === refusal, true);
+    assert.equal(sourceObjectHolding(cut, instance, source, storage) === refusal, true);
   }
 });
 

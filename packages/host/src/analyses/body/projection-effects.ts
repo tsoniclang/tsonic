@@ -410,7 +410,7 @@ function sourceCopyHolding(deps: BodyRoundDeps, input: BodyRoundInput, source: (
   const identity = chargeWork(account, 1 + binding.body.length + earlier.source.body.length);
   if (identity !== null) return identity;
   if (binding.body !== earlier.source.body || binding.local !== earlier.source.local) return { kind: "complete", value: null };
-  if (earlier.role.kind !== "exception") return deps.sourceObjectHolding(account, earlier.source, earlier.storage);
+  if (earlier.role.kind !== "exception") return deps.sourceObjectHolding(account, input.execution.instance, earlier.source, earlier.storage);
   const caught = caughtValueKind(deps, input, earlier);
   return caught !== null && typeof caught !== "string" ? caught : { kind: "complete", value: caught };
 }
@@ -493,7 +493,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const stop = accountFailure(account);
       if (stop !== null) return stop;
       if (value === null && formal.local !== null && formal.local.body === tir.body) {
-        const holding = deps.sourceObjectHolding(account, formal.local, place.storage);
+        const holding = deps.sourceObjectHolding(account, input.execution.instance, formal.local, place.storage);
         if (holding.kind !== "complete") return holding;
         value = holding.value;
       }

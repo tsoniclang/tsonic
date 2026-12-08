@@ -10,8 +10,8 @@ import type { BodyObservations, ParameterSlot, Summary,
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { TirBody } from "../ir-tir/contract.js";
-import type { BodyInstance, Execution } from "../ir-types/contract.js";
-import { executionKey, instanceKey, internType, nativeCarrierHoldingOf, readSignature, readType, viewTypes } from "../ir-types/index.js";
+import type { BodyInstance, Execution, TypeTerm } from "../ir-types/contract.js";
+import { executionKey, instanceKey, internType, nativeCarrierHoldingOf, readSignature, readType, sameNominalInstanceOwner, viewTypes } from "../ir-types/index.js";
 import type { Query, QueryRefusal } from "../query/contract.js";
 import type { ConvergenceMember, DeclaredSummaryInput } from "../summaries/contract.js";
 import type { ConstantRecord, ProgramInitialization } from "../ir-program/contract.js";
@@ -375,7 +375,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             }
             return { kind: "complete", value: null };
           },
-          sourceObjectHolding: (account, local, storage) => {
+          sourceObjectHolding: (account, instance, local, storage) => {
             const admitted = chargeWork(account, 1 + local.body.length);
             if (admitted !== null) return admitted;
             const body = sources.bodies.get(local.body);
@@ -395,8 +395,23 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
                 return reference === null ? null : sources.nodeOf(reference);
               }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
             };
-            const holding = inputs.snapshot.nativeFacts.interfaceReferenceView === "preserve-reference"
-              && checkedInterfaceFormalOf(body, local, storage, read) ? "reference" : checkedSourceObjectHoldingOf(body, local, storage, read);
+            const admitsAppliedStorage = (original: TypeTerm): boolean => {
+              if (chargeWork(account, 2 + local.body.length) !== null
+                || instance.body !== local.body || instance.bindings.kind !== "instantiated"
+                || admitArtifactIdentity(instance.bindings, account) !== null) return false;
+              const applied = typed.bodies.get(instanceKey(instance));
+              if (chargeWork(account, 4) !== null) return false;
+              const formal = applied?.locals[local.local];
+              if (formal?.id !== local.local || formal.role !== "parameter" || formal.storage !== storage) return false;
+              return sameNominalInstanceOwner(original, readType(source.types, storage),
+                cost => chargeWork(account, cost)) === true;
+            };
+            if (inputs.snapshot.nativeFacts.interfaceReferenceView === "preserve-reference"
+              && checkedInterfaceFormalOf(body, local, storage, read, admitsAppliedStorage))
+              return { kind: "complete", value: "reference" };
+            const interfaceStop = accountFailure(account);
+            if (interfaceStop !== null) return interfaceStop;
+            const holding = checkedSourceObjectHoldingOf(body, local, storage, read);
             return accountFailure(account) ?? { kind: "complete", value: holding };
           },
           sourceCallResultOf: (meter, callee) => {

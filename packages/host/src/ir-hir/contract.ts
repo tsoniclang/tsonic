@@ -4283,7 +4283,7 @@ export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, stor
 ) => "reference" | "reference-optional" | null;
 
 export type CheckedInterfaceFormalOf = (body: HirBody, local: LocalRef, storage: TyId,
-  read: CheckedSourceObjectRead,
+  read: CheckedSourceObjectRead, admitsAppliedStorage: (original: TypeTerm) => boolean,
 ) => boolean;
 
 export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirCallableEndpoint, result: TyId,
