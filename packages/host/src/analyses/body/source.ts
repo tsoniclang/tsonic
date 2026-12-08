@@ -5,7 +5,7 @@ import { bodyOccurrenceSlots, readChapterSyntaxSlot, tirBodySyntaxOf } from "../
 import type { TirApplication, TirBody, TirSyntaxOccurrence, TirTypedSyntax } from "../../ir-tir/contract.js";
 
 export function selectedSourceApplication(syntax: TirSyntaxOccurrence | undefined): TirApplication | null {
-  const phase = syntax?.kind === "CallExpression" ? syntax.tsonic : null;
+  const phase = syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression" ? syntax.tsonic : null;
   const application = phase != null && "application" in phase ? phase.application : null;
   return application?.kind === "decided" ? application.decision : null;
 }

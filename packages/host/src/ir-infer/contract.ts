@@ -300,7 +300,7 @@ interface ConstructionLexicalTarget {
 
 export type ConstructionTarget = ConstructionLexicalTarget & (
   | { readonly kind: "implicit" }
-  | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
+  | { readonly kind: "declared" | "native"; readonly endpoint: HirCallableEndpoint;
       readonly request: SignatureRequest; readonly signature: Signature }
 );
 

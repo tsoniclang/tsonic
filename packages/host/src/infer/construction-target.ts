@@ -265,6 +265,10 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
         return callerDefect(PORT, "an implicit constructor requires its actual class anchor");
       declaringClass = original.owner;
     } else return callerDefect(PORT, "a class construction requires a written constructor or its implicit class anchor");
+    const provider = written?.tsonic.core.provider;
+    const native = provider?.kind === "available" && provider.value === original.owner;
+    if (native && (checked.action.kind !== "allocation" || declaringClass !== selection.targetClass.owner))
+      return notInferredYet(PORT, "a bodyless native constructor without its own allocation", origin);
     let receiver = selection.instance;
     if (checked.action.kind === "allocation" && written !== null && declaringClass === selection.targetClass.owner && operands.length !== 0) {
       const admitted = admit(2, 0);
@@ -325,6 +329,8 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
         if (endpoint.signature !== selection.originalSignature) continue;
         if (endpoint.declaration !== original.owner)
           return callerDefect(PORT, "an original constructor endpoint belongs to its actual declaration");
+        if (native && (endpoint.role !== "api-signature" || endpoint.body !== null))
+          return callerDefect(PORT, "a native constructor must retain its actual bodyless declared endpoint");
         const prepared = admit(1 + original.owner.length, 3);
         if (prepared !== null) return stopped(prepared);
         const request: SignatureRequest = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal,
@@ -338,7 +344,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
             || readSignature(deps.types, answer.value.id) !== answer.value)
             return callerDefect(PORT, "the original constructor requires its actual completed lexical signature");
           const retained = admit(1, 1);
-          return retained === null ? complete({ kind: "declared", instance, receiver, owner: original, bindings, inherited: inherited ?? noInheritedConstructors,
+          return retained === null ? complete({ kind: native ? "native" : "declared", instance, receiver, owner: original, bindings, inherited: inherited ?? noInheritedConstructors,
             endpoint, request, signature: answer.value }) : stopped(retained);
         });
       }

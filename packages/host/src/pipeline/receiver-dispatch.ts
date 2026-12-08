@@ -1,4 +1,4 @@
-import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
+import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { UnitRequest } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
@@ -137,7 +137,7 @@ export interface DispatchQueries {
   readonly membersOf: (type: TyId) => DataflowResult<MemberInventory>;
   readonly heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>;
   readonly classInterfaceOf: (request: ClassInterfaceRequest) => DataflowResult<ClassInterface>;
-  readonly signatureOf: (request: SignatureRequest) => DataflowResult<Signature>;
+  readonly signatureOf: (request: SignatureRequest) => { readonly kind: "complete"; readonly value: Signature } | CallerRefusal;
 }
 
 export interface DispatchDeps {
@@ -182,6 +182,7 @@ function placedAllocation(account: DataflowAccount, original: NewExpression<Chec
   if (reached === null) return { kind: "complete", value: null };
   const owner = reached.targetClass.owner;
   const phase = typed.tsonic;
+  if (!("classConstruction" in phase)) return { kind: "complete", value: null };
   const { decision, receiver } = phase.classConstruction;
   if (decision.execution.kind !== "allocation") return { kind: "complete", value: null };
   const selected = decision.selection;

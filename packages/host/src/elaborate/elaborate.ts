@@ -852,6 +852,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
     } else if (constraint.kind === "construct") {
       const node = nodes[position];
+      if (node?.kind === "NewExpression" && decision.kind === "call") {
+        const paid = admitTypePublicationStep(deps.typeWork, 1, 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+        if (applications[position] !== undefined || constructions?.has(position) === true || decision.operation !== null
+          || decision.application.api.role !== "api-signature" || decision.application.api.body !== null
+          || deps.signatureOf(decision.application.completion.signature).kind !== "construct")
+          return callerDefect("a native construction needs its one actual placed bodyless constructor", origin);
+        applications[position] = { kind: "decided", decision: decision.application };
+        calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+        continue;
+      }
       if (decision.kind !== "construct" || constructions?.has(position) === true
         || node?.kind !== "NewExpression" && (node?.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword")
         || (node.kind === "NewExpression") !== (decision.construction.execution.kind === "allocation"))
@@ -2506,8 +2517,29 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         }
         if (node.kind === "NewExpression" || node.expression.kind === "SuperKeyword") {
           const decision = constructions?.get(position);
-          if (decision === undefined) return callerDefect("a construction expression has no solved construction", node.origin);
-          if (building) return buildConstruction(node, position, decision);
+          if (decision === undefined) {
+            const selected = applications[position];
+            if (node.kind !== "NewExpression" || selected?.kind !== "decided" || selected.forwarding !== undefined
+              || selected.decision.api.role !== "api-signature" || selected.decision.api.body !== null
+              || deps.signatureOf(selected.decision.completion.signature).kind !== "construct")
+              return callerDefect("a construction expression has no solved construction", node.origin);
+            if (building) {
+              const paid = admitTypePublicationStep(deps.typeWork, 1, 4);
+              if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+              const applied = elaborateSelectedCall(deps, selected.decision, instance.bindings,
+                { target: { kind: "ordinary", qualifier: null }, argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+              if (applied.kind === "refused") return applied;
+              const typeArguments = buildTypeArguments(node.typeArguments);
+              if (typeArguments.kind === "refused") return typeArguments;
+              read.applications.add(position);
+              expressions[position] = { ...header(node), kind: "NewExpression", expression: expressionOf(node.expression),
+                typeArguments: typeArguments.value,
+                arguments: node.arguments === null ? null : buildArguments(node, node.arguments, selected.decision.parameters.at(-1), false),
+                tsonic: { ...valueOf(position, selected.decision.result, node.origin), operation: null,
+                  application: { kind: "decided", decision: applied.value } } };
+              return;
+            }
+          } else if (building) return buildConstruction(node, position, decision);
           const arguments_ = node.arguments;
           if (arguments_ !== null) for (let at = arguments_.nodes.length - 1; at >= 0; at -= 1) {
             const argument = requirePresent(arguments_.nodes[at], failure("caller defect", "a construction argument list contains a hole", node.origin));

@@ -14,6 +14,24 @@ import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
 import { checkVoidConsumer, finishVoidConsumer, writeOperation } from "./operations.js";
 
+export function enterNativeConstruction(lowering: Lowering, node: NewExpression<TypedPhase>, selected: TypedApplication): boolean {
+  const application = selected.application.kind === "decided" ? selected.application.decision : null;
+  if (application === null || "kind" in application || application.receiver !== null || application.callee.activation !== null
+    || application.callee.decision.api.role !== "api-signature" || selected.operation !== null)
+    return callerDefect("a native construction retains its actual declared endpoint", node.origin);
+  const decision = application.callee.decision;
+  const signature = lowering.signatureOf(decision.completion.signature);
+  const carrier = lowering.typeOf(decision.result);
+  const qualifier = unparenthesizedExpression<TypedPhase>(node.expression);
+  if (signature.kind !== "construct" || signature.result !== decision.result || carrier.kind !== "declared"
+    || carrier.facet !== "instance" || qualifier.kind !== "Identifier" || qualifier.tsonic.role !== "value"
+    || qualifier.tsonic.resolution.kind !== "definition" || qualifier.tsonic.resolution.definition !== carrier.definition)
+    return callerDefect("a native construction retains the actual declared class and constructor result", node.origin);
+  const transport = { arguments: application.arguments, parameters: decision.parameters, signature: signature.id };
+  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee });
+  return scheduleCallArguments(lowering, node, transport, signature, node.arguments?.nodes);
+}
+
 export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication, location?: NativeResultLocation): boolean {
   if (selected.application.kind !== "decided") return callerDefect("a deferred call application", node.origin);
   const application = selected.application.decision;

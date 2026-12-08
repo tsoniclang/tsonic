@@ -16,7 +16,7 @@ import { callerDefect, checkDemand, executingValue, failure, localFromSource, no
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
-import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
+import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
@@ -689,7 +689,8 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "AwaitExpression": case "YieldExpression": return enterSuspension(lowering, node, value);
     case "NewExpression": {
       value(lowering, node.tsonic, node);
-      return beginConstruction(lowering, node, node.tsonic.classConstruction);
+      return "classConstruction" in node.tsonic ? beginConstruction(lowering, node, node.tsonic.classConstruction)
+        : enterNativeConstruction(lowering, node, node.tsonic);
     }
     case "CallExpression": {
       const selected = node.tsonic;

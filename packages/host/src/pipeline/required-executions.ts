@@ -1,5 +1,5 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
@@ -212,7 +212,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const key: SummaryKey = { kind: "declared", execution };
     const stop = admitSummaryIdentity(key, account);
     if (stop !== null) return null;
-    const actual = readDeclared(request);
+    const construction = signature.kind === "construct" ? dispatchQueries.signatureOf(request) : null;
+    if (construction?.kind === "refused") {
+      refuseAccount(account, construction);
+      return null;
+    }
+    const actual = construction === null ? readDeclared(request) : construction.value;
     if (actual !== signature) return fail("A declared execution must borrow its actual completed Decls signature.");
     const identity = summaryKey(key);
     const previous = declaredOf(identity);
@@ -501,12 +506,15 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
       const original = sources.nodeOf({ kind: "body", value: at });
-      if (original?.kind !== "CallExpression" || original.tsonic.application.kind !== "available") return null;
+      if ((original?.kind !== "CallExpression" && original?.kind !== "NewExpression") || original.tsonic.application.kind !== "available") return null;
       const captured = original.tsonic.application.value;
       const decision = callee.decision;
       const activation = callee.activation;
-      if (captured.kind !== "call"
-        || (activation === null ? decision.api.body !== null : activation.body !== decision.api.body)) return null;
+      const construction = original.kind === "NewExpression";
+      if (construction ? captured.kind !== "construct" || captured.selection?.originalOwner.owner !== decision.api.declaration
+        || captured.selection.originalSignature !== decision.api.signature || captured.receiver !== null || activation !== null
+        : captured.kind !== "call") return null;
+      if (activation === null ? decision.api.body !== null : activation.body !== decision.api.body) return null;
       let callKind: "ordinary" | "bound-method" = "ordinary";
       if (captured.receiver !== null && typedCall !== null && "application" in typedCall.tsonic && typedCall.tsonic.application.kind === "decided") {
         const selected = typedCall.tsonic.application.decision;
@@ -552,7 +560,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (signatureRead !== null) return null;
       const checked = sources.bodies.get(body.body);
       const list = captured.candidates.kind === "available" ? checked?.candidateLists[captured.candidates.value] : undefined;
-      const offers = decision.advertised.declaration !== decision.api.declaration && (captured.authoredOffers?.declarations.length ?? 0) > 1
+      const offers = captured.kind === "call" && decision.advertised.declaration !== decision.api.declaration && (captured.authoredOffers?.declarations.length ?? 0) > 1
         ? captured.authoredOffers : null;
       if (offers !== null && (!Number.isSafeInteger(decision.candidate) || decision.candidate < 0 || Object.is(decision.candidate, -0))) return null;
       if (offers !== null && chargeWork(account, 1) !== null) return null;
@@ -562,10 +570,17 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         || ("ordinal" in matched ? matched.ordinal !== decision.candidate : matched.signature !== decision.advertised.signature)
         || activation !== null && (activation.bindings.kind !== "instantiated" || activation.bindings.bindings !== decision.implementationBindings)) return null;
       const signature = readSignature(source.types, decision.completion.signature);
+      if (construction) {
+        const nativeRead = chargeWork(account, 1 + decision.api.declaration.length);
+        if (nativeRead !== null) return null;
+        if (signature.result !== decision.result || source.nativeSignatureOf?.(decision.api.declaration) == null)
+          return fail("A native construction retains its actual qualified provider signature and result.");
+      }
       if (activation !== null && sources.bodies.get(activation.body)?.owner !== decision.api.declaration || signature.declaration !== decision.api.declaration
-        || signature.parameters.length !== decision.parameters.length || signature.receiver !== null)
+        || signature.parameters.length !== decision.parameters.length || signature.receiver !== null || construction !== (signature.kind === "construct"))
         return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
-      const select = typedCall === null || activation === null ? null : formalInputAt(at, original, typedCall, callee, signature);
+      const select = original.kind !== "CallExpression" || typedCall === null || activation === null ? null
+        : formalInputAt(at, original, typedCall, callee, signature);
       const selection = providedAt(account, captured, decision, signature, select);
       if (selection === null || "kind" in selection) return null;
       const provided = selection.count;

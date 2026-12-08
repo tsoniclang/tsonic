@@ -5,8 +5,8 @@ import type { BindingVector } from "../ir-types/contract.js";
 import type { ClassConstructionOf, ConstructionPlacementRead, VisitConstructionPlacements } from "./contract.js";
 
 export const classConstructionOf: ClassConstructionOf = node => {
-  if (node?.kind === "NewExpression") return node.tsonic.classConstruction;
-  if (node?.kind === "CallExpression" && "classConstruction" in node.tsonic) return node.tsonic.classConstruction;
+  if ((node?.kind === "NewExpression" || node?.kind === "CallExpression") && "classConstruction" in node.tsonic)
+    return node.tsonic.classConstruction;
   return null;
 };
 

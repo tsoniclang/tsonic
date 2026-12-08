@@ -720,7 +720,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, sele
     NamespaceExport: holdPhase,
     NamespaceExportDeclaration: holdPhase,
     NamespaceImport: holdPhase,
-    NewExpression: value => prepareTypedClassConstruction(scan, value, at + ".NewExpression.tsonic", selected),
+    NewExpression: value => "classConstruction" in value
+      ? prepareTypedClassConstruction(scan, value, at + ".NewExpression.tsonic", selected)
+      : prepareTypedApplication(scan, value, at + ".NewExpression.tsonic", scan.replay),
     NoSubstitutionTemplateLiteral: value => prepareString(scan, value, at + ".NoSubstitutionTemplateLiteral.tsonic"),
     NonNullExpression: value => prepareValueOccurrence(scan, value, at + ".NonNullExpression.tsonic"),
     NumericLiteral: value => prepareNumber(scan, value, at + ".NumericLiteral.tsonic"),

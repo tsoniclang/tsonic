@@ -657,7 +657,7 @@ export interface TypedPhase extends Phase {
   readonly PropertyAccessExpression: TypedMember;
   readonly ElementAccessExpression: TypedElement;
   readonly CallExpression: TypedCall;
-  readonly NewExpression: TypedClassConstruction;
+  readonly NewExpression: TypedClassConstruction | TypedApplication;
   readonly MetaProperty: TypedValue;
   readonly NonNullExpression: TypedValueOccurrence;
   readonly SpreadElement: TypedSpread;

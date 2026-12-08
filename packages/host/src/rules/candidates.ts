@@ -852,7 +852,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
         const original = readSignature(types, selection.originalSignature);
         const owner = target.owner;
         if (owner.owner !== selection.originalOwner.owner || owner.node !== selection.originalOwner.node
-          || (target.kind === "declared" ? target.endpoint.signature !== input.selection.originalSignature
+          || (target.kind !== "implicit" ? target.endpoint.signature !== input.selection.originalSignature
             : original.declaration !== null))
           return callerDefect("construction requires its actual lexical constructor target", origin);
         const instance = readType(types, target.receiver);
@@ -882,11 +882,25 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           if (target.signature.kind !== "construct" || target.signature.declaration !== owner.owner
             || target.signature.result !== target.instance || target.signature.typeParameters.length !== 0)
             return callerDefect("a written constructor requires its actual completed lexical signature", origin);
-          const operands = admitTypePublicationStep(input.typeWork, 1, 1);
+          const operands = admitTypePublicationStep(input.typeWork, 1, target.kind === "native" ? 0 : 1);
           if (operands !== null) return refuseTypeConstruction(input.typeWork, operands, origin, input.unit);
           const parameters = yield* mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
-            occurrence, origin, application.arguments, input, input, "constructor");
+            occurrence, origin, application.arguments, input, input, "constructor", target.kind === "native");
           if (parameters.kind === "refused") return parameters;
+          if (target.kind === "native") {
+            if (!allocation || target.endpoint.role !== "api-signature" || target.endpoint.body !== null
+              || inherited.length !== 0 || target.receiver !== target.instance)
+              return callerDefect("a selected native constructor must retain its own bodyless allocation", origin);
+            if (facts.allocationFailure !== "observable")
+              return notDecidedYet("the selected native constructor allocation failure", origin);
+            return { kind: "ok", diagnostics: [], value: { selectedCandidate: null,
+              bounds: destination === null ? [] : [{ contribution: input.contribution.key, variable: destination, kind: "producer",
+                value: { type: result, component: { kind: "body", value: occurrence }, category: { kind: "dynamic" },
+                  numeric: null, sum: null, nominal: null, pointer: null }, error: null }],
+              decision: { kind: "call", application: { candidate: 0, advertised: target.endpoint, api: target.endpoint,
+                bindings, implementationBindings: bindings, parameters: parameters.value, activation: null, result,
+                completion: { signature: target.signature.id, completion: result, yielded: null, sent: null } }, operation: null } } };
+          }
           invocation = { kind: "declared", instance: target.instance, receiver: target.receiver, owner, bindings, inherited,
             endpoint: target.endpoint, signature: target.signature.id, ordinal: target.request.ordinal, parameters: parameters.value };
         }

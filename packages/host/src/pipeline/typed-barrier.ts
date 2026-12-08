@@ -818,7 +818,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     reports.set(site, cut);
     return { kind: "refused", diagnostics: cut.diagnostics };
   };
-  const settleDispatch = <Value>(answer: RunResult<Value>): DataflowResult<Value> => {
+  const settleDispatch = <Value>(answer: RunResult<Value>): { readonly kind: "complete"; readonly value: Value } | QueryRefusal => {
     const shared = [typesRefusal(), productionRefusalOf()].filter(stop => stop !== null);
     if (shared.length !== 0) return answer.kind === "refused" ? refusal(answer, ...shared) : refusal(...shared);
     return answer.kind === "refused" ? answer : { kind: "complete", value: answer.value };

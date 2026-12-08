@@ -349,7 +349,7 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
     const ready = source();
     if (ready.kind !== "complete") return ready;
     const node = ready.value.get(statement.tir.node);
-    const plan = node?.kind === "NewExpression" ? node.tsonic.classConstruction : null;
+    const plan = node?.kind === "NewExpression" && "classConstruction" in node.tsonic ? node.tsonic.classConstruction : null;
     return { kind: "complete", value: plan?.decision.execution.kind === "allocation" && plan.receiver.storage === local.storage
       ? "reference" : null };
   }
