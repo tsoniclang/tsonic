@@ -85,7 +85,9 @@ test("MIR native array lowering reserves complete records before producing its g
     const lowered = lower(tir);
     assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
     const body = lowered.value;
-    const records = body.locals.length + body.constants.length + body.places.length
+    const ranges = body.blocks.filter(({ terminator }) => terminator.kind === "array-start" && terminator.range !== null);
+    assert.equal(ranges.length, tir === ranged ? 1 : 0);
+    const records = body.locals.length + body.constants.length + body.places.length + ranges.length
       + body.blocks.reduce((sum, block) => sum + 1 + block.statements.length, 0);
     const key = instanceKey({ body: tir.body, bindings: tir.bindings });
     const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
@@ -94,7 +96,9 @@ test("MIR native array lowering reserves complete records before producing its g
         site: { kind: "source", origin: tir.root.origin }, unit });
       assert.deepEqual(lower(tir, maximum), { kind: "refused", diagnostics: [diagnostic] }, `lowering records ${maximum}/${records}`);
     }
-    assert.deepEqual(lower(tir, records).value, body);
+    const exact = lower(tir, records);
+    assert.equal(exact.kind, "ok", `lowering exact records ${records}`);
+    assert.deepEqual(exact.value, body);
   }
 });
 

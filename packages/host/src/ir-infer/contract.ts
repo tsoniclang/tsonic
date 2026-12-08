@@ -1190,6 +1190,7 @@ export interface BoundSourceObjectField {
 }
 
 export type BoundMemberStorage = BoundSourceObjectField |
+  { readonly nativeField: DefId; readonly receiver: TyId; readonly holding: ReceiverAccess; readonly bindings: BindingVector } |
   { readonly staticField: CheckedClassStaticField; readonly bindings: BindingVector };
 
 export interface BoundMethodCallee {

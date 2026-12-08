@@ -229,6 +229,20 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         ? "reference-optional" : valueKind(deps, local.storage));
     const afterKind = accountFailure(account);
     if (afterKind !== null) return afterKind;
+    if (kind === "reference" && projections?.needsReferenceEffects === true
+      && local.role.kind === "parameter" && local.mode === "by-value" && local.source?.body === tir.body) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const storage = deps.typeOf(local.storage);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (storage.kind === "declared" && storage.facet === "instance") {
+        const keep = chargeResultEntries(account, referenceFormals === null ? 2 : 1);
+        if (keep !== null) return keep;
+        (referenceFormals ??= new Map()).set(local.role.index, "field");
+        hasFieldFormals = true;
+      }
+    }
     if (kind === "reference" && local.role.kind === "temporary" && projections?.resultOf != null) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;

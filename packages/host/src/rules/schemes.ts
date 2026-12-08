@@ -675,11 +675,12 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
   const staticField = "staticField" in storage ? storage.staticField : null;
   const objectField = "field" in storage ? storage.field : null;
-  const definition = "staticField" in storage ? storage.staticField.field.owner : storage.field.field;
+  const definition = "staticField" in storage ? storage.staticField.field.owner
+    : "nativeField" in storage ? storage.nativeField : storage.field.field;
   const decision: MemberDecision = { key: inventory.key, origins: inventory.origins,
     selectedDeclarations: [definition], primary: definition, bindings: storage.bindings,
     read, write, getter: null, setter: null,
-    location: staticField === null ? { kind: "data", receiver: "by-reference", check: { kind: "none" } }
+    location: staticField === null ? { kind: "data", receiver: "nativeField" in storage ? storage.holding : "by-reference", check: { kind: "none" } }
       : { kind: "static", field: staticField.field, qualifier: staticField.qualifier } };
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
@@ -742,6 +743,9 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
   if (field !== undefined && (!held || !actual || field.field !== origin.declaration
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
     return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);
+  if (storage !== null && "nativeField" in storage && (term.kind !== "declared" || term.facet !== "instance"
+    || term.extent !== null || storage.receiver !== receiver.type || storage.nativeField !== origin.declaration))
+    return callerDefect("a provider field requires its actual native receiver and selected declaration", context.origin);
   if (storage !== null && "staticField" in storage) {
     const selected = storage.staticField;
     const source = receiverEvidence.component;

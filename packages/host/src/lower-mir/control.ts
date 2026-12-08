@@ -12,7 +12,7 @@ import { booleanControl, logicalCondition } from "./condition.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveRead, temporary } from "./operands.js";
 import { beginLocalScope, bindIterationTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals, unwindToHandler } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
-import { buildDetachedBlock, constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
+import { buildDetachedBlock, constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newFieldPlace, newPlace, terminate } from "./state.js";
 
 export function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
   let cleanup = lowering.protection;
@@ -826,8 +826,7 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
     const { read: storage, location } = field.decision;
     if (storage === null || location.kind !== "data" || location.receiver !== "by-reference")
       return callerDefect("an iterator result field retains its actual readable data location", node.origin);
-    return newPlace(state, { kind: "place", place: result, projection: { kind: "field", member: field },
-      tir: site.tir }, storage, site.origin);
+    return newFieldPlace(state, result, field, storage, site, lowering.nativeFieldOf);
   };
   if (arm.done.kind === "read") {
     if (arm.done.optional) return notLoweredYet("an optional iterator result test", node.origin);

@@ -3,12 +3,13 @@ import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, Origin, PlaceId, TyId } from "../ids/contract.js";
 import { blockId, constId, localId, placeId } from "../ids/index.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
+import type { MemberSelection } from "../ir-tir/contract.js";
 import type {
   MirArrayRange, MirBlock, MirBody, MirConstantValue, MirCopyOps, MirEntry, MirKeyedConstant, MirLocal, MirLocalRole, MirLocalStorageMode, MirOperand,
   MirPlace, MirPlaceBase, MirSite, MirStatement, MirTerminator,
 } from "../ir-mir/contract.js";
 import { constantKeyOfMir, projectMirConstantOrdinals, projectMirValues } from "../ir-mir/index.js";
-import type { LowerMirLimits } from "./contract.js";
+import type { LowerMirDeps, LowerMirLimits } from "./contract.js";
 
 const invariant = (message: string): InvariantFailure => ({ owner: "lower-mir", query: null, origin: null, message });
 
@@ -110,9 +111,22 @@ export function newLocal(state: LowerState, storage: TyId, role: MirLocalRole, m
 /** A new place, or null when the lowering is refused. */
 export function newPlace(state: LowerState, base: MirPlaceBase, storage: TyId, origin: Origin): PlaceId | null {
   if (!charge(state)) return null;
+  return appendPlace(state, base, storage, origin);
+}
+
+function appendPlace(state: LowerState, base: MirPlaceBase, storage: TyId, origin: Origin): PlaceId {
   const id = placeId(state.places.length);
   state.places.push({ id, base, storage, origin });
   return id;
+}
+
+export function newFieldPlace(state: LowerState, place: PlaceId, member: MemberSelection, storage: TyId,
+  site: MirSite, providerOf: LowerMirDeps["nativeFieldOf"]): PlaceId | null {
+  if (!charge(state)) return null;
+  const definition = member.decision.primary;
+  const provider = definition === null ? null : providerOf?.(definition) ?? null;
+  return appendPlace(state, { kind: "place", place, tir: site.tir,
+    projection: { kind: "field", member, ...(provider === null ? {} : { provider }) } }, storage, site.origin);
 }
 
 /** The one place that is the local itself, or null when the lowering is refused. */
@@ -190,7 +204,7 @@ export function buildDetachedBlock(state: LowerState, block: BlockId, build: () 
   return true;
 }
 
-/** Adds a statement to the open block. False when the lowering is refused: nothing was added. */
+/** Reserves a saved range row for the allocation terminator. */
 export function arrayRange(state: LowerState, operand: MirOperand, part: number): MirArrayRange | null {
   return charge(state) ? { operand, part } : null;
 }

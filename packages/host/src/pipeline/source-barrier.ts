@@ -15,6 +15,7 @@ import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import { checkedSourceViews } from "./checked-inputs.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
+import { providerInstanceFields } from "./provider-fields.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -47,6 +48,8 @@ export interface SourceBarrier extends HirBindingViews {
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
+  readonly nativeFieldOf: ((field: DefId) => LibraryExportIdentity | null) | null;
+  readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
   readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;
@@ -513,6 +516,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   let nativeSignatures: Map<DefId, RawProviderDeclaration> | null = null;
   let hasNativeResultLocation = false;
   let nativeNominals: Map<DefId, NativeNominalRecord> | null = null;
+  let nativeFields: Map<DefId, LibraryExportIdentity> | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
     const { document } = entry;
@@ -527,6 +531,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (model?.identity !== document.provider || model.scope !== document.module)
       return fail("A canonical provider document requires its own captured declaration model.");
     const origins: ProviderLibraryOrigin[] = [];
+    let fields: ReadonlyMap<string, ReadonlySet<string>> | null = null;
     for (const row of captured.providerDeclarations) {
       const definition = definitionOf(row.node);
       const source = sources.nodeOf({ kind: "item", value: { owner: definition, node: row.node.node } });
@@ -557,6 +562,23 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         signatures.set(definition, row);
         hasNativeResultLocation ||= row.resultLocation !== undefined;
       }
+      if (source.kind === "PropertyDeclaration" && row.identity.signatureId === null && row.identity.memberId !== null) {
+        const unit = { query: "checkedNativeFields", key: document.module };
+        if (fields === null) {
+          const inventory = providerInstanceFields(model, typeWork);
+          if ("kind" in inventory) return refuseTypeConstruction(typeWork, inventory, source.origin, unit);
+          fields = inventory;
+        }
+        const { exportId, memberId } = row.identity;
+        const identify = admitTypePublicationStep(typeWork, 2 + exportId.length + memberId.length);
+        if (identify !== null) return refuseTypeConstruction(typeWork, identify, source.origin, unit);
+        if (!fields.get(exportId)?.has(memberId)) continue;
+        const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeFields === null ? 2 : 1);
+        if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin, unit);
+        nativeFields ??= new Map();
+        if (nativeFields.has(definition)) return fail("An admitted native field has one actual qualified provider declaration.");
+        nativeFields.set(definition, row.identity);
+      }
     }
     libraryDocuments.push({ package: document.package, model, origins });
   }
@@ -572,6 +594,13 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
+      nativeFieldOf: nativeFields === null ? null : field => nativeFields.get(field) ?? null,
+      nativeFieldHoldingOf: nativeNominals === null || nativeFields === null ? null : (field, receiver) => {
+        const carrier = nativeNominals.get(receiver);
+        const declaration = nativeFields.get(field);
+        return carrier !== undefined && declaration !== undefined
+          && declaration.module === carrier.provider.module && declaration.exportId === carrier.provider.exportId ? carrier.holding : null;
+      },
       nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration)?.identity ?? null,
       nativeResultLocationOf: nativeSignatures === null || !hasNativeResultLocation ? null
         : declaration => nativeSignatures.get(declaration)?.resultLocation ?? null,

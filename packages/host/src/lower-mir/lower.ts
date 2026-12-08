@@ -21,7 +21,7 @@ import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./acce
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
 import { writeInvocation, writeOperation } from "./operations.js";
-import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
+import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
 import { beginConstruction, finishConstruction, initializeReceiverParameters } from "./class-construction.js";
@@ -59,7 +59,8 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
   if (body.bindings.kind !== "instantiated")
     return callerDefect("LowerMir requires the selected complete body instance, not its parametric template", root.origin);
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
-    signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
+    signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, nativeFieldOf: deps.nativeFieldOf,
+    refusal: null, internal, internalOf: null, body, work: [], operands: [],
     exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
     outerLocals: new Map(), scope: null, protection: null, receiverFields: null };
   const mir = enter(lowering, root) && walk(lowering) ? finish(lowering, provided) : null;
@@ -1067,8 +1068,7 @@ function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, 
     base = source.operand.place;
   }
   const site = siteOf(lowering.body, node);
-  const place = newPlace(lowering.state,
-    { kind: "place", place: base, projection: { kind: "field", member }, tir: site.tir }, storage, node.origin);
+  const place = newFieldPlace(lowering.state, base, member, storage, site, lowering.nativeFieldOf);
   return place === null ? null : { place, base, source };
 }
 

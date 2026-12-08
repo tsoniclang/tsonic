@@ -36,6 +36,7 @@ type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-option
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
     ({ readonly value: "origin-free" | "absence" | "inline-scalar" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
+    | { readonly kind: "in-place-field"; readonly value: "inline-scalar" }
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
@@ -433,11 +434,11 @@ function fieldSelection(place: MirPlace, node: TirSyntaxOccurrence | undefined):
   const selection = payload.selection;
   const writing = payload.role === "assignment-target";
   if (selection?.kind !== "decided" || selection.decision.decision.location.kind !== "data"
-    || selection.decision.decision.location.receiver !== "by-reference" || selection.decision.decision.location.check.kind !== "none"
+    || selection.decision.decision.location.check.kind !== "none"
     || (writing ? selection.decision.decision.write : selection.decision.decision.read) !== place.storage
     || writing && (payload.access.storage !== place.storage || payload.access.kind === "read-write" && selection.decision.decision.read !== payload.access.read)
     || selection.decision.decision.primary !== base.projection.member.decision.primary)
-    return bodyFrontier("A scalar field access requires its actual selected reference-held data field.");
+    return bodyFrontier("A scalar field access requires its actual selected data field.");
   return selection.decision;
 }
 
@@ -613,13 +614,25 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           && tir.classReceiver?.storage === receiver.tsonic.type ? receiver : null;
     const holderBase = mir.places[base.place]?.base;
     const holder = holderBase?.kind === "local" ? mir.locals[holderBase.local] : undefined;
-    if (inline) {
+    const inPlaceField = member?.decision.location.kind === "data" && member.decision.location.receiver === "in-place";
+    if (inline || inPlaceField) {
       const admission = chargeWork(account, 4);
       if (admission !== null) return admission;
       if (kind !== "primitive" || resolution?.kind !== "local" || holder?.source?.body !== resolution.local.body ||
         holder.source.local !== resolution.local.local || resolution.local.body !== tir.body ||
         !(holder.role.kind === "parameter" && holder.mode === "by-value" || holder.role.kind === "user" && holder.mode === "local"))
-        return bodyFrontier("An inline element requires its actual local array storage and native element.");
+        return bodyFrontier("An inline projection requires its actual local storage and native scalar value.");
+      if (inPlaceField) {
+        const holding = valueKind(deps, holder.storage);
+        const stopped = accountFailure(account);
+        if (stopped !== null) return stopped;
+        if (holding !== "native-aggregate") return bodyFrontier("An in-place field requires its actual native aggregate cell.");
+        const retained = chargeResultEntries(account, 2);
+        if (retained !== null) return retained;
+        places.set(place.id, { holder: holder.id, kind: "in-place-field", value: "inline-scalar" });
+        inlineCount++;
+        continue;
+      }
       const carrier = deps.typeOf(holder.storage);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;

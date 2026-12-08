@@ -5,6 +5,7 @@ import type {
   ConstId,
   DefId,
   ItemNodeRef,
+  LibraryExportIdentity,
   LocalId,
   LocalRef,
   NodeRef,
@@ -69,7 +70,7 @@ export interface MirArrayRange {
 }
 
 export type MirProjection =
-  | { readonly kind: "field"; readonly member: MemberSelection }
+  | { readonly kind: "field"; readonly member: MemberSelection; readonly provider?: LibraryExportIdentity }
   | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number | "formal" }
   | { readonly kind: "index"; readonly operand: MirOperand }
   | { readonly kind: "element"; readonly index: number }

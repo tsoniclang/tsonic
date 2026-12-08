@@ -90,6 +90,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       defs: { completionSelector: internType(source.types, { kind: "primitive", primitive: "int32" }),
         exceptionStorage: internType(source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
       lowering: inputs.limits.lowering,
+      ...(source.nativeFieldOf === null ? {} : { nativeFieldOf: source.nativeFieldOf }),
       fieldInitializerOf: (instance: BodyInstance): Result<TirBody> => {
         const work = chargeWork(account, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, account)
           ?? chargeResultEntries(account, 1);

@@ -28,8 +28,11 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
     return ops.read<MirPlaceBase>(() => {
       const projection = value.projection;
       switch (projection.kind) {
-        case "field": return ops.record(4, () => ops.record(2, () => then(ops.member(projection.member), member =>
-          copied({ kind: value.kind, place: value.place, projection: { kind: "field", member }, tir: value.tir }))));
+        case "field": return ops.record(4, () => ops.record(3, () => then(ops.member(projection.member), member => {
+          const provider = projection.provider;
+          return copied({ kind: value.kind, place: value.place,
+            projection: { kind: "field", member, ...(provider === undefined ? {} : { provider }) }, tir: value.tir });
+        })));
         case "index": return ops.record(4, () => ops.record(2, () => then(operand(() => projection.operand), index =>
           copied({ kind: value.kind, place: value.place, projection: { kind: "index", operand: index }, tir: value.tir }))));
         case "capture": case "deref": case "element": case "refined": case "initialization-field": return copied(value);

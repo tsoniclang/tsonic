@@ -317,6 +317,7 @@ export interface Lowering {
   readonly typeOf: LowerMirDeps["typeOf"];
   readonly signatureOf: LowerMirDeps["signatureOf"];
   readonly fieldInitializerOf: LowerMirDeps["fieldInitializerOf"];
+  readonly nativeFieldOf: LowerMirDeps["nativeFieldOf"];
   refusal: Extract<Result<never>, { readonly kind: "refused" }> | null;
   readonly internal: readonly InternalBodyInput[];
   internalOf: ReadonlyMap<BodyId, InternalBodyInput> | null;

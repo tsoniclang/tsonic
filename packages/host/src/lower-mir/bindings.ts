@@ -9,7 +9,7 @@ import type { InternalBodyInput } from "./contract.js";
 import type { CleanupScope, HandlerScope, LocalScope, Lowering, ProtectedScope, Work } from "./model.js";
 import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
 import { exposeLocal, holdReceiver, popOperand, saveBeforeControl, saveBeforeStore, saveRead, temporary, tupleElementPlace } from "./operands.js";
-import { buildDetachedBlock, constantOperand, emitStatement, enterBlock, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
+import { buildDetachedBlock, constantOperand, emitStatement, enterBlock, newBlock, newFieldPlace, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 
 export function beginLocalScope(lowering: Lowering): LocalScope {
   const scope: LocalScope = { kind: "block", parent: lowering.scope, locals: [] };
@@ -354,7 +354,7 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const location = binding.field.decision.location;
     if (read === null || location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none")
       return callerDefect("a field binding must read its selected stable reference-held member", element.origin);
-    const field = newPlace(state, { kind: "place", place: holder, projection: { kind: "field", member: binding.field }, tir: site.tir }, read, site.origin);
+    const field = newFieldPlace(state, holder, binding.field, read, site, lowering.nativeFieldOf);
     const destination = bindingDestination(lowering, element, binding);
     if (field === null || destination === null) return false;
     if (binding.present === null) {
