@@ -345,7 +345,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       if (checked === undefined) return notDecidedYet("the actual inferred argument embedding contribution", origin);
       if (argument.component === null && checked.kind === "value" && checked.occurrence.body === argument.occurrence.body
         && checked.occurrence.node === argument.occurrence.node && checked.closure?.captureFree === true
-        && parameter.kind === "required" && parameter.passing === "by-value" && deps.selectedNativeFacts.captureFreeCallableCreation === "native-value") {
+        && parameter.kind === "required" && parameter.passing === "by-value" && deps.selectedNativeFacts.captureFreeCallableCreation !== null) {
         const exact = sameNativeCallableAbi(viewTypes(deps.types), argument.value.type, parameter.type,
           workCount => admitTypePublicationStep(work.typeWork, workCount));
         if (typeof exact !== "boolean") return refuseTypeConstruction(work.typeWork, exact, origin, work.unit);

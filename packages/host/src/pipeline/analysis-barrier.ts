@@ -116,7 +116,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             work => (stopped = chargeWork(account, work)) === null);
           if (stopped !== null || template === true) return stopped;
         }
-      } else if (inputs.snapshot.nativeFacts.captureFreeCallableCreation === "native-value") {
+      } else if (inputs.snapshot.nativeFacts.captureFreeCallableCreation !== null) {
         const before = chargeWork(account, 1 + child.length);
         if (before !== null) return before;
         const nested = sources.bodies.get(child);

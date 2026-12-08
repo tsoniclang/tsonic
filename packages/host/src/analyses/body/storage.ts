@@ -275,7 +275,8 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   const primitive = operation.kind === "native-operator" && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
   const text = operation.kind === "string-operator" && operation.operator === "+" && execution.kind === "invocation" && !execution.writesStorage;
-  if (destination === null || !memory && (!primitive && !text || failure === null || failure === "none"
+  const closure = operation.kind === "closure-allocate" && execution.kind === "invocation" && !execution.writesStorage;
+  if (destination === null || !memory && (!primitive && !text && !closure || failure === null || failure === "none"
     || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
     || invoke.step !== null))
     return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
@@ -287,14 +288,18 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   const local = body.locals[place.base.local];
   if (local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== result)
     return bodyFrontier("A native value operation needs its own temporary result.");
-  if (text) {
+  if (text || closure) {
     const work = chargeWork(account, 2);
     if (work !== null) return work;
     const type = deps.typeOf(result);
     const cut = accountFailure(account);
     if (cut !== null) return cut;
-    if (type.kind !== "string" || failure !== (deps.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
-      return bodyFrontier("A string operation requires its native string result and selected allocation failure.");
+    if (failure !== (deps.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
+      return bodyFrontier("An allocating operation requires its selected allocation failure.");
+    if (text && type.kind !== "string") return bodyFrontier("A string operation requires its native string result.");
+    if (closure && (type.kind !== "callable" || deps.nativeFacts.captureFreeCallableCreation !== "allocated-reference"
+      || selected.permissionScope !== null || invoke.operands.length !== 0))
+      return bodyFrontier("A managed delegate formation requires its actual allocated callable result.");
     return immutable(block, invoke) ?? { kind: "complete", value: destination };
   }
   const kind = valueKind(deps, result);

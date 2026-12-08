@@ -2,7 +2,7 @@ import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, 
 
 import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberKey, PassingMode, Signature, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedClassCallQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
 
@@ -442,9 +442,12 @@ export interface TypedCallable {
 
 // The captured locals of a closure are named by its outcome: the rows of the decision, or the saved evidence of the
 // deferred closure rule. The typed closure states no list of its own.
+export type TirClosureFormation = RuleOutcome<NativeCodeValueDecision>
+  | { readonly kind: "allocated-reference"; readonly operation: TypedOperationOf<NativeClosureAllocation> };
+
 export interface TypedClosure extends TypedValue {
   readonly callable: TypedCallable;
-  readonly closure: RuleOutcome<ClosureDecision>;
+  readonly closure: TirClosureFormation;
 }
 
 export interface TypedClass {

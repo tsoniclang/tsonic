@@ -1,6 +1,6 @@
 import type {
   AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
-  MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
+  MemberDecision, NativeClosureAllocation, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
@@ -19,7 +19,7 @@ import type { PreparedReferenceProjection, ProjectionInventory, SpecializationRe
 import type { InstantiationStop } from "./work.js";
 import {
   deferComponentProjection, deferProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType,
-  prepareArtifactBindings, prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
+  prepareArtifactBindings, prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstance, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
 } from "./program-values.js";
 import { chargeInstantiationWork, reserveInstantiationRecord } from "./work.js";
 import type { DataflowResult } from "../dataflow/contract.js";
@@ -330,11 +330,19 @@ function prepareBackedIdentity(scan: ProjectionInventory, value: BackedIdentity)
   }));
 }
 
+function prepareClosureAllocation(scan: ProjectionInventory, value: NativeClosureAllocation): PreparedPhase<NativeClosureAllocation> {
+  return paidPhase(scan, 3, () => withPlan(prepareInstance(scan, value.instance, null), instance => {
+    const provided = value.provided;
+    return { kind: "copied", value: image => ({ kind: "closure-allocate", instance: instance(image), provided }) };
+  }));
+}
+
 function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIdentity, at: string): PreparedPhase<OperationIdentity> {
   switch (value.kind) {
     case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator":
     case "absence-test": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
     case "type-query": case "discard": case "unsafe-context": return borrowPhase(scan, 1, value);
+    case "closure-allocate": return prepareClosureAllocation(scan, value);
     case "class-test": return paidPhase(scan, 3, () =>
       paidPhase(scan, 2, () => {
         const { owner, node } = value.target;
@@ -466,6 +474,11 @@ function prepareOperationAs<Identity extends OperationIdentity>(
 
 export function prepareTypedOperation(scan: ProjectionInventory, value: TypedOperation, at: string): PreparedPhase<TypedOperation> {
   return prepareOperationAs(scan, value, identity => prepareOperationIdentity(scan, identity, at + ".decision.operation"));
+}
+
+export function prepareTypedClosureAllocation(scan: ProjectionInventory,
+  value: TypedOperationOf<NativeClosureAllocation>): PreparedPhase<TypedOperationOf<NativeClosureAllocation>> {
+  return prepareOperationAs(scan, value, allocation => prepareClosureAllocation(scan, allocation));
 }
 
 export function prepareRefinement(scan: ProjectionInventory, value: RefinementDecision): PreparedPhase<RefinementDecision> {

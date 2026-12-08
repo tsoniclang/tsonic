@@ -3,7 +3,7 @@ import type { Execution, IteratorCallRole, IteratorReadRole } from "../ir-types/
 import type { SummaryKey } from "./relations-data.js";
 
 export type DeclaredExecutionRole = "call" | "getter" | "setter" | IteratorCallRole | IteratorReadRole;
-export type ExecutionDependencyReason = DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "code" | "protocol";
+export type ExecutionDependencyReason = DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "formation" | "dispatch" | "code" | "protocol";
 
 export interface ExecutionDependency {
   readonly dependent: Execution;

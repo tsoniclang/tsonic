@@ -12,9 +12,9 @@ import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
-function nativeCodeInput(input) {
+function nativeCodeInput(input, creation = "native-value", allocationFailure = input.snapshot.nativeFacts.allocationFailure) {
   return { ...input, snapshot: { ...input.snapshot, nativeFacts: {
-    ...input.snapshot.nativeFacts, captureFreeCallableCreation: "native-value",
+    ...input.snapshot.nativeFacts, captureFreeCallableCreation: creation, allocationFailure,
   } } };
 }
 
@@ -70,6 +70,40 @@ test("native code delivered to one physical formal invokes only the reached capt
   assert.equal(executions.every(execution => edges.some(edge =>
     fixture.types.executionKey(edge.dependent) === fixture.types.executionKey(execution)
     && edge.target.execution.instance.body === execution.environment.formals[0].reached.instance.body)), true);
+});
+
+test("allocated callable code is required without calling it; only formation takes the selection's allocation exit", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    export function make(): (value: boolean) => boolean { return value => !value; }
+    export function discard(): boolean { (function (value: boolean): boolean { return value; }); return true; }
+  `;
+  for (const [law, edge] of [["observable", "escape"], ["abort", "abort"]]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["make", "discard"]), "allocated-reference", law);
+    const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    for (const entry of result.value.index.initialization.external) {
+      const creator = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === entry.definitions[0]);
+      const [allocated] = creator.mir.blocks.flatMap(block => block.terminator.kind === "invoke"
+        && block.terminator.operation.decision.operation.kind === "closure-allocate" ? [block.terminator] : []);
+      assert.equal(allocated.unwind.kind, edge);
+      const { instance, provided } = allocated.operation.decision.operation;
+      const [dependency] = inventory.dependencies.filter(row => row.dependent.instance.body === creator.instance.body);
+      assert.equal(dependency.reason, "formation");
+      assert.deepEqual(dependency.at, allocated.tir);
+      assert.equal(dependency.target.kind, "body");
+      assert.deepEqual(dependency.target.execution, { instance, provided });
+      assert.deepEqual(chapter.bodies.find(row => row.kind === "selected" && row.instance.body === instance.body).mir.entries
+        .map(row => row.provided), [1]);
+      const creation = summaries.find(summary => summary.key.kind === "body" && summary.key.execution.instance.body === creator.instance.body);
+      const code = summaries.find(summary => summary.key.kind === "body" && summary.key.execution.instance.body === instance.body);
+      assert.equal(creation.returns, true);
+      assert.equal(creation.unwinds, law === "observable");
+      assert.equal(code.returns, true);
+      assert.equal(code.unwinds, false);
+    }
+  }
 });
 
 test("WT-2 publishes both bound generic callbacks and its independently reached interface implementation", async () => {

@@ -17,8 +17,7 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   if (selected.decision.operation.kind === "array-extent" && selected.decision.operation.holding === "in-place" && right.kind !== "place")
     return callerDefect("an in-place array extent must read its actual retained place", node.origin);
   const execution = selected.decision.execution;
-  const fails = mirInvocationFailureOf(selected);
-  if (execution.kind === "pure" && fails === null) {
+  if (execution.kind === "pure" && mirInvocationFailureOf(selected) === null) {
     const address = selected.decision.operation.kind === "pointer-address";
     if (address && (left !== null || to !== null || right.kind !== "place"))
       return callerDefect("a native address requires its actual operand place", node.origin);
@@ -38,7 +37,16 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
     pushOperand(lowering, held(result, selected.decision.result, site));
     return true;
   }
+  return writeInvocation(lowering, node, selected, left === null ? [right] : [left, right], remainingSource);
+}
+
+export function writeInvocation(lowering: Lowering, node: NodeHeader, selected: TypedOperation, operands: readonly MirOperand[],
+  remainingSource: NodeHeader | null): boolean {
+  const { state, body } = lowering;
+  const { execution } = selected.decision;
+  const fails = mirInvocationFailureOf(selected);
   if (fails === null) return callerDefect("array initialization cannot execute as an ordinary operation", node.origin);
+  const site = siteOf(body, node);
   if (!saveBeforeControl(lowering, execution.kind === "invocation" && execution.writesStorage, fails !== "none")) return false;
   const type = lowering.typeOf(selected.decision.result);
   const returnsVoid = type.kind === "intrinsic" && type.intrinsic === "void";
@@ -51,7 +59,7 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   if (next === null) return false;
   const unwind: MirUnwind | null = fails === "none" ? { kind: "none" } : fails === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
   if (unwind === null) return false;
-  terminate(state, { ...site, kind: "invoke", operation: selected, operands: left === null ? [right] : [left, right],
+  terminate(state, { ...site, kind: "invoke", operation: selected, operands,
     destination: result, next, unwind, step: null });
   enterBlock(state, next);
   if (result === null) finishVoidConsumer(lowering, nextWork);

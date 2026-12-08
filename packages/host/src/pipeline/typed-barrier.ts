@@ -462,7 +462,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               const child = children[index];
               if (child === undefined) return fail("The checked nested body inventory is dense.");
               if (unopenedChild(checked, child, bindings) !== null) continue;
-              if (mode === "instantiated" && (checked.root.kind === "SourceFile" || inputs.snapshot.nativeFacts.captureFreeCallableCreation === "native-value")) {
+              if (mode === "instantiated" && (checked.root.kind === "SourceFile" || inputs.snapshot.nativeFacts.captureFreeCallableCreation !== null)) {
                 const before = checked.root.kind === "SourceFile" ? null : chargeWork(account, 1 + child.length);
                 if (before !== null) return refusal(analysisStop(before, unit));
                 const nested = bodyOf(child);

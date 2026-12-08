@@ -460,11 +460,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const checked = sourceArgument.tsonic;
       const chosen = actual.tsonic;
       const template = chosen.callable.template;
-      if (chosen.closure.kind !== "decided" || chosen.closure.decision.execution.kind !== "pure"
-        || chosen.closure.decision.carrier !== conversion.from || chosen.type !== conversion.from
-        || chosen.closure.decision.captures.length !== 0 || checked.captures.length !== 0 || template?.dependence !== "parametric"
+      const formation = chosen.closure;
+      if (formation.kind === "deferred" || chosen.type !== conversion.from || checked.captures.length !== 0 || template?.dependence !== "parametric"
         || template.body !== checked.body || chosen.callable.definition !== checked.definition)
         return fail("A supplied native code value retains its actual selected capture-free template.");
+      if (formation.kind === "decided" && (formation.decision.carrier !== conversion.from || formation.decision.captures.length !== 0))
+        return fail("A supplied native code value retains its actual selected carrier and captures.");
       const childRead = chargeWork(account, 2 + template.body.length);
       if (childRead !== null) return childRead;
       const child = sources.bodies.get(template.body);
@@ -477,6 +478,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, amount => chargeWork(account, amount));
       if (typeof abi !== "boolean") return abi;
       if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
+      if (formation.kind === "allocated-reference") {
+        const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
+        if (paid !== null) return paid;
+        const { result, operation } = formation.operation.decision;
+        if (result !== conversion.from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
+          return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
+        return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature } } };
+      }
       const keep = chargeResultEntries(account, 9);
       return keep ?? { kind: "complete", value: { kind: "code", reached: {
         instance: { body: template.body, bindings: { kind: "instantiated", bindings: {

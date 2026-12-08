@@ -45,6 +45,8 @@ export const tirOperationsOf: TirOperationsOf = (body, source) => {
     if ("convertedType" in phase && (phase.conversion.kind === "convert" || phase.conversion.kind === "backed-convert"))
       pending.push({ kind: "operation", value: phase.conversion.operation, node });
     if ("operation" in phase) operation(phase.operation, node);
+    if ("closure" in phase && phase.closure.kind === "allocated-reference")
+      pending.push({ kind: "operation", value: phase.closure.operation, node });
     if ("construction" in phase) operation(phase.construction, node);
     if ("protocol" in phase) protocol(phase.protocol, node);
     if ((node.kind === "ForOfStatement" || node.kind === "ForInStatement") && node.tsonic.role !== "protocol") {

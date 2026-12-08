@@ -1,8 +1,8 @@
 import type { SyntaxPhaseCopy } from "../ir-hir/contract.js";
 import type { TyId } from "../ids/contract.js";
-import type { RuleOutcome, ClosureDecision, IndexDecision } from "../ir-infer/contract.js";
+import type { RuleOutcome, NativeCodeValueDecision, IndexDecision } from "../ir-infer/contract.js";
 import type {
-  DeclarationNameExpression, TargetAccess, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
+  DeclarationNameExpression, TargetAccess, TirClosureFormation, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
   TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
   TypedConstruction, TypedDecorator, TypedElement, TypedEnum, TypedExportAssignment, TypedHeritage, TypedIndexDeclaration, TypedInstantiation,
   TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber, TypedObjectSpread,
@@ -19,8 +19,8 @@ import {
   inventoryFields, inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
 } from "./program-values.js";
 import {
-  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareConversion, prepareOutcome, prepareProtocol,
-  prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
+  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareConversion, prepareDeferred, prepareOutcome, prepareProtocol,
+  prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedClosureAllocation, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
 import { prepareTypedClassConstruction } from "./instantiate-construction.js";
 import { prepareSelectedIteration } from "./instantiate-iterator.js";
@@ -332,7 +332,7 @@ function prepareVariableList(scan: ProjectionInventory, value: TypedVariableList
   }
 }
 
-function prepareClosureDecision(scan: ProjectionInventory, value: ClosureDecision): PreparedPhase<ClosureDecision> {
+function prepareClosureDecision(scan: ProjectionInventory, value: NativeCodeValueDecision): PreparedPhase<NativeCodeValueDecision> {
   return paidPhase(scan, 3, () => {
     const captures = prepareProjectionRows(scan, value.captures, read => paidPhase(scan, 2, () => holdPhase(read())));
     return withPlan(typePhase(scan, value.carrier), carrier => {
@@ -343,9 +343,20 @@ function prepareClosureDecision(scan: ProjectionInventory, value: ClosureDecisio
 }
 
 function prepareClosure(scan: ProjectionInventory, value: TypedClosure, at: string): PreparedPhase<TypedClosure> {
+  const formation = (): PreparedPhase<TirClosureFormation> => paidPhase<TirClosureFormation>(scan, 2, () => {
+    const selected = value.closure;
+    switch (selected.kind) {
+      case "allocated-reference": return withPlan(prepareTypedClosureAllocation(scan, selected.operation), operation =>
+        ({ kind: "copied", value: image => ({ kind: "allocated-reference", operation: operation(image) }) }));
+      case "decided": return withPlan(prepareClosureDecision(scan, selected.decision), decision =>
+        ({ kind: "copied", value: image => ({ kind: "decided", decision: decision(image) }) }));
+      case "deferred": return withPlan(prepareDeferred(scan, selected.deferred, at + ".closure.deferred"), deferred =>
+        ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) }));
+    }
+  });
   return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(prepareCallablePhase(scan, value.callable), callable =>
-      withPlan(prepareOutcome(scan, () => value.closure, decision => prepareClosureDecision(scan, decision), at + ".closure"), closure =>
+      withPlan(formation(), closure =>
         ({ kind: "copied", value: image => ({ ...common(image), callable: callable(image), closure: closure(image) }) })))));
 }
 

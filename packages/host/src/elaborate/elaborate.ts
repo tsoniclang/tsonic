@@ -9,7 +9,7 @@ import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Blo
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { checkedClosedClosureTemplateOf, checkedResultLiteralOf, checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
-import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
+import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -1959,8 +1959,27 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             return callerDefect("closure creation requires its actual completed child and selected formation", node.origin);
           const paid = admitTypePublicationStep(deps.typeWork, 1 + child.params.length, 5 + child.params.length);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+          let closure: TirClosureFormation;
+          if ("captures" in decision) closure = { kind: "decided", decision };
+          else {
+            const placement = admitTypePublicationStep(deps.typeWork, 4 + child.body.length + child.owner.length);
+            if (placement !== null) return refuseTypeConstruction(deps.typeWork, placement, node.origin, executionUnit);
+            const original = deps.bodyOf(child.body);
+            if (original === null || !checkedClosedClosureTemplateOf(node, original, deps.bindingScopeOf(child.owner)))
+              return notElaboratedYet("an allocated callable without its actual closed native body", node.origin);
+            const signature = deps.signatureOf(child.signature);
+            const kept = admitTypePublicationStep(deps.typeWork, 1, 11);
+            if (kept !== null) return refuseTypeConstruction(deps.typeWork, kept, node.origin, executionUnit);
+            closure = { kind: "allocated-reference", operation: { permissionScope: null, decision: {
+              kind: "selected", operands: [], result: decision.carrier, execution: decision.execution,
+              operation: { kind: "closure-allocate", provided: signature.parameters.length,
+                instance: { body: child.body, bindings: { kind: "instantiated", bindings: {
+                  classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [],
+                } } } },
+            } } };
+          }
           const selected = elaborateClosure(deps, node, child,
-            { ...valueOf(position, decision.carrier, node.origin), closure: { kind: "decided", decision } });
+            { ...valueOf(position, decision.carrier, node.origin), closure });
           if (selected.kind === "refused") return selected;
           expressions[position] = selected.value;
           closures?.delete(position);

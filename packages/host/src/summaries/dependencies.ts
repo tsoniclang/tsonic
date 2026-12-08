@@ -299,8 +299,15 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       }
       case "Decorator": return application(at, selected(node.tsonic.application), "call", null);
       case "ArrowFunction": case "FunctionExpression": {
+        const closure = node.tsonic.closure;
+        if (closure.kind === "allocated-reference") {
+          const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
+          if (paid !== null) return paid;
+          const { instance, provided } = closure.operation.decision.operation;
+          return add(at, "formation", { kind: "body", execution: { instance, provided } });
+        }
         if (formalReads === null) return null;
-        const captures = selected(node.tsonic.closure).captures;
+        const captures = selected(closure).captures;
         for (let index = 0; index < captures.length; index += 1) {
           const paid = chargeWork(account, 1);
           if (paid !== null) return paid;

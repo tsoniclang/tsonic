@@ -20,7 +20,7 @@ import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest, 
 import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
-import { writeOperation } from "./operations.js";
+import { writeInvocation, writeOperation } from "./operations.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
@@ -500,10 +500,18 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   switch (node.kind) {
     case "ArrowFunction": case "FunctionExpression": {
       const phase = node.tsonic;
-      if (!("closure" in phase) || phase.closure.kind !== "decided")
+      if (!("closure" in phase) || phase.closure.kind === "deferred")
         return notLoweredYet("the actual selected callable creation", node.origin);
-      const decision = phase.closure.decision;
       const template = phase.callable.template;
+      if (phase.closure.kind === "allocated-reference") {
+        const { operation } = phase.closure;
+        const { instance } = operation.decision.operation;
+        if (template?.body !== instance.body || instance.bindings.kind !== "instantiated" || rawType(phase) !== operation.decision.result)
+          return callerDefect("an allocated closure must retain its actual native body and carrier", node.origin);
+        value(lowering, phase, node);
+        return writeInvocation(lowering, node, operation, [], null);
+      }
+      const decision = phase.closure.decision;
       if (decision.captures.length !== 0 || decision.execution.kind !== "pure" || template?.dependence !== "parametric")
         return notLoweredYet("the actual selected callable storage and creation effects", node.origin);
       if (rawType(phase) !== decision.carrier || lowering.typeOf(decision.carrier).kind !== "callable")

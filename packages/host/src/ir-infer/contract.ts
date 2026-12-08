@@ -656,11 +656,16 @@ export type CaptureRow = CaptureRowOf<LogicalCapture>;
 // whose creator saved the closure rule for instantiation, and then on every row: each instance carries the decided rows.
 export type BodyCaptureRow = CaptureRowOf<LogicalCapture | null>;
 
-export interface ClosureDecision {
+export interface NativeCodeValueDecision {
   readonly carrier: TyId;
   readonly captures: readonly CaptureRow[];
-  readonly execution: OperationExecution;
+  readonly execution: { readonly kind: "pure" };
 }
+
+export type ClosureDecision = NativeCodeValueDecision | {
+  readonly carrier: TyId;
+  readonly execution: { readonly kind: "invocation"; readonly writesStorage: false; readonly failure: CheckFailure };
+};
 
 // The ready evidence of one captured local, in the order of the closure's captured locals: its identity, its type, and
 // whether its binding can be reassigned by its declaration. The fact is about the binding, not about the object it holds,
@@ -802,6 +807,12 @@ export interface NativeArrayConstructionOperation {
   readonly parts: readonly NativeArrayConstructionPart[];
 }
 
+export interface NativeClosureAllocation {
+  readonly kind: "closure-allocate";
+  readonly instance: BodyInstance;
+  readonly provided: number;
+}
+
 export interface ProtocolStepDecision {
   readonly role: "acquire" | "next" | "done" | "value" | "finish" | "fail" | "await" | "dispose" | "completion";
   readonly operation: ProtocolStepOperation;
@@ -832,6 +843,7 @@ export type OperationIdentity =
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
   | { readonly kind: "object-construction" | "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
   | NativeArrayConstructionOperation
+  | NativeClosureAllocation
   | { readonly kind: "protocol"; readonly protocol: ProtocolKind; readonly asynchronous: boolean;
       readonly steps: readonly ProtocolStepDecision[]; readonly value: TyId; readonly completion: TyId;
       readonly yielded: TyId | null; readonly sent: TyId | null; readonly thrown: TyId }
@@ -1413,7 +1425,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly allocationFailure: "observable" | "abort";
   readonly constructionIdentity: "available" | "unavailable";
   readonly interfaceReferenceView: "preserve-reference" | null;
-  readonly captureFreeCallableCreation: "native-value" | null;
+  readonly captureFreeCallableCreation: "native-value" | "allocated-reference" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;
