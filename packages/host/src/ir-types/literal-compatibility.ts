@@ -131,7 +131,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, valu
             result = { kind: compatible ? "compatible" : "incompatible" };
             break;
           }
-          case "array": case "tuple": case "fixed-array": case "shape": case "callable": case "source-environment":
+          case "array": case "tuple": case "fixed-array": case "pointer": case "shape": case "callable": case "source-environment":
           case "error": result = { kind: "incompatible" }; break;
           case "declared": case "merged-interface": case "alias-application": case "construction-reference": case "enum":
           case "param": case "merged-parameter":

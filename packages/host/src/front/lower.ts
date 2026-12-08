@@ -298,7 +298,23 @@ function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = 
     }),
     fieldBinding: capturedFact(fieldBinding, absenceOnly("field binding")),
     recordBinding: capturedFact(recordBinding, absenceOnly("record binding")),
-    attribute: capturedFact(attribute, absenceOnly("attribute")), safety: capturedFact(safety, absenceOnly("safety")),
+    attribute: capturedFact(attribute, absenceOnly("attribute")), safety: capturedFact(safety, (capture): Hir.HirSafetyCapture | null => {
+      if (capture === null) return null;
+      if (capture.family !== "unsafe-context") throw new TypeError("front: the lowering of this present safety role is not implemented");
+      const occurrence = sourceOccurrence(lowering.deps, capture.occurrence);
+      if (selected === null || provider.kind !== "available" || provider.value?.identity !== capture.provider
+        || capture.occurrence.module !== raw.node.module || capture.occurrence.node !== raw.node.node || occurrence === null)
+        return throwInvariant(invariant("An unsafe scope must retain its actual provider and call."));
+      const definition = lowering.deps.definitionOf(provider.value.node);
+      const actual = { family: capture.family, occurrence: occurrence.occurrence, provider: definition };
+      if (capture.operation === "remaining-block")
+        return { ...actual, operation: capture.operation, firstDirectStatement: capture.firstDirectStatement };
+      const expression = sourceOccurrence(lowering.deps, capture.expression);
+      if (expression === null || expression.occurrence.kind !== "body" || occurrence.occurrence.kind !== "body"
+        || expression.occurrence.value.body !== occurrence.occurrence.value.body)
+        return throwInvariant(invariant("An unsafe expression scope must retain its actual operand in the same execution."));
+      return { ...actual, operation: capture.operation, expression: expression.occurrence };
+    }),
     argumentPassing, flowState: capturedFact(flowState, absenceOnly("flow state")),
   };
   if (absent) lowering.absentCore = core;

@@ -13,7 +13,7 @@ import type {
 } from "./contract.js";
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
-  RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader, RawPointerOperation, RawPointerType,
+  RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader, RawPointerOperation, RawPointerType, RawSafety,
   RawAwaitRoute, RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
@@ -459,7 +459,7 @@ type TypedPointerOperation = Extract<RawPointerOperation, { readonly family: "ty
 type CallCore = MarkerApplication
   | { readonly role: "pointer-operation"; readonly capture: TypedPointerOperation }
   | { readonly role: "target-default"; readonly application: MarkerApplication; readonly provider: RawProviderDeclaration | null }
-  | { readonly role: "provider"; readonly receipt: RawProviderDeclaration }
+  | { readonly role: "provider"; readonly receipt: RawProviderDeclaration; readonly safety: RawSafety | undefined }
   | { readonly role: "layout-construction"; readonly capture: RawLayoutConstruction; readonly provider: RawProviderDeclaration | undefined }
   | { readonly role: "layout-query"; readonly capture: RawLayoutQuery; readonly provider: RawProviderDeclaration | undefined }
   | "ordinary";
@@ -3763,6 +3763,22 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if ((application === null ? shape.getTypeReferenceTarget(type) : application.target) === bindingUse.nativeTarget) rest = bindingUse;
       }
       const readonly = application?.nativeArrayReadonly ?? null;
+      if (scope.registeredPointerTypes && classFacet === null && method === null && readonly === null) {
+        if (!admit(scope, "edges")) return null;
+        const marker = scope.checked.sourceFacts.getFact(symbol, sourceMarkerFactKey);
+        if (marker?.kind === "type-marker" && marker.marker === "pointer") {
+          const slot = infos[0];
+          const parameter = parameters[0];
+          if (slot === undefined || infos.length !== 1 || parameter === undefined || parameters.length !== 1 || slot.scope !== "local")
+            return throwInvariant(invariant("A selected typed pointer needs its actual sole pointee slot."));
+          const argument = qualified?.slots.get(slot.parameter);
+          const origin = argument?.argument === slot.argument ? argument.selected : null;
+          const pointee = rawType(scope, () => withoutTypeCause(slot.argument), appendComponent(scope, parent, { kind: "argument-place", index: 0 }),
+            origin !== null && "Kind" in origin ? origin : null, origin !== null && !("Kind" in origin) ? origin : null,
+            null, false, argument?.primitive);
+          return pointee === null ? null : { kind: "pointer", declaration: source, parameter, pointee, mutability: "readwrite" };
+        }
+      }
       const marked = scope.closedOrdinaryPassing && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
       if (scope.meter.refusal !== null) return null;
       const fixedSyntax = marked && syntax !== undefined ? writtenApplication(scope, unparenthesizedType(scope, syntax)) : null;
@@ -4271,7 +4287,7 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
   const closedCheckerExtensions = contributions.compilerExtensions.length === 0 &&
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module" || entry.kind === "declaration-provider");
-  const closedOrdinaryPassing = contributions.safetyProviders.length === 0 && closedCheckerExtensions;
+  const closedOrdinaryPassing = closedCheckerExtensions;
   const semantics = ExtensionTable.semantics(table);
   const closedApplicationRoles = noRoles && closedOrdinaryPassing;
   const closedOrdinaryApplication = closedApplicationRoles &&
@@ -4411,6 +4427,35 @@ function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNode
   if (!admit(scope, "facts")) return null;
   return { node: reference, identity: { module: provider, exportId: fact.exportId,
     memberId: fact.memberId ?? null, signatureId: fact.signatureId ?? null }, wellKnownDeclaration: notProvided() };
+}
+
+function capturedUnsafeContext(scope: CaptureScope, node: Node, occurrence: RawNodeRef, receipt: RawProviderDeclaration,
+  args: readonly RawAuthoredArgument[], result: Type): RawSafety | null | undefined {
+  const providers = OpenedProgram.contributions(scope.program).safetyProviders;
+  if (providers.length === 0) return undefined;
+  const provider = receipt.identity;
+  const { module } = provider;
+  if (provider.memberId !== null || provider.signatureId === null) return undefined;
+  for (const registered of providers) {
+    if (!admit(scope, "edges", 5)) return null;
+    if (registered.providerId !== module.providerId || registered.providerVersion !== module.providerVersion
+      || registered.providerModuleId !== module.providerModuleId || registered.names.moduleSpecifier !== module.moduleSpecifier
+      || registered.names.unsafeContextExport !== provider.exportId) continue;
+    if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+    const argument = args[0];
+    if (argument !== undefined && args.length === 1 && argument.kind === "value")
+      return { family: "unsafe-context", operation: "expression", occurrence, provider, expression: argument.expression };
+    if (argument !== undefined || !scope.shape.isVoidLike(result))
+      return throwInvariant(invariant("A registered unsafe marker must have its selected unary or nullary signature."));
+    if (!admit(scope, "edges", 3)) return null;
+    const { ast } = scope.checked;
+    const statement = ast.parent(node);
+    const block = statement === undefined ? undefined : ast.parent(statement);
+    const firstDirectStatement = block !== undefined && ast.kindName(block) === "KindBlock"
+      && ast.statements(block)[0] === statement && ast.as.AsExpressionStatement(statement)?.Expression === node;
+    return { family: "unsafe-context", operation: "remaining-block", occurrence, provider, firstDirectStatement };
+  }
+  return undefined;
 }
 
 /** The type at one position (component); each position has its own row, so a row's component is where it was read. */
@@ -7340,7 +7385,9 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
               if (receipt === null) return null;
               if (receipt !== undefined && receipt.identity.signatureId !== null) {
                 if (!admit(scope, "facts")) return null;
-                scope.callCore.set(invocation.node, { role: "provider", receipt });
+                const safety = capturedUnsafeContext(scope, node, invocation, receipt, sourceArguments, info.resultType);
+                if (safety === null) return null;
+                scope.callCore.set(invocation.node, { role: "provider", receipt, safety });
               }
             } else if (scope.checked.ast.body(callable) !== undefined) {
               if (!admit(scope, "facts")) return null;
@@ -8399,7 +8446,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const row = provider !== undefined ? { ...base, provider: available(provider) }
       : application === "ordinary"
         ? { ...base, provider: available(null) }
-        : application?.role === "provider" ? { ...base, provider: available(application.receipt) }
+        : application?.role === "provider" ? { ...base, provider: available(application.receipt),
+          safety: application.safety === undefined ? base.safety : available(application.safety) }
         : application?.role === "target-default" ? { ...base, provider: available(application.provider) }
           : application?.role === "pointer-operation" ? { ...base, pointerOperation: available(application.capture) } : base;
     if (input.platformLayouts !== null && kind === "KindVariableDeclaration" && provider !== undefined &&

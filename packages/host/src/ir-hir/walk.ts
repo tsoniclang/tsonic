@@ -1,12 +1,47 @@
 import type { ArrayLiteralExpression, BindingElement, BindingName, BindingPattern, CheckedContextualTupleAssertionOf, CheckedPhase, Expression, IndexSyntaxTree, ParenthesizedExpression,
   OrdinarySyntaxPhase, Phase, SyntaxNode, UnparenthesizedExpression, VisitCheckedInferredTupleProducts, WalkCheckedModuleExecution, WalkSyntaxTree } from "./contract.js";
 import type { NodeId } from "../ids/contract.js";
-import type { CheckedResultLiteralOf } from "./contract.js";
+import type { CheckedResultLiteralOf, CheckedUnsafeScopeOf, HirNode } from "./contract.js";
 import { syntaxChildEdges } from "./children.js";
 
 export const unparenthesizedExpression: UnparenthesizedExpression = expression => {
   while (expression.kind === "ParenthesizedExpression") expression = expression.expression;
   return expression;
+};
+
+export const checkedUnsafeScopeOf: CheckedUnsafeScopeOf = (body, operation, nodeOf, admit) => {
+  let child: HirNode = operation;
+  while (child !== body.root) {
+    if (!admit(1, 0)) return null;
+    const parent = child.parent;
+    if (parent === null || !admit(2, 2)) return null;
+    const owner = nodeOf({ kind: "body", value: { body: body.body, node: parent } });
+    if (owner === null || owner.id !== parent || owner.id >= child.id) return null;
+    if (owner.kind === "CallExpression") {
+      if (!admit(1, 0)) return null;
+      const marker = owner.tsonic.core.safety;
+      if (marker.kind === "available" && marker.value?.family === "unsafe-context" && marker.value.operation === "expression"
+        && marker.value.expression.kind === "body" && marker.value.expression.value.body === body.body
+        && marker.value.expression.value.node === child.id)
+        return admit(1, 1) ? { body: body.body, node: owner.id } : null;
+    } else if (owner.kind === "Block") {
+      if (!admit(1, 0)) return null;
+      const first = owner.statements.nodes[0];
+      if (first !== undefined && first !== child && first.kind === "ExpressionStatement" && first.parent === owner.id) {
+        if (!admit(1, 0)) return null;
+        const marker = first.expression;
+        if (marker.kind === "CallExpression" && marker.parent === first.id) {
+          if (!admit(1, 0)) return null;
+          const receipt = marker.tsonic.core.safety;
+          if (receipt.kind === "available" && receipt.value?.family === "unsafe-context"
+            && receipt.value.operation === "remaining-block" && receipt.value.firstDirectStatement)
+            return admit(1, 1) ? { body: body.body, node: marker.id } : null;
+        }
+      }
+    }
+    child = owner;
+  }
+  return null;
 };
 
 export const checkedResultLiteralOf: CheckedResultLiteralOf = (expression, role, admit) => {

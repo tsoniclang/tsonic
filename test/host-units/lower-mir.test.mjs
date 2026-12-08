@@ -5989,7 +5989,7 @@ test("WT-5: an erroneous or still-deferred body is a caller defect; an independe
   // Part 7, the other caller defects: "an initializer execution with no supplied body data" (WT-4 `f` without the
   // data of its two defaults) and "a node kind the admitted vocabulary excludes".
   assert.throws(() => lowerToMir(deps, wt4().f.tir, []), defectOfLowerMir);
-  assert.throws(() => lowerToMir(deps, excluded().program.tir, []), defectOfLowerMir);
+  assert.throws(() => produced(deps, excluded().program.tir, []), notLoweredYet("the statement WithStatement"));
   const mir = lower(programs.independent);
   assert.deepEqual(effects(mir), []);
   assert.equal(walk(mir).end, "return");

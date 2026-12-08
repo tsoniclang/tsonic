@@ -61,7 +61,7 @@ export function publicationWork(selected: PublicationRecord): number | undefined
         case "primitive": case "intrinsic": case "union": case "intersection": case "optional":
         case "enum": case "param": case "merged-parameter": case "self": case "source-environment": return 2;
         case "string": case "error": return 1;
-        case "literal": case "template-literal": case "array": case "tuple": case "fixed-array": case "callable":
+        case "literal": case "template-literal": case "array": case "tuple": case "fixed-array": case "pointer": case "callable":
         case "construction-reference": case "merged-interface": case "alias-application": case "projection": case "open": return 3;
         case "shape": case "declared": return 5;
       }
@@ -128,7 +128,7 @@ export function publicationReferences(selected: PublicationRecord): number {
   switch (selected.kind) {
     case "type":
       switch (selected.value.kind) {
-        case "literal": case "optional": case "array": case "fixed-array": case "projection": return 1;
+        case "literal": case "optional": case "array": case "fixed-array": case "pointer": case "projection": return 1;
         default: return 0;
       }
     case "signature-input": return 1 + Number(selected.value.receiver !== null);
@@ -164,6 +164,7 @@ export function publicationShape(selected: PublicationRecord): PublicationShape 
         case "array": return { children: [] };
         case "tuple": return { children: [{ kind: "tuple-element-array", field: "elements", value: value.elements }] };
         case "fixed-array": return { children: [{ kind: "extent", value: value.extent }] };
+        case "pointer": return { children: [] };
         case "shape": return { children: [{ kind: "member-array", field: "members", value: value.members }, { kind: "index-signature-array", field: "indexes", value: value.indexes }, { kind: "signature-id-array", field: "calls", value: value.calls }, { kind: "signature-id-array", field: "constructs", value: value.constructs }] };
         case "source-environment": return { children: [{ kind: "member-header-array", field: "members", value: value.members }] };
         case "callable": return { children: [{ kind: "signature-id-array", field: "calls", value: value.calls }, { kind: "signature-id-array", field: "constructs", value: value.constructs }] };

@@ -252,7 +252,7 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
 
 function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   invoke: Extract<MirTerminator, { readonly kind: "invoke" }>, block: BlockId,
-  immutable: (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>) => DataflowStop | null): DataflowResult<PlaceId> {
+  immutable: (block: BlockId, term: Extract<MirTerminator, { readonly kind: "invoke" }>) => DataflowStop | null): DataflowResult<PlaceId | null> {
   const { account } = deps;
   const admitted = chargeWork(account, 1);
   if (admitted !== null) return admitted;
@@ -260,12 +260,23 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   const { operation, execution, result } = selected.decision;
   const destination = invoke.destination;
   const failure = mirInvocationFailureOf(selected);
+  const memory = operation.kind === "pointer-read" || operation.kind === "pointer-write";
+  if (memory) {
+    const write = operation.kind === "pointer-write";
+    if (execution.kind !== "invocation" || execution.writesStorage !== write || failure !== "none"
+      || invoke.unwind.kind !== "none" || selected.permissionScope === null || invoke.step !== null)
+      return bodyFrontier("An authored native memory access needs its selected permission and failure law.");
+    if (write) {
+      if (destination !== null) return bodyFrontier("A native memory store does not produce a result place.");
+      return { kind: "complete", value: null };
+    }
+  }
   const primitive = operation.kind === "native-operator" && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
   const text = operation.kind === "string-operator" && operation.operator === "+" && execution.kind === "invocation" && !execution.writesStorage;
-  if (!primitive && !text || failure === null || failure === "none"
+  if (destination === null || !memory && (!primitive && !text || failure === null || failure === "none"
     || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")
-    || invoke.step !== null || destination === null)
+    || invoke.step !== null))
     return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   const place = body.places[destination];
   if (place?.base.kind !== "local" || place.storage !== result)
@@ -558,13 +569,11 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             if (order === "immediate") {
               const destination = nativeValueDestination(deps, body, terminator, block, rememberImmutable);
               if (destination.kind !== "complete") return [];
-              next = assignDestination(body, destination.value, state, borrowed, slots, false);
+              if (destination.value !== null) next = assignDestination(body, destination.value, state, borrowed, slots, false);
             } else {
               const read = chargeWork(borrowed, 1);
               if (read !== null) return [];
-              const destination = requirePresent(terminator.destination ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
-                message: "A reached native value operation retains its validated destination." });
-              next = assignDestination(body, destination, state, borrowed, slots, false);
+              if (terminator.destination !== null) next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
             }
           }
           if (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") {

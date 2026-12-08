@@ -145,6 +145,16 @@ function verifyInferenceProjectionSlots(conversion: TypeConversion, slots: reado
     const paid = admitTypePublicationStep(typeWork, 5);
     if (paid !== null) return paid;
     const form = rawFormal?.form.kind === "available" ? rawFormal.form.value : undefined;
+    if (form?.kind === "pointer" && source.kind === "pointer" && formal.kind === "pointer") {
+      if (slot.index !== 0 || deps.definitionOf(form.parameter) !== slot.declaration
+        || !directChildOf(slot.declaration, deps.definitionOf(form.declaration)))
+        return fail("a pointer contribution requires its actual declared pointee parameter");
+      rawFormal = raw.types.types[form.pointee];
+      if (rawFormal?.id !== form.pointee) return fail("a pointer contribution requires its actual original pointee");
+      sourceType = source.pointee;
+      formalType = formal.pointee;
+      continue;
+    }
     if (source?.kind !== "declared" || source.facet !== "instance" || source.extent !== null
       || formal?.kind !== "declared" || formal.facet !== "instance" || formal.extent !== null || formal.definition !== source.definition
       || form?.kind !== "declared" || form.facet !== "instance" || form.nativeArrayReadonly !== null

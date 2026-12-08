@@ -6,30 +6,109 @@ import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { installedMemoryInput, installedUnsafeMarker } from "./fixtures/front/native-memory.mjs";
 import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
-function installedMemoryInput(fixture, source, entries) {
-  const name = "native-memory";
-  const root = `/project/node_modules/${name}`;
-  const registration = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "memory" };
-  const declarations = `export interface Ptr<T> { readonly marker:T }
-    export declare function load<T>(pointer:Ptr<T>):T;
-    export declare function store<T>(pointer:Ptr<T>, value:T):void;`;
-  const base = analysisInput(fixture, "sdk-minimal", source, entries);
-  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
-    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
-    externalEntries: base.snapshot.contributions.externalEntries,
-    providerPackages: [{ root: "/semantics", name: "semantics" }],
-    otherPackages: [{ root, name, modules: { "index.d.ts": ["declaration", declarations, true] } }],
-    extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.d.ts" }) },
-    semanticModules: [registration] });
-  const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["type-marker", "call-marker"],
-    exports: [{ kind: "type-marker", exportName: "Ptr", marker: "pointer" },
-      { kind: "call-marker", exportName: "load", marker: "load" }, { kind: "call-marker", exportName: "store", marker: "store" }] };
-  return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([
-    { reference: registration, value: { kind: "semantics-module", value: manifest } },
-  ]) };
-}
+test("checked unsafe marker scope retains the registered provider and its actual source role", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const input = installedMemoryInput(fixture, `
+    import { grant as permission } from "native:permissions";
+    function grant():void {}
+    export function good(flag:boolean):boolean { permission(); return flag; }
+    export function expression(flag:boolean):boolean { return permission(flag); }
+    export function misplaced(flag:boolean):boolean { grant(); permission(); return flag; }
+  `, ["good", "expression", "misplaced"], permission);
+  const result = captureSourceBarrier(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const module = result.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [, good, expression, misplaced] = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const [block, unary, peer, invalid] = [good.body.statements.nodes[0], expression.body.statements.nodes[0],
+    ...misplaced.body.statements.nodes.slice(0, 2)].map(statement => statement.expression);
+  const captures = [block, unary, invalid].map(node => {
+    const role = node.tsonic.core.safety.value;
+    assert.equal(role.family, "unsafe-context");
+    assert.equal(role.provider, node.tsonic.core.provider.value);
+    assert.equal(role.occurrence.value.node, node.id);
+    return role;
+  });
+  assert.deepEqual(captures.map(role => role.operation), ["remaining-block", "expression", "remaining-block"]);
+  assert.equal(captures[0].firstDirectStatement, true);
+  assert.equal(captures[1].expression.value.node, unary.arguments.nodes[0].id);
+  assert.equal(captures[2].firstDirectStatement, false);
+  assert.equal(peer.tsonic.core.safety.value, undefined);
+});
+
+test("authored block and operand permission lower the actual pointer operations, not the marker", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  for (const [execution, expected] of [
+    ["permit(); store(pointer, value); return load(pointer);", ["pointer-write", "pointer-read"]],
+    ["const saved = pointer; return permit(load(saved));", ["pointer-read"]],
+  ]) {
+    const source = `
+      import { grant as permit } from "native:permissions";
+      import { type Ptr, load, store } from "native-memory";
+      export function use(pointer:Ptr<boolean>, value:boolean):boolean { ${execution} }
+    `;
+    const input = installedMemoryInput(fixture, source, ["use"], permission);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    assert.ok(body);
+    const carrier = result.value.index.types.terms[body.mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0).storage];
+    assert.equal(carrier.kind, "pointer");
+    assert.deepEqual(result.value.index.types.terms[carrier.pointee], { kind: "primitive", primitive: "bool" });
+    const terminators = body.mir.blocks.map(block => block.terminator);
+    assert.equal(terminators.some(term => term.kind === "check" || term.kind === "call" && term.callee.kind !== "body"), false);
+    const operations = terminators.filter(term => term.kind === "invoke");
+    assert.deepEqual(operations.map(term => term.operation.decision.operation.kind), expected);
+    assert.equal(operations.every(term => term.unwind.kind === "none" && term.operation.permissionScope !== null), true);
+    assert.equal(operations.at(-1).destination !== null, true);
+    if (expected.length === 2) assert.equal(operations[0].destination, null);
+  }
+});
+
+test("a genuine permission cannot authorize a sibling operand or a misplaced block marker", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  for (const [execution, code] of [
+    ["return permit(flag) || load(pointer);", "TSONIC_UNSAFE_CONTEXT_REQUIRED"],
+    ["const before = flag; permit(); return before || load(pointer);", "TSONIC_UNSAFE_SCOPE_POSITION_INVALID"],
+  ]) {
+    const input = installedMemoryInput(fixture, `
+      import { grant as permit } from "native:permissions";
+      import { type Ptr, load } from "native-memory";
+      export function use(pointer:Ptr<boolean>, flag:boolean):boolean { ${execution} }
+    `, ["use"], permission);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered]), [["validate", code]]);
+  }
+});
+
+test("an admitted unsafe scope does not turn a structural lookalike into a pointer", async () => {
+  const fixture = await loadFrontFixture();
+  const input = installedMemoryInput(fixture, `
+    import { grant as permit } from "native:permissions";
+    import { type Ptr, load } from "native-memory";
+    interface Lookalike { readonly marker:boolean; }
+    export function genuine(pointer:Ptr<boolean>):boolean { permit(); return load(pointer); }
+    export function use(ordinary:Lookalike):boolean { permit(); return load<boolean>(ordinary); }
+  `, ["use"], installedUnsafeMarker(fixture));
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.equal("value" in result, false);
+  assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered]), [["rules", "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE"]]);
+});
 
 test("an installed pointer load and its generic contribution retain the actual written pointee and operands", async () => {
   const input = installedMemoryInput(await loadFrontFixture(), `

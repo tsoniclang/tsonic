@@ -48,7 +48,7 @@ function copyComponent(value: TypeComponent): TypeComponent {
 
 export function copyType(value: TypeTerm): TypeTerm {
   switch (value.kind) {
-    case "primitive": case "string": case "intrinsic": case "optional": case "array":
+    case "primitive": case "string": case "intrinsic": case "optional": case "array": case "pointer":
     case "enum": case "self": case "open": case "error": return { ...value };
     case "literal": return { ...value, value: value.value.kind === "number"
       ? { ...value.value, value: { ...value.value.value } } : { ...value.value } };

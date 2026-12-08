@@ -254,6 +254,13 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           selectedTarget = true;
           return construction(at, phase.classConstruction);
         }
+        if (node.kind === "CallExpression" && "operation" in phase && phase.operation?.kind === "decided") {
+          const operation = phase.operation.decision.decision.operation;
+          if (operation.kind === "pointer-read" || operation.kind === "pointer-write" || operation.kind === "unsafe-context") {
+            selectedTarget = true;
+            return null;
+          }
+        }
         if (!("application" in phase)) return null;
         const applied = selected(phase.application);
         let stop: DataflowStop | null;

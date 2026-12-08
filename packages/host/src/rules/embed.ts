@@ -76,6 +76,9 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const source = readType(deps.types, from);
   if (from === to) return source.kind === "error" ? null : "identity";
   const target = readType(deps.types, to);
+  if (target.kind === "pointer" && source.kind !== "open" && source.kind !== "error" && source.kind !== "param"
+    && source.kind !== "merged-parameter" && source.kind !== "self" && source.kind !== "projection"
+    && source.kind !== "alias-application") return "incompatible-domain";
   if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
     const flow = nativeIntegerFlowOf(source, target, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
     if (flow.kind === "resource-stop") return flow.stop;

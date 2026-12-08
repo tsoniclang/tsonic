@@ -4176,8 +4176,8 @@ export interface CheckedSourceRead extends HirBindingViews {
   readonly admit: (work: number, records: number) => boolean;
 }
 
-export type CheckedPointerFormalOf = (body: HirBody, local: LocalRef, type: TyId, read: CheckedSourceRead) =>
-  Extract<HirPointerTypeCapture, { readonly kind: "typed-location" }> | null;
+export type CheckedUnsafeScopeOf = (body: HirBody, operation: CallExpression<CheckedPhase>,
+  nodeOf: (reference: SourceNodeRef) => HirNode | null, admit: (work: number, records: number) => boolean) => NodeRef | null;
 
 export interface CheckedSourceStorageRead extends CheckedSourceRead {
   readonly bodyOf: (body: BodyId) => HirBody | null;

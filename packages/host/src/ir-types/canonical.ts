@@ -110,7 +110,7 @@ export function normalizeType<Stop extends LimitStop>(term: TypeTerm, read: (typ
     case "source-environment": return emit({ ...term,
       members: [...term.members].sort((left, right) => compareMemberKeys(left.key, right.key)) });
     case "primitive": case "string": case "intrinsic": case "enum": case "param": case "self": case "open": case "error":
-    case "literal": case "template-literal": case "array": case "fixed-array": case "tuple": case "declared": case "merged-interface":
+    case "literal": case "template-literal": case "array": case "fixed-array": case "pointer": case "tuple": case "declared": case "merged-interface":
     case "merged-parameter": case "alias-application": case "construction-reference":
     case "projection": return emit(term);
   }
@@ -198,6 +198,7 @@ export function remapTerm(value: TypeTerm, typeOf: (value: TyId) => TyId, signat
     case "optional": return { ...value, value: typeOf(value.value) };
     case "array": return { kind: "array", element: typeOf(value.element), readonly: value.readonly };
     case "fixed-array": return { kind: "fixed-array", element: typeOf(value.element), extent: value.extent };
+    case "pointer": return { kind: "pointer", pointee: typeOf(value.pointee), mutability: value.mutability };
     case "tuple": return { ...value, elements: value.elements.map(element => ({ ...element, type: typeOf(element.type) })) };
     case "shape": return { ...value, members: value.members.map(member), indexes: value.indexes.map(index).sort(compareIndexSignatures),
       calls: value.calls.map(signatureOf), constructs: value.constructs.map(signatureOf) };

@@ -12,10 +12,9 @@ import { exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, sa
 import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
-import { writeOperation } from "./operations.js";
+import { checkVoidConsumer, finishVoidConsumer, writeOperation } from "./operations.js";
 
 export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication): boolean {
-  if (selected.operation !== null) return notLoweredYet("a call with a selected operation", node.origin);
   if (selected.application.kind !== "decided") return callerDefect("a deferred call application", node.origin);
   const application = selected.application.decision;
   const signature = lowering.signatureOf(application.callee.decision.completion.signature);
@@ -26,6 +25,31 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
     signature: application.callee.decision.completion.signature };
+  if (selected.operation !== null) {
+    const operation = selected.operation;
+    if (operation.kind !== "decided" || "kind" in application || application.receiver !== null || application.callee.activation !== null)
+      return callerDefect("a selected source operation requires its actual direct bodyless call", node.origin);
+    const decision = operation.decision.decision;
+    const role = decision.operation.kind;
+    if (role === "unsafe-context" && decision.operands.length === 0) {
+      validateCallArguments(node, transport, signature, list?.nodes);
+      const next = requirePresent(lowering.work.at(-1), failure("an unsafe marker must have its actual void consumer", node.origin));
+      checkVoidConsumer(lowering, next, decision.result, node);
+      finishVoidConsumer(lowering, next);
+      return true;
+    }
+    if (role === "unsafe-context" && decision.operands.length === 1)
+      return scheduleCallArguments(lowering, node, transport, signature, list?.nodes);
+    if (role !== "pointer-read" && role !== "pointer-write")
+      return notLoweredYet("a call with a selected operation", node.origin);
+    const read = role === "pointer-read";
+    if (operation.decision.permissionScope === null || decision.operands.length !== (read ? 1 : 2)
+      || signature.parameters.length !== decision.operands.length
+      || !signature.parameters.every((parameter, position) => parameter.passing === "by-value" && parameter.type === decision.operands[position]))
+      return callerDefect("a native memory operation needs its selected formals and the source permission scope", node.origin);
+    lowering.work.push({ kind: "operation", node, operation: operation.decision, form: read ? "unary" : "binary" });
+    return scheduleCallArguments(lowering, node, transport, signature, list?.nodes);
+  }
   if ("kind" in application && application.kind === "indirect") {
     if (node.expression.id !== application.callee.operand || signature.receiver !== null)
       return callerDefect("an indirect call requires its actual typed callable operand and no receiver", node.origin);
@@ -324,9 +348,7 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const type = lowering.typeOf(decision.result);
   const returnsVoid = type.kind === "intrinsic" && type.intrinsic === "void";
   const nextWork = requirePresent(lowering.work.at(-1), failure("a call was evaluated with nothing to consume it", node.origin));
-  if (returnsVoid && nextWork.kind !== "discard"
-    && (nextWork.kind !== "complete" || nextWork.node.kind === "ThrowStatement" || lowering.body.completion !== decision.result))
-    return notLoweredYet("a void call with a value consumer", node.origin);
+  if (returnsVoid) checkVoidConsumer(lowering, nextWork, decision.result, node);
   const needsDestination = !returnsVoid && nextWork.kind !== "discard";
   const forwarding = "forwarding" in callee ? callee.forwarding : undefined;
   const physical = forwarding === undefined ? decision.result : forwarding.physical;
@@ -354,8 +376,7 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
       pushOperand(lowering, held(projected, decision.result, site));
     }
   } else {
-    lowering.work.pop();
-    if (nextWork.kind === "complete") lowering.work.push({ ...nextWork, result: "void" });
+    finishVoidConsumer(lowering, nextWork);
   }
   return true;
 }

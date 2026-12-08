@@ -5,8 +5,8 @@ import { mirInvocationFailureOf } from "../ir-mir/index.js";
 import type { MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import type { TypedOperation } from "../ir-tir/contract.js";
 import { unwindToHandler } from "./bindings.js";
-import type { Lowering } from "./model.js";
-import { callerDefect, failure, siteOf, workNode } from "./model.js";
+import type { Lowering, Work } from "./model.js";
+import { callerDefect, failure, notLoweredYet, siteOf, workNode } from "./model.js";
 import { held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, terminate } from "./state.js";
 
@@ -30,9 +30,13 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   }
   if (fails === null) return callerDefect("array initialization cannot execute as an ordinary operation", node.origin);
   if (!saveBeforeControl(lowering, execution.kind === "invocation" && execution.writesStorage, fails !== "none")) return false;
-  const result = temporary(lowering, selected.decision.result, site);
-  if (result === null) return false;
-  const resume = remainingSource ?? workNode(requirePresent(lowering.work.at(-1), failure("a value was evaluated with nothing to consume it", node.origin)));
+  const type = lowering.typeOf(selected.decision.result);
+  const returnsVoid = type.kind === "intrinsic" && type.intrinsic === "void";
+  const result = returnsVoid ? null : temporary(lowering, selected.decision.result, site);
+  if (!returnsVoid && result === null) return false;
+  const nextWork = requirePresent(lowering.work.at(-1), failure("a value was evaluated with nothing to consume it", node.origin));
+  if (returnsVoid) checkVoidConsumer(lowering, nextWork, selected.decision.result, node);
+  const resume = remainingSource ?? workNode(nextWork);
   const next = newBlock(state, siteOf(body, resume));
   if (next === null) return false;
   const unwind: MirUnwind | null = fails === "none" ? { kind: "none" } : fails === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
@@ -40,6 +44,18 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   terminate(state, { ...site, kind: "invoke", operation: selected, operands: left === null ? [right] : [left, right],
     destination: result, next, unwind, step: null });
   enterBlock(state, next);
-  pushOperand(lowering, held(result, selected.decision.result, site));
+  if (result === null) finishVoidConsumer(lowering, nextWork);
+  else pushOperand(lowering, held(result, selected.decision.result, site));
   return true;
+}
+
+export function checkVoidConsumer(lowering: Lowering, next: Work, result: TyId, node: NodeHeader): void {
+  if (next.kind !== "discard"
+    && (next.kind !== "complete" || next.node.kind === "ThrowStatement" || lowering.body.completion !== result))
+    notLoweredYet("a void call with a value consumer", node.origin);
+}
+
+export function finishVoidConsumer(lowering: Lowering, next: Work): void {
+  lowering.work.pop();
+  if (next.kind === "complete") lowering.work.push({ ...next, result: "void" });
 }

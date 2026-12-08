@@ -237,6 +237,8 @@ export type RawNumericUnionOrigin =
   | { readonly kind: "indexed-read"; readonly annotation: RawNodeRef; readonly sources: readonly RawNodeRef[] };
 
 export type RawTypeForm =
+  | { readonly kind: "pointer"; readonly declaration: RawNodeRef; readonly parameter: RawNodeRef;
+      readonly pointee: RawTypeId; readonly mutability: "readwrite" }
   | { readonly kind: "scalar"; readonly scalar: "number" | "bigint" | "boolean" | "string" | "symbol"
       | "null" | "undefined" | "void" | "any" | "unknown" | "object" | "never" | "alias-marker" }
   | { readonly kind: "parameter"; readonly parameter: RawNodeRef; readonly constraint: RawTypeId | null; readonly default: RawTypeId | null }

@@ -11,7 +11,7 @@ export type FormsScope =
   | { readonly kind: "execution"; readonly body: BodyId; readonly root: HirNode };
 
 export interface FormDiagnosticSite {
-  readonly kind: "unsupported-form" | "augmentation-frontier";
+  readonly kind: "unsupported-form" | "augmentation-frontier" | "unsafe-scope-position";
   readonly module: ModuleId;
   readonly report: HirNode;
   readonly cut: HirNode;

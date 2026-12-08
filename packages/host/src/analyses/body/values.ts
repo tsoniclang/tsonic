@@ -291,6 +291,7 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   if (selected.kind === "primitive") return "primitive";
   const term = read(selected.type);
   if (term === null) return null;
+  if (term.kind === "pointer") return "primitive";
   if (term.kind === "optional") {
     const domain = optionalValueDomainOf(term, read);
     if (domain.kind === "optional-value") return domain.payload === "string" ? "reference-optional" : "primitive-optional";

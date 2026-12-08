@@ -288,6 +288,7 @@ export type TypeTerm =
   | { readonly kind: "array"; readonly element: TyId; readonly readonly: boolean }
   | { readonly kind: "tuple"; readonly elements: readonly TupleElement[]; readonly readonly: boolean }
   | { readonly kind: "fixed-array"; readonly element: TyId; readonly extent: FixedExtent }
+  | { readonly kind: "pointer"; readonly pointee: TyId; readonly mutability: "readwrite" }
   | { readonly kind: "shape"; readonly members: readonly Member[]; readonly indexes: readonly IndexSignature[];
       readonly calls: readonly SigId[]; readonly constructs: readonly SigId[] }
   | { readonly kind: "callable"; readonly calls: readonly SigId[]; readonly constructs: readonly SigId[] }

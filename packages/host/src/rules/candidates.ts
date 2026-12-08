@@ -388,7 +388,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
       return { kind: "refused", diagnostics: [{
         code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
-        source: "rules", evidence: [], message: form === "incompatible-domain"
+        source: "rules", evidence: [], message: form === "incompatible-domain" && readType(deps.types, parameter.type).kind !== "pointer"
           ? "No native call candidate accepts supplied absence for this Boolean parameter."
           : "The supplied value does not fit the selected native parameter.",
         arguments: [], related: [], fix: null,
@@ -914,6 +914,8 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         argumentSelection(completeSelected(candidate, checked), origin, input);
       function* completeSelected(candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSteps<ContributionOutcome> {
         const provider = constraint.application.captured.provider;
+        const safety = constraint.application.captured.safety;
+        const marker = safety.kind === "available" && safety.value?.family === "unsafe-context" ? safety.value : null;
         const memory = constraint.application.captured.pointerOperation;
         const pointer = memory.kind === "available" && memory.value?.family === "typed-location"
           && (memory.value.operation === "load" || memory.value.operation === "store") ? memory.value : null;
@@ -950,7 +952,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         }
         let outcome: ConstraintDecision;
         if (dependent) {
-          if (pointer !== null) return notDecidedYet("a native memory operation whose selected pointer type is still open", origin);
+          if (pointer !== null || marker !== null) return notDecidedYet("a native memory operation whose selected source type is still open", origin);
           if (checked === null) return callerDefect("a deferred candidate requires its actual original endpoint", origin);
           outcome = { kind: "deferred", deferred: { result: type, invocation: { rule: "candidate",
             input: { ...operands, candidates: [checked],
@@ -966,15 +968,44 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
             });
           if (selected.kind === "refused") return selected;
           outcome = selected.value.kind === "deferred" ? selected.value : { kind: "call", application: selected.value.decision, operation: null };
-          if (pointer !== null) {
+          if (marker !== null) {
+            const expression = marker.operation === "expression";
+            const count = expression ? 1 : 0;
+            const paid = admitTypePublicationStep(typeWork, 2 + count, 5 + count);
+            if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+            const occurrence = marker.occurrence;
+            if (outcome.kind !== "call" || pointer !== null || operands.receiver !== null || operands.arguments.length !== count
+              || occurrence.kind !== "body" || occurrence.value.body !== constraint.occurrence.body
+              || occurrence.value.node !== constraint.occurrence.node || marker.provider !== candidate.declaration || candidate.api.body !== null)
+              return callerDefect("an unsafe scope needs its actual registered call, operands and declaration", origin);
+            const applied = readSignature(deps.types, outcome.application.completion.signature);
+            if (applied.kind !== "call" || applied.parameters.length !== count)
+              return callerDefect("an unsafe scope needs its actual selected arity", origin);
+            if (expression) {
+              const actual = operands.arguments[0];
+              const parameter = applied.parameters[0];
+              if (marker.expression.kind !== "body" || actual?.kind !== "value" || marker.expression.value.body !== actual.occurrence.body
+                || marker.expression.value.node !== actual.occurrence.node || parameter?.passing !== "by-value"
+                || parameter.type !== actual.value.type || actual.value.type !== type)
+                return callerDefect("an unsafe expression must return the actual operand's value unchanged", origin);
+            } else {
+              const result = readType(deps.types, type);
+              if (!marker.firstDirectStatement || result.kind !== "intrinsic" || result.intrinsic !== "void" || applied.result !== type)
+                return callerDefect("an unsafe block directive must be the first direct statement in its block", origin);
+            }
+            outcome = { ...outcome, operation: { kind: "decided", decision: {
+              kind: "selected", operation: { kind: "unsafe-context" },
+              operands: expression ? [type] : [], result: type, execution: { kind: "pure" },
+            } } };
+          } else if (pointer !== null) {
             const read = pointer.operation === "load";
             const count = read ? 1 : 2;
             const paid = admitTypePublicationStep(typeWork, 1 + count, 5 + count);
             if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
             const actual = operands.arguments[0];
-            const evidence = actual?.value.pointer;
+            const evidence = actual === undefined ? null : readType(deps.types, actual.value.type);
             if (outcome.kind !== "call" || operands.arguments.length !== count || pointer.arguments.length !== count
-              || actual === undefined || evidence?.kind !== "typed-location" || !read && evidence.mutability !== "readwrite"
+              || actual === undefined || evidence?.kind !== "pointer"
               || !operands.arguments.every((argument, position) => {
                 const root = pointer.arguments[position];
                 return argument.kind === "value" && root?.kind === "body" && root.value.body === constraint.occurrence.body

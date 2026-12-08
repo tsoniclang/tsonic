@@ -1,6 +1,6 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, CategoryEvidence, PointerEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
@@ -8,7 +8,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedPointerFormalOf, checkedResultLiteralOf, checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -76,8 +76,7 @@ interface Draft {
   readonly authored: DiscoveredCandidates["authored"];
   readonly variables: InferenceVariable[];
   readonly constraints: DraftConstraint[];
-  readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef;
-    readonly pointer?: PointerEvidence }[];
+  readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef }[];
 }
 
 interface CarrierDemand {
@@ -571,7 +570,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       const part = typeof entry.type === "number" ? undefined : generation.outsideParts.get(inferredPartKey(entry.type.part));
       const error: InferenceValue["error"] = part === undefined || part.error === null
         ? null : { kind: "error", causes: [{ kind: "unit", unit: part.origin }] };
-      return evidenceOf(deps, group, typeOf(entry.type), entry.node, entry.component, error, entry.pointer ?? null);
+      return evidenceOf(deps, group, typeOf(entry.type), entry.node, entry.component, error);
     }),
   })) }, diagnostics: [] } };
 }
@@ -1639,8 +1638,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       receiver = { occurrence: refOf(walk, receiverNode), type: typeAt(walk, receiverNode) };
       walk.draft.evidence.push({ type: receiver.type, node: receiverNode, component: { kind: "body", value: receiver.occurrence } });
     }
+    const memory = node.tsonic.core.pointerOperation;
+    const pointer = memory.kind === "available" && memory.value?.family === "typed-location"
+      && (memory.value.operation === "load" || memory.value.operation === "store");
+    const permissionScope = node.kind === "CallExpression" && pointer
+      ? checkedUnsafeScopeOf(walk.draft.body, node, deps.checkedNodeOf,
+        (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null) : null;
+    if (pointer) {
+      const stopped = admitTypePublicationStep(deps.typeWork, 0);
+      if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "constraintsOf", key: group.id });
+    }
     const application = {
-      captured: node.tsonic.core, permissionScope: null, callee, receiver, typeArguments, arguments: arguments_,
+      captured: node.tsonic.core, permissionScope, callee, receiver, typeArguments, arguments: arguments_,
       candidates: captured.value.candidates.value, result,
     } satisfies DraftApplication["application"];
     walk.draft.constraints.push({ kind, occurrence, application });
@@ -1655,28 +1664,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const source = syntax?.kind === "SpreadElement" ? syntax.expression : syntax;
       if (source === undefined) return callerDefect(PORT, "a call retains every actual argument occurrence");
       const component = { kind: "body", value: argument.occurrence } satisfies SourceNodeRef;
-      const captured = node.tsonic.core.pointerOperation;
-      if (index === 0 && kind === "call" && captured.kind === "available" && captured.value?.family === "typed-location"
-        && (captured.value.operation === "load" || captured.value.operation === "store")) {
-        const unit = { query: "constraintsOf", key: group.id };
-        const read = admitTypePublicationStep(deps.typeWork, 2);
-        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, unit);
-        const operand = unparenthesizedExpression<CheckedPhase>(source);
-        const resolution = operand.kind === "Identifier" && operand.tsonic.role === "value" ? operand.tsonic.resolution : null;
-        const pointer = resolution?.kind === "local" && typeof argument.type === "number"
-          ? checkedPointerFormalOf(walk.draft.body, resolution.local, argument.type, {
-              nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
-              admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
-            }) : null;
-        const stopped = admitTypePublicationStep(deps.typeWork, 0);
-        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, unit);
-        if (pointer?.pointee.type.kind !== "available")
-          return notInferredYet(PORT, "a native memory operand without its actual selected pointer type", source.origin);
-        const saved = admitTypePublicationStep(deps.typeWork, 1, 1);
-        if (saved !== null) return refuseTypeConstruction(deps.typeWork, saved, node.origin, unit);
-        walk.draft.evidence.push({ type: argument.type, node: source, component,
-          pointer: { kind: "typed-location", pointee: pointer.pointee.type.value, mutability: pointer.mutability } });
-      } else walk.draft.evidence.push({ type: argument.type, node: source, component });
+      walk.draft.evidence.push({ type: argument.type, node: source, component });
       if (argument.tuple !== null) for (const type of argument.tuple) walk.draft.evidence.push({ type, node: source, component });
     }
     let declaredSignature: Signature | undefined;
@@ -2401,8 +2389,7 @@ function readySlotType(generation: Generation, slot: Slot): TyId | undefined {
 
 function refOf(walk: Walk, node: HirNode): NodeRef { return { body: walk.draft.body.body, node: node.id }; }
 
-function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, node: HirNode, component: SourceNodeRef,
-  error: InferenceValue["error"], pointer: PointerEvidence | null = null): InferenceValue {
+function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, node: HirNode, component: SourceNodeRef, error: InferenceValue["error"]): InferenceValue {
   const term = readType(deps.types, type);
   if ((term.kind === "error") !== (error !== null))
     return notInferredYet(PORT, "the actual checked error association of a constraint type position", node.origin);
@@ -2413,7 +2400,8 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
     || term.kind === "self" || term.kind === "intrinsic" && (term.intrinsic === "unknown" || term.intrinsic === "any"))
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "declared")
-    return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: term.definition, pointer }, error };
+    return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: term.definition, pointer: null }, error };
+  if (term.kind === "pointer") return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "callable") return { value: { type, component, category: { kind: "known", category: "callable" },
     numeric: null, sum: null, nominal: null, pointer: null }, error: null };
   if (term.kind === "array" || term.kind === "fixed-array" || term.kind === "tuple")

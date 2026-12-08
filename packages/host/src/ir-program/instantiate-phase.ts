@@ -347,7 +347,7 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
   switch (value.kind) {
     case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator":
     case "absence-test": case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset":
-    case "type-query": case "discard": return borrowPhase(scan, 1, value);
+    case "type-query": case "discard": case "unsafe-context": return borrowPhase(scan, 1, value);
     case "class-test": return paidPhase(scan, 3, () =>
       paidPhase(scan, 2, () => {
         const { owner, node } = value.target;

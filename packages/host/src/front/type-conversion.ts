@@ -454,6 +454,15 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       term = { kind: "alias-application", declaration: deps.definitionOf(applied.declaration), arguments: argumentsOf };
     else if (applied.nativeArrayReadonly !== null) term = nativeArrayTerm(applied.nativeArrayReadonly, argumentsOf);
     else term = { kind: "merged-interface", definitions: applied.group.evidence.declarations.map(deps.definitionOf), arguments: argumentsOf };
+  } else if (form.kind === "pointer") {
+    const stopped = admitTypePublicationStep(graph.conversion.typeWork);
+    if (stopped !== null) { graph.failure = stopped; return stopped; }
+    const child = raw.types.types[form.pointee];
+    const location = child === undefined ? undefined : raw.types.components[child.component];
+    const owned = isIndexedChild(component, location, "argument-place", 0, graph.conversion.typeWork);
+    if (typeof owned !== "boolean") { graph.failure = owned; return owned; }
+    if (!owned || child?.id !== form.pointee) throw new TypeError("front: a selected pointer must retain its actual pointee slot");
+    term = { kind: "pointer", pointee: reference(form.pointee), mutability: form.mutability };
   } else if (form.kind === "declared") {
     if (form.arguments.length !== form.parameters.length)
       throw new TypeError("front: declared arguments must retain their actual ordered parameter associations");

@@ -13,16 +13,20 @@ export const indexForms: IndexFormDiagnostics = (deps, module) => {
     const next = frame.children.next();
     if (next.done) { stack.pop(); continue; }
     const { node, fields } = next.value;
+    const safety = node.kind === "CallExpression" ? node.tsonic.core.safety : null;
+    const invalidScope = safety?.kind === "available" && safety.value?.family === "unsafe-context"
+      && safety.value.operation === "remaining-block" && !safety.value.firstDirectStatement;
     const unsupported = node.kind === "ModuleDeclaration" || node.kind === "Decorator" || node.kind === "AccessorKeyword"
       || node.kind === "DebuggerStatement" || node.kind === "ExcludedExpression"
       || deps.role === "source" && (node.kind === "DeclareKeyword" || node.kind === "ImportEqualsDeclaration"
         || node.kind === "ExportAssignment" && node.isExportEquals);
-    if (unsupported) {
+    if (unsupported || invalidScope) {
       const modifier = node.kind === "DeclareKeyword" || node.kind === "AccessorKeyword" || node.kind === "Decorator";
       if (modifier && fields[0] !== "modifiers") return throwInvariant({ owner: "validate", query: null, origin: node.origin,
         message: "A refused modifier must retain its actual owning declaration edge." });
       const cut = modifier ? frame.owner : node;
-      sites.push({ kind: node.kind === "ModuleDeclaration" && node.name.kind === "StringLiteral" ? "augmentation-frontier" : "unsupported-form",
+      sites.push({ kind: invalidScope ? "unsafe-scope-position"
+        : node.kind === "ModuleDeclaration" && node.name.kind === "StringLiteral" ? "augmentation-frontier" : "unsupported-form",
         module: module.module, report: node, cut, scope: deps.scopeOf(cut) });
     }
     stack.push({ owner: node, children: iterateSyntaxChildEdges(node) });
@@ -37,14 +41,16 @@ export const checkForms: FormDiagnostics = (deps, site, unit) => {
   if (site.kind === "augmentation-frontier")
     return throwInvariant({ owner: "validate", query: null, origin: report.origin,
       message: "Module augmentation admission requires its actual declaration-document target and value/type inventory." });
-  const code = hostDiagnosticCode("TSONIC_SOURCE_FORM_UNSUPPORTED");
+  const invalidScope = site.kind === "unsafe-scope-position";
+  const code = hostDiagnosticCode(invalidScope ? "TSONIC_UNSAFE_SCOPE_POSITION_INVALID" : "TSONIC_SOURCE_FORM_UNSUPPORTED");
   const identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> = { kind: "host", code, unit: { request: unit,
     position: { kind: "module-node", module, node: report.id } } };
   const error: ErrorValue = { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] };
   const diagnostic: Diagnostic = { code: { kind: "host", name: code, rendered: code }, severity: "error",
     site: { kind: "source", origin: report.origin }, source: "validate", evidence: [],
-    message: "The canonical source policy does not admit this source form.",
-    arguments: [{ kind: "text", value: report.kind === "ExcludedExpression" ? report.form : report.kind }], related: [], fix: null };
+    message: invalidScope ? "A block unsafe marker must be the first direct expression statement of its block."
+      : "The canonical source policy does not admit this source form.",
+    arguments: invalidScope ? [] : [{ kind: "text", value: report.kind === "ExcludedExpression" ? report.form : report.kind }], related: [], fix: null };
   const diagnostics: readonly [Diagnostic] = [diagnostic];
   return { kind: "ok", value: { module, node: site.cut, report: identity.unit, error, diagnostics }, diagnostics,
     emissions: [{ identity, diagnostic }], positions: [{ position: identity.unit.position, error },
@@ -68,7 +74,8 @@ export const checkSafety: SafetyDiagnostics = (deps, body, unit) => {
       const source = deps.source.nodeOf({ kind: "body", value: { body: body.body, node: scope } });
       const phase = source?.tsonic;
       if (phase !== null && phase !== undefined && "core" in phase && phase.core.safety.kind === "available"
-        && phase.core.safety.value?.family === "unsafe-context") continue;
+        && phase.core.safety.value?.family === "unsafe-context"
+        && (phase.core.safety.value.operation === "expression" || phase.core.safety.value.firstDirectStatement)) continue;
       return throwInvariant({ owner: "validate", query: null, origin: occurrence.origin,
         message: "A selected permission scope requires its actual authored unsafe-context association." });
     }

@@ -156,6 +156,7 @@ function term(value: TypeTerm): IdentityRecord {
     case "tuple": return record(value.kind, value, ["elements", value.elements.map(selected => record("TupleElement", selected,
       ["kind", selected.kind], ["type", reference("t", selected.type)],
       ["declaration", selected.declaration === null ? null : reference("def", selected.declaration)]))], ["readonly", value.readonly]);
+    case "pointer": return record(value.kind, value, ["pointee", reference("t", value.pointee)], ["mutability", value.mutability]);
     case "fixed-array": return record(value.kind, value, ["element", reference("t", value.element)],
       ["extent", record("FixedExtent", value.extent, ["length", value.extent.length], ["runtimeBase", value.extent.runtimeBase])]);
     case "shape": return record(value.kind, value, ["members", value.members.map(selected => member(selected))], ["indexes", value.indexes.map(selected => index(selected))],
