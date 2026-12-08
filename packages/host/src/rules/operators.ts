@@ -5,7 +5,7 @@ import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js"
 import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive,
-  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerOrderOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
@@ -153,16 +153,14 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         return { kind: "selected", operation: { kind: "native-operator", operator, carrier: leftCarrier.primitive },
           operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
-    if (operator === "<" || operator === "<=" || operator === ">" || operator === ">=") {
-      const pair = nativeMixedIntegerOrderOf(leftCarrier, rightCarrier, deps.selectedNativeFacts,
-        amount => (stopped = admitTypePublicationStep(work.typeWork, amount)) === null);
-      if (stopped !== null) return stopped;
-      if (pair.kind === "selected") {
-        const retain = admitTypePublicationStep(work.typeWork, 8, 4);
-        if (retain !== null) return retain;
-        return { kind: "selected", operation: { kind: "mixed-integer-comparison", operator, left: pair.left, right: pair.right },
-          operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
-      }
+    const pair = nativeMixedIntegerComparisonOf(leftCarrier, rightCarrier, deps.selectedNativeFacts,
+      amount => (stopped = admitTypePublicationStep(work.typeWork, amount)) === null);
+    if (stopped !== null) return stopped;
+    if (pair.kind === "selected") {
+      const retain = admitTypePublicationStep(work.typeWork, 8, 4);
+      if (retain !== null) return retain;
+      return { kind: "selected", operation: { kind: "mixed-integer-comparison", operator, left: pair.left, right: pair.right },
+        operands: [left.type, right.type], result: internType(deps.types, { kind: "primitive", primitive: "bool" }), execution: { kind: "pure" } };
     }
     if (equality) {
       const kind = leftCarrier.kind === "primitive" && leftCarrier.primitive === "bool"

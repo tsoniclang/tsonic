@@ -9,10 +9,10 @@ import { substitute as transform, substituteSignature as transformSignature, pro
   hasLexicalTypeDependency as dependsOnLexicalType, readLexicalTypeSupport as readLexicalSupport } from "./substitute.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
-import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerOrderOf } from "./contract.js";
+import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerComparisonOf } from "./contract.js";
 import type { NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
 import { nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
-import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerOrderOf as mixedIntegerOrder,
+import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerComparisonOf as mixedIntegerComparison,
   nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
@@ -52,7 +52,7 @@ export const floatingBitsFit: FloatingBitsFit = floatingFit;
 export const floatingFormatWidth: FloatingFormatWidth = floatingWidth;
 export const nativeFloatingGeometryOf: NativeFloatingGeometryOf = floatGeometry;
 export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = floatingOperands;
-export const nativeMixedIntegerOrderOf: NativeMixedIntegerOrderOf = mixedIntegerOrder;
+export const nativeMixedIntegerComparisonOf: NativeMixedIntegerComparisonOf = mixedIntegerComparison;
 export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = integerFloatingFit;
 export const nativeIntegerFloatingFlowOf: NativeIntegerFloatingFlowOf = integerFloatingFlow;
 export const nativeIntegerFlowOf: NativeIntegerFlowOf = integerFlow;

@@ -877,12 +877,16 @@ test("mixed native integer comparisons retain each range, source operator and ex
   const next = (1n << 53n) + 1n;
   for (const [left, right] of [[signed, unsigned], [unsigned, signed]]) {
     for (const [operator, token, compare] of [
+      ["==", "EqualsEqualsToken", (first, second) => first === second],
+      ["===", "EqualsEqualsEqualsToken", (first, second) => first === second],
+      ["!=", "ExclamationEqualsToken", (first, second) => first !== second],
+      ["!==", "ExclamationEqualsEqualsToken", (first, second) => first !== second],
       ["<", "LessThanToken", (first, second) => first < second], ["<=", "LessThanEqualsToken", (first, second) => first <= second],
       [">", "GreaterThanToken", (first, second) => first > second], [">=", "GreaterThanEqualsToken", (first, second) => first >= second],
     ]) {
       const identity = { kind: "mixed-integer-comparison", operator, left: left[0], right: right[0] };
       const decision = selected(identity, [left[1], right[1]], T.bool);
-      const owner = fixture(`evaluate.mixedOrder.${left[0]}.${token}`, T.bool, builder => builder.block(builder.returns(
+      const owner = fixture(`evaluate.mixedComparison.${left[0]}.${token}`, T.bool, builder => builder.block(builder.returns(
         builder.comparison(builder.id("left", 0, left[1]), token, builder.id("right", 1, right[1]), decision))),
       [["left", "required", left[1]], ["right", "required", right[1]]]);
       const number = (type, numerator) => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } });

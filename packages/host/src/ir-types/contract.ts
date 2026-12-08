@@ -59,12 +59,12 @@ export type NativeIntegerFlow<Stop> = NativeIntegerTransfer | { readonly kind: "
 export type NativeIntegerFlowOf = <Stop extends object>(
   from: TypeTerm | undefined, to: TypeTerm | undefined, facts: SelectedIntegerFlowFacts, admit: (work: number) => Stop | null,
 ) => NativeIntegerFlow<Stop>;
-export type NativeMixedIntegerOrder =
+export type NativeMixedIntegerComparison =
   | { readonly kind: "selected"; readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
   | { readonly kind: "unavailable" }
   | { readonly kind: "resource-stop" };
-export type NativeMixedIntegerOrderOf = (left: NativeCarrierResult, right: NativeCarrierResult,
-  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeMixedIntegerOrder;
+export type NativeMixedIntegerComparisonOf = (left: NativeCarrierResult, right: NativeCarrierResult,
+  facts: SelectedLiteralGeometryFacts, admit: NativeLiteralAdmission) => NativeMixedIntegerComparison;
 export interface NativeFloatingSelectionFacts extends SelectedFloatingArithmeticFacts, SelectedLiteralGeometryFacts {}
 export type NativeFloatingOperandSelection<Stop> =
   | { readonly kind: "complete"; readonly carrier: NativeBinaryFloatPrimitive; readonly type: TyId;

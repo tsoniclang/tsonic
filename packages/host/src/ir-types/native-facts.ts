@@ -3,7 +3,7 @@ import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf,
   NativeFloatingArithmeticOf, NativeFloatingFormatSelection, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeFloatingWidth,
-  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerOrderOf,
+  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerComparisonOf,
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
@@ -118,7 +118,7 @@ export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit)
   return { kind: "unavailable" };
 };
 
-export const nativeMixedIntegerOrderOf: NativeMixedIntegerOrderOf = (left, right, facts, admit) => {
+export const nativeMixedIntegerComparisonOf: NativeMixedIntegerComparisonOf = (left, right, facts, admit) => {
   if (left.kind !== "primitive" || right.kind !== "primitive" || left.primitive === right.primitive
     || !isNativeIntegerPrimitive(left.primitive) || !isNativeIntegerPrimitive(right.primitive)) return { kind: "unavailable" };
   const first = integerWidthOf(left.primitive, facts, admit);

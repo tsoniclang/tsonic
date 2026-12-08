@@ -834,7 +834,7 @@ export type ProtocolStepOperation =
 export type IntrinsicAwaitRouteOf = (decision: OperationDecision) => "native-promise" | "immediate" | null;
 
 export type OperationIdentity =
-  | { readonly kind: "mixed-integer-comparison"; readonly operator: "<" | "<=" | ">" | ">=";
+  | { readonly kind: "mixed-integer-comparison"; readonly operator: "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=";
       readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
   | { readonly kind: "floating-arithmetic"; readonly operator: NativeFloatingOperation; readonly carrier: NativeBinaryFloatPrimitive;
       readonly widening: NativeFloatingWidening | null }

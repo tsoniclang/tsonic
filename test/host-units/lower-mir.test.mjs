@@ -27,7 +27,7 @@ import { wt4 } from "./fixtures/lower-mir/programs/wt4.mjs";
 import { wt4Input } from "./fixtures/native-coalescing.mjs";
 import { wt6 } from "./fixtures/lower-mir/programs/wt6.mjs";
 import { s7 } from "./fixtures/lower-mir/programs/s7.mjs";
-import { s2, s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
+import { s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
 import { s1, wt5, wt8, wt9, wt11 } from "./fixtures/lower-mir/programs/more.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -5385,8 +5385,6 @@ test("S-7: public static fields and blocks follow authored order and write only 
 
 // ---- S-2 ------------------------------------------------------------------------------------
 
-const squash = items => items.filter((item, index) => index === 0 || item !== items[index - 1]);
-
 test("authored MIR: selected exits cross only the enclosing cleanup regions they leave", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -5503,79 +5501,148 @@ test("authored MIR: selected exits cross only the enclosing cleanup regions they
   assert.deepEqual(lowerAt(exact), { kind: "ok", value: mir, diagnostics: [] });
 });
 
-test("S-2 switch: clauses run in source order with fallthrough; default only when no case matches", () => {
-  const program = s2().program;
-  const mir = lower(program);
-  // S-2 oracle: `s2(1, …)` takes 3 from the switch (case 1 falls through into case 2, then `break`); `s2(2, [])` is 2;
-  // `s2(3, [])` is 9. Section 17: S-2 covers "`switch` and labels" for LowerMir ("fallthrough edges").
-  const clauses = new Set(["r+=1", "r+=2", "r=9"].map(label => program.at(label)));
-  // Each case clause carries the selected equality of its test (NEEDS-W4 G1); the walk answers the test of each clause
-  // at the clause's own occurrence, in authored order. Lowering chooses neither the comparison nor the order.
-  const run = k => {
-    const path = walk(mir, { decide: point => point.kind !== "switch" ? "normal" : isCompletionBranch(point) ? true
-      : point.node === program.at("case 1") ? k === 1 : point.node === program.at("case 2") ? k === 2 : "otherwise" });
-    assert.equal(path.end, "return");
-    return squash(labelled(program, statementsOn(path).filter(item => clauses.has(item.node)).map(item => item.node)));
-  };
-  assert.deepEqual(run(1), ["r+=1", "r+=2"]);
-  assert.deepEqual(run(2), ["r+=2"]);
-  assert.deepEqual(run(3), ["r=9"]);
-  // The tests run in authored order, each once: with no match, case 1 is tested before case 2.
-  const unmatched = walk(mir, { decide: point => point.kind !== "switch" ? "normal" : isCompletionBranch(point) ? true : false });
-  const tests = unmatched.events.filter(item => item.statement === null && item.kind === "switch" &&
-    (item.node === program.at("case 1") || item.node === program.at("case 2"))).map(item => item.node);
-  assert.deepEqual(labelled(program, tests), ["case 1", "case 2"]);
+test("S-2 switch: clauses run in source order with fallthrough; default only when no case matches", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate, resumeEvaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const fixture = await loadFrontFixture();
+  const prepared = await nativeInt32Input(fixture, `
+    export function run(key:Native):Native {
+      const one:Native = 1;
+      const two:Native = 2;
+      let wide = 4294967296;
+      let result:Native = 0;
+      switch (key) {
+        case one: result += one;
+        case two: result += two; break;
+        case wide: result = 8; break;
+        default: result = 9;
+      }
+      return result;
+    }`, true, ["run"]);
+  const native = prepared.snapshot.nativeFacts;
+  const input = { ...prepared, snapshot: { ...prepared.snapshot, nativeFacts: { ...native,
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
+  } } };
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
+  const { index: { types }, modules } = output.value;
+  const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
+  const { instance, tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const [first, second, wide, otherwise] = tir.root.statements.nodes.find(row => row.kind === "SwitchStatement").caseBlock.clauses.nodes;
+  const labels = [first, second, wide];
+  const writes = new Set([...labels, otherwise].map(clause => clause.statements.nodes[0].expression.id));
+  assert.deepEqual(wide.tsonic.operation.decision.decision.operation,
+    { kind: "mixed-integer-comparison", operator: "===", left: "int32", right: "int64" });
+  const selected = { types, typeOf: type => types.terms[type], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
+  const value = (type, numerator) => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } });
+  for (const [key, expected, tested, executed] of [[1n, 3n, [first], [first, second]],
+    [2n, 2n, [first, second], [second]], [3n, 9n, labels, [otherwise]], [0n, 9n, labels, [otherwise]]]) {
+    const route = walk(mir, { decide: point => {
+      if (point.kind !== "switch") return "normal";
+      assert.equal(labels.some(clause => clause.id === point.node), true);
+      return point.node === first.id ? key === 1n : point.node === second.id && key === 2n;
+    } });
+    assert.equal(route.end, "return");
+    assert.deepEqual(route.events.filter(point => point.kind === "switch").map(point => point.node), tested.map(clause => clause.id));
+    assert.deepEqual([...new Set(route.events.filter(point => point.kind === "assign" && writes.has(point.node)).map(point => point.node))],
+      executed.map(clause => clause.statements.nodes[0].expression.id));
+    let evaluated = evaluate(selected, instance, mir, [value(tir.params[0].tsonic.storage, key)],
+      "compile-time", { query: "constValue", key: [instance, "compile-time"] });
+    for (const initializer of tir.root.statements.nodes.slice(0, 4).map(row => row.declarationList.declarations.nodes[0].tsonic.initializer)) {
+      assert.equal(evaluated.kind, "paused");
+      const [request] = evaluated.requests;
+      assert.equal(request.kind, "mir-body");
+      assert.equal(request.instance.body, initializer);
+      const reached = chapter.bodies.find(row => row.kind === "selected"
+        && instanceKey(row.instance) === instanceKey(request.instance));
+      assert.equal(reached !== undefined, true);
+      evaluated = resumeEvaluate(selected, evaluated.paused, [{ kind: "mir-body", body: reached.mir }]);
+    }
+    assert.equal(evaluated.kind, "done");
+    assert.equal(evaluated.value.kind, "ok");
+    assert.deepEqual(evaluated.value.value, { kind: "value", value: value(tir.completion, expected) });
+  }
 });
 
-test("S-2 labels: continue outer and break outer leave through each iteration cleanup they cross, once", () => {
-  const program = s2().program;
-  const mir = lower(program);
-  // S-2 oracle input `s2(1, [[1, -1, 5], [2, 0, 7]])`: v = 1 is added; v = -1 continues the outer loop; v = 2 is added;
-  // v = 0 breaks the outer loop. R6: "every … transfer passes through each enclosing cleanup once, in order": continue
-  // outer leaves the inner iteration only; break outer leaves the inner and then the outer iteration.
-  const answers = [false, false, false, false, false, true, false, false, false, false, false, false, true];
+test("S-2 labels: continue and break close only the qualified iterators they leave", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Step { get done():boolean { return false; } get value():boolean { return true; } }
+    class Cursor { next():Step { return new Step(); } return():Step { return new Step(); } }
+    class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+    export function run(leave:boolean, transfer:boolean):boolean {
+      const stream = new Stream();
+      outer: for (const first of stream) {
+        for (const second of stream) {
+          if (transfer) {
+            if (leave) break outer;
+            leave = true;
+            transfer = false;
+            continue outer;
+          }
+          transfer = true;
+        }
+      }
+      return leave;
+    }`;
+  const prepared = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  const input = { ...prepared, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    externalEntries: prepared.snapshot.contributions.externalEntries,
+    libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]),
+  }) };
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
+  const chapter = output.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const outer = tir.root.statements.nodes.find(row => row.kind === "LabeledStatement").statement;
+  const [inner] = outer.statement.statements.nodes;
+  const [transfer] = inner.statement.statements.nodes;
+  const [leave] = transfer.thenStatement.statements.nodes;
+  const loops = [outer.id, inner.id];
+  const answers = new Map([[transfer.id, [false, true, false, true]], [leave.id, [false, true]]]);
   const path = walk(mir, { decide: point => {
     if (point.kind !== "switch") return "normal";
-    if (point.node === program.at("case 1")) return true;
-    if (point.node === program.at("case 2")) return false;
-    return answers.shift();
+    if (loops.includes(point.node)) return false;
+    const chosen = answers.get(point.node)?.shift();
+    assert.equal(typeof chosen, "boolean");
+    return chosen;
   } });
   assert.equal(path.end, "return");
-  assert.deepEqual(answers, []);
-  const trace = path.events.map(item => item.statement === null && namesStep(item, ARRAY_STEP.next) ? "next"
-    : item.statement === null && namesStep(item, ARRAY_STEP.finish) ? "finish"
-    : item.statement !== null && item.node === program.at("r+=v") ? "add" : null).filter(item => item !== null);
-  // One addition may be several statements of the same occurrence; they count once.
-  assert.deepEqual(trace.filter((item, index) => !(item === "add" && trace[index - 1] === "add")),
-    ["next", "next", "add", "next", "finish", "next", "next", "add", "next", "finish", "finish"]);
-  // R6 "in order": `continue outer` closes the inner iteration; `break outer` closes the inner one, then the outer one.
-  const closed = path.events.filter(item => item.statement === null && namesStep(item, ARRAY_STEP.finish)).map(item => item.node);
-  assert.deepEqual(labelled(program, closed), ["for v", "for v", "for row"]);
-  // R10: a binding of an iteration is begun again by each iteration: `row` twice, `v` four times on this path.
-  const begun = local => path.events.filter(item => item.statement !== null && item.kind === "storage-live" && item.record.local === sourceLocal(mir, local)).length;
-  assert.equal(begun(3), 2);
-  assert.equal(begun(4), 4);
-  // Graph law 8: a parameter is present on entry and carries no marker.
-  assert.deepEqual([0, 1].flatMap(parameter => markersOf(mir, sourceLocal(mir, parameter))), []);
-});
-
-test("S-2 steps: every record of an iteration names its step; each loop has one completion branch", () => {
-  const program = s2().program;
-  const mir = lower(program);
-  for (const label of ["for row", "for v"]) {
-    // R4: a protocol step "says which step of which protocol it is; the edge on which an iteration is complete is
-    // identifiable from the record". Graph laws 6 and 9: each step is one record.
-    const records = controlPoints(mir).filter(point => point.node === program.at(label) && point.kind === "invoke");
-    for (const [role, index] of Object.entries(ARRAY_STEP)) {
-      const named = records.filter(point => namesStep(point, index));
-      assert.equal(named.length, 1, `${label} ${role}`);
-      // The record executes the operation of the step it names: the decision's, not one lowering chose (R12).
-      assert.equal(operationName(named[0].record), def(`iterate.${role}`));
+  assert.equal([...answers.values()].every(choices => choices.length === 0), true);
+  const roleOf = record => typeof record.callee.role === "string" ? record.callee.role : record.callee.role.member;
+  const calls = path.events.filter(point => point.kind === "call" && point.record.callee.kind === "iterator");
+  const cycle = loop => ["next", "done", "value"].map(role => [loop.id, role]);
+  const entered = loop => [loop.id, "acquire"];
+  const closed = loop => [loop.id, "close"];
+  assert.deepEqual(calls.map(row => [row.node, roleOf(row.record)]), [
+    entered(outer), ...cycle(outer), entered(inner), ...cycle(inner), ...cycle(inner), closed(inner),
+    ...cycle(outer), entered(inner), ...cycle(inner), ...cycle(inner), closed(inner), closed(outer),
+  ]);
+  for (const parameter of tir.params) assert.deepEqual(markersOf(mir, sourceLocal(mir, parameter.tsonic.local.local)), []);
+  for (const [loop, count] of [[outer, 2], [inner, 4]]) {
+    const [binding] = loop.initializer.declarations.nodes;
+    assert.equal(binding.tsonic.declaration.kind, "local");
+    const local = sourceLocal(mir, binding.tsonic.declaration.local.local);
+    assert.equal(path.events.filter(point => point.kind === "storage-live" && point.record.local === local).length, count);
+    assert.equal(path.events.filter(point => point.kind === "storage-dead" && point.record.local === local).length, count);
+    const records = controlPoints(mir).filter(point => point.node === loop.id);
+    const acquire = records.find(point => point.kind === "call" && roleOf(point.record) === "acquire").record;
+    const done = records.find(point => point.kind === "call" && roleOf(point.record) === "done").record;
+    const value = records.find(point => point.kind === "call" && roleOf(point.record) === "value").record;
+    const close = records.filter(point => point.kind === "call" && roleOf(point.record) === "close");
+    const branch = records.filter(point => point.kind === "switch");
+    assert.equal(branch.length, 1);
+    assert.equal(mir.blocks[done.next].terminator === branch[0].record, true);
+    assert.deepEqual(branch[0].record.operand, { kind: "place", place: done.destination });
+    assert.equal(mir.blocks[branch[0].record.otherwise].terminator === value, true);
+    for (const departure of close) {
+      assert.deepEqual(departure.record.receiver, { kind: "place", place: acquire.destination });
+      assert.equal(departure.record.callee.selection.endpoint.declaration, loop.tsonic.calls.close.call.endpoint.declaration);
     }
-    assert.equal(records.every(point => point.step !== null), true);
-    const branches = controlPoints(mir).filter(point => point.node === program.at(label) && isCompletionBranch(point));
-    assert.equal(branches.length, 1);
-    assert.equal(namesStep(branches[0], ARRAY_STEP.done), true);
   }
 });
 
