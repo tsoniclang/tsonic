@@ -3,9 +3,9 @@ import { encodeKey } from "../ids/index.js";
 import type {
   LibraryAuthoredSummary, LibrarySummaryEffectPaths, LibrarySummaryProducer,
 } from "../snapshot/contract.js";
-import type { LibraryCatalogue, LibrarySignature } from "./contract.js";
+import type { LibraryCatalogue, LibraryModule, LibrarySignature } from "./contract.js";
 import {
-  catalogueIndex, checkLibraryCatalogue, compareExports, compareText, exportIdentityData, exportKey, moduleIdentityData,
+  catalogueIndex, checkLibraryCatalogue, compareExports, compareText, exportIdentityData, exportKey,
   orderedViolations, violation,
 } from "./verify-catalogue.js";
 import type { CatalogueIndex, ExportEntry, LibraryViolation, LocatedSite } from "./verify-catalogue.js";
@@ -28,14 +28,18 @@ function producerData(producer: LibrarySummaryProducer): readonly KeyData[] {
 }
 
 type CallbackInventory = readonly LibrarySignature[] | "noncallable";
-export type CallbackInventories = Map<string, CallbackInventory>;
+export type CallbackInventories = Map<LibraryModule, Map<LibraryTypeId, CallbackInventory>>;
 
 function callbackInventory(entry: ExportEntry, parameter: number, cache: CallbackInventories): CallbackInventory {
   const parameters = entry.signature?.parameters;
   const formal = parameters !== undefined && ordinal(parameter, parameters.length) ? parameters[parameter] : undefined;
   if (formal === undefined) return [];
-  const key = encodeKey([moduleIdentityData(entry.module.identity), formal.type]);
-  const previous = cache.get(key);
+  let scope = cache.get(entry.module);
+  if (scope === undefined) {
+    scope = new Map();
+    cache.set(entry.module, scope);
+  }
+  const previous = scope.get(formal.type);
   if (previous !== undefined) return previous;
   const work: LibraryTypeId[] = [formal.type];
   const visited = new Set<LibraryTypeId>();
@@ -71,7 +75,7 @@ function callbackInventory(entry: ExportEntry, parameter: number, cache: Callbac
     }
   }
   const inventory: CallbackInventory = scalar && !unresolved && signatures.length === 0 ? "noncallable" : signatures;
-  cache.set(key, inventory);
+  scope.set(formal.type, inventory);
   return inventory;
 }
 

@@ -1180,7 +1180,7 @@ test("provider session files share the actual opened source domain and retain re
   assert.equal(providerReads, 0, "no provider fact is read after the original capture refusal");
 });
 
-test("provider catalogue capture retains exact literals without re-entering the provider", async () => {
+test("canonical provider catalogue capture retains exact literals without re-entering the provider", async () => {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   let materializations = 0;
   const shared = { kind: "boolean" };
@@ -1198,11 +1198,12 @@ test("provider catalogue capture retains exact literals without re-entering the 
     providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference] });
   const opened = openAndCapture(snapshot, [registration]);
   const before = materializations;
-  const document = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "public").document;
+  const document = opened.set.modules.find(entry => entry.kind === "session-document" && entry.document.artifact === "canonical-export-owner").document;
   const actualModel = OpenedProgram.file(opened.program, document.module).providerModel;
   const captured = captureSingleModule(front, opened.deps, opened.program, document.module);
   assert.equal(captured.kind, "ok");
-  const catalogue = captured.value.publicLibraryModule;
+  const catalogue = captured.value.providerDeclarationModel;
+  assert.equal(catalogue.scope, document.module);
   const [definition] = catalogue.exports;
   const tuple = catalogue.types[definition.type];
   assert.equal(tuple.kind, "tuple");
@@ -1257,8 +1258,10 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.equal(publicDocument.document.package, registration.reference.package);
   const publicCapture = captureSingleModule(front, opened.deps, opened.program, publicDocument.document.module);
   assert.equal(publicCapture.kind, "ok");
-  const model = publicCapture.value.publicLibraryModule;
+  assert.equal(publicCapture.value.providerDeclarationModel, null);
+  const model = raw.value.providerDeclarationModel;
   assert.deepEqual(model.identity, owner.document.provider);
+  assert.equal(model.scope, owner.document.module);
   const [libraryRead] = model.exports;
   assert.deepEqual([libraryRead.id, libraryRead.exportName], ["ReadNative", "read"]);
   assert.deepEqual(libraryRead.signatures.map(signature => [signature.id, signature.parameters[0].passingMode,

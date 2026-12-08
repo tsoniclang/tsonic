@@ -932,7 +932,7 @@ export interface RawModule {
   readonly callableAssociations: readonly RawCallableAssociation[];
   readonly callableFamilies: readonly RawCallableFamily[];
   readonly providerDeclarations: readonly RawProviderDeclaration[];
-  readonly publicLibraryModule: LibraryModuleModel | null;
+  readonly providerDeclarationModel: LibraryModuleModel | null;
   readonly references: readonly RawReference[];
   readonly links: readonly RawModuleLink[];
   readonly exports: readonly RawModuleExport[];

@@ -4,7 +4,7 @@ import { hostDiagnosticCode } from "../diag/index.js";
 import type { LibraryRoleEntry } from "../snapshot/contract.js";
 import type { BoundLibraries, LibraryCatalogue, LibraryRoleBinding } from "./contract.js";
 import type { CatalogueIndex } from "./verify-catalogue.js";
-import { catalogueIndex, compareExports, exportKey, moduleKey } from "./verify-catalogue.js";
+import { catalogueIndex, compareExports, exportKey } from "./verify-catalogue.js";
 
 function roleDiagnostic(identity: LibraryExportIdentity): Diagnostic {
   const name = "TSONIC_LIBRARY_ROLE_BINDING_INVALID";
@@ -23,11 +23,10 @@ export function bindIndexedRoles(catalogue: LibraryCatalogue, index: CatalogueIn
   const groups = new Map<string, { readonly entry: LibraryRoleEntry; count: number; local: boolean }>();
   for (const source of catalogue.sources) {
     for (const module of source.modules) {
-      const owner = moduleKey(module.identity);
       for (const entry of module.roles) {
         const key = exportKey(entry.identity);
         const group = groups.get(key);
-        const local = moduleKey(entry.identity.module) === owner;
+        const local = index.get(key)?.module === module;
         if (group === undefined) groups.set(key, { entry, count: 1, local });
         else {
           group.count += 1;

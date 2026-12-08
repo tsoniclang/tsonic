@@ -1,11 +1,11 @@
-import type { ProviderDeclarationModel, ProviderExportDeclaration, ProviderImportDeclaration, ProviderMemberDeclaration,
+import type { ProviderDeclarationModel, ProviderExportDeclaration, ProviderMemberDeclaration,
   ProviderParameterDeclaration, ProviderPropertyName, ProviderSignatureDeclaration, ProviderTypeExpression,
   ProviderTypeParameterDeclaration } from "@tsonic/tsts";
 import type { Diagnostic, InvariantFailure } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { LibraryTypeId, Origin } from "../ids/contract.js";
 import { libraryTypeId } from "../ids/index.js";
-import type { LibraryDeclaration, LibraryImport, LibraryMember, LibraryModuleModel, LibraryParameter, LibraryPropertyName,
+import type { LibraryDeclaration, LibraryMember, LibraryModuleModel, LibraryParameter, LibraryPropertyName,
   LibrarySignature, LibraryType, LibraryTypeParameter } from "../libraries/contract.js";
 import type { LiteralCaptureLimits } from "./contract.js";
 import { captureCheckerNumber, captureNumericLiteral } from "./literals.js";
@@ -203,19 +203,9 @@ export function projectProviderModel(capture: ModelCapture, document: SessionDoc
       documentation: source.documentation ?? null };
   }
 
-  function imports(source: ProviderImportDeclaration): LibraryImport | undefined {
-    if (!admit("facts")) return undefined;
-    const namedImports = rows(() => source.namedImports, entry => admit("facts") ?
-      { exportedName: entry.exportedName, localName: entry.localName ?? null, kind: entry.kind ?? "unknown" } : undefined);
-    return namedImports === undefined ? undefined : { moduleSpecifier: source.moduleSpecifier, defaultImport: source.defaultImport ?? null,
-      namespaceImport: source.namespaceImport ?? null, typeOnly: source.typeOnly ?? false, namedImports };
-  }
-
-  const imported = rows(() => model.imports, imports);
-  if (imported === undefined) return refused();
   const exported = rows(() => model.exports, declaration);
-  return exported === undefined ? refused() : { kind: "complete", module: { identity: document.provider, types,
-    imports: imported, exports: exported } };
+  return exported === undefined ? refused() : { kind: "complete", module: { scope: document.module, identity: document.provider, types,
+    exports: exported } };
 }
 
 type ModelTerm<Value> = Value extends { readonly id: LibraryTypeId } ? Omit<Value, "id"> : never;

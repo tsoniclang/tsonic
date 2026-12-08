@@ -1,4 +1,4 @@
-import type { KeyData, LibraryExportIdentity, LibraryModuleIdentity, LibraryTypeId } from "../ids/contract.js";
+import type { KeyData, LibraryExportIdentity, LibraryModuleIdentity, LibraryTypeId, ModuleId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { Violation } from "../diag/contract.js";
 import type { ExactRational } from "../ir-types/contract.js";
@@ -54,6 +54,10 @@ export function compareModules(left: LibraryModuleIdentity, right: LibraryModule
     compareText(left.providerModuleId, right.providerModuleId);
 }
 
+export function compareScopes(left: LibraryModule, right: LibraryModule): number {
+  return compareModules(left.identity, right.identity) || compareText(left.scope, right.scope);
+}
+
 export function compareExports(left: LibraryExportIdentity, right: LibraryExportIdentity): number {
   return compareModules(left.module, right.module) || compareText(left.exportId, right.exportId) ||
     compareNullableText(left.memberId, right.memberId) || compareNullableText(left.signatureId, right.signatureId);
@@ -62,8 +66,8 @@ export function compareExports(left: LibraryExportIdentity, right: LibraryExport
 function siteData(site: LocatedSite): readonly KeyData[] {
   switch (site.kind) {
     case "source": return [site.kind, site.source];
-    case "module": return [site.kind, moduleIdentityData(site.module)];
-    case "type": return [site.kind, moduleIdentityData(site.module), site.type];
+    case "module": return [site.kind, moduleIdentityData(site.module), site.scope];
+    case "type": return [site.kind, moduleIdentityData(site.module), site.scope, site.type];
     case "export": return [site.kind, exportIdentityData(site.identity)];
     case "authored-summary": return [site.kind, exportIdentityData(site.identity), site.table, site.index];
   }
@@ -182,8 +186,8 @@ interface ScopeRequest {
   readonly site: LocatedSite;
 }
 
-function verifyModule(module: LibraryModule, index: CatalogueIndex, output: LibraryViolation[]): void {
-  const site: LibrarySite = { kind: "module", module: module.identity };
+function verifyModule(module: LibraryModule, index: CatalogueIndex, declarations: Set<string>, output: LibraryViolation[]): void {
+  const site: LibrarySite = { kind: "module", module: module.identity, scope: module.scope };
   const types = new Map<LibraryTypeId, LibraryType>();
   for (let position = 0; position < module.types.length; position += 1) {
     const type = module.types[position];
@@ -191,7 +195,7 @@ function verifyModule(module: LibraryModule, index: CatalogueIndex, output: Libr
       output.push(violation("type-id-dense", site, String(position)));
     } else {
       if (!Number.isSafeInteger(type.id) || Object.is(type.id, -0) || type.id !== position) {
-        output.push(violation("type-id-dense", { kind: "type", module: module.identity, type: type.id }, String(position)));
+        output.push(violation("type-id-dense", { kind: "type", module: module.identity, scope: module.scope, type: type.id }, String(position)));
       } else {
         types.set(type.id, type);
       }
@@ -206,15 +210,14 @@ function verifyModule(module: LibraryModule, index: CatalogueIndex, output: Libr
   };
   for (const type of module.types) {
     if (type === undefined) continue;
-    const typeSite: LibrarySite = { kind: "type", module: module.identity, type: type.id };
+    const typeSite: LibrarySite = { kind: "type", module: module.identity, scope: module.scope, type: type.id };
     checkReferences(referenceSlots(type), typeSite);
     if (type.kind === "function") verifySignatures([type.signature], typeSite, output);
     if (type.kind === "literal" && type.value.kind === "number" && !exactRational(type.value.value)) {
       output.push(violation("literal-exact", typeSite));
     }
   }
-  const declarations = new Set<string>();
-  const names = new Set<string>();
+  const names = new Map<number | null, Set<string>>();
   const scopeRequests: ScopeRequest[] = [];
   const boundNames = new Map<string, number>();
   for (const declaration of module.exports) {
@@ -224,8 +227,14 @@ function verifyModule(module: LibraryModule, index: CatalogueIndex, output: Libr
     const exportSite: LibrarySite = { kind: "export", identity };
     if (declarations.has(declaration.id)) output.push(violation("declaration-ids-unique", exportSite));
     declarations.add(declaration.id);
-    if (names.has(declaration.exportName)) output.push(violation("export-names-unique", exportSite, declaration.exportName));
-    names.add(declaration.exportName);
+    const selector = declaration.typeFamily?.typeArgumentCount ?? null;
+    let group = names.get(selector);
+    if (group === undefined) {
+      group = new Set();
+      names.set(selector, group);
+    }
+    if (group.has(declaration.exportName)) output.push(violation("export-names-unique", exportSite, declaration.exportName));
+    group.add(declaration.exportName);
     if (declaration.typeFamily !== null && (!Number.isSafeInteger(declaration.typeFamily.typeArgumentCount) ||
       Object.is(declaration.typeFamily.typeArgumentCount, -0) ||
       declaration.typeFamily.typeArgumentCount !== declaration.typeParameters.length)) {
@@ -285,7 +294,7 @@ function verifyModule(module: LibraryModule, index: CatalogueIndex, output: Libr
     if (roles.has(key)) output.push(violation("role-identities-unique", roleSite));
     roles.add(key);
     const declaration = index.get(key);
-    if (moduleKey(role.identity.module) !== moduleKey(module.identity) || declaration === undefined || declaration === null) {
+    if (declaration?.module !== module) {
       output.push(violation("role-export-resolves", roleSite));
     }
   }
@@ -350,21 +359,27 @@ export function checkLibraryCatalogue(catalogue: LibraryCatalogue): readonly Lib
 export function checkIndexedLibraryCatalogue(catalogue: LibraryCatalogue, index: CatalogueIndex): readonly LibraryViolation[] {
   const output: LibraryViolation[] = [];
   const sources = new Set<string>();
-  const modules = new Set<string>();
+  const scopes = new Set<ModuleId>();
+  const declarations = new Map<string, Set<string>>();
   for (const source of catalogue.sources) {
     if (sources.has(source.id)) output.push(violation("source-ids-unique", { kind: "source", source: source.id }));
     sources.add(source.id);
-    let previous: LibraryModuleIdentity | null = null;
+    let previous: LibraryModule | null = null;
     for (const module of source.modules) {
-      const site: LibrarySite = { kind: "module", module: module.identity };
-      if (previous !== null && compareModules(previous, module.identity) > 0) {
-        output.push(violation("module-identities-order", site));
+      const site: LibrarySite = { kind: "module", module: module.identity, scope: module.scope };
+      if (previous !== null && compareScopes(previous, module) > 0) {
+        output.push(violation("declaration-scopes-order", site));
       }
-      previous = module.identity;
-      const key = moduleKey(module.identity);
-      if (modules.has(key)) output.push(violation("module-identities-unique", site));
-      modules.add(key);
-      verifyModule(module, index, output);
+      previous = module;
+      if (scopes.has(module.scope)) output.push(violation("declaration-scopes-unique", site));
+      scopes.add(module.scope);
+      const owner = moduleKey(module.identity);
+      let exports = declarations.get(owner);
+      if (exports === undefined) {
+        exports = new Set();
+        declarations.set(owner, exports);
+      }
+      verifyModule(module, index, exports, output);
     }
   }
   return orderedViolations(output);

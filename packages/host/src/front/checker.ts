@@ -265,7 +265,7 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
       }
     }
     add(session.module, { file, origin: { kind: "session-document", document: session }, text: session.text,
-      providerModel: session.artifact === "public" ? document.declarationModel : null, platformLayouts, bundledLibrary: false });
+      providerModel: session.artifact === "canonical-export-owner" ? document.declarationModel : null, platformLayouts, bundledLibrary: false });
   });
   return [...found.entries()].sort((left, right) => left[0] < right[0] ? -1 : 1).map(entry => entry[1]);
 }

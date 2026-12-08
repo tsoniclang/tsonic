@@ -2,11 +2,11 @@ import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, Definit
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, LibraryExportIdentity, ModuleId, NodeId } from "../ids/contract.js";
-import { decodeBodyId, decodeModuleId } from "../ids/index.js";
+import { decodeBodyId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
-import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryModel, ProviderLibraryOrigin } from "../libraries/contract.js";
+import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
 import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -504,26 +504,22 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       }
     }
   }
-  const libraryModels: ProviderLibraryModel[] = [];
   const libraryDocuments: ProviderLibraryDocument[] = [];
-  const libraryOrigins: ProviderLibraryOrigin[] = [];
   let nativeSignatures: Map<DefId, LibraryExportIdentity> | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
     const { document } = entry;
     const captured = raw.get(document.module);
-    const location = decodeModuleId(document.module);
-    if (captured === undefined || location.kind !== "decoded" || location.value.package !== document.package)
-      return fail("A provider library must retain its opened source document and registering package.");
-    libraryDocuments.push({ package: document.package, identity: document.provider, fileName: location.value.path });
+    if (captured === undefined) return fail("A provider library must retain its opened source document.");
+    const model = captured.providerDeclarationModel;
     if (document.artifact === "public") {
-      const model = captured.publicLibraryModule;
-      if (model?.identity !== document.provider || captured.providerDeclarations.length !== 0)
-        return fail("The actual public provider document supplies a model, not a canonical declaration.");
-      libraryModels.push({ package: document.package, model });
+      if (model !== null || captured.providerDeclarations.length !== 0)
+        return fail("A public provider import view is not a canonical declaration owner.");
       continue;
     }
-    if (captured.publicLibraryModule !== null) return fail("A canonical declaration cannot supply a second public model.");
+    if (model?.identity !== document.provider || model.scope !== document.module)
+      return fail("A canonical provider document requires its own captured declaration model.");
+    const origins: ProviderLibraryOrigin[] = [];
     for (const row of captured.providerDeclarations) {
       const definition = definitionOf(row.node);
       const source = sources.nodeOf({ kind: "item", value: { owner: definition, node: row.node.node } });
@@ -532,7 +528,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         || source.tsonic.core.provider.kind !== "available" || source.tsonic.core.provider.value !== definition)
         return fail("A native declaration receipt must name its original qualified checked declaration.");
       if (source.kind === "FunctionType" || source.kind === "ConstructorType") continue;
-      libraryOrigins.push({ package: document.package, identity: row.identity, definition });
+      origins.push({ identity: row.identity, definition });
       if (row.identity.signatureId !== null) {
         const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeSignatures === null ? 2 : 1);
         if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin,
@@ -542,9 +538,9 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         signatures.set(definition, row.identity);
       }
     }
+    libraryDocuments.push({ package: document.package, model, origins });
   }
-  const admitted = bindProviderLibraries({ models: libraryModels, documents: libraryDocuments, origins: libraryOrigins },
-    inputs.snapshot.source.input.packages.libraryData);
+  const admitted = bindProviderLibraries(libraryDocuments, inputs.snapshot.source.input.packages.libraryData);
   if (admitted.kind === "refused") return admitted;
   const nativeGuarantees = admitted.value.length === 0 ? null : new Map<DefId, AdmittedNativeGuarantee>();
   if (nativeGuarantees !== null) for (const guarantee of admitted.value) {

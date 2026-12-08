@@ -8533,16 +8533,16 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const diagnosticCoverage = captureDiagnosticCoverage(scope, checkerDiagnostics, annotations, views);
   if (diagnosticCoverage === null) return { kind: "refused", diagnostics: captureRefusal(scope.meter.refusal
     ?? throwInvariant(invariant("Backing evidence capture must retain its first resource refusal.")), checkerDiagnostics) };
-  let publicLibraryModule: RawModule["publicLibraryModule"] = null;
-  if (input.origin.kind === "session-document" && input.origin.document.artifact === "public") {
+  let providerDeclarationModel: RawModule["providerDeclarationModel"] = null;
+  if (input.origin.kind === "session-document" && input.origin.document.artifact === "canonical-export-owner") {
     if (!admit(scope, "edges")) return { kind: "refused", diagnostics: captureRefusal(scope.meter.refusal
       ?? throwInvariant(invariant("Provider model admission must retain its first resource refusal.")), checkerDiagnostics) };
     const model = input.providerModel;
-    if (model === null) return throwInvariant(invariant("A public provider document must retain its actual admitted model."));
+    if (model === null) return throwInvariant(invariant("A canonical provider document must retain its actual admitted model."));
     const projected = projectProviderModel({ admit: kind => admit(scope, kind), literals: deps.literalCapture }, input.origin.document, model, tree.origin);
     if (projected.kind === "refused") return { kind: "refused", diagnostics: captureRefusal(projected.diagnostic ?? scope.meter.refusal
       ?? throwInvariant(invariant("Provider model projection must retain its first resource refusal.")), checkerDiagnostics) };
-    publicLibraryModule = projected.module;
+    providerDeclarationModel = projected.module;
   }
   if (scope.tables.interfaceDescriptions.size !== 0 || scope.tables.classDescriptions !== null) {
     const retained = scope.tables.interfaceDescriptions.size + (scope.tables.classDescriptions?.size ?? 0)
@@ -8560,7 +8560,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       interfaceGroups: scope.tables.interfaceGroups.rows, interfaceDescriptions: [...scope.tables.interfaceDescriptions.values()],
       classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
-    providerDeclarations, publicLibraryModule, references, links, exports, bindings,
+    providerDeclarations, providerDeclarationModel, references, links, exports, bindings,
     implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage: scope.storage, core,
     checkerDiagnostics, diagnosticCoverage,
   };
