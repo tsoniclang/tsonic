@@ -449,6 +449,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   }
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
+  let callOutputs: Map<BlockId, PlaceId[]> | null = null;
   let hasValueCalls = false;
   let hasHandleCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
@@ -476,7 +477,16 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     if (known !== undefined) return { kind: "complete", value: known };
     const keep = chargeResultEntries(account, 1);
     if (keep !== null) return keep;
-    const answer = callSummary(deps, body, term, source, answers);
+    const answer = callSummary(deps, body, term, source, place => {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      const outputs = callOutputs?.get(block);
+      const retained = chargeResultEntries(account, outputs !== undefined ? 1 : callOutputs === null ? 3 : 2);
+      if (retained !== null) return retained;
+      if (outputs === undefined) (callOutputs ??= new Map()).set(block, [place]);
+      else outputs.push(place);
+      return null;
+    }, answers);
     if (answer.kind !== "complete") return answer;
     const selected = answer.value;
     calls.set(block, selected);
@@ -616,6 +626,13 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             if (initialized.value !== state.written) {
               if (chargeResultEntries(borrowed, 1) !== null) return [];
               next = { written: initialized.value, taint: state.taint };
+            }
+            if (callOutputs !== null) {
+              if (chargeWork(borrowed, 1) !== null) return [];
+              for (const place of callOutputs.get(block) ?? []) {
+                next = assignDestination(body, place, next, borrowed, slots, true);
+                if (accountFailure(borrowed) !== null) return [];
+              }
             }
           }
           if (terminator.destination !== null) next = assignDestination(body, terminator.destination, next, borrowed, slots, false);

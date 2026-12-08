@@ -19,7 +19,7 @@ import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult } from "./contract.
 import type { CallCaptureTransport, CallError, IncomingValue, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
 import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, isCreatedAt, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
-import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins,
+import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumentInput, callCaptureBindings, callCellBinding, callReceiverOrigins,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
@@ -1429,15 +1429,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       signature: application.callee.decision.completion.signature };
   };
   const readCallArgument = (operation: Extract<MirTerminator, { readonly kind: "call" }>, sourceArguments: readonly TirArgument[],
-    index: number, assigned: AssignedState, point: MirPoint, retain?: (operand: MirOperand) => DataflowStop | null): DataflowStop | null => {
-    const selected = scalarArgument(deps, operation, index);
-    if (selected.kind !== "complete") return selected;
+    index: number, assigned: AssignedState, point: MirPoint, retain?: (operand: MirOperand | null) => DataflowStop | null): DataflowStop | null => {
+    const operand = callArgumentInput(deps, operation, index);
+    if (operand !== null && operand.kind !== "place" && operand.kind !== "constant") return operand;
     const argument = sourceArguments[index];
     if (argument?.kind !== "provided" || argument.parameter !== index)
       return bodyFrontier("A selected fixed argument retains its actual provided occurrence and formal declaration.");
-    const stopped = read(selected.value, argument.expression, assigned, point);
+    const stopped = operand === null ? null : read(operand, argument.expression, assigned, point);
     if (stopped !== null) return stopped;
-    return effectsReady ? retain?.(selected.value) ?? null : null;
+    return effectsReady ? retain?.(operand) ?? null : null;
   };
   const callCells = (operation: Extract<MirTerminator, { readonly kind: "call" }>, summary: Summary, captures: readonly CallCaptureTransport[],
     returned: CreatedReturn | null, unwound: CreatedCompletion<"unwind"> | null,
@@ -1925,9 +1925,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const entryBindings: ValueEntryBinding[] = [];
       const captureOrigins = (place: PlaceId) => originsOf({ kind: "place", place });
       const parameterOrigins = (index: number, resolve: ResolveIncoming) => {
-        const argument = scalarArgument(deps, terminator, index);
-        if (argument.kind !== "complete") return argument;
-        const operand = argument.value;
+        const operand = callArgumentInput(deps, terminator, index);
+        if (operand === null) return resolve(empty, null);
+        if (operand.kind !== "place" && operand.kind !== "constant") return operand;
         return resolve(originsOf(operand), operand.kind === "place" ? operand.place : null);
       };
       let hasFactorySubject = false;
@@ -1985,7 +1985,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
               || mapping.parameter !== index || mapping.passing !== parameter.passing)
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
-            const origins = originsOf(argument);
+            const origins = argument === null ? empty : originsOf(argument);
             if (typeof origins !== "number") return origins;
             arguments_.push({ kind: "provided", origins });
             return null;

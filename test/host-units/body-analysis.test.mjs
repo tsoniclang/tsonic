@@ -460,7 +460,8 @@ before(async () => {
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
   const calls = await import("../../packages/host/dist/analyses/body/calls.js");
   ({ scalarArgument, applyScalarCall, bindCallInitialization, callValueEffects } = calls);
-  callSummary = (deps, mir, operation, source = unexpectedExpandedApplication) => calls.callSummary(deps, mir, operation, source);
+  callSummary = (deps, mir, operation, source = unexpectedExpandedApplication) =>
+    calls.callSummary(deps, mir, operation, source, () => assert.fail("This call does not have a write-only native output."));
   ({ noCallBoundary } = await import("../../packages/host/dist/analyses/body/open-calls.js"));
   const originValues = await import("../../packages/host/dist/analyses/body/values.js");
   ({ joinOrigins, valueOrigins } = originValues);
@@ -6205,6 +6206,67 @@ test("opaque native reference calls retain ordered referent effects and the actu
     return [producer.kind, producer.text];
   }), [["immutable-string", "literal"]]);
   assert.equal(written.returns && written.unwinds, true);
+});
+
+test("native outputs initialize all selected locals after their call without making them earlier inputs", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const { sdk, packageOf, projectSnapshot, openAndCapture } = fixture;
+  const reference = { package: packageOf("/output-provider"), moduleSpecifier: "./plugin.js", exportId: "provider", version: "1" };
+  const provider = { identity: { id: "test.provider.native-output", version: "1.0.0", extensionContractVersion: sdk.TstsSourceProviderContractVersion,
+    diagnosticRange: { start: 9_900_100, end: 9_900_199 } }, declarationMaterialization: "complete",
+    ownsModule: requested => ({ kind: requested === "native:output" ? "owned" : "unowned" }),
+    resolveModule: requested => ({ kind: "virtual", moduleSpecifier: requested, virtualFileName: "/provider/native/output.d.ts", providerModuleId: "native.output" }),
+    getDeclarationModel: () => ({ moduleSpecifier: "native:output", providerModuleId: "native.output", exports: [
+      { id: "Fill", name: "fill", kind: "function", signatures: [{ id: "Fill",
+        parameters: [
+          { name: "first", type: { kind: "boolean" }, passingMode: "byref-writeonly-must-init" },
+          { name: "second", type: { kind: "boolean" }, passingMode: "byref-writeonly-must-init" },
+          { name: "input", type: { kind: "boolean" } },
+        ], returnType: { kind: "string" } }] },
+    ] }) };
+  const source = `import { fill } from "native:output";
+export function use(flag: boolean): string {
+  let first: boolean;
+  let second: boolean;
+  let note: string;
+  note = fill(first, second, flag);
+  if (first && second) return note;
+  return "none";
+}`;
+  const analyze = text => {
+    const snapshot = projectSnapshot({
+      sourceFiles: { "main.ts": text },
+      libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
+      externalEntries: [{ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name: "use" }],
+      providerPackages: [{ root: "/output-provider", name: "output-provider" }], declarationProviders: [reference],
+    });
+    const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
+    return observeAnalysis(() => analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions }));
+  };
+  const { result, summaries } = analyze(source);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const entry = result.value.index.initialization.external.find(row => row.name === "use");
+  const caller = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected"
+    && row.tir.owner === entry.definitions[0]);
+  const call = caller.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.deepEqual(call.arguments.map(row => [row.kind, row.passing]), [
+    ["place", "byref-writeonly-must-init"], ["place", "byref-writeonly-must-init"], ["value", "by-value"],
+  ]);
+  assert.notEqual(call.arguments[0].place, call.arguments[1].place);
+  assert.notEqual(call.destination, null);
+  const [summary] = bodySummaries(summaries, caller.instance);
+  assert.equal(summary.returns && summary.unwinds, true);
+  assert.equal(summary.arena.origins[summary.result].kind, "open");
+  assert.equal(summary.retention.some(row => row.into.kind === "external"), false);
+
+  const invalid = source.replace("fill(first, second, flag);", "fill(first, second, first);");
+  const { result: denied } = analyze(invalid);
+  assert.equal(denied.kind, "refused");
+  assert.deepEqual(denied.diagnostics.map(row => [row.code.rendered, row.site.origin.start]),
+    [["TSONIC_READ_BEFORE_INITIALIZATION", invalid.indexOf("second, first);") + "second, ".length]]);
 });
 
 test("an actual discarded reference call retains its effects without writing a normal result destination", () => {

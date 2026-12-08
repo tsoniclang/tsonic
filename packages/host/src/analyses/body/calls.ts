@@ -85,6 +85,7 @@ export interface HandleFormation {
 
 export type SelectedCall = Summary | CallError | RoundLeast | ValueCall | HandleFormation;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
+export type ObserveCallOutput = (place: PlaceId) => DataflowStop | null;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
   return selected === least;
@@ -121,19 +122,26 @@ function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" 
 
 export function scalarArgument(deps: BodyRoundDeps, operation: Extract<MirTerminator, { readonly kind: "call" }>,
   index: number): DataflowResult<MirOperand> {
-  const read = chargeWork(deps.account, 1);
-  if (read !== null) return read;
-  return admittedArgumentOperand(deps, operation.arguments[index])
-    ?? frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+  const operand = callArgumentInput(deps, operation, index);
+  if (operand === null) return frontier(operation, "A write-only native argument does not supply an input operand.");
+  return operand.kind === "place" || operand.kind === "constant" ? { kind: "complete", value: operand } : operand;
 }
 
-function admittedArgumentOperand(deps: BodyRoundDeps, argument: Call["arguments"][number] | undefined): DataflowResult<MirOperand> | null {
-  if (argument?.kind === "place" && (argument.passing === "byref-readonly" || argument.passing === "byref-readwrite")) {
-    const keep = chargeResultEntries(deps.account, 1);
-    return keep ?? { kind: "complete", value: { kind: "place", place: argument.place } };
+export function callArgumentInput(deps: BodyRoundDeps, operation: Call, index: number): MirOperand | DataflowStop | null {
+  const read = chargeWork(deps.account, 1);
+  if (read !== null) return read;
+  const operand = admittedArgumentInput(deps, operation.arguments[index]);
+  return operand === undefined
+    ? frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.") : operand;
+}
+
+function admittedArgumentInput(deps: BodyRoundDeps, argument: Call["arguments"][number] | undefined): MirOperand | DataflowStop | null | undefined {
+  if (argument?.kind === "place") {
+    if (argument.passing === "byref-writeonly-must-init") return null;
+    if (argument.passing === "byref-readonly" || argument.passing === "byref-readwrite")
+      return chargeResultEntries(deps.account, 1) ?? { kind: "place", place: argument.place };
   }
-  if (argument?.kind !== "value" || argument.passing !== "by-value") return null;
-  return { kind: "complete", value: argument.operand };
+  return argument?.kind === "value" && argument.passing === "by-value" ? argument.operand : undefined;
 }
 
 export function capturedFieldInput(deps: BodyRoundDeps, operation: Call, index: number): DataflowResult<MirClosureCapture> {
@@ -199,7 +207,7 @@ function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary:
 }
 
 export function callSummary(deps: BodyRoundDeps, body: MirBody,
-  operation: Extract<MirTerminator, { readonly kind: "call" }>, source: ReadCallSource,
+  operation: Extract<MirTerminator, { readonly kind: "call" }>, source: ReadCallSource, observeOutput: ObserveCallOutput,
   answers?: Map<string, RoundCallRead>): DataflowResult<SelectedCall> {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -336,12 +344,16 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       const place = body.places[argument.place];
       if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" || selected.component !== null
         || selected.parameter !== index || selected.passing !== argument.passing || place?.base.kind !== "local"
-        || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite")
+        || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite" && argument.passing !== "byref-writeonly-must-init")
         return frontier(operation, "BodyAnalysis requires the actual selected scalar by-reference transport for this call.");
       const kind = valueKind(deps, place.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;
       if (kind !== "primitive") return frontier(operation, "A scalar by-reference call requires its actual primitive local storage.");
+      if (argument.passing === "byref-writeonly-must-init") {
+        const retained = observeOutput(argument.place);
+        if (retained !== null) return retained;
+      }
     } else if (argument.passing !== "by-value") {
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
     }
@@ -949,10 +961,18 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
       arguments_.push({ kind: "omitted" });
       continue;
     }
-    const selected = admittedArgumentOperand(deps, argument);
-    if (selected === null) return frontier(operation, "A selected by-value call retains its actual operand.");
-    if (selected.kind !== "complete") return selected;
-    const operand = selected.value;
+    const operand = admittedArgumentInput(deps, argument);
+    if (operand === undefined) return frontier(operation, "A selected by-value call retains its actual operand.");
+    if (operand === null) {
+      const paid = chargeWork(deps.account, 1);
+      if (paid !== null) return paid;
+      const empty = arena.origins[0];
+      if (empty?.kind !== "complete" || empty.includesAbsence || empty.producers.length !== 0)
+        return frontier(operation, "A primitive write-only native argument has no incoming value Origins.");
+      arguments_.push({ kind: "provided", origins: empty.id, place: null });
+      continue;
+    }
+    if (operand.kind !== "place" && operand.kind !== "constant") return operand;
     const origins = readValue(operand);
     if (typeof origins !== "number") return origins;
     arguments_.push({ kind: "provided", origins, place: operand.kind === "place" ? operand.place : null });
