@@ -2,7 +2,7 @@ import type { BlockId, BodyId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBo
 import type { BindingVector, IteratorExecutionRole } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { LogicalCellRow } from "./cells-data.js";
-import type { RelationalOwner, RelationalSite } from "./relations-data.js";
+import type { RelationalOwner, RelationalSite, SummaryKey } from "./relations-data.js";
 
 export interface ProducerRef {
   readonly owner: RelationalOwner;
@@ -48,6 +48,8 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
+  | { readonly kind: "stored-call-value"; readonly at: NodeRef; readonly block: BlockId; readonly callee: SummaryKey;
+    readonly source: BoundProducerId; readonly created: boolean }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }

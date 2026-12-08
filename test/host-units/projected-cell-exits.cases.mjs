@@ -180,8 +180,9 @@ export async function checkCrossedProvided() {
 
 export async function checkMissingWrite() {
   const input = await specimen("if (choice) item.flag = true;", "const item = make(choice);");
-  assert.throws(() => analyzeHostProgram(input),
-    error => (error.cause?.message ?? error.message).includes("A returned reference field needs its actual completed projected exit contents."));
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.deepEqual(result.diagnostics.map(row => row.code.rendered), ["TSONIC_READ_BEFORE_INITIALIZATION"]);
 }
 
 export async function checkProjectedRoundCuts() {

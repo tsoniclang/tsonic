@@ -87,8 +87,8 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
       if (retained !== null) return retained;
       continue;
     }
-    if (row.into.kind !== "capture") continue;
-    const capture = operation.callee.kind === "body" && row.into.path === null ? operation.callee.captures[row.into.index] : undefined;
+    if (row.into.kind !== "capture" || row.into.path !== null) continue;
+    const capture = operation.callee.kind === "body" ? operation.callee.captures[row.into.index] : undefined;
     if (capture?.capture !== "captured-location" || row.value.kind !== "caller")
       return bodyFrontier("BodyAnalysis requires the actual immediate capture target and value binding of this retained store.");
     const local: LocalId = readLocal(input.mir, { kind: "place", place: capture.place });

@@ -13,7 +13,7 @@ import type { EscapeTarget, Summary } from "./summary-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { ExecutionDependencyReason } from "./dependency-data.js";
 import type { BoundInitializationRow, InitializationApplicationInput, StaticInitializationCell, StaticInitializationEffect, SummaryPosition } from "./initialization-data.js";
-export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue, AppliedProducerValue, AppliedSubject,
+export type { AppliedCallback, AppliedCell, AppliedContext, AppliedExitWrite, AppliedOriginsValue, AppliedProducerValue, AppliedSubject,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
 export type { CallbackExchange, CaptureEffect, EffectPaths, EscapeTarget, ParameterEffect,
   Summary, SummaryAnswer, SummaryCompletion, SummaryRelations, SummaryCompletionCell, SummaryRetention, SummaryWrite } from "./summary-data.js";

@@ -203,6 +203,202 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
 });
 
 
+test("WT-6 opaque writes widen projected values on both exits until an actual replacement", async () => {
+  const fixture = await loadFrontFixture();
+  const prefix = "interface Value { flag:boolean; } interface Owner { inner:Value; }";
+  for (const [body, opened] of [
+    ["owner.inner=before; callback(owner); return owner.inner;", true],
+    ["owner.inner=before; try { callback(owner); } catch { return owner.inner; } return before;", true],
+    ["callback(owner); return owner.inner;", true],
+    ["owner.inner=before; callback(owner); owner.inner=after; return owner.inner;", false],
+  ]) {
+    const source = prefix + " export function check(owner:Owner,before:Value,after:Value,callback:(owner:Owner)=>boolean):Value{" + body + "}";
+    const input = await nativeInt32Input(fixture, source, true, ["check"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";check]"));
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
+    const actual = summary.arena.origins[summary.result];
+    const owner = summary.parameters.find(row => row.slot.kind === "parameter" && row.slot.index === 0);
+    assert.equal(owner.writes.kind, "open");
+    assert.equal(actual.includesAbsence, false);
+    if (opened) {
+      assert.equal(actual.kind, "open", body);
+      assert.deepEqual(actual.boundaries, owner.writes.boundaries);
+      const [boundary] = actual.boundaries;
+      assert.equal(summary.arena.boundaries[boundary].kind, "opaque-invocation");
+    } else {
+      assert.equal(actual.kind, "complete", body);
+      const [origin] = actual.producers;
+      const replacement = summary.arena.producers[summary.arena.boundProducers[origin].producer];
+      assert.deepEqual([actual.producers.length, replacement.kind, replacement.index], [1, "parameter", 2]);
+    }
+  }
+});
+
+test("WT-6 an opaque argument does not credit initialization on a later field read", async () => {
+  const fixture = await loadFrontFixture();
+  for (const write of ["this.flag=true;", ""]) {
+    const source = "class Owner { flag:boolean; constructor(){" + write + "} }"
+      + " export function check(callback:(owner:Owner)=>boolean):boolean{const actual=new Owner(); callback(actual); return actual.flag;}";
+    const input = await nativeInt32Input(fixture, source, true, ["check"]);
+    const result = analyzeHostProgram(input);
+    if (write !== "") assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    else {
+      assert.equal(result.kind, "refused");
+      assert.deepEqual(result.diagnostics.map(row => row.code.rendered), ["TSONIC_READ_BEFORE_INITIALIZATION"]);
+    }
+  }
+});
+
+test("WT-6 an applied opaque summary can change a caller-held field", async () => {
+  const fixture = await loadFrontFixture();
+  const input = mutableMethodInput(fixture, `
+    interface Value { flag:boolean; }
+    interface Owner { inner:Value; }
+    function grow(values:int32[]):int32 { values.push(0); return 1; }
+    export function check(owner:Owner, before:Value, values:int32[]):Value {
+      owner.inner=before;
+      grow(values);
+      return owner.inner;
+    }
+  `, ["check"], "unwind");
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const owner = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";check]"));
+  const operation = owner.mir.blocks.map(block => block.terminator).find(term => term.kind === "call");
+  const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === owner.tir.body);
+  const current = summary.arena.origins[summary.result];
+  assert.equal(current.kind, "open");
+  const [boundary] = current.boundaries;
+  const occurrence = summary.arena.boundaries[boundary];
+  assert.equal(occurrence.kind, "opaque-invocation");
+  assert.deepEqual(occurrence.at, { kind: "node", node: { kind: "body", value: operation.tir } });
+});
+
+test("WT-6 opaque exposure reaches offered and stored aliases but not private objects", async () => {
+  const fixture = await loadFrontFixture();
+  const declarations = "class Owner { inner:string; } class Parent { child:Owner; }"
+    + "function publish(parent:Parent,held:Owner):void{parent.child=held;}"
+    + "function make(parent:Parent,value:string):Owner{const held=new Owner(); held.inner=value; parent.child=held; return held;}";
+  for (const [parameters, body, open] of [
+    ["callback:()=>boolean", "const held=new Owner(); held.inner=value; callback(); return held.inner;", false],
+    ["callback:(owner:Owner)=>boolean", "const held=new Owner(); held.inner=value; callback(held); return held.inner;", true],
+    ["parent:Parent, callback:()=>boolean",
+      "const held=new Owner(); held.inner=value; parent.child=held; callback(); return held.inner;", true],
+    ["callback:(parent:Parent)=>boolean",
+      "const parent=new Parent(); const held=new Owner(); held.inner=value; parent.child=held; callback(parent); return held.inner;", true],
+    ["first:(owner:Owner)=>boolean, next:()=>boolean",
+      "const held=new Owner(); first(held); held.inner=value; next(); return held.inner;", true],
+    ["parent:Parent, callback:()=>boolean",
+      "const held=make(parent,value); callback(); return held.inner;", true],
+    ["parent:Parent, callback:()=>boolean",
+      "const held=new Owner(); held.inner=value; publish(parent,held); callback(); return held.inner;", true],
+    ["callback:()=>boolean",
+      "const parent=new Parent(); const held=new Owner(); held.inner=value; publish(parent,held); callback(); return held.inner;", false],
+    ["callback:(parent:Parent)=>boolean",
+      "const parent=new Parent(); const held=new Owner(); held.inner=value; publish(parent,held); callback(parent); return held.inner;", true],
+  ]) {
+    const input = await nativeInt32Input(fixture, declarations
+      + "export function check(value:string," + parameters + "):string{" + body + "}", true, ["check"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";check]"));
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
+    const actual = summary.arena.origins[summary.result];
+    assert.equal(actual.kind, open ? "open" : "complete", body);
+    assert.equal(actual.includesAbsence, false);
+    assert.equal(actual.producers.length, 1);
+    const original = summary.arena.producers[summary.arena.boundProducers[actual.producers[0]].producer];
+    assert.deepEqual([original.kind, original.index], ["parameter", 0]);
+    if (open) assert.equal(summary.arena.boundaries[actual.boundaries[0]].kind, "opaque-invocation");
+  }
+});
+
+test("WT-6 finite projected writes change the value of the actual held argument", async () => {
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture, `
+    class Owner { inner:string; }
+    class Parent { child:Owner; }
+    function publish(parent:Parent,replacement:Owner):void{parent.child=replacement;}
+    export function check(parent:Parent,first:Owner,second:Owner):Owner {
+      parent.child=first;
+      publish(parent,second);
+      return parent.child;
+    }
+  `, true, ["check"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const summaryOf = name => {
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    return summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === selected.tir.body);
+  };
+  const producer = (summary, identity) => summary.arena.producers[summary.arena.boundProducers[identity].producer];
+  const publish = summaryOf("publish");
+  const [write] = publish.contentsOnReturn;
+  const { role } = publish.arena.cells[write.target];
+  assert.equal(role.kind, "projected");
+  assert.equal(role.anchor.kind, "held");
+  assert.deepEqual([producer(publish, role.anchor.producer).kind, producer(publish, role.anchor.producer).index], ["parameter", 0]);
+  assert.equal(publish.contentsOnUnwind.length, 0);
+  const check = summaryOf("check");
+  const actual = check.arena.origins[check.result];
+  assert.equal(actual.kind, "complete");
+  assert.equal(actual.includesAbsence, false);
+  assert.deepEqual(actual.producers.map(identity => {
+    const value = producer(check, identity);
+    return [value.kind, value.index];
+  }), [["parameter", 2]]);
+});
+
+test("WT-6 finite field contents distinguish may-write, actual unwind, rebinding and fresh stored values", async () => {
+  const fixture = await loadFrontFixture();
+  const declarations = "class Owner { inner:string; } class Parent { child:Owner; }";
+  for (const specimen of [
+    { write: "if(flag)parent.child=second;", body: "parent.child=first;publish(parent,second,flag);return parent.child;", origins: [1, 2] },
+    { write: "parent.child=second;", body: "other.child=first;publish(parent,second,flag);return other.child;", origins: [1, 2] },
+    { write: "parent.child=second;parent=new Parent();", body: "parent.child=first;publish(parent,second,flag);return parent.child;", origins: [2] },
+    { write: "parent.child=second;throw second;", body: "parent.child=first;try{publish(parent,second,flag);}catch(error){return parent.child;}return first;", origins: [2] },
+    { write: "parent.child=new Owner();", body: "parent.child=first;publish(parent,second,flag);return parent.child;", origins: ["stored-call-value"] },
+    { write: "parent.child=second;", body: "const privateParent=new Parent();publish(privateParent,second,flag);return privateParent.child;", origins: [2] },
+    { write: "if(flag)parent.child=second;", body: "const privateParent=new Parent();publish(privateParent,second,flag);return privateParent.child;",
+      diagnostic: "The execution reads its own storage before initialization." },
+  ]) {
+    const input = await nativeInt32Input(fixture, declarations
+      + "function publish(parent:Parent,second:Owner,flag:boolean):void{" + specimen.write + "}"
+      + "export function check(parent:Parent,first:Owner,second:Owner,flag:boolean,other:Parent):Owner{" + specimen.body + "}", true, ["check"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    if (specimen.diagnostic !== undefined) {
+      assert.equal(result.kind, "refused", specimen.body);
+      assert.deepEqual(result.diagnostics.map(row => row.message), [specimen.diagnostic]);
+      continue;
+    }
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";check]"));
+    const check = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+    const actual = check.arena.origins[check.result];
+    assert.equal(actual.kind, "complete");
+    assert.equal(actual.includesAbsence, false);
+    const observed = actual.producers.map(identity => {
+      const producer = check.arena.producers[check.arena.boundProducers[identity].producer];
+      if (producer.kind !== "stored-call-value") return producer.kind === "parameter" && producer.path === null ? producer.index : producer.kind;
+      const call = body.mir.blocks[producer.block].terminator;
+      assert.equal(call.kind, "call");
+      assert.deepEqual(producer.at, call.tir);
+      assert.equal(producer.callee.kind, "body");
+      assert.equal(producer.callee.execution.instance.body.includes(";publish]"), true);
+      assert.equal(producer.created, true);
+      return producer.kind;
+    });
+    assert.deepEqual(observed, specimen.origins, specimen.body);
+  }
+});
+
 test("a fixed index retains the original native element and each actual extent slot", async () => {
   const fixture = await loadFrontFixture();
   const input = fixedInput(fixture, `

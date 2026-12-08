@@ -39,11 +39,6 @@ export interface ProjectedBinding {
   readonly projected: ReadonlyMap<number, number> | null;
 }
 
-export interface ProjectedReceiverCall extends ProjectedBinding {
-  readonly summary: Summary;
-  readonly receiver: PlaceId;
-}
-
 interface CreatedCompletionSource<Exit extends Completion> {
   readonly exit: Exit;
   readonly summary: Summary;
@@ -347,7 +342,7 @@ export function isCreatedAt(body: BodyId, producer: Producer | undefined): boole
   if (producer?.path !== null) return false;
   if (producer.kind === "allocation") return producer.at.kind === "node"
     && producer.at.node.kind === "body" && producer.at.node.value.body === body;
-  return producer.kind === "created-call-result" && producer.at.body === body;
+  return (producer.kind === "created-call-result" || producer.kind === "stored-call-value" && producer.created) && producer.at.body === body;
 }
 
 function isImmutableAt(body: BodyId, producer: Producer | undefined): boolean {
@@ -365,7 +360,7 @@ export function calleeValueRole(summary: Summary, producer: Producer | undefined
       return node?.kind === "body" && node.value.body === body ? "value" : null;
     }
     case "immutable-string": return "value";
-    case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "code-value": case "suspension-input":
+    case "immutable-call-result": case "immutable-operation-result": case "created-call-result": case "stored-call-value": case "code-value": case "suspension-input":
       return producer.at.body === body ? "value" : null;
     case "handle-formation": case "returned-handle": return producer.at.body === body ? "handle" : null;
     default: return null;

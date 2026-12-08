@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent, throwInvariant } from "../../diag/index.js";
 import type { OriginsId } from "../../ids/contract.js";
-import type { AppliedWrite, Summary, SummaryApplicationInput, SummaryWrite } from "../../ir-facts/contract.js";
+import type { AppliedExitWrite, Summary, SummaryApplicationInput, SummaryWrite } from "../../ir-facts/contract.js";
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callSlotAt } from "./initialization.js";
@@ -30,7 +30,7 @@ function primitiveLocal(deps: BodyRoundDeps, input: BodyRoundInput,
 
 export function callWrites(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, cells: SummaryApplicationInput["cells"],
-  source: readonly SummaryWrite[], applied: readonly AppliedWrite[], exit: "return" | "unwind" | null = null): DataflowStop | null {
+  source: readonly SummaryWrite[], applied: readonly AppliedExitWrite[], exit: "return" | "unwind" | null = null): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
   let actual = 0;
@@ -44,7 +44,8 @@ export function callWrites(deps: BodyRoundDeps,
     const write = requirePresent(applied[actual], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "Canonical application retains every actual write." });
     actual += 1;
-    if (binding?.kind !== "cell" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
+    if (binding?.kind === "held-projection" && write.target === binding) continue;
+    if (binding?.kind !== "cell" || write.target.kind !== "located" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
       || write.target.targets[0].cell !== binding.index || write.value.callee.length !== 0 || write.value.boundaries.length !== 0)
       return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
   }
@@ -64,7 +65,8 @@ export function primitiveExitLocals(deps: BodyRoundDeps, input: BodyRoundInput,
     if (read !== null) return read;
     const row = requirePresent(contents[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A finite content vector retains each actual source row." });
-    if (summary.arena.cells[row.target]?.role.kind === "static") return { kind: "complete", value: null };
+    const role = summary.arena.cells[row.target]?.role.kind;
+    if (role === "static" || role === "projected") return { kind: "complete", value: null };
     const value = requirePresent(summary.arena.origins[row.value], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A finite content row retains its actual source Origins." });
     if (value.kind !== "complete" || value.producers.length !== 0 || value.includesAbsence)

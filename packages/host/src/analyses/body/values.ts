@@ -3,13 +3,15 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedProducerValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedProducerValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { orderedRows } from "./source.js";
 import { bodyFrontier } from "./places.js";
 import type { ReadCallBoundary } from "./open-calls.js";
+import type { CreatedReturn, CreatedCompletion } from "./created-results.js";
+import { admitCreatedCompletion } from "./created-results.js";
 
 const maximumSafeIdDigits = 16;
 const noBoundaries: readonly OpenBoundaryId[] = [];
@@ -64,6 +66,19 @@ export interface ValueOrigins {
 }
 
 export type AdmitOrigins = (references: number, retain: boolean) => DataflowStop | null;
+
+export function visitValueSubjects(deps: BodyRoundDeps, values: readonly Origins[], value: OriginsId,
+  visit: (subject: BoundProducerId) => DataflowStop | null): DataflowStop | null {
+  const read = chargeWork(deps.account, 1);
+  if (read !== null) return read;
+  const row = values[value];
+  if (row?.id !== value) return bodyFrontier("An exposed value retains its actual reaching Origins.");
+  for (const subject of row.producers) {
+    const stopped = chargeWork(deps.account, 1) ?? visit(subject);
+    if (stopped !== null) return stopped;
+  }
+  return null;
+}
 
 function valueKey(deps: BodyRoundDeps, row: Origins): DataflowResult<string> {
   const size = row.producers.length + (row.kind === "open" ? row.boundaries.length : 0);
@@ -121,10 +136,37 @@ export function openValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, prod
   return retained ?? internValue(deps, values, [producer], includesAbsence, [boundary], admit);
 }
 
-export function codeValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, producer: BoundProducerId,
+export function unknownValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, boundary: OpenBoundaryId,
+  includesAbsence: boolean, admit: AdmitOrigins): OriginsId | DataflowStop {
+  const retained = chargeResultEntries(deps.account, 1);
+  return retained ?? internValue(deps, values, [], includesAbsence, [boundary], admit);
+}
+
+export function exactValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, producer: BoundProducerId,
   admit: AdmitOrigins): OriginsId | DataflowStop {
   const retained = chargeResultEntries(deps.account, 1);
   return retained ?? internValue(deps, values, [producer], false, [], admit);
+}
+
+export function appliedRetentionValue(deps: BodyRoundDeps, values: ValueOrigins, application: AppliedSummary,
+  subject: AppliedSubject, returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null,
+  admit: AdmitOrigins): OriginsId | null | DataflowStop {
+  if (subject.kind === "caller") {
+    const paid = chargeWork(deps.account, 2);
+    if (paid !== null) return paid;
+    if (subject.value.owner.kind !== "body" || subject.value.owner.execution !== application.at.execution
+      || values.rows[subject.value.origins]?.id !== subject.value.origins)
+      return bodyFrontier("A retained field value retains its actual caller Origins.");
+    return subject.value.origins;
+  }
+  for (const completion of [returned, thrown]) {
+    if (completion === null) continue;
+    const accepted = admitCreatedCompletion(deps, completion, completion.exit, application.source,
+      subject.value, application.at, application.context);
+    if (typeof accepted !== "boolean") return accepted;
+    if (accepted) return exactValueOrigins(deps, values, completion.producer, admit);
+  }
+  return null;
 }
 
 function unionCount<Reference extends number>(left: readonly Reference[], right: readonly Reference[]): number {
@@ -297,7 +339,7 @@ export function joinOrigins(deps: BodyRoundDeps, values: ValueOrigins, left: Ori
     boundaries === 0 ? noBoundaries : mergeReferences(leftBoundaries, rightBoundaries), admit);
 }
 
-export function projectOrigins(deps: BodyRoundDeps, values: ValueOrigins, source: Extract<Origins, { readonly kind: "complete" }>,
+export function projectOrigins(deps: BodyRoundDeps, values: ValueOrigins, source: Origins,
   absence: boolean, admit: AdmitOrigins, project: (reference: BoundProducerId) => BoundProducerId | DataflowStop): OriginsId | DataflowStop {
   const stop = admit(source.producers.length, false) ?? chargeResultEntries(deps.account, 1 + source.producers.length);
   if (stop !== null) return stop;
@@ -312,7 +354,8 @@ export function projectOrigins(deps: BodyRoundDeps, values: ValueOrigins, source
     projected.push(mapped);
   }
   const ordered = orderedRows(projected, (left, right) => left - right, deps.account);
-  return ordered.kind !== "complete" ? ordered : internValue(deps, values, ordered.value, absence, noBoundaries, admit);
+  return ordered.kind !== "complete" ? ordered : internValue(deps, values, ordered.value, absence,
+    source.kind === "open" ? source.boundaries : noBoundaries, admit);
 }
 
 export function presentOrigins(deps: BodyRoundDeps, values: ValueOrigins, id: OriginsId, admit: AdmitOrigins): OriginsId | DataflowStop {

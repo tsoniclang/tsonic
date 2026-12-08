@@ -1849,7 +1849,7 @@ test("an omitted reference formal is initialized by its real body, with no ficti
   const state = current.input.mir.locals.map(() => supplied.origins);
   assert.throws(() => callValueEffects(deps, current.input, operation, point, invented, pair.arena,
     operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
-    () => assert.fail("An omitted formal cannot request a projected value."), null, null, null, () => ({ kind: "complete", value: null }),
+    () => assert.fail("An omitted formal cannot request a projected value."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false),
     /actual provided argument/);
 });
@@ -1931,7 +1931,7 @@ test("call identity, selected storage and missing effect relations are checked b
   const arena = analyzeBodyRound({ ...current.deps, account: createAccount(limits) }, current.input).value.value.arena;
   const apply = (answer, overrides = {}) => applyScalarCall({ ...current.deps, account: createAccount(limits), ...overrides },
     current.input, operation, point, answer, arena, 0, [], [],
-    () => assert.fail("These scalar argument fixtures have no selected parameter field read."), null, null, () => ({ kind: "complete", value: null }), null);
+    () => assert.fail("These scalar argument fixtures have no selected parameter field read."), null, null, () => ({ kind: "complete", value: null }), null, null);
   assert.throws(() => apply({ ...summary, arena: { ...summary.arena, cells: [{}] } }), /actual caller-cell bindings/);
   const absent = { ...summary.arena.origins[0], id: 1, includesAbsence: true };
   const absentArena = { ...summary.arena, origins: [...summary.arena.origins, absent] };
@@ -4127,9 +4127,8 @@ test("complete retained targets and positions are paid, distinct, canonically or
   const invalid = { into: { kind: "capture", index: 0, path: null }, value: { kind: "caller", value: { origins: source } } };
   const invoke = (operation, row, captured = new Map()) => retainCallCaptures({ ...child.deps, account: createAccount(limits) }, child.input,
     operation, write.point, { retention: [row] }, captured, selected.arena, [], null);
-  for (const operation of [call, { ...call, callee: { kind: "direct" } }]) for (const row of [
-    { ...invalid, into: { ...invalid.into, path: 0 } }, { ...invalid, value: { kind: "callee" } },
-  ]) assert.throws(() => invoke(operation, row), /actual immediate capture target and value binding/);
+  for (const operation of [call, { ...call, callee: { kind: "direct" } }])
+    assert.throws(() => invoke(operation, { ...invalid, value: { kind: "callee" } }), /actual immediate capture target and value binding/);
   const stopped = createAccount(limits);
   const original = refuseAccount(stopped, { kind: "refused", diagnostics: [] });
   const unread = new Proxy({}, { get() { assert.fail("No retained-value input after its original stop."); } });
@@ -5681,7 +5680,7 @@ test("unsupported projections, parameter writes and external retention remain ex
     const fields = projectionEffects(deps, new Map(), null, false, [], () => assert.fail("An unsupported read must not retain a projection."), () => null,
       { lexical: current.input.tir.lexicalBindings, scopeOf: () => assert.fail("An unsupported read must not reach a caller field scope.") });
     return applyScalarCall(deps, current.input, operation, point, value, arena, context, entries, [],
-      (access, parameter) => fields.call(operation, access, parameter, value, arena, null), null, null, () => ({ kind: "complete", value: null }), null);
+      (access, parameter) => fields.call(operation, access, parameter, value, arena, null), null, null, () => ({ kind: "complete", value: null }), null, null);
   };
   for (const field of ["reads", "writes"]) assert.throws(() => apply({ ...summary,
     arena: { ...summary.arena, projections: [{ id: 0, parent: null, projection: { kind: "element" } }] },
@@ -5761,7 +5760,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
   const invoke = (changed = operation, answer = summary, overrides = {}) => callValueEffects({ ...current.deps,
     account: createAccount(limits), ...overrides }, current.input, changed, point, answer, pair.arena,
     operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
-    () => assert.fail("The selected reference formal has no projected producer."), null, null, null, () => ({ kind: "complete", value: null }),
+    () => assert.fail("The selected reference formal has no projected producer."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false);
   assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [] } }),
     /A selected callee entry value requires its actual argument or capture transport/u);
@@ -6224,7 +6223,7 @@ test("Origins rows are interned by complete payload within their actual arena, n
   const count = actual.rows.length;
   const repeated = callValueEffects({ ...current.deps, account: createAccount(limits) }, current.input, operation,
     point, summary, pair.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
-    () => assert.fail("The repeated call has only its direct reference argument."), null, null, null, () => ({ kind: "complete", value: null }),
+    () => assert.fail("The repeated call has only its direct reference argument."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false);
   assert.equal(repeated.kind, "complete");
   assert.equal(repeated.value.kind, "applied");

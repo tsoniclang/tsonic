@@ -126,6 +126,12 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
       cells.push(binding);
       continue;
     }
+    if (binding.kind === "held-projection") {
+      if (row !== binding.cell || row.role.kind !== "projected" || row.role.anchor.kind !== "held")
+        throw new TypeError("A held exit projection retains the actual source cell");
+      cells.push(binding);
+      continue;
+    }
     if (binding.kind === "written") { cells.push({ kind: "written" }); continue; }
     const reference = (cell: number): LogicalCellRef => {
       if (!Object.is(pick(input.caller.cells, cell).id, cell)) throw new TypeError("A storage binding retains its actual caller cell");
@@ -185,26 +191,28 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     contexts.push({ receiver: context.receiver === null ? null : pick(values.value.origins, context.receiver), arguments: argumentsValues, captures });
     contextCaptures.push(captured);
   }
-  const writes = (rows: readonly SummaryWrite[], exit: "return" | "unwind" | null = null): DataflowResult<readonly AppliedWrite[]> => {
+  const writes = <Target>(rows: readonly SummaryWrite[], bind: (target: AppliedCell) => Target,
+    exit: "return" | "unwind" | null = null): DataflowResult<readonly AppliedWrite<Target>[]> => {
     const allocation = grow(limits);
     if (allocation !== null) return allocation;
-    const result: AppliedWrite[] = [];
+    const result: AppliedWrite<Target>[] = [];
     for (const row of rows) {
       const stop = grow(limits);
       if (stop !== null) return stop;
       const target = pick(cells, row.target);
       if (target.kind === "discarded-completion" && target.exit === exit) continue;
-      result.push({ target: located(target), value: pick(values.value.origins, row.value) });
+      result.push({ target: bind(target), value: pick(values.value.origins, row.value) });
     }
     return { kind: "complete", value: result };
   };
-  const history = writes(source.writes);
+  const exitTarget = (target: AppliedCell) => target.kind === "held-projection" ? target : located(target);
+  const history = writes(source.writes, located);
   if (history.kind !== "complete") return history;
-  const concurrent = writes(source.concurrentWrites);
+  const concurrent = writes(source.concurrentWrites, located);
   if (concurrent.kind !== "complete") return concurrent;
-  const returned = writes(source.contentsOnReturn, "return");
+  const returned = writes(source.contentsOnReturn, exitTarget, "return");
   if (returned.kind !== "complete") return returned;
-  const unwound = writes(source.contentsOnUnwind, "unwind");
+  const unwound = writes(source.contentsOnUnwind, exitTarget, "unwind");
   if (unwound.kind !== "complete") return unwound;
   const formalValues = new Map<string, AppliedSubject[]>();
   const captureEffects = new Map<number, { readonly kind: "value" } | { readonly kind: "location"; readonly cells: AppliedCell[] }>();
@@ -274,7 +282,7 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
       callbacks.push({ source: callback, subject: value.value, application: null });
       continue;
     }
-    const shared = writes(callback.shared);
+    const shared = writes(callback.shared, located);
     if (shared.kind !== "complete") return shared;
     const handle = callback.handle === null ? null : subject(callback.handle);
     if (handle !== null && handle.kind !== "complete") return handle;
@@ -302,8 +310,8 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     const stop = grow(limits);
     if (stop !== null) return stop;
     const binding = pick(input.cells, cell);
-    if (binding.kind === "discarded-completion")
-      throw new TypeError("A discarded completion cell cannot initialize caller storage");
+    if (binding.kind === "discarded-completion" || binding.kind === "held-projection")
+      throw new TypeError("A projected exit cell cannot initialize caller storage");
     initialized.push(binding);
   }
   const initialization = applyInitialization({ application: { owner: { kind: "summary", key: source.key }, arena: source.arena,

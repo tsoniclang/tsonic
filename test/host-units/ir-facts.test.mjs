@@ -53,6 +53,38 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       "staticInitializationOf", "summaryEquals", "summaryKey", "summaryPositionKey"].sort());
   });
 
+  await suite.test("a stored call value keeps its exact producer in an applied field exit and Summary equality", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const { observeAnalysis } = await import("./fixtures/analysis-observations.mjs");
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const input = await nativeInt32Input(await loadFrontFixture(), `
+      class Value { text: string; }
+      class Holder { field: Value; }
+      function replace(holder: Holder, choice: boolean): void {
+        if (choice) holder.field = new Value();
+        else holder.field = new Value();
+      }
+      export function read(holder: Holder, choice: boolean): Value {
+        replace(holder, choice);
+        return holder.field;
+      }
+    `, true, ["read"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const summary = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";read]"));
+    const stored = summary.arena.producers.filter(row => row.kind === "stored-call-value");
+    assert.equal(stored.length, 2);
+    assert.deepEqual(stored[0].at, stored[1].at);
+    assert.notEqual(stored[0].source, stored[1].source);
+    const account = () => createAccount({ maximumWork: 100000, maximumResultEntries: 10000 });
+    assert.deepEqual(product.summaryEquals(summary, structuredClone(summary), account()), { kind: "complete", value: true });
+    const crossed = { ...summary, arena: { ...summary.arena, producers: summary.arena.producers.map(row =>
+      row === stored[0] ? { ...row, source: stored[1].source } : row) } };
+    assert.deepEqual(product.summaryEquals(summary, crossed, account()), { kind: "complete", value: false });
+  });
+
   async function verifyFreshDeclarations() {
     const module = hostCatalogue.find(row => row.name === "ir-facts");
     const tooling = process.env.TSONIC_TOOLING_ROOT === undefined ? repository : realpathSync(process.env.TSONIC_TOOLING_ROOT);

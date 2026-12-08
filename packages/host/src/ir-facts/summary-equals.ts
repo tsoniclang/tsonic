@@ -240,6 +240,8 @@ const producerValue: Equal<RelationalArena["producers"][number]> = (account, lef
     case "immutable-operation-result": case "handle-formation":
       return right.kind === left.kind && field(account, left, right, "at", node) && fields(account, left, right, "block");
     case "returned-handle": return right.kind === "returned-handle" && field(account, left, right, "at", node) && fields(account, left, right, "block", "source");
+    case "stored-call-value": return right.kind === "stored-call-value" && field(account, left, right, "at", node)
+      && field(account, left, right, "callee", key) && fields(account, left, right, "block", "source", "created");
     case "parameter": case "capture": return right.kind === left.kind && fields(account, left, right, "index");
     case "receiver": return right.kind === "receiver";
     case "local": return right.kind === "local" && field(account, left, right, "local", local);

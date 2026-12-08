@@ -1024,11 +1024,12 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   }
   function observeAt(access: Access, family: "field" | "array", origins: Origins, bound: readonly BoundProducer[],
     producers: readonly Producer[], mode: "selected-access" | "applied-may-effect",
-    locate: (parent: ProjectionPathId | null) => ProjectionPathId | DataflowStop): DataflowStop | null {
+    locate: (parent: ProjectionPathId | null) => ProjectionPathId | DataflowStop,
+    retain: ((producer: IncomingValue, path: ProjectionPathId) => DataflowStop | null) | null = null): DataflowStop | null {
     const { account } = deps;
-    if (origins.kind !== "complete" || mode === "selected-access" && origins.includesAbsence ||
-      origins.producers.length === 0 && !origins.includesAbsence)
-      return bodyFrontier("A held field access requires the complete actual receiver bindings at the occurrence.");
+    if (mode === "selected-access" && origins.includesAbsence ||
+      origins.kind === "complete" && origins.producers.length === 0 && !origins.includesAbsence)
+      return bodyFrontier("A held field access requires the actual present receiver at the occurrence.");
     if (origins.producers.length === 0) return null;
     if (access === "write" && writes === null && (referenceCaptures === null || referenceFormals !== null)) {
       const retained = chargeResultEntries(account, 1);
@@ -1054,6 +1055,8 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         return bodyFrontier("A held projection requires its actual incoming reference producer and storage family.");
       const id = locate(producer.path);
       if (typeof id !== "number") return id;
+      const retained = retain?.(producer, id) ?? null;
+      if (retained !== null) return retained;
       let inventory = effectsAt(producer.kind, access);
       if (inventory === null) {
         const retained = chargeResultEntries(account, 1);
@@ -1082,9 +1085,9 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return null;
   }
   function observe(access: Access, projection: ScalarProjection, origins: Origins, bound: readonly BoundProducer[],
-    producers: readonly Producer[]): DataflowStop | null {
+    producers: readonly Producer[], retain: ((producer: IncomingValue, path: ProjectionPathId) => DataflowStop | null) | null = null): DataflowStop | null {
     return observeAt(access, projection.kind === "field" ? "field" : "array", origins, bound,
-      producers, "selected-access", parent => remember(projection, parent));
+      producers, "selected-access", parent => remember(projection, parent), retain);
   }
   function projectValue(receiver: OriginsId, absence: boolean, values: ValueOrigins, bound: BoundProducer[],
     producers: Producer[], admit: AdmitOrigins,
@@ -1092,8 +1095,8 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     const paid = chargeWork(deps.account, 1);
     if (paid !== null) return paid;
     const held = values.rows[receiver];
-    if (held?.kind !== "complete" || held.includesAbsence || held.producers.length === 0)
-      return bodyFrontier("A reference projection needs its actual complete present receiver Origins.");
+    if (held === undefined || held.includesAbsence || held.kind === "complete" && held.producers.length === 0)
+      return bodyFrontier("A reference projection needs its actual present receiver Origins.");
     return projectOrigins(deps, values, held, absence, admit, identity => {
       const read = chargeWork(deps.account, 3);
       if (read !== null) return read;

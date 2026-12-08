@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowResult, DataflowStop } from "../../dataflow
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { UnitRef } from "../../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../../diag/index.js";
-import type { AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, EscapeTarget, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../../ir-mir/index.js";
@@ -17,7 +17,7 @@ import { hasValueOrigins, valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import type { DriveHoldings, ReturnedInput } from "./drive-holdings.js";
-import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion, ReceiveHandles, ReceivedHandle, ReceivedHandles } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, ReadImmutableCompletion, ReceiveHandles, ReceivedHandle, ReceivedHandles } from "./created-results.js";
 import { admitCreatedCompletion, calleeValueRole, receivedSubject } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
 
@@ -27,6 +27,13 @@ export type CallCaptureTransport = { readonly place: PlaceId } & (
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" | "receiver" }>;
+export type RetainedFieldTarget = Extract<EscapeTarget, { readonly kind: "parameter" | "receiver" | "capture" }>
+  & { readonly path: ProjectionPathId };
+export interface AppliedFieldRetention {
+  readonly target: RetainedFieldTarget;
+  readonly root: OriginsId;
+  readonly value: AppliedSubject;
+}
 export type ReadAppliedValue<State> = (state: State, call: Call, summary: Summary, producer: IncomingValue,
   path: ProjectionPathId, actual: OriginsId, place: PlaceId | null) => OriginsId | DataflowStop;
 
@@ -517,7 +524,8 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   entries: readonly ValueEntryBinding[], cells: SummaryApplicationInput["cells"],
   onProjectionEffect: (access: "read" | "write", subject: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number]) => DataflowStop | null,
   createdReturn: CreatedReturn | null, createdUnwind: CreatedCompletion<"unwind"> | null,
-  immutable: ReadImmutableCompletion, received: ReceivedHandles | null): DataflowResult<AppliedSummary> {
+  immutable: ReadImmutableCompletion, received: ReceivedHandles | null,
+  onFieldRetention: ((target: RetainedFieldTarget, root: OriginsId, retained: AppliedSubject, application: AppliedSummary) => DataflowStop | null) | null): DataflowResult<AppliedSummary> {
   const admission = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 24);
   if (admission !== null) return admission;
   if (summary.arena.cells.length !== cells.length)
@@ -616,6 +624,48 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const retained of value.retention) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
+    const target = retained.into;
+    if ((target.kind === "receiver" || target.kind === "parameter" || target.kind === "capture") && target.path !== null) {
+      const paid = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
+      if (paid !== null) return paid;
+      const path = summary.arena.projections[target.path];
+      if (onFieldRetention === null || path?.id !== target.path || path.projection.kind !== "field")
+        return frontier(operation, "An applied field retention requires its actual selected field and caller transport.");
+      const effects = target.kind === "capture" ? value.captures : value.parameters;
+      let found = false;
+      for (const effect of effects) {
+        const inspect = chargeWork(deps.account, 2);
+        if (inspect !== null) return inspect;
+        const source = effect.source;
+        if ("slot" in source ? source.slot.kind !== target.kind || source.slot.kind === "parameter" &&
+          (target.kind !== "parameter" || source.slot.index !== target.index) : target.kind !== "capture" || source.index !== target.index) continue;
+        let written = false;
+        for (const field of source.writes.paths) {
+          const admit = chargeWork(deps.account, 1);
+          if (admit !== null) return admit;
+          if (field === target.path) {
+            written = true;
+            break;
+          }
+        }
+        if (!written || effect.values.length === 0)
+          return frontier(operation, "An applied field retention requires the actual written path of its bound incoming root.");
+        const qualified = { ...target, path: target.path };
+        for (const subject of effect.values) {
+          const resolve = chargeWork(deps.account, 3);
+          if (resolve !== null) return resolve;
+          if (subject.kind !== "caller" || subject.value.owner.kind !== "body" || subject.value.owner.execution !== input.execution
+            || arena.origins[subject.value.origins]?.id !== subject.value.origins)
+            return frontier(operation, "An applied field retention requires the actual qualified caller root.");
+          const stopped = onFieldRetention(qualified, subject.value.origins, retained.value, value);
+          if (stopped !== null) return stopped;
+        }
+        found = true;
+        break;
+      }
+      if (!found) return frontier(operation, "An applied field retention requires its actual caller receiver, formal or capture.");
+      continue;
+    }
     if (retained.value.kind === "callee" && (retained.into.kind === "return" || retained.into.kind === "throw")) {
       const exit = retained.into.kind === "return" ? "return" : "unwind";
       if (exit === "return" && operation.destination === null) continue;
@@ -671,7 +721,8 @@ export type ReturnedOperand = ReturnedInput | ReceivedHandle | null;
 
 export type CallValueEffects =
   | { readonly kind: "primitive"; readonly contents: readonly number[]; readonly unwound: readonly number[] | null }
-  | { readonly kind: "applied"; readonly value: AppliedSummary; readonly received: ReceivedHandles | null; readonly returnedInputs: readonly ReturnedOperand[] | null };
+  | { readonly kind: "applied"; readonly value: AppliedSummary; readonly received: ReceivedHandles | null;
+      readonly returnedInputs: readonly ReturnedOperand[] | null; readonly retainedFields: readonly AppliedFieldRetention[] | null };
 
 function returnedInputPlaces(deps: BodyRoundDeps, arena: RelationalArena, applied: AppliedSummary, args: readonly HeldArgument[],
   captures: readonly CallCaptureTransport[], receiver: PlaceId | null, received: ReceivedHandles | null): DataflowResult<readonly ReturnedOperand[] | null> {
@@ -751,33 +802,21 @@ const boundCell = (index: number | undefined): SummaryApplicationInput["cells"][
   index === undefined ? undefined : { kind: "cell", index };
 
 export function callCellBinding(operation: Call, summary: Summary, source: number, captures: readonly CallCaptureTransport[],
-  statics: StaticCalleeCells | null, returned: CreatedReturn | null, unwound: CreatedCompletion<"unwind"> | null,
-  receiver: ProjectedReceiverCall | null): SummaryApplicationInput["cells"][number] | undefined {
-  const role = summary.arena.cells[source]?.role;
+  statics: StaticCalleeCells | null, returned: CreatedReturn | null, unwound: CreatedCompletion<"unwind"> | null): SummaryApplicationInput["cells"][number] | undefined {
+  const cell = summary.arena.cells[source];
+  const role = cell?.role;
   if (role?.kind === "capture") {
     const transport = captures[role.index];
     return transport?.kind === "location" ? boundCell(transport.binding.cell) : undefined;
   }
   if (role?.kind === "static" && statics !== null) return boundCell(statics(summary, source));
-  if (role?.kind !== "projected") return undefined;
-  if (role.anchor.kind === "held") return receiver?.summary === summary ? boundCell(receiver.projected?.get(source)) : undefined;
+  if (cell === undefined || role?.kind !== "projected") return undefined;
+  if (role.anchor.kind === "held") return { kind: "held-projection", cell };
   const { exit } = role.anchor;
   if (exit === "return" ? operation.destination === null : operation.unwind.kind === "abort")
     return { kind: "discarded-completion", exit };
   const created = exit === "return" ? returned : unwound;
   return created?.summary === summary ? boundCell(created.projected?.get(source)) : undefined;
-}
-
-export function checkProjectedReceiver(deps: BodyRoundDeps, call: Call, summary: Summary, arena: RelationalArena,
-  actual: OriginsId | null, fields: ProjectedReceiverCall | null): DataflowStop | null {
-  if (fields === null) return null;
-  const paid = chargeWork(deps.account, 2);
-  if (paid !== null) return paid;
-  const origin = actual === null ? undefined : arena.origins[actual];
-  if (fields.summary !== summary || call.receiver?.kind !== "place" || call.receiver.place !== fields.receiver
-    || origin?.kind !== "complete" || origin.includesAbsence || origin.producers.length !== 1 || origin.producers[0] !== fields.producer)
-    return frontier(call, "An applied receiver field must retain the actual reaching physical receiver.");
-  return null;
 }
 
 export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirTerminator, { readonly kind: "call" }>,
@@ -810,9 +849,9 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
-  receiverFields: ProjectedReceiverCall | null, createdUnwind: CreatedCompletion<"unwind"> | null,
+  createdUnwind: CreatedCompletion<"unwind"> | null,
   immutable: ReadImmutableCompletion, heldInputs: DriveHoldings, receive: ReceiveHandles, tracksDrives: boolean): DataflowResult<CallValueEffects> {
-  let usePrimitiveContents = receiverFields === null && createdUnwind === null;
+  let usePrimitiveContents = createdUnwind === null;
   let handles: ReceivedHandles | null = null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
@@ -833,6 +872,13 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
       const returned = summary.arena.origins[summary.result];
       if (returned?.kind !== "complete" || returned.includesAbsence || returned.producers.length === 0)
         return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
+      for (const identity of returned.producers) {
+        const read = chargeWork(deps.account, 2);
+        if (read !== null) return read;
+        const bound = summary.arena.boundProducers[identity];
+        if (bound?.id !== identity || calleeValueRole(summary, summary.arena.producers[bound.producer]) !== "handle")
+          return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
+      }
       const received = receive(point.block, summary);
       if (received.kind !== "complete") return received;
       if (received.value?.summary !== summary || received.value.subjects.size !== returned.producers.length)
@@ -843,6 +889,15 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   }
   const unwind = operation.unwind;
   const handled = summary.unwinds && unwind.kind === "handler";
+  if (usePrimitiveContents) for (const row of summary.retention) {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    const target = row.into;
+    if ((target.kind === "receiver" || target.kind === "parameter" || target.kind === "capture") && target.path !== null) {
+      usePrimitiveContents = false;
+      break;
+    }
+  }
   if (usePrimitiveContents && !(summary.unwinds && unwind.kind === "carry") && (!handled || unwind.exception === null)) {
     const contents = primitiveExitLocals(deps, input, operation, summary, "return");
     if (contents.kind !== "complete") return contents;
@@ -883,8 +938,6 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     return readValue(operand);
   });
   if (receiver !== null && typeof receiver !== "number") return receiver;
-  const receiverStop = checkProjectedReceiver(deps, operation, summary, arena, receiver, receiverFields);
-  if (receiverStop !== null) return receiverStop;
   const captureOrigins = (place: PlaceId) => readValue({ kind: "place", place });
   const parameterOrigins = (index: number, resolve: ResolveIncoming) => {
     const slot = arguments_[index];
@@ -908,7 +961,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   if (cellWork !== null) return cellWork;
   const cells: SummaryApplicationInput["cells"][number][] = [];
   for (const cell of summary.arena.cells) {
-    const location = callCellBinding(operation, summary, cell.id, captures, statics, createdReturn, createdUnwind, receiverFields);
+    const location = callCellBinding(operation, summary, cell.id, captures, statics, createdReturn, createdUnwind);
     if (location === undefined) return frontier(operation, "A selected callee cell requires its actual static, capture or created-cell binding.");
     cells.push(location);
   }
@@ -921,12 +974,19 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   const environment = callCaptureBindings(deps, operation, captures, readValue);
   if (environment.kind !== "complete") return environment;
   const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver, arguments: arguments_, captures: environment.value }] };
-  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind, immutable, handles);
+  let retainedFields: AppliedFieldRetention[] | null = null;
+  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind, immutable, handles,
+    (target, root, value) => {
+      const retained = chargeResultEntries(deps.account, retainedFields === null ? 3 : 2);
+      if (retained !== null) return retained;
+      (retainedFields ??= []).push({ target, root, value });
+      return null;
+    });
   if (applied.kind !== "complete") return applied;
   const inputs = (heldInputs !== null || tracksDrives && handles !== null) && operation.destination !== null && summary.returns
     ? returnedInputPlaces(deps, arena, applied.value, arguments_, captures, receiverPlace, handles) : null;
   if (inputs !== null && inputs.kind !== "complete") return inputs;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;
-  return { kind: "complete", value: { kind: "applied", value: applied.value, received: handles, returnedInputs: inputs?.value ?? null } };
+  return { kind: "complete", value: { kind: "applied", value: applied.value, received: handles, returnedInputs: inputs?.value ?? null, retainedFields } };
 }

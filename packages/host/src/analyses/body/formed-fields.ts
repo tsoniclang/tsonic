@@ -11,7 +11,7 @@ import { bodyFrontier } from "./places.js";
 
 export type PhysicalSlot = LocalId | "carried" | `cleanup:${number}`;
 export type InputSlot = { readonly holder: PhysicalSlot; readonly input: FormedInput };
-export type FieldSlot = PhysicalSlot | InputSlot;
+export type FieldSlot = PhysicalSlot | InputSlot | `entry:${number}`;
 export type SlotIndex = Map<PhysicalSlot, Map<FormedInput, InputSlot>>;
 type State<Value> = ReadonlyMap<FieldSlot, Value> | null;
 

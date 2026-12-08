@@ -1,32 +1,32 @@
 import type { DataflowResult, DataflowStop, FlowSolution, ForwardProblem } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BlockId, BoundProducerId, LocalId, OriginsId, PlaceId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, LocalId, OpenBoundaryId, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedSummary, RelationalArena, Summary } from "../../ir-facts/contract.js";
-import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
+import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, RelationalArena, Summary } from "../../ir-facts/contract.js";
+import type { AppliedFieldRetention, CallCaptureTransport, IncomingValue, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall } from "./calls.js";
+import { callValueEffects, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import type { ReturnedOperand, SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
 import { referenceViewKind } from "./projection-effects.js";
-import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
+import type { ProjectedFields, ProjectedState, RetentionEdge } from "./projected-fields.js";
 import { assignHeld, driveHeld, forgetHeld, forgetWrites, formHeld, joinDrives, returnHeld, sameDrives } from "./drive-holdings.js";
 import type { DriveHoldings } from "./drive-holdings.js";
 import { receivedInputs } from "./formed-fields.js";
 import type { FormedInputs } from "./created-results.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
-import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, isOriginFreeProduct, joinOrigins, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
 import type { OpenCallTransport, ReadCallBoundary, ResultOrigins } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, CompletionImage, ValueOrigins } from "./values.js";
-import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall, ReadImmutableCompletion, ReceiveHandles } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, CreatedReturns, ReadImmutableCompletion, ReceiveHandles } from "./created-results.js";
 import { bindReceivedEffects, receivedImage } from "./created-results.js";
 
 export interface CurrentValues {
@@ -47,9 +47,76 @@ export interface PreparedReferenceOrigins {
   readonly driveExposures?: ReadonlySet<LocalId> | null;
   readonly immutableOperations: ReadonlyMap<BlockId, OriginsId> | null;
   readonly returns: CreatedReturns | null;
-  readonly receiverCalls?: ReadonlyMap<BlockId, ProjectedReceiverCall>;
+  readonly heldPath?: MapHeldPath;
+  readonly storedValue?: ReadStoredValue;
   readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
   readonly suspensions?: ReadonlyMap<BlockId, ReachedSuspension>;
+}
+
+type Call = Extract<MirTerminator, { readonly kind: "call" }>;
+type MapHeldPath = (call: Call, summary: Summary, root: IncomingValue, path: ProjectionPathId) => ProjectionPathId | DataflowStop;
+export type ReadStoredValue = (call: Call, application: AppliedSummary, value: AppliedProducerValue,
+  returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null) => BoundProducerId | DataflowStop;
+
+export function applyHeldExit(deps: BodyRoundDeps, operation: Call, application: AppliedSummary, exit: "return" | "unwind",
+  state: ProjectedState, projected: ProjectedFields, arena: RelationalArena, locals: readonly OriginsId[],
+  captures: readonly CallCaptureTransport[], pathOf: MapHeldPath, values: ValueOrigins, admit: AdmitOrigins, boundary: ReadCallBoundary,
+  storedValue: (value: AppliedProducerValue) => BoundProducerId | DataflowStop):
+  DataflowResult<ProjectedState> {
+  if (state === null) return { kind: "complete", value: state };
+  const { account } = deps;
+  const summary = application.source;
+  const writes = exit === "return" ? application.contentsOnReturn : application.contentsOnUnwind;
+  for (const write of writes) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    if (write.target.kind !== "held-projection") continue;
+    const { id, role } = write.target.cell;
+    const root = role.kind === "projected" && role.anchor.kind === "held"
+      ? summary.arena.boundProducers[role.anchor.producer] : undefined;
+    const incoming = root === undefined ? undefined : summary.arena.producers[root.producer];
+    if (role.kind !== "projected" || incoming?.kind !== "parameter" && incoming?.kind !== "receiver" && incoming?.kind !== "capture"
+      || incoming.path !== null) return bodyFrontier("A finite field exit retains its actual direct incoming reference.");
+    let place: PlaceId | null;
+    if (incoming.kind === "parameter") {
+      const operand = scalarArgument(deps, operation, incoming.index);
+      if (operand.kind !== "complete") return operand;
+      place = operand.value.kind === "place" ? operand.value.place : null;
+    } else if (incoming.kind === "capture") place = captures[incoming.index]?.place ?? null;
+    else place = operation.receiver?.kind === "place" ? operation.receiver.place : null;
+    const path = pathOf(operation, summary, incoming, role.path);
+    if (typeof path !== "number") return path;
+    const origins = appliedOrigins(deps, values, write.value, admit, boundary, storedValue);
+    if (typeof origins !== "number") return origins;
+    const retained = chargeResultEntries(account, 1);
+    if (retained !== null) return retained;
+    const keepsEntry = (): boolean | DataflowStop => {
+      const original = exit === "return" ? summary.contentsOnReturn : summary.contentsOnUnwind;
+      for (const row of original) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        if (row.target !== id) continue;
+        const contents = summary.arena.origins[row.value];
+        if (contents === undefined) return bodyFrontier("A finite field exit retains its actual relative contents.");
+        for (const subject of contents.producers) {
+          const link = chargeWork(account, 2);
+          if (link !== null) return link;
+          const producer = summary.arena.producers[summary.arena.boundProducers[subject]?.producer ?? -1];
+          if (producer?.kind === incoming.kind && producer.path === role.path
+            && (incoming.kind === "receiver" || "index" in producer && producer.index === incoming.index)) return true;
+        }
+        return false;
+      }
+      return bodyFrontier("A finite field exit retains its original write.");
+    };
+    const updated = projected.applyHeld(state, place, path, origins, arena, application.at.point,
+      { kind: "application", summary: summary.key, cell: id },
+      (first, second) => joinOrigins(deps, values, first, second, admit),
+      (first, second) => disjointAllocations(deps, arena, locals[first], locals[second]), keepsEntry);
+    if (updated.kind !== "complete") return updated;
+    state = updated.value;
+  }
+  return { kind: "complete", value: state };
 }
 
 function withValues(state: ValueState | undefined, origins: readonly OriginsId[], contents: ReadonlySet<number>,
@@ -163,8 +230,7 @@ export function applyExitContents(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, application: AppliedSummary, cellSlots: readonly number[],
   kind: "return" | "unwind", state: ValueState | undefined, values: ValueOrigins, admit: AdmitOrigins,
   destination: { readonly local: number; readonly tracked: boolean } | null, readBoundary: ReadCallBoundary,
-  created: CompletionImage, caller: RelationalArena | null = null,
-  receiverFields: ProjectedReceiverCall | null = null): DataflowResult<CurrentValues> {
+  created: CompletionImage, caller: RelationalArena | null = null): DataflowResult<CurrentValues> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (setup !== null) return setup;
   const origins = requirePresent(state?.origins, { owner: "analyses/body", query: null, origin: operation.origin,
@@ -199,6 +265,7 @@ export function applyExitContents(deps: BodyRoundDeps,
     if (read !== null) return read;
     const row = requirePresent(applied[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "An applied finite content retains its actual value." });
+    if (row.target.kind === "held-projection") continue;
     const { targets: choices, same } = row.target;
     let offered: OriginsId | undefined;
     for (let position = 0; position < choices.length; position += 1) {
@@ -207,12 +274,12 @@ export function applyExitContents(deps: BodyRoundDeps,
       const target = requirePresent(choices[position], { owner: "analyses/body", query: null, origin: operation.origin,
         message: "An applied finite content retains each actual possible target." });
       const callerLocal = cellSlots[target.cell];
-      if (callerLocal === undefined && same === target && (receiverFields !== null || created !== null) && caller !== null) {
+      if (callerLocal === undefined && same === target && created !== null && caller !== null) {
         const paid = chargeWork(deps.account, 1);
         if (paid !== null) return paid;
         const binding = caller.cells[target.cell];
         if (binding?.role.kind === "projected" && binding.role.anchor.kind === "held"
-          && (binding.role.anchor.producer === receiverFields?.producer || binding.role.anchor.producer === created)
+          && binding.role.anchor.producer === created
           && binding.occurrence.kind === "projected"
           && binding.occurrence.point.block === application.at.point.block && binding.occurrence.point.statement === null) continue;
       }
@@ -468,34 +535,184 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null,
   openResult: ResultOrigins | null = null): ForwardProblem<ValueState> {
+  const { account } = deps;
+  const join = (before: OriginsId, after: OriginsId) => joinOrigins(deps, values, before, after, admit);
+  const visitSubjects = (value: OriginsId, visit: (subject: BoundProducerId) => DataflowStop | null): DataflowStop | null =>
+    visitValueSubjects(deps, values.rows, value, visit);
+  const opaque = (state: CurrentValues, boundary: OpenBoundaryId): DataflowResult<CurrentValues> => {
+    let present: OriginsId | null = null;
+    let optional: OriginsId | null = null;
+    const openContents = (): OriginsId | DataflowStop => {
+      if (present !== null) return present;
+      const retained = unknownValueOrigins(deps, values, boundary, false, admit);
+      if (typeof retained === "number") present = retained;
+      return retained;
+    };
+    const widen = (storage: TyId, previous: OriginsId): OriginsId | DataflowStop => {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const term = deps.typeOf(storage);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (term?.kind !== "optional") {
+        const value = openContents();
+        return typeof value === "number" ? join(previous, value) : value;
+      }
+      if (optional === null) {
+        const retained = unknownValueOrigins(deps, values, boundary, true, admit);
+        if (typeof retained !== "number") return retained;
+        optional = retained;
+      }
+      return join(previous, optional);
+    };
+    const changed = projected?.invalidate(state.projected ?? null, openContents, join, (path, previous) => {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const row = arena.projections[path];
+      if (row?.id !== path || row.projection.kind !== "field") return bodyFrontier("An affected field retains its actual projection.");
+      const { read: input, write } = row.projection.member.decision;
+      const storage = write ?? input;
+      if (storage === null) return bodyFrontier("An affected field retains its actual storage type.");
+      return widen(storage, previous);
+    });
+    if (changed !== undefined && changed.kind !== "complete") return changed;
+    let origins: OriginsId[] | null = null;
+    let exposedCells: number[] | null = null;
+    for (let index = 0; index < cellSlots.length; index += 1) {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const local = cellSlots[index];
+      const cell = arena.cells[index];
+      if (local === undefined || cell?.id !== index) return bodyFrontier("An affected cell retains its actual storage and contents.");
+      if (cell.role.kind !== "static" && cell.role.kind !== "capture") continue;
+      const keep = chargeResultEntries(account, exposedCells === null ? 2 : 1);
+      if (keep !== null) return keep;
+      (exposedCells ??= []).push(local);
+      let storage: TyId;
+      if (cell.role.kind === "static") {
+        const admission = chargeWork(account, 3);
+        if (admission !== null) return admission;
+        const source = cell.occurrence;
+        if (source.kind !== "declared" || source.at.kind !== "node")
+          return bodyFrontier("An affected static cell retains its actual declared occurrence.");
+        const type = deps.staticTypeOf(source.at.node);
+        const stopped = accountFailure(account);
+        if (stopped !== null) return stopped;
+        if (type === null) return bodyFrontier("An affected static cell retains its selected storage type.");
+        storage = type;
+      } else storage = requirePresent(input.mir.locals[local], {
+        owner: "analyses/body", query: null, origin: null, message: "An affected capture retains its actual local.",
+      }).storage;
+      const previous = state.origins[local];
+      if (previous === undefined) return bodyFrontier("An affected cell retains its actual contents.");
+      const kind = valueKind(deps, storage);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) continue;
+      const value = widen(storage, previous);
+      if (typeof value !== "number") return value;
+      if (value === previous) continue;
+      if (origins === null) {
+        const copy = chargeWork(account, state.origins.length) ?? chargeResultEntries(account, state.origins.length + 1);
+        if (copy !== null) return copy;
+        origins = [...state.origins];
+      }
+      origins[local] = value;
+    }
+    const contents = exposedCells === null ? null : mergeContents(deps, state.contents, exposedCells, null);
+    if (contents !== null && contents.kind !== "complete") return contents;
+    const drives = state.drives === undefined || exposedCells === null ? null : forgetWrites(account, state.drives, exposedCells);
+    if (drives !== null && drives.kind !== "complete") return drives;
+    const held = changed === undefined ? state.projected : changed.value;
+    if (origins === null && held === state.projected && (contents === null || contents.value === state.contents)
+      && (drives === null || drives.value === state.drives)) return { kind: "complete", value: state };
+    const retained = chargeResultEntries(account, 1);
+    return retained ?? { kind: "complete", value: withValues(state, origins ?? state.origins, contents?.value ?? state.contents,
+      held, drives === null ? state.drives ?? null : drives.value) };
+  };
   const keepFields = (state: CurrentValues, fields: ProjectedState): DataflowResult<CurrentValues> => {
     if (fields === (state.projected ?? null)) return { kind: "complete", value: state };
     const retained = chargeResultEntries(deps.account, 1);
     return retained ?? { kind: "complete", value: withValues(state, state.origins, state.contents, fields) };
   };
+  const retainFields = (state: CurrentValues, application: AppliedSummary, rows: readonly AppliedFieldRetention[] | null,
+    createdReturn: CreatedReturn | null, createdUnwind: CreatedCompletion<"unwind"> | null): DataflowResult<CurrentValues> => {
+    if (projected === null || state.projected == null || rows === null) return { kind: "complete", value: state };
+    const setup = chargeResultEntries(account, 1);
+    if (setup !== null) return setup;
+    const edges: RetentionEdge[] = [];
+    for (const row of rows) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const value = appliedRetentionValue(deps, values, application, row.value, createdReturn, createdUnwind, admit);
+      if (value === null) continue;
+      if (typeof value !== "number") return value;
+      const retained = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+      if (retained !== null) return retained;
+      const root = requirePresent(values.rows[row.root], { owner: "analyses/body", query: null, origin: null,
+        message: "An applied retention keeps the exact reaching value of its caller root." });
+      edges.push({ root: row.root, value, unknownRoot: root.kind === "open" });
+    }
+    const changed = projected.retain(state.projected, state.origins, visitSubjects, edges, join);
+    return changed.kind === "complete" ? keepFields(state, changed.value) : changed;
+  };
+  const exposeCall = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>): DataflowResult<CurrentValues> => {
+    const exposed = projected?.expose(state.projected ?? null, state.origins, visitSubjects, include => {
+      const receiver = operation.receiver;
+      if (receiver?.kind === "place") {
+        const stopped = include(receiver.place);
+        if (stopped !== null) return stopped;
+      }
+      for (const argument of operation.arguments) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        if (argument.kind !== "value" || argument.operand.kind !== "place") continue;
+        const stopped = include(argument.operand.place);
+        if (stopped !== null) return stopped;
+      }
+      if (operation.callee.kind === "body") for (const capture of operation.callee.captures) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const stopped = include(capture.place);
+        if (stopped !== null) return stopped;
+      }
+      return null;
+    });
+    return exposed === undefined ? { kind: "complete", value: state }
+      : exposed.kind !== "complete" ? exposed : keepFields(state, exposed.value);
+  };
+  const transferAmbient = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
+    summary: Summary, readBoundary: ReadCallBoundary): DataflowResult<CurrentValues> => {
+    for (const source of summary.arena.boundaries) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      if (source.kind !== "opaque-invocation") continue;
+      const exposed = exposeCall(state, operation);
+      if (exposed.kind !== "complete") return exposed;
+      const retained = chargeResultEntries(account, 2);
+      if (retained !== null) return retained;
+      const boundary = readBoundary({ owner: { kind: "summary", key: summary.key }, boundary: source.id });
+      if (typeof boundary !== "number") return boundary;
+      return opaque(exposed.value, boundary);
+    }
+    return { kind: "complete", value: state };
+  };
   const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId, summary: Summary,
     created: CreatedReturn | null, resultProducer: CompletionImage, application: AppliedSummary | null,
-    receiverFields: ProjectedReceiverCall | null, boundary: ReadCallBoundary, entered: DriveHoldings,
+    boundary: ReadCallBoundary, entered: DriveHoldings,
     returnedInputs: readonly ReturnedOperand[] | null): DataflowResult<CurrentValues> => {
     const resolve = (value: AppliedOriginsValue) => appliedOrigins(deps, values, value, admit, boundary, null);
-    if (projected !== null && receiverFields !== null && application !== null) {
-      const fields = projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, application, arena, "return", resolve);
-      if (fields.kind !== "complete") return fields;
-      const updated = keepFields(state, fields.value);
-      if (updated.kind !== "complete") return updated;
-      state = updated.value;
-    }
     const destination = operation.destination;
     if (destination === null) return { kind: "complete", value: state };
     const fieldResult = (source: PlaceId | null): DataflowResult<ProjectedState> => {
       if (projected === null) return { kind: "complete", value: state.projected ?? null };
       if (source !== null) return projected.transfer(state.projected ?? null, source, destination, false);
-      let selected: "unknown" | null = null;
+      let selected: "empty" | null = null;
       if (created?.presentCreated === true && objectValues !== null) {
         const work = chargeWork(deps.account, 2);
         if (work !== null) return work;
         const base = input.mir.places[destination]?.base;
-        if (base?.kind === "local" && objectValues.get(base.local) === "reference") selected = "unknown";
+        if (base?.kind === "local" && objectValues.get(base.local) === "reference") selected = "empty";
       }
       const bound = projected.rebind(state.projected ?? null, destination, selected);
       if (bound.kind !== "complete") return bound;
@@ -604,7 +821,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const projection = projected?.statement(held, statement, block, position,
         operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, held),
         (before, after) => joinOrigins(deps, values, before, after, admit),
-        (first, second) => disjointAllocations(deps, arena, state.origins[first], state.origins[second]));
+        (first, second) => disjointAllocations(deps, arena, state.origins[first], state.origins[second]), state.origins,
+        transport === null ? null : visitSubjects);
       if (projection !== undefined && projection.kind !== "complete") return state;
       let drives = state.drives ?? null;
       if (drives !== null) {
@@ -768,6 +986,16 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       else if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
         if (terminator.kind === "invoke" || terminator.kind === "check") {
           let next = state;
+          let normal = true;
+          if (terminator.kind === "check" && fields?.refined != null) {
+            if (chargeWork(account, 1) !== null) return outgoing;
+            const saved = fields.refined.get(terminator.place);
+            if (saved !== undefined) {
+              const origin = state.origins[saved];
+              const known = origin === undefined ? undefined : arena.origins[origin];
+              normal = known?.kind !== "complete" || !known.includesAbsence || known.producers.length !== 0;
+            }
+          }
           if (state.drives !== undefined && terminator.kind === "invoke" && terminator.destination !== null) {
             const moved = assignHeld(account, input.mir, prepared?.driveExposures ?? null, state.drives, terminator.destination, null);
             if (moved.kind !== "complete") return outgoing;
@@ -776,7 +1004,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               next = withValues(state, state.origins, state.contents, state.projected, moved.value);
             }
           }
-          if (!edge(terminator.next, next)) return outgoing;
+          if (normal && !edge(terminator.next, next)) return outgoing;
         }
         const propagating = terminator.kind === "unwind-propagate";
         const payload = () => terminator.kind === "throw"
@@ -794,26 +1022,26 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const selected = selectedCallAt(calls, block);
         if (isLeastCall(selected)) return outgoing;
         if (isCallError(selected)) return bodyFrontier("A solved value call retains its already-completed semantic answer.");
-        const writeImmediate = (result: OriginsId, formed: BoundProducerId | null, inputs: FormedInputs | null): CurrentValues | null => {
-          if (terminator.destination === null) return state;
-          if (chargeWork(account, state.origins.length + 1) !== null
-            || chargeResultEntries(account, state.origins.length + 2) !== null) return null;
+        const writeImmediate = (from: CurrentValues, result: OriginsId, formed: BoundProducerId | null, inputs: FormedInputs | null): CurrentValues | null => {
+          if (terminator.destination === null) return from;
+          if (chargeWork(account, from.origins.length + 1) !== null
+            || chargeResultEntries(account, from.origins.length + 2) !== null) return null;
           const local = rootSlot(input.mir, terminator.destination, slots);
-          const written = [...state.origins];
+          const written = [...from.origins];
           written[local] = result;
           const drives = formed !== null && prepared?.driveExposures !== undefined ? formHeld(account, input.mir, prepared.driveExposures,
-            state.drives ?? null, terminator.destination, formed) : state.drives === undefined ? null : forgetHeld(account, state.drives, local);
+            from.drives ?? null, terminator.destination, formed) : from.drives === undefined ? null : forgetHeld(account, from.drives, local);
           if (drives !== null && drives.kind !== "complete") return null;
-          const held = prepared?.driveExposures === undefined ? undefined : projected?.form(state.projected ?? null, terminator.destination, inputs);
+          const held = prepared?.driveExposures === undefined ? undefined : projected?.form(from.projected ?? null, terminator.destination, inputs);
           if (held !== undefined && held.kind !== "complete") return null;
-          return withValues(state, written, state.contents, held === undefined ? state.projected : held.value, drives?.value ?? null);
+          return withValues(from, written, from.contents, held === undefined ? from.projected : held.value, drives?.value ?? null);
         };
         if (isHandleFormation(selected)) {
           if (chargeWork(account, 1) !== null) return outgoing;
           const held = prepared?.formedHandles?.get(block);
           if (held === undefined && terminator.destination !== null || selected.call !== terminator)
             return bodyFrontier("A reached creator requires its actual bound handle origin.");
-          const next = held === undefined ? state : writeImmediate(held.origins,
+          const next = held === undefined ? state : writeImmediate(state, held.origins,
             selected.activation === "when-first-driven" ? held.bound : null, held.inputs);
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => originsId(0));
           return outgoing;
@@ -821,8 +1049,6 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (isValueCall(selected)) {
           if (transport === null || openResult === null)
             return bodyFrontier("A callable-value invocation retains its actual open boundary producer.");
-          if (state.projected != null || tracked.size !== 0)
-            return bodyFrontier("An open invocation requires the actual disjointness and writable-scope evidence for held storage.");
           const result = transport.value(terminator, () => {
             if (terminator.destination === null) return "scalar";
             const kind = valueKind(deps, selected.signature.result);
@@ -834,8 +1060,12 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             return bodyFrontier("An open call result needs its selected native holding and absence behavior.");
           }, originsId(0), openResult);
           if (result.kind !== "value") return outgoing;
-          const next = writeImmediate(result.returned, null, null);
-          if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => result.thrown);
+          const before = exposeCall(state, terminator);
+          if (before.kind !== "complete") return outgoing;
+          const transferred = before.value.projected == null && tracked.size === 0 ? before : opaque(before.value, result.boundary);
+          if (transferred.kind !== "complete") return outgoing;
+          const next = writeImmediate(transferred.value, result.returned, null, null);
+          if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, transferred.value, () => result.thrown);
           return outgoing;
         }
         const unwind = selected.unwinds && (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") ? terminator.unwind : null;
@@ -845,20 +1075,31 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           ? null : rootSlot(input.mir, terminator.destination, slots);
         const createdReturn = prepared?.returns?.get(block) ?? null;
         const createdUnwind = prepared?.unwinds?.get(block) ?? null;
-        const receiverFields = prepared?.receiverCalls?.get(block) ?? null;
         const point = { block, statement: null };
+        const boundCaptures = terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), {
+          owner: "analyses/body", query: null, origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." });
         const result = callValueEffects(deps, input, terminator, point, selected,
           arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
-          terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), { owner: "analyses/body", query: null,
-            origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }),
-          staticCallees, objectValues, createdReturn, project, state.projected ?? null, receiverFields, createdUnwind, immutable,
+          boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,
           state.drives ?? null, receive, prepared?.driveExposures !== undefined);
         if (result.kind !== "complete") return outgoing;
+        const ambient = (state.projected != null || tracked.size !== 0) && selected.arena.boundaries.length !== 0;
+        const boundary = ambient || result.value.kind === "applied"
+          ? transport?.forCall(block, terminator, selected, null) ?? noCallBoundary : noCallBoundary;
+        if (typeof boundary !== "function") return outgoing;
+        const touched = ambient ? transferAmbient(state, terminator, selected, boundary) : null;
+        if (touched !== null && touched.kind !== "complete") return outgoing;
+        const beforeResult = touched?.value ?? state;
         if (result.value.kind === "applied") {
+          const application = result.value.value;
+          const pathOf = prepared?.heldPath;
+          const stored = prepared?.storedValue;
+          const heldAtExit = (exit: "return" | "unwind"): DataflowResult<ProjectedState> => projected === null || pathOf === undefined || stored === undefined
+            ? { kind: "complete", value: beforeResult.projected ?? null }
+            : applyHeldExit(deps, terminator, application, exit, beforeResult.projected ?? null, projected, arena, beforeResult.origins,
+              boundCaptures, pathOf, values, admit, boundary, value => stored(terminator, application, value, createdReturn, createdUnwind));
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
           if (returned !== null) return outgoing;
-          const boundary = transport?.forCall(block, terminator, selected, null) ?? noCallBoundary;
-          if (typeof boundary !== "function") return outgoing;
           if (selected.returns) {
             if (result.value.received !== null) {
               const effects = bindReceivedEffects(deps, result.value.received, result.value.value, cellSlots,
@@ -872,12 +1113,18 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               resultProducer = held.value?.producer ?? null;
             }
             const image = receivedImage(deps, result.value.received, result.value.value, resultProducer);
-            const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
-              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, image, arena, receiverFields);
+            const held = heldAtExit("return");
+            if (held.kind !== "complete") return outgoing;
+            const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", beforeResult, values, admit,
+              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, image, arena);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, image, result.value.value,
-              receiverFields, boundary, state.drives ?? null, result.value.returnedInputs);
-            if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
+            const opened = keepFields(applied.value, held.value);
+            if (opened.kind !== "complete") return outgoing;
+            const returned = afterReturn(opened.value, terminator, block, selected, createdReturn, image, result.value.value,
+              boundary, beforeResult.drives ?? null, result.value.returnedInputs);
+            if (returned.kind !== "complete") return outgoing;
+            const retained = retainFields(returned.value, result.value.value, result.value.retainedFields, createdReturn, null);
+            if (retained.kind !== "complete" || !edge(terminator.next, retained.value)) return outgoing;
           }
           if (unwind !== null) {
             const place = unwind.kind === "handler" ? unwind.exception : null;
@@ -890,38 +1137,38 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               if (held.kind !== "complete") return outgoing;
               thrownProducer = held.value?.producer ?? null;
             }
-            const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", state, values, admit,
-              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, thrownProducer, arena, receiverFields);
+            const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", beforeResult, values, admit,
+              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, thrownProducer, arena);
             if (applied.kind !== "complete") return outgoing;
-            const updated = projected !== null && receiverFields !== null
-              ? projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, result.value.value, arena, "unwind",
-                value => appliedOrigins(deps, values, value, admit, boundary, null)) : null;
-            if (updated !== null && updated.kind !== "complete") return outgoing;
-            const fields = updated === null ? state.projected ?? null : updated.value;
+            const updated = heldAtExit("unwind");
+            if (updated.kind !== "complete") return outgoing;
+            const fields = updated.value;
             const held = unwind.kind === "carry" ? "carried" : place;
             let projection: DataflowResult<ProjectedState> | undefined;
             if (projected !== null && held !== null && createdUnwind !== null && createdUnwind.projected !== null) {
-              const opened = projected.rebind(fields, held, "unknown");
+              const opened = projected.rebind(fields, held, createdUnwind.presentCreated ? "empty" : "unknown");
               if (opened.kind !== "complete") return outgoing;
               projection = projected.apply(opened.value, held, createdUnwind, result.value.value, arena, "unwind",
                 value => appliedOrigins(deps, values, value, admit, boundary, null));
-            } else projection = place === null ? updated ?? undefined : projected?.rebind(fields, place, null);
+            } else projection = place === null ? updated : projected?.rebind(fields, place, null);
             if (projection !== undefined && projection.kind !== "complete") return outgoing;
             const incoming = projection === undefined ? applied : keepFields(applied.value, projection.value);
             if (incoming.kind !== "complete") return outgoing;
+            const retained = retainFields(incoming.value, result.value.value, result.value.retainedFields, null, createdUnwind);
+            if (retained.kind !== "complete") return outgoing;
             if (unwind.kind === "carry") {
               const origins = appliedOrigins(deps, values, result.value.value.thrown, admit, boundary, thrownProducer);
-              if (typeof origins === "number") carry(unwind.target, origins, incoming.value);
-            } else edge(unwind.target, incoming.value);
+              if (typeof origins === "number") carry(unwind.target, origins, retained.value);
+            } else edge(unwind.target, retained.value);
           }
           return outgoing;
         }
         if (unwind !== null) {
           const locals = requirePresent(result.value.unwound ?? undefined, { owner: "analyses/body", query: null, origin: terminator.origin,
             message: "A primitive handled call retains its actual unwind contents." });
-          const contents = mergeContents(deps, state.contents, locals, null);
+          const contents = mergeContents(deps, beforeResult.contents, locals, null);
           if (contents.kind !== "complete" || chargeResultEntries(account, 1) !== null) return outgoing;
-          const drives = state.drives === undefined ? null : forgetWrites(account, state.drives, locals);
+          const drives = beforeResult.drives === undefined ? null : forgetWrites(account, beforeResult.drives, locals);
           if (drives !== null && drives.kind !== "complete") return outgoing;
           let remaining = drives?.value ?? null;
           if (remaining !== null && unwind.kind === "handler" && unwind.exception !== null) {
@@ -929,22 +1176,22 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             if (cleared.kind !== "complete") return outgoing;
             remaining = cleared.value;
           }
-          const incoming = withValues(state, state.origins, contents.value, state.projected, remaining);
+          const incoming = withValues(beforeResult, beforeResult.origins, contents.value, beforeResult.projected, remaining);
           if (!(unwind.kind === "carry" ? carry(unwind.target, originsId(0), incoming) : edge(unwind.target, incoming))) return outgoing;
         }
         if (!selected.returns) return outgoing;
-        let next = state;
+        let next = beforeResult;
         let writtenLocal: number | null = null;
         if (destination !== null) {
-          if (chargeWork(account, state.origins.length + 1) !== null || chargeResultEntries(account, state.origins.length + 1) !== null) return outgoing;
+          if (chargeWork(account, beforeResult.origins.length + 1) !== null || chargeResultEntries(account, beforeResult.origins.length + 1) !== null) return outgoing;
           const produced = requirePresent(initial[destination], { owner: "analyses/body", query: null, origin: terminator.origin,
             message: "A primitive call retains its actual initial destination Origins." });
-          const written = [...state.origins];
+          const written = [...beforeResult.origins];
           written[destination] = produced;
           writtenLocal = tracked.has(destination) ? destination : null;
-          const drives = state.drives === undefined ? null : forgetHeld(account, state.drives, destination);
+          const drives = beforeResult.drives === undefined ? null : forgetHeld(account, beforeResult.drives, destination);
           if (drives !== null && drives.kind !== "complete") return outgoing;
-          next = withValues(state, written, state.contents, state.projected, drives?.value ?? null);
+          next = withValues(beforeResult, written, beforeResult.contents, beforeResult.projected, drives?.value ?? null);
         }
         const contents = mergeContents(deps, next.contents, result.value.contents, writtenLocal);
         if (contents.kind !== "complete") return outgoing;
@@ -952,7 +1199,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const drives = next.drives === undefined ? null : forgetWrites(account, next.drives, result.value.contents);
         if (drives !== null && drives.kind !== "complete") return outgoing;
         next = withValues(next, next.origins, contents.value, next.projected, drives?.value ?? null);
-        const returned = afterReturn(next, terminator, block, selected, null, null, null, null, noCallBoundary, null, null);
+        const returned = afterReturn(next, terminator, block, selected, null, null, null, noCallBoundary, null, null);
         if (returned.kind === "complete") edge(terminator.next, returned.value);
       }
       return outgoing;

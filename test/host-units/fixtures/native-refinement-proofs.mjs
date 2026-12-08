@@ -93,8 +93,8 @@ export async function checkDocumentedRefinementWalkthrough() {
     [[index.id, "index"], [first.id, "refined"], [second.id, "refined"]]);
   assert.deepEqual(operations.filter(row => row.kind === "call" && row.callee.kind === "direct").map(row => row.tir.node),
     [pure.expression.id, clear.expression.id]);
-  checkFormalFieldRequirements(summaries, 4, 0);
-  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 27881, 9453);
+  checkFormalFieldRequirements(summaries, 3, 0);
+  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 27986, 9335);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -128,8 +128,8 @@ export async function checkNativeRefinementWalkthrough() {
       guard.thenStatement.statements.nodes[1].expression.right.expression.id,
       guard.thenStatement.statements.nodes[3].expression.right.expression.id,
     ]);
-    checkFormalFieldRequirements(summaries, 3, 0);
-    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, replace ? 27390 : 27259, replace ? 9605 : 9467);
+    checkFormalFieldRequirements(summaries, 2, 0);
+    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, replace ? 27193 : 27048, replace ? 9297 : 9159);
   }
 }
 
