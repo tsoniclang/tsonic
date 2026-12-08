@@ -1,8 +1,8 @@
 import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
@@ -64,6 +64,10 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
       admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
+    const nativeArgumentStorage = (argument: NodeRef) => checkedNativeArgumentStorageOf(argument, {
+      bodyOf, nodeOf: deps.nodeOf, admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+    });
+    const candidateSource = { referenceArgument, nativeArgumentStorage, checkedBodyOf: bodyOf };
     const complete = (decision: ApplicationDecision, target: SelectedCallTarget): ReturnType<ReplayTirCandidate> => {
       if (decision.result !== result) return fail("A bound candidate must retain the originally verified result carrier.");
       const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { target, argumentAt: position => {
@@ -103,7 +107,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         | { readonly kind: "waiting"; readonly request: OfferRequest; readonly resume: (answer: Signature) => Selection };
       const price = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
       if (price !== null) return price;
-      const pressure = deps.rules.authoredCandidate(invocation.input, { referenceArgument, checkedBodyOf: bodyOf }, { typeWork: deps.typeWork, unit });
+      const pressure = deps.rules.authoredCandidate(invocation.input, candidateSource, { typeWork: deps.typeWork, unit });
       let selection = pipelineWiring.infer.selectAuthoredOffer<ApplicationDecision, Selection>(offerDeps,
         { offers, family: family.family }, pressure, occurrence, origin, unit,
         (request, resume) => ({ kind: "waiting", request, resume }), settle, application => application, value => ({ kind: "done", value }));
@@ -226,7 +230,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (implementation.kind !== "ok") return implementation;
     const selection = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
       advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
-      { referenceArgument, checkedBodyOf: bodyOf },
+      candidateSource,
       { typeWork: deps.typeWork, unit });
     return settle(selection, selected => {
       if (selected.kind === "refused") return selected;

@@ -943,6 +943,7 @@ export interface RuleWork {
 }
 
 export type ReadReferenceArgument = (request: ReferenceArgumentRequest) => ReferenceArgumentView | null;
+export type ReadNativeArgumentStorage = (occurrence: NodeRef) => "mutable" | "readonly" | null;
 
 export type CheckedExecutionBodyOf = (body: BodyId) => {
   readonly body: BodyId;
@@ -952,6 +953,7 @@ export type CheckedExecutionBodyOf = (body: BodyId) => {
 
 export interface CandidateSource {
   readonly referenceArgument: ReadReferenceArgument;
+  readonly nativeArgumentStorage: ReadNativeArgumentStorage;
   readonly checkedBodyOf: CheckedExecutionBodyOf;
 }
 
@@ -1307,6 +1309,7 @@ export interface ConstructContributionScheme {
   }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ConstructConstraint> & CheckedConstruction & RuleWork & {
     readonly origin: Origin; readonly bindings: BindingVector; readonly referenceArgument: ReadReferenceArgument;
+    readonly nativeArgumentStorage: ReadNativeArgumentStorage;
   }) => Result<ContributionOutcome> | ConstructionTargetPressure;
 }
 

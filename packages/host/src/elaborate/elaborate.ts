@@ -163,8 +163,18 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
       continue;
     }
     const source = argumentAt(mapping.argument);
-    if (source === undefined || (source.kind === "spread") !== (mapping.component !== null) || mapping.passing !== "by-value")
-      return notElaboratedYet("the actual fixed by-value source argument mapping", origin);
+    if (source === undefined || (source.kind === "spread") !== (mapping.component !== null))
+      return notElaboratedYet("the actual fixed source argument mapping", origin);
+    if (mapping.passing !== "by-value") {
+      const paid = admitTypePublicationStep(deps.typeWork, formals === undefined ? 2 : 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+      formals ??= signatureOf(selectedSignature()).parameters;
+      const formal = formals[parameter];
+      if (mapping.kind !== "argument" || source.kind !== "value" || mapping.component !== null
+        || formal?.kind !== "required" || mapping.passing !== formal.passing
+        || mapping.passing !== "byref-readonly" && mapping.passing !== "byref-readwrite" && mapping.passing !== "byref-writeonly-must-init")
+        return notElaboratedYet("the actual fixed native by-reference source argument mapping", origin);
+    }
     operands.push({ kind: "provided", parameter, expression: source.expression });
   }
   return { kind: "ok", diagnostics: [], value: operands };

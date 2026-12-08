@@ -32,6 +32,8 @@ import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportSta
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedParameterPropertyPlacementOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
+import type { CheckedNativeArgumentStorageOf } from "./contract.js";
+import { checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedClassInterfaceSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
@@ -91,6 +93,7 @@ export const checkedMemberKeyOf: CheckedMemberKeyOf = memberKey;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
 export const sameCheckedMemberTarget: SameCheckedMemberTarget = memberTarget;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;
+export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = nativeArgumentStorage;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = resultHolding;
 export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf = optionalReferenceReturn;

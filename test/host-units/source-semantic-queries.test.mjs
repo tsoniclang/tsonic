@@ -4007,7 +4007,8 @@ test("authored super uses the selected base constructor and completes with check
             reads: [], origin: source.origin, unit: { query: "solutionOf", key: group.id }, typeWork, action,
             selection: evidence.selection, appliedSignature: evidence.appliedSignature,
             bindings: publication.constraints.selectionContexts.find(row => row.kind === "construct").bindings,
-            referenceArgument: () => assert.fail("the implicit base uses no authored formal") });
+            referenceArgument: () => assert.fail("the implicit base uses no authored formal"),
+            nativeArgumentStorage: () => assert.fail("the implicit base forms no authored argument storage") });
           assert.equal(pending.kind, "construction-target-pressure");
           return { pending, typeWork };
         };

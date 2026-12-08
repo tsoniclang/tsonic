@@ -1,5 +1,5 @@
 import type { ApplicationDecision, ApplicationSelection, AppliedInterfaceSelection, ArgumentSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
-  InterfaceArgumentRequest, ParameterMapping, ReadReferenceArgument, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
+  InterfaceArgumentRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, sameNativeCallableAbi, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
@@ -176,9 +176,18 @@ function* interfaceArgument(occurrence: NodeRef, argument: NodeRef, authored: nu
   return { kind: "ok", diagnostics: [], value: path !== null };
 }
 
+function noApplicableArgument(origin: Origin, message: string): Result<never> {
+  const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+  return { kind: "refused", diagnostics: [{
+    code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
+    source: "rules", evidence: [], message, arguments: [], related: [], fix: null,
+  }] };
+}
+
 function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], endpoint: HirCallableEndpoint,
   signature: Signature, original: Signature, advertised: Signature, occurrence: NodeRef, origin: Origin,
-  checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
+  checkedArguments: CallConstraint["application"]["arguments"] | null,
+  source: Pick<CandidateSource, "referenceArgument" | "nativeArgumentStorage">, work: RuleWork,
   transport: "inferred" | "selected" | "constructor"): ArgumentSteps<readonly ParameterMapping[]> {
   const split = advertised !== signature;
   if (split) {
@@ -201,8 +210,12 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     const parameter = signature.parameters[index];
     if (parameter === undefined) return callerDefect("native transport requires its actual dense formal inventory", origin);
-    if (parameter.passing !== "by-value")
+    const byReference = parameter.passing === "byref-readonly" || parameter.passing === "byref-readwrite"
+      || parameter.passing === "byref-writeonly-must-init";
+    if (parameter.passing !== "by-value" && !byReference)
       return notDecidedYet("the actual selected spread or non-value argument transport", origin);
+    if (byReference && parameter.kind !== "required")
+      return notDecidedYet("a native by-reference formal without required storage", origin);
     if (split && parameter.kind !== "required")
       return notDecidedYet("the precise selected formals of an executable overload", origin);
     if (parameter.kind === "rest") {
@@ -254,6 +267,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     const next = supplied.next();
     if (next.done) {
+      if (byReference) return noApplicableArgument(origin, "A native by-reference parameter requires a supplied storage operand.");
       if (endpoint.body === null || !parameter.acceptsOmission)
         return notDecidedYet("the actual selected omission capability of a fixed formal", origin);
       const declared = original.parameters[index];
@@ -281,6 +295,26 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     nextComponent = argument.component !== null && argument.component + 1 !== arguments_[argument.index]?.tuple?.length
       ? argument.component + 1 : 0;
     nextAuthored = nextComponent === 0 ? argument.index + 1 : argument.index;
+    if (byReference) {
+      const admitted = admitTypePublicationStep(work.typeWork, split ? 3 : 2, 1);
+      if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
+      const declared = original.parameters[index];
+      const promise = split ? advertised.parameters[index] : parameter;
+      if (declared?.kind !== "required" || declared.passing !== parameter.passing
+        || promise?.kind !== "required" || promise.passing !== parameter.passing || promise.type !== parameter.type)
+        return notDecidedYet("the precise native by-reference correspondence of a selected formal", origin);
+      if (argument.component !== null || argument.value.type !== parameter.type)
+        return noApplicableArgument(origin, "A native by-reference parameter requires the exact supplied storage type, without a value conversion.");
+      const storage = source.nativeArgumentStorage(argument.occurrence);
+      const stopped = admitTypePublicationStep(work.typeWork, 0);
+      if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
+      if (storage === null || storage === "readonly" && parameter.passing !== "byref-readonly")
+        return noApplicableArgument(origin, parameter.passing === "byref-readonly"
+          ? "A native by-reference argument requires an actual local storage operand."
+          : "A writable native by-reference argument requires an actual mutable local storage operand.");
+      parameters.push({ kind: "argument", parameter: index, argument: argument.index, component: null, passing: parameter.passing });
+      continue;
+    }
     let advertisedType: TyId | null = null;
     if (split) {
       const admitted = admitTypePublicationStep(work.typeWork);
@@ -354,7 +388,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
     }
     if ((form === null || form === "identity") && referenceShape) {
-      const view = referenceArgument({ argument: argument.occurrence, caller: argument.value.type,
+      const view = source.referenceArgument({ argument: argument.occurrence, caller: argument.value.type,
         endpoint, ordinal: index, formal: parameter });
       const cut = admitTypePublicationStep(work.typeWork, 0);
       if (cut !== null) return refuseTypeConstruction(work.typeWork, cut, origin, work.unit);
@@ -381,14 +415,9 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
     }
     if (form === "incompatible-domain" || form === "lossy-numeric") {
-      const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
-      return { kind: "refused", diagnostics: [{
-        code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
-        source: "rules", evidence: [], message: form === "incompatible-domain" && readType(deps.types, parameter.type).kind !== "pointer"
+      return noApplicableArgument(origin, form === "incompatible-domain" && readType(deps.types, parameter.type).kind !== "pointer"
           ? "No native call candidate accepts supplied absence for this Boolean parameter."
-          : "The supplied value does not fit the selected native parameter.",
-        arguments: [], related: [], fix: null,
-      }] };
+          : "The supplied value does not fit the selected native parameter.");
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
@@ -428,7 +457,7 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
   authored: boolean, contextOf: () => Result<RuleContext>): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
   const { candidate, signature, original, advertised } = ready;
   const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
-    checkedArguments, source.referenceArgument, work, authored || input.receiver !== null ? "selected" : "inferred");
+    checkedArguments, source, work, authored || input.receiver !== null ? "selected" : "inferred");
   if (parameters.kind === "refused") return parameters;
   const wider = advertised !== signature;
   if (wider) {
@@ -850,7 +879,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           const operands = admitTypePublicationStep(input.typeWork, 1, 1);
           if (operands !== null) return refuseTypeConstruction(input.typeWork, operands, origin, input.unit);
           const parameters = yield* mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
-            occurrence, origin, application.arguments, input.referenceArgument, input, "constructor");
+            occurrence, origin, application.arguments, input, input, "constructor");
           if (parameters.kind === "refused") return parameters;
           invocation = { kind: "declared", instance: target.instance, receiver: target.receiver, owner, bindings, inherited,
             endpoint: target.endpoint, signature: target.signature.id, ordinal: target.request.ordinal, parameters: parameters.value };

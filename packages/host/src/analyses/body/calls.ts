@@ -123,9 +123,16 @@ export function scalarArgument(deps: BodyRoundDeps, operation: Extract<MirTermin
   index: number): DataflowResult<MirOperand> {
   const read = chargeWork(deps.account, 1);
   if (read !== null) return read;
-  const argument = operation.arguments[index];
-  if (argument?.kind !== "value" || argument.passing !== "by-value")
-    return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+  return admittedArgumentOperand(deps, operation.arguments[index])
+    ?? frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+}
+
+function admittedArgumentOperand(deps: BodyRoundDeps, argument: Call["arguments"][number] | undefined): DataflowResult<MirOperand> | null {
+  if (argument?.kind === "place" && (argument.passing === "byref-readonly" || argument.passing === "byref-readwrite")) {
+    const keep = chargeResultEntries(deps.account, 1);
+    return keep ?? { kind: "complete", value: { kind: "place", place: argument.place } };
+  }
+  if (argument?.kind !== "value" || argument.passing !== "by-value") return null;
   return { kind: "complete", value: argument.operand };
 }
 
@@ -165,13 +172,15 @@ function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary:
     if (read !== null) return read;
     const mapping = ordinary.parameters[index];
     const formal = signature.parameters[index];
-    if (formal?.passing !== "by-value" || mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
-      || mapping.parameter !== index || mapping.passing !== "by-value"
+    if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
+      || mapping.parameter !== index || formal?.passing !== mapping.passing
       || !Number.isSafeInteger(mapping.argument) || Object.is(mapping.argument, -0) || mapping.argument < 0
       || (mapping.argument === authored
         ? component === null || mapping.component !== component + 1
         : mapping.argument < authored || mapping.component !== null && !Object.is(mapping.component, 0)))
       return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
+    if (mapping.passing !== "by-value" && (mapping.kind !== "argument" || mapping.component !== null || formal.kind !== "required"))
+      return frontier(operation, "A fixed by-reference mapping requires its actual required formal and authored location.");
     if (mapping.argument !== index || mapping.component !== null) {
       const use = chargeWork(deps.account, application === null ? 2 : 1);
       if (use !== null) return use;
@@ -319,8 +328,23 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         return frontier(operation, "BodyAnalysis requires the actual default of each omitted fixed formal.");
       continue;
     }
-    if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value")
+    if (index !== provided || argument === undefined)
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+    if (argument.kind === "place") {
+      const admitted = chargeWork(deps.account, 3);
+      if (admitted !== null) return admitted;
+      const place = body.places[argument.place];
+      if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" || selected.component !== null
+        || selected.parameter !== index || selected.passing !== argument.passing || place?.base.kind !== "local"
+        || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite")
+        return frontier(operation, "BodyAnalysis requires the actual selected scalar by-reference transport for this call.");
+      const kind = valueKind(deps, place.storage);
+      const stopped = accountFailure(deps.account);
+      if (stopped !== null) return stopped;
+      if (kind !== "primitive") return frontier(operation, "A scalar by-reference call requires its actual primitive local storage.");
+    } else if (argument.passing !== "by-value") {
+      return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+    }
     contextual ||= callee.kind === "direct" && selected?.kind === "converted-argument"
       && (selected.conversion.kind === "interface-view" || selected.conversion.kind === "callable");
     provided += 1;
@@ -925,8 +949,10 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
       arguments_.push({ kind: "omitted" });
       continue;
     }
-    if (argument?.kind !== "value") return frontier(operation, "A selected by-value call retains its actual operand.");
-    const operand = argument.operand;
+    const selected = admittedArgumentOperand(deps, argument);
+    if (selected === null) return frontier(operation, "A selected by-value call retains its actual operand.");
+    if (selected.kind !== "complete") return selected;
+    const operand = selected.value;
     const origins = readValue(operand);
     if (typeof origins !== "number") return origins;
     arguments_.push({ kind: "provided", origins, place: operand.kind === "place" ? operand.place : null });

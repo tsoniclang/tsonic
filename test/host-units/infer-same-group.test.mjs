@@ -138,7 +138,8 @@ test("selected call contributions retain the actual checked receiver before nati
   const scope = program.deps.bindingScopeOf(body.owner);
   const evaluate = typeWork => table.constraints.call.evaluate({ ...first.input, evidence, contribution: first.contribution,
     reads: [], authored: null, nativeMethod: null, scope, typeWork, unit, origin: first.origin,
-    referenceArgument: () => assert.fail("a crossed receiver cannot choose argument transport") });
+    referenceArgument: () => assert.fail("a crossed receiver cannot choose argument transport"),
+    nativeArgumentStorage: () => assert.fail("a crossed receiver cannot choose argument storage") });
   assert.throws(() => evaluate(program.deps.typeWork), /requires its actual qualified operand evidence/u);
   Object.defineProperty(evidence, 2, { get() { assert.fail("a first work refusal cannot open receiver evidence"); } });
   const work = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 0 });

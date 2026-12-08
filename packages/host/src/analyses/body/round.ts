@@ -1983,7 +1983,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             if (paid !== null) return paid;
             const mapping = actual.parameters[index];
             if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
-              || mapping.parameter !== index || mapping.passing !== "by-value")
+              || mapping.parameter !== index || mapping.passing !== parameter.passing)
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
             const origins = originsOf(argument);
             if (typeof origins !== "number") return origins;

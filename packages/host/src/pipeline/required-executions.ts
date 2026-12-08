@@ -147,7 +147,9 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
       original = captured.arguments[++authored];
     }
     if (parameter !== provided || mapping.parameter !== parameter || mapping.argument !== authored
-      || original === undefined || mapping.passing !== "by-value" || formal?.passing !== mapping.passing) return null;
+      || original === undefined || formal?.passing !== mapping.passing) return null;
+    if (mapping.passing !== "by-value" &&
+      (mapping.kind !== "argument" || formal.kind !== "required" || original.kind !== "value" || mapping.component !== null)) return null;
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;

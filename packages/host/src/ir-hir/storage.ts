@@ -2,7 +2,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedClassInterfaceSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
@@ -1286,6 +1286,31 @@ function enterReferenceAlias(alias: ObjectAlias, ancestors: Set<ObjectAlias> | n
   if (!admit(1, 0) || ancestors?.has(alias) || !admit(1, ancestors === null ? 2 : 1)) return null;
   return (ancestors ?? new Set()).add(alias);
 }
+
+export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = (argument, read) => {
+  if (!read.admit(1 + argument.body.length, 0)) return null;
+  const syntax = read.nodeOf({ kind: "body", value: argument });
+  if (syntax === null || syntax.id !== argument.node) return null;
+  const operand = admittedOperand(syntax, read.admit);
+  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local") return null;
+  const selected = operand.tsonic.resolution.local;
+  if (!read.admit(2 + selected.body.length, 0)) return null;
+  const body = read.bodyOf(selected.body);
+  if (body?.body !== selected.body) return null;
+  const local = body.locals[selected.local];
+  if (local?.id !== selected.local) return null;
+  if (!local.mutable) return "readonly";
+  if (local.role === "parameter") {
+    for (let position = 0; position < body.params.length; ++position) {
+      if (!read.admit(1, 0)) return null;
+      const formal = body.params[position];
+      if (formal?.local !== selected.local) continue;
+      return formal.passing === "byref-readonly" || formal.passing === "borrow-shared" ? "readonly" : "mutable";
+    }
+    return null;
+  }
+  return "mutable";
+};
 
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = (site, read) => {
   if (!read.admit(1, 0) || site.argument.body !== site.body.body || site.endpoint.role !== "api-body"

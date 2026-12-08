@@ -1,5 +1,5 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
-import type { SigId, TyId } from "../ids/contract.js";
+import type { NodeRef, SigId, TyId } from "../ids/contract.js";
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
@@ -11,7 +11,7 @@ import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDe
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassTestOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -1257,7 +1257,11 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
         });
       };
-      const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument };
+      const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument,
+        nativeArgumentStorage: (occurrence: NodeRef) => checkedNativeArgumentStorageOf(occurrence, {
+          bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf,
+          admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+        }) };
       if (reached.kind === "call") {
         const { occurrence } = reached.constraint;
         const methods = frame.nativeMethods;

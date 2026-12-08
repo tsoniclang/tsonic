@@ -4170,18 +4170,23 @@ export type SameCheckedMemberTarget = (receiver: NodeId, target: HirStoragePlace
   admit: (work: number) => boolean) => boolean;
 export type CheckedVariableStorageOf = (declaration: VariableDeclaration<CheckedPhase>) => TyId | null;
 
-export interface CheckedSourceRead extends HirBindingViews {
+export interface CheckedSourceOccurrenceRead {
   readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
-  readonly itemOf: (definition: DefId) => HirNode | null;
   readonly admit: (work: number, records: number) => boolean;
+}
+
+export interface CheckedSourceRead extends HirBindingViews, CheckedSourceOccurrenceRead {
+  readonly itemOf: (definition: DefId) => HirNode | null;
 }
 
 export type CheckedUnsafeScopeOf = (body: HirBody, operation: CallExpression<CheckedPhase>,
   nodeOf: (reference: SourceNodeRef) => HirNode | null, admit: (work: number, records: number) => boolean) => NodeRef | null;
 
-export interface CheckedSourceStorageRead extends CheckedSourceRead {
+export interface CheckedNativeArgumentRead extends CheckedSourceOccurrenceRead {
   readonly bodyOf: (body: BodyId) => HirBody | null;
 }
+
+export interface CheckedSourceStorageRead extends CheckedSourceRead, CheckedNativeArgumentRead {}
 
 export interface CheckedSourceTypeRead extends CheckedSourceRead {
   readonly typeOf: (type: TyId) => TypeTerm | undefined;
@@ -4310,6 +4315,7 @@ export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
 }
 
 export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
+export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentRead) => "mutable" | "readonly" | null;
 
 export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
 export interface CheckedSourceObjectFields {
