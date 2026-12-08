@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test as declare } from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { ARRAY_STEP, EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, core, declareType, def, defaultMapping, direct, invoking, mapped, native, nativeIndex, omittedMapping, protocol, seal, selected, selection, signature, step as protocolStep, typedBody, typedOperation, value } from "./fixtures/lower-mir/typed.mjs";
+import { EMPTY_BINDINGS, MODULE, PARAMETRIC, SELECTED_BINDINGS, SIG, T, TABLE, bodyId, builders, callee, core, declareType, def, defaultMapping, direct, invoking, mapped, native, nativeIndex, omittedMapping, protocol, seal, selected, selection, signature, step as protocolStep, typedBody, typedOperation, value } from "./fixtures/lower-mir/typed.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import {
   argumentConstantOf, argumentKindsOf, at, blocksWithStatementAt, calleeNameOf, capturedLocalsOf, capturedRootsOf, checkedPlace, checks,
@@ -20,13 +20,12 @@ import {
   operandPlacesOf, operationKindOf, operationName, providedCountsOf, readsField, readsLocal, readsPlace, receiverRootOf, recordsOf, rootLocalOf,
   storedChainLengthOf, storedRootOf, storesField, storesPlace, valueKindOf, walk, withoutFailureKinds, writesOf,
 } from "./fixtures/lower-mir/observe.mjs";
-import { ACTIVATION, GENERATOR_STEP, activationOf, deep, excluded, firstZero, handles, quotients, scaled } from "./fixtures/lower-mir/programs/added.mjs";
+import { ACTIVATION, GENERATOR_STEP, activationOf, deep, excluded, handles, quotients, scaled } from "./fixtures/lower-mir/programs/added.mjs";
 import { EXECUTIONS, add, nested, plus, shaped } from "./fixtures/lower-mir/programs/first.mjs";
 import { wt1 } from "./fixtures/lower-mir/programs/wt1.mjs";
 import { wt4 } from "./fixtures/lower-mir/programs/wt4.mjs";
 import { wt4Input } from "./fixtures/native-coalescing.mjs";
 import { wt6 } from "./fixtures/lower-mir/programs/wt6.mjs";
-import { s7 } from "./fixtures/lower-mir/programs/s7.mjs";
 import { s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
 import { s1, wt5, wt8, wt9, wt11 } from "./fixtures/lower-mir/programs/more.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -5245,29 +5244,61 @@ test("WT-4 calls: an omitted argument is represented as omitted; a supplied abse
 
 // ---- S-7 ------------------------------------------------------------------------------------
 
-for (const order of ["fields-first", "base-first"]) {
-  // Held (R2 K-4): where the plan of a class without an authored constructor is executed is with Codex (C-3187). This
-  // input expands the plan in the body that holds `new Derived()`; the case states the order law and waits for the route.
-  test(`S-7 (${order}): construction runs in the order of the ConstructionPlan, on one object`,
-    { todo: "waits for C-3187: the body that executes a class-owned ConstructionPlan" }, () => {
-    const programs = s7(order);
-    const mir = lower(programs.program, programs.internal);
-    // R9: "the object exists, then base construction, field initializers and constructor code run in the order the
-    // typed body's ConstructionPlan gives (MR-16)". S-7 has one oracle per value of the selected order (MR-15).
-    const steps = walk(mir).events.filter(isCall);
-    const names = steps.map(calleeNameOf);
-    const baseConstructor = def("Base.constructor");
-    assert.deepEqual(names, order === "fields-first" ? [programs.V_INIT, programs.SEEN_INIT, baseConstructor]
-      : [baseConstructor, programs.V_INIT, programs.SEEN_INIT]);
-    // One object: each field initializer writes a field of the object the base constructor receives.
-    const base = steps.find(item => !isInternalCall(item));
-    const object = receiverRootOf(mir, base);
-    assert.notEqual(object, null);
-    for (const item of steps.filter(isInternalCall)) {
-      assert.equal(destinationRootOf(mir, item), object);
-      assert.equal(destinationChainOf(mir, item).length, 2);
+for (const order of ["before-base", "after-base"]) {
+  test(`S-7 (${order}): implicit construction initializes its one allocated object in selected order`, async () => {
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const fixture = await loadFrontFixture();
+    const prepared = analysisInput(fixture, "sdk-minimal", `
+      class Base { flag:boolean; constructor() { this.flag=true; } }
+      class Derived extends Base {
+        first:boolean=true;
+        second:boolean=this.first;
+      }
+      export function run():Derived { return new Derived(); }
+    `, ["run"]);
+    const input = { ...prepared, snapshot: { ...prepared.snapshot,
+      nativeFacts: { ...prepared.snapshot.nativeFacts, derivedFieldInitialization: order } } };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+    const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [{ expression }] = tir.root.statements.nodes;
+    assert.equal(expression.kind, "NewExpression");
+    const plan = expression.tsonic.classConstruction;
+    const constructor = plan.decision.target;
+    assert.equal(constructor.kind, "declared");
+    assert.equal(fixture.ids.decodeDefId(constructor.endpoint.declaration).value.segments[0].name, "Base");
+    assert.equal(plan.decision.derivedFieldInitialization, order);
+    const walked = walk(mir);
+    assert.equal(walked.end, "return");
+    const sequence = walked.events.filter(point => point.kind === "class-allocate" || point.kind === "call");
+    assert.deepEqual(sequence.map(point => point.kind), ["class-allocate", "call", "call", "call"]);
+    const [allocation, ...steps] = sequence;
+    const receiver = { kind: "place", place: allocation.record.destination };
+    const fields = [];
+    for (const [placement, step] of plan.steps.entries()) {
+      const call = steps[placement].record;
+      assert.equal(call.callee.kind, "construction");
+      assert.equal(call.callee.placement, placement);
+      assert.deepEqual(call.receiver, receiver);
+      const expected = step.kind === "initialize-field" ? step.initializer : step.execution.instance;
+      assert.equal(instanceKey(call.callee.execution.instance), instanceKey(expected));
+      assert.equal(chapter.bodies.some(row => row.kind === "selected" && instanceKey(row.instance) === instanceKey(expected)), true);
+      if (step.kind === "initialize-field") {
+        const { base } = mir.places[call.destination];
+        assert.equal(base.kind, "place");
+        assert.equal(base.place, receiver.place);
+        assert.deepEqual(base.projection, { kind: "initialization-field", field: step.declaration, placement });
+        fields.push(fixture.ids.decodeDefId(step.declaration.owner).value.segments.at(-1).name);
+      } else {
+        assert.equal(call.destination, null);
+        assert.equal(call.callee.execution.instance.body, constructor.endpoint.body);
+      }
     }
-    assert.deepEqual(steps.filter(isInternalCall).map(item => destinationFieldOf(mir, item)), ["v", "seen"]);
+    assert.deepEqual(plan.steps.map(step => step.kind), order === "before-base"
+      ? ["initialize-field", "initialize-field", "invoke-constructor"] : ["invoke-constructor", "initialize-field", "initialize-field"]);
+    assert.deepEqual(fields, ["first", "second"]);
+    assert.deepEqual(walked.events.at(-1).record.value, receiver);
   });
 }
 
@@ -6108,16 +6139,54 @@ test("a required parameter before a default: entries for the counts 2 and 1, non
   assert.deepEqual(defaults(1), [B_DEFAULT]);
 });
 
-test("a return out of an iteration passes through its finish step once", () => {
-  const { program } = firstZero();
-  const mir = lower(program);
-  // R6: every transfer out of a scope passes through each enclosing cleanup once. One element, equal to 0.
-  const path = walk(mir, { decide: point => point.kind !== "switch" ? "normal" : isCompletionBranch(point) ? false : true });
-  assert.equal(path.end, "return");
-  const steps = path.events.filter(item => item.statement === null && item.node === program.at("for") && item.step !== null && item.kind === "invoke");
-  assert.equal(steps.filter(item => namesStep(item, ARRAY_STEP.next)).length, 1);
-  assert.equal(steps.filter(item => namesStep(item, ARRAY_STEP.finish)).length, 1);
-  assert.equal(namesStep(steps.at(-1), ARRAY_STEP.finish), true);
+test("a selected return closes its actual iterator once; exhaustion does not", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const libraries = fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]);
+  for (const complete of [false, true]) {
+    const source = `
+      class Step { get done():boolean { return ${complete}; } get value():boolean { return true; } }
+      class Cursor { next():Step { return new Step(); } return():Step { return new Step(); } }
+      class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+      export function run():boolean {
+        const stream=new Stream();
+        for (const item of stream) { return item; }
+        return false;
+      }`;
+    const prepared = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+    const input = { ...prepared, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+      externalEntries: prepared.snapshot.contributions.externalEntries, libraries,
+    }) };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+    const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [, loop, fallback] = tir.root.statements.nodes;
+    const [inside] = loop.statement.statements.nodes;
+    const path = walk(mir, { decide: point => point.kind === "switch" ? complete : "normal" });
+    assert.equal(path.end, "return");
+    const calls = path.events.filter(point => point.kind === "call" && point.record.callee.kind === "iterator");
+    const roles = calls.map(point => point.record.callee.role);
+    const prefix = ["acquire", "next", { arm: 0, member: "done" }];
+    assert.deepEqual(roles, complete ? prefix : [...prefix, { arm: 0, member: "value" }, "close"]);
+    const cleanup = path.events.filter(point => point.kind === "cleanup-enter");
+    const returned = path.events.at(-1);
+    assert.equal(returned.node, complete ? fallback.id : inside.id);
+    if (complete) assert.deepEqual(cleanup, []);
+    else {
+      assert.equal(cleanup.length, 1);
+      assert.equal(cleanup[0].record.transfer, "control");
+      assert.equal(cleanup[0].node, inside.id);
+      const [acquire] = calls;
+      const close = calls.at(-1);
+      assert.deepEqual(close.record.receiver, { kind: "place", place: acquire.record.destination });
+      assert.equal(mir.blocks[cleanup[0].record.entry].terminator === close.record, true);
+      const saved = returned.record.value;
+      assert.equal(saved.kind, "place");
+      const captured = path.events.findIndex(point => point.kind === "assign" && point.record.place === saved.place);
+      assert.equal(captured >= 0 && captured < path.events.indexOf(cleanup[0]), true);
+    }
+  }
 });
 
 test("deep nesting lowers without native recursion in proportion to it", () => {

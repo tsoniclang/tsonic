@@ -1,11 +1,10 @@
 // Inputs added after R1's review of W4-1 (clauses that had no case) and for the ruling on activation (K-3239 item 4).
-import { SELECTED_BINDINGS, PURE, T, bodyId, builders, callee, core, deepBody, invoking, library, mapped, native, protocol, signature, step, arrayIteration,
+import { SELECTED_BINDINGS, PURE, T, bodyId, builders, callee, core, deepBody, invoking, library, mapped, native, protocol, signature, step,
   seal, typedBody } from "../typed.mjs";
 import { sameInstance } from "../../../../../packages/host/dist/ir-types/index.js";
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 const LESS = native("<", "int32", [T.int32, T.int32], T.bool);
-const EQUAL = native("===", "int32", [T.int32, T.int32], T.bool);
 
 // R1, R2, R12: an operation that is neither a call nor a check and whose selected execution can fail.
 //   export function quotient(a: int32, b: int32): int32 { try { return a / b; } catch { return 0; } }
@@ -43,22 +42,6 @@ export function scaled() {
   header.initializer = { kind: "ready-default", root: child.tir.root };
   program.bodyOf = instance => sameInstance(instance, internal[0].instance) ? child.tir : null;
   return { program, internal, B_DEFAULT, child };
-}
-
-// R6: a `return` out of an iteration that has a `finish` step.
-//   export function firstZero(row: int32[]): int32 { for (const v of row) { if (v === 0) return 1; } return 0; }
-const SIG_FIRST_ZERO = signature("firstZero", [["row", T.int32Array]], T.int32);
-export function firstZero() {
-  const b = builders("firstZero");
-  const program = typedBody("firstZero", { signature: SIG_FIRST_ZERO, completion: T.int32,
-    locals: [["row", "parameter", T.int32Array], ["v", "binding", T.int32]], params: [[0, "required", T.int32Array]],
-    root: b.block(
-      { $: "for", ...b.forOf(b.declarationList([b.variable(b.declName("v", 1), 1, T.int32)]), b.id("row", 0, T.int32Array),
-        b.block(b.ifElse({ $: "v===0", ...b.comparison(b.id("v", 1, T.int32), "EqualsEqualsEqualsToken", b.num("0", T.int32), EQUAL) },
-          { $: "return 1", ...b.returns(b.num("1", T.int32)) })),
-        arrayIteration(T.int32Array, T.int32, { finish: true })) },
-      { $: "return 0", ...b.returns(b.num("0", T.int32)) }) });
-  return { program };
 }
 
 // Part 7: "no native recursion in proportion to source nesting".
