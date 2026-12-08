@@ -1596,6 +1596,50 @@ test("an always-present destructured field has no placed default execution edge"
   }
 });
 
+test("class and interface index signatures retain declaration roles without executing them", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const written = "[key: number]: boolean;";
+  for (const readonly of [false, true]) {
+    const member = `${readonly ? "readonly " : ""}${written}`;
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Store { ${member} }
+      interface View { ${member} }
+      export function run(item: Store, view: View): boolean { return true; }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const checked = module.tree.statements.nodes.filter(node => node.kind === "ClassDeclaration" || node.kind === "InterfaceDeclaration");
+    assert.equal(checked.length, 2);
+    for (const declaration of checked) {
+      const [index] = declaration.members.nodes;
+      assert.equal(index.kind, "IndexSignature");
+      assert.equal(index.tsonic.parent === declaration.tsonic.definition, true);
+      assert.equal(index.parameters.nodes[0].tsonic.parent === index.tsonic.definition, true);
+      assert.equal(index.tsonic.body, null);
+      assert.deepEqual(index.tsonic.signatures, []);
+      assert.equal(module.bodies.some(body => body.owner === index.tsonic.definition), false);
+    }
+    assert.notEqual(checked[0].members.nodes[0].tsonic.definition, checked[1].members.nodes[0].tsonic.definition);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const root = readyModuleRoot(chapter.tree);
+    const typed = readyModuleStatements(root).filter(node => node.kind === "ClassDeclaration" || node.kind === "InterfaceDeclaration");
+    assert.equal(typed.length, 2);
+    for (const declaration of typed) {
+      const [index] = declaration.members.nodes;
+      assert.equal(index.kind, "IndexSignature");
+      assert.equal(result.value.index.types.terms[index.tsonic.key].primitive, "float64");
+      assert.equal(result.value.index.types.terms[index.tsonic.read].primitive, "bool");
+      assert.equal(index.tsonic.write, readonly ? null : index.tsonic.read);
+      assert.equal(chapter.bodies.some(body => body.tir.owner === index.tsonic.definition), false);
+    }
+  }
+});
+
 test("installed ES2024 publishes a qualified scalar indexed write and read within its original allowance", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

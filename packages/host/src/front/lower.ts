@@ -30,7 +30,7 @@ import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
 import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import { numericTypeSpelling, writtenCompoundAssignmentKinds } from "./syntax-support.js";
-import { bodylessCallableHeader, declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
+import { bodylessCallableHeader, declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedIndexSignature, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
 import type { DeclarationLowering, TypeReader } from "./checked-declarations.js";
 
 type Syntax = Hir.SyntaxPhase;
@@ -2018,6 +2018,13 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       continue;
     }
     const identity = definitionOf(lowering, member.id);
+    if (member.kind === "IndexSignature") {
+      const indexed = lowerCheckedIndexSignature(context, member, definition, identity, readType);
+      if (indexed.kind !== "complete") return indexed;
+      members.push(indexed.value);
+      identities.push(identity);
+      continue;
+    }
     const common = headerOf(member);
     const facts = { core: coreOf(lowering, member.id), parent: definition, attributes: [], memory: memoryOf(lowering, member.id) };
     if (member.kind === "PropertyDeclaration") {

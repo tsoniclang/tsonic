@@ -425,6 +425,14 @@ export function lowerCheckedBodylessFunction(context: DeclarationLowering, node:
     body: null, asteriskToken: null } };
 }
 
+export function lowerCheckedIndexSignature(context: DeclarationLowering, node: Hir.IndexSignatureDeclaration<Syntax>,
+  owner: DefId, declaration: DefId, typeOf: TypeReader): ConversionResult<Hir.IndexSignatureDeclaration<Checked>> {
+  const callable = bodylessCallableHeader(context, node, owner, declaration, typeOf);
+  if (callable.kind !== "complete") return callable;
+  return { kind: "complete", value: { ...header(node), ...callable.value, kind: node.kind,
+    modifiers: lowerCheckedModifiers(node.modifiers) } };
+}
+
 function typeElements(context: DeclarationLowering, source: readonly Hir.TypeElement<Syntax>[], owner: DefId,
   typeOf: TypeReader): ConversionResult<readonly Hir.TypeElement<Checked>[]> {
   const elements: Hir.TypeElement<Checked>[] = [];
@@ -443,7 +451,13 @@ function typeElements(context: DeclarationLowering, source: readonly Hir.TypeEle
           declaredType: type === null ? { kind: "available", value: null } : type.value.tsonic.type, inferredTypeBound: null, initializer: null } });
       continue;
     }
-    if (node.kind !== "CallSignature" && node.kind !== "ConstructSignature" && node.kind !== "MethodSignature" && node.kind !== "IndexSignature"
+    if (node.kind === "IndexSignature") {
+      const indexed = lowerCheckedIndexSignature(context, node, owner, declaration, typeOf);
+      if (indexed.kind !== "complete") return indexed;
+      elements.push(indexed.value);
+      continue;
+    }
+    if (node.kind !== "CallSignature" && node.kind !== "ConstructSignature" && node.kind !== "MethodSignature"
       && node.kind !== "GetAccessor" && node.kind !== "SetAccessor")
       return fail(node.kind);
     if ((node.kind === "GetAccessor" || node.kind === "SetAccessor") && (node.body !== null || node.asteriskToken !== null))
@@ -453,7 +467,6 @@ function typeElements(context: DeclarationLowering, source: readonly Hir.TypeEle
     const common = { ...header(node), ...callable.value };
     switch (node.kind) {
       case "CallSignature": case "ConstructSignature": elements.push({ ...common, kind: node.kind }); break;
-      case "IndexSignature": elements.push({ ...common, kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers) }); break;
       case "MethodSignature": case "GetAccessor": case "SetAccessor": {
         const name = propertyName(context, node.name, declaration);
         if (name.kind !== "complete") return name;
