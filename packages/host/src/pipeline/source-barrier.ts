@@ -7,6 +7,7 @@ import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, Module
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
+import type { NativeNominalRecord } from "../ir-program/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
 import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -45,6 +46,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
+  readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
@@ -507,6 +509,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   const libraryDocuments: ProviderLibraryDocument[] = [];
   let nativeSignatures: Map<DefId, LibraryExportIdentity> | null = null;
+  let nativeNominals: Map<DefId, NativeNominalRecord> | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
     const { document } = entry;
@@ -530,6 +533,18 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         return fail("A native declaration receipt must name its original qualified checked declaration.");
       if (source.kind === "FunctionType" || source.kind === "ConstructorType") continue;
       origins.push({ identity: row.identity, definition });
+      const holding = row.nominalHolding;
+      if (holding !== undefined) {
+        if (row.identity.memberId !== null || row.identity.signatureId !== null
+          || source.kind !== "ClassDeclaration" && source.kind !== "InterfaceDeclaration")
+          return fail("A native nominal holding belongs to its actual qualified declaration export.");
+        const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeNominals === null ? 3 : 2);
+        if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin,
+          { query: "checkedNativeNominals", key: document.module });
+        const nominals: Map<DefId, NativeNominalRecord> = nativeNominals ??= new Map();
+        if (nominals.has(definition)) return fail("An admitted native nominal has one canonical declaration identity.");
+        nominals.set(definition, { definition, provider: row.identity, holding });
+      }
       if (row.identity.signatureId !== null) {
         const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeSignatures === null ? 2 : 1);
         if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin,
@@ -552,6 +567,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
+      nativeNominals,
       nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration) ?? null,
       bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };

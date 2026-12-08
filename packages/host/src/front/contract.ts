@@ -1,10 +1,10 @@
 import type { Cause, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
-import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, ReceiverAccess, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel } from "../libraries/contract.js";
-import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
+import type { ExtensionReferenceEntry, ImportPreparation, NativeNominalHoldingOf, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
 import type { ProgramModuleSet } from "./program-data.js";
 export type { ProgramModule, ProgramModuleSet, SessionDocument } from "./program-data.js";
@@ -26,6 +26,7 @@ export type ExtensionOf = (table: CheckerExtensions, reference: ExtensionReferen
 export interface CheckerRegistration {
   readonly reference: ExtensionReference;
   readonly value: CheckerExtensionValue;
+  readonly nominalHoldingOf?: NativeNominalHoldingOf;
 }
 
 /** The ordered loaded registrations of one analysis as one opaque table. A registration given twice is a caller defect. */
@@ -470,6 +471,7 @@ export interface RawCallableFamily {
 export interface RawProviderDeclaration {
   readonly node: RawNodeRef;
   readonly identity: LibraryExportIdentity;
+  readonly nominalHolding?: ReceiverAccess;
   readonly wellKnownDeclaration: RawFact<RawNodeRef | null>;
 }
 

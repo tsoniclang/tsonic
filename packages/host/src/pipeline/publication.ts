@@ -145,8 +145,14 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
   }
   const signatureRows = chargeWork(account, signatures.size) ?? chargeResultEntries(account, signatures.size + 1);
   if (signatureRows !== null) return analysisStop(signatureRows, unit);
+  const nominals = source.nativeNominals;
+  if (nominals !== null) {
+    const retain = chargeWork(account, nominals.size) ?? chargeResultEntries(account, nominals.size + 1);
+    if (retain !== null) return analysisStop(retain, unit);
+  }
   const index: ProgramIndex = {
     rootPackage: sourcePackages.rootPackage, packages, modules: records, types: viewTypes(source.types), signatures: [...signatures.values()],
+    nativeNominals: nominals === null ? [] : [...nominals.values()],
     metadata: analysis.metadata, constants: analysis.constants,
     initialization: analysis.initialization,
   };

@@ -1,6 +1,8 @@
 import type { Diagnostic, Violation } from "../diag/contract.js";
 import type { LibraryExportIdentity, ModuleId, PackageId } from "../ids/contract.js";
-import type { PlatformDeclaration, SelectedNativeFacts } from "../ir-types/contract.js";
+import type { PlatformDeclaration, ReceiverAccess, SelectedNativeFacts } from "../ir-types/contract.js";
+
+export type NativeNominalHoldingOf = (declaration: PlatformDeclaration) => ReceiverAccess | null;
 
 export type JsonValue =
   | null

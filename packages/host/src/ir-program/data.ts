@@ -1,6 +1,6 @@
 import type { BodyId, DefId, LibraryExportIdentity, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
 import type { HirModuleBinding, HirModuleExport } from "../ir-hir/contract.js";
-import type { ArtifactBindings, ConstValue, ConstantReference, DeclarationRequest, Execution, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, ConstValue, ConstantReference, DeclarationRequest, Execution, ReceiverAccess, TypeTable } from "../ir-types/contract.js";
 import type { MetadataRecord } from "../ir-facts/contract.js";
 
 export interface PackageExport {
@@ -48,6 +48,12 @@ export interface ConstantRecord {
   readonly value: ConstValue;
 }
 
+export interface NativeNominalRecord {
+  readonly definition: DefId;
+  readonly provider: LibraryExportIdentity;
+  readonly holding: ReceiverAccess;
+}
+
 export interface ResolvedExternalEntry {
   readonly module: ModuleId;
   readonly name: string;
@@ -68,6 +74,7 @@ export interface ProgramIndex {
   readonly modules: readonly ModuleRecord[];
   readonly types: TypeTable;
   readonly signatures: readonly SignatureRecord[];
+  readonly nativeNominals: readonly NativeNominalRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly constants: readonly ConstantRecord[];
   readonly initialization: ProgramInitialization;

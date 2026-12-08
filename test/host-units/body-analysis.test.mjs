@@ -511,7 +511,8 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   assert.equal(storage.kind, "ok", "the actual MIR-only Liveness producer completes");
   const input = { execution, mir: lowered.value, tir: program.tir, ...storage.value };
   const selectedNativeFacts = program.nativeFacts ?? nativeFactsFixture();
-  const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, sourceObjectHolding: () => ({ kind: "complete", value: null }),
+  const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, nativeNominalHoldingOf: null,
+    sourceObjectHolding: () => ({ kind: "complete", value: null }),
     sourceCallResultOf: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
     carrierHoldingOf: (meter, carrier) => accountFailure(meter) ?? { kind: "complete",

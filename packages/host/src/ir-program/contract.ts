@@ -13,7 +13,7 @@ export type { MirOperand } from "../ir-mir/contract.js";
 export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
 export type {
-  ConstantRecord, DefinitionNode, ModuleRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
+  ConstantRecord, DefinitionNode, ModuleRecord, NativeNominalRecord, PackageExport, PackageRecord, ProgramIndex, ProgramInitialization,
   ResolvedExternalEntry, SignatureRecord,
 } from "./data.js";
 

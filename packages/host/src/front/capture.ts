@@ -4430,8 +4430,18 @@ function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNode
   const kind = scope.checked.ast.kindName(node);
   if (kind === "KindExportSpecifier" || kind === "KindImportSpecifier") return undefined;
   if (!admit(scope, "facts")) return null;
-  return { node: reference, identity: { module: provider, exportId: fact.exportId,
-    memberId: fact.memberId ?? null, signatureId: fact.signatureId ?? null }, wellKnownDeclaration: notProvided() };
+  const identity = { module: provider, exportId: fact.exportId, memberId: fact.memberId ?? null, signatureId: fact.signatureId ?? null };
+  const read = input.nominalHoldingOf;
+  if (read !== undefined && identity.memberId === null && identity.signatureId === null
+    && (kind === "KindClassDeclaration" || kind === "KindInterfaceDeclaration")) {
+    if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+    const nominalHolding = read({ providerId: provider.providerId, providerVersion: provider.providerVersion,
+      moduleSpecifier: provider.moduleSpecifier, providerModuleId: provider.providerModuleId, exportId: identity.exportId });
+    if (nominalHolding === "by-reference" || nominalHolding === "in-place")
+      return { node: reference, identity, nominalHolding, wellKnownDeclaration: notProvided() };
+    if (nominalHolding !== null) return throwInvariant(invariant("A provider nominal holding has one selected native representation."));
+  }
+  return { node: reference, identity, wellKnownDeclaration: notProvided() };
 }
 
 function capturedUnsafeContext(scope: CaptureScope, node: Node, occurrence: RawNodeRef, receipt: RawProviderDeclaration,

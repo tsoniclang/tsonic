@@ -46,6 +46,9 @@ export function createExtensionTable(registrations: readonly CheckerRegistration
   registrations.forEach(registration => {
     const key = referenceKey(registration.value.kind, registration.reference);
     if (seen.has(key)) throw new TypeError("front: a registration was given twice");
+    const nominalHoldingOf = registration.nominalHoldingOf;
+    if (nominalHoldingOf !== undefined && registration.value.kind !== "declaration-provider")
+      throw new TypeError("front: only a declaration provider owns native nominal holding");
     seen.add(key);
     entries.push({ kind: registration.value.kind, reference: registration.reference });
     switch (registration.value.kind) {
@@ -54,7 +57,7 @@ export function createExtensionTable(registrations: readonly CheckerRegistration
         // A second registration of one provider identity is not recorded here. The table refuses nothing: it is the
         // session that reports two extensions of one identity, and then no program is opened on this table.
         if (!providers.has(providerKey(registration.value.value.identity))) {
-          providers.set(providerKey(registration.value.value.identity), { reference: registration.reference, provider: registration.value.value });
+          providers.set(providerKey(registration.value.value.identity), { reference: registration.reference, provider: registration.value.value, nominalHoldingOf });
         }
         extensions.push(providerExtension(registration.value.value));
         break;
@@ -265,7 +268,9 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
       }
     }
     add(session.module, { file, origin: { kind: "session-document", document: session }, text: session.text,
-      providerModel: session.artifact === "canonical-export-owner" ? document.declarationModel : null, platformLayouts, bundledLibrary: false });
+      providerModel: session.artifact === "canonical-export-owner" ? document.declarationModel : null,
+      nominalHoldingOf: session.artifact === "canonical-export-owner" ? origin.nominalHoldingOf : undefined,
+      platformLayouts, bundledLibrary: false });
   });
   return [...found.entries()].sort((left, right) => left[0] < right[0] ? -1 : 1).map(entry => entry[1]);
 }

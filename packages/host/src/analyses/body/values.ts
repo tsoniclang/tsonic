@@ -292,6 +292,11 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   const term = read(selected.type);
   if (term === null) return null;
   if (term.kind === "pointer") return "primitive";
+  if (term.kind === "declared" && term.facet === "instance" && deps.nativeNominalHoldingOf !== null) {
+    const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
+    if (holding.kind !== "complete") return null;
+    if (holding.value === "by-reference") return "reference";
+  }
   if (term.kind === "optional") {
     const domain = optionalValueDomainOf(term, read);
     if (domain.kind === "optional-value") return domain.payload === "string" || domain.payload === "callable" ? "reference-optional" : "primitive-optional";

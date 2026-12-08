@@ -360,6 +360,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             const read = chargeWork(meter, rows.length);
             return read ?? { kind: "complete", value: nativeCarrierHoldingOf(rows, carrier) };
           },
+          nativeNominalHoldingOf: source.nativeNominals === null ? null : (meter, definition) => {
+            const read = chargeWork(meter, 2 + definition.length);
+            return read ?? { kind: "complete", value: source.nativeNominals?.get(definition)?.holding ?? null };
+          },
           enumValueOf: staticValues.value.enumValueOf,
           observationOf: (meter, instance, at) => {
             const paid = chargeWork(meter, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, meter);
