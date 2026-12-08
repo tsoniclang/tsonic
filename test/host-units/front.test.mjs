@@ -5591,6 +5591,26 @@ test("interface fragments keep their authored identities without assigning an in
   }
 });
 
+test("checked generic declarations preserve both authored variance modifiers on their own parameters", () => {
+  const { raw, checked } = checkedModuleOf(`
+    export interface Mapper<in Input, out Output, in out State> {
+      apply(value: Input, state: State): Output;
+      update(state: State): State;
+    }
+  `);
+  const [authored] = raw.tree.statements.nodes;
+  const [lowered] = checked.tree.statements.nodes;
+  assert.equal(lowered.tsonic.definition, checked.items.find(row => row.node === authored.id)?.definition);
+  const expected = [["InKeyword"], ["OutKeyword"], ["InKeyword", "OutKeyword"]];
+  assert.deepEqual(lowered.typeParameters.nodes.map(parameter => parameter.modifiers.nodes.map(modifier => modifier.kind)), expected);
+  for (const [position, parameter] of lowered.typeParameters.nodes.entries()) {
+    const original = authored.typeParameters.nodes[position];
+    assert.equal(parameter.id, original.id);
+    assert.deepEqual(parameter.modifiers.nodes.map(modifier => [modifier.id, modifier.parent, modifier.tsonic]),
+      original.modifiers.nodes.map(modifier => [modifier.id, parameter.id, null]));
+  }
+});
+
 test("applied generic class occurrences retain their own arguments without reopening the neutral member inventory", () => {
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": `
     class Tagged<T> {

@@ -185,6 +185,8 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const quoted = next.kind === "ArrayLiteralExpression" && layout?.quotes.has(next.id) === true;
     const abstractType = next.kind === "AbstractKeyword" && parent?.kind === "ConstructorType"
       && parent.modifiers?.nodes.some(modifier => modifier === next) === true;
+    const varianceModifier = (next.kind === "InKeyword" || next.kind === "OutKeyword") && parent?.kind === "TypeParameter"
+      && parent.modifiers?.nodes.some(modifier => modifier === next) === true;
     const assertion = next.kind === "AssertsKeyword" && parent?.kind === "TypePredicate" && parent.assertsModifier === next;
     const intrinsicAlias = next.kind === "IntrinsicKeyword" && parent?.kind === "TypeAliasDeclaration" && parent.type === next;
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
@@ -193,7 +195,7 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
       || parent?.kind === "ClassDeclaration" || next.kind === "MethodDeclaration" && parent?.kind === "ObjectLiteralExpression";
     if ((next.kind === "GetAccessor" || next.kind === "SetAccessor") && parent?.kind === "ClassDeclaration" && next.body?.kind !== "Block")
       throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
-    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias && !indexedPattern)
+    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !varianceModifier && !assertion && !intrinsicAlias && !indexedPattern)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
     if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
