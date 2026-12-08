@@ -385,7 +385,7 @@ export function typeParameters(context: DeclarationLowering, source: Hir.TypePar
 }
 
 type BodylessCallable = Extract<Hir.SyntaxNode<Syntax>, { readonly kind: "FunctionDeclaration" | "CallSignature" | "ConstructSignature"
-  | "MethodSignature" | "IndexSignature" | "GetAccessor" | "SetAccessor" }>;
+  | "Constructor" | "MethodDeclaration" | "MethodSignature" | "IndexSignature" | "GetAccessor" | "SetAccessor" }>;
 
 interface CheckedCallableHeader {
   readonly typeParameters: Hir.TypeParameterList<Checked> | null;
@@ -395,7 +395,7 @@ interface CheckedCallableHeader {
   readonly tsonic: Hir.CheckedCallable;
 }
 
-function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCallable, owner: DefId,
+export function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCallable, owner: DefId,
   declaration: DefId, typeOf: TypeReader, role: "advertised" | "api-signature" = "api-signature"): ConversionResult<CheckedCallableHeader> {
   if (node.fullSignature !== null) return fail("full signature annotation");
   const own = typeParameters(context, node.typeParameters, declaration, typeOf);

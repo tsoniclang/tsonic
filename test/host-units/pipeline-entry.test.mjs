@@ -2735,6 +2735,44 @@ test("the source barrier keeps a checked struct marker distinct from an unmarked
   }
 });
 
+test("an imported class declaration publishes its actual constructor and method signatures without bodies", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const source = 'import type { Foreign } from "native-headers"; export type Ready = Foreign;';
+  const input = analysisInput(fixture, "sdk-minimal", source);
+  const root = "/project/node_modules/native-headers";
+  const snapshot = fixture.projectSnapshot({
+    sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    extraFiles: { [root + "/package.json"]: '{"name":"native-headers","version":"1.0.0","types":"index.d.ts"}' },
+    otherPackages: [{ root, name: "native-headers", modules: {
+      "index.d.ts": ["declaration", "export declare class Foreign { constructor(initial: boolean); read<T>(value: T): T; }", true],
+    } }],
+  });
+  const result = analyzeHostProgram({ ...input, snapshot });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const id = fixture.moduleOf(fixture.packageOf(root), "index.d.ts");
+  const chapter = result.value.modules.find(row => row.module === id);
+  assert.equal(chapter.tree.kind, "checked-root");
+  assert.deepEqual(chapter.bodies, []);
+  const declaration = chapter.tree.root.statements.nodes[0];
+  assert.equal(declaration.kind, "ClassDeclaration");
+  const { types } = result.value.index;
+  const [ctor, method] = declaration.members.nodes;
+  for (const [node, expected] of [[ctor, "construct"], [method, "call"]]) {
+    assert.equal(node.body, null);
+    assert.equal(node.tsonic.body, null);
+    const [endpoint] = node.tsonic.signatures;
+    assert.equal(endpoint.role, "api-signature");
+    assert.equal(endpoint.body, null);
+    assert.equal(endpoint.declaration, node.tsonic.definition);
+    assert.equal(types.signatures[endpoint.signature].kind, expected);
+  }
+  const signature = types.signatures[method.tsonic.signatures[0].signature];
+  assert.deepEqual(signature.typeParameters, [method.typeParameters.nodes[0].tsonic.parameter]);
+  assert.equal(signature.result, signature.parameters[0].type);
+});
+
 test("real public Host analysis retains an omitted initializer's actual captured boolean mutation", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

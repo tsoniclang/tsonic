@@ -4423,6 +4423,7 @@ function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNode
   if (provider.providerId !== fact.providerId || provider.providerVersion !== fact.providerVersion
     || provider.providerModuleId !== fact.providerModuleId || provider.moduleSpecifier !== fact.moduleSpecifier)
     return throwInvariant(invariant("A provider declaration fact must agree with its actual admitted provider identity."));
+  if (reference.module !== module) return undefined;
   const kind = scope.checked.ast.kindName(node);
   if (kind === "KindExportSpecifier" || kind === "KindImportSpecifier") return undefined;
   if (!admit(scope, "facts")) return null;

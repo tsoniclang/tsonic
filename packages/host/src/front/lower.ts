@@ -30,7 +30,7 @@ import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
 import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import { numericTypeSpelling, writtenCompoundAssignmentKinds } from "./syntax-support.js";
-import { declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
+import { bodylessCallableHeader, declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
 import type { DeclarationLowering, TypeReader } from "./checked-declarations.js";
 
 type Syntax = Hir.SyntaxPhase;
@@ -95,7 +95,8 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
     case "Parameter": return node.dotDotDotToken !== null ? "rest Parameter" : null;
     case "GetAccessor": case "SetAccessor": return node.asteriskToken !== null ? `${node.kind} with a generator marker` : null;
     case "Constructor": case "MethodDeclaration":
-      return node.body?.kind !== "Block" || node.kind === "Constructor" && node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
+      return node.body === null && node.flags.includes("Ambient") && node.asteriskToken === null ? null
+        : node.body?.kind !== "Block" || node.kind === "Constructor" && node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
     case "LiteralType":
       return node.literal.kind === "NullKeyword" || node.literal.kind === "TrueKeyword" || node.literal.kind === "FalseKeyword"
         || node.literal.kind === "StringLiteral" || node.literal.kind === "NoSubstitutionTemplateLiteral" || numericTypeSpelling(node.literal) !== null
@@ -2030,7 +2031,9 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       const body = completeBody(identity, root);
       members.push({ ...common, kind: member.kind, modifiers: lowerCheckedModifiers(member.modifiers), body: root, tsonic: { ...facts, definition: identity, body } });
     } else if (member.kind === "Constructor") {
-      const callable = declaredCallableBody(lowering, member, definition);
+      const callable = member.body === null
+        ? classCallableHeader(context, member, definition, identity)
+        : declaredCallableBody(lowering, member, definition);
       if (callable.kind !== "complete") return callable;
       members.push({ ...common, ...callable.value, fullSignature: null, kind: member.kind });
     } else if (isClassCallable(member)) {
@@ -2056,12 +2059,21 @@ type CheckedWork =
 
 function namedCallableFields(lowering: Lowering, context: DeclarationLowering, member: Exclude<WrittenClassCallable, Hir.ConstructorDeclaration<Syntax>>,
   identity: DefId, parent: DefId): ConversionResult<Omit<Hir.MethodDeclaration<Checked>, keyof Hir.NodeHeader | "kind">> {
-  const callable = declaredCallableBody(lowering, member, parent);
+  const callable = member.body === null && member.flags.includes("Ambient")
+    ? classCallableHeader(context, member, parent, identity)
+    : declaredCallableBody(lowering, member, parent);
   if (callable.kind !== "complete") return callable;
   const name = propertyName(context, member.name, identity);
   if (name.kind !== "complete") return name;
   return { kind: "complete", value: { ...callable.value, fullSignature: null, name: name.value,
     postfixToken: member.postfixToken === null ? null : token(member.postfixToken) } };
+}
+
+function classCallableHeader(context: DeclarationLowering, node: WrittenClassCallable, owner: DefId, identity: DefId):
+  ConversionResult<Omit<Hir.ConstructorDeclaration<Checked>, keyof Hir.NodeHeader | "kind">> {
+  const header = bodylessCallableHeader(context, node, owner, identity, (type, typeOwner) => lowerCheckedType(context, type, typeOwner));
+  if (header.kind !== "complete") return header;
+  return { kind: "complete", value: { ...header.value, modifiers: lowerCheckedModifiers(node.modifiers), asteriskToken: null, body: null } };
 }
 
 function isExpression(node: Hir.SyntaxNode<Syntax>): node is Hir.Expression<Syntax> {
