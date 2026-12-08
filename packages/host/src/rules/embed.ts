@@ -3,7 +3,7 @@ import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDi
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerArgumentFit, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
-import type { ExactRational, LiteralTypeValue, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -155,45 +155,38 @@ export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvi
       || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node))
       return callerDefect("an optional reference return requires its actual checked operand and annotation", origin);
   }
-  return decideComponentEmbedding(deps, { type: from.type, at: { root: from.component, path: [] } },
-    { type: to.type, at: { root: to.component, path: [] } }, role, occurrence, origin, work, optionalTarget);
+  return decideComponentEmbedding(deps, from.type, to.type, role, occurrence, origin, work, optionalTarget);
 }
 
-interface EmbeddingEndpoint {
-  readonly type: TyId;
-  readonly at: TypeComponent;
-}
-
-export function decideComponentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
+export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> {
   const selected = componentEmbedding(deps, from, to, origin, work, optionalTarget);
   if (selected !== null) return selected;
   if (role === "return" && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
     const request = admitTypePublicationStep(work.typeWork, 1, 1);
     if (request !== null) return refuseTypeConstruction(work.typeWork, request, origin, work.unit);
-    const selected = selectNativeSumPayload(deps, { source: from.type, storage: to.type, advertised: null }, origin, work);
+    const selected = selectNativeSumPayload(deps, { source: from, storage: to, advertised: null }, origin, work);
     if (selected.kind === "refused") return selected;
     if (selected.value !== null) {
-      const retained = admitTypePublicationStep(work.typeWork, 1, 5);
+      const retained = admitTypePublicationStep(work.typeWork, 1, 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
-      return { kind: "ok", diagnostics: [], value: { kind: "native-sum", injection: selected.value,
-        proof: { steps: [{ rule: "union-injection", from: from.at, to: to.at, premises: [] }], conclusion: 0 } } };
+      return { kind: "ok", diagnostics: [], value: { kind: "native-sum", injection: selected.value } };
     }
   }
-  const source = readType(deps.types, from.type);
-  const target = readType(deps.types, to.type);
+  const source = readType(deps.types, from);
+  const target = readType(deps.types, to);
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);
 }
 
-export function componentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
+export function componentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> | null {
-  const form = embeddingForm(deps, from.type, to.type, work, optionalTarget);
+  const form = embeddingForm(deps, from, to, work, optionalTarget);
   const ok = (value: EmbeddingDecision): Result<EmbeddingDecision> => ({ kind: "ok", value, diagnostics: [] });
   if (form === "identity") return ok({ kind: "identity" });
   if (form === "incompatible-domain" || form === "lossy-numeric") return ok({ kind: "refused", reason: form });
   if (form !== null) {
     if (typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
-    return ok(scalarEmbeddingOf(form, from.at, to.at));
+    return ok(scalarEmbeddingOf(form, "value"));
   }
   return null;
 }

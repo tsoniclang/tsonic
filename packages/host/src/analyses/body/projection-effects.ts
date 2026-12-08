@@ -823,11 +823,9 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         const site = source.get(statement.tir.node);
         const absent = operation.embedding.conversion === "absence";
         if (absent && site?.kind === "CallExpression" && statement.value.operand.kind === "place") {
-          const proofWork = chargeWork(account, 1);
-          if (proofWork !== null) return proofWork;
-          const proof = operation.embedding.proof;
-          const step = proof.steps[proof.conclusion];
-          if (step?.from.path[0]?.kind === "tuple-element" && step.to.path[0]?.kind === "parameter") continue;
+          const transportWork = chargeWork(account, 1);
+          if (transportWork !== null) return transportWork;
+          if (operation.embedding.transport === "tuple-argument") continue;
         }
         const phase = site?.tsonic;
         const conversion = phase !== undefined && phase !== null && "conversion" in phase ? phase.conversion : null;

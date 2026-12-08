@@ -869,25 +869,19 @@ const defectOfLowerMir = error => error instanceof Error && error.cause !== unde
 /** The frontier refusal that names `what`: a compiler defect of lower-mir, not a diagnostic and not a caller defect. */
 const notLoweredYet = what => error => error instanceof Error && error.cause !== undefined && error.cause !== null && error.cause.owner === "lower-mir"
   && error.message === `${FRONTIER}${what}`;
-const convertingNode = (b, name, node, fromType, toType, execution, backing, rule) => ({ ...node, $: "converted", tsonic: at => {
+const convertingNode = (name, node, fromType, toType, execution, backing, rule) => ({ ...node, $: "converted", tsonic: at => {
   const original = typeof node.tsonic === "function" ? node.tsonic(at) : node.tsonic;
-  const from = { root: { kind: "body", value: b.nodeRef(at("converted")) }, path: [] };
-  const to = { root: { kind: "body", value: b.nodeRef(0) }, path: [{ kind: "result", signature: SIG[name] }] };
-  const embedding = { kind: "conversion", conversion: rule, proof: { steps: [{ from, to, rule, premises: [] }], conclusion: 0 }, check: { kind: "none" } };
+  const embedding = { kind: "conversion", conversion: rule, check: { kind: "none" },
+    ...(rule === "absence" ? { transport: "value" } : {}) };
   const identity = backing === "native" ? { kind: "conversion", from: fromType, to: toType, embedding }
     : { kind: backing, declaration: def(`conversion.${backing}.${name}`), bindings: EMPTY_BINDINGS };
   const conversion = typedOperation(selected(identity, [fromType], toType, execution));
   return { ...original, convertedType: toType, conversion: backing === "native"
     ? { kind: "convert", role: "return", operation: conversion } : { kind: "backed-convert", role: "return", operation: conversion, embedding } };
 } });
-const narrowingNode = (b, name, node, source, result, failure) => ({ ...node, $: "narrowed", tsonic: at => {
+const narrowingNode = (node, source, result, failure) => ({ ...node, $: "narrowed", tsonic: at => {
   const original = typeof node.tsonic === "function" ? node.tsonic(at) : node.tsonic;
-  const root = { kind: "body", value: b.nodeRef(0) };
-  const parameter = { kind: "parameter", signature: SIG[name], index: 0 };
-  const from = { root, path: [parameter] };
-  const to = { root, path: [parameter, { kind: "optional-value" }] };
-  const proof = { steps: [{ from, to, rule: "absence", premises: [] }], conclusion: 0 };
-  return { ...original, narrowing: { kind: "narrowed", source, result, failure, proof } };
+  return { ...original, narrowing: { kind: "narrowed", source, result, failure } };
 } });
 const labelledBlock = (b, label, statement, target = label) => ({ $: label, kind: "LabeledStatement", label: b.label(label, target), statement,
   tsonic: at => ({ target: b.nodeRef(at(target)) }) });
@@ -1272,7 +1266,7 @@ test("selected static field: no-write failure preserves the earlier read, not th
     const name = `staticField.check.${failure}`;
     const program = shaped(name, [["optional", "required", optionalBool], ["expected", "required", T.bool]], T.bool,
       b => b.block(b.returns(compareBool(b, selectedStaticField(b), b.sequence(
-        narrowingNode(b, name, b.nonNull(b.id("optional", 0, optionalBool), T.bool, null), optionalBool, T.bool, failure),
+        narrowingNode(b.nonNull(b.id("optional", 0, optionalBool), T.bool, null), optionalBool, T.bool, failure),
         b.id("expected", 1, T.bool), T.bool)))));
     const mir = lowerAtBounds(program, 17);
     const [entry, continuation] = mir.blocks;
@@ -1333,11 +1327,7 @@ test("selected static field: a check consumes its own option once, with a save o
     const program = shaped(name, form === "discard" ? [["expected", "required", T.bool]] : [], T.bool, b => {
       const source = { $: "field", ...b.property(staticIdentifier("Box", optionalFlagBox), "flag", b.read(optionalBool, optionalFlagField)) };
       const expression = b.nonNull(source, T.bool, null);
-      const root = { kind: "item", value: { owner: def("Box"), node: 0 } };
-      const path = [{ kind: "member", origin: fieldOrigin }];
-      const proof = { steps: [{ from: { root, path }, to: { root, path: [...path, { kind: "optional-value" }] },
-        rule: "absence", premises: [] }], conclusion: 0 };
-      expression.tsonic.narrowing = { kind: "narrowed", source: optionalBool, result: T.bool, failure: "abort", proof };
+      expression.tsonic.narrowing = { kind: "narrowed", source: optionalBool, result: T.bool, failure: "abort" };
       return b.block(b.returns(form === "return" ? expression : b.sequence(expression, b.id("expected", 0, T.bool), T.bool)));
     });
     const mir = lowerAtBounds(program, records);
@@ -1571,7 +1561,7 @@ test("selected static field: a possible failure in a later arm saves an earlier 
   const name = "staticField.checkInArm";
   const program = shaped(name, [["maybe", "required", optionalBool], ["flag", "required", T.bool], ["expected", "required", T.bool]],
     T.bool, b => b.block(b.returns(compareBool(b, selectedStaticField(b), conditional(b.id("flag", 1, T.bool),
-      b.sequence(narrowingNode(b, name, b.nonNull(b.id("maybe", 0, optionalBool), T.bool, null), optionalBool, T.bool, "unwind"),
+      b.sequence(narrowingNode(b.nonNull(b.id("maybe", 0, optionalBool), T.bool, null), optionalBool, T.bool, "unwind"),
         b.id("expected", 2, T.bool), T.bool), b.id("expected", 2, T.bool), T.bool)))));
   const mir = lower(program);
   exactLowerBudget(program, mir);
@@ -1625,7 +1615,7 @@ test("a local update reads one direct place, stores on the normal edge and retur
         const invalid = structuredClone(program.tir);
         const inner = invalid.root.operand.expression;
         if (alteration === "conversion") inner.tsonic.conversion = { kind: "deferred", deferred: null };
-        else inner.tsonic.narrowing = { kind: "narrowed", source: type, result: type, failure: "abort", proof: { steps: [], conclusion: 0 } };
+        else inner.tsonic.narrowing = { kind: "narrowed", source: type, result: type, failure: "abort" };
         assert.throws(() => produced(deps, invalid, []), error => defectOfLowerMir(error)
           && error.message === `${CALLER_DEFECT}an assignment target has a value conversion or narrowing`);
       }
@@ -2423,7 +2413,7 @@ test("parenthesized assignment destinations preserve the actual selected local w
       const wrapper = program.tir.root.statements.nodes[0].expression.left;
       const saved = wrapper.tsonic;
       wrapper.tsonic = { ...saved, ...(alteration === "conversion" ? { conversion: { kind: "deferred", deferred: null } }
-        : { narrowing: { kind: "narrowed", source: T.int32, result: T.int32, failure: "abort", proof: { steps: [], conclusion: 0 } } }) };
+        : { narrowing: { kind: "narrowed", source: T.int32, result: T.int32, failure: "abort" } }) };
       assert.throws(() => produced(deps, program.tir, []), error => defectOfLowerMir(error)
         && error.message === `${CALLER_DEFECT}an assignment target has a value conversion or narrowing`);
       wrapper.tsonic = saved;
@@ -2546,7 +2536,7 @@ test("assignment rejects unavailable selected inputs rather than inventing a tar
     ["deferred", node => { node.tsonic.calculation = { kind: "deferred", deferred: null }; }, true, "a deferred assignment operation"],
     ["read", node => { node.tsonic.calculation = { kind: "decided", decision: typedOperation(plus("int32", T.int32)) }; }, true, "a calculated assignment without a selected read"],
     ["narrow", node => { node.left.tsonic.access = { kind: "read-write", storage: T.int32, read: T.int32, evidenceIndex: null,
-      narrowing: { kind: "narrowed", source: T.int32, result: T.int32, failure: "abort", proof: { steps: [], conclusion: 0 } } }; }, false, "a narrowed assignment read"],
+      narrowing: { kind: "narrowed", source: T.int32, result: T.int32, failure: "abort" } }; }, false, "a narrowed assignment read"],
   ];
   for (const [name, amend, caller, message] of cases) {
     const program = make(name);
@@ -4022,11 +4012,8 @@ test("switch rejects duplicate default and retains an actual case-wrapper conver
   for (const variant of ["duplicate", "convert"]) {
     const program = shaped(`triage.switch.${variant}`, [["flag", "required", T.bool]], T.void, builder => {
       const wrapped = { ...builder.paren({ $: "literal", ...builder.keyword("TrueKeyword", literalTrue) }, literalTrue), $: "wrapper",
-        tsonic: at => {
-          const from = { root: { kind: "body", value: builder.nodeRef(at("literal")) }, path: [] };
-          const to = { root: { kind: "body", value: builder.nodeRef(at("wrapper")) }, path: [] };
-          const embedding = { kind: "conversion", conversion: "literal-fit", check: { kind: "none" },
-            proof: { steps: [{ from, to, rule: "literal-fit", premises: [] }], conclusion: 0 } };
+        tsonic: () => {
+          const embedding = { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } };
           return { ...value(literalTrue), convertedType: T.bool, conversion: { kind: "convert", role: "return",
             operation: typedOperation(selected({ kind: "conversion", from: literalTrue, to: T.bool, embedding }, [literalTrue], T.bool)) } };
         } };
@@ -4268,8 +4255,8 @@ test("Boolean dispatch cannot erase a selected case conversion or trust crossed 
       const name = `switch.case.${form}.${kind}`;
       const program = shaped(name, [["flag", "required", T.bool]], T.void, builder => {
         const original = builder.keyword("TrueKeyword", literalTrue);
-        const leaf = kind === "conversion" ? convertingNode(builder, name, original, literalTrue, T.bool, EXECUTIONS.unwinds, "library", "literal-fit")
-          : kind === "narrowing" ? narrowingNode(builder, name, original, literalTrue, T.bool, "abort")
+        const leaf = kind === "conversion" ? convertingNode(name, original, literalTrue, T.bool, EXECUTIONS.unwinds, "library", "literal-fit")
+          : kind === "narrowing" ? narrowingNode(original, literalTrue, T.bool, "abort")
           : { ...original, tsonic: { ...original.tsonic,
             ...(kind === "demand" ? { demand: { kind: "never", control: null } } : {}),
             ...(kind === "crossed-literal" || kind === "crossed-carrier" ? value(literalFalse) : {}),
@@ -4414,7 +4401,7 @@ test("native widening is pure and backed conversions retain their selected execu
   for (const backing of ["native", "core", "library"]) for (const [executionName, execution] of Object.entries(EXECUTIONS)) for (const [sourceName, source, records, operand] of sources) {
     const name = `conversion.${backing}.${executionName}.${sourceName}`;
     const program = shaped(name, sourceName === "literal" ? [] : [["a", "required", T.int32]], T.literalInt64,
-      b => b.block(b.returns(convertingNode(b, name, source(b), T.int32, T.literalInt64, execution, backing, "numeric"))));
+      b => b.block(b.returns(convertingNode(name, source(b), T.int32, T.literalInt64, execution, backing, "numeric"))));
     const conversion = program.tir.root.statements.nodes[0].expression.tsonic.conversion.operation;
     const outcome = produced(deps, program.tir, []);
     assert.equal(outcome.kind, "ok", name);
@@ -4447,7 +4434,7 @@ test("a selected writing conversion consumes its source then protects only an ea
   const name = "conversion.waiting";
   const program = shaped(name, [["a", "required", T.literalInt64, "byref-readwrite"], ["b", "required", T.int32, "byref-readwrite"]], T.literalInt64,
     b => b.block(b.returns(b.arithmetic(b.id("a", 0, T.literalInt64), "PlusToken",
-      convertingNode(b, name, b.id("b", 1, T.int32), T.int32, T.literalInt64, EXECUTIONS.writes, "library", "numeric"),
+      convertingNode(name, b.id("b", 1, T.int32), T.int32, T.literalInt64, EXECUTIONS.writes, "library", "numeric"),
       T.literalInt64, plus("int64", T.literalInt64)))));
   const mir = lower(program);
   assert.deepEqual(mir.blocks[0].statements.filter(record => record.kind === "assign").map(record => record.value),
@@ -4465,7 +4452,7 @@ test("selected narrowed values check their actual place once with the supplied f
     const program = shaped(name, [["x", "required", T.optInt32]], T.int32, b => {
       const node = form === "identifier" ? b.id("x", 0, T.int32)
         : b.nonNull(form === "constant" ? b.num("1", T.optInt32) : b.id("x", 0, T.optInt32), T.int32, null);
-      return b.block(b.returns(narrowingNode(b, name, node, T.optInt32, T.int32, failure)));
+      return b.block(b.returns(narrowingNode(node, T.optInt32, T.int32, failure)));
     });
     const mir = lower(program, []);
     const checked = mir.places.at(-1);
@@ -4491,7 +4478,7 @@ test("selected narrowed values check their actual place once with the supplied f
 test("a selected narrowing precedes its conversion and an exposed refined read is saved before a later write", () => {
   const convertedName = "narrow.converted";
   const converted = shaped(convertedName, [["x", "required", T.optInt32]], T.literalInt64, b => b.block(b.returns(
-    convertingNode(b, convertedName, narrowingNode(b, convertedName, b.id("x", 0, T.int32), T.optInt32, T.int32, "abort"),
+    convertingNode(convertedName, narrowingNode(b.id("x", 0, T.int32), T.optInt32, T.int32, "abort"),
       T.int32, T.literalInt64, EXECUTIONS.unwinds, "core", "numeric"))));
   const convertedMir = lower(converted, []);
   assert.deepEqual(convertedMir.blocks.map(block => block.terminator.kind), ["check", "invoke", "return"]);
@@ -4504,7 +4491,7 @@ test("a selected narrowing precedes its conversion and an exposed refined read i
   const name = "narrow.waiting";
   const decision = native("-", "int32", [T.int32], T.int32, EXECUTIONS.writes);
   const waiting = shaped(name, [["x", "required", T.optInt32, "byref-readwrite"], ["b", "required", T.int32]], T.int32,
-    b => b.block(b.returns(b.arithmetic(narrowingNode(b, name, b.id("x", 0, T.int32), T.optInt32, T.int32, "unwind"), "PlusToken",
+    b => b.block(b.returns(b.arithmetic(narrowingNode(b.id("x", 0, T.int32), T.optInt32, T.int32, "unwind"), "PlusToken",
       b.prefix(b.id("b", 1, T.int32), "MinusToken", T.int32, decision), T.int32, plus("int32", T.int32)))));
   const mir = lower(waiting);
   assert.deepEqual(mir.blocks.map(block => block.terminator.kind), ["check", "invoke", "return"]);
@@ -4532,7 +4519,7 @@ test("typed expression wrappers evaluate their operand only and retain actual co
 
     const conversionName = `wrapper.converted.${kind}`;
     const converted = shaped(conversionName, [["x", "required", T.int32]], T.float64,
-      b => b.block(b.returns(convertingNode(b, conversionName, { kind, expression: b.id("x", 0, T.int32),
+      b => b.block(b.returns(convertingNode(conversionName, { kind, expression: b.id("x", 0, T.int32),
         type: { kind: "NumberKeyword", tsonic: { type: T.float64, declarations: [] } }, tsonic: value(T.int32) },
       T.int32, T.float64, EXECUTIONS.pure, "native", "integer-to-float"))));
     const mir = lower(converted);

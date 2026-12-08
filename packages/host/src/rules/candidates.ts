@@ -244,11 +244,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
           parts.push({ kind: actual.kind === "value" ? "element" : "spread", occurrence: actual.occurrence, value: actual.value });
         }
       }
-      const plan = nativeArrayPlan(deps, occurrence, origin, parts, { kind: "fixed", type: parameter.type, element: array.element,
-        elementComponent: { root: { kind: "body", value: occurrence }, path: [
-          { kind: "parameter", signature: signature.id, index }, { kind: "array-element" },
-        ] },
-      }, work);
+      const plan = nativeArrayPlan(deps, occurrence, origin, parts, { kind: "fixed", type: parameter.type, element: array.element }, work);
       if (plan.kind === "refused") return plan;
       const retained = retainTransport();
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);

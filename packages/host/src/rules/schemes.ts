@@ -395,16 +395,13 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
   };
 }
 
-export function narrowOptionalRead(deps: RulesDeps, occurrence: NodeRef, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null): NarrowedRefinement | null {
+export function narrowOptionalRead(deps: RulesDeps, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null): NarrowedRefinement | null {
   if (source === checked) return null;
   if (presence?.storage !== source || presence.present !== checked) {
     const domain = optionalValueDomainOf(readType(deps.types, source), type => readType(deps.types, type));
     if (domain.kind !== "optional-value" || domain.present !== checked) return null;
   }
-  const root = { kind: "body", value: occurrence } satisfies TypeEvidence["component"];
-  return { kind: "narrowed", source, result: checked, failure: deps.selectedNativeFacts.absentAccessFailure,
-    proof: { steps: [{ from: { root, path: [{ kind: "optional-value" }] }, to: { root, path: [] },
-      rule: "identity", premises: [] }], conclusion: 0 } };
+  return { kind: "narrowed", source, result: checked, failure: deps.selectedNativeFacts.absentAccessFailure };
 }
 
 function hasDeclaredOrigin(origins: readonly MemberOrigin[], declaration: DefId,
@@ -687,7 +684,7 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
   if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
   const variable = variableOf(deps, destination.result, destination.occurrence, null);
   const refinement = access === "read" && destination.checkedRead !== null
-    ? narrowOptionalRead(deps, destination.occurrence, selected, destination.checkedRead, objectField?.presence ?? null) : null;
+    ? narrowOptionalRead(deps, selected, destination.checkedRead, objectField?.presence ?? null) : null;
   const value = resultEvidence(deps, refinement === null ? selected : refinement.result, destination.occurrence, []);
   return { kind: "done", value: ok({ kind: "contribution", value: {
     bounds: variable === null ? [] : [bound(destination.key, variable, "producer", { value, error: null })],

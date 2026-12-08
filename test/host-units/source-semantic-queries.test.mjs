@@ -4106,10 +4106,7 @@ test("a flow into closed storage reads the finalized call result and retains the
   assert.deepEqual(fixture.types.readType(program.interner, actual), { kind: "primitive", primitive: "bool" });
   assert.notEqual(actual, flow.to);
   const { decision } = solution.constraints.find(row => row.constraint.body === body && row.constraint.index === flowIndex);
-  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" },
-    proof: { steps: [{ from: { root: { kind: "body", value: { body, node: parameter.initializer.id } }, path: [] },
-      to: { root: { kind: "item", value: { owner: program.domain.bodyOf.get(body).owner, node: parameter.type.id } }, path: [] },
-      rule: "union-injection", premises: [] }], conclusion: 0 } } });
+  assert.deepEqual(decision, { kind: "flow", embedding: { kind: "conversion", conversion: "union-injection", check: { kind: "none" } } });
 });
 
 test("a native callable value cannot substitute the checked endpoint signature for its placed signature", () => {
@@ -4562,12 +4559,8 @@ test("a numeric assignment with an already matching base retains one literal-fit
   assert.deepEqual(assignment.occurrence, { body: body.body, node: node.right.id });
   const solved = answer.value.solution.constraints.find(row => row.constraint.body === body.body
     && row.constraint.index === set.constraints.indexOf(assignment));
-  assert.deepEqual(solved.decision, { kind: "flow", embedding: { kind: "conversion", conversion: "literal-fit",
-    check: { kind: "none" }, proof: { conclusion: 0, steps: [{
-      from: { root: { kind: "body", value: { body: body.body, node: node.right.id } }, path: [] },
-      to: { root: { kind: "body", value: { body: body.body, node: target.id } }, path: [] },
-      rule: "literal-fit", premises: [],
-    }] } } });
+  assert.deepEqual(solved.decision,
+    { kind: "flow", embedding: { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } } });
 });
 
 for (const [authored, annotation, kind, expected] of [
@@ -4598,8 +4591,7 @@ for (const [authored, annotation, kind, expected] of [
   const embedding = record.solution.constraints[0].decision.embedding;
   assert.equal(embedding.kind, "conversion");
   assert.equal(embedding.conversion, "literal-fit");
-  assert.deepEqual(embedding.proof.steps, [{ from: { root: from.value.component, path: [] },
-    to: { root: to.value.component, path: [] }, rule: "literal-fit", premises: [] }]);
+  assert.deepEqual(embedding.check, { kind: "none" });
   const typed = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
@@ -5539,9 +5531,8 @@ test("an absence write uses its actual checked ordinary reference field", () => 
   assert.ok(index >= 0);
   assert.equal(set.constraints[index].to, presence.storage);
   const decision = solved.value.solution.constraints.find(row => row.constraint.body === body.body && row.constraint.index === index);
-  assert.deepEqual(decision.decision, { kind: "flow", embedding: { kind: "conversion", conversion: "absence", check: { kind: "none" },
-    proof: { conclusion: 0, steps: [{ from: { root: occurrence(assignment.right), path: [] }, to: { root: occurrence(target), path: [] },
-      rule: "absence", premises: [] }] } } });
+  assert.deepEqual(decision.decision,
+    { kind: "flow", embedding: { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } } });
 });
 
 test("nested field selection borrows its actual checked predecessor and never crosses a same-named member", () => {

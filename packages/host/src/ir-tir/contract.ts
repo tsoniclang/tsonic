@@ -17,7 +17,7 @@ export interface TirSelectedArguments {
   readonly arguments: readonly TirArgument[];
 }
 
-export type CallArgumentOperation = (selected: TirSelectedArguments, invocation: NodeRef, parameter: number) => TypedOperation | null;
+export type CallArgumentOperation = (parameters: readonly ParameterMapping[], arguments_: readonly TirArgument[], parameter: number) => TypedOperation | null;
 export type TupleArrayElementOperation = (part: NativeArrayConstructionPart, from: TyId, to: TyId) => TypedOperation | null;
 
 export interface TypedCase {

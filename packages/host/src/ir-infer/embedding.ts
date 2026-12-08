@@ -11,9 +11,10 @@ export const integerArgumentFitOf: IntegerArgumentFitOf = flow => {
 export const integerEmbeddingMatches: IntegerEmbeddingMatches = (flow, check) => flow.kind === "fits" ? check.kind === "none"
   : flow.kind === "checked" && check.kind === "required" && flow.failure === check.failure;
 
-export const scalarEmbeddingOf: ScalarEmbeddingOf = (fit, from, to) => {
+export const scalarEmbeddingOf: ScalarEmbeddingOf = (fit, absence) => {
   const conversion = isIntegerArgumentFit(fit) ? "numeric" : fit;
   const check: CheckRequirement = fit === "integer-check-abort" || fit === "integer-check-unwind"
     ? { kind: "required", failure: fit === "integer-check-abort" ? "abort" : "unwind" } : { kind: "none" };
-  return { kind: "conversion", conversion, check, proof: { steps: [{ from, to, rule: conversion, premises: [] }], conclusion: 0 } };
+  return conversion === "absence" ? { kind: "conversion", conversion, transport: absence, check }
+    : { kind: "conversion", conversion, check };
 };

@@ -35,9 +35,7 @@ export function wt4() {
     () => ({ callee: callee("next", SIG_NEXT, [], T.int32), receiver: null, arguments: [] }));
   const xDefault = typedBody("f.x", { role: "default", signature: SIG_X_DEFAULT, completion: T.optInt32,
     root: { $: "next()", ...nextCall, tsonic: at => {
-      const from = { root: { kind: "body", value: dx.nodeRef(at("next()")) }, path: [] };
-      const to = { root: { kind: "body", value: dx.nodeRef(0) }, path: [{ kind: "result", signature: SIG_X_DEFAULT }] };
-      const embedding = { kind: "conversion", conversion: "absence", proof: { steps: [{ from, to, rule: "absence", premises: [] }], conclusion: 0 }, check: { kind: "none" } };
+      const embedding = { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } };
       return { ...nextCall.tsonic(at), convertedType: T.optInt32, conversion: { kind: "convert", role: "return",
         operation: typedOperation(selected({ kind: "conversion", from: T.int32, to: T.optInt32, embedding }, [T.int32], T.optInt32)) } };
     } } });

@@ -174,7 +174,7 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
     if (count !== 1) return callerDefect("a call has source arguments absent from its selection", argument.origin);
     const mapping = parameters[end];
     if (mapping?.kind === "converted-argument" || mapping?.kind === "sum-argument") {
-      const operation = callArgumentOperation(selected, siteOf(lowering.body, node).tir, end);
+      const operation = callArgumentOperation(parameters, selected.arguments, end);
       if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
       lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result });
     }
@@ -267,8 +267,7 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
       pushOperand(lowering, value);
     } else {
       if (conversion.from !== slot.type) return callerDefect("a tuple slot conversion requires its actual source type", node.origin);
-      const invocationSite = siteOf(lowering.body, invocation);
-      const operation = callArgumentOperation(selected, invocationSite.tir, first + index);
+      const operation = callArgumentOperation(selected.parameters, selected.arguments, first + index);
       if (operation === null) return callerDefect("a tuple slot conversion requires its actual selected operation", node.origin);
       if (!writeOperation(lowering, invocation, operation, { kind: "place", place }, null, conversion.to, index + 1 < count ? node : null)) return false;
     }

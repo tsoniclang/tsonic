@@ -118,12 +118,7 @@ test("plain assignment to optional Float64 storage retains the exact selected li
   assert.equal(conversion.kind, "convert");
   assert.equal(conversion.role, "assignment");
   const embedding = conversion.operation.decision.operation.embedding;
-  assert.deepEqual(embedding, { kind: "conversion", conversion: "union-injection", check: { kind: "none" },
-    proof: { conclusion: 0, steps: [{
-      from: { root: { kind: "body", value: { body: body.instance.body, node: right.id } }, path: [] },
-      to: { root: { kind: "body", value: { body: body.instance.body, node: assignment.left.id } }, path: [] },
-      rule: "union-injection", premises: [],
-    }] } });
+  assert.deepEqual(embedding, { kind: "conversion", conversion: "union-injection", check: { kind: "none" } });
   const statements = body.mir.blocks.flatMap(block => block.statements);
   const converted = statements.filter(row => row.kind === "assign" && row.value.kind === "convert"
     && row.value.operation.decision.operation.to === storage && row.value.operation.decision.operation.from === right.tsonic.type);

@@ -26,7 +26,7 @@ const calls = {
 const explicitNull = "export function choose(flag: boolean | null = true): boolean | null { return flag; }\n"
   + "export function call(): boolean | null { return choose(null); }";
 
-function conversion(body, expression, formal, parameter, role, kind) {
+function conversion(body, expression, formal, role, kind) {
   assert.equal(expression.tsonic.convertedType, formal.type);
   assert.equal(expression.tsonic.conversion.kind, "convert");
   assert.equal(expression.tsonic.conversion.role, role);
@@ -34,11 +34,8 @@ function conversion(body, expression, formal, parameter, role, kind) {
   assert.equal(operation.kind, "selected");
   assert.deepEqual(operation.execution, { kind: "pure" });
   assert.deepEqual(operation.operation, { kind: "conversion", from: expression.tsonic.type, to: formal.type,
-    embedding: { kind: "conversion", conversion: kind, check: { kind: "none" }, proof: { conclusion: 0, steps: [{
-      from: { root: { kind: "body", value: { body: body.instance.body, node: expression.id } }, path: [] },
-      to: { root: { kind: "item", value: { owner: formal.declaration, node: parameter.type.id } }, path: [] },
-      rule: kind, premises: [],
-    }] } } });
+    embedding: { kind: "conversion", conversion: kind, check: { kind: "none" },
+      ...(kind === "absence" ? { transport: "value" } : {}) } });
   const statements = body.mir.blocks.flatMap(block => block.statements).filter(row =>
     row.kind === "assign" && row.value.kind === "convert" && row.tir.node === expression.id);
   assert.equal(statements.length, 1);
@@ -91,7 +88,7 @@ export async function checkOptionalDefault(mode) {
 
   const initializer = module.bodies.find(body => body.kind === "selected" && body.instance.body === formal.initializer);
   assert.equal(initializer?.tir.root.kind, "TrueKeyword");
-  const defaultValue = conversion(initializer, initializer.tir.root, formal, parameter, "initialization", "union-injection");
+  const defaultValue = conversion(initializer, initializer.tir.root, formal, "initialization", "union-injection");
   assert.equal(defaultValue.value.operand.kind, "constant");
   assert.deepEqual(initializer.mir.constants[defaultValue.value.operand.constant].value, { kind: "literal", value: { kind: "boolean", value: true } });
   const initialized = callee.mir.entries.find(entry => entry.provided === provided);
@@ -112,7 +109,7 @@ export async function checkOptionalDefault(mode) {
     const argument = call.arguments.nodes[0];
     assert.equal(argument.kind, mode === "null" ? "NullKeyword" : "Identifier");
     if (mode !== "null") assert.equal(argument.text, "undefined");
-    const statement = conversion(caller, argument, formal, parameter, "argument", absence ? "absence" : "union-injection");
+    const statement = conversion(caller, argument, formal, "argument", absence ? "absence" : "union-injection");
     assert.equal(actual.arguments[0].kind, "value");
     assert.deepEqual(actual.arguments[0].operand, { kind: "place", place: statement.place });
     if (absence) {

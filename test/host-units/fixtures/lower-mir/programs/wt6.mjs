@@ -42,10 +42,8 @@ const callF = (b, label) => ({ $: label, ...b.call(b.global("f", "wt6.f", T.unkn
 
 const cleared = b => {
   const original = b.undefined();
-  return { ...original, $: "undefined", tsonic: at => {
-    const from = { root: { kind: "body", value: b.nodeRef(at("undefined")) }, path: [] };
-    const to = { root: { kind: "body", value: b.nodeRef(at("opt=undefined")) }, path: [] };
-    const embedding = { kind: "conversion", conversion: "absence", proof: { steps: [{ from, to, rule: "absence", premises: [] }], conclusion: 0 }, check: { kind: "none" } };
+  return { ...original, $: "undefined", tsonic: () => {
+    const embedding = { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } };
     return { ...original.tsonic, convertedType: T.optCounter, conversion: { kind: "convert", role: "assignment",
       operation: typedOperation(selected({ kind: "conversion", from: T.absence, to: T.optCounter, embedding }, [T.absence], T.optCounter)) } };
   } };

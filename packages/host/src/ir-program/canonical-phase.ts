@@ -29,13 +29,13 @@ function prepareValueOccurrence(scan: ProjectionInventory, value: TypedValueOccu
   return "role" in value ? holdPhase(value) : prepareValue(scan, value, at);
 }
 
-function prepareAccess(scan: ProjectionInventory, value: TargetAccess, at: string): PreparedPhase<TargetAccess> {
+function prepareAccess(scan: ProjectionInventory, value: TargetAccess): PreparedPhase<TargetAccess> {
   switch (value.kind) {
     case "write": return paidPhase(scan, 2, () => withPlan(typePhase(scan, value.storage), storage =>
       ({ kind: "copied", value: image => ({ kind: "write", storage: storage(image) }) })));
     case "read-write": return paidPhase(scan, 5, () => withPlan(typePhase(scan, value.storage), storage =>
       withPlan(typePhase(scan, value.read), read =>
-        withPlan(withOptionalPlan(value.narrowing, row => prepareRefinement(scan, row, at + ".narrowing")), narrowing => {
+        withPlan(withOptionalPlan(value.narrowing, row => prepareRefinement(scan, row)), narrowing => {
           const { evidenceIndex } = value;
           return { kind: "copied", value: image => ({ kind: "read-write", storage: storage(image), read: read(image),
             narrowing: narrowing(image), evidenceIndex }) };
@@ -71,7 +71,7 @@ function prepareName(scan: ProjectionInventory, value: TypedName, at: string): P
       const { key, resolution } = value;
       return { kind: "copied", value: image => ({ ...common(image), role: "shorthand-value", key, resolution }) };
     }));
-    case "assignment-target": return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access, at + ".access"), access => {
+    case "assignment-target": return paidPhase(scan, 3, () => withPlan(prepareAccess(scan, value.access), access => {
       const { resolution } = value;
       return { kind: "copied", value: image => ({ role: "assignment-target", resolution, access: access(image) }) };
     }));
@@ -228,7 +228,7 @@ function prepareTypedMember(scan: ProjectionInventory, value: TypedMember, at: s
         case "value": return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
           ({ kind: "copied", value: image => ({ ...common(image), role: "value", selection: selection(image) }) })));
         case "assignment-target": return paidPhase(scan, 3, () =>
-          withPlan(prepareAccess(scan, value.access, at + ".access"), access =>
+          withPlan(prepareAccess(scan, value.access), access =>
             ({ kind: "copied", value: image => ({ role: "assignment-target", selection: selection(image), access: access(image) }) })));
       }
     });
@@ -250,7 +250,7 @@ function prepareTypedElement(scan: ProjectionInventory, value: TypedElement, at:
   return paidPhase(scan, 3, () => withPlan(prepareIndexDecision(scan, value.index), (index): PreparedPhase<TypedElement> =>
     value.role === "value" ? withPlan(prepareValue(scan, value, at), common =>
       ({ kind: "copied", value: image => ({ ...common(image), role: "value", index: index(image) }) }))
-      : withPlan(prepareAccess(scan, value.access, at + ".access"), access =>
+      : withPlan(prepareAccess(scan, value.access), access =>
         ({ kind: "copied", value: image => ({ role: "assignment-target", index: index(image), access: access(image) }) }))));
 }
 

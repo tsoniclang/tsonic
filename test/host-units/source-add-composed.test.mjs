@@ -274,8 +274,13 @@ test("a selected overload keeps its own header and separate actual implementatio
     assert.equal(conversions.length, ordinal === 0 ? 1 : 0);
     if (ordinal === 0) {
       assert.deepEqual(relayCall.arguments[0].operand, { kind: "place", place: conversions[0].place });
-      assert.deepEqual(conversions[0].value.operation.decision.operation.embedding.proof.steps[0].from.root,
-        { kind: "body", value: { body: relay.tir.body, node: relay.tir.root.statements.nodes[0].expression.arguments.nodes[0].id } });
+      const call = relay.tir.root.statements.nodes[0].expression;
+      const [argument] = call.arguments.nodes;
+      assert.deepEqual(call.tsonic.application.decision.arguments[0],
+        { kind: "provided", parameter: 0, expression: argument.id });
+      const { from, to } = conversions[0].value.operation.decision.operation;
+      assert.deepEqual([conversions[0].tir.body, conversions[0].tir.node, from, to],
+        [relay.tir.body, call.id, argument.tsonic.type, index.types.signatures[decision.completion.signature].parameters[0].type]);
     }
   }
   const template = chapter.bodies.find(row => row.kind === "template" && row.tir.owner.endsWith(";relay]"));

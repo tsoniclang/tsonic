@@ -84,7 +84,7 @@ export const memberDecision = (key, read, write, location) => ({
 export const selection = (key, read, write, location) =>
   decided({ decision: memberDecision(key, read, write, location), getter: null, setter: null });
 export const narrowed = (source, result, failure) =>
-  ({ kind: "narrowed", source, result, proof: { kind: "identity" }, failure });
+  ({ kind: "narrowed", source, result, failure });
 
 export function nativeIndex(receiver, key, access, failure, facts = selectedNativeFacts) {
   const term = TABLE.terms[receiver];

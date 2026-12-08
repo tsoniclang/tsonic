@@ -183,17 +183,19 @@ test("the public runtime index contains exactly its approved canonical own-contr
       assert.equal(product.intrinsicAwaitRouteOf({ ...decision, operation: { ...operation,
         steps: [{ ...step, operation: { kind: "await", route: "immediate" } }] } }), null);
   }
-  const from = { root: { kind: "body", value: { body, node: 0 } }, path: [] }, to = { ...from, path: [{ kind: "parameter", signature: 0, index: 0 }] };
   for (const [flow, fit] of [[{ kind: "fits" }, "integer-widen"], [{ kind: "checked", failure: "unwind" }, "integer-check-unwind"],
     [{ kind: "checked", failure: "abort" }, "integer-check-abort"]]) {
     assert.equal(product.integerArgumentFitOf(flow), fit);
     assert.equal(product.isIntegerArgumentFit(fit), true);
-    const selected = product.scalarEmbeddingOf(fit, from, to);
+    const selected = product.scalarEmbeddingOf(fit, "value");
     assert.equal(selected.conversion, "numeric");
     assert.equal(product.integerEmbeddingMatches(flow, selected.check), true);
-    assert.equal(selected.proof.steps[0].from === from && selected.proof.steps[0].to === to, true);
+    assert.deepEqual(Object.keys(selected).sort(), ["check", "conversion", "kind"]);
     assert.equal(product.integerEmbeddingMatches({ kind: "unavailable" }, selected.check), false);
   }
+  for (const transport of ["value", "tuple-argument"])
+    assert.deepEqual(product.scalarEmbeddingOf("absence", transport),
+      { kind: "conversion", conversion: "absence", transport, check: { kind: "none" } });
   assert.equal(product.integerArgumentFitOf({ kind: "lossy" }), "lossy-numeric");
   assert.equal(product.integerArgumentFitOf({ kind: "unavailable" }), null);
   assert.deepEqual(Object.keys(product).sort(), ["inferredPartsOf", "inferredPartKey", "compareContributionKeys",
@@ -267,7 +269,7 @@ test("public contribution ordering uses the same complete qualified comparison",
     { kind: "argument-flow", argument: 1, component: 0 }, { kind: "receiver-flow" },
     { kind: "context-flow", argument: 1, parameter: 0 }, { kind: "context-flow", argument: 1, parameter: 1 },
     { kind: "closure-result-flow", argument: 1, result: 0 }, { kind: "closure-result-flow", argument: 1, result: 1 },
-    ...["application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default", "construction"]
+    ...["application-result", "member", "index", "operator", "literal", "protocol", "refinement", "default", "construction"]
       .map(kind => ({ kind })),
   ];
   const keys = roles.map(role => ({ ...key, role }));

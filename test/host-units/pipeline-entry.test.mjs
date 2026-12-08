@@ -557,10 +557,8 @@ test("a finite spread of a checked tuple literal constructs its one product befo
       assert.deepEqual(selected.parameters[1], { kind: "converted-argument", parameter: 1, argument: 0, component: 1,
         passing: "by-value", conversion: { from: tuple.elements[1].type, to: formal.type, kind: fit } });
       assert.equal(conversion.kind, "convert");
-      const proof = conversion.operation.decision.operation.embedding.proof;
-      assert.deepEqual(proof.steps[0].from, { root: { kind: "body", value: { body: body.tir.body, node: spread.expression.id } },
-        path: [{ kind: "tuple-element", index: 1 }] });
-      assert.deepEqual(proof.steps[0].to.path, [{ kind: "parameter", signature: selected.completion.signature, index: 1 }]);
+      assert.deepEqual([conversion.operation.decision.operation.from, conversion.operation.decision.operation.to],
+        [tuple.elements[1].type, formal.type]);
     }
   }
 });
@@ -608,7 +606,8 @@ test("native tuple absence belongs to its actual projected value, not the produc
       assert.deepEqual(place.base.projection, { kind: "element", index: 0 });
       assert.equal(place.base.tir.node, spread.id);
       assert.deepEqual(result.value.index.types.terms[place.storage], { kind: "intrinsic", intrinsic: "absence" });
-      assert.equal(conversion.value.operation.decision.operation.embedding.conversion, "absence");
+      assert.deepEqual(conversion.value.operation.decision.operation.embedding,
+        { kind: "conversion", conversion: "absence", transport: "tuple-argument", check: { kind: "none" } });
     }
   }
   for (const [name, expected] of [["leaf", true], ["whole", false]]) {
@@ -1044,8 +1043,7 @@ test("an optional reference store retains the qualified field and the single nat
     assert.equal(operation.embedding.conversion, "absence");
     assert.deepEqual(fixture.types.readType(selected.value.source.types, operation.from), { kind: "intrinsic", intrinsic: "absence" });
     assert.equal(operation.to, assignment.tsonic.storage);
-    const [step] = operation.embedding.proof.steps;
-    assert.deepEqual(step.to.root, { kind: "body", value: { body: candidate.body, node: assignment.left.id } });
+    assert.equal(operation.embedding.transport, "value");
 
   }
 });

@@ -141,11 +141,10 @@ test("a directly returned Float64 singleton earns its native bits without wideni
 function embeddingFixture(name, source, target, operand, embeddingKind, parameters = []) {
   return fixture(name, target, builder => {
     const node = operand(builder);
-    return builder.block(builder.returns({ ...node, $: "widening", tsonic: at => {
-      const from = { root: { kind: "body", value: builder.nodeRef(at("widening")) }, path: [] };
-      const to = { root: { kind: "body", value: builder.nodeRef(0) }, path: [{ kind: "result", signature: SIG[name] }] };
-      const embedding = embeddingKind === "identity" ? { kind: "identity" } : { kind: "conversion", conversion: embeddingKind, check: { kind: "none" },
-        proof: { steps: [{ from, to, rule: embeddingKind, premises: [] }], conclusion: 0 } };
+    return builder.block(builder.returns({ ...node, $: "widening", tsonic: () => {
+      const embedding = embeddingKind === "identity" ? { kind: "identity" }
+        : { kind: "conversion", conversion: embeddingKind, check: { kind: "none" },
+          ...(embeddingKind === "absence" ? { transport: "value" } : {}) };
       const decision = selected({ kind: "conversion", from: source, to: target, embedding }, [source], target);
       return { ...node.tsonic, convertedType: target,
         conversion: { kind: "convert", role: "return", operation: { decision, permissionScope: null } } };
@@ -310,7 +309,7 @@ test("a conversion never substitutes missing selected transformation, payload, c
   for (const replace of [operation => ({ ...operation, from: T.string }), operation => ({ ...operation, to: T.string })])
     assert.throws(() => run(changed(replace)), /actual source value and destination type/u);
   assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "identity" } }))), /same selected type/u);
-  assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "refused", reason: "missing-correspondence" } }))), /actual selected conversion check/u);
+  assert.throws(() => run(changed(operation => ({ ...operation, embedding: { kind: "refused", reason: "incompatible-domain" } }))), /actual selected conversion check/u);
   assert.throws(() => run(changed(operation => ({ ...operation, embedding: { ...operation.embedding, conversion: "numeric" } }))), /actual selected representation transformation/u);
   assert.throws(() => run(value.body, { typeOf: type => type === source ? undefined : value.deps.typeOf(type) }), /exact payload and resolved source\/destination domains/u);
   assert.throws(() => run(value.body, { typeOf: type => type === source ? { ...value.deps.typeOf(type), value: { kind: "boolean", value: false } }

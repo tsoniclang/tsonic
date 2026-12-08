@@ -97,11 +97,10 @@ export async function checkOptionalNoInitializer() {
       assert.deepEqual(argument.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
       assert.deepEqual(arguments_, [{ kind: "provided", parameter: 0, expression: argument.id }]);
       assert.equal(mir.arguments[0].kind, "value");
-      const embedding = argument.tsonic.conversion.operation.decision.operation.embedding;
-      assert.equal(embedding.conversion, "absence");
-      assert.deepEqual(embedding.proof.steps[0].to, { root: { kind: "item", value: {
-        owner: formal.declaration, node: optional ? header.id : header.type.id,
-      } }, path: [] });
+      const operation = argument.tsonic.conversion.operation.decision.operation;
+      assert.equal(operation.to, formal.type);
+      assert.deepEqual(operation.embedding,
+        { kind: "conversion", conversion: "absence", transport: "value", check: { kind: "none" } });
     }
   }
   const missingSource = required + call("");

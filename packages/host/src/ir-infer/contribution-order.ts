@@ -28,9 +28,8 @@ function roleOrder(role: ContributionRole): readonly [number, number, number] {
     case "literal": return [11, 0, 0];
     case "protocol": return [12, 0, 0];
     case "refinement": return [13, 0, 0];
-    case "discharge": return [14, 0, 0];
-    case "default": return [15, 0, 0];
-    case "construction": return [16, 0, 0];
+    case "default": return [14, 0, 0];
+    case "construction": return [15, 0, 0];
   }
 }
 

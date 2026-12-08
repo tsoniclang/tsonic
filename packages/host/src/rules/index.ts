@@ -95,7 +95,7 @@ export const createRuleTable: CreateRuleTable = deps => {
           predicate: view.predicate, target: view.target, failure: deps.selectedNativeFacts.typeTestFailure });
       }
       if (input.source.type === input.checked.type) return decided({ kind: "identity", type: input.source.type });
-      const refinement = narrowOptionalRead(deps, input.context.occurrence, input.source.type, input.checked.type, view);
+      const refinement = narrowOptionalRead(deps, input.source.type, input.checked.type, view);
       return refinement === null ? notDecidedYet("the refinement rule", input.context.origin) : decided(refinement);
     },
     library: atContext("library"),
@@ -115,7 +115,6 @@ export const createRuleTable: CreateRuleTable = deps => {
       closure: closureScheme(deps),
       protocol: protocolScheme(deps),
       refine: atConstraint("refinement"),
-      discharge: atConstraint("discharge"),
       default: defaultScheme,
     },
   };

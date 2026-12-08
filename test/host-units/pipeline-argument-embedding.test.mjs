@@ -62,10 +62,8 @@ test("bare choose(false) embeds its actual literal in the selected formal and re
   assert.equal(conversion.kind, "selected");
   assert.deepEqual(conversion.execution, { kind: "pure" });
   assert.equal(conversion.operation.kind, "conversion");
-  assert.deepEqual(conversion.operation.embedding, { kind: "conversion", conversion: "literal-fit", check: { kind: "none" },
-    proof: { steps: [{ from: { root: { kind: "body", value: { body: caller.instance.body, node: literal.id } }, path: [] },
-      to: { root: { kind: "item", value: { owner: formal.declaration, node: parameter.type.id } }, path: [] },
-      rule: "literal-fit", premises: [] }], conclusion: 0 } });
+  assert.deepEqual(conversion.operation, { kind: "conversion", from: literal.tsonic.type, to: formal.type,
+    embedding: { kind: "conversion", conversion: "literal-fit", check: { kind: "none" } } });
 
   const mir = caller.mir.blocks.find(block => block.terminator.kind === "call").terminator;
   assert.equal(mir.callee.kind, "direct");

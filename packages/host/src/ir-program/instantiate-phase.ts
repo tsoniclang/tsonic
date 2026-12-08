@@ -1,6 +1,6 @@
 import type {
   AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, ApplicationSelection, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
-  EmbeddingProof, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
+  MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
@@ -66,34 +66,21 @@ export function typesPhase(scan: ProjectionInventory, types: readonly TyId[]): P
   });
 }
 
-function prepareEmbeddingProof(scan: ProjectionInventory, value: EmbeddingProof, at: string): PreparedPhase<EmbeddingProof> {
-  return paidPhase(scan, 2, () => {
-    const steps = prepareProjectionRows(scan, value.steps, (read, index) => paidPhase(scan, 4, () => {
-      const step = read();
-      const prefix = at + ".steps[" + index + "]";
-      const from = deferComponentProjection(scan, () => step.from, prefix + ".from", scan.componentCycle);
-      const to = deferComponentProjection(scan, () => step.to, prefix + ".to", scan.componentCycle);
-      const { rule, premises } = step;
-      return { kind: "copied", value: image => ({ from: from(image), to: to(image), rule, premises }) };
-    }));
-    const conclusion = value.conclusion;
-    return { kind: "copied", value: image => ({ steps: steps(image), conclusion }) };
-  });
-}
-
-export function prepareEmbedding(scan: ProjectionInventory, value: EmbeddingDecision, at: string): PreparedPhase<EmbeddingDecision> {
+function prepareEmbedding(scan: ProjectionInventory, value: EmbeddingDecision): PreparedPhase<EmbeddingDecision> {
   switch (value.kind) {
     case "identity": case "refused": return borrowPhase(scan, 1, value);
-    case "native-sum": return paidPhase(scan, 3, () =>
-      withPlan(prepareEmbeddingProof(scan, value.proof, at + ".proof"), proof =>
-        withPlan(prepareNativeSumInjection(scan, value.injection), injection => ({
-          kind: "copied", value: image => ({ kind: "native-sum", proof: proof(image), injection: injection(image) }),
-        }))));
-    case "conversion": return paidPhase(scan, 4, () =>
-      withPlan(prepareEmbeddingProof(scan, value.proof, at + ".proof"), proof => {
-        const { conversion, check } = value;
-        return { kind: "copied", value: image => ({ kind: "conversion", conversion, check, proof: proof(image) }) };
-      }));
+    case "native-sum": return paidPhase(scan, 2, () =>
+      withPlan(prepareNativeSumInjection(scan, value.injection), injection => ({
+        kind: "copied", value: image => ({ kind: "native-sum", injection: injection(image) }),
+      })));
+    case "conversion": return paidPhase<EmbeddingDecision>(scan, 3, () => {
+      const { conversion, check } = value;
+      if (conversion !== "absence") return { kind: "copied", value: () => ({ kind: "conversion", conversion, check }) };
+      const stop = inventoryFields(scan, 1);
+      if (stop !== null) return { kind: "refused", stop };
+      const { transport } = value;
+      return { kind: "copied", value: () => ({ kind: "conversion", conversion, check, transport }) };
+    });
   }
 }
 
@@ -163,7 +150,7 @@ export function prepareParameterMappings(scan: ProjectionInventory, values: read
           return admitted === null ? holdPhase(read()) : { kind: "refused", stop: admitted };
         });
         return withPlan(prepareOperationDecisionAs<NativeArrayConstructionOperation, NativeArrayPlan["execution"]>(scan, parameter.plan,
-          identity => prepareNativeArray(scan, identity, "application.parameters[" + ordinal + "].plan.operation")), plan =>
+          identity => prepareNativeArray(scan, identity)), plan =>
           ({ kind: "copied", value: image => ({ kind: "array-rest", parameter: ordinal, passing, arguments: arguments_(image), plan: plan(image) }) }));
       }
       case "converted-argument": {
@@ -328,10 +315,10 @@ function prepareProtocolStep(scan: ProjectionInventory, read: () => ProtocolStep
 type ConversionIdentity = OperationIdentity & { readonly kind: "conversion" };
 type BackedIdentity = OperationIdentity & { readonly kind: "library" | "core" };
 
-function prepareConversionIdentity(scan: ProjectionInventory, value: ConversionIdentity, at: string): PreparedPhase<ConversionIdentity> {
+function prepareConversionIdentity(scan: ProjectionInventory, value: ConversionIdentity): PreparedPhase<ConversionIdentity> {
   return paidPhase(scan, 4, () => withPlan(typePhase(scan, value.from), from =>
     withPlan(typePhase(scan, value.to), to =>
-      withPlan(prepareEmbedding(scan, value.embedding, at + ".embedding"), embedding => ({
+      withPlan(prepareEmbedding(scan, value.embedding), embedding => ({
         kind: "copied", value: image => ({ kind: "conversion", from: from(image), to: to(image), embedding: embedding(image) }),
       })))));
 }
@@ -379,7 +366,7 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
         prepareConstructionPart(scan, read, at + ".parts[" + index + "]"));
       return { kind: "copied", value: image => ({ kind, parts: parts(image) }) };
     });
-    case "exact-array-construction": return prepareNativeArray(scan, value, at);
+    case "exact-array-construction": return prepareNativeArray(scan, value);
     case "protocol": return paidPhase(scan, 9, () => {
       const steps = prepareProjectionRows(scan, value.steps, read => prepareProtocolStep(scan, read));
       return withPlan(typePhase(scan, value.value), result =>
@@ -394,7 +381,7 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
                 }) };
               })))));
     });
-    case "conversion": return prepareConversionIdentity(scan, value, at);
+    case "conversion": return prepareConversionIdentity(scan, value);
     case "native-sum-injection": return paidPhase(scan, 3, () => {
       const parameter = value.parameter;
       return withPlan(prepareNativeSumInjection(scan, value.injection), inject => ({
@@ -418,10 +405,10 @@ function prepareNativeSumInjection(scan: ProjectionInventory, value: NativeSumIn
   });
 }
 
-function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstructionOperation, at: string): PreparedPhase<NativeArrayConstructionOperation> {
+function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstructionOperation): PreparedPhase<NativeArrayConstructionOperation> {
   return paidPhase(scan, 6, () => {
     const { extent, holding, extentFailure, allocationFailure } = value;
-    const parts = prepareProjectionRows<NativeArrayConstructionPart, NativeArrayConstructionPart>(scan, value.parts, (read, index) =>
+    const parts = prepareProjectionRows<NativeArrayConstructionPart, NativeArrayConstructionPart>(scan, value.parts, read =>
       paidPhase<NativeArrayConstructionPart>(scan, 3, () => {
         const part = read();
         const { body, node } = part.source;
@@ -430,7 +417,7 @@ function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstru
         const stop = inventoryFields(scan, 1);
         if (stop !== null) return { kind: "refused", stop };
         const component = part.component;
-        return withPlan(prepareEmbedding(scan, part.embedding, at + ".parts[" + index + "].embedding"), embedding =>
+        return withPlan(prepareEmbedding(scan, part.embedding), embedding =>
           ({ kind: "copied", value: image => ({ kind: "element", source, component, embedding: embedding(image) }) }));
       }));
     return { kind: "copied", value: image => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts: parts(image) }) };
@@ -444,7 +431,7 @@ export function prepareConstructionPart(scan: ProjectionInventory, read: () => C
     const destination = deferComponentProjection(scan, () => value.destination, at + ".destination", scan.componentCycle);
     const member = value.member;
     return withPlan(member === null ? holdPhase(null) : prepareMember(scan, member), selected =>
-      withPlan(prepareEmbedding(scan, value.embedding, at + ".embedding"), embedding => {
+      withPlan(prepareEmbedding(scan, value.embedding), embedding => {
         const { part, source } = value;
         return { kind: "copied", value: image => ({ part, source, destination: destination(image), member: selected(image), embedding: embedding(image) }) };
       }));
@@ -481,16 +468,15 @@ export function prepareTypedOperation(scan: ProjectionInventory, value: TypedOpe
   return prepareOperationAs(scan, value, identity => prepareOperationIdentity(scan, identity, at + ".decision.operation"));
 }
 
-export function prepareRefinement(scan: ProjectionInventory, value: RefinementDecision, at: string): PreparedPhase<RefinementDecision> {
+export function prepareRefinement(scan: ProjectionInventory, value: RefinementDecision): PreparedPhase<RefinementDecision> {
   switch (value.kind) {
     case "identity": return paidPhase(scan, 2, () =>
       withPlan(typePhase(scan, value.type), type => ({ kind: "copied", value: image => ({ kind: "identity", type: type(image) }) })));
-    case "narrowed": return paidPhase(scan, 5, () =>
-      withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
-        withPlan(prepareEmbeddingProof(scan, value.proof, at + ".proof"), proof => {
-          const failure = value.failure;
-          return { kind: "copied", value: image => ({ kind: "narrowed", source: source(image), result: result(image), proof: proof(image), failure }) };
-        }))));
+    case "narrowed": return paidPhase(scan, 4, () =>
+      withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result => {
+        const failure = value.failure;
+        return { kind: "copied", value: image => ({ kind: "narrowed", source: source(image), result: result(image), failure }) };
+      })));
     case "class-narrowed": return paidPhase(scan, 6, () =>
       withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
         paidPhase(scan, 2, () => {
@@ -1046,13 +1032,13 @@ export function prepareConversion(scan: ProjectionInventory, value: ConversionDe
   switch (value.kind) {
     case "identity": return borrowPhase(scan, 1, value);
     case "convert": return paidPhase(scan, 3, () =>
-      withPlan(prepareOperationAs(scan, value.operation, identity => prepareConversionIdentity(scan, identity, at + ".operation.decision.operation")),
+      withPlan(prepareOperationAs(scan, value.operation, identity => prepareConversionIdentity(scan, identity)),
         operation => {
           const { role } = value;
           return { kind: "copied", value: image => ({ kind: "convert", role, operation: operation(image) }) };
         }));
     case "backed-convert": return paidPhase(scan, 4, () =>
-      withPlan(prepareEmbedding(scan, value.embedding, at + ".embedding"), embedding =>
+      withPlan(prepareEmbedding(scan, value.embedding), embedding =>
         withPlan(prepareOperationAs(scan, value.operation, identity => prepareBackedIdentity(scan, identity)), operation => {
           const { role } = value;
           return { kind: "copied", value: image => ({ kind: "backed-convert", role, embedding: embedding(image), operation: operation(image) }) };
@@ -1073,7 +1059,7 @@ export function prepareValue(scan: ProjectionInventory, value: TypedValue, at: s
   return paidPhase(scan, 6, () => withPlan(typePhase(scan, value.type), type =>
     withPlan(typePhase(scan, value.convertedType), convertedType =>
       withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion =>
-        withPlan(withOptionalPlan(value.narrowing, refinement => prepareRefinement(scan, refinement, at + ".narrowing")), narrowing => {
+        withPlan(withOptionalPlan(value.narrowing, refinement => prepareRefinement(scan, refinement)), narrowing => {
           const { demand, evidenceIndex } = value;
           return { kind: "copied", value: image => ({ type: type(image), convertedType: convertedType(image),
             conversion: conversion(image), narrowing: narrowing(image), demand, evidenceIndex,

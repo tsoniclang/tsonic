@@ -385,13 +385,6 @@ export interface ClosureConstraint {
   readonly bindings: BindingVector;
 }
 
-export interface DischargeConstraint {
-  readonly kind: "discharge";
-  readonly occurrence: NodeRef;
-  readonly checkerDiagnostic: number;
-  readonly obligations: readonly ConstraintRef[];
-}
-
 export type DefaultRule = "signature-producers" | "local-producers" | "binder-declared-default" | "literal-native-default" | "refuse-unseeded";
 
 export interface DefaultConstraint {
@@ -404,7 +397,7 @@ export interface DefaultConstraint {
 
 export type Constraint = EqualityConstraint | FlowConstraint | LiteralConstraint | OperatorConstraint
   | MemberConstraint | IndexConstraint | CallConstraint | ConstructConstraint | LiteralConstructionConstraint
-  | ProtocolConstraint | RefinementConstraint | DischargeConstraint | DefaultConstraint | ClosureConstraint;
+  | ProtocolConstraint | RefinementConstraint | DefaultConstraint | ClosureConstraint;
 
 export interface CandidateEndpoints {
   readonly advertised: HirCallableEndpoint;
@@ -445,7 +438,7 @@ export type ContributionRole =
   | { readonly kind: "context-flow"; readonly argument: number; readonly parameter: number }
   | { readonly kind: "closure-result-flow"; readonly argument: number; readonly result: number }
   | { readonly kind: "application-result" }
-  | { readonly kind: "member" | "index" | "operator" | "literal" | "protocol" | "refinement" | "discharge" | "default" }
+  | { readonly kind: "member" | "index" | "operator" | "literal" | "protocol" | "refinement" | "default" }
   | { readonly kind: "construction" };
 
 export interface ContributionKey {
@@ -684,32 +677,23 @@ export interface ClosureInput {
 
 export type ConversionKind = "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "interface-view";
 
-export interface CorrespondenceStep {
-  readonly from: TypeComponent;
-  readonly to: TypeComponent;
-  readonly rule: "identity" | ConversionKind;
-  readonly premises: readonly number[];
-}
+export type AbsenceTransport = "value" | "tuple-argument";
 
-export interface EmbeddingProof {
-  readonly steps: readonly CorrespondenceStep[];
-  readonly conclusion: number;
-}
-
-export interface ScalarEmbedding {
+export type ScalarEmbedding = {
   readonly kind: "conversion";
-  readonly conversion: ConversionKind;
-  readonly proof: EmbeddingProof;
   readonly check: CheckRequirement;
-}
+} & (
+  | { readonly conversion: "absence"; readonly transport: AbsenceTransport }
+  | { readonly conversion: Exclude<ConversionKind, "absence"> }
+);
 
 export type SelectedEmbedding =
   | { readonly kind: "identity" }
-  | { readonly kind: "native-sum"; readonly injection: NativeSumInjection; readonly proof: EmbeddingProof }
+  | { readonly kind: "native-sum"; readonly injection: NativeSumInjection }
   | ScalarEmbedding;
 
 export type EmbeddingDecision = SelectedEmbedding
-  | { readonly kind: "refused"; readonly reason: "incompatible-domain" | "lossy-numeric" | "missing-correspondence" | "passing-mode" | "rigid-parameter" };
+  | { readonly kind: "refused"; readonly reason: "incompatible-domain" | "lossy-numeric" };
 
 export type BoundEmbedding =
   | { readonly kind: "decided"; readonly decision: SelectedEmbedding }
@@ -739,7 +723,7 @@ export type ArgumentConversionKind = IntegerArgumentFit | "integer-to-float" | "
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
-export type ScalarEmbeddingOf = (fit: ArgumentConversionKind, from: TypeComponent, to: TypeComponent) => ScalarEmbedding;
+export type ScalarEmbeddingOf = (fit: ArgumentConversionKind, absence: AbsenceTransport) => ScalarEmbedding;
 export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
@@ -902,7 +886,6 @@ export interface NarrowedRefinement {
   readonly kind: "narrowed";
   readonly source: TyId;
   readonly result: TyId;
-  readonly proof: EmbeddingProof;
   readonly failure: CheckFailure;
 }
 
@@ -1008,21 +991,9 @@ export type ConstraintDecision =
   | { readonly kind: "selection"; readonly result: TyId }
   | { readonly kind: "iteration"; readonly iteration: IteratorDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
-  | { readonly kind: "discharge"; readonly proof: DischargeProof }
   | { readonly kind: "default"; readonly type: TyId }
   | { readonly kind: "closure"; readonly closure: ClosureDecision }
   | { readonly kind: "deferred"; readonly deferred: DeferredDecision };
-
-export interface DischargeObligationProof {
-  readonly ordinal: number;
-  readonly rule: RuleIdentity;
-  readonly evidence: EmbeddingProof;
-}
-
-export interface DischargeProof {
-  readonly checkerDiagnostic: number;
-  readonly obligations: readonly DischargeObligationProof[];
-}
 
 export interface ContributionOutcome {
   readonly bounds: readonly VariableBound[];
@@ -1358,7 +1329,6 @@ export interface ConstraintSchemes<State> {
   readonly closure: ClosureContributionScheme;
   readonly protocol: ProtocolContributionScheme;
   readonly refine: ConstraintScheme<RefinementConstraint>;
-  readonly discharge: ConstraintScheme<DischargeConstraint>;
   readonly default: ConstraintScheme<DefaultConstraint>;
 }
 

@@ -64,8 +64,7 @@ export const tirOperationsOf: TirOperationsOf = (body, source) => {
       if (argument.kind !== "provided") continue;
       const mapped = completion.parameters[argument.parameter];
       if (mapped?.kind !== "converted-argument" && mapped?.kind !== "sum-argument") continue;
-      const value = callArgumentOperation({ arguments: selected.arguments, parameters: completion.parameters,
-        signature: completion.completion.signature }, { body: body.body, node: node.id }, argument.parameter);
+      const value = callArgumentOperation(completion.parameters, selected.arguments, argument.parameter);
       if (value !== null) pending.push({ kind: "operation", value, node });
     }
   }

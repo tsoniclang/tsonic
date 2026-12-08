@@ -16,8 +16,8 @@ function ok<Value>(value: Value): Result<Value> {
 }
 
 type NativeArrayDestination =
-  | { readonly kind: "inferred"; readonly readonly: boolean; readonly elementComponent: TypeComponent }
-  | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId; readonly elementComponent: TypeComponent };
+  | { readonly kind: "inferred"; readonly readonly: boolean }
+  | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId };
 
 export type NativeArrayOperand = LiteralConstructionPart
   | { readonly kind: "tuple-element"; readonly occurrence: NodeRef; readonly component: number; readonly value: TypeEvidence };
@@ -84,14 +84,7 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
       parts.push({ kind: "spread", source: part.occurrence });
     } else {
       const component = part.kind === "tuple-element" ? part.component : null;
-      if (component !== null) {
-        const projection = admitTypePublicationStep(typeWork, 1, 1);
-        if (projection !== null) return refuseTypeConstruction(typeWork, projection, origin, unit);
-      }
-      const fit = componentEmbedding(deps,
-        { type: part.value.type, at: { root: { kind: "body", value: part.occurrence },
-          path: component === null ? [] : [{ kind: "tuple-element", index: component }] } },
-        { type: element, at: destination.elementComponent }, origin, work, null);
+      const fit = componentEmbedding(deps, part.value.type, element, origin, work, null);
       if (fit?.kind === "refused") return fit;
       if (fit === null || fit.value.kind === "refused") return reject("An array element does not fit its selected native storage.");
       operands.push(element);
@@ -131,10 +124,9 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
       || input.result.component.value.node !== occurrence.node || root.kind !== "body"
       || root.value.body !== occurrence.body || root.value.node !== occurrence.node)
       return callerDefect("a native array construction must own its checked and selected result components", origin);
-    const elementComponent: TypeComponent = { root, path: [{ kind: "array-element" }] };
     const chosen = nativeArrayPlan(deps, occurrence, origin, input.parts, input.destination === null
-      ? { kind: "inferred", readonly: source.readonly, elementComponent }
-      : { kind: "fixed", type: result.type, element: product.element, elementComponent }, work);
+      ? { kind: "inferred", readonly: source.readonly }
+      : { kind: "fixed", type: result.type, element: product.element }, work);
     return chosen.kind === "refused" ? chosen : ok({ kind: "decided", decision: chosen.value });
   }
   if (input.construction !== "array" || source.kind !== "tuple" || product.kind !== "tuple")
@@ -158,9 +150,8 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
     if (part?.kind !== "element" || part.occurrence.body !== occurrence.body || source.elements[index]?.kind !== "required" || slot?.kind !== "required")
       return callerDefect("a fixed tuple construction requires an actual required operand at its selected slot", origin);
     const destination: TypeComponent = { root: result.component, path: [{ kind: "tuple-element", index }] };
-    const embedding = decideComponentEmbedding(deps,
-      { type: part.value.type, at: { root: { kind: "body", value: part.occurrence }, path: [] } },
-      { type: slot.type, at: destination }, "initialization", part.occurrence, origin, work, null);
+    const embedding = decideComponentEmbedding(deps, part.value.type, slot.type,
+      "initialization", part.occurrence, origin, work, null);
     if (embedding.kind === "refused") return embedding;
     if (embedding.value.kind === "refused") {
       const code = hostDiagnosticCode("TSONIC_CONSTRUCTION_PART_FIT");
