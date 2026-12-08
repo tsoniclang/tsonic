@@ -5513,8 +5513,8 @@ test("S-2 switch: clauses run in source order with fallthrough; default only whe
       let wide = 4294967296;
       let result:Native = 0;
       switch (key) {
-        case one: result += one;
-        case two: result += two; break;
+        case 1: result += one;
+        case (2): result += two; break;
         case wide: result = 8; break;
         default: result = 9;
       }
@@ -5533,6 +5533,11 @@ test("S-2 switch: clauses run in source order with fallthrough; default only whe
   const [first, second, wide, otherwise] = tir.root.statements.nodes.find(row => row.kind === "SwitchStatement").caseBlock.clauses.nodes;
   const labels = [first, second, wide];
   const writes = new Set([...labels, otherwise].map(clause => clause.statements.nodes[0].expression.id));
+  for (const literal of [first, second]) {
+    assert.deepEqual(literal.tsonic.operation.decision.decision.operation,
+      { kind: "native-operator", operator: "===", carrier: "int32" });
+    assert.equal(literal.expression.tsonic.convertedType, tir.params[0].tsonic.storage);
+  }
   assert.deepEqual(wide.tsonic.operation.decision.decision.operation,
     { kind: "mixed-integer-comparison", operator: "===", left: "int32", right: "int64" });
   const selected = { types, typeOf: type => types.terms[type], signatureOf: id => types.signatures[id],

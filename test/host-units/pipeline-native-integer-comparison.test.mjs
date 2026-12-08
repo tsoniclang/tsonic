@@ -30,3 +30,30 @@ test("numeric equality and ordering preserve both native integer domains and the
     assert.equal(types.terms[decision.result].primitive, "bool");
   }
 });
+
+test("a literal switch subject keeps the shared exact Float64 carrier of its authored label", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal",
+    "export function run():boolean { switch(1) { case (1): return true; default: return false; } }", ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const types = result.value.index.types;
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const { instance, tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const [choice] = tir.root.statements.nodes;
+  const [first] = choice.caseBlock.clauses.nodes;
+  const subject = types.terms[choice.expression.tsonic.convertedType];
+  const label = types.terms[first.expression.tsonic.convertedType];
+  assert.equal(subject.kind, "literal");
+  assert.equal(label.kind, "literal");
+  assert.equal(subject.base, label.base);
+  assert.deepEqual(types.terms[label.base], { kind: "primitive", primitive: "float64" });
+  const answer = evaluate({ types, typeOf: type => types.terms[type], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation },
+  instance, mir, [], "compile-time", { query: "constValue", key: [instance, "compile-time"] });
+  assert.equal(answer.kind, "done");
+  assert.equal(answer.value.kind, "ok");
+  assert.deepEqual(answer.value.value, { kind: "value", value: { kind: "boolean", type: tir.completion, value: true } });
+});

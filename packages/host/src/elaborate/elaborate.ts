@@ -591,12 +591,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       operations[position] = { decision: decision.operation, permissionScope: null };
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
-      if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || constraint.sourceView === "direct" && !decision.equivalent)
-        return callerDefect("a carrier equality requires its actual binary operand roles", origin);
+      if (node?.kind !== "BinaryExpression" && node?.kind !== "CaseClause"
+        || decision.kind !== "eq" || constraint.sourceView === "direct" && !decision.equivalent)
+        return callerDefect("a carrier equality requires its actual operand roles", origin);
       const leftType = finalType(constraint.left, origin);
       const rightType = finalType(constraint.right, origin);
       if (constraint.sourceView === "optional-present") {
-        if (node.tsonic.role !== "short-circuit" || node.operatorToken.kind !== "QuestionQuestionToken")
+        if (node.kind !== "BinaryExpression" || node.tsonic.role !== "short-circuit" || node.operatorToken.kind !== "QuestionQuestionToken")
           return callerDefect("an optional-present demand must belong to an authored coalescence", origin);
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
@@ -621,13 +622,29 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       }
       if (leftType !== rightType)
         return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
-      if (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
+      if (node.kind === "CaseClause" || node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
         if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
         const operation = constraints.constraints[solved.constraint.index + 1];
-        let left = node.left;
-        let right = node.right;
+        let left: Expression<CheckedPhase>;
+        let right: Expression<CheckedPhase>;
+        let writtenOperator: ReturnType<typeof binaryOperatorOf>;
+        if (node.kind === "CaseClause") {
+          const paid = admitTypePublicationStep(deps.typeWork, 2);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+          const cases = node.parent === null ? undefined : nodes[nodePosition(node.parent)];
+          const owner = cases?.kind !== "CaseBlock" || cases.parent === null ? undefined : nodes[nodePosition(cases.parent)];
+          if (owner?.kind !== "SwitchStatement" || owner.caseBlock !== cases)
+            return callerDefect("a case carrier demand requires its actual enclosing switch subject", origin);
+          left = owner.expression;
+          right = node.expression;
+          writtenOperator = "===";
+        } else {
+          left = node.left;
+          right = node.right;
+          writtenOperator = binaryOperatorOf(node.operatorToken.kind);
+        }
         while (left.kind === "ParenthesizedExpression") {
           const stopped = admitTypePublicationStep(deps.typeWork);
           if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
@@ -645,7 +662,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (literal === null || selected?.kind !== "literal-decision" || target.kind !== "open"
           || target.group !== solution.group || selected.id !== target.variable || operation?.kind !== "op"
           || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
-          || operation.operator !== binaryOperatorOf(node.operatorToken.kind)
+          || operation.operator !== writtenOperator
           || operation.operator === "in" || operation.operator === "instanceof"
           || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
           || operation.operands[literal === left ? 1 : 0] !== constraint.left)

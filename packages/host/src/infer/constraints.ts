@@ -419,18 +419,34 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (node.kind === "NumericLiteral" && node.tsonic.role === "value"
           && (frame.nativeDefault === "owned" || frame.nativeDefault === "fallback" || frame.nativeDefault === "signed-fallback" || frame.nativeDefault === "operand"
             && node.tsonic.value.views.contextual.kind === "available" && node.tsonic.value.views.contextual.value === null)) {
-          const occurrence = refOf(walk, node);
-          const variable = generation.nextVariable;
-          const diagnostic = allocate(walk, { kind: "literal", value: node.tsonic.literal, occurrence });
-          if (diagnostic !== null) return refused(diagnostic);
-          draft.constraints.push({ kind: "default", occurrence, variable, rule: "literal-native-default", type: null });
-          const type = internType(deps.types, { kind: "open", group: group.id, variable });
-          walk.typeOf.set(node.id, type);
-          if (frame.nativeDefault === "owned" && group.bodies.length > 1 && owned.some(part => part.part.kind === "variable")) {
-            const stopped = admitTypePublicationStep(deps.typeWork, 1, 2);
+          const casePeer = frame.caseSubject;
+          let keepChecked = casePeer !== undefined && deps.cuts.syntax(casePeer) !== null;
+          if (casePeer !== undefined && !keepChecked) {
+            const stopped = admitTypePublicationStep(deps.typeWork, 2);
             if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
               { query: "constraintsOf", key: group.id }) };
-            generation.directLiterals.set(reference, { node: node.id, type });
+            const peer = readySlotType(generation, typeAt(walk, casePeer));
+            const label = node.tsonic.value.views.read;
+            if (peer !== undefined && label.kind === "available") {
+              const actual = readType(deps.types, peer);
+              const original = readType(deps.types, label.value);
+              keepChecked = original.kind === "literal" && original.base === (actual.kind === "literal" ? actual.base : peer);
+            }
+          }
+          if (!keepChecked) {
+            const occurrence = refOf(walk, node);
+            const variable = generation.nextVariable;
+            const diagnostic = allocate(walk, { kind: "literal", value: node.tsonic.literal, occurrence });
+            if (diagnostic !== null) return refused(diagnostic);
+            draft.constraints.push({ kind: "default", occurrence, variable, rule: "literal-native-default", type: null });
+            const type = internType(deps.types, { kind: "open", group: group.id, variable });
+            walk.typeOf.set(node.id, type);
+            if (frame.nativeDefault === "owned" && group.bodies.length > 1 && owned.some(part => part.part.kind === "variable")) {
+              const stopped = admitTypePublicationStep(deps.typeWork, 1, 2);
+              if (stopped !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stopped, node.origin,
+                { query: "constraintsOf", key: group.id }) };
+              generation.directLiterals.set(reference, { node: node.id, type });
+            }
           }
         }
         const compound = node.kind === "BinaryExpression" && compoundAssignmentOperatorOf(node.operatorToken.kind) !== null;
@@ -456,7 +472,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         } else pending.push({ ...frame, kind: "leave" });
         const children = Array.from(childrenOf(node, frame.statementList));
         const operatorOperand = node.kind === "BinaryExpression" && (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison")
-          || node.kind === "PrefixUnaryExpression" && node.operator !== "ExclamationToken" && node.tsonic.role === "value";
+          || node.kind === "PrefixUnaryExpression" && node.operator !== "ExclamationToken" && node.tsonic.role === "value"
+          || node.kind === "CaseClause";
         const nativeDefault = node.kind === "ReturnStatement" ? inferReturn ? "owned" : "none"
           : node.kind === "ParenthesizedExpression" ? frame.nativeDefault
           : frame.nativeDefault === "fallback" && node.kind === "PrefixUnaryExpression" && node.tsonic.role === "value"
@@ -467,7 +484,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         for (let index = children.length - 1; index >= 0; index -= 1) {
           const child = present(children[index], "a checked syntax child");
           const caseSubject = node.kind === "SwitchStatement" && child === node.caseBlock ? node.expression
-            : node.kind === "CaseBlock" && child.kind === "CaseClause" ? frame.caseSubject : undefined;
+            : node.kind === "CaseBlock" && child.kind === "CaseClause" || node.kind === "CaseClause" && child === node.expression
+              || node.kind === "ParenthesizedExpression" ? frame.caseSubject : undefined;
           const authoredCallee = index === 0 && (node.kind === "CallExpression" && draft.authored?.(node.id) != null
             || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
           pending.push({ kind: "enter", node: child, nativeDefault: node.kind === "ElementAccessExpression" && index === 1 ? "owned"
@@ -1217,6 +1235,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const occurrence = refOf(walk, node);
     const subjectType = typeAt(walk, subject);
     const labelType = typeAt(walk, node.expression);
+    const literal = constrainOperatorLiteral(walk, node, subject, node.expression, subjectType, labelType);
+    if (literal !== undefined) return literal;
     const result = internType(deps.types, { kind: "primitive", primitive: "bool" });
     walk.draft.constraints.push({ kind: "op", occurrence, operator: "===", operands: [subjectType, labelType], result, permissionScope: null });
     walk.draft.evidence.push({ type: subjectType, node: subject, component: { kind: "body", value: refOf(walk, subject) } },
@@ -1486,35 +1506,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const right = typeAt(walk, node.right);
     const occurrence = refOf(walk, node);
     if (operator !== "in" && operator !== "instanceof") {
-      const { deps, group } = walk.generation;
-      const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
-        let leaf = source;
-        while (leaf.kind === "ParenthesizedExpression") {
-          const stopped = admitTypePublicationStep(deps.typeWork);
-          if (stopped !== null) return stopped;
-          leaf = leaf.expression;
-        }
-        return leaf;
-      };
-      const leftLeaf = literalOperand(node.left);
-      if (!("id" in leftLeaf)) return refuseTypeConstruction(deps.typeWork, leftLeaf, node.origin, { query: "constraintsOf", key: group.id });
-      const rightLeaf = literalOperand(node.right);
-      if (!("id" in rightLeaf)) return refuseTypeConstruction(deps.typeWork, rightLeaf, node.origin, { query: "constraintsOf", key: group.id });
-      const leftLiteral = leftLeaf.kind === "NumericLiteral";
-      const rightLiteral = rightLeaf.kind === "NumericLiteral";
-      if (leftLiteral !== rightLiteral) {
-        const target = leftLiteral ? left : right;
-        const leaf = leftLiteral ? leftLeaf : rightLeaf;
-        const peer = leftLiteral ? node.right : node.left;
-        const source = leftLiteral ? right : left;
-        if (typeof target === "number" && readType(deps.types, target).kind === "open") {
-          const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
-          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
-          walk.draft.constraints.push({ kind: "eq", occurrence, sourceView: "direct", left: source, right: target });
-          walk.draft.evidence.push({ type: source, node: peer, component: { kind: "body", value: refOf(walk, peer) } },
-            { type: target, node: leaf, component: { kind: "body", value: refOf(walk, leaf) } });
-        }
-      }
+      const literal = constrainOperatorLiteral(walk, node, node.left, node.right, left, right);
+      if (literal !== undefined) return literal;
     }
     walk.draft.constraints.push({ kind: "op", occurrence, operator,
       operands: [left, right], result, permissionScope: null });
@@ -2369,6 +2362,38 @@ function returnComponent(walk: Walk, type: Slot): SourceNodeRef {
     }
     default: return notInferredYet(PORT, `the actual return type component of ${owner.kind}`, owner.origin);
   }
+}
+
+function constrainOperatorLiteral(walk: Walk, node: HirNode, leftOperand: Expression<CheckedPhase>, rightOperand: Expression<CheckedPhase>,
+  left: Slot, right: Slot): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
+    let leaf = source;
+    while (leaf.kind === "ParenthesizedExpression") {
+      const stopped = admitTypePublicationStep(deps.typeWork);
+      if (stopped !== null) return stopped;
+      leaf = leaf.expression;
+    }
+    return leaf;
+  };
+  const leftLeaf = literalOperand(leftOperand);
+  if (!("id" in leftLeaf)) return refuseTypeConstruction(deps.typeWork, leftLeaf, node.origin, { query: "constraintsOf", key: group.id });
+  const rightLeaf = literalOperand(rightOperand);
+  if (!("id" in rightLeaf)) return refuseTypeConstruction(deps.typeWork, rightLeaf, node.origin, { query: "constraintsOf", key: group.id });
+  const leftLiteral = leftLeaf.kind === "NumericLiteral";
+  const rightLiteral = rightLeaf.kind === "NumericLiteral";
+  if (leftLiteral === rightLiteral) return;
+  const target = leftLiteral ? left : right;
+  if (typeof target !== "number" || readType(deps.types, target).kind !== "open") return;
+  const leaf = leftLiteral ? leftLeaf : rightLeaf;
+  const peer = leftLiteral ? rightOperand : leftOperand;
+  const source = leftLiteral ? right : left;
+  const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
+  if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+  walk.draft.constraints.push({ kind: "eq", occurrence: refOf(walk, node), sourceView: "direct", left: source, right: target });
+  walk.draft.evidence.push({ type: source, node: peer, component: { kind: "body", value: refOf(walk, peer) } },
+    { type: target, node: leaf, component: { kind: "body", value: refOf(walk, leaf) } });
+  return undefined;
 }
 
 function flow(walk: Walk, source: HirNode, from: Slot, to: Slot, role: FlowConstraint["role"], target: SourceNodeRef): void {
