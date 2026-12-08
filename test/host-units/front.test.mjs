@@ -4144,7 +4144,8 @@ test("an object binding's contextual tuple retains the actual nested pattern, no
       ...deps, navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule, maximumCapturedFactsPerModule },
     }, program, module);
     assert.equal(captureSingleModule(front, deps, program, module).kind, "ok", "prepare the real checker cache before exact warm cuts");
-    const exactEdges = 557 + topLevelCallableEndEdges;
+    const initializerErrorGroundLookup = 4;
+    const exactEdges = 557 + initializerErrorGroundLookup + topLevelCallableEndEdges;
     for (const [edges, facts, limit, maximum] of [
       [exactEdges - 1, 394, "front.maximumCapturedEdgesPerModule", exactEdges - 1],
       [exactEdges, 393, "front.maximumCapturedFactsPerModule", 393],

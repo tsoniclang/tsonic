@@ -165,7 +165,22 @@ test("the actual receiverless callable supplies its callback formal without assu
     && edge.dependent.environment.formals[0].kind === "code" && edge.dependent.environment.formals[0].formal === 1), true);
   assert.equal(analyzeHostProgram(input).kind, "ok");
   const unknown = nativeCodeInput(analysisInput(fixture, "sdk-minimal", directSource, ["through"]));
-  assert.throws(() => analyzeHostProgram(unknown), /An open invocation requires the actual disjointness and writable-scope evidence for held storage/);
+  const open = observeAnalysis(() => analyzeHostProgram(unknown));
+  assert.equal(open.result.kind, "ok", open.result.diagnostics[0]?.message);
+  const chapter = open.result.value.modules.find(row => row.module === unknown.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === through.tsonic.body);
+  assert.ok(body);
+  const sourceCall = body.tir.root.statements.nodes.at(-1).expression.left;
+  const call = body.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === sourceCall.id)?.terminator;
+  assert.equal(call?.callee.kind, "indirect");
+  const [argument] = call.arguments;
+  assert.equal(argument.operand.kind, "place");
+  assert.deepEqual(open.result.value.index.types.terms[body.mir.places[argument.operand.place].storage],
+    { kind: "primitive", primitive: "bool" });
+  assert.equal(open.inventory.dependencies.some(edge => edge.reason === "code" && edge.at.body === body.tir.body), false);
+  const summary = open.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.tir.body);
+  assert.equal(summary?.arena.boundaries.some(row => row.kind === "opaque-invocation"
+    && row.at.node.kind === "body" && row.at.node.value.node === sourceCall.id), true);
 });
 
 test("reached code discovery returns the actual sticky stop before opening its typed operands", async tester => {

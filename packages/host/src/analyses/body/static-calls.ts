@@ -1,6 +1,6 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { LogicalCellRow, Summary } from "../../ir-facts/contract.js";
+import type { LogicalCell, LogicalCellRow, Summary } from "../../ir-facts/contract.js";
 import { staticDeclarationKey, staticInitializationCellOf } from "../../ir-facts/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
@@ -17,7 +17,8 @@ export interface StaticCallInventory {
 }
 
 export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, direct: readonly LogicalCellRow[], locationCaptureCount: number,
-  admit: (additional: number, absence: boolean) => DataflowStop | null): DataflowResult<StaticCallInventory> {
+  admit: (additional: number, absence: boolean) => DataflowStop | null,
+  observe: (role: LogicalCell) => void): DataflowResult<StaticCallInventory> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 7);
   if (start !== null) return start;
@@ -44,7 +45,11 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
     for (let index = 0; index < summary.arena.cells.length; index += 1) {
       const cellRead = chargeWork(account, 1);
       if (cellRead !== null) return cellRead;
-      if (summary.arena.cells[index]?.role.kind !== "static") continue;
+      const cell = summary.arena.cells[index];
+      if (cell === undefined) return bodyFrontier("An applied summary must retain each of its completed cells.");
+      const role = cell.role;
+      observe(role);
+      if (role.kind !== "static") continue;
       const staticCell = staticInitializationCellOf(summary, index, account);
       if (staticCell.kind !== "complete") return staticCell;
       if (staticCell.value === null) return bodyFrontier("An applied static cell must retain its actual declaration.");

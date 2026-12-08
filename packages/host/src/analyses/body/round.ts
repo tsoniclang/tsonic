@@ -600,22 +600,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
-    if (!hasHeldCalls) {
-      for (let position = 0; position < summary.arena.cells.length; position += 1) {
-        const read = chargeWork(account, 1);
-        if (read !== null) return read;
-        const cell = requirePresent(summary.arena.cells[position], { owner: "analyses/body", query: null, origin: call.origin,
-          message: "A reached application retains each actual completed cell." });
-        const role = cell.role;
-        if (role.kind !== "projected" || role.anchor.kind !== "held") continue;
-        hasHeldCalls = true;
-        break;
-      }
-    }
     if (imported.value === null) {
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
         (additional, absence) => bounded("maximumRelationalRecordsPerBody",
-          baseRecords + directStatics.length + additional + (hasAbsence || absence ? 1 : 0)));
+          baseRecords + directStatics.length + additional + (hasAbsence || absence ? 1 : 0)),
+        role => { hasHeldCalls ||= role.kind === "projected" && role.anchor.kind === "held"; });
       if (inventory.kind !== "complete") return inventory;
       imported.value = inventory.value;
     }
