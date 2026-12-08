@@ -1,21 +1,21 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   AppliedIteratorCall, ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, ReadyIteratorCalls, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
-import type { BindingScope, BindingVector, MemberInventory, SignatureRequest, TypeEvidence } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
 
 export interface DirectYieldChannels {
-  readonly yielded: TypeEvidence;
-  readonly completion: TypeEvidence;
-  readonly thrown: TypeEvidence;
+  readonly yielded: TyId;
+  readonly completion: TyId;
+  readonly thrown: TyId;
 }
 
 export type Reached =
-  | { readonly kind: "await"; readonly constraint: ProtocolConstraint; readonly origin: Origin; readonly thrown: TypeEvidence;
+  | { readonly kind: "await"; readonly constraint: ProtocolConstraint; readonly origin: Origin; readonly thrown: TyId;
       readonly node: Extract<HirNode, { readonly kind: "AwaitExpression" }>; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly method: BoundMethodCallee | null }

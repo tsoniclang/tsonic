@@ -493,6 +493,78 @@ test("direct generator suspension retains bare yield and the cleanup owed by eac
   });
 });
 
+test("a generator's void completion still transfers through cleanup without manufacturing storage", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function* stream(flag:boolean, item:Native):Generator<Native,void,boolean> {
+      try { yield item; return; } finally { flag=!flag; }
+    }
+  `, true, ["stream"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { tir, mir, instance } = result.value.modules.flatMap(row => row.bodies)
+    .find(row => row.kind === "selected" && row.tir.generator);
+  const { terms } = result.value.index.types;
+  assert.deepEqual(terms[tir.completion], { kind: "intrinsic", intrinsic: "void" });
+  const site = tir.root.statements.nodes[0].tryBlock.statements.nodes[0].expression;
+  const protocol = site.tsonic.protocol.decision;
+  assert.deepEqual([protocol.value, protocol.sent, protocol.completion], [tir.yielded, tir.sent, tir.completion]);
+  const yielding = mir.blocks.find(block => block.terminator.kind === "yield");
+  const term = yielding.terminator;
+  assert.equal(term.tir.node, site.id);
+  assert.equal(mir.places[term.operand.place].storage, tir.yielded);
+  assert.equal(mir.places[term.destination].storage, tir.sent);
+  assert.equal(term.return.destination, null);
+  assert.notEqual(term.return.target, term.resume);
+  assert.equal(mir.locals.some(local => local.storage === tir.completion), false);
+  const resumed = mir.blocks[term.resume].terminator;
+  const closing = mir.blocks[term.return.target].terminator;
+  assert.equal(resumed.kind, "cleanup-enter");
+  assert.equal(closing.kind, "cleanup-enter");
+  assert.equal(resumed.entry, closing.entry);
+  assert.equal(mir.blocks[closing.continuation].terminator.value, null);
+  assert.equal(term.unwind.kind, "carry");
+  const [summary] = bodySummaries(summaries, instance);
+  const edges = await suspensionEdges(mir, summary.key.execution, input.limits.dataflow);
+  const parameter = mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0).id;
+  assert.deepEqual(activeSuspensionRoles(mir, edges, parameter), ["resume", "return", "unwind"]);
+  assert.equal(summary.arena.producers.some(row => row.kind === "suspension-input" && row.channel === "return"), false);
+});
+
+test("await and yield resume a void expression without a value and forward its real departure", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    async function load(flag:boolean):Promise<void> { if(flag) return; throw flag; }
+    export async function wait(flag:boolean):Promise<void> { return await load(flag); }
+    export function* stream(item:Native):Generator<Native,void,void> { return yield item; }
+  `, true, ["wait", "stream"], {}, suspensionLibrary());
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { terms } = result.value.index.types;
+  const selected = result.value.modules.flatMap(row => row.bodies).filter(row => row.kind === "selected");
+  for (const { owner, kind } of [{ owner: "wait", kind: "await" }, { owner: "stream", kind: "yield" }]) {
+    const { tir, mir, instance } = selected.find(row => row.tir.owner.endsWith(";" + owner + "]"));
+    const site = tir.root.statements.nodes[0].expression;
+    const protocol = site.tsonic.protocol.decision;
+    const voidType = tir.completion;
+    assert.deepEqual(terms[voidType], { kind: "intrinsic", intrinsic: "void" });
+    assert.equal(protocol.kind, kind);
+    assert.equal(kind === "await" ? protocol.value : protocol.sent, voidType);
+    const suspension = mir.blocks.find(block => block.terminator.kind === kind).terminator;
+    assert.equal(suspension.tir.node, site.id);
+    assert.equal(suspension.destination, null);
+    const returnOnResume = mir.blocks[suspension.resume].terminator;
+    assert.equal(returnOnResume.kind, "return");
+    assert.equal(returnOnResume.value, null);
+    assert.equal(mir.locals.some(local => local.storage === voidType), false);
+    const [summary] = bodySummaries(summaries, instance);
+    const edges = await suspensionEdges(mir, summary.key.execution, input.limits.dataflow);
+    assert.deepEqual(edges.map(edge => [edge.role, edge.destination]), kind === "await" ? [["resume", null]] : [["resume", null], ["return", null]]);
+    assert.equal(summary.arena.producers.some(row => row.kind === "suspension-input" && row.channel !== "thrown"), false);
+    assert.deepEqual([summary.suspends, summary.returns, summary.unwinds], [true, true, true]);
+  }
+});
+
 test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");

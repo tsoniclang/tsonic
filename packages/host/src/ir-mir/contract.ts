@@ -198,7 +198,7 @@ export type MirUnwind =
   | { readonly kind: "none" };
 
 export interface MirSuspensionReturn {
-  readonly destination: PlaceId;
+  readonly destination: PlaceId | null;
   readonly target: BlockId;
 }
 
@@ -265,11 +265,11 @@ export type MirTerminator = MirSite & (
   | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
   | { readonly kind: "array-start"; readonly place: PlaceId; readonly range: MirOperand | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
-  | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId;
+  | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
-  | { readonly kind: "yield"; readonly operand: MirOperand | null; readonly destination: PlaceId;
+  | { readonly kind: "yield"; readonly operand: MirOperand | null; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly return: MirSuspensionReturn; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
-  | { readonly kind: "delegate"; readonly iterator: MirOperand; readonly destination: PlaceId;
+  | { readonly kind: "delegate"; readonly iterator: MirOperand; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly return: MirSuspensionReturn; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "throw"; readonly operand: MirOperand; readonly unwind: MirUnwind }
   | { readonly kind: "cleanup-enter"; readonly entry: BlockId; readonly continuation: BlockId; readonly transfer: MirCleanupTransfer }

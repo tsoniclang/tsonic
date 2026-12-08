@@ -59,10 +59,10 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   return true;
 }
 
-export function checkVoidConsumer(lowering: Lowering, next: Work, result: TyId, node: NodeHeader): void {
+export function checkVoidConsumer(lowering: Lowering, next: Work, result: TyId, node: NodeHeader, role: "call" | "suspension" = "call"): void {
   if (next.kind !== "discard"
     && (next.kind !== "complete" || next.node.kind === "ThrowStatement" || lowering.body.completion !== result))
-    notLoweredYet("a void call with a value consumer", node.origin);
+    notLoweredYet(`a void ${role} with a value consumer`, node.origin);
 }
 
 export function finishVoidConsumer(lowering: Lowering, next: Work): void {

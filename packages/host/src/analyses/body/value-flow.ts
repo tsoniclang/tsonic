@@ -962,9 +962,10 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         visitMirControlEdges(terminator, { kind: "edges", admit: () => chargeWork(account, 1),
           visit: (role, target, destination) => {
             const origins = role === "resume" ? site.resume : role === "suspension-return" ? site.returned : site.thrown;
-            if (origins === null) return bodyFrontier("A suspension edge cannot borrow another continuation's value.");
-            if (role === "carry") return carry(target, origins, incoming) ? null : accountFailure(account);
+            if (role === "carry") return carry(target, origins ?? bodyFrontier("A suspension unwind requires its actual thrown value."), incoming)
+              ? null : accountFailure(account);
             if (destination === null) return retainEdge(target, incoming) ? null : accountFailure(account);
+            if (origins === null) return bodyFrontier("A suspension edge cannot borrow another continuation's value.");
             const paid = chargeWork(account, state.origins.length + 1) ?? chargeResultEntries(account, state.origins.length + 2);
             if (paid !== null) return paid;
             const local = rootSlot(input.mir, destination, slots);

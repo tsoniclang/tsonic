@@ -53,7 +53,7 @@ export function decideProtocol(deps: RulesDeps, input: ReachedProtocolInput, wor
     const proof = admitTypePublicationStep(work.typeWork, 8);
     if (proof !== null) return refuseTypeConstruction(work.typeWork, proof, context.origin, work.unit);
     const fact = source.tsonic.protocol;
-    const failure = readType(deps.types, thrown.type);
+    const failure = readType(deps.types, thrown);
     if (source.id !== context.occurrence.node || fact.kind !== "available" || fact.value.kind !== "await"
       || fact.value.subject !== source.expression.id || subject?.component.kind !== "body"
       || subject.component.value.body !== context.occurrence.body || subject.component.value.node !== fact.value.subject
@@ -73,7 +73,7 @@ export function decideProtocol(deps: RulesDeps, input: ReachedProtocolInput, wor
     if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, context.origin, work.unit);
     const operands = [subject.type];
     return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "protocol", protocol: "await",
-      asynchronous: true, value: result, completion: result, yielded: null, sent: null, thrown: thrown.type,
+      asynchronous: true, value: result, completion: result, yielded: null, sent: null, thrown,
       steps: [{ role: "await", operation: { kind: "await", route: route.kind }, operands, result }] },
       operands, result, execution: { kind: "suspension" } } });
   }
@@ -82,16 +82,16 @@ export function decideProtocol(deps: RulesDeps, input: ReachedProtocolInput, wor
   if (asynchronous) return notDecidedYet("the selected asynchronous yield operand and its completion", input.context.origin);
   if (yielded === null || completion === null || sent === null || operands.length !== 0)
     return callerDefect("a direct yield must retain the actual yielded, completed and resumed channels", input.context.origin);
-  const unknown = readType(deps.types, thrown.type);
-  const empty = subject === null ? readType(deps.types, yielded.type) : null;
+  const unknown = readType(deps.types, thrown);
+  const empty = subject === null ? readType(deps.types, yielded) : null;
   if (unknown.kind !== "intrinsic" || unknown.intrinsic !== "unknown" || (subject === null
-    ? empty?.kind !== "intrinsic" || empty.intrinsic !== "absence" : subject.type !== yielded.type))
+    ? empty?.kind !== "intrinsic" || empty.intrinsic !== "absence" : subject.type !== yielded))
     return notDecidedYet("a direct yield without its selected operand transport and thrown channel", input.context.origin);
   const retain = admitTypePublicationStep(work.typeWork, 11, 7);
   if (retain !== null) return refuseTypeConstruction(work.typeWork, retain, input.context.origin, work.unit);
   return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "protocol", protocol: "yield", asynchronous,
-    value: yielded.type, yielded: yielded.type, completion: completion.type, sent: sent.type, thrown: thrown.type, steps: [] },
-    operands: subject === null ? [] : [subject.type], result: sent.type, execution: { kind: "suspension" } } });
+    value: yielded, yielded, completion, sent, thrown, steps: [] },
+    operands: subject === null ? [] : [subject.type], result: sent, execution: { kind: "suspension" } } });
 }
 
 export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
@@ -102,7 +102,8 @@ export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
       if (constraint.operands.length !== 0 || (constraint.protocol !== "yield" && constraint.protocol !== "await"
         && (constraint.protocol !== "iterate" || constraint.asynchronous || subject === null)))
         return callerDefect("a protocol contribution must retain its selected operands and result", null);
-      const evidence = positions(deps, input.evidence, subject === null ? [result] : [subject, result], occurrence);
+      const evidence = positions(deps, input.evidence, constraint.protocol === "yield" ? subject === null ? [] : [subject]
+        : subject === null ? [result] : [subject, result], occurrence);
       if (constraint.protocol === "await") {
         const output = variableOf(deps, result, occurrence, group);
         if (!constraint.asynchronous || subject === null || output === null)
@@ -111,8 +112,9 @@ export function protocolScheme(deps: RulesDeps): ProtocolContributionScheme {
         return input.remainingContributions === 0 ? ok([]) : one({ node: occurrence, candidate: null, role: { kind: "protocol" } },
           read === null ? [] : [read], [output], reference);
       }
-      if (evidence.some(value => variableOf(deps, value.value.type, occurrence, group) !== null))
-        return callerDefect("iterator selection uses completed checker types, not open variables", null);
+      if (constraint.protocol === "yield" && variableOf(deps, result, occurrence, group) !== null
+        || evidence.some(value => variableOf(deps, value.value.type, occurrence, group) !== null))
+        return callerDefect("protocol selection uses completed checker types, not open variables", null);
       if (input.remainingContributions === 0) return ok([]);
       return one({ node: occurrence, candidate: null, role: { kind: "protocol" } }, [], [], reference);
     },

@@ -592,10 +592,10 @@ export interface ProtocolInput<Kind extends ProtocolKind = ProtocolKind> {
   readonly asynchronous: boolean;
   readonly subject: TypeEvidence | null;
   readonly operands: readonly TypeEvidence[];
-  readonly completion: TypeEvidence | null;
-  readonly yielded: TypeEvidence | null;
-  readonly sent: TypeEvidence | null;
-  readonly thrown: TypeEvidence;
+  readonly completion: TyId | null;
+  readonly yielded: TyId | null;
+  readonly sent: TyId | null;
+  readonly thrown: TyId;
 }
 
 export type ReachedProtocolInput = ProtocolInput<Exclude<ProtocolKind, "await">>

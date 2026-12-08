@@ -54,7 +54,7 @@ export interface ReachedSuspension {
   readonly term: Event;
   readonly first: number;
   end: number;
-  readonly resume: OriginsId;
+  readonly resume: OriginsId | null;
   readonly returned: OriginsId | null;
   readonly thrown: OriginsId | null;
 }
@@ -106,10 +106,20 @@ export function prepareSuspensions(deps: BodyRoundDeps, input: BodyRoundInput, e
     };
     const resumeRead = chargeWork(account, 1);
     if (resumeRead !== null) return resumeRead;
-    const resume = incoming(term.destination, term.kind === "await" ? "awaited" : "sent");
-    if (typeof resume !== "number") return resume;
-    const returned = term.kind === "await" ? null : chargeWork(account, 1) ?? incoming(term.return.destination, "return");
-    if (returned !== null && typeof returned !== "number") return returned;
+    const destination = term.destination;
+    const resume = destination === null ? null : incoming(destination, term.kind === "await" ? "awaited" : "sent");
+    if (resume !== null && typeof resume !== "number") return resume;
+    let returned: OriginsId | null = null;
+    if (term.kind !== "await") {
+      const returnRead = chargeWork(account, 1);
+      if (returnRead !== null) return returnRead;
+      const destination = term.return.destination;
+      if (destination !== null) {
+        const value = incoming(destination, "return");
+        if (typeof value !== "number") return value;
+        returned = value;
+      }
+    }
     const failure = chargeWork(account, 1);
     if (failure !== null) return failure;
     const unwind = term.unwind.kind;

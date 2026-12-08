@@ -1,6 +1,6 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
@@ -180,7 +180,7 @@ export type SelectionConstraintContext = {
   | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
   | ({ readonly kind: "yield" } & DirectYieldChannels)
-  | { readonly kind: "await"; readonly node: Extract<HirNode, { readonly kind: "AwaitExpression" }>; readonly thrown: TypeEvidence }
+  | { readonly kind: "await"; readonly node: Extract<HirNode, { readonly kind: "AwaitExpression" }>; readonly thrown: TyId }
   | { readonly kind: "construction"; readonly bindings: BindingVector } | { readonly kind: "iteration" } | { readonly kind: "closure" });
 
 export interface GroupConstraints {

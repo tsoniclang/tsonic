@@ -7,6 +7,7 @@ import { unwindToHandler } from "./bindings.js";
 import { finishReturn } from "./control.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, failure, notLoweredYet, siteOf, workNode } from "./model.js";
+import { checkVoidConsumer, finishVoidConsumer } from "./operations.js";
 import { held, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { buildDetachedBlock, enterBlock, newBlock, terminate } from "./state.js";
 
@@ -59,9 +60,12 @@ export function finishSuspension(lowering: Lowering, { node, form, result, input
     return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
   if (!saveBeforeControl(lowering, true, true)) return false;
   const site = siteOf(lowering.body, node);
-  const destination = temporary(lowering, result, site);
-  if (destination === null) return false;
+  const resultType = lowering.typeOf(result);
+  const voidResult = resultType.kind === "intrinsic" && resultType.intrinsic === "void";
+  const destination = voidResult ? null : temporary(lowering, result, site);
+  if (!voidResult && destination === null) return false;
   const consumer = requirePresent(lowering.work.at(-1), failure("a suspension requires its actual continuation", node.origin));
+  if (voidResult) checkVoidConsumer(lowering, consumer, result, node, "suspension");
   const resume = newBlock(lowering.state, siteOf(lowering.body, workNode(consumer)));
   if (resume === null) return false;
   const unwind = unwindToHandler(lowering, node);
@@ -72,16 +76,18 @@ export function finishSuspension(lowering: Lowering, { node, form, result, input
     terminate(lowering.state, { ...site, kind: "await", operand: handle.operand, destination, resume, unwind, step });
   } else {
     const completion = lowering.body.completion;
-    const returned = temporary(lowering, completion, site);
-    if (returned === null) return false;
+    const type = lowering.typeOf(completion);
+    const bare = type.kind === "intrinsic" && type.intrinsic === "void";
+    const returned = bare ? null : temporary(lowering, completion, site);
+    if (!bare && returned === null) return false;
     const target = newBlock(lowering.state, site);
     if (target === null) return false;
-    const type = lowering.typeOf(completion);
     if (!buildDetachedBlock(lowering.state, target, () => finishReturn(lowering, node,
-      type.kind === "intrinsic" && type.intrinsic === "void" ? null : held(returned, completion, site)))) return false;
+      returned === null ? null : held(returned, completion, site)))) return false;
     terminate(lowering.state, { ...site, kind: "yield", operand: source?.operand ?? null, destination, resume, return: { target, destination: returned }, unwind, step });
   }
   enterBlock(lowering.state, resume);
-  pushOperand(lowering, held(destination, result, site));
+  if (destination === null) finishVoidConsumer(lowering, consumer);
+  else pushOperand(lowering, held(destination, result, site));
   return true;
 }

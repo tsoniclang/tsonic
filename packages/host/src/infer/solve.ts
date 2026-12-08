@@ -892,7 +892,7 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
       return { kind: "await", constraint, origin: source.origin, node: source.node, thrown: source.thrown,
         evidence: evidence.slice(offset, offset + 2) };
     if (constraint.kind === "protocol" && source.kind === "yield" && constraint.protocol === "yield")
-      return { kind: "yield", constraint, source, evidence: evidence.slice(offset, offset + (constraint.subject === null ? 1 : 2)) };
+      return { kind: "yield", constraint, source, evidence: evidence.slice(offset, offset + (constraint.subject === null ? 0 : 1)) };
     if (constraint.kind === "closure" && source.kind === "closure")
       return { kind: "closure", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2 + constraint.captures.length) };
     return callerDefect(PORT, "a selection context must have the same role as its constraint");
@@ -982,10 +982,9 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const error = evidence.find(value => value.error !== null)?.error;
       if (error != null) return deps.rules.constraints.protocol.evaluate(input, error);
       const subject = constraint.subject === null ? null : present(evidence[0], "a direct yield operand").value;
-      const sent = present(evidence[subject === null ? 0 : 1], "a direct yield's resumed result").value;
       const selected = deps.rules.protocol({ kind: "yield", context: { occurrence: constraint.occurrence, origin: source.origin,
         bindings: constraint.bindings }, asynchronous: constraint.asynchronous, subject, operands: [], yielded: source.yielded,
-        sent, completion: source.completion, thrown: source.thrown }, { typeWork: deps.typeWork, unit });
+        sent: constraint.result, completion: source.completion, thrown: source.thrown }, { typeWork: deps.typeWork, unit });
       return selected.kind === "refused" ? selected : deps.rules.constraints.protocol.evaluate(input, selected.value);
     }
     case "member": {

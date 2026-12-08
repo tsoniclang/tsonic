@@ -661,9 +661,9 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
     case "protocol": return paidPhase(scan, 9, () => {
       const input = invocation.input;
       const operands = rows(input.operands);
-      return withPlan(optional(input.subject), subject => withPlan(optional(input.completion), completion =>
-        withPlan(optional(input.yielded), yielded => withPlan(optional(input.sent), sent =>
-          withPlan(evidence(() => input.thrown), thrown => {
+      return withPlan(optional(input.subject), subject => withPlan(optionalTypePhase(scan, input.completion), completion =>
+        withPlan(optionalTypePhase(scan, input.yielded), yielded => withPlan(optionalTypePhase(scan, input.sent), sent =>
+          withPlan(typePhase(scan, input.thrown), thrown => {
             const { kind, asynchronous } = input;
             return { kind: "copied", value: image => ({ rule: "protocol", input: {
               context: context(image), kind, asynchronous, subject: subject(image), operands: operands(image),

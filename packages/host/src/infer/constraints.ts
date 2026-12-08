@@ -1745,7 +1745,7 @@ function sourceAwait(walk: Walk, node: Extract<HirNode, { readonly kind: "AwaitE
     return notInferredYet(PORT, "the checked await of its own asynchronous execution", node.origin);
   if (protocol.value.subject !== operand.id)
     return callerDefect(PORT, "an await must retain its own checked operand");
-  const reserve = admitTypePublicationStep(deps.typeWork, 11, 13);
+  const reserve = admitTypePublicationStep(deps.typeWork, 11, 10);
   if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, node.origin, unit);
   const occurrence = refOf(walk, node);
   const component = { kind: "body", value: occurrence } satisfies SourceNodeRef;
@@ -1756,8 +1756,7 @@ function sourceAwait(walk: Walk, node: Extract<HirNode, { readonly kind: "AwaitE
   walk.draft.constraints.push({ kind: "protocol", protocol: "await", occurrence, asynchronous: true,
     subject, operands: [], result, bindings: walk.draft.bindings });
   const unknown = internType(deps.types, { kind: "intrinsic", intrinsic: "unknown" });
-  walk.generation.selectionContexts.push({ kind: "await", occurrence, node, origin: node.origin,
-    thrown: evidenceOf(deps, group, unknown, node, component, null).value });
+  walk.generation.selectionContexts.push({ kind: "await", occurrence, node, origin: node.origin, thrown: unknown });
   walk.typeOf.set(node.id, result);
   return undefined;
 }
@@ -1780,22 +1779,18 @@ function directYield(walk: Walk, node: Extract<HirNode, { readonly kind: "YieldE
   if (site.subject !== (subject?.id ?? null) || site.yielded !== yielded.value.type || site.sent !== sent.value.type
     || site.completion !== completion.value.type)
     return callerDefect(PORT, "a direct yield must belong to its actual operand and owning generator channels");
-  const reserve = admitTypePublicationStep(deps.typeWork, 12, subject === null ? 12 : 19);
+  const reserve = admitTypePublicationStep(deps.typeWork, 12, subject === null ? 5 : 14);
   if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, node.origin, unit);
   const occurrence = refOf(walk, node);
-  const component = { kind: "body", value: occurrence } satisfies SourceNodeRef;
   if (subject !== null) {
     flow(walk, subject, typeAt(walk, subject), site.yielded, "yield", yielded.value.component.root);
     walk.draft.evidence.push({ type: site.yielded, node: subject, component: { kind: "body", value: refOf(walk, subject) } });
   }
-  walk.draft.evidence.push({ type: site.sent, node, component: sent.value.component.root });
   walk.draft.constraints.push({ kind: "protocol", protocol: "yield", occurrence, asynchronous: source.kind === "async-generator",
     subject: subject === null ? null : site.yielded, operands: [], result: site.sent, bindings: walk.draft.bindings });
   const unknown = internType(deps.types, { kind: "intrinsic", intrinsic: "unknown" });
   walk.generation.selectionContexts.push({ kind: "yield", occurrence, origin: node.origin,
-    yielded: evidenceOf(deps, group, site.yielded, node, yielded.value.component.root, null).value,
-    completion: evidenceOf(deps, group, site.completion, node, completion.value.component.root, null).value,
-    thrown: evidenceOf(deps, group, unknown, node, component, null).value });
+    yielded: site.yielded, completion: site.completion, thrown: unknown });
   walk.typeOf.set(node.id, site.sent);
   return undefined;
 }
@@ -1826,7 +1821,8 @@ function returnValue(walk: Walk, expression: Expression<CheckedPhase>): Refusal 
   if (typeof target === "number") {
     let operand = expression;
     while (operand.kind === "ParenthesizedExpression") operand = operand.expression;
-    if (operand.kind === "CallExpression" && operand.tsonic.views.read.kind === "available" && operand.tsonic.views.read.value === target) {
+    if ((operand.kind === "CallExpression" || operand.kind === "AwaitExpression" || operand.kind === "YieldExpression")
+      && operand.tsonic.views.read.kind === "available" && operand.tsonic.views.read.value === target) {
       const completion = readType(walk.generation.deps.types, target);
       if (completion.kind === "intrinsic" && completion.intrinsic === "void") return;
     }
