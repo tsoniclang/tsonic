@@ -9,6 +9,7 @@ import type { ProgramWork } from "./work.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { SpecializationLimits } from "./work-data.js";
 import type { ProgramIndex } from "./data.js";
+export type { MirOperand } from "../ir-mir/contract.js";
 export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
 export type {
