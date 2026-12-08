@@ -40,14 +40,23 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     }
     if (role === "unsafe-context" && decision.operands.length === 1)
       return scheduleCallArguments(lowering, node, transport, signature, list?.nodes);
-    if (role !== "pointer-read" && role !== "pointer-write")
+    if (role !== "pointer-address" && role !== "pointer-read" && role !== "pointer-write")
       return notLoweredYet("a call with a selected operation", node.origin);
-    const read = role === "pointer-read";
-    if (operation.decision.permissionScope === null || decision.operands.length !== (read ? 1 : 2)
+    const unary = role !== "pointer-write";
+    if (operation.decision.permissionScope === null || decision.operands.length !== (unary ? 1 : 2)
       || signature.parameters.length !== decision.operands.length
       || !signature.parameters.every((parameter, position) => parameter.passing === "by-value" && parameter.type === decision.operands[position]))
       return callerDefect("a native memory operation needs its selected formals and the source permission scope", node.origin);
-    lowering.work.push({ kind: "operation", node, operation: operation.decision, form: read ? "unary" : "binary" });
+    lowering.work.push({ kind: "operation", node, operation: operation.decision, form: unary ? "unary" : "binary" });
+    if (role === "pointer-address") {
+      const operand = validateCallArguments(node, transport, signature, list?.nodes);
+      const actual = list?.nodes[0];
+      if (operand.end !== 1 || operand.authoredEnd !== 1 || actual === undefined || actual.kind === "SpreadElement"
+        || transport.parameters[0]?.kind !== "argument")
+        return callerDefect("a native address requires its one actual storage operand without conversion", node.origin);
+      lowering.work.push({ kind: "argument-place", node: actual });
+      return true;
+    }
     return scheduleCallArguments(lowering, node, transport, signature, list?.nodes);
   }
   if ("kind" in application && application.kind === "indirect") {

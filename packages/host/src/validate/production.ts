@@ -1,7 +1,7 @@
 import type { Diagnostic, DiagnosticIdentity, ErrorValue, UnitAnswerPosition, UnitDiagnostic } from "../diag/contract.js";
 import { hostDiagnosticCode, throwInvariant } from "../diag/index.js";
 import type { CheckedPhase, HirNode, SyntaxChild } from "../ir-hir/contract.js";
-import { iterateSyntaxChildEdges } from "../ir-hir/index.js";
+import { iterateSyntaxChildEdges, readWriteRootStorageOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import { tirOperationsOf } from "../ir-tir/index.js";
 import type { FormDiagnostics, FormDiagnosticSite, IndexFormDiagnostics, SafetyDiagnostics } from "./contract.js";
 
@@ -70,22 +70,49 @@ export const checkSafety: SafetyDiagnostics = (deps, body, unit) => {
     if (selected.kind !== "pointer-address" && selected.kind !== "pointer-read"
       && selected.kind !== "pointer-write" && selected.kind !== "pointer-offset") continue;
     const scope = occurrence.operation.permissionScope;
+    let name = "TSONIC_UNSAFE_CONTEXT_REQUIRED";
+    let message = "The selected operation requires an authored unsafe context.";
+    let site = occurrence.origin;
     if (scope !== null) {
       const source = deps.source.nodeOf({ kind: "body", value: { body: body.body, node: scope } });
       const phase = source?.tsonic;
-      if (phase !== null && phase !== undefined && "core" in phase && phase.core.safety.kind === "available"
-        && phase.core.safety.value?.family === "unsafe-context"
-        && (phase.core.safety.value.operation === "expression" || phase.core.safety.value.firstDirectStatement)) continue;
-      return throwInvariant({ owner: "validate", query: null, origin: occurrence.origin,
-        message: "A selected permission scope requires its actual authored unsafe-context association." });
+      if (phase === null || phase === undefined || !("core" in phase) || phase.core.safety.kind !== "available"
+        || phase.core.safety.value?.family !== "unsafe-context"
+        || phase.core.safety.value.operation !== "expression" && !phase.core.safety.value.firstDirectStatement)
+        return throwInvariant({ owner: "validate", query: null, origin: occurrence.origin,
+          message: "A selected permission scope requires its actual authored unsafe-context association." });
+      if (selected.kind !== "pointer-address") continue;
+      const call = deps.source.nodeOf({ kind: "body", value: occurrence.node });
+      const arguments_ = call?.kind === "CallExpression" ? call.arguments : null;
+      const authored = arguments_ !== null && !("kind" in arguments_) && arguments_.nodes.length === 1 ? arguments_.nodes[0] : undefined;
+      const captured = call?.kind === "CallExpression" ? call.tsonic.core.pointerOperation : null;
+      const original = captured?.kind === "available" && captured.value?.family === "typed-location"
+        && captured.value.operation === "address-of" ? captured.value.arguments[0] : null;
+      if (authored === undefined || original?.kind !== "body" || original.value.body !== body.body || original.value.node !== authored.id)
+        return throwInvariant({ owner: "validate", query: null, origin: occurrence.origin,
+          message: "A selected address needs its actual qualified authored operand." });
+      const target = unparenthesizedExpression<CheckedPhase>(authored);
+      if (target.kind === "Identifier" && target.tsonic.role === "value" && target.tsonic.resolution.kind === "local") {
+        const place = authored.kind === "ParenthesizedExpression" ? authored.tsonic.place : target.tsonic.value.place;
+        if (readWriteRootStorageOf(place, target.tsonic.resolution) === occurrence.operation.decision.operands[0]) continue;
+      }
+      site = authored.origin;
+      if (target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression"
+        || target.kind === "Identifier" && target.tsonic.role === "value" && target.tsonic.resolution.kind !== "local") {
+        name = "TSONIC_NATIVE_ADDRESS_PLACE_UNSUPPORTED";
+        message = "Translation of this selected non-local address place is not supported.";
+      } else {
+        name = "TSONIC_NATIVE_ADDRESS_STORAGE_REQUIRED";
+        message = "The selected address operation needs writable storage of its pointee type.";
+      }
     }
-    const code = hostDiagnosticCode("TSONIC_UNSAFE_CONTEXT_REQUIRED");
+    const code = hostDiagnosticCode(name);
     const identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> = { kind: "host", code,
       unit: { request: unit, position: { kind: "source-node", node: { kind: "body", value: occurrence.node } } } };
     const failure: ErrorValue = { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] };
     const diagnostic: Diagnostic = { code: { kind: "host", name: code, rendered: code }, severity: "error",
-      site: { kind: "source", origin: occurrence.origin }, source: "validate", evidence: [],
-      message: "The selected operation requires an authored unsafe context.", arguments: [], related: [], fix: null };
+      site: { kind: "source", origin: site }, source: "validate", evidence: [],
+      message, arguments: [], related: [], fix: null };
     diagnostics.push(diagnostic);
     emissions.push({ identity, diagnostic });
     positions.push({ position: identity.unit.position, error: failure });

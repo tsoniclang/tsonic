@@ -918,7 +918,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const marker = safety.kind === "available" && safety.value?.family === "unsafe-context" ? safety.value : null;
         const memory = constraint.application.captured.pointerOperation;
         const pointer = memory.kind === "available" && memory.value?.family === "typed-location"
-          && (memory.value.operation === "load" || memory.value.operation === "store") ? memory.value : null;
+          && (memory.value.operation === "address-of" || memory.value.operation === "load" || memory.value.operation === "store") ? memory.value : null;
         if (provider.kind !== "available" && pointer === null) return notDecidedYet("the actual selected native provider application law", origin);
         if (provider.kind === "available" && provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
           return callerDefect("a native application must retain its actual selected bodyless provider endpoint", origin);
@@ -998,12 +998,13 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
               operands: expression ? [type] : [], result: type, execution: { kind: "pure" },
             } } };
           } else if (pointer !== null) {
+            const address = pointer.operation === "address-of";
             const read = pointer.operation === "load";
-            const count = read ? 1 : 2;
+            const count = pointer.operation === "store" ? 2 : 1;
             const paid = admitTypePublicationStep(typeWork, 1 + count, 5 + count);
             if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
             const actual = operands.arguments[0];
-            const evidence = actual === undefined ? null : readType(deps.types, actual.value.type);
+            const evidence = address ? readType(deps.types, type) : actual === undefined ? null : readType(deps.types, actual.value.type);
             if (outcome.kind !== "call" || operands.arguments.length !== count || pointer.arguments.length !== count
               || actual === undefined || evidence?.kind !== "pointer"
               || !operands.arguments.every((argument, position) => {
@@ -1014,14 +1015,15 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
               return callerDefect("a native memory operation must retain each actual operand and its selected access mode", origin);
             const applied = readSignature(deps.types, outcome.application.completion.signature);
             const valueType = applied.parameters[1]?.type;
-            const result = readType(deps.types, type);
+            const result = address ? null : readType(deps.types, type);
             if (applied.kind !== "call" || applied.parameters.length !== count || applied.parameters[0]?.type !== actual.value.type
-              || (read ? evidence.pointee !== type : evidence.pointee !== valueType || result.kind !== "intrinsic" || result.intrinsic !== "void"))
+              || (address ? evidence.pointee !== actual.value.type : read ? evidence.pointee !== type
+                : evidence.pointee !== valueType || result?.kind !== "intrinsic" || result.intrinsic !== "void"))
               return callerDefect("a native memory operation must use its selected pointee", origin);
             outcome = { ...outcome, operation: { kind: "decided", decision: {
-              kind: "selected", operation: { kind: read ? "pointer-read" : "pointer-write" },
-              operands: read ? [actual.value.type] : [actual.value.type, evidence.pointee], result: type,
-              execution: { kind: "invocation", failure: "none", writesStorage: !read },
+              kind: "selected", operation: { kind: address ? "pointer-address" : read ? "pointer-read" : "pointer-write" },
+              operands: count === 1 ? [actual.value.type] : [actual.value.type, evidence.pointee], result: type,
+              execution: address ? { kind: "pure" } : { kind: "invocation", failure: "none", writesStorage: !read },
             } } };
           }
         }

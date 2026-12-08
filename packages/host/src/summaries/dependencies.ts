@@ -256,7 +256,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         }
         if (node.kind === "CallExpression" && "operation" in phase && phase.operation?.kind === "decided") {
           const operation = phase.operation.decision.decision.operation;
-          if (operation.kind === "pointer-read" || operation.kind === "pointer-write" || operation.kind === "unsafe-context") {
+          if (operation.kind === "pointer-address" || operation.kind === "pointer-read" || operation.kind === "pointer-write" || operation.kind === "unsafe-context") {
             selectedTarget = true;
             return null;
           }

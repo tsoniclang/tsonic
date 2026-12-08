@@ -4161,8 +4161,8 @@ export interface HirStoragePlace {
   readonly write: CapturedFact<TyId | null>;
 }
 
-export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
-export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
+export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace | null>, resolution: HirResolution) => TyId | null;
+export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace | null>, resolution: HirResolution) => TyId | null;
 export type CheckedMemberKeyOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) => MemberKey | null;
 export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) =>
   { readonly read: TyId | null; readonly write: TyId } | null;

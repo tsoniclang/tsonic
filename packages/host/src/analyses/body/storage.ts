@@ -167,6 +167,7 @@ export function statementOperands(statement: MirStatement): readonly MirOperand[
   if (statement.kind !== "assign") return [];
   const value = statement.value;
   switch (value.kind) {
+    case "address-of": return [];
     case "use": case "unary": case "convert": return [value.operand];
     case "binary": return [value.left, value.right];
     case "closure":

@@ -74,6 +74,59 @@ test("authored block and operand permission lower the actual pointer operations,
   }
 });
 
+test("taking a native address preserves the mutable local and does not evaluate a value copy", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const prefix = `import { grant as permit } from "native:permissions";
+    import { type Ptr, address, store } from "native-memory";
+    export function update(flag:boolean):boolean {
+      permit();
+      let cell:boolean=flag;
+      let saved:Ptr<boolean>;
+      let copy:Ptr<boolean>;
+      saved=address(`;
+  const suffix = `); copy=saved; store(copy,!flag); return cell; }`;
+  const qualify = source => installedMemoryInput(fixture, source, ["update"], permission);
+  const valid = qualify(prefix + "cell" + suffix);
+  const captured = captureSourceBarrier(valid);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const chapter = captured.value.modules.find(row => row.module.module === valid.snapshot.entryPoint);
+  const update = chapter.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === "update");
+  const address = chapter.nodes.find(node => node.kind === "CallExpression" && node.expression.kind === "Identifier" && node.expression.text === "address");
+  const operand = address.arguments.nodes[0];
+  assert.equal(address.tsonic.core.pointerOperation.value.arguments[0].value.node, operand.id);
+  assert.equal(operand.tsonic.value.place.kind, "available");
+  assert.deepEqual(operand.tsonic.value.place.value.base.resolution, operand.tsonic.resolution);
+  const compiled = analyzeHostProgram(valid);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const emitted = compiled.value.modules.find(row => row.module === valid.snapshot.entryPoint).bodies.find(row =>
+    row.kind === "selected" && row.instance.body === update.tsonic.body);
+  const { mir } = emitted;
+  const [materialized] = mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "address-of");
+  assert.equal(materialized.tir.node, address.id);
+  const referenced = mir.locals[mir.places[materialized.value.place].base.local];
+  assert.deepEqual(referenced.source, operand.tsonic.resolution.local);
+  assert.equal(emitted.tir.locals[referenced.source.local].name, "cell");
+  const write = mir.blocks.map(block => block.terminator).find(row => row.kind === "invoke" && row.operation.decision.operation.kind === "pointer-write");
+  const returned = mir.blocks.map(block => block.terminator).find(row => row.kind === "return");
+  assert.equal(write.destination, null);
+  assert.equal(returned.value.place, materialized.value.place);
+  assert.equal(mir.blocks.some(block => block.terminator.callee?.resolution?.decision?.api?.declaration === address.tsonic.core.pointerOperation.value.declaration), false);
+  for (const [source, diagnostics] of [
+    [prefix + "!flag" + suffix, [["TSONIC_NATIVE_ADDRESS_STORAGE_REQUIRED", "!flag"]]],
+    [prefix.replace("let cell", "const cell") + "cell" + suffix, [["TSONIC_NATIVE_ADDRESS_STORAGE_REQUIRED", "cell"]]],
+    [prefix.replace("permit();", "") + "cell" + suffix, [
+      ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "address(cell)"], ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "store(copy,!flag)"],
+    ]],
+  ]) {
+    const refused = analyzeHostProgram(qualify(source));
+    assert.equal(refused.kind, "refused");
+    assert.equal("value" in refused, false);
+    assert.deepEqual([...refused.diagnostics].sort((left, right) => left.site.origin.start - right.site.origin.start)
+      .map(({ code, site }) => [code.rendered, source.slice(site.origin.start, site.origin.start + site.origin.length)]), diagnostics);
+  }
+});
+
 test("a genuine permission cannot authorize a sibling operand or a misplaced block marker", async () => {
   const fixture = await loadFrontFixture();
   const permission = installedUnsafeMarker(fixture);

@@ -1676,7 +1676,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (effectsReady && statement.kind === "assign") {
         const value = statement.value;
         const tuple = value.kind === "aggregate" && value.aggregate.kind === "tuple";
-        if (value.kind !== "use" && value.kind !== "closure" && !tuple && (value.kind !== "unary" && value.kind !== "binary" && value.kind !== "convert"
+        if (value.kind !== "use" && value.kind !== "closure" && value.kind !== "address-of" && !tuple
+          && (value.kind !== "unary" && value.kind !== "binary" && value.kind !== "convert"
           || value.operation.decision.kind !== "selected" || value.operation.decision.execution.kind !== "pure"))
           return bodyFrontier("BodyAnalysis requires the actual selected operation effect and Origins transport.");
         const place: Extract<MirOperand, { readonly kind: "place" }> = { kind: "place", place: statement.place };

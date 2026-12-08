@@ -5,6 +5,7 @@ export function installedMemoryInput(fixture, source, entries, permission = null
   const root = `/project/node_modules/${name}`;
   const registration = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "memory" };
   const declarations = `export interface Ptr<T> { readonly marker:T }
+    export declare function address<T>(storage:T):Ptr<T>;
     export declare function load<T>(pointer:Ptr<T>):T;
     export declare function store<T>(pointer:Ptr<T>, value:T):void;`;
   const base = analysisInput(fixture, "sdk-minimal", source, entries);
@@ -18,6 +19,7 @@ export function installedMemoryInput(fixture, source, entries, permission = null
     semanticModules: [registration] });
   const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["type-marker", "call-marker"],
     exports: [{ kind: "type-marker", exportName: "Ptr", marker: "pointer" },
+      { kind: "call-marker", exportName: "address", marker: "address-of" },
       { kind: "call-marker", exportName: "load", marker: "load" }, { kind: "call-marker", exportName: "store", marker: "store" }] };
   return { ...base, snapshot: permission === null ? snapshot : { ...snapshot,
     contributions: { ...snapshot.contributions, safetyProviders: [permission.role] } }, extensions: fixture.front.createCheckerExtensions([

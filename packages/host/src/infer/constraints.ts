@@ -1640,7 +1640,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     }
     const memory = node.tsonic.core.pointerOperation;
     const pointer = memory.kind === "available" && memory.value?.family === "typed-location"
-      && (memory.value.operation === "load" || memory.value.operation === "store");
+      && (memory.value.operation === "address-of" || memory.value.operation === "load" || memory.value.operation === "store");
     const permissionScope = node.kind === "CallExpression" && pointer
       ? checkedUnsafeScopeOf(walk.draft.body, node, deps.checkedNodeOf,
         (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null) : null;

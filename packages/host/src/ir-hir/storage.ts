@@ -1610,7 +1610,7 @@ export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = (dep
 };
 
 export const writableRootStorageOf: WritableRootStorageOf = (place, resolution) => {
-  if (place.kind !== "available" || place.value.step !== null || place.value.base.kind !== "root"
+  if (place.kind !== "available" || place.value === null || place.value.step !== null || place.value.base.kind !== "root"
     || place.value.write.kind !== "available" || place.value.write.value === null) return null;
   const root = place.value.base.resolution;
   if (resolution.kind === "local" && root.kind === "local") {
@@ -1624,6 +1624,6 @@ export const writableRootStorageOf: WritableRootStorageOf = (place, resolution) 
 
 export const readWriteRootStorageOf: ReadWriteRootStorageOf = (place, resolution) => {
   const selected = writableRootStorageOf(place, resolution);
-  return selected !== null && place.kind === "available" && place.value.read.kind === "available"
+  return selected !== null && place.kind === "available" && place.value !== null && place.value.read.kind === "available"
     && place.value.read.value === selected ? selected : null;
 };

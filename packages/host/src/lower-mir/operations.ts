@@ -7,7 +7,7 @@ import type { TypedOperation } from "../ir-tir/contract.js";
 import { unwindToHandler } from "./bindings.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, failure, notLoweredYet, siteOf, workNode } from "./model.js";
-import { held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { exposeLocal, held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, terminate } from "./state.js";
 
 export function writeOperation(lowering: Lowering, node: NodeHeader, selected: TypedOperation, right: MirOperand, left: MirOperand | null,
@@ -19,10 +19,20 @@ export function writeOperation(lowering: Lowering, node: NodeHeader, selected: T
   const execution = selected.decision.execution;
   const fails = mirInvocationFailureOf(selected);
   if (execution.kind === "pure" && fails === null) {
+    const address = selected.decision.operation.kind === "pointer-address";
+    if (address && (left !== null || to !== null || right.kind !== "place"))
+      return callerDefect("a native address requires its actual operand place", node.origin);
     const result = temporary(lowering, selected.decision.result, site);
     if (result === null) return false;
+    if (address && right.kind === "place") {
+      const place = state.places[right.place];
+      if (place?.base.kind !== "local" || place.storage !== selected.decision.operands[0])
+        return callerDefect("a native address requires its actual selected local storage", node.origin);
+      exposeLocal(lowering, place.base.local);
+    }
     if (!emitStatement(state, { ...site, kind: "assign", place: result,
-      value: to !== null ? { kind: "convert", operation: selected, operand: right, to }
+      value: address && right.kind === "place" ? { kind: "address-of", place: right.place, type: selected.decision.result }
+        : to !== null ? { kind: "convert", operation: selected, operand: right, to }
         : left === null ? { kind: "unary", operation: selected, operand: right }
         : { kind: "binary", operation: selected, left, right }, step: null })) return false;
     pushOperand(lowering, held(result, selected.decision.result, site));

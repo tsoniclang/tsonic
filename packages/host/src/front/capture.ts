@@ -436,6 +436,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly sourcePrimitiveFacts: boolean;
   readonly diagnosticRoots: Map<CheckerDiagnostic, CheckerDiagnosticRef>;
   readonly callCore: Map<NodeId, CallCore>;
+  readonly storage: RawStorageCapture[];
   readonly tables: CaptureTables;
   rootAssignmentAnnotations: Map<Node, Node> | null;
   fieldSelectors: Map<NodeId, RawLayoutSelector> | null;
@@ -7335,6 +7336,11 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
         if (authored === undefined || actual === undefined || admittedTypeUse(scope, authored.occurrence) !== actual)
           return throwInvariant(invariant("The selected pointer operand must be the actual authored argument."));
         args.push(authored.occurrence);
+        if (pointer === "address-of" && position === 0) {
+          const storage = capturedStorage(scope, actual, authored.occurrence, null);
+          if (storage === null) return null;
+          scope.storage.push(storage);
+        }
       }
       const authoredTypes = scope.checked.ast.typeArguments(node);
       if (authoredTypes.length !== fact.typeArguments.length)
@@ -7933,7 +7939,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   if (tree.kind !== "SourceFile") return throwInvariant(invariant("A module's captured tree is not a source file."));
   const queries = checked.getSourceFileQueries(file);
   const scope: CaptureScope = { ...admission, program, file, numericLiterals, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
-    shape: queries.typeShape, ownNodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(),
+    shape: queries.typeShape, ownNodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
       authoredSourceTypes: null, callReads: null, iterations: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
@@ -7963,7 +7969,6 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   let enumQualifiers: Set<NodeId> | null = null;
   const isEnumQualifier = (node: NodeId): boolean => enumQualifiers?.has(node) === true;
   const enums: RawEnum[] = [];
-  const storage: RawStorageCapture[] = [];
   let executingPatterns: Set<Node> | null = null;
   let declarationNameRoot: NodeId | null = null;
   capture: for (const [index, node] of nodes.entries()) {
@@ -8035,7 +8040,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (target && ast.children(targetParent)[0] === targetSyntax) {
         const selected = capturedStorage(scope, node, reference, operator === "KindEqualsToken" ? targetParent : null);
         if (selected === null) break;
-        storage.push(selected);
+        scope.storage.push(selected);
       }
     }
     let numericBindingKey = false;
@@ -8527,7 +8532,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
     providerDeclarations, publicLibraryModule, references, links, exports, bindings,
-    implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage, core,
+    implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage: scope.storage, core,
     checkerDiagnostics, diagnosticCoverage,
   };
   return { kind: "ok", value: raw, diagnostics: checkerDiagnostics };
