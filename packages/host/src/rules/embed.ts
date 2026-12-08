@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerAr
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, sameNativeCallableAbi, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -175,6 +175,11 @@ export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   }
   const source = readType(deps.types, from);
   const target = readType(deps.types, to);
+  if (source.kind === "callable" && target.kind === "callable") {
+    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, to, count => admitTypePublicationStep(work.typeWork, count));
+    if (typeof equivalent !== "boolean") return refuseTypeConstruction(work.typeWork, equivalent, origin, work.unit);
+    if (equivalent) return { kind: "ok", diagnostics: [], value: scalarEmbeddingOf("callable", "value") };
+  }
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);
 }
 

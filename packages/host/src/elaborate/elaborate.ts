@@ -92,11 +92,12 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && source.kind === "intrinsic" && source.intrinsic === "absence";
   const optionalLiteral = embedding.conversion === "optional-integer-literal" && destination.kind === "optional"
     && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
+  const callableView = embedding.conversion === "callable" && source.kind === "callable" && destination.kind === "callable";
   const injection = embedding.conversion === "union-injection"
     && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
       || role === "return" && destination.kind === "optional" && destination.value === from
       && (source.kind === "declared" || source.kind === "shape"));
-  if (!absence && !injection && !optionalLiteral && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  if (!absence && !injection && !optionalLiteral && !callableView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
