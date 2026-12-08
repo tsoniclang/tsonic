@@ -1222,6 +1222,58 @@ test("canonical provider catalogue capture retains exact literals without re-ent
   assert.equal(materializations, before);
 });
 
+test("checked heritage authenticates the terminal of the authored import chain", async () => {
+  const fixture = await loadFrontFixture();
+  const { modules, captured, deps } = fixture.checkedModulesOf({
+    "bases.ts": "export class Base {} export class Other {}",
+    "aliases.ts": 'export { Base as Renamed } from "./bases.js";',
+    "main.ts": 'import { Renamed as Selected } from "./aliases.js"; export class Derived extends Selected {}',
+  });
+  const declarations = modules.flatMap(entry => entry.tree.statements.nodes).filter(node => node.kind === "ClassDeclaration");
+  const definition = name => declarations.find(node => node.name.text === name).tsonic.definition;
+  const derived = declarations.find(node => node.name.text === "Derived");
+  const [heritage] = derived.heritageClauses.nodes[0].types.nodes;
+  const { resolution } = heritage.expression.tsonic;
+  assert.equal(resolution.kind, "binding");
+  assert.deepEqual(heritage.tsonic.declarations, { kind: "available", value: [definition("Base")] });
+  const original = deps.exportsOf(derived.origin.module);
+  const [binding] = original.bindings;
+  assert.deepEqual(binding.occurrence, resolution.occurrence);
+  const changed = { ...original, bindings: [{ ...binding,
+    target: { kind: "available", value: { kind: "declarations", definitions: [definition("Other")] } } }] };
+  const raw = captured.find(entry => entry.module === derived.origin.module).raw;
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const ample = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  const run = (limits, current = original) => {
+    const typeWork = fixture.types.createTypePublicationWork(limits);
+    const reached = [];
+    const lowered = lowerSingleCheckedModule(fixture.front, { ...deps, types: fixture.types.createTypeInterner(), typeWork,
+      exportsOf: module => {
+        reached.push([module, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+        return module === raw.module ? current : deps.exportsOf(module);
+      } }, raw);
+    return { lowered, reached, typeWork };
+  };
+  assert.throws(() => run(ample, changed), /the checked base declaration group and source binding must agree/u);
+  const complete = run(ample);
+  assert.equal(complete.lowered.kind, "ok");
+  const [ownScope, aliasScope, nextScope] = complete.reached;
+  assert.equal(ownScope[0], raw.module);
+  assert.equal(aliasScope[0], raw.module);
+  assert.notEqual(nextScope[0], raw.module);
+  for (const [dimension, maximum, limits] of [
+    ["work", aliasScope[1] - 1, { ...ample, maximumWork: aliasScope[1] - 1 }],
+    ["created-records", aliasScope[2] - 1, { ...ample, maximumCreatedRecords: aliasScope[2] - 1 }],
+  ]) {
+    const stopped = run(limits);
+    assert.equal(stopped.lowered.kind, "refused");
+    const stop = fixture.types.typePublicationRefusalOf(stopped.typeWork);
+    assert.deepEqual(stop, { kind: "resource-limit", dimension, maximum });
+    assert.equal(fixture.types.admitTypePublicationStep(stopped.typeWork, 0) === stop, true);
+    assert.deepEqual(stopped.reached, [ownScope]);
+  }
+});
+
 test("provider overloads supply their own ABI while ordinary captured declarations keep their closed defaults", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

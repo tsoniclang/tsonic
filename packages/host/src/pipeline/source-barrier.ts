@@ -162,10 +162,12 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (result.kind === "refused") return result;
     exported.set(module, result.value);
   }
+  const views = createModuleBindingViews(Array.from(exported.values(), module => module.bindings));
+  const checkedLowering = { ...lowering, checkedBindings: views };
   const checked = new Map<ModuleId, LoweredModule>();
   const modules: SourceModule[] = [];
   for (const [module, captured] of raw) {
-    const result = front.lowerModule(lowering, captured);
+    const result = front.lowerModule(checkedLowering, captured);
     if (result.kind === "refused") return result;
     checked.set(module, result.value);
     const document = documents.get(module);
@@ -450,7 +452,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       }
     }
   }
-  const views = createModuleBindingViews(modules.map(module => module.module.bindings));
   const exportNames = new Map<ModuleId, Map<DefId, DefinitionExport[]>>();
   for (const module of modules) for (const entry of module.module.exports) {
     const resolution = resolveModuleExport(views, entry).target;

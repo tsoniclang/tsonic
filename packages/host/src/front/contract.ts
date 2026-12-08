@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
 import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, ElementAccessExpression, ForOfStatement, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
+import type { CheckedPhase, ElementAccessExpression, ForOfStatement, HirBindingViews, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
@@ -72,6 +72,10 @@ export interface LowerDeps {
   readonly typeExpansion: TypeExpansionLimits;
   readonly typeWork: TypePublicationWork;
   readonly literalCapture: LiteralCaptureLimits;
+}
+
+export interface LowerModuleDeps extends LowerDeps {
+  readonly checkedBindings: HirBindingViews;
 }
 
 
@@ -1001,7 +1005,7 @@ export interface LoweredModule {
 }
 
 export type LowerModule = (
-  deps: LowerDeps,
+  deps: LowerModuleDeps,
   module: RawModule,
 ) => Result<LoweredModule>;
 

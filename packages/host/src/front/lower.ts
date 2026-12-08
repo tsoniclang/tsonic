@@ -4,11 +4,11 @@ import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeI
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
-  shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
+  resolveAdmittedModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
+import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
 import { lowerExportDeclaration } from "./lower-exports.js";
@@ -362,6 +362,7 @@ interface StorageDraft {
 }
 
 interface Lowering extends SuspensionConversion {
+  readonly checkedBindings: Hir.HirBindingViews;
   readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
@@ -806,6 +807,11 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       return paid ?? { kind: "complete", value: [...declarations] };
     },
     resolution: node => resolutionOf(lowering, node, "type"),
+    heritageBindingOf: occurrence => {
+      const resolved = resolveAdmittedModuleBinding(lowering.checkedBindings, occurrence,
+        (work, records) => admitTypePublicationStep(lowering.typeWork, work, records));
+      return resolved.kind === "resource-stop" ? resolved.stop : { kind: "complete", value: resolved.value.target };
+    },
     heritage: node => {
       const stop = admitTypePublicationStep(lowering.typeWork);
       if (stop !== null) return stop;
@@ -2547,7 +2553,7 @@ function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: Re
   return { kind: "complete", value: { families, advertised } };
 }
 
-export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredModule> {
+export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<LoweredModule> {
   const layout = layoutSourceRoles(raw);
   const associations = new Map(raw.callableAssociations.filter(entry => entry.declaration.module === raw.module).map(entry => [entry.declaration.node, entry]));
   const callables = lowerCallableFamilies(deps, raw, associations);
@@ -2612,6 +2618,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
   }
   const lowering: Lowering = {
     suspended: null,
+    checkedBindings: deps.checkedBindings,
     ...conversion, bodyOf: structure.bodyOf, definitionAt, lexicalScopes: structure.lexicalScopes,
     captureParent: structure.captureParent, captures: new Map(),
     enums: new Map(raw.enums.map(row => [row.declaration.node, row])),

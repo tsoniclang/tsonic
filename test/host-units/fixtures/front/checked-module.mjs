@@ -3,6 +3,8 @@
 // composed pipeline import it, so there is one copy of the path. The built modules are imported when loadFrontFixture is called,
 // so a case that measures coverage starts its measurement first.
 import assert from "node:assert/strict";
+import { decodeBodyId, decodeDefId } from "../../../../packages/host/dist/ids/index.js";
+import { createModuleBindingViews } from "../../../../packages/host/dist/ir-hir/index.js";
 import { nativeFactsFixture } from "../native-facts.mjs";
 
 export const topLevelCallableEndEdges = 1 + 2 + 1 + 2 + 2 + 1;
@@ -34,7 +36,20 @@ export function identifySingleModule(front, { module, componentRoots }) {
 }
 
 export function lowerSingleCheckedModule(front, deps, raw) {
-  const result = front.lowerModule(deps, raw);
+  const scopes = new Map();
+  const checkedBindings = { bindingOf: occurrence => {
+    const owner = occurrence.kind === "item" ? occurrence.value.owner : decodeBodyId(occurrence.value.body).value.owner;
+    const { module } = decodeDefId(owner).value;
+    let scope = scopes.get(module);
+    if (scope === undefined) {
+      const exported = deps.exportsOf(module);
+      if (exported === null) return null;
+      scope = createModuleBindingViews([exported.bindings]);
+      scopes.set(module, scope);
+    }
+    return scope.bindingOf(occurrence);
+  } };
+  const result = front.lowerModule({ ...deps, checkedBindings }, raw);
   if (result.kind !== "ok") return result;
   assert.equal(result.value.module.module, raw.module);
   return { ...result, value: result.value.module };

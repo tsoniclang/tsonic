@@ -1,4 +1,4 @@
-import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
+import type { DefId, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
 import type { LiteralTypeValue, TypeParameter } from "../ir-types/contract.js";
@@ -14,6 +14,7 @@ export interface DeclarationLowering {
   readonly core: (node: NodeId) => Hir.HirCoreCapture;
   readonly definitions: ReadonlyMap<NodeId, DefId>;
   readonly resolution: (node: NodeId) => ConversionResult<Hir.HirResolution>;
+  readonly heritageBindingOf: (occurrence: SourceNodeRef) => ConversionResult<Hir.CapturedFact<Hir.HirBindingTarget>>;
   readonly heritage: (node: NodeId) => ConversionResult<Pick<Extract<Hir.CheckedInstantiation, { readonly role: "heritage" }>,
     "type" | "declarations">>;
   readonly memory: (node: NodeId) => Hir.CapturedFact<Hir.HirMemoryLayoutCapture | Hir.HirMemoryFieldCapture | null>;
@@ -502,9 +503,16 @@ export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.I
         if (name.kind !== "complete") return name;
         expression = name.value;
         const resolution = name.value.tsonic.role === "type-name" ? name.value.tsonic.resolution : fail("the actual checked base name role");
-        if (declarations.kind === "available" && (resolution.kind !== "declarations"
-          || declarations.value.some(declaration => !resolution.definitions.includes(declaration))))
-          return fail("the checked base declaration group and source binding must agree");
+        if (declarations.kind === "available") {
+          let terminal = resolution;
+          if (resolution.kind === "binding") {
+            const resolved = context.heritageBindingOf(resolution.occurrence);
+            if (resolved.kind !== "complete") return resolved;
+            terminal = resolved.value.kind === "available" ? resolved.value.value : resolved.value;
+          }
+          if (terminal.kind !== "declarations" || declarations.value.some(declaration => !terminal.definitions.includes(declaration)))
+            return fail("the checked base declaration group and source binding must agree");
+        }
       } else {
         if (source.kind !== "ClassDeclaration" || type.kind !== "unavailable" || type.reason !== "checker-error") return fail("a qualified base");
         expression = context.expression(base.expression);
