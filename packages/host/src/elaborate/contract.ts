@@ -1,9 +1,9 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, ReceiverAccess, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassCallQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ConstraintSet, FlowRole, OverloadResultInput, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
-import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
+import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirBoundReceiver, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
 export interface ElaborateDeps<State> extends HirBindingViews {
   readonly cuts: CheckedTypingCuts;
@@ -19,7 +19,7 @@ export interface ElaborateDeps<State> extends HirBindingViews {
   readonly bodyOf: (body: BodyId) => HirBody | null;
   readonly itemOf: (definition: DefId) => HirNode;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
-  readonly nativeReferenceMethodOf: ((method: DefId, receiver: DefId) => boolean) | null;
+  readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly staticStorageOf: StaticStorageOf;
   readonly enumValueTypeOf: (member: EnumMember<CheckedPhase>) => TyId | null;
@@ -91,7 +91,7 @@ export interface SelectedCallOperands {
 export type SelectedCallTarget =
   | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null; readonly forwarding?: ForwardedFormalResult }
   | { readonly kind: "indirect"; readonly operand: NodeId }
-  | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId }
+  | TirBoundReceiver
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,

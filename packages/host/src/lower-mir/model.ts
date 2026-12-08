@@ -123,6 +123,7 @@ export type Work =
   | { readonly kind: "conditional-false"; readonly node: ConditionalExpression<TypedPhase>; readonly destination: ConditionalDestination;
       readonly exit: BlockId }
   | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "receiver-place"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "declaration"; readonly node: VariableDeclaration<TypedPhase>; readonly lexical: boolean }
   | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
       readonly statics: ClassStaticStep[] | null }

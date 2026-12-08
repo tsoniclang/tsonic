@@ -99,9 +99,15 @@ export type TirRestPart =
   | { readonly kind: "value"; readonly expression: NodeId }
   | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: readonly TyId[] | null };
 
+export interface TirBoundReceiver {
+  readonly kind: "bound-reference" | "bound-place";
+  readonly node: NodeId;
+  readonly carrier: TyId;
+}
+
 export interface TirOrdinaryApplication {
   readonly callee: ResolvedCallee;
-  readonly receiver: CheckedClassCallQualifier | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId } | null;
+  readonly receiver: CheckedClassCallQualifier | TirBoundReceiver | null;
   readonly arguments: readonly TirArgument[];
 }
 

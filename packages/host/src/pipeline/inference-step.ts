@@ -6,7 +6,7 @@ import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedRef
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
-import type { ArtifactBindings, BodyInstance, Signature, SignatureRequest, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, ReceiverAccess, Signature, SignatureRequest, TypeTable } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
@@ -148,7 +148,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (argumentsStop !== null) return argumentsStop;
     const { advertised, api } = candidate;
     let target: SelectedCallTarget = { kind: "ordinary", qualifier: null };
-    let nativeReference = false;
+    let nativeHolding: ReceiverAccess | null = null;
     if (savedReceiver !== null && authored.receiver !== null) {
       const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
       if (paid !== null) return paid;
@@ -165,12 +165,13 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
         if (operand === null || operand.kind === "SuperKeyword")
           return fail("A replayed virtual call requires the actual non-super receiver.");
-        if (term.kind === "declared" && api.role === "api-signature" && deps.nativeReferenceMethodOf !== null) {
+        if (term.kind === "declared" && api.role === "api-signature" && deps.nativeMethodHoldingOf !== null) {
           const authority = chargeWork(account, 2 + api.declaration.length + term.definition.length);
           if (authority !== null) return authority;
-          nativeReference = deps.nativeReferenceMethodOf(api.declaration, term.definition);
+          nativeHolding = deps.nativeMethodHoldingOf(api.declaration, term.definition);
         }
-        target = { kind: term.kind === "array" || nativeReference ? "bound" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
+        target = { kind: term.kind === "array" || nativeHolding === "by-reference" ? "bound-reference"
+          : nativeHolding === "in-place" ? "bound-place" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
     } else {
       let stopped: DataflowStop | null = null;
@@ -204,7 +205,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       } else if (declaration.kind === "FunctionDeclaration") {
         if (savedReceiver !== null) return invalid();
       } else if (declaration.kind === "MethodDeclaration" || declaration.kind === "MethodSignature") {
-        if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual" && !nativeReference) return invalid();
+        if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual" && nativeHolding === null) return invalid();
       } else
         return invalid();
       const metadata = declaration.tsonic;

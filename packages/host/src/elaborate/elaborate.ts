@@ -11,8 +11,8 @@ import { checkedClosedClosureTemplateOf, checkedResultLiteralOf, checkedValueCal
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
-import type { ForwardedFormalResult, TirEnumResolution } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
+import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
@@ -210,14 +210,14 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  if (target.kind === "bound" && (activation !== null || application.api.role !== "api-signature"))
+  if ("carrier" in target && (activation !== null || application.api.role !== "api-signature"))
     return callerDefect("a bound native method retains its actual declared endpoint", origin);
-  const forwarding = target.kind === "bound" ? undefined : target.forwarding;
+  const forwarding = "qualifier" in target ? target.forwarding : undefined;
   if (forwarding !== undefined && activation === null)
     return callerDefect("a forwarding result requires its selected implementation activation", origin);
   return { kind: "ok", diagnostics: [], value: {
     callee: forwarding === undefined || activation === null ? { decision: application, activation } : { decision: application, activation, forwarding },
-    receiver: target.kind === "bound" ? target : target.qualifier, arguments: prepared.value } };
+    receiver: "carrier" in target ? target : target.qualifier, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
@@ -476,9 +476,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: ((RuleOutcome<ApplicationDecision> & { readonly forwarding?: ForwardedFormalResult }) | undefined)[] = [];
-  let classQualifiers: Map<number, Exclude<NonNullable<TirOrdinaryApplication["receiver"]>, { readonly kind: "bound" }>> | null = null;
+  let classQualifiers: Map<number, Exclude<NonNullable<TirOrdinaryApplication["receiver"]>, TirBoundReceiver>> | null = null;
   let receiverCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }
-    | { readonly kind: "bound"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
+    | TirBoundReceiver> | null = null;
   let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   let iterations: Map<number, IteratorDecision> | null = null;
@@ -800,15 +800,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
             return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
           if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
-          let bound = term.kind === "array";
-          const native = deps.nativeReferenceMethodOf;
+          let holding: ReceiverAccess | null = term.kind === "array" ? "by-reference" : null;
+          const native = deps.nativeMethodHoldingOf;
           if (term.kind === "declared" && decision.kind === "call" && decision.application.api.role === "api-signature" && native !== null) {
             const endpoint = decision.application.api.declaration;
             const authority = admitTypePublicationStep(deps.typeWork, 2 + endpoint.length + term.definition.length);
             if (authority !== null) return refuseTypeConstruction(deps.typeWork, authority, origin, unit);
-            bound = native(endpoint, term.definition);
+            holding = native(endpoint, term.definition);
           }
-          (receiverCalls ??= new Map()).set(position, { kind: bound ? "bound" : "virtual", node: operand.id, carrier });
+          (receiverCalls ??= new Map()).set(position, { kind: holding === null ? "virtual" : holding === "in-place" ? "bound-place" : "bound-reference",
+            node: operand.id, carrier });
           calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
           continue;
         }

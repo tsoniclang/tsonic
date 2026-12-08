@@ -192,7 +192,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "tuple-value" ? tupleValue(lowering, next)
           : next.kind === "native-array" ? nativeArray(lowering, next)
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
-        : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
+        : next.kind === "argument-place" || next.kind === "receiver-place" ? argumentPlace(lowering, next.node, next.kind === "receiver-place")
         : next.kind === "call" ? finishCall(lowering, next)
         : next.kind === "hold-call-operand" ? holdCallOperand(lowering, next.node)
         : next.kind === "accessor-receiver" ? finishAccessorReceiver(lowering, next)

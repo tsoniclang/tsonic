@@ -94,11 +94,13 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     if ("kind" in qualifier) {
       const holding = lowering.typeOf(qualifier.carrier);
       if (application.callee.activation !== null || application.callee.decision.api.role !== "api-signature"
-        || holding.kind !== "array" && (holding.kind !== "declared" || holding.facet !== "instance" || holding.extent !== null))
+        || (holding.kind === "array" ? qualifier.kind !== "bound-reference"
+          : holding.kind !== "declared" || holding.facet !== "instance" || holding.extent !== null))
         return callerDefect("a bound native method call needs its actual declared endpoint and carrier", node.origin);
       lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: qualifier.carrier });
       if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
-      lowering.work.push({ kind: "hold-call-operand", node: callee.expression }, { kind: "expression", node: callee.expression });
+      if (qualifier.kind === "bound-place") lowering.work.push({ kind: "receiver-place", node: callee.expression });
+      else lowering.work.push({ kind: "hold-call-operand", node: callee.expression }, { kind: "expression", node: callee.expression });
       return true;
     }
     if (qualifier.sequenceTerminal !== null) {
@@ -277,7 +279,7 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
   return true;
 }
 
-export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>): boolean {
+export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean): boolean {
   let target = node;
   while (target.kind === "ParenthesizedExpression") {
     const wrapper = executingValue(target.tsonic, target.origin);
@@ -302,6 +304,7 @@ export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>):
   if (local === undefined) return callerDefect("a place argument has no local storage in the body", target.origin);
   const place = placeOfLocal(lowering.state, local);
   if (place === null) return false;
+  if (receiver) exposeLocal(lowering, local);
   pushOperand(lowering, held(place, selected.convertedType, siteOf(lowering.body, node)));
   return true;
 }

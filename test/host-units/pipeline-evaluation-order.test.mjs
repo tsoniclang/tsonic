@@ -168,7 +168,7 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   const carrier = result.value.index.types.terms[applied.receiver.carrier];
   assert.equal(carrier.kind, "array");
   assert.deepEqual(result.value.index.types.terms[carrier.element], { kind: "primitive", primitive: "int32" });
-  assert.deepEqual(applied.receiver, { kind: "bound", node: call.expression.expression.id, carrier: applied.receiver.carrier });
+  assert.deepEqual(applied.receiver, { kind: "bound-reference", node: call.expression.expression.id, carrier: applied.receiver.carrier });
   assert.equal(applied.callee.activation, null);
   const mir = structuredClone(grow.mir);
   const operation = mir.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.tir.node === call.id);

@@ -993,10 +993,10 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
         if ("kind" in receiver) {
           const read = inventoryFields(scan, 1);
           if (read !== null) return { kind: "refused", stop: read };
-          const node = receiver.node;
+          const { kind, node } = receiver;
           return withPlan(typePhase(scan, receiver.carrier), carrier => ({ kind: "copied", value: image => {
             const selected = callee(image);
-            return { receiver: { kind: "bound", node, carrier: carrier(image) }, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
+            return { receiver: { kind, node, carrier: carrier(image) }, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
           } }));
         }
       }

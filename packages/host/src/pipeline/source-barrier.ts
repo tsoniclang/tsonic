@@ -9,7 +9,7 @@ import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, res
 import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
 import type { NativeNominalRecord } from "../ir-program/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, ReceiverAccess, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -48,7 +48,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
-  readonly nativeReferenceMethodOf: ((method: DefId, receiver: DefId) => boolean) | null;
+  readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
 
@@ -570,11 +570,11 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
       nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration) ?? null,
-      nativeReferenceMethodOf: nativeNominals === null || nativeSignatures === null ? null : (method, receiver) => {
+      nativeMethodHoldingOf: nativeNominals === null || nativeSignatures === null ? null : (method, receiver) => {
         const carrier = nativeNominals.get(receiver);
         const endpoint = nativeSignatures.get(method);
-        return carrier?.holding === "by-reference" && endpoint !== undefined && endpoint.memberId !== null
-          && endpoint.module === carrier.provider.module && endpoint.exportId === carrier.provider.exportId;
+        return carrier !== undefined && endpoint !== undefined && endpoint.memberId !== null
+          && endpoint.module === carrier.provider.module && endpoint.exportId === carrier.provider.exportId ? carrier.holding : null;
       },
       bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };

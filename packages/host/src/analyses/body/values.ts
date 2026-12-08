@@ -296,6 +296,7 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
     const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
     if (holding.kind !== "complete") return null;
     if (holding.value === "by-reference") return "reference";
+    if (holding.value === "in-place") return "opaque-input";
   }
   if (term.kind === "optional") {
     const domain = optionalValueDomainOf(term, read);

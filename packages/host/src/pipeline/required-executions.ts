@@ -527,12 +527,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
             || self?.kind !== "bound" || self.type !== applied.carrier) return null;
           if (carrier.kind === "array") {
             const element = decision.implementationBindings.classBindings[0];
-            if (element?.kind !== "bound" || element.type !== carrier.element) return null;
+            if (applied.kind !== "bound-reference" || element?.kind !== "bound" || element.type !== carrier.element) return null;
           } else {
-            const native = source.nativeReferenceMethodOf;
+            const native = source.nativeMethodHoldingOf;
             if (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null || native === null
               || self.owner !== carrier.definition || chargeWork(account, 2 + decision.api.declaration.length + carrier.definition.length) !== null
-              || !native(decision.api.declaration, carrier.definition)) return null;
+              || native(decision.api.declaration, carrier.definition) !== (applied.kind === "bound-place" ? "in-place" : "by-reference")) return null;
           }
           callKind = "bound-method";
         }
