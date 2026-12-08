@@ -1,4 +1,4 @@
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { analyzeWithObservations, observationsOf, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { capturedCauses } from "./fixtures/captured-causes.mjs";
@@ -780,11 +780,11 @@ test("field offsets follow the actual containing layout and publish the selected
     export const ordinary = first;
     export const result = offset<Header, boolean>(${aliased ? "second" : "header"}, (record: Header) => record.${selected});`;
   const input = create(source("tag, payload", "payload"));
-  const result = analyzeHostProgram(input);
+  const { result, observations } = analyzeWithObservations(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const module = modules.find(row => row.module === input.snapshot.entryPoint);
-  const [row] = module.bodies.flatMap(body => body.observations?.rows ?? []);
+  const [row] = observationsOf(observations, module.bodies);
   assert.equal(row.operation, "field-offset");
   assert.equal(row.value, 8n);
   assert.notEqual(row.field.metadata.definition, row.layout.metadata.definition);
@@ -792,9 +792,9 @@ test("field offsets follow the actual containing layout and publish the selected
   assert.equal(missing.kind, "refused");
   assert.equal(missing.diagnostics.some(row => row.source === "metadata"
     && row.message === "The checked field selection does not belong to its actual containing value layout."), true);
-  const opposite = analyzeHostProgram(create(source("tag, payload", "tag")));
+  const { result: opposite, observations: oppositeObservations } = analyzeWithObservations(create(source("tag, payload", "tag")));
   assert.equal(opposite.kind, "ok", JSON.stringify(opposite.diagnostics));
-  const [other] = opposite.value.modules.flatMap(chapter => chapter.bodies.flatMap(body => body.observations?.rows ?? []));
+  const [other] = opposite.value.modules.flatMap(chapter => observationsOf(oppositeObservations, chapter.bodies));
   assert.equal(other.value, 0n);
   assert.notEqual(other.field.metadata.definition, row.field.metadata.definition);
   const ambiguous = analyzeHostProgram(create(source("payload, payload", "payload")));
@@ -824,10 +824,10 @@ test("field offsets follow the actual containing layout and publish the selected
   const cut = { stage: "before checked alias root" };
   assert.equal(resolveCheckedLayoutAlias({ ...checked.value.checked, bindingOf: checked.value.bindingOf, admit: () => cut },
     { ...checked.value.checked.bodies.get(leaf.body), get root() { assert.fail("unadmitted alias root"); } }).stop === cut, true);
-  const published = analyzeHostProgram(aliased);
+  const { result: published, observations: aliasObservations } = analyzeWithObservations(aliased);
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
   const aliasModule = published.value.modules.find(row => row.module === aliased.snapshot.entryPoint);
-  const [observed] = aliasModule.bodies.flatMap(body => body.observations?.rows ?? []);
+  const [observed] = observationsOf(aliasObservations, aliasModule.bodies);
   assert.equal(observed.value, 8n);
   assert.deepEqual(observed.field, row.field);
   assert.deepEqual(observed.layout, row.layout);
@@ -846,7 +846,8 @@ test("selected native layout geometry reaches verified Program through the real 
   const dependent = `const inner = ${descriptor("8")}; export const width = measure(${descriptor("measure(inner)")});`;
   for (const [text, expectedLayouts, expectedConstants] of [[named, 1, 3], [inline, 1, 3], [dependent, 2, 6]]) {
     const input = makeInput(text, baseline);
-    const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
+    const { result: { result, observations: observationsByBody }, inventory: resultInventory } =
+      observeAnalysis(() => analyzeWithObservations(input));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const data = index.metadata.find(record => record.kind === "data-layout");
@@ -866,7 +867,7 @@ test("selected native layout geometry reaches verified Program through the real 
       assert.deepEqual(record.value, { type: record.value.type, kind: "floating", bits: 0x4020000000000000n });
     }
     const selected = modules.find(chapter => chapter.module === input.snapshot.entryPoint);
-    const observations = selected.bodies.flatMap(body => body.kind === "selected" ? body.observations.rows : []);
+    const observations = observationsOf(observationsByBody, selected.bodies);
     assert.equal(observations.length, 1);
     assert.deepEqual([observations[0].operation, observations[0].value], ["size", 8n]);
     assert.equal(layouts.some(layout => isDeepStrictEqual(layout.key, observations[0].layout.metadata)
@@ -883,11 +884,12 @@ test("selected native layout geometry reaches verified Program through the real 
     `const descriptor: boolean = ${descriptor("measure(descriptor)")}; export const width = measure(descriptor);`, baseline));
   assert.equal(cycle.kind, "refused");
   assert.deepEqual(cycle.diagnostics.map(row => row.message), ["The constant value depends on its own completion."]);
-  const undemanded = analyzeHostProgram(makeInput(`const descriptor = ${descriptor("7.5")}; export const width = 42;`, baseline));
+  const { result: undemanded, observations: undemandedObservations } =
+    analyzeWithObservations(makeInput(`const descriptor = ${descriptor("7.5")}; export const width = 42;`, baseline));
   assert.equal(undemanded.kind, "ok");
   assert.deepEqual(undemanded.value.index.metadata, []);
   assert.deepEqual(undemanded.value.index.constants, []);
-  assert.equal(undemanded.value.modules.every(chapter => chapter.bodies.every(row => row.kind !== "selected" || row.observations.rows.length === 0)), true);
+  assert.equal(undemanded.value.modules.every(chapter => observationsOf(undemandedObservations, chapter.bodies).length === 0), true);
   const limited = analyzeHostProgram(makeInput(inline, { ...baseline, limits: { ...baseline.limits, evaluation: {
     ...baseline.limits.evaluation, maximumSteps: 0 } } }));
   assert.equal(limited.kind, "refused");
@@ -901,10 +903,9 @@ test("selected native layout geometry reaches verified Program through the real 
 });
 
 test("layout geometry keeps the selected native carrier of an enum operand and its computed result", async () => {
-  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
   const { create } = layoutInput(await loadFrontFixture());
-  const result = analyzeHostProgram(create(`export enum Width { Word = 8, Padded = 16 }
+  const { result, observations } = analyzeWithObservations(create(`export enum Width { Word = 8, Padded = 16 }
     const first = make<boolean>({ datalayout: Abi, bytealignment: 8, fields: [], bytesize: (Width.Word), stride: 8 });
     const second = make<boolean>({ datalayout: Abi, bytealignment: 8, fields: [], bytesize: Width.Word + Width.Word, stride: 16 });
     export const small = measure(first);
@@ -922,7 +923,7 @@ test("layout geometry keeps the selected native carrier of an enum operand and i
   assert.deepEqual(native.map(row => row.value.value.numerator).sort(order), [8n, 16n]);
   assert.ok(native.every(row => row.value.value.denominator === 1n && index.types.terms[row.value.type].primitive === "int64"));
   assert.equal(constants.filter(row => row.value.kind === "floating").length, 4);
-  const observed = modules.flatMap(chapter => chapter.bodies.flatMap(row => row.observations?.rows ?? []));
+  const observed = modules.flatMap(chapter => observationsOf(observations, chapter.bodies));
   assert.deepEqual(observed.map(row => row.value).sort(order), [8n, 16n]);
 });
 
@@ -935,10 +936,11 @@ test("a mixed enum and layout cycle refuses once without publishing partial geom
   const enumOf = target => `export enum Width { Measured = measure(${target}) }`;
   const layout = descriptor("deck", "Width.Measured");
   const observe = "export const size = measure(deck);";
-  const ordinary = analyzeHostProgram(create([descriptor("base", "8"), enumOf("base"), layout, observe].join("\n")));
+  const { result: ordinary, observations } =
+    analyzeWithObservations(create([descriptor("base", "8"), enumOf("base"), layout, observe].join("\n")));
   assert.equal(ordinary.kind, "ok", JSON.stringify(ordinary.diagnostics));
   assert.equal(ordinary.value.index.metadata.filter(row => row.kind === "memory-layout").length, 2);
-  const [load] = ordinary.value.modules.flatMap(chapter => chapter.bodies.flatMap(row => row.observations?.rows ?? []));
+  const [load] = ordinary.value.modules.flatMap(chapter => observationsOf(observations, chapter.bodies));
   assert.equal(load.value, 8n);
   for (const source of [[enumOf("deck"), layout, observe], [layout, enumOf("deck"), observe]]) {
     const result = analyzeHostProgram(create(source.join("\n")));

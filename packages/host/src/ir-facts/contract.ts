@@ -3,7 +3,7 @@ import type {
   BlockId, DefId, KeyData, LayoutId, MemoryFieldId, NodeId, NodeRef,
   PlaceId, ProjectionPathId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, ReferenceArgumentView } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, ReferenceArgumentView } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
@@ -140,12 +140,6 @@ export interface ObservationFact {
   readonly value: bigint;
   readonly bindings: BindingVector;
 }
-
-export interface BodyObservations {
-  readonly instance: BodyInstance;
-  readonly rows: readonly ObservationFact[];
-}
-
 
 export interface ExecutionDispatchSelection {
   readonly target: SummaryKey;

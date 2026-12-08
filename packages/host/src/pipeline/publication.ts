@@ -54,10 +54,8 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         published.push({ kind: "template", instance, tir });
       } else {
         const mir = analysis.mir.get(identity);
-        const observations = analysis.observations.get(identity);
-        if (mir === undefined || observations === undefined)
-          return fail("A selected publication requires its actual lowered MIR and completed observations.");
-        published.push({ kind: "selected", instance, tir, mir, observations });
+        if (mir === undefined) return fail("A selected publication requires its actual lowered MIR.");
+        published.push({ kind: "selected", instance, tir, mir });
       }
       const placed = typed.placedSignatureByKey(identity);
       if (placed === null) return fail("Each published TIR body needs its actual placed signature answer.");

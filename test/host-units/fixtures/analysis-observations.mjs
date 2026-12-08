@@ -1,6 +1,41 @@
+import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+
+export function analyzeWithObservations(request) {
+  const { analyzeHostProgram } = require("../../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = require("../../../packages/host/dist/pipeline/wiring.js");
+  const { instanceKey } = require("../../../packages/host/dist/ir-types/index.js");
+  const { analyzeBodyRound } = pipelineWiring.bodyAnalysis;
+  const observations = new Map();
+  try {
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, input) => analyzeBodyRound({ ...deps,
+      observationOf(account, instance, at) {
+        const result = deps.observationOf(account, instance, at);
+        if (result.kind === "complete" && result.value !== null) {
+          const identity = instanceKey(instance);
+          let rows = observations.get(identity);
+          if (rows === undefined) observations.set(identity, rows = new Map());
+          const previous = rows.get(at.node);
+          assert.equal(previous === undefined || previous === result.value, true);
+          rows.set(at.node, result.value);
+        }
+        return result;
+      },
+    }, input);
+    return { result: analyzeHostProgram(request), observations };
+  } finally {
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = analyzeBodyRound;
+  }
+}
+
+export function observationsOf(observations, bodies) {
+  const { instanceKey } = require("../../../packages/host/dist/ir-types/index.js");
+  return bodies.flatMap(body => body.kind === "selected"
+    ? Array.from(observations.get(instanceKey(body.instance))?.values() ?? []).sort((left, right) => left.node - right.node)
+    : []);
+}
 
 export function bodySummaries(summaries, instance) {
   const { sameInstance } = require("../../../packages/host/dist/ir-types/index.js");

@@ -1,4 +1,4 @@
-import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations.mjs";
+import { analyzeWithObservations, bodySummaries, observationsOf, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Session } from "node:inspector";
@@ -3678,7 +3678,6 @@ test("a module static destination is written only by a returning placed initiali
 test("ready enum constants retain their own scalar carrier while two layouts keep independent geometry", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
-  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { create } = layoutInput(await loadFrontFixture());
@@ -3688,15 +3687,16 @@ test("ready enum constants retain their own scalar carrier while two layouts kee
     export const small = measure(first); export const large = measure(second); export const enumValue = Width.Padded;`);
   const original = pipelineWiring.bodyAnalysis.analyzeBodyRound;
   let observed;
-  let result;
+  let output;
   try {
     pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, input) => {
       const constant = input.mir.constants.find(row => row.value.kind === "constant" && row.value.reference.context === "enum-member");
       if (constant !== undefined) observed = { deps, input, constant };
       return original(deps, input);
     };
-    result = analyzeHostProgram(fixture);
+    output = analyzeWithObservations(fixture);
   } finally { pipelineWiring.bodyAnalysis.analyzeBodyRound = original; }
+  const { result, observations: observationsByBody } = output;
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   assert.ok(observed);
   const { index, modules } = result.value;
@@ -3705,7 +3705,7 @@ test("ready enum constants retain their own scalar carrier while two layouts kee
   const geometry = layouts.map(row => row.layouts[row.root]);
   assert.equal(geometry[0].source, geometry[1].source);
   assert.deepEqual(geometry.map(row => [row.byteSize, row.stride]).sort((left, right) => left[0] < right[0] ? -1 : 1), [[8n, 8n], [16n, 16n]]);
-  const observations = modules.flatMap(chapter => chapter.bodies.flatMap(row => row.observations?.rows ?? []));
+  const observations = modules.flatMap(chapter => observationsOf(observationsByBody, chapter.bodies));
   assert.equal(observations.length, 2);
   for (const observation of observations) {
     const layout = layouts.find(row => row.key.definition === observation.layout.metadata.definition);

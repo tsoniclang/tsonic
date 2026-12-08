@@ -524,7 +524,8 @@ test("Program publishes the actual ready arenas, operations and default entries"
   const identity = instanceKey(caller.instance);
   assert.equal(caller.tir === typed.value.bodies.get(identity), true);
   assert.equal(caller.mir === analyzed.value.mir.get(identity), true);
-  assert.equal(caller.observations === analyzed.value.observations.get(identity), true);
+  assert.equal("observations" in analyzed.value, false);
+  assert.equal("observations" in caller, false);
   const [omitted, supplied] = caller.mir.entries.toSorted((left, right) => left.provided - right.provided);
   assert.deepEqual([omitted.provided, supplied.provided], [1, 2]);
   assert.equal("facts" in caller, false);

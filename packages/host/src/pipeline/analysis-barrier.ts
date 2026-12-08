@@ -5,7 +5,7 @@ import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../di
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import type { BodyObservations, ParameterSlot, Summary,
+import type { ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -36,7 +36,6 @@ function fail(message: string): never {
 
 export interface AnalysisBarrier {
   readonly mir: ReadonlyMap<string, MirBody>;
-  readonly observations: ReadonlyMap<string, BodyObservations>;
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly initialization: ProgramInitialization;
@@ -69,7 +68,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   });
   const table = viewTypes(source.types);
   const mir = new Map<string, MirBody>();
-  const observations = new Map<string, { readonly instance: BodyInstance; readonly rows: ObservationFact[] }>();
+  const observations = new Map<string, ObservationFact[]>();
   let observationDemands: ObservationDemand[] | null = null;
   const summaries = new Map<string, SummaryAnswer>();
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
@@ -205,7 +204,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         (observationDemands ??= []).push({ instance, at: observation.value.occurrence });
       }
     }
-    observations.set(identity, { instance, rows: [] });
+    observations.set(identity, []);
   }
   const staticValues = produceStaticValues(inputs, typed, table, {
     runtime: identity => {
@@ -241,7 +240,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     if (paid !== null) return analysisStop(paid, unit);
     const actual = observations.get(instanceKey(row.instance));
     if (actual === undefined) return fail("A completed observation belongs to its actual selected MIR body.");
-    actual.rows.push(row.observation);
+    actual.push(row.observation);
   }
   const conditionRefusal: CallerRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline",
     limit: "condition alternatives", maximum: inputs.limits.analyses.maximumConditionAlternatives,
@@ -371,10 +370,10 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             if (paid !== null) return paid;
             const selected = observations.get(instanceKey(instance));
             if (selected === undefined || at.body !== instance.body) return { kind: "complete", value: null };
-            for (let index = 0; index < selected.rows.length; index += 1) {
+            for (let index = 0; index < selected.length; index += 1) {
               const read = chargeWork(meter, 1);
               if (read !== null) return read;
-              const row = selected.rows[index];
+              const row = selected[index];
               if (row === undefined) return fail("A completed observation inventory is dense.");
               if (row.node === at.node) return { kind: "complete", value: row };
             }
@@ -748,6 +747,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   if (planGrowth !== null) return analysisStop(planGrowth, unit);
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
-  return { kind: "ok", diagnostics, value: { mir, observations,
+  return { kind: "ok", diagnostics, value: { mir,
     constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization } };
 }

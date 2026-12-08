@@ -13,6 +13,7 @@ import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { layoutInput } from "./fixtures/front/layout-input.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { analyzeWithObservations, observationsOf, observeAnalysis } from "./fixtures/analysis-observations.mjs";
 
 const geometryOf = (word, half) => `import { stride } from "native:layout";
 interface Header { count: ${word}; tag: ${half} }
@@ -166,7 +167,7 @@ test("actual native fields and unsigned layout observations evaluate the authore
       .sort((left, right) => left.carrier < right.carrier ? -1 : 1) };
   const input = { ...baseline, snapshot: { ...baseline.snapshot, nativeFacts, contributions: { ...baseline.snapshot.contributions,
     externalEntries: [{ module: baseline.snapshot.entryPoint, name: "buffer" }] } } };
-  const result = analyzeHostProgram(input);
+  const { result, observations } = analyzeWithObservations(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
@@ -178,17 +179,18 @@ test("actual native fields and unsigned layout observations evaluate the authore
   assert.equal(index.types.signatures[buffer.tir.signature].result, requested);
   assert.deepEqual(index.types.terms[requested].extent, { runtimeBase: "number", length: 4n });
   assert.equal(index.types.terms[index.types.terms[requested].element].primitive, "uint32");
-  const total = chapter.bodies.find(row => row.kind === "selected" && row.observations.rows.length === 3);
+  const total = chapter.bodies.find(row => row.kind === "selected" && observationsOf(observations, [row]).length === 3);
   assert.ok(total);
   const { instance, mir } = total;
+  const totalRows = observationsOf(observations, [total]);
   const type = total.tir.completion;
   assert.deepEqual(index.types.terms[type], { kind: "primitive", primitive: "native-uint" });
-  assert.deepEqual(total.observations.rows.map(row => [row.operation, row.result, row.value]), [
+  assert.deepEqual(totalRows.map(row => [row.operation, row.result, row.value]), [
     ["size", type, 6n], ["size", type, 8n], ["stride", type, 8n],
   ]);
-  assert.deepEqual(total.observations.rows[1].layout.metadata, total.observations.rows[2].layout.metadata);
+  assert.deepEqual(totalRows[1].layout.metadata, totalRows[2].layout.metadata);
   for (const [ordinal, alignment] of [2n, 4n].entries()) {
-    const key = total.observations.rows[ordinal].layout.metadata;
+    const key = totalRows[ordinal].layout.metadata;
     const value = index.metadata.find(row => row.kind === "memory-layout" && row.key.definition === key.definition);
     assert.deepEqual(value.key, key);
     const root = value.layouts[value.root];
@@ -207,7 +209,7 @@ test("actual native fields and unsigned layout observations evaluate the authore
     const answers = step.requests.map(request => {
       assert.equal(request.kind, "observation-value");
       assert.deepEqual(request.instance, instance);
-      const row = total.observations.rows.find(candidate => candidate.node === request.at.node);
+      const row = totalRows.find(candidate => candidate.node === request.at.node);
       assert.ok(row);
       evaluated.push(row.node);
       const position = { kind: "result" };
@@ -216,7 +218,7 @@ test("actual native fields and unsigned layout observations evaluate the authore
     });
     step = resumeEvaluate(deps, step.paused, answers);
   }
-  assert.deepEqual(evaluated, total.observations.rows.map(row => row.node));
+  assert.deepEqual(evaluated, totalRows.map(row => row.node));
   assert.equal(step.value.kind, "ok");
   assert.deepEqual(step.value.value, { kind: "value", value: { kind: "number", type,
     value: { numerator: 22n, denominator: 1n, negativeZero: false } } });
@@ -722,4 +724,3 @@ test("a real early evaluator work cut escapes unchanged without entering geometr
   assert.equal(diagnostic.source, "evaluate");
   assert.deepEqual(diagnostic.arguments, [{ kind: "text", value: "evaluation.maximumSteps" }, { kind: "number", value: 0 }]);
 });
-import { observeAnalysis } from "./fixtures/analysis-observations.mjs";
