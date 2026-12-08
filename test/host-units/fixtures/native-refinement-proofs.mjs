@@ -2,6 +2,7 @@ import { observeAnalysis } from "./analysis-observations.mjs";
 import assert from "node:assert/strict";
 import { createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { checkFormalFieldRequirements } from "./front/analysis-input.mjs";
+import { configurationCost } from "./configuration-cost.mjs";
 
 const limits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 
@@ -35,7 +36,7 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-async function checkWalkthroughLimits(analyze, input, program, work, records) {
+async function checkWalkthroughLimits(analyze, input, program, semanticWork, semanticRecords) {
   const orderingBodies = program.modules.flatMap(module => module.bodies).filter(body =>
     body.tir?.root.kind === "Block" && body.tir.root.statements.nodes.some(statement => statement.kind === "ForStatement"));
   assert.equal(orderingBodies.length, 2);
@@ -49,6 +50,9 @@ async function checkWalkthroughLimits(analyze, input, program, work, records) {
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
+  const capture = configurationCost(input);
+  const work = semanticWork + capture.work;
+  const records = semanticRecords + capture.entries;
   assert.equal(bounded(work, records).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", work - 1, records, work - 1],

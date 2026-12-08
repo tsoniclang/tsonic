@@ -14,6 +14,7 @@ import { checkCompoundStaticAssignment, checkStaticUpdates, checkQualifiedStatic
 import { checkInterruptedModuleInitialization, checkSelectedStaticExposure } from "./fixtures/program-static-exposure.mjs";
 import { checkCallShapedComputedDeclarationName, checkComputedDeclarationNames, checkNestedComputedDeclarationNames, checkParenthesizedComputedDeclarationNames } from "./fixtures/computed-declaration-name.mjs";
 import { checkCommaSequence, checkCoalescingAssignment, checkOptionalEmbedding, checkLabelledTransfers, checkVoidOperand } from "./fixtures/typed-occurrence-witnesses.mjs";
+import { configurationCost } from "./fixtures/configuration-cost.mjs";
 
 const createTypedAccount = input => createDataflowAccount(input.limits.dataflow);
 
@@ -390,8 +391,9 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
   checkFormalFieldRequirements(summaries, 3, 0);
-  const exactWork = 25559;
-  const exactRecords = 6418;
+  const capture = configurationCost(input);
+  const exactWork = 25559 + capture.work;
+  const exactRecords = 6418 + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],
@@ -12392,7 +12394,6 @@ test(`real public AnalyzeHostProgram refuses ${limit} exhaustion without publish
   assert.equal(diagnostic.code.kind, "host");
   assert.equal(diagnostic.code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
   assert.equal(diagnostic.severity, "error");
-  assert.equal(diagnostic.source, limit === "query.maximumRecords" ? "query" : "infer");
-  const reportedLimit = limit === "query.maximumRecords" ? limit : `partition graph ${limit}`;
-  assert.deepEqual(diagnostic.arguments, [{ kind: "text", value: reportedLimit }, { kind: "number", value: 0 }]);
+  assert.equal(diagnostic.source, limit === "query.maximumRecords" ? "query" : "pipeline");
+  assert.deepEqual(diagnostic.arguments, [{ kind: "text", value: limit }, { kind: "number", value: 0 }]);
 });

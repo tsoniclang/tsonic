@@ -3,6 +3,10 @@ import test from "node:test";
 import * as host from "@tsonic/host";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
+import { captureSelection } from "../../packages/host/dist/pipeline/capture-selection.js";
 
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
@@ -80,4 +84,103 @@ test("the Host package prepares source and hands off only the completed selected
       assert.equal(result.diagnostics[0].site.origin.start, text.indexOf("missing"));
     }
   }
+});
+
+test("public Host input capture refuses before the first unpaid configuration pull", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", "export function echo(value:boolean):boolean { return value; }", ["echo"]);
+  for (const compile of [host.analyzeHostProgram, request => host.compilePreparedTarget(request, () => assert.fail("refusal entered receiver"))]) {
+    for (const width of [1, 1024]) {
+      let reads = 0;
+      const fields = Array.from({ length: width }, (_, index) => {
+        const pair = [`option${index}`, "value"];
+        Object.defineProperty(pair, 1, { enumerable: true, get() { reads += 1; return "value"; } });
+        return pair;
+      });
+      const { selection } = input.snapshot;
+      const snapshot = { ...input.snapshot, selection: { ...selection, target: { ...selection.target, options: { kind: "record", fields } } } };
+      for (const dataflow of [{ maximumWork: 0, maximumResultEntries: 1000 }, { maximumWork: 1000, maximumResultEntries: 0 }]) {
+        const result = compile({ ...input, snapshot, limits: { ...input.limits, dataflow } });
+        assert.equal(result.kind, "refused");
+        assert.deepEqual(result.diagnostics.map(row => row.code.rendered), ["TSONIC_COMPILER_RESOURCE_LIMIT"]);
+        assert.equal(reads, 0);
+        assert.equal("value" in result, false);
+      }
+    }
+  }
+});
+
+test("the Host owns the same completed option values through a stack-safe handoff", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", "export function echo(value:boolean):boolean { return value; }", ["echo"]);
+  const leaf = ["original"];
+  let nested = leaf;
+  for (let depth = 0; depth < 4096; depth += 1) nested = [nested];
+  let pulls = 0;
+  const pair = ["deep", nested];
+  Object.defineProperty(pair, 1, { enumerable: true, get() { pulls += 1; return nested; } });
+  const shared = { kind: "record", fields: [["owned", true]] };
+  const options = { kind: "record", fields: [pair, ["left", shared], ["right", shared]] };
+  const { selection } = input.snapshot;
+  const snapshot = { ...input.snapshot, selection: { ...selection, target: { ...selection.target, options } } };
+  const result = host.compilePreparedTarget({ ...input, snapshot }, (_, selected) => {
+    leaf[0] = "changed after capture";
+    let value = selected.fields[0][1];
+    for (let depth = 0; depth <= 4096; depth += 1) {
+      assert.equal(Array.isArray(value), true);
+      value = value[0];
+    }
+    assert.equal(value, "original");
+    assert.deepEqual(selected.fields.slice(1), [["left", shared], ["right", shared]]);
+    return { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
+  });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  assert.equal(pulls, 1);
+  shared.fields.push(["cycle", shared]);
+  const invalid = host.analyzeHostProgram({ ...input, snapshot });
+  assert.equal(invalid.kind, "refused");
+  assert.equal(invalid.diagnostics[0].code.rendered, "TSONIC_PROJECT_SNAPSHOT_INVALID");
+  assert.match(invalid.diagnostics[0].message, /cyclic target options/u);
+});
+
+test("configuration capture pays both resource axes before pulling the next option or native fact", async () => {
+  const fixture = await loadFrontFixture();
+  const { snapshot } = analysisInput(fixture, "sdk-minimal");
+  let meter;
+  const order = [];
+  const read = (label, value) => {
+    const { work, entries } = InvocationAccount.stateOf(meter);
+    order.push({ label, work, entries });
+    return value;
+  };
+  const { selection, nativeFacts } = snapshot;
+  const request = { ...snapshot, selection: { ...selection, target: { ...selection.target,
+    options: { kind: "record", fields: [
+      ["first", "one"],
+      ["second", "two"],
+    ].map(([key, value]) => Object.defineProperty([key, value], 1, { get: () => read(key, value) })) },
+  } }, get nativeFacts() { return read("native facts", nativeFacts); } };
+  meter = createAccount({ maximumWork: 1000000, maximumResultEntries: 1000000 });
+  assert.equal(captureSelection(meter, request).kind, "complete");
+  const { work, entries } = InvocationAccount.stateOf(meter);
+  const paid = order.splice(0);
+  assert.deepEqual(paid.map(row => row.label), ["first", "second", "native facts"]);
+  for (const field of ["work", "entries"]) {
+    for (const { [field]: frontier } of paid) {
+      for (const cap of [frontier - 1, frontier]) {
+        meter = createAccount({
+          maximumWork: field === "work" ? cap : work,
+          maximumResultEntries: field === "entries" ? cap : entries,
+        });
+        const result = captureSelection(meter, request);
+        assert.equal(result.kind, "resource-limit");
+        assert.equal(result.dimension, field === "work" ? "work" : "result-entries");
+        assert.equal(captureSelection(meter, request) === result, true);
+        assert.deepEqual(order.splice(0), paid.filter(row => row[field] <= cap));
+      }
+    }
+  }
+  meter = createAccount({ maximumWork: work, maximumResultEntries: entries });
+  assert.equal(captureSelection(meter, request).kind, "complete");
+  assert.deepEqual(order, paid);
 });
