@@ -84,7 +84,7 @@ export type NativeCarrierOf = (table: TypeTable, type: TyId,
 export type NativeStringConcatenationOf = (table: TypeTable, operands: readonly TyId[],
   typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | "mixed-native-scalar" | "unavailable" | "resource-stop";
 export type OptionalValueDomain =
-  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | NativeIntegerPrimitive; readonly present: TyId;
+  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | "pointer" | NativeIntegerPrimitive; readonly present: TyId;
       readonly category: CategoryEvidence }
   | { readonly kind: "not-optional-value" }
   | { readonly kind: "resource-stop" };

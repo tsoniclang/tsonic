@@ -8,6 +8,7 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { installedMemoryInput, installedUnsafeMarker } from "./fixtures/front/native-memory.mjs";
 import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { effectsOn, walk } from "./fixtures/lower-mir/observe.mjs";
 
 test("checked unsafe marker scope retains the registered provider and its actual source role", async () => {
   const fixture = await loadFrontFixture();
@@ -125,6 +126,79 @@ test("taking a native address preserves the mutable local and does not evaluate 
     assert.deepEqual([...refused.diagnostics].sort((left, right) => left.site.origin.start - right.site.origin.start)
       .map(({ code, site }) => [code.rendered, source.slice(site.origin.start, site.origin.start + site.origin.length)]), diagnostics);
   }
+});
+
+test("a guarded optional native pointer keeps the original location and neither accesses nor authorizes absence", async () => {
+  const fixture = await loadFrontFixture();
+  const permission = installedUnsafeMarker(fixture);
+  const source = `
+    import { grant as permit } from "native:permissions";
+    import { type Ptr, load, store } from "native-memory";
+    export function update(pointer:Ptr<boolean>|undefined, flag:boolean):boolean {
+      permit();
+      if (pointer === undefined) return false;
+      store(pointer, flag);
+      return load(pointer);
+    }
+  `;
+  const inputOf = text => installedMemoryInput(fixture, text, ["update"], permission);
+  const input = inputOf(source);
+  for (const [failure, route] of [["unwind", "escape"], ["abort", "abort"]]) {
+    const target = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, absentAccessFailure: failure } } };
+    const actual = analyzeHostProgram(target);
+    assert.equal(actual.kind, "ok", actual.diagnostics[0]?.message);
+    const chapter = actual.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const { mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    const values = actual.value.index.types.terms;
+    const parameter = mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 0);
+    const optional = values[parameter.storage];
+    assert.equal(optional.kind, "optional");
+    const pointer = values[optional.value];
+    assert.equal(pointer.kind, "pointer");
+    assert.deepEqual(values[pointer.pointee], { kind: "primitive", primitive: "bool" });
+    const terminators = mir.blocks.map(block => block.terminator);
+    const checks = terminators.filter(row => row.kind === "check");
+    const operations = terminators.filter(row => row.kind === "invoke");
+    assert.deepEqual(checks.map(row => row.unwind.kind), [route, route]);
+    assert.deepEqual(operations.map(row => row.operation.decision.operation.kind), ["pointer-write", "pointer-read"]);
+    for (const [index, operation] of operations.entries()) {
+      const place = mir.places[operation.operands[0].place];
+      assert.equal(place.id, checks[index].place);
+      assert.equal(place.storage, optional.value);
+      assert.equal(place.base.projection.kind, "refined");
+      assert.deepEqual(mir.places[place.base.place].base, { kind: "local", local: parameter.id });
+      assert.equal(operation.unwind.kind, "none");
+      assert.equal(operation.operation.permissionScope !== null, true);
+    }
+    const path = absent => effectsOn(walk(mir, { decide: row => row.kind === "switch" ? absent : "normal" }));
+    assert.deepEqual(path(true).map(row => row.kind), []);
+    assert.deepEqual(path(false).map(row => row.kind), ["check", "invoke", "check", "invoke"]);
+  }
+  const unguarded = inputOf(source.replace("if (pointer === undefined) return false;", ""));
+  const deps = { extensions: unguarded.extensions, navigationCapture: unguarded.limits.navigationCapture,
+    literalCapture: unguarded.limits.evaluation };
+  const opened = fixture.front.openCheckedProgram(deps, unguarded.snapshot);
+  assert.equal(opened.kind, "ok", opened.diagnostics[0]?.message);
+  const raw = captureSingleModule(fixture.front, deps, opened.value, unguarded.snapshot.entryPoint);
+  assert.equal(raw.kind, "ok", raw.diagnostics[0]?.message);
+  const rejected = raw.value.calls.filter(row => row.kind === "conditional-candidates");
+  assert.equal(rejected.length, 2);
+  for (const call of rejected) {
+    assert.deepEqual(call.diagnostics.map(row => raw.value.checkerDiagnostics[row.index].code.rendered), ["TS2345"]);
+    assert.equal(raw.value.types.candidates[call.candidates].candidates.every(row =>
+      row.arguments.kind === "unavailable" && row.inferenceContributions.kind === "unavailable"), true);
+  }
+  const captured = captureSourceBarrier(unguarded);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const original = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.checkerDiagnostics;
+  const refused = typeSourceBarrier(unguarded, captured.value, createAccount(unguarded.limits.dataflow));
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused.diagnostics.length, original.length);
+  assert.equal(refused.diagnostics.every((row, index) => row === original[index]), true);
+  const notPermitted = analyzeHostProgram(inputOf(source.replace("permit();", "")));
+  assert.equal(notPermitted.kind, "refused");
+  assert.deepEqual(notPermitted.diagnostics.map(row => row.code.rendered),
+    ["TSONIC_UNSAFE_CONTEXT_REQUIRED", "TSONIC_UNSAFE_CONTEXT_REQUIRED"]);
 });
 
 test("a genuine permission cannot authorize a sibling operand or a misplaced block marker", async () => {

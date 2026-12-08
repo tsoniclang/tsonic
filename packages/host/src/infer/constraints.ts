@@ -2126,17 +2126,21 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
     && name.value.views.read.value !== sourceSlot.value) {
     const { deps, group } = walk.generation;
     const type = readType(deps.types, sourceSlot.value);
-    if (type.kind === "optional" && type.value === name.value.views.read.value && readType(deps.types, type.value).kind === "shape") {
-      const unit = { query: "solutionOf", key: group.id };
-      const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
-      if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, node.origin, unit);
-      const witness = checkedSourceObjectFieldsOf(walk.draft.body, {
-        bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
-        typeOf: type => readType(deps.types, type), admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
-      }).presence(node, "read");
-      const stop = admitTypePublicationStep(deps.typeWork, 0);
-      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
-      if (witness?.storage === sourceSlot.value && witness.present === type.value) return type.value;
+    if (type.kind === "optional" && type.value === name.value.views.read.value) {
+      const present = readType(deps.types, type.value);
+      if (present.kind === "pointer" && name.resolution.kind === "local") return type.value;
+      if (present.kind === "shape") {
+        const unit = { query: "solutionOf", key: group.id };
+        const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
+        if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, node.origin, unit);
+        const witness = checkedSourceObjectFieldsOf(walk.draft.body, {
+          bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
+          typeOf: type => readType(deps.types, type), admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+        }).presence(node, "read");
+        const stop = admitTypePublicationStep(deps.typeWork, 0);
+        if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
+        if (witness?.storage === sourceSlot.value && witness.present === type.value) return type.value;
+      }
     }
   }
   const parameter = parametersOf(walk.generation.parameters, owner).get(reference.local);

@@ -512,7 +512,7 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
         return fail("a base initializer must retain its own checked void result");
     }
   }
-  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, call.lexicalCallee);
+  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, "applicable", call.lexicalCallee);
   if (checked.kind !== "complete") return checked;
   if (mode !== "call") {
     const selection = lowerConstructSelection(conversion, candidate, checked.value.declared, checked.value.instance);
@@ -526,7 +526,7 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
 
 function lowerCandidate(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate,
   contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource,
-  lexical: RawLexicalCallee | null): ConversionResult<LoweredCandidate> {
+  applicability: "applicable" | "rejected", lexical: RawLexicalCallee | null): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
   const slots = verifyAuthoredSlots(conversion, node, candidate);
@@ -542,7 +542,11 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   if (receiver !== null && application.kind !== "call"
     || receiver === null && application.kind === "call" && application.receiverBindings.kind === "class")
     return fail("a call candidate must retain its actual receiver");
-  if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
+  const capturedContributions = candidate.inferenceContributions;
+  if (applicability === "applicable" ? candidate.arguments.kind !== "available" || capturedContributions.kind !== "available"
+    : candidate.arguments.kind !== "unavailable" || candidate.arguments.reason !== "not-provided"
+      || capturedContributions.kind !== "unavailable" || capturedContributions.reason !== "not-provided")
+    return fail("call inference contributions require their actual selected inventory");
   const appliedId = application.signature;
   const applied = raw.types.signatures[appliedId];
   if (applied?.id !== appliedId)
@@ -669,7 +673,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   if (constructing && (instance === null || readSignature(deps.types, selected.value)?.result !== instance))
     return fail("the selected construct signature must retain its actual checked instance result");
   const contributions: Hir.HirInferenceContribution[] = [];
-  if (candidate.inferenceContributions.value.length !== 0) {
+  if (capturedContributions.kind === "available" && capturedContributions.value.length !== 0) {
     const declaredSignature = signatureOf(conversion, originalId);
     if (declaredSignature.kind !== "complete") return declaredSignature;
     const originalSignature = readSignature(deps.types, declaredSignature.value);
@@ -677,7 +681,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     if (qualifiedFormal?.kind !== "item" || qualifiedFormal.value.owner !== definition || qualifiedFormal.value.node !== original.node)
       return fail("an inference contribution requires the actual declared signature's source occurrence");
     const parameters = candidate.arguments.kind === "available" ? candidate.arguments.value : [];
-    for (const contribution of candidate.inferenceContributions.value) {
+    for (const contribution of capturedContributions.value) {
       const origin = contribution.origin;
       const declaration = contribution.declaration;
       const parameter = declaration?.module === original.module ? binders?.get(declaration.node) : undefined;
@@ -849,7 +853,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
     }
     const evidence = verifyRejectedEvidence(conversion, candidate, invocation, candidateRoots);
     if (evidence.kind !== "complete") return evidence;
-    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, null);
+    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, "rejected", null);
     if (selected.kind !== "complete") return selected;
     if (ordinal === 0) receiver = selected.value.receiver;
     else if (receiver !== selected.value.receiver) return fail("a rejected call must retain one actual receiver occurrence");

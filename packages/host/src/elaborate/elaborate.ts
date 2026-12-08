@@ -1455,13 +1455,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (checked.role === "value" && checked.value.views.read.kind === "available") {
       const present = checked.value.views.read.value;
       const view = localPresence(node, storage, present) ?? localClassView(node, storage, present);
-      if (view !== null) {
-        if ("kind" in view)
+      const term = view === null && storage !== present && checked.resolution.kind === "local" ? deps.typeOf(storage) : null;
+      const pointerPresence = term?.kind === "optional" && term.value === present && deps.typeOf(present).kind === "pointer";
+      if (view !== null || pointerPresence) {
+        if (view !== null && "kind" in view)
           return refuseTypeConstruction(deps.typeWork, view, node.origin, { query: "elaborateBody", key: body.body });
         const result = refinementOf(node, storage, present, view);
         if (result.kind === "refused") return result;
         const outcome = result.value;
-        if (outcome.kind !== "decided" || outcome.decision.kind !== ("predicate" in view ? "class-narrowed" : "narrowed"))
+        if (outcome.kind !== "decided" || outcome.decision.kind !== (view !== null && "predicate" in view ? "class-narrowed" : "narrowed"))
           return callerDefect("a qualified local read retains its actual selected narrowing", node.origin);
         names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: "value", narrowing: outcome.decision };
         return;

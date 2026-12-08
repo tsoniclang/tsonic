@@ -117,7 +117,8 @@ export function storageEqualityScheme(deps: RulesDeps): EqualityContributionSche
         const domain = optionalValueDomainOf(readType(deps.types, selected.type), type =>
           (stopped ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
         if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin(), work.unit);
-        native = domain.kind === "optional-value" && (domain.payload === "float64" || isNativeIntegerPrimitive(domain.payload));
+        native = domain.kind === "optional-value" && domain.payload !== "pointer"
+          && (domain.payload === "float64" || isNativeIntegerPrimitive(domain.payload));
         if (native && domain.kind === "optional-value") {
           const retained = admitTypePublicationStep(work.typeWork, 1, 2);
           if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin(), work.unit);

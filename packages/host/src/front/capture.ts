@@ -6519,19 +6519,21 @@ function captureInterfaceCallBindings(scope: CaptureScope, selected: SelectedCal
 }
 
 function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence, invocation: RawNodeRef, original: RawSignatureId,
-  contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
+  applicability: "applicable" | "rejected", contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
   readonly arguments: readonly RawTypeArgument[];
   readonly classOwner: RawNodeRef | null;
   readonly declaringApplication: RawTypeId | null;
   readonly classArguments: readonly RawTypeArgument[];
   readonly contributions: RawFact<readonly RawInferenceContribution[]>;
 } | null {
-  const { application, inferenceContributions } = selected;
+  const { application } = selected;
   const parameters = application.signature.typeParameters;
   const nativeArguments = application.signatureTypeArguments;
   const selectedClass = application.class;
   const constructor = application.kind === "construct" && selectedClass !== undefined;
-  const nativeContributions = inferenceContributions.kind === "available" ? inferenceContributions.contributions : [];
+  const inferenceContributions = applicability === "applicable" ? selected.inferenceContributions : null;
+  const availableContributions = inferenceContributions?.kind === "available" ? inferenceContributions : null;
+  const nativeContributions = availableContributions?.contributions ?? [];
   const ast = scope.checked.ast;
   const declared = application.signatureShape.declaration;
   const originalNodes = declared === undefined ? [] : ast.typeParameters(declared);
@@ -6691,7 +6693,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal });
   }
   return { arguments: arguments_, classOwner, declaringApplication, classArguments,
-    contributions: inferenceContributions.kind === "available" ? available(contributions) : notProvided() };
+    contributions: availableContributions === null ? notProvided() : available(contributions) };
 }
 
 function captureCallOrder(scope: CaptureScope, invocation: RawNodeRef, signatures: readonly (Signature | undefined)[],
@@ -6827,7 +6829,7 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
     if (callee === null) return null;
     const receiver = application.receiver === undefined ? null : requiredCallReference(scope, application.receiver.expression);
     if (receiver === null && application.receiver !== undefined) return null;
-    const binding = captureSelectedBindings(scope, candidate, invocation, original, undefined, null);
+    const binding = captureSelectedBindings(scope, candidate, invocation, original, "rejected", undefined, null);
     if (binding === null) return null;
     const baseClass = base ? baseConstructorOwner(scope, application) : null;
     if (base && baseClass === null) return null;
@@ -7261,7 +7263,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   const original = declarationOrdinal === null ? undefined : declared.order[declarationOrdinal];
   if (declarationOrdinal === null || original === undefined)
     return throwInvariant(invariant("An applicable call must retain its actual selected position in declaration order."));
-  const capturedBindings = captureSelectedBindings(scope, selected, invocation, original, contextual, tupleProjection);
+  const capturedBindings = captureSelectedBindings(scope, selected, invocation, original, "applicable", contextual, tupleProjection);
   if (capturedBindings === null) return null;
   const result = sharedResult ?? rawType(scope, () => withoutTypeCause(info.resultType), component(scope, invocation, null),
     tupleRead !== null && "Kind" in tupleRead ? tupleRead : null, tupleProjection);

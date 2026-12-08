@@ -2251,6 +2251,27 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         && syntax.tsonic.role === "value"
         && syntax.tsonic.narrowing !== null && syntax.tsonic.narrowing.kind !== "identity" && mir.places[place.base.place]?.base.kind === "local") {
         stopped = read({ kind: "place", place: place.base.place }, syntax, assigned, point);
+      } else if (place.base.projection.kind === "refined" && syntax?.kind === "Identifier" && syntax.tsonic.role === "value"
+        && syntax.tsonic.resolution.kind === "local" && syntax.tsonic.narrowing?.kind === "narrowed") {
+        const parent = mir.places[place.base.place];
+        const local = parent?.base.kind === "local" ? mir.locals[parent.base.local] : undefined;
+        const selected = syntax.tsonic.narrowing;
+        const source = syntax.tsonic.resolution.local;
+        if (local?.source?.body !== source.body || local.source.local !== source.local || local.storage !== selected.source
+          || parent?.storage !== selected.source || selected.result !== place.storage
+          || place.base.tir.node !== syntax.id || place.base.tir.body !== tir.body)
+          return bodyFrontier("A narrowed pointer requires its actual local storage and selected present view.");
+        const storage = deps.typeOf(selected.source);
+        const cut = accountFailure(account);
+        if (cut !== null) return cut;
+        if (storage.kind !== "optional" || storage.value !== selected.result)
+          return bodyFrontier("A narrowed pointer requires its actual optional storage and present carrier.");
+        const present = deps.typeOf(selected.result);
+        const refused = accountFailure(account);
+        if (refused !== null) return refused;
+        if (present.kind !== "pointer")
+          return bodyFrontier("A narrowed pointer requires its actual optional storage and present carrier.");
+        stopped = read({ kind: "place", place: place.base.place }, syntax, assigned, point);
       } else return bodyFrontier("A check requires its actual admitted typed receiver and index or selected narrowing.");
       if (stopped !== null) return stopped;
     }

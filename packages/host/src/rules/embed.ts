@@ -115,12 +115,13 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     : source.kind === "literal" && source.value.kind === "string" ? source.base : null;
   const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) ? from : null;
   const integerLiteral = source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
-  if (!absent && boolean === null && number === null && text === null && integer === null && !integerLiteral) return null;
+  if (!absent && source.kind !== "pointer" && boolean === null && number === null && text === null && integer === null && !integerLiteral) return null;
   if (absent && target.kind === "primitive" && target.primitive === "bool") return "incompatible-domain";
   if (target.kind !== "optional") return null;
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
   if (absent) return "absence";
+  if (domain.payload === "pointer") return source.kind === "pointer" && from === domain.present ? "union-injection" : null;
   if (isNativeIntegerPrimitive(domain.payload)) {
     if (integer === domain.present) return "union-injection";
     if (!integerLiteral) return null;
