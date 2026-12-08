@@ -40,8 +40,12 @@ function leaveLocalScopesFrom(lowering: Lowering, start: LocalScope | null, targ
   return true;
 }
 
-export function cleanupEntry(lowering: Lowering, scope: CleanupScope): BlockId | null {
-  scope.entry ??= newBlock(lowering.state, siteOf(lowering.body, scope.block));
+export function cleanupEntry(lowering: Lowering, scope: CleanupScope, node: NodeHeader, transfer: MirCleanupTransfer): BlockId | null {
+  if (scope.kind === "iterator" && transfer === "unwind") {
+    scope.unwindEntry ??= newBlock(lowering.state, siteOf(lowering.body, node));
+    return scope.unwindEntry;
+  }
+  scope.entry ??= newBlock(lowering.state, siteOf(lowering.body, scope.kind === "finally" ? scope.block : node));
   return scope.entry;
 }
 
@@ -55,7 +59,7 @@ export function leaveProtectedScopes(lowering: Lowering, target: ProtectedScope 
     if (cleanup === null) continue;
     if (!leaveLocalScopesFrom(lowering, currentLocals, scope.locals, node)) return false;
     currentLocals = scope.locals;
-    const entry = cleanupEntry(lowering, cleanup);
+    const entry = cleanupEntry(lowering, cleanup, scope.node, scope.phase === "cleanup" ? "control" : transfer);
     if (entry === null) return false;
     const continuation = newBlock(lowering.state, site);
     if (continuation === null) return false;

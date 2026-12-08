@@ -1,18 +1,18 @@
 import type { BlockId, ConstId, PlaceId, TyId } from "../ids/contract.js";
 import type { CaseClause, DefaultClause, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import type { IteratorCallDecision } from "../ir-infer/contract.js";
-import type { IteratorExecutionRole } from "../ir-types/contract.js";
+import type { IteratorExecutionRole, Signature } from "../ir-types/contract.js";
 import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
-import type { MirCallArgument, MirOperand, MirRvalue, MirStatement } from "../ir-mir/contract.js";
+import type { MirCallArgument, MirOperand, MirRvalue, MirStatement, MirUnwind } from "../ir-mir/contract.js";
 import type { ConversionDecision, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { rawValueTypeOf as rawType } from "../ir-tir/index.js";
-import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, LocalScope, LoopContinuation, Lowering, ProtectedScope, SwitchDispatch, SwitchTarget, Work } from "./model.js";
+import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, IteratorProtection, LocalScope, LoopContinuation, Lowering, SwitchDispatch, SwitchTarget, TryProtection, Work } from "./model.js";
 import { callerDefect, executingValue, failure, notLoweredYet, siteOf } from "./model.js";
 import { booleanControl, logicalCondition } from "./condition.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveRead, temporary } from "./operands.js";
 import { beginLocalScope, bindIterationTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals, unwindToHandler } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
-import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
+import { buildDetachedBlock, constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
 
 export function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
   let cleanup = lowering.protection;
@@ -341,7 +341,7 @@ export function endElse(lowering: Lowering, pending: Extract<Work, { readonly ki
 
 export function enterProtected(lowering: Lowering, node: TryStatement<TypedPhase>): boolean {
   const clause = node.catchClause;
-  const cleanup = node.finallyBlock === null ? null : { block: node.finallyBlock, entry: null };
+  const cleanup: TryProtection["cleanup"] = node.finallyBlock === null ? null : { kind: "finally", block: node.finallyBlock, entry: null };
   if (clause === null && cleanup === null) return callerDefect("a protected block requires its selected handler or cleanup", node.origin);
   const locals = lowering.scope;
   let handler: HandlerScope | null = null;
@@ -352,27 +352,27 @@ export function enterProtected(lowering: Lowering, node: TryStatement<TypedPhase
     if (variable !== null && exception === null) return false;
     handler = { block: clause.block, locals: lowering.scope, entry: null, payloadScope, exception };
   }
-  const scope: ProtectedScope = { node, outer: lowering.protection, locals, handler, cleanup, phase: "try", normal: null };
+  const scope: TryProtection = { node, outer: lowering.protection, locals, handler, cleanup, phase: "try", normal: null };
   lowering.work.push({ kind: "protected-end", scope }, { kind: "statement", node: node.tryBlock });
   lowering.protection = scope;
   return true;
 }
 
-function protectedNormal(lowering: Lowering, scope: ProtectedScope): boolean {
+function protectedNormal(lowering: Lowering, scope: TryProtection): boolean {
   const site = siteOf(lowering.body, scope.node);
   const target = scope.normal ?? newBlock(lowering.state, site);
   if (target === null) return false;
   scope.normal = target;
   if (scope.cleanup === null) terminate(lowering.state, { ...site, kind: "goto", target });
   else {
-    const entry = cleanupEntry(lowering, scope.cleanup);
+    const entry = cleanupEntry(lowering, scope.cleanup, scope.node, "control");
     if (entry === null) return false;
     terminate(lowering.state, { ...site, kind: "cleanup-enter", entry, continuation: target, transfer: "control" });
   }
   return true;
 }
 
-function afterProtected(lowering: Lowering, scope: ProtectedScope): boolean {
+function afterProtected(lowering: Lowering, scope: TryProtection): boolean {
   const cleanup = scope.cleanup;
   if (cleanup !== null && cleanup.entry !== null) {
     scope.phase = "cleanup";
@@ -735,12 +735,7 @@ function bindIterationValue(lowering: Lowering, node: ForOfStatement<TypedPhase>
 function iteratorCall(lowering: Lowering, node: ForOfStatement<TypedPhase>, role: IteratorExecutionRole, selection: IteratorCallDecision,
   receiver: PlaceId, scope: LocalScope): PlaceId | null {
   const signature = lowering.signatureOf(selection.signature);
-  const arguments_: MirCallArgument[] = [];
-  for (const formal of signature.parameters) {
-    if (formal.kind === "rest") return notLoweredYet("the selected empty rest backing of an iterator method", node.origin);
-    if (!formal.acceptsOmission) return callerDefect("an iterator method cannot supply a required source argument", node.origin);
-    arguments_.push({ kind: "omitted" });
-  }
+  const arguments_ = iteratorArguments(node, signature.parameters);
   if (!saveBeforeControl(lowering, true, true)) return null;
   const site = siteOf(lowering.body, node);
   const destination = temporary(lowering, signature.result, site);
@@ -752,17 +747,54 @@ function iteratorCall(lowering: Lowering, node: ForOfStatement<TypedPhase>, role
   if (next === null) return null;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return null;
-  terminate(lowering.state, { ...site, kind: "call", callee: { kind: "iterator", role, selection },
+  emitIteratorCall(lowering, node, role, selection, receiver, arguments_, destination, next, unwind);
+  return destination;
+}
+
+function iteratorArguments(node: ForOfStatement<TypedPhase>, parameters: Signature["parameters"]): readonly MirCallArgument[] {
+  const arguments_: MirCallArgument[] = [];
+  for (const formal of parameters) {
+    if (formal.kind === "rest") return notLoweredYet("the selected empty rest backing of an iterator method", node.origin);
+    if (!formal.acceptsOmission) return callerDefect("an iterator method cannot supply a required source argument", node.origin);
+    arguments_.push({ kind: "omitted" });
+  }
+  return arguments_;
+}
+
+function emitIteratorCall(lowering: Lowering, node: ForOfStatement<TypedPhase>, role: IteratorExecutionRole, selection: IteratorCallDecision,
+  receiver: PlaceId, arguments_: readonly MirCallArgument[], destination: PlaceId | null, next: BlockId, unwind: MirUnwind): void {
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call", callee: { kind: "iterator", role, selection },
     receiver: { kind: "place", place: receiver }, arguments: arguments_, destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
-  return destination;
+}
+
+export function endIterator(lowering: Lowering, scope: IteratorProtection): boolean {
+  const { cleanup, node } = scope;
+  const { state, body } = lowering;
+  if (lowering.protection !== scope) return callerDefect("iterator departure needs its own active protection", node.origin);
+  const site = siteOf(body, node);
+  const close = (entry: BlockId | null, pendingThrow: boolean): boolean => entry === null || buildDetachedBlock(state, entry, () => {
+    const arguments_ = iteratorArguments(node, lowering.signatureOf(cleanup.close.signature).parameters);
+    if (!saveBeforeControl(lowering, true, true)) return false;
+    const next = newBlock(state, site);
+    if (next === null) return false;
+    const unwind = pendingThrow ? { kind: "handler", target: next, exception: null } satisfies MirUnwind : unwindToHandler(lowering, node);
+    if (unwind === null) return false;
+    emitIteratorCall(lowering, node, "close", cleanup.close, cleanup.receiver, arguments_, null, next, unwind);
+    terminate(state, { ...site, kind: "cleanup-resume", entry });
+    return true;
+  });
+  scope.phase = "cleanup";
+  const completed = close(cleanup.entry, false) && close(cleanup.unwindEntry, true);
+  lowering.protection = scope.outer;
+  return completed;
 }
 
 function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>, initializer: VariableDeclarationList<TypedPhase>,
   declaration: VariableDeclaration<TypedPhase>): boolean {
   const plan = node.tsonic;
   if (plan.role !== "iterator") return callerDefect("a protocol loop requires its selected calls", node.origin);
-  if (plan.calls.close !== null) return notLoweredYet("the selected iterator close obligation on departures", node.origin);
+  if (plan.calls.close?.optional === true) return notLoweredYet("the selected optional iterator close presence", node.origin);
   const [arm] = plan.results;
   if (plan.results.length !== 1 || arm === undefined) return notLoweredYet("the selected iterator result alternative control", node.origin);
   const source = popOperand(lowering, failure("an iterator has no evaluated iterable", node.origin));
@@ -775,7 +807,11 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
   if (cursor === null) return false;
   const head = state.current?.id;
   if (head === undefined) return callerDefect("a successful iterator acquisition requires its normal successor", node.origin);
-  const loop = placeLoop(lowering, node, { head, update: null, locals: scope, protection: lowering.protection });
+  const close: IteratorProtection | null = plan.calls.close === null ? null : {
+    node, outer: lowering.protection, locals: scope, handler: null, phase: "try",
+    cleanup: { kind: "iterator", close: plan.calls.close.call, receiver: cursor, entry: null, unwindEntry: null },
+  };
+  const loop = placeLoop(lowering, node, { head, update: null, locals: scope, protection: close ?? lowering.protection });
   const bodyScope = beginLocalScope(lowering);
   const result = iteratorCall(lowering, node, "next", plan.calls.next, cursor, bodyScope);
   if (result === null) return false;
@@ -817,8 +853,12 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
   }
   if (arm.value === null) return callerDefect("a continuing iterator alternative must select its actual value", node.origin);
   const value = memberPlace("value");
-  if (value === null || !bindIterationValue(lowering, node, initializer, declaration, bodyScope, arm.value.type, value, plan.storage, plan.conversion)) return false;
-  lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
+  if (value === null) return false;
+  if (close !== null) lowering.protection = close;
+  if (!bindIterationValue(lowering, node, initializer, declaration, bodyScope, arm.value.type, value, plan.storage, plan.conversion)) return false;
+  lowering.work.push({ kind: "scope-end", node, scope });
+  if (close !== null) lowering.work.push({ kind: "iterator-end", scope: close });
+  lowering.work.push({ kind: "for-end", node, scope: loop.scope, previous: loop.previous },
     { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });
   return true;
 }

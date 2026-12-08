@@ -3,7 +3,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
-import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
+import type { IndexDecision, IteratorCallDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
 import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -163,6 +163,7 @@ export type Work =
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }
   | { readonly kind: "for-of"; readonly node: ForOfStatement<TypedPhase> }
+  | { readonly kind: "iterator-end"; readonly scope: IteratorProtection }
   | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | Discard
@@ -173,9 +174,9 @@ export type Work =
   | ({ readonly kind: "switch-clause"; readonly position: number } & SwitchDispatch)
   | { readonly kind: "if-then-end"; readonly node: IfStatement<TypedPhase>; readonly otherwise: BlockId; readonly exit: BlockId | null }
   | { readonly kind: "if-else-end"; readonly node: IfStatement<TypedPhase>; readonly exit: BlockId | null }
-  | { readonly kind: "protected-end"; readonly scope: ProtectedScope }
-  | { readonly kind: "handler-end"; readonly scope: ProtectedScope }
-  | { readonly kind: "cleanup-end"; readonly scope: ProtectedScope; readonly entry: BlockId }
+  | { readonly kind: "protected-end"; readonly scope: TryProtection }
+  | { readonly kind: "handler-end"; readonly scope: TryProtection }
+  | { readonly kind: "cleanup-end"; readonly scope: TryProtection; readonly entry: BlockId }
   | { readonly kind: "while-end"; readonly node: WhileStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | { readonly kind: "do-end"; readonly node: DoStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined; readonly condition: NonNullable<LoopContinuation["update"]> }
   | ConditionConsumer
@@ -216,7 +217,7 @@ export interface ConditionFinish {
 
 export function workNode(work: Work): NodeHeader {
   switch (work.kind) {
-    case "protected-end": case "handler-end": case "cleanup-end": return work.scope.node;
+    case "protected-end": case "handler-end": case "cleanup-end": case "iterator-end": return work.scope.node;
     default: return work.node;
   }
 }
@@ -259,20 +260,43 @@ export interface HandlerScope {
   entry: BlockId | null;
 }
 
-export interface CleanupScope {
+interface FinallyCleanup {
+  readonly kind: "finally";
   readonly block: Block<TypedPhase>;
   entry: BlockId | null;
 }
 
-export interface ProtectedScope {
-  readonly node: TryStatement<TypedPhase>;
+interface IteratorCleanup {
+  readonly kind: "iterator";
+  readonly close: IteratorCallDecision;
+  readonly receiver: PlaceId;
+  entry: BlockId | null;
+  unwindEntry: BlockId | null;
+}
+
+export type CleanupScope = FinallyCleanup | IteratorCleanup;
+
+interface Protection {
   readonly outer: ProtectedScope | null;
   readonly locals: LocalScope | null;
-  readonly handler: HandlerScope | null;
-  readonly cleanup: CleanupScope | null;
   phase: "try" | "catch" | "cleanup";
+}
+
+export interface TryProtection extends Protection {
+  readonly node: TryStatement<TypedPhase>;
+  readonly handler: HandlerScope | null;
+  readonly cleanup: FinallyCleanup | null;
   normal: BlockId | null;
 }
+
+export interface IteratorProtection extends Protection {
+  readonly node: ForOfStatement<TypedPhase>;
+  readonly handler: null;
+  readonly cleanup: IteratorCleanup;
+  phase: "try" | "cleanup";
+}
+
+export type ProtectedScope = TryProtection | IteratorProtection;
 
 export interface LoopContinuation {
   readonly head: BlockId;

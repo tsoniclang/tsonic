@@ -6476,6 +6476,101 @@ test("a synchronous iterator's dynamic done bypasses value and a continue repeat
   assert.equal(successor(testItem.otherwise).target, completed.target);
 });
 
+test("required iterator close preserves the existing throw but replaces a pending return on close failure", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  for (const [departure, pendingThrow] of [["return item;", false], ["throw original;", true]]) {
+    const input = analysisInput(fixture, "es2024", `
+      class Step { get done():boolean { return false; } get value():boolean { return true; } }
+      class Cursor { next():Step { return new Step(); } return():Step { throw "close failed"; } }
+      class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+      export function run(original:string):boolean {
+        const stream = new Stream();
+        for (const item of stream) { ${departure} }
+        return false;
+      }`, ["run"]);
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const loop = selected.tir.root.statements.nodes.find(row => row.kind === "ForOfStatement");
+    const { blocks } = selected.mir;
+    const calls = blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+    const acquire = calls.find(row => row.callee.role === "acquire");
+    const [close] = calls.filter(row => row.callee.role === "close");
+    assert.deepEqual(close.receiver, { kind: "place", place: acquire.destination });
+    assert.equal(close.destination, null);
+    assert.equal(close.tir.node, loop.id);
+    assert.equal(close.callee.selection.endpoint.declaration, loop.tsonic.calls.close.call.endpoint.declaration);
+    const completion = blocks[close.next].terminator;
+    assert.equal(completion.kind, "cleanup-resume");
+    const entered = blocks.map(block => block.terminator).find(row => row.kind === "cleanup-enter" && row.entry === completion.entry);
+    assert.equal(entered.transfer, pendingThrow ? "unwind" : "control");
+    assert.equal(blocks[completion.entry].terminator === close, true);
+    assert.equal(close.unwind.kind, pendingThrow ? "handler" : "carry");
+    assert.equal(close.unwind.target === close.next, pendingThrow);
+    const [summary] = bodySummaries(summaries, selected.instance);
+    assert.equal(summary.unwinds, true);
+    const origins = summary.arena.origins[summary.thrown].producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer]);
+    assert.equal(origins.length, 1);
+    const [thrown] = origins;
+    if (pendingThrow) assert.deepEqual([thrown.kind, thrown.index], ["parameter", 0]);
+    else assert.deepEqual([thrown.kind, thrown.exit, thrown.callee.role, thrown.callee.definition],
+      ["immutable-call-result", "unwind", "close", close.callee.selection.endpoint.declaration]);
+  }
+});
+
+test("required iterator close crosses precisely the loop boundaries named by break and continue", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Step { get done():boolean { return false; } get value():boolean { return true; } }
+    class Cursor { next():Step { return new Step(); } return():Step { return new Step(); } }
+    class Stream { [Symbol.iterator]():Cursor { return new Cursor(); } }
+    export function run(leave:boolean):boolean {
+      const stream = new Stream();
+      outer: for (const first of stream) {
+        for (const second of stream) { if (leave) break outer; continue outer; }
+      }
+      return leave;
+    }`;
+  const base = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  const input = { ...base, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    externalEntries: base.snapshot.contributions.externalEntries,
+    libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]),
+  }) };
+  const compiled = analyzeHostProgram(input);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const chapter = compiled.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const outer = selected.tir.root.statements.nodes.find(row => row.kind === "LabeledStatement").statement;
+  const [inner] = outer.statement.statements.nodes;
+  const [branch, continued] = inner.statement.statements.nodes;
+  const { blocks } = selected.mir;
+  const calls = blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+  for (const [departure, known] of [[branch.thenStatement, [inner.id, outer.id]], [continued, [inner.id]]]) {
+    const enters = blocks.map(block => block.terminator).filter(row => row.kind === "cleanup-enter" && row.tir.node === departure.id);
+    assert.equal(enters.length, known.length);
+    assert.equal(enters.every(row => row.transfer === "control"), true);
+    let next = enters.find(row => !enters.some(parent => blocks[parent.continuation].terminator === row));
+    const closed = [];
+    while (next.kind === "cleanup-enter") {
+      assert.ok(closed.length < known.length);
+      const call = blocks[next.entry].terminator;
+      assert.equal(call.callee.role, "close");
+      const own = calls.find(row => row.tir.node === call.tir.node && row.callee.role === "acquire");
+      assert.deepEqual(call.receiver, { kind: "place", place: own.destination });
+      closed.push(call.tir.node);
+      next = blocks[next.continuation].terminator;
+    }
+    assert.deepEqual(closed, known);
+    assert.equal(next.kind, "goto");
+    if (departure === continued) assert.equal(blocks[next.target].terminator.callee.role, "next");
+  }
+});
+
 test("iterator dependencies belong to the loop, its acquired receiver and the actual per-role execution", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
