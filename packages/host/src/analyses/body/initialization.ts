@@ -7,7 +7,7 @@ import { boundProducerId } from "../../ids/index.js";
 import type { BoundProducerRef, FieldInputSubject, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, MirPoint, RelationalArena, RelationalOwner, Summary, SummaryApplicationInput } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
-import type { Execution } from "../../ir-types/contract.js";
+import type { Execution, HandleActivation } from "../../ir-types/contract.js";
 import { executionKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundResult } from "./contract.js";
 import { bodyFrontier, readLocal } from "./places.js";
@@ -260,6 +260,7 @@ export function recordInitializationPoint(deps: BodyRoundDeps, points: Initializ
 
 export interface FormedHandle {
   readonly computation: Execution;
+  readonly activation: HandleActivation;
   readonly inputs: FormedInputs | null;
   readonly block: BlockId;
   readonly call: Extract<MirTerminator, { readonly kind: "call" }>;
@@ -448,7 +449,7 @@ export function recordHandleCompletions(deps: BodyRoundDeps, mir: MirBody, summa
     const keep = chargeWork(deps.account, 4) ?? chargeResultEntries(deps.account, 3);
     if (keep !== null) return keep;
     const reference = { owner, producer: handle.bound };
-    if (deps.nativeFacts.handleActivation === "when-first-driven" && handle.summary !== null) {
+    if (handle.activation === "when-first-driven" && handle.summary !== null) {
       const inspect = chargeWork(deps.account, 2);
       if (inspect !== null) return inspect;
       const computation = handle.summary;

@@ -13,6 +13,7 @@ import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { conditionRefusal } from "./fixtures/facts-verification.mjs";
 
 async function captureDispatch() {
@@ -520,7 +521,7 @@ test("an escaping handle keeps a deferred field read on its saved computation in
     + "export function make(left:Box,right:Box,flag:boolean):Promise<number>{if(flag){return read(right);}return read(left);}";
   const base = await nativeInt32Input(fixture, source, true, ["make"], {}, libraries);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
     const { result: program, summaries: programSummaries } = observeAnalysis(() => analyzeHostProgram(input));
     assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
     const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -791,7 +792,7 @@ test("a callee's formal field requirement uses the constructed argument at entry
     const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     for (const handleActivation of ["when-first-driven", "at-creation"]) {
       const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts,
-        interfaceReferenceView: "preserve-reference", handleActivation } } };
+        interfaceReferenceView: "preserve-reference", handleActivation: sameHandleActivation(handleActivation) } } };
       const result = analyzeHostProgram(input);
       if (argument === "new Ready(2)" || discard && handleActivation === "when-first-driven") {
         assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
@@ -828,7 +829,7 @@ test("a delayed field read follows the handle's original object, including inter
   ]) {
     const base = await nativeInt32Input(fixture, start + statements + "}", true, ["observe"], {}, libraries);
     for (const [handleActivation, succeeds] of [["when-first-driven", delayed], ["at-creation", eager]]) {
-      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, succeeds ? "ok" : "refused", label + ": " + handleActivation + " " + JSON.stringify(result.diagnostics));
       if (succeeds) continue;
@@ -845,7 +846,7 @@ test("a delayed field read follows the handle's original object, including inter
 });
 
 function checkReturnedHandle(base, handleActivation, succeeds, label) {
-  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
   const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, succeeds ? "ok" : "refused", label + ": " + handleActivation + " " + JSON.stringify(result.diagnostics));
   if (succeeds) return { program: result.value, summaries };
@@ -964,7 +965,7 @@ test("a suspended forwarding entry publishes the original qualified field requir
     + "handle=read(original);original=other;return await handle;}";
   const base = await nativeInt32Input(fixture, source, true, ["forward"], {}, libraries);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");
     const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -1255,7 +1256,7 @@ test("discarded factory choices retain each actual selected source and its separ
   const base = await nativeInt32Input(fixture, "class Box{side:number;} async function read(box:Box):Promise<number>{return box.side;} "
     + "function make(left:Box,right:Box,flag:boolean):Promise<number>{if(flag){return read(right);}return read(left);} "
     + "export function observe(left:Box,right:Box,flag:boolean):number{make(right,left,flag);return 1.25;}", true, ["observe"], {}, libraries);
-  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
   const meter = createAccount(input.limits.dataflow);

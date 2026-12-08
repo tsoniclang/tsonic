@@ -3,6 +3,11 @@ import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativePrimitiv
 export type CheckFailure = "unwind" | "abort";
 export type ReceiverAccess = "in-place" | "by-reference";
 export type HandleActivation = "at-creation" | "when-first-driven";
+export interface SelectedHandleActivation {
+  readonly async: HandleActivation;
+  readonly generator: HandleActivation;
+  readonly "async-generator": HandleActivation;
+}
 
 export interface PlatformDeclaration {
   readonly providerId: string;
@@ -157,7 +162,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly absentAccessFailure: CheckFailure;
   readonly typeTestFailure: CheckFailure;
   readonly allocationFailure: "observable" | "abort";
-  readonly handleActivation: HandleActivation;
+  readonly handleActivation: SelectedHandleActivation;
   readonly destinationCheck: "before-value" | "after-value";
   readonly byPlaceArgumentCheck: "before-later-arguments" | "after-later-arguments";
   readonly cleanupFailure: "replace-pending" | "preserve-pending";

@@ -8,7 +8,7 @@ import type { MirBody, MirClosureCapture, MirOperand, MirTerminator } from "../.
 import { mirDispatchRoleOf } from "../../ir-mir/index.js";
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
-import type { BodyInstance, Signature } from "../../ir-types/contract.js";
+import type { BodyInstance, HandleActivation, Signature } from "../../ir-types/contract.js";
 import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { bindingVectorKey, sameNativeSignatureAbi } from "../../ir-types/index.js";
@@ -70,6 +70,7 @@ export interface ValueCall {
 
 export interface HandleFormation {
   readonly kind: "handle-formation";
+  readonly activation: HandleActivation;
   readonly computation: Summary | RoundLeast;
   readonly execution: Extract<SummaryKey, { readonly kind: "body" }>["execution"];
   readonly call: Call;
@@ -454,7 +455,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const invalid = checkFixedCallTransport(deps, operation, ordinary, signature, provided, source);
     if (invalid !== null) return invalid;
   }
-  if (callee.kind === "direct" && callee.resolution.decision.activation !== null) {
+  const activation = callee.kind === "direct" ? callee.resolution.decision.activation : null;
+  if (callee.kind === "direct" && activation !== null) {
     const read = chargeWork(deps.account, 3);
     if (read !== null) return read;
     const site = source(operation.tir);
@@ -467,7 +469,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     if (proved.kind !== "complete") return proved;
     if (proved.value !== "handle") return frontier(operation, "A created handle requires its actual suspended execution and activation policy.");
     const retained = chargeResultEntries(deps.account, 1);
-    return retained ?? { kind: "complete", value: { kind: "handle-formation", computation: selected, execution: key.execution, call: operation } };
+    return retained ?? { kind: "complete", value: { kind: "handle-formation", activation, computation: selected, execution: key.execution, call: operation } };
   }
   if (least) return { kind: "complete", value: selected };
   if (operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)

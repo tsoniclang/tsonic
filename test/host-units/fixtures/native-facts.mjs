@@ -2,6 +2,8 @@ export const checkedIntegerLaw = (from, to, failure) => ({ from, to, rounding: "
   outOfRange: { kind: "fail", failure }, notANumber: { kind: "not-applicable" },
   positiveInfinity: { kind: "not-applicable" }, negativeInfinity: { kind: "not-applicable" } });
 
+export const sameHandleActivation = mode => ({ async: mode, generator: mode, "async-generator": mode });
+
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
   arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null, captureFreeCallableCreation = null, stringExtent = null } = {}) {
   return {
@@ -31,7 +33,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
       negativeInfinity: { kind: "constant", value: -9223372036854775808n } }],
     arrayIndexFailure: "unwind", tupleIndexFailure: "abort", fixedArrayIndexFailure: "unwind", stringIndexFailure: "abort",
     absentAccessFailure: "unwind", typeTestFailure: "abort", allocationFailure: "observable",
-    handleActivation: "when-first-driven", destinationCheck: "before-value", byPlaceArgumentCheck: "after-later-arguments",
+    handleActivation: sameHandleActivation("when-first-driven"), destinationCheck: "before-value", byPlaceArgumentCheck: "after-later-arguments",
     cleanupFailure: "replace-pending", derivedFieldInitialization: "after-base", constructionIdentity: "available",
     interfaceReferenceView, geometry: { layouts: [] },
   };

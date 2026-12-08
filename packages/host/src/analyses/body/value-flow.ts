@@ -813,7 +813,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           const held = prepared?.formedHandles?.get(block);
           if (held === undefined && terminator.destination !== null || selected.call !== terminator)
             return bodyFrontier("A reached creator requires its actual bound handle origin.");
-          const next = held === undefined ? state : writeImmediate(held.origins, held.bound, held.inputs);
+          const next = held === undefined ? state : writeImmediate(held.origins,
+            selected.activation === "when-first-driven" ? held.bound : null, held.inputs);
           if (next !== null && edge(terminator.next, next)) failure(terminator.unwind, state, () => originsId(0));
           return outgoing;
         }

@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
 import { nativeInt32Input as buildNativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { checkWrittenArrayDestinations } from "./fixtures/native-array-initialization.mjs";
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
@@ -91,7 +92,7 @@ for (const activation of ["at-creation", "when-first-driven"]) test(`a selected 
     export async function observe(handle:Promise<Native>):Promise<Native> {
       await transport(handle); return await fresh(handle);
     }`, true, ["observe"], {}, suspensionLibrary());
-  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: activation } } };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(activation) } } };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
@@ -6702,7 +6703,7 @@ test("forming a source handle returns its bound value independently of its compu
     const source = 'async function build(x:string):Promise<string>{' + (finite ? "return x;" : "for(;;){}") +
       '} export function observe(x:string):Promise<string>{return build(x);}';
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: policy,
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(policy),
       allocationFailure: finite ? "observable" : "abort" } } };
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
@@ -6751,7 +6752,7 @@ test("escaping handles of one suspended body retain their separate supplied and 
     + "export function make(x:string,flag:boolean):Promise<string>{if(flag){return read(x);}return read(x,x);}";
   const base = await buildNativeInt32Input(fixture, source, true, ["make"], {}, libraries);
   for (const handleActivation of ["at-creation", "when-first-driven"]) {
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
     const account = createAccount(input.limits.dataflow);
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");
@@ -6790,7 +6791,7 @@ test("a suspended static write belongs only to the escaping handle's correspondi
       (keep ? "export function observe(v:boolean):Promise<boolean>{return fill(v);}"
       : "export function observe(v:boolean):boolean{fill(v);return v;}");
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
     const account = createAccount(input.limits.dataflow);
     const capture = captureSourceBarrier(input);
     assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
@@ -6838,7 +6839,7 @@ test("await credits only its actual bound completion on paths that reach the cor
     const source = creator + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return written;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     for (const handleActivation of ["at-creation", "when-first-driven"]) {
-      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
       const answer = analyzeHostProgram(input);
       if (succeeds) assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
       else {
@@ -6860,7 +6861,7 @@ test("a discarded handle's source initialization need is only checked at creatio
     + "export async function observe(value:boolean):Promise<boolean>{idle();return await (value?z(value):a(value));}";
   const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
     const published = analyzeHostProgram(input);
     if (handleActivation === "at-creation") {
       assert.equal(published.kind, "refused");
@@ -6875,6 +6876,49 @@ test("a discarded handle's source initialization need is only checked at creatio
     const terms = caller.mir.blocks.map(row => row.terminator);
     assert.equal(terms.filter(row => row.kind === "await").length, 1);
     assert.equal(terms.filter(row => row.kind === "call" && row.callee.kind === "direct").length, 3);
+  }
+});
+
+test("a task and both iterator families retain independent activation in one execution", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const [library] = suspensionLibrary();
+  const libraries = [{ ...library, text: library.text + `
+    interface AsyncGenerator<T,TReturn=any,TNext=unknown> {
+      next(value:TNext):Promise<Step<T|TReturn>>; return(value:TReturn):Promise<Step<T|TReturn>>;
+    }
+  ` }];
+  const source = `
+    let taskState:boolean;
+    let iteratorState:boolean;
+    let asyncIteratorState:boolean;
+    async function task():Promise<boolean>{ return taskState; }
+    function* iterator():Generator<boolean,boolean,boolean>{ return iteratorState; }
+    async function* asyncIterator():AsyncGenerator<boolean,boolean,boolean>{ return asyncIteratorState; }
+    export async function observe(value:boolean):Promise<boolean>{
+      taskState=value;
+      let held:Generator<boolean,boolean,boolean>;
+      held=iterator();
+      asyncIterator();
+      return await task();
+    }`;
+  const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
+  const run = handleActivation => analyzeHostProgram({ ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } });
+  const activation = { async: "at-creation", generator: "when-first-driven", "async-generator": "when-first-driven" };
+  const outcome = run(activation);
+  assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
+  const chapter = outcome.value.modules.find(row => row.module === base.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const operations = caller.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call");
+  assert.deepEqual(operations.map(term => term.callee.resolution.decision.activation), ["when-first-driven", "when-first-driven", "at-creation"]);
+  assert.equal(caller.mir.blocks.filter(block => block.terminator.kind === "await").length, 1);
+
+  const file = base.snapshot.source.input.packages.files.find(file => file.text.endsWith(source));
+  for (const [family, storage] of [["generator", "iteratorState"], ["async-generator", "asyncIteratorState"]]) {
+    const crossed = run({ ...activation, [family]: "at-creation" });
+    assert.equal(crossed.kind, "refused");
+    assert.deepEqual(crossed.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+    assert.equal(crossed.diagnostics[0].site.origin.start, file.text.indexOf("return " + storage) + "return ".length);
   }
 });
 
@@ -6902,7 +6946,7 @@ test("lazy handles start only on a possible first drive of that actual held valu
       + "export async function observe(v:boolean,incoming:Promise<boolean>):Promise<boolean>{let held:Promise<boolean>;let other:Promise<boolean>;held=read(v);"
       + statements + "return v;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
     const account = createAccount(input.limits.dataflow);
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok");
@@ -6974,7 +7018,7 @@ test("a lazy computation checks its original static read on entry to the drive, 
     const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
-      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
       const outcome = analyzeHostProgram(input);
       if (succeeds) assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
       else {
@@ -7011,7 +7055,7 @@ test("a forwarded factory handle keeps its own deferred static read and its exit
     const source = prefix + "export async function observe(v:boolean):Promise<boolean>{" + statements + "return v;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     for (const [handleActivation, succeeds] of [["when-first-driven", lazy], ["at-creation", eager]]) {
-      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation } } };
+      const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation) } } };
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, succeeds ? "ok" : "refused", handleActivation + ": " + statements + " " + JSON.stringify(result.diagnostics));
       if (succeeds) continue;
@@ -7033,7 +7077,7 @@ test("escaped cell needs keep the sibling write at the original read and the act
     + "async function observe():Promise<boolean>{return await relay();}"
     + "export async function entry():Promise<boolean>{required=true;return await observe();}";
   const base = await buildNativeInt32Input(fixture, source, true, ["entry"], {}, libraries);
-  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
   const account = createAccount(input.limits.dataflow);
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");
@@ -7067,7 +7111,7 @@ test("two enclosing lazy drives preserve a still-required static read without de
   for (const [before, after, ok] of [["original=true;", "", true], ["", "original=true;", false]]) {
     const source = prefix + "export async function outer(value:boolean):Promise<boolean>{" + before + "await observe(value);" + after + "return value;}";
     const base = await buildNativeInt32Input(fixture, source, true, ["outer"], {}, libraries);
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: "when-first-driven" } } };
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation("when-first-driven") } } };
     const result = analyzeHostProgram(input);
     assert.equal(result.kind, ok ? "ok" : "refused", JSON.stringify(result.diagnostics));
     if (ok) continue;
@@ -7085,7 +7129,7 @@ test("a fresh ordinary call result cannot supply either exit of a suspended hand
   const base = await buildNativeInt32Input(fixture,
     "function build():boolean[]{return [true];} export function observe():boolean[]{return build();}", true, ["observe"]);
   for (const handleActivation of ["when-first-driven", "at-creation"]) {
-    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation,
+    const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts, handleActivation: sameHandleActivation(handleActivation),
       arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } } } };
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));

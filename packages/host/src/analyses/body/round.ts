@@ -537,8 +537,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return null;
   };
   const order = input.suspensionEdges.length === 0 ? "immediate" : "after-origins";
+  const activation = deps.nativeFacts.handleActivation;
+  const mayReceiveDeferred = order === "after-origins"
+    && (activation.async === "when-first-driven" || activation.generator === "when-first-driven" || activation["async-generator"] === "when-first-driven");
   const solved = solveAssigned(deps, input, callSource, rest, order, storageSlots, directStatics.length, (summary, call) => {
-    if (order === "after-origins" && !receivedFieldNeeds && call.destination !== null && summary.returns && deps.nativeFacts.handleActivation === "when-first-driven") {
+    if (mayReceiveDeferred && !receivedFieldNeeds && call.destination !== null && summary.returns) {
       const paid = chargeWork(account, 4);
       if (paid !== null) return paid;
       if (summary.initialization.points.at(-1)?.kind === "completed") {
@@ -797,6 +800,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const reachedOperations = solved.value.immutableOperations;
   let formedHandles: Map<BlockId, FormedHandle> | null = null;
+  let formsDeferred = false;
   let capturesFields = receivedFieldNeeds;
   if (effectsReady && solved.value.hasHandleCalls && solved.value.calls !== null) {
     const setup = chargeResultEntries(account, 1);
@@ -823,11 +827,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context });
       originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
       const summary = isLeastCall(selected.computation) ? null : selected.computation;
-      const inputs = summary === null || suspensions === null || deps.nativeFacts.handleActivation !== "when-first-driven" ? null
+      const deferred = selected.activation === "when-first-driven";
+      formsDeferred ||= deferred;
+      const inputs = summary === null || suspensions === null || !deferred ? null
         : formedInputs(deps, call, summary);
       if (inputs !== null && inputs.kind !== "complete") return inputs;
       capturesFields ||= inputs?.value != null;
-      formedHandles.set(block.id, { block: block.id, origins, context, call, bound, summary, computation: selected.execution,
+      formedHandles.set(block.id, { block: block.id, origins, context, call, bound, summary, computation: selected.execution, activation: selected.activation,
         inputs: inputs?.value ?? null, cells: null, exits: null });
     }
   }
@@ -1182,8 +1188,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     || suspensions !== null || immutableOperations !== null || formedHandles !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
-  const tracksDrives = (receivesHandles || formedHandles !== null && formedHandles.size !== 0) && suspensions !== null
-    && deps.nativeFacts.handleActivation === "when-first-driven";
+  const tracksDrives = (receivesHandles || formsDeferred) && suspensions !== null;
   const escaped = tracksDrives && localFields === null ? exposedLocals(mir, account) : null;
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
@@ -1907,7 +1912,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const cellBindings = callCells(terminator, summary, callCaptures, createdReturn, createdUnwind, receiverApplication, held ?? null);
       if ("kind" in cellBindings) return cellBindings;
       if (!effectsReady) {
-        if (formed !== null && deps.nativeFacts.handleActivation === "when-first-driven") continue;
+        if (formed?.activation === "when-first-driven") continue;
         const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator, null);
         if (unmet !== null) return unmet;
         continue;
@@ -2024,7 +2029,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         arguments_.push({ kind: "provided", origins: actual });
       }
       if (!effectsReady) {
-        if (formed !== null && deps.nativeFacts.handleActivation === "when-first-driven") continue;
+        if (formed?.activation === "when-first-driven") continue;
         const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator, null);
         if (unmet !== null) return unmet;
         continue;
@@ -2036,7 +2041,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       contexts[context] = { id: context, receiver, arguments: arguments_, captures: environment.value };
       if (formed !== null) {
         if (terminator.callee.kind !== "direct") return bodyFrontier("A qualified handle retains its actual source application.");
-        if (terminator.callee.resolution.decision.activation === "at-creation") {
+        if (formed.activation === "at-creation") {
           const unmet = boundCallNeeds(summary, terminator, cellBindings, assigned, point, terminator, null);
           if (unmet !== null) return unmet;
           const selected = chargeWork(account, 1);
@@ -2291,7 +2296,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (prepared === undefined || prepared.term !== terminator)
         return bodyFrontier("A reached suspension must retain the successor evidence for its own MIR position.");
       const point = { block: block.id, statement: null };
-      if ((handles !== null || receivedHandles !== null) && terminator.kind !== "yield" && deps.nativeFacts.handleActivation === "when-first-driven") {
+      if ((formsDeferred || mayReceiveDeferred && receivedHandles !== null) && terminator.kind !== "yield") {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const source = terminator.kind === "await" ? terminator.operand : terminator.iterator;

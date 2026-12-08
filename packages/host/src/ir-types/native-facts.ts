@@ -394,7 +394,14 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   scalar(failure(value.absentAccessFailure), "absentAccessFailure");
   scalar(failure(value.typeTestFailure), "typeTestFailure");
   scalar(value.allocationFailure === "observable" || value.allocationFailure === "abort", "allocationFailure");
-  scalar(value.handleActivation === "at-creation" || value.handleActivation === "when-first-driven", "handleActivation");
+  const activation = value.handleActivation;
+  const starts = (mode: unknown): boolean => mode === "at-creation" || mode === "when-first-driven";
+  if (activation === null || typeof activation !== "object" || Array.isArray(activation)) scalar(false, "handleActivation");
+  else {
+    scalar(starts(activation.async), "handleActivation.async");
+    scalar(starts(activation.generator), "handleActivation.generator");
+    scalar(starts(activation["async-generator"]), "handleActivation.async-generator");
+  }
   scalar(value.destinationCheck === "before-value" || value.destinationCheck === "after-value", "destinationCheck");
   scalar(value.byPlaceArgumentCheck === "before-later-arguments" || value.byPlaceArgumentCheck === "after-later-arguments", "byPlaceArgumentCheck");
   scalar(value.cleanupFailure === "replace-pending" || value.cleanupFailure === "preserve-pending", "cleanupFailure");

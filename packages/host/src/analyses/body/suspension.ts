@@ -29,7 +29,7 @@ export function enterHeldComputations(deps: BodyRoundDeps, arena: RelationalAren
     const selected = heldHandleOf(deps, arena, handles, received, producer);
     if (selected.kind !== "complete") return selected;
     const formed = selected.value;
-    if (formed === null || !("factory" in formed) && formed.summary === null) continue;
+    if (formed === null || !("factory" in formed) && (formed.activation === "at-creation" || formed.summary === null)) continue;
     const paid = chargeWork(account, 2);
     if (paid !== null) return paid;
     if ("factory" in formed) {
@@ -39,7 +39,7 @@ export function enterHeldComputations(deps: BodyRoundDeps, arena: RelationalAren
       if (needs !== null) return needs;
     } else {
       const callee = formed.call.callee;
-      if (formed.summary === null || callee.kind !== "direct" || callee.resolution.decision.activation !== "when-first-driven" || callee.resolution.activation === null)
+      if (formed.summary === null || callee.kind !== "direct" || callee.resolution.activation === null)
         return bodyFrontier("A driven local handle retains the selected lazy computation of its original invocation.");
       const needs = enter(formed, formed.summary);
       if (needs !== null) return needs;

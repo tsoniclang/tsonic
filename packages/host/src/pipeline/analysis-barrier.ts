@@ -469,10 +469,13 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
                   api, source.callableFamilyOf(api.declaration))) return { kind: "complete", value: null };
               }
               const body = typed.bodies.get(instanceKey(activation));
-              if (mode !== inputs.snapshot.nativeFacts.handleActivation || body === undefined || body.owner !== api.declaration
-                || !body.asynchronous && !body.generator || body.signature !== completion.signature
+              if (body === undefined || body.owner !== api.declaration) return { kind: "complete", value: null };
+              const { asynchronous, generator } = body;
+              if (!asynchronous && !generator || body.signature !== completion.signature
                 || body.completion !== completion.completion || body.yielded !== completion.yielded || body.sent !== completion.sent)
                 return { kind: "complete", value: null };
+              const family = generator ? asynchronous ? "async-generator" : "generator" : "async";
+              if (mode !== inputs.snapshot.nativeFacts.handleActivation[family]) return { kind: "complete", value: null };
               return { kind: "complete", value: readSignature(source.types, body.signature).result === result ? "handle" : null };
             }
             const placed = typed.placedSignatureByKey(instanceKey(activation));

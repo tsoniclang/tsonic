@@ -442,6 +442,7 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
   const pending = wider && advertised.result !== signature.result;
   let suspended: CompletionEndpoint | null = null;
   const body = candidate.api.body;
+  let activation: ApplicationDecision["activation"] = null;
   if (body !== null) {
     const paid = admitTypePublicationStep(work.typeWork, 3 + body.length);
     if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
@@ -456,10 +457,10 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
       if (channels.kind === "unavailable") return notDecidedYet("the selected executable's checked suspension channels", origin);
       if (channels.kind === "wrong-channel") return callerDefect("an executable channel must project the selected implementation signature", origin);
       suspended = channels.value;
+      activation = deps.selectedNativeFacts.handleActivation[header.kind];
     }
   }
   const completion = suspended ?? { signature: signature.id, completion: signature.result, yielded: null, sent: null };
-  const activation = suspended === null ? null : deps.selectedNativeFacts.handleActivation;
   if (!pending) return { kind: "ok", diagnostics: parameters.diagnostics,
     value: { kind: "decided", decision: { candidate: candidate.ordinal, advertised: candidate.advertised, api: candidate.api,
       bindings: candidate.bindings, implementationBindings: candidate.bindings, parameters: parameters.value,

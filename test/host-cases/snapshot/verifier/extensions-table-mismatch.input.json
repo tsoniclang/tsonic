@@ -114,7 +114,11 @@
       "arrayConstruction": null,
       "stringExtent": null,
       "arrayExtents": [],
-      "handleActivation": "at-creation",
+      "handleActivation": {
+        "async": "at-creation",
+        "generator": "at-creation",
+        "async-generator": "at-creation"
+      },
       "destinationCheck": "before-value",
       "byPlaceArgumentCheck": "before-later-arguments",
       "cleanupFailure": "replace-pending",

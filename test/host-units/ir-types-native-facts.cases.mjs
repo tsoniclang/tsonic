@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { nativeFactsFixture, sameHandleActivation } from "./fixtures/native-facts.mjs";
 
 const issue = (rule, field, index) => ({ rule, site: { field, index }, detail: [{ kind: "text", value: field }] });
 
@@ -258,7 +258,7 @@ export async function nativeFactsCases(suite, product) {
     const original = nativeFactsFixture();
     const alternatives = { arrayIndexFailure: "abort", tupleIndexFailure: "unwind", fixedArrayIndexFailure: "abort",
       stringIndexFailure: "unwind", absentAccessFailure: "abort", typeTestFailure: "unwind", allocationFailure: "abort",
-      handleActivation: "at-creation", destinationCheck: "after-value", byPlaceArgumentCheck: "before-later-arguments",
+      handleActivation: sameHandleActivation("at-creation"), destinationCheck: "after-value", byPlaceArgumentCheck: "before-later-arguments",
       cleanupFailure: "preserve-pending", derivedFieldInitialization: "before-base", constructionIdentity: "unavailable" };
     for (const [field, value] of Object.entries(alternatives)) {
       const changed = { ...original, [field]: value };
@@ -279,6 +279,22 @@ export async function nativeFactsCases(suite, product) {
       const changed = structuredClone(original);
       change(changed[field][0]);
       assert.deepEqual(product.verifyNativeFacts(changed), []);
+    }
+  });
+
+  await suite.test("suspension activation is required independently for each checked family", () => {
+    const original = nativeFactsFixture();
+    const selection = { async: "at-creation", generator: "when-first-driven", "async-generator": "when-first-driven" };
+    assert.deepEqual(product.verifyNativeFacts({ ...original, handleActivation: selection }), []);
+    const families = Object.keys(selection);
+    const findings = value => product.verifyNativeFacts({ ...original, handleActivation: value }).map(row => row.site.field);
+    for (const invalid of ["when-first-driven", undefined, null, []])
+      assert.deepEqual(findings(invalid), ["handleActivation"]);
+    for (const family of families) {
+      const { [family]: removed, ...remaining } = selection;
+      assert.equal(removed, selection[family]);
+      assert.deepEqual(findings(remaining), ["handleActivation." + family]);
+      assert.deepEqual(findings({ ...selection, [family]: "on-resume" }), ["handleActivation." + family]);
     }
   });
 
