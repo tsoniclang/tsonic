@@ -1,5 +1,5 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
-import type { NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { BodyId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
@@ -239,7 +239,8 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
   const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
-    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, nativeMethods: null, iteratorEvidence: null, closurePlacements: null };
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, nativeMethods: null,
+    returnedLocations: null, iteratorEvidence: null, closurePlacements: null };
   const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
@@ -319,6 +320,30 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
     present(bounds[bound.variable], `the bound list of variable ${bound.variable}`).push({ bound, flow: undecidedFlow });
   }
   if (outcome.decision !== null) {
+    if (outcome.decision.kind === "call" && item.reached.kind === "call" && frame.deps.nativeResultLocationOf != null) {
+      const { api } = outcome.decision.application;
+      const provider = item.reached.constraint.application.captured.provider;
+      if (api.role === "api-signature" && api.body === null && provider.kind === "available" && provider.value === api.declaration) {
+        const { typeWork, nativeResultLocationOf } = frame.deps;
+        const stop = admitTypePublicationStep(typeWork, 1 + api.declaration.length);
+        if (stop !== null) return refused(...diagnostics, ...refuseTypeConstruction(typeWork, stop, item.reached.origin, frame.unit).diagnostics);
+        const location = nativeResultLocationOf(api.declaration);
+        if (location !== null) {
+          const { body, node } = item.reached.constraint.occurrence;
+          const read = admitTypePublicationStep(typeWork, 1 + body.length);
+          if (read !== null) return refused(...diagnostics, ...refuseTypeConstruction(typeWork, read, item.reached.origin, frame.unit).diagnostics);
+          const existing = frame.returnedLocations?.get(body);
+          const retain = admitTypePublicationStep(typeWork, existing === undefined ? 1 + body.length : 1,
+            1 + (existing === undefined ? 2 : 0) + (frame.returnedLocations === null ? 1 : 0));
+          if (retain !== null) return refused(...diagnostics, ...refuseTypeConstruction(typeWork, retain, item.reached.origin, frame.unit).diagnostics);
+          const locations = frame.returnedLocations ??= new Map();
+          const bodyLocations = existing ?? new Map();
+          if (existing === undefined) locations.set(body, bodyLocations);
+          if (bodyLocations.has(node)) return ruleDefect("a native returned location belongs to one actual call");
+          bodyLocations.set(node, location);
+        }
+      }
+    }
     if (outcome.decision.kind === "member") {
       if (inventory === null || item.reached.kind !== "member")
         return ruleDefect("a selected member must retain its completed receiver inventory");
@@ -1260,6 +1285,10 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument,
         nativeArgumentStorage: (occurrence: NodeRef) => checkedNativeArgumentStorageOf(occurrence, {
           bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf,
+          ...(frame.returnedLocations === null ? {} : { returnedLocationOf: (body: BodyId, producer: NodeId) => {
+            if (admitTypePublicationStep(deps.typeWork, body.length) !== null) return null;
+            return frame.returnedLocations?.get(body)?.get(producer) ?? null;
+          } }),
           admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
         }) };
       if (reached.kind === "call") {

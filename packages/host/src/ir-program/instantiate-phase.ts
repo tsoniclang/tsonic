@@ -139,6 +139,7 @@ export function prepareParameterMappings(scan: ProjectionInventory, values: read
     const parameter = read();
     switch (parameter.kind) {
       case "argument":
+      case "returned-location":
       case "default":
       case "rest": return { kind: "copied", value: () => parameter };
       case "array-rest": {

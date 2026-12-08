@@ -307,11 +307,16 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       const storage = source.nativeArgumentStorage(argument.occurrence);
       const stopped = admitTypePublicationStep(work.typeWork, 0);
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
-      if (storage === null || storage === "readonly" && parameter.passing !== "byref-readonly")
+      if (storage === null || (storage === "readonly" || storage === "byref-readonly") && parameter.passing !== "byref-readonly")
         return noApplicableArgument(origin, parameter.passing === "byref-readonly"
-          ? "A native by-reference argument requires an actual local storage operand."
-          : "A writable native by-reference argument requires an actual mutable local storage operand.");
-      parameters.push({ kind: "argument", parameter: index, argument: argument.index, component: null, passing: parameter.passing });
+          ? "A native by-reference argument requires an actual storage operand."
+          : "A writable native by-reference argument requires an actual mutable storage operand.");
+      if (storage === "byref-readonly" || storage === "byref-readwrite") {
+        const mode = admitTypePublicationStep(work.typeWork);
+        if (mode !== null) return refuseTypeConstruction(work.typeWork, mode, origin, work.unit);
+        parameters.push({ kind: "returned-location", parameter: index, argument: argument.index, component: null,
+          passing: parameter.passing, location: storage });
+      } else parameters.push({ kind: "argument", parameter: index, argument: argument.index, component: null, passing: parameter.passing });
       continue;
     }
     let advertisedType: TyId | null = null;

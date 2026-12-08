@@ -115,7 +115,8 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
       component = 0;
       continue;
     }
-    if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument") {
+    if (mapping?.kind !== "argument" && mapping?.kind !== "returned-location" && mapping?.kind !== "reference-argument"
+      && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument") {
       if (mapping?.parameter !== parameter || formal === undefined || !formal.acceptsOmission)
         return fail("The omitted typed disposition requires the actual selected omission capability.");
       if (mapping.kind === "omitted") {
@@ -149,7 +150,8 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     if (parameter !== provided || mapping.parameter !== parameter || mapping.argument !== authored
       || original === undefined || formal?.passing !== mapping.passing) return null;
     if (mapping.passing !== "by-value" &&
-      (mapping.kind !== "argument" || formal.kind !== "required" || original.kind !== "value" || mapping.component !== null)) return null;
+      (mapping.kind !== "argument" && mapping.kind !== "returned-location" || formal.kind !== "required"
+        || original.kind !== "value" || mapping.component !== null)) return null;
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;

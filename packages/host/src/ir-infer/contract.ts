@@ -1,6 +1,6 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
-import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
@@ -737,6 +737,8 @@ export interface ArgumentConversion {
 
 export type ParameterMapping =
   | { readonly kind: "argument"; readonly parameter: number; readonly argument: number; readonly component: number | null; readonly passing: PassingMode }
+  | { readonly kind: "returned-location"; readonly parameter: number; readonly argument: number; readonly component: null;
+      readonly passing: NativeResultLocation | "byref-writeonly-must-init"; readonly location: NativeResultLocation }
   | { readonly kind: "converted-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
       readonly passing: "by-value"; readonly conversion: ArgumentConversion }
   | { readonly kind: "sum-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
@@ -955,7 +957,7 @@ export interface RuleWork {
 }
 
 export type ReadReferenceArgument = (request: ReferenceArgumentRequest) => ReferenceArgumentView | null;
-export type ReadNativeArgumentStorage = (occurrence: NodeRef) => "mutable" | "readonly" | null;
+export type ReadNativeArgumentStorage = (occurrence: NodeRef) => "mutable" | "readonly" | NativeResultLocation | null;
 
 export type CheckedExecutionBodyOf = (body: BodyId) => {
   readonly body: BodyId;

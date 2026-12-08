@@ -4441,6 +4441,16 @@ function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNode
       return { node: reference, identity, nominalHolding, wellKnownDeclaration: notProvided() };
     if (nominalHolding !== null) return throwInvariant(invariant("A provider nominal holding has one selected native representation."));
   }
+  const resultLocationOf = input.resultLocationOf;
+  if (resultLocationOf !== undefined && identity.signatureId !== null) {
+    if (!admit(scope, "edges")) return null;
+    const resultLocation = resultLocationOf(identity);
+    if (resultLocation === "byref-readonly" || resultLocation === "byref-readwrite") {
+      if (!admit(scope, "facts")) return null;
+      return { node: reference, identity, resultLocation, wellKnownDeclaration: notProvided() };
+    }
+    if (resultLocation !== null) return throwInvariant(invariant("A provider signature has one selected native result location mode."));
+  }
   return { node: reference, identity, wellKnownDeclaration: notProvided() };
 }
 

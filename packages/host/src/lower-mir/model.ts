@@ -5,7 +5,7 @@ import type { BinaryExpression, Block, CallExpression, ClassDeclaration, Conditi
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, IteratorCallDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
-import type { CheckFailure } from "../ir-types/contract.js";
+import type { CheckFailure, NativeResultLocation } from "../ir-types/contract.js";
 import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
@@ -122,7 +122,7 @@ export type Work =
       readonly otherwise: BlockId; readonly exit: BlockId }
   | { readonly kind: "conditional-false"; readonly node: ConditionalExpression<TypedPhase>; readonly destination: ConditionalDestination;
       readonly exit: BlockId }
-  | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase> }
+  | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase>; readonly location?: NativeResultLocation }
   | { readonly kind: "receiver-place"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "declaration"; readonly node: VariableDeclaration<TypedPhase>; readonly lexical: boolean }
   | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
@@ -138,7 +138,7 @@ export type Work =
       readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
-      readonly callee: TirApplication["callee"]; readonly boundReceiver?: TyId }
+      readonly callee: TirApplication["callee"]; readonly boundReceiver?: TyId; readonly location?: NativeResultLocation }
   | { readonly kind: "hold-call-operand"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
   | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;

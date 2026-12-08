@@ -3,7 +3,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   AppliedIteratorCall, ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, ReadyIteratorCalls, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
-import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, MemberInventory, NativeResultLocation, SignatureRequest } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
@@ -93,6 +93,7 @@ export interface SolveFrame<Deps, Generated> {
   constructionEvidence: Map<BodyId, Map<NodeId, ConstructionEvidence>> | null;
   iteratorEvidence: Map<BodyId, Map<NodeId, ReadyIteratorCalls>> | null;
   nativeMethods: Map<BodyId, Map<NodeId, { readonly member: MemberDecision; placement: PlacedSignature | null }>> | null;
+  returnedLocations: Map<BodyId, Map<NodeId, NativeResultLocation>> | null;
   closurePlacements: Map<BodyId, { readonly request: ClosurePlacementRequest;
     readonly answer: { readonly kind: "placeSignature"; readonly value: PlacedSignature } }> | null;
   diagnostics: Diagnostic[];

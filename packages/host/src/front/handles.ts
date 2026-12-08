@@ -4,7 +4,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { ModuleId, NodeId, PackageId } from "../ids/contract.js";
 import type { ExcludedExpressionForm } from "../ir-hir/contract.js";
 import type { PlatformLayout } from "../ir-types/contract.js";
-import type { ExtensionReference, ExtensionReferenceEntry, NativeNominalHoldingOf, PackageLibraryData, ProjectSnapshot, SourceDeclarationPolicy } from "../snapshot/contract.js";
+import type { ExtensionReference, ExtensionReferenceEntry, NativeNominalHoldingOf, NativeResultLocationOf, PackageLibraryData, ProjectSnapshot, SourceDeclarationPolicy } from "../snapshot/contract.js";
 import type { ProgramModule, ProgramModuleSet } from "./program-data.js";
 
 export interface OpenedFile {
@@ -14,6 +14,7 @@ export interface OpenedFile {
   readonly displacement: number;
   readonly providerModel: ProviderDeclarationModel | null;
   readonly nominalHoldingOf?: NativeNominalHoldingOf | undefined;
+  readonly resultLocationOf?: NativeResultLocationOf | undefined;
   readonly platformLayouts: ReadonlyMap<string, PlatformLayout> | null;
   readonly bundledLibrary: boolean;
 }
@@ -36,6 +37,7 @@ export interface ProviderRegistration {
   readonly reference: ExtensionReference;
   readonly provider: SourceDeclarationProvider;
   readonly nominalHoldingOf: NativeNominalHoldingOf | undefined;
+  readonly resultLocationOf: NativeResultLocationOf | undefined;
 }
 
 export interface SessionInputs {

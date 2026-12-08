@@ -201,7 +201,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
     checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
-    graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts });
+    graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts, nativeResultLocationOf: source.nativeResultLocationOf });
   const grouped = pipelineWiring.infer.groupsOf(inference, [...sources.bodies.keys()].filter(body => !sources.structuralCuts.body(body)));
   if (grouped.kind === "refused") return refusal(grouped);
   type Detected = Extract<ElaborationCause, { readonly kind: "inference" }>;

@@ -180,14 +180,16 @@ function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary:
     if (read !== null) return read;
     const mapping = ordinary.parameters[index];
     const formal = signature.parameters[index];
-    if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
+    if (mapping?.kind !== "argument" && mapping?.kind !== "returned-location" && mapping?.kind !== "reference-argument"
+      && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
       || mapping.parameter !== index || formal?.passing !== mapping.passing
       || !Number.isSafeInteger(mapping.argument) || Object.is(mapping.argument, -0) || mapping.argument < 0
       || (mapping.argument === authored
         ? component === null || mapping.component !== component + 1
         : mapping.argument < authored || mapping.component !== null && !Object.is(mapping.component, 0)))
       return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
-    if (mapping.passing !== "by-value" && (mapping.kind !== "argument" || mapping.component !== null || formal.kind !== "required"))
+    if (mapping.passing !== "by-value" && (mapping.kind !== "argument" && mapping.kind !== "returned-location"
+      || mapping.component !== null || formal.kind !== "required"))
       return frontier(operation, "A fixed by-reference mapping requires its actual required formal and authored location.");
     if (mapping.argument !== index || mapping.component !== null) {
       const use = chargeWork(deps.account, application === null ? 2 : 1);
@@ -347,10 +349,18 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       const admitted = chargeWork(deps.account, 3);
       if (admitted !== null) return admitted;
       const place = body.places[argument.place];
-      if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" || selected.component !== null
+      if (callee.kind !== "direct" || declared === null || selected?.kind !== "argument" && selected?.kind !== "returned-location"
+        || selected.component !== null
         || selected.parameter !== index || selected.passing !== argument.passing || place?.base.kind !== "local"
         || argument.passing !== "byref-readonly" && argument.passing !== "byref-readwrite" && argument.passing !== "byref-writeonly-must-init")
         return frontier(operation, "BodyAnalysis requires the actual selected by-reference transport for this call.");
+      if (selected.kind === "returned-location") {
+        const paid = chargeWork(deps.account, 2);
+        if (paid !== null) return paid;
+        const local = body.locals[place.base.local];
+        if (local?.role.kind !== "returned-location" || local.mode !== selected.location)
+          return frontier(operation, "A native by-reference argument must retain its actual returned location.");
+      }
       const kind = valueKind(deps, place.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;

@@ -202,6 +202,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (local.mode === "captured-location") locationCaptureCount += 1;
       capturedEntries[local.role.index] = { local: local.id, mode: capture.capture };
       capturesChecked += 1;
+    } else if (local.role.kind === "returned-location") {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      if (local.source !== null || local.mode !== "byref-readonly" && local.mode !== "byref-readwrite")
+        return bodyFrontier("A native returned location keeps its own access mode, not a caller-cell binding.");
     } else if (localOwnershipOfMir(local.mode) !== "body")
       return bodyFrontier("BodyAnalysis requires the actual caller-cell binding of this external storage mode.");
     let kind: ReturnType<typeof valueKind>;
@@ -1983,7 +1988,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const paid = chargeWork(account, 1);
             if (paid !== null) return paid;
             const mapping = actual.parameters[index];
-            if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
+            if (mapping?.kind !== "argument" && mapping?.kind !== "returned-location" && mapping?.kind !== "reference-argument"
+              && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
               || mapping.parameter !== index || mapping.passing !== parameter.passing)
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
             const origins = argument === null ? empty : originsOf(argument);

@@ -14,6 +14,7 @@ export interface InferenceRun extends HirBindingViews {
   readonly cuts: CheckedTypingCuts;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
   readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
+  readonly nativeResultLocationOf?: InferDeps<never>["nativeResultLocationOf"];
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
   readonly rules: RulesDeps;
   readonly hirBody: (body: BodyId) => HirBody;
@@ -56,6 +57,7 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
   return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, callableFamilyOf: run.callableFamilyOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
     sourceFields, readySourceField: occurrence => readers?.get(occurrence.body)?.ready(occurrence.node) ?? null,
     staticField, readyStaticField: occurrence => statics?.get(occurrence.body)?.get(occurrence.node) ?? null,
-    bindingScopeOf: run.bindingScopeOf, types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
+    bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,
+    types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
     limits: run.limits, graph: run.graph };
 }

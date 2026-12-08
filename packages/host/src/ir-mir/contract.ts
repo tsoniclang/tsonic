@@ -31,7 +31,7 @@ export type MirLocalRole =
   | { readonly kind: "receiver" }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "capture"; readonly index: number }
-  | { readonly kind: "user" | "temporary" | "return" | "exception" | "completion" };
+  | { readonly kind: "user" | "temporary" | "returned-location" | "return" | "exception" | "completion" };
 
 // A formal-backed receiver or parameter names the source local of its actual formal. A class receiver is an
 // incoming object reference, qualified by the body's classReceiver and not by an invented source local or formal.

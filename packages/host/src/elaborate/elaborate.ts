@@ -149,7 +149,8 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
       operands.push({ kind: "rest", parameter, parts });
       continue;
     }
-    if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument") {
+    if (mapping.kind !== "argument" && mapping.kind !== "returned-location" && mapping.kind !== "reference-argument"
+      && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument") {
       formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals?.[parameter];
       if (activationBindings === null || formal === undefined || !formal.acceptsOmission)
@@ -172,8 +173,9 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
       if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
       formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals[parameter];
-      if (mapping.kind !== "argument" || source.kind !== "value" || mapping.component !== null
+      if (mapping.kind !== "argument" && mapping.kind !== "returned-location" || source.kind !== "value" || mapping.component !== null
         || formal?.kind !== "required" || mapping.passing !== formal.passing
+        || mapping.kind === "returned-location" && mapping.location === "byref-readonly" && mapping.passing !== "byref-readonly"
         || mapping.passing !== "byref-readonly" && mapping.passing !== "byref-readwrite" && mapping.passing !== "byref-writeonly-must-init")
         return notElaboratedYet("the actual fixed native by-reference source argument mapping", origin);
     }

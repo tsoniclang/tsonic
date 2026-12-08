@@ -3,6 +3,7 @@ import { requirePresent } from "../diag/index.js";
 import type { BlockId, LocalId, PlaceId, TyId } from "../ids/contract.js";
 import type { MirOperand, MirSite, MirStatement } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
+import type { NativeResultLocation } from "../ir-types/contract.js";
 import type { DiscardRead, Evaluated, Lowering } from "./model.js";
 import { failure } from "./model.js";
 import type { ReadAnchor } from "./state.js";
@@ -39,8 +40,9 @@ export function popOperand(lowering: Lowering, missing: InvariantFailure): Evalu
 }
 
 /** The place of a new temporary whose slot begins here. Null: refused. */
-export function temporary(lowering: Lowering, storage: TyId, site: MirSite, before: BlockId | ReadAnchor | null = null): PlaceId | null {
-  const local = newLocal(lowering.state, storage, { kind: "temporary" }, "local", null, site.origin);
+export function temporary(lowering: Lowering, storage: TyId, site: MirSite, before: BlockId | ReadAnchor | null = null,
+  mode: "local" | NativeResultLocation = "local"): PlaceId | null {
+  const local = newLocal(lowering.state, storage, { kind: mode === "local" ? "temporary" : "returned-location" }, mode, null, site.origin);
   if (local === null) return null;
   const place = placeOfLocal(lowering.state, local);
   if (place === null) return null;

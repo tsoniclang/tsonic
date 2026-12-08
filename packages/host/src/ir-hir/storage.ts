@@ -1292,6 +1292,8 @@ export const checkedNativeArgumentStorageOf: CheckedNativeArgumentStorageOf = (a
   const syntax = read.nodeOf({ kind: "body", value: argument });
   if (syntax === null || syntax.id !== argument.node) return null;
   const operand = admittedOperand(syntax, read.admit);
+  if (operand?.kind === "CallExpression" && read.returnedLocationOf !== undefined)
+    return read.admit(1, 0) ? read.returnedLocationOf(argument.body, operand.id) : null;
   if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local") return null;
   const selected = operand.tsonic.resolution.local;
   if (!read.admit(2 + selected.body.length, 0)) return null;

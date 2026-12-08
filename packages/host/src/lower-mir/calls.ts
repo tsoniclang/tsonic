@@ -5,7 +5,7 @@ import { classQualifierTerminalOf, unparenthesizedExpression } from "../ir-hir/i
 import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
-import type { Signature } from "../ir-types/contract.js";
+import type { NativeResultLocation, Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
@@ -14,9 +14,12 @@ import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
 import { checkVoidConsumer, finishVoidConsumer, writeOperation } from "./operations.js";
 
-export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication): boolean {
+export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication, location?: NativeResultLocation): boolean {
   if (selected.application.kind !== "decided") return callerDefect("a deferred call application", node.origin);
   const application = selected.application.decision;
+  if (location !== undefined && ("kind" in application || application.callee.activation !== null
+    || application.callee.decision.api.role !== "api-signature" || selected.operation !== null))
+    return callerDefect("a returned location requires its selected native bodyless call", node.origin);
   const signature = lowering.signatureOf(application.callee.decision.completion.signature);
   if (signature.kind !== "call")
     return callerDefect("an application has another selected invocation kind", node.origin);
@@ -97,7 +100,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
         || (holding.kind === "array" ? qualifier.kind !== "bound-reference"
           : holding.kind !== "declared" || holding.facet !== "instance" || holding.extent !== null))
         return callerDefect("a bound native method call needs its actual declared endpoint and carrier", node.origin);
-      lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: qualifier.carrier });
+      lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: qualifier.carrier,
+        ...(location === undefined ? {} : { location }) });
       if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
       if (qualifier.kind === "bound-place") lowering.work.push({ kind: "receiver-place", node: callee.expression });
       else lowering.work.push({ kind: "hold-call-operand", node: callee.expression }, { kind: "expression", node: callee.expression });
@@ -120,7 +124,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       return callerDefect("a direct call target differs from its selected declaration", node.origin);
   }
   if (!directName && qualifier === null) return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
-  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee });
+  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee,
+    ...(location === undefined ? {} : { location }) });
   if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
   if (effects !== null) for (let position = effects.length - 1; position >= 0; position -= 1) {
     const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
@@ -156,7 +161,8 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
     const tail = end;
     for (; end > 0; end -= 1) {
       const mapping = parameters[end - 1];
-      if ((mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument")
+      if ((mapping?.kind !== "argument" && mapping?.kind !== "returned-location" && mapping?.kind !== "reference-argument"
+        && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument")
         || mapping.argument !== position) break;
     }
     const count = tail - end;
@@ -181,7 +187,8 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
       if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
       lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result });
     }
-    lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
+    if (mapping?.kind === "returned-location") lowering.work.push({ kind: "argument-place", node: argument, location: mapping.location });
+    else lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
       ? "argument-place" : "expression", node: argument });
   }
   if (end !== 0) return callerDefect("a call argument differs from its actual selected mapping", node.origin);
@@ -226,7 +233,8 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
         return callerDefect("an omitted call argument lacks its selected omission capability", node.origin);
       continue;
     }
-    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "returned-location"
+      && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
       return notLoweredYet("a call with omitted, rest or expanded arguments", node.origin);
     const authored = arguments_?.[mapping.argument];
     const spread = authored?.kind === "SpreadElement";
@@ -279,13 +287,19 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
   return true;
 }
 
-export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean): boolean {
+export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>, receiver: boolean, location?: NativeResultLocation): boolean {
   let target = node;
   while (target.kind === "ParenthesizedExpression") {
     const wrapper = executingValue(target.tsonic, target.origin);
     if (wrapper.conversion.kind !== "identity" || wrapper.narrowing !== null)
       return callerDefect("a place argument has a value conversion or narrowing", target.origin);
     target = target.expression;
+  }
+  if (location !== undefined) {
+    if (target.kind !== "CallExpression" || !("operation" in target.tsonic)
+      || target.tsonic.conversion.kind !== "identity" || target.tsonic.narrowing !== null)
+      return callerDefect("a returned location must retain the actual call without value conversion", node.origin);
+    return enterCall(lowering, target, target.tsonic, location);
   }
   let selected: TypedValue;
   let local: LocalId | undefined;
@@ -325,7 +339,8 @@ export function collectCallArguments(lowering: Lowering, node: NodeHeader, trans
       arguments_.push({ kind: "omitted" });
       continue;
     }
-    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "returned-location"
+      && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
       return callerDefect("a call argument differs from its actual selected mapping", node.origin);
     const value = popOperand(lowering, failure("a call completed without its argument", node.origin));
     if (mapping.kind === "reference-argument" && value.storage !== mapping.view.caller)
@@ -336,6 +351,8 @@ export function collectCallArguments(lowering: Lowering, node: NodeHeader, trans
       if (value.operand.kind !== "place") return callerDefect("a place argument completed without a place", node.origin);
       const place = requirePresent(lowering.state.places[value.operand.place], failure("a place argument has no allocated storage", node.origin));
       if (place.base.kind !== "local") return callerDefect("a local place argument has a projected place", node.origin);
+      if (mapping.kind === "returned-location" && lowering.state.locals[place.base.local]?.mode !== mapping.location)
+        return callerDefect("a returned location argument must keep its actual access mode", node.origin);
       if (mapping.passing !== "byref-readonly" && mapping.passing !== "borrow-shared") exposeLocal(lowering, place.base.local);
       arguments_.push({ kind: "place", passing: mapping.passing, place: value.operand.place });
     }
@@ -345,7 +362,7 @@ export function collectCallArguments(lowering: Lowering, node: NodeHeader, trans
 }
 
 export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly kind: "call" }>): boolean {
-  const { node, selected, callee } = pending;
+  const { node, selected, callee, location } = pending;
   const decision = callee.decision;
   const arguments_ = collectCallArguments(lowering, node, selected);
   const target = "activation" in callee && pending.boundReceiver === undefined ? null : popOperand(lowering, failure("an evaluated call completed without its actual operand", node.origin));
@@ -364,7 +381,9 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const needsDestination = !returnsVoid && nextWork.kind !== "discard";
   const forwarding = "forwarding" in callee ? callee.forwarding : undefined;
   const physical = forwarding === undefined ? decision.result : forwarding.physical;
-  const result = needsDestination ? temporary(lowering, physical, site) : null;
+  if (location !== undefined && (!needsDestination || forwarding !== undefined))
+    return callerDefect("a returned location must be retained at its own call", node.origin);
+  const result = needsDestination ? temporary(lowering, physical, site, null, location) : null;
   if (needsDestination && result === null) return false;
   const next = newBlock(lowering.state, siteOf(lowering.body, workNode(nextWork)));
   if (next === null) return false;

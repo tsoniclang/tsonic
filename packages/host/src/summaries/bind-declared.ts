@@ -98,6 +98,7 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
     }
     switch (mapping.kind) {
       case "argument":
+      case "returned-location":
       case "converted-argument":
       case "sum-argument":
         if (!validOrdinal(mapping.argument) || position >= provided || mapping.passing !== parameter.passing

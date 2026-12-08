@@ -3,13 +3,13 @@ import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, LibraryExportIdentity, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
-import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
+import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef, RawProviderDeclaration } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
 import type { NativeNominalRecord } from "../ir-program/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, ReceiverAccess, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NativeResultLocation, NominalDefinition, ReceiverAccess, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -48,6 +48,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
+  readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
   readonly nativeMethodHoldingOf: ((method: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
@@ -509,7 +510,8 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     }
   }
   const libraryDocuments: ProviderLibraryDocument[] = [];
-  let nativeSignatures: Map<DefId, LibraryExportIdentity> | null = null;
+  let nativeSignatures: Map<DefId, RawProviderDeclaration> | null = null;
+  let hasNativeResultLocation = false;
   let nativeNominals: Map<DefId, NativeNominalRecord> | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
@@ -550,9 +552,10 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeSignatures === null ? 2 : 1);
         if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin,
           { query: "checkedNativeSignatures", key: document.module });
-        const signatures: Map<DefId, LibraryExportIdentity> = nativeSignatures ??= new Map();
+        const signatures: Map<DefId, RawProviderDeclaration> = nativeSignatures ??= new Map();
         if (signatures.has(definition)) return fail("An admitted provider declaration has one canonical signature identity.");
-        signatures.set(definition, row.identity);
+        signatures.set(definition, row);
+        hasNativeResultLocation ||= row.resultLocation !== undefined;
       }
     }
     libraryDocuments.push({ package: document.package, model, origins });
@@ -569,10 +572,12 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
-      nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration) ?? null,
+      nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration)?.identity ?? null,
+      nativeResultLocationOf: nativeSignatures === null || !hasNativeResultLocation ? null
+        : declaration => nativeSignatures.get(declaration)?.resultLocation ?? null,
       nativeMethodHoldingOf: nativeNominals === null || nativeSignatures === null ? null : (method, receiver) => {
         const carrier = nativeNominals.get(receiver);
-        const endpoint = nativeSignatures.get(method);
+        const endpoint = nativeSignatures.get(method)?.identity;
         return carrier !== undefined && endpoint !== undefined && endpoint.memberId !== null
           && endpoint.module === carrier.provider.module && endpoint.exportId === carrier.provider.exportId ? carrier.holding : null;
       },

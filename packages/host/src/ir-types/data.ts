@@ -169,7 +169,8 @@ export interface IndexSignature extends IndexInventoryEntry {
   readonly write: TyId | null;
 }
 
-export type PassingMode = "by-value" | "byref-readonly" | "byref-readwrite"
+export type NativeResultLocation = "byref-readonly" | "byref-readwrite";
+export type PassingMode = "by-value" | NativeResultLocation
   | "byref-writeonly-must-init" | "borrow-shared" | "borrow-mut" | "move";
 
 export type PlacePassingMode = "byref-readonly" | "byref-readwrite"

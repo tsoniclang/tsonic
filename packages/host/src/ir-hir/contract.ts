@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, Li
 import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
-import type { TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import type { NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
@@ -4184,6 +4184,7 @@ export type CheckedUnsafeScopeOf = (body: HirBody, operation: CallExpression<Che
 
 export interface CheckedNativeArgumentRead extends CheckedSourceOccurrenceRead {
   readonly bodyOf: (body: BodyId) => HirBody | null;
+  readonly returnedLocationOf?: (body: BodyId, producer: NodeId) => NativeResultLocation | null;
 }
 
 export interface CheckedSourceStorageRead extends CheckedSourceRead, CheckedNativeArgumentRead {}
@@ -4315,7 +4316,7 @@ export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
 }
 
 export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
-export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentRead) => "mutable" | "readonly" | null;
+export type CheckedNativeArgumentStorageOf = (argument: NodeRef, read: CheckedNativeArgumentRead) => "mutable" | "readonly" | NativeResultLocation | null;
 
 export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
 export interface CheckedSourceObjectFields {
