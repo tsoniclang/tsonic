@@ -2,7 +2,7 @@ import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, SigId, ValueContextId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
-import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary, ValueContext } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, ParameterSlot, Producer, RelationalArena, RelationalOwner, Summary, ValueContext } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
@@ -220,7 +220,22 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     }
     return null;
   }
+  function immutableStringFormal(summary: Summary, slot: ParameterSlot | null): boolean | DataflowStop {
+    if (slot?.kind !== "parameter") return false;
+    const admitted = chargeWork(account, 2);
+    if (admitted !== null) return admitted;
+    const parameter = deps.signatureOf(summary.signature).parameters[slot.index];
+    if (parameter?.passing !== "by-value") return false;
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const type = deps.typeOf(parameter.type);
+    if (type.kind === "string") return true;
+    if (type.kind !== "optional") return false;
+    const payload = chargeWork(account, 1);
+    return payload ?? (deps.typeOf(type.value).kind === "string");
+  }
   function retainEffect(access: Access, paths: EffectPaths, values: readonly AppliedSubject[], applied: AppliedSummary,
+    slot: ParameterSlot | null,
     arena: RelationalArena, readBoundary: ReadCallBoundary): DataflowStop | null {
     if (paths.kind !== "open") return null;
     const keep = chargeResultEntries(account, 1);
@@ -239,6 +254,11 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         const value = values[position];
         const origin = value?.kind === "caller" && value.value.owner.kind === "body" && value.value.owner.execution === input.execution
           ? arena.origins[value.value.origins] : undefined;
+        if (origin?.kind === "open") {
+          const immutable = immutableStringFormal(applied.source, slot);
+          if (typeof immutable !== "boolean") return immutable;
+          if (immutable) continue;
+        }
         if (origin?.kind !== "complete") return bodyFrontier("An open effect requires the actual qualified caller subjects it could affect.");
         for (let alternative = 0; alternative < origin.producers.length; alternative += 1) {
           const read = chargeWork(account, 3);
@@ -281,8 +301,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         if (read !== null) return read;
         const parameter = applied.parameters[position];
         if (parameter === undefined) return bodyFrontier("A call retains its actual applied parameter effects.");
-        const stopped = retainEffect("read", parameter.source.reads, parameter.values, applied, arena, readBoundary)
-          ?? retainEffect("write", parameter.source.writes, parameter.values, applied, arena, readBoundary);
+        const stopped = retainEffect("read", parameter.source.reads, parameter.values, applied, parameter.source.slot, arena, readBoundary)
+          ?? retainEffect("write", parameter.source.writes, parameter.values, applied, parameter.source.slot, arena, readBoundary);
         if (stopped !== null) return stopped;
       }
       for (let position = 0; position < applied.captures.length; position += 1) {
@@ -290,8 +310,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         if (read !== null) return read;
         const capture = applied.captures[position];
         if (capture === undefined) return bodyFrontier("A call retains its actual applied capture effects.");
-        const stopped = retainEffect("read", capture.source.reads, capture.values, applied, arena, readBoundary)
-          ?? retainEffect("write", capture.source.writes, capture.values, applied, arena, readBoundary);
+        const stopped = retainEffect("read", capture.source.reads, capture.values, applied, null, arena, readBoundary)
+          ?? retainEffect("write", capture.source.writes, capture.values, applied, null, arena, readBoundary);
         if (stopped !== null) return stopped;
       }
       return null;
