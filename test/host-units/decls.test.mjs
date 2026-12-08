@@ -1126,9 +1126,7 @@ test("checkpoint 2, inferred parts on Front's module: an unannotated result paus
   assert.deepEqual(step.requests, [{ kind: "inferred-part", part: { definition, part: { kind: "return" } } }]);
 });
 
-test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and the result pause with two requests (K-3328)", {
-  todo: "Front frontier, owner W5: checkedModuleOf refuses `export function g(a = 1) { return a; }` with 'front: the captured form of the checker type 1 is not implemented'",
-}, async () => {
+test("checkpoint 2, inferred parts on Front's module: a defaulted parameter and the result pause with two requests (K-3328)", async () => {
   const { definition, step } = await bodySignatureStep("export function g(a = 1) { return a; }\n", "g");
   assert.equal(step.kind, "paused");
   assert.deepEqual(step.requests, [{ kind: "inferred-part", part: { definition, part: { kind: "return" } } },
