@@ -32,9 +32,6 @@ const missingForwardTargetEdgeRow: InvariantFailure = ({
 const missingForwardEdgeRow: InvariantFailure = ({
   owner: "dataflow", query: null, origin: null, message: "forward edge row is missing",
 });
-const missingEntry: InvariantFailure = ({
-  owner: "dataflow", query: null, origin: null, message: "the body offers no entry for the supplied count",
-});
 const missingBackwardSuccessorCell: InvariantFailure = ({
   owner: "dataflow", query: null, origin: null, message: "backward successor cell is missing",
 });
@@ -95,7 +92,6 @@ function projectCell<State, Position extends number>(states: ProjectedStates<Sta
   }
   const borrowed = states;
   if (hasProjectedPair(borrowed)) {
-    if (!reaches) return null;
     const previous: WrittenPair<State, Position> = borrowed;
     const previousEntry = previous.entry[position];
     const previousExit = previous.exit[position];
@@ -409,16 +405,9 @@ export function solveProblem<State>(
   checkMaximum(problem.lattice.stateBound, "stateBound");
   const entryStop = takeEntries(meter, body.blocks.length * 3);
   if (entryStop !== null) return entryStop;
-  const graph = buildMirGraph(body, meter);
+  const graph = buildMirGraph(body, provided, meter);
   if (graph.kind !== "complete") return graph;
-  // The body must offer an entry for the supplied count; no other block stands in for it.
-  let selected: MirBody["entries"][number] | undefined;
-  for (const entry of body.entries) {
-    const stop = takeWork(meter);
-    if (stop !== null) return stop;
-    if (Object.is(entry.provided, provided)) { selected = entry; break; }
-  }
-  const start = graph.value.startOf(requirePresent(selected, missingEntry).block);
+  const { entry: start } = graph.value;
   const traversal = walkGraph(graph.value, [start], meter, false);
   if (traversal.kind !== "complete") return traversal;
   const context = createContext(graph.value, traversal.value, start, problem, meter);

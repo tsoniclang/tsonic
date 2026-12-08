@@ -692,7 +692,7 @@ test("MIR graph construction pays for each indexed authored block before reading
   const original = await authoredCleanupBody(nonfiniteCleanup, false, false);
   const physical = [0, 1, 2, 3];
   assert.equal(original.blocks.length, physical.length);
-  const exact = { maximumWork: 152, maximumResultEntries: 47 };
+  const exact = { maximumWork: 150, maximumResultEntries: 46 };
   const firstQualified = original.blocks.findIndex(block => mir.isMirCompletionControl(block.terminator));
   assert.ok(firstQualified >= 0);
   const physicalTerminators = physical.slice(0, firstQualified + 1).map(block => [block + 1, block]);
@@ -733,7 +733,7 @@ test("MIR graph construction pays for each indexed authored block before reading
   const admittedTerminators = [];
   complete(product.solve(input(account, admitted, admittedTerminators, exact.maximumWork), 2, qualifiedProblem("forward"), account),
     { kind: "complete", value: { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1], reachable: [true, true, false, true] } },
-    "the same qualified endless cleanup at its original exact costs");
+    "the qualified endless cleanup at the exact cost of its selected root");
   assert.equal(product.remainingWork(account), 0);
   assert.deepEqual(admitted.slice(0, physical.length), physical.map(block => [block + 1, block]));
   assert.deepEqual(admittedTerminators.filter(([work]) => work <= physical.length), physicalTerminators);
@@ -821,8 +821,8 @@ test("authored cleanup preserves qualified successor order and distinct return a
       successorRows([7, 3], [8, 3], [7, 5], [8, 5]), , successorRows([3, 5]), ,
       successorRows([8, 3], [8, 5]), successorRows([4, 3], [6, 5])] };
   for (const [direction, expected, work, entries, expectedResumes] of [
-    ["forward", { entry: forward, exit: forward, reachable }, 567, 120, [[6, 7], [4, 7]]],
-    ["backward", expectedBackward, 542, 161, [[4, 3], [6, 5]]],
+    ["forward", { entry: forward, exit: forward, reachable }, 565, 119, [[6, 7], [4, 7]]],
+    ["backward", expectedBackward, 540, 160, [[4, 3], [6, 5]]],
   ]) {
     const resumes = [];
     product.solve(finite, 2, qualifiedProblem(direction, (target, state) => resumes.push([target, state])), product.createAccount(limits));
@@ -831,10 +831,10 @@ test("authored cleanup preserves qualified successor order and distinct return a
   }
   const nonfiniteReachable = [true, true, false, true];
   checkQualifiedSolveLimits(nonfinite, qualifiedProblem("forward"), { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1],
-    reachable: nonfiniteReachable }, 152, 47);
+    reachable: nonfiniteReachable }, 150, 46);
   checkQualifiedSolveLimits(nonfinite, qualifiedProblem("backward"), { entry: [0, 0, 0, 0], exit: [0, 0, 0, 0],
     reachable: nonfiniteReachable, qualifiedSuccessors: [successorRows([1, 0]), successorRows([3, 0]), , successorRows([3, 0])] },
-  118, 60);
+  116, 59);
 });
 
 test("authored qualified projection joins written undefined entry and exit independently", async () => {
@@ -856,15 +856,94 @@ test("authored qualified projection joins written undefined entry and exit indep
       entry: [before, before, before, before, after, after], exit: [before, before, before, after, 1, 1], reachable: Array(6).fill(true),
       qualifiedSuccessors: [successorRows([1, before], [2, before]), successorRows([3, before]), successorRows([3, before]),
         successorRows([4, after], [5, after])],
-    }, 282, 98);
+    }, 280, 97);
+  }
+});
+
+test("qualified solve opens only its selected default or supplied entry; the full graph keeps both", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function select(flag:boolean=true):boolean { try { return flag; } finally { flag = !flag; } }
+    export function omit():boolean { return select(); }
+    export function supply(flag:boolean):boolean { return select(flag); }
+  `, ["supply", "omit"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const { mir: body } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";select]"));
+  assert.deepEqual(body.entries.map(row => row.provided), [1, 0]);
+  const problem = { ...qualifiedProblem("backward"), terminator: (term, successors, boundary) =>
+    successors.reduce(sumPaths, boundary ?? 0) };
+  const wrapped = (account, maximumWork, opened, targets) => ({
+    ...body,
+    entries: new Proxy(body.entries.map((row, index) => ({
+      ...row,
+      get block() { targets.push(index); return row.block; },
+    })), {
+      get(entries, property) {
+        if (property === "0" || property === "1") opened.push([Number(property), maximumWork - product.remainingWork(account)]);
+        return Reflect.get(entries, property);
+      },
+    }),
+  });
+  const graphAccount = product.createAccount(limits);
+  const graphOpened = [], graphTargets = [];
+  const full = product.graphOfMir(wrapped(graphAccount, limits.maximumWork, graphOpened, graphTargets), graphAccount);
+  assert.equal(full.kind, "complete");
+  assert.deepEqual(full.value.qualification.entries.map(index => full.value.qualification.blocks[index]), body.entries.map(row => row.block));
+  assert.deepEqual(graphOpened.map(([index]) => index), [0, 1]);
+  assert.deepEqual(graphTargets, [0, 1]);
+
+  for (const [selected, maximumWork, maximumResultEntries, entry, qualifiedSuccessors] of [
+    [0, 116, 58, [1, 1, 1, 0, 0], [successorRows([1, 1]), successorRows([2, 1])]],
+    [1, 187, 76, [1, 1, 1, 1, 1], [successorRows([1, 1]), successorRows([2, 1]), , successorRows([4, 1]), successorRows([0, 1])]],
+  ]) {
+    const { provided } = body.entries[selected];
+    const expected = { entry, exit: entry, reachable: entry.map(Boolean), qualifiedSuccessors };
+    const exact = { maximumWork, maximumResultEntries };
+    const solve = (actual, account) => product.solve(actual, provided, problem, account);
+    const account = product.createAccount(exact);
+    const tape = [], targets = [];
+    complete(solve(wrapped(account, maximumWork, tape, targets), account), { kind: "complete", value: expected }, `offered count ${provided}`);
+    assert.equal(product.remainingWork(account), 0);
+    assert.deepEqual(tape.map(([index]) => index), selected === 0 ? [0] : [0, 1]);
+    assert.deepEqual(targets, [selected]);
+    checkQualifiedLimits(body, solve, `offered count ${provided}`, expected, maximumWork, maximumResultEntries);
+    const firstTarget = tape.at(-1)[1];
+    const cut = product.createAccount({ ...exact, maximumWork: firstTarget - 1 });
+    const cutTape = [], cutTargets = [];
+    const stop = solve(wrapped(cut, firstTarget - 1, cutTape, cutTargets), cut);
+    assert.equal(stop === product.accountFailure(cut), true);
+    assert.deepEqual(cutTape, tape.slice(0, -1));
+    assert.deepEqual(cutTargets, []);
+  }
+});
+
+test("both MIR graph consumers reject a resume crossed with an actual continuation", async () => {
+  const body = await authoredCleanupBody("try { if (flag) return flag; } finally { flag = !flag; } return flag;", true, false);
+  const entered = body.blocks.find(block => block.terminator.kind === "cleanup-enter").terminator;
+  const owner = body.blocks.find(block => block.terminator.kind === "cleanup-resume");
+  assert.equal(owner.terminator.entry, entered.entry);
+  assert.notEqual(entered.continuation, entered.entry);
+  assert.equal(body.blocks[entered.continuation].id, entered.continuation);
+  const crossed = { ...body, blocks: body.blocks.map(block => block === owner
+    ? { ...block, terminator: { ...block.terminator, entry: entered.continuation } } : block) };
+  for (const run of [product.graphOfMir, (input, account) => product.solve(input, 2, qualifiedProblem("forward"), account)]) {
+    assert.equal(run(body, product.createAccount(limits)).kind, "complete");
+    assert.throws(() => run(crossed, product.createAccount(limits)), {
+      name: "TypeError", message: `Invalid cleanup graph at block ${owner.id}: active-entry`,
+    });
   }
 });
 
 test("qualified transfer charges before reading each real statement slot in either direction", async () => {
   const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
   for (const [direction, tape, work, entries] of [
-    ["forward", [[0, 0, 89], [0, 1, 91], [3, 0, 119], [3, 1, 121], [3, 2, 123], [3, 0, 138], [3, 1, 140], [3, 2, 142]], 152, 47],
-    ["backward", [[3, 2, 85], [3, 1, 87], [3, 0, 89], [0, 1, 107], [0, 0, 109]], 118, 60],
+    ["forward", [[0, 0, 87], [0, 1, 89], [3, 0, 117], [3, 1, 119], [3, 2, 121], [3, 0, 136], [3, 1, 138], [3, 2, 140]], 150, 46],
+    ["backward", [[3, 2, 83], [3, 1, 85], [3, 0, 87], [0, 1, 105], [0, 0, 107]], 116, 59],
   ]) for (const maximumWork of new Set([work, ...tape.flatMap(([, , reached]) => [reached - 1, reached])])) {
     const expected = tape.filter(([, , reached]) => reached <= maximumWork);
     const account = product.createAccount({ maximumWork, maximumResultEntries: entries });
