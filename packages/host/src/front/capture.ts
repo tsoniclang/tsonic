@@ -1,7 +1,7 @@
 import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceGeneratorInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
 import type { CompletedRestTupleUnion, NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
-import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, providerVirtualDeclarationFactKey,
-  sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
+import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, pointerFactKey, pointerOperationFactKey, providerVirtualDeclarationFactKey,
+  rawPointerFactKey, sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
 import type { Cause, CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { ModuleId, NodeId } from "../ids/contract.js";
@@ -13,7 +13,7 @@ import type {
 } from "./contract.js";
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
-  RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
+  RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader, RawPointerOperation, RawPointerType,
   RawAwaitRoute, RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
@@ -432,6 +432,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly closedApplicationRoles: boolean;
   readonly closedOrdinaryPassing: boolean;
   readonly registeredFixedArrayTypes: boolean;
+  readonly registeredPointerTypes: boolean;
   readonly sourcePrimitiveFacts: boolean;
   readonly diagnosticRoots: Map<CheckerDiagnostic, CheckerDiagnosticRef>;
   readonly callCore: Map<NodeId, CallCore>;
@@ -453,8 +454,10 @@ interface TupleAnnotation {
 }
 
 type MarkerApplication = NonNullable<Extract<RawMarkers["application"], { readonly kind: "available" }>["value"]>;
+type TypedPointerOperation = Extract<RawPointerOperation, { readonly family: "typed-location"; readonly exportName: string }>;
 
 type CallCore = MarkerApplication
+  | { readonly role: "pointer-operation"; readonly capture: TypedPointerOperation }
   | { readonly role: "target-default"; readonly application: MarkerApplication; readonly provider: RawProviderDeclaration | null }
   | { readonly role: "provider"; readonly receipt: RawProviderDeclaration }
   | { readonly role: "layout-construction"; readonly capture: RawLayoutConstruction; readonly provider: RawProviderDeclaration | undefined }
@@ -475,6 +478,15 @@ function layoutRole(marker: SourceMarkerFact | undefined): LayoutRole | null {
     case "memory-alignment": return { kind: "query", operation: "alignment" };
     case "memory-stride": return { kind: "query", operation: "stride" };
     case "memory-field-offset": return { kind: "query", operation: "field-offset" };
+    default: return null;
+  }
+}
+
+function typedPointerRole(marker: SourceMarkerFact | undefined): TypedPointerOperation["operation"] | null {
+  if (marker?.kind !== "call-marker") return null;
+  switch (marker.marker) {
+    case "address-of": case "allocate": case "load": case "store": case "equal-pointer":
+    case "hash-pointer": case "bind-pointer": case "project-pointer": return marker.marker;
     default: return null;
   }
 }
@@ -4252,7 +4264,8 @@ function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: Che
 }
 
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedApplicationRoles" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "sourcePrimitiveFacts"> {
+  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedApplicationRoles" | "closedOrdinaryPassing" |
+  "registeredFixedArrayTypes" | "registeredPointerTypes" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
@@ -4272,6 +4285,8 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
     registeredFixedArrayTypes: semantics.some(module =>
       module.exports.some(entry => entry.kind === "type-marker" && entry.marker === "fixed-array")),
+    registeredPointerTypes: semantics.some(module =>
+      module.exports.some(entry => entry.kind === "type-marker" && (entry.marker === "pointer" || entry.marker === "raw-pointer"))),
     emptyCoreInventory: emptyApplicationProviders && semantics.every(module => module.exports.every(entry => entry.kind === "source-primitive")),
     emptyObservationInventory: closedOrdinaryApplication && contributions.dataLayouts.length === 0,
   };
@@ -4293,6 +4308,26 @@ function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean
     recordBinding: proven(null), layoutQuery: noLayoutQuery ? available(null) : notProvided(), attribute: proven(null), safety: proven(null),
     argumentPassing: proven(null), flowState: proven(null),
   };
+}
+
+function capturedPointerType(scope: CaptureScope, node: Node): RawFact<RawPointerType | null> | null {
+  if (!admit(scope, "edges")) return null;
+  const facts = scope.checked.sourceFacts;
+  const pointer = facts.getFact(node, pointerFactKey);
+  const raw = facts.getFact(node, rawPointerFactKey);
+  if (pointer === undefined && raw === undefined) return available(null);
+  const reference = scope.checked.ast.as.AsTypeReferenceNode(node);
+  const arguments_ = reference?.TypeArguments?.Nodes;
+  if (raw !== undefined) {
+    if (pointer !== undefined || reference === undefined || arguments_ !== undefined && arguments_.length !== 0)
+      return throwInvariant(invariant("A raw address must retain its actual opaque authored type without a pointee."));
+    return admit(scope, "facts") ? available({ kind: "raw-address" }) : null;
+  }
+  if (pointer === undefined || arguments_?.length !== 1 || arguments_[0] !== pointer.pointee)
+    return throwInvariant(invariant("A typed pointer must retain its actual authored pointee occurrence."));
+  if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
+  const pointee = requiredCallReference(scope, pointer.pointee);
+  return pointee === null ? null : available({ kind: "typed-location", pointee, mutability: pointer.mutability });
 }
 
 function markerField(scope: CaptureScope, field: FieldFact): RawFieldMarker | null {
@@ -6302,7 +6337,7 @@ function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedC
 function contextualResultContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
   caller: RawNodeRef, callee: RawNodeRef, signature: RawSignatureId, original: Signature, contextual: ResolvedSourceTypeInfo | undefined,
   returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId } | null {
-  const { sourcePath, formalPath, sourceRootType, formalRootType, typeParameter } = contribution;
+  const { sourcePath, formalPath, sourceRootType, formalRootType } = contribution;
   if (contextual?.type !== sourceRootType || contextual.causes.length !== 0 || sourcePath.length === 0
     || sourcePath.length !== formalPath.length) return null;
   if (returned?.original !== formalRootType) {
@@ -6310,8 +6345,16 @@ function contextualResultContribution(scope: CaptureScope, contribution: Resolve
     const checked = sourceType(scope, { kind: "signature-return", signature: original });
     if (checked?.type !== formalRootType || checked.causes.length !== 0) return null;
   }
+  return matchingInferenceProjection(scope, contribution, caller, callee, component(scope, callee, { kind: "result", signature }));
+}
+
+function matchingInferenceProjection(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
+  caller: RawNodeRef, callee: RawNodeRef, formalRoot: RawComponentId | null):
+  { readonly source: RawTypeId; readonly formal: RawTypeId } | null {
+  const { sourcePath, formalPath, sourceRootType, formalRootType, typeParameter } = contribution;
+  if (sourcePath.length === 0 || sourcePath.length !== formalPath.length) return null;
   let source: RawComponentId | null = null;
-  let formal = component(scope, callee, { kind: "result", signature });
+  let formal = formalRoot;
   let sourceLeaf = sourceRootType;
   let formalLeaf = formalRootType;
   for (let position = 0; position < sourcePath.length; position += 1) {
@@ -6330,7 +6373,7 @@ function contextualResultContribution(scope: CaptureScope, contribution: Resolve
       sourceLeaf = sourceSlot.type;
       formalLeaf = formalSlot.type;
     } else {
-      const slot = contextualClassArgument(scope, sourceLeaf, formalLeaf, from.index);
+      const slot = matchingDeclaredTypeArgument(scope, sourceLeaf, formalLeaf, from.index);
       if (slot === null) return null;
       step = { kind: "type-argument", declaration: slot.declaration, index: from.index };
       sourceLeaf = slot.source;
@@ -6347,17 +6390,24 @@ function contextualResultContribution(scope: CaptureScope, contribution: Resolve
   return from === null || to === null ? null : { source: from, formal: to };
 }
 
-function contextualClassArgument(scope: CaptureScope, source: Type, formal: Type, index: number):
+function matchingDeclaredTypeArgument(scope: CaptureScope, source: Type, formal: Type, index: number):
   { readonly declaration: RawNodeRef; readonly source: Type; readonly formal: Type } | null {
   if (!admit(scope, "edges", 3)) return null;
   const target = scope.shape.getTypeReferenceTarget(formal);
   if (target === undefined || scope.shape.getTypeReferenceTarget(source) !== target) return null;
   const symbol = scope.checker.getTypeSymbol(target);
   if (!admit(scope, "edges", 3)) return null;
-  const declaration = symbol === undefined ? undefined : scope.checker.getSymbolValueDeclaration(symbol);
   const ast = scope.checked.ast;
+  if (symbol === undefined) return null;
+  let declaration = scope.checker.getSymbolValueDeclaration(symbol);
   const kind = ast.kindName(declaration);
-  if (declaration === undefined || kind !== "KindClassDeclaration" && kind !== "KindClassExpression") return null;
+  if (kind !== "KindClassDeclaration" && kind !== "KindClassExpression") {
+    if (!admit(scope, "edges")) return null;
+    const declarations = scope.checker.getSymbolDeclarations(symbol);
+    if (declarations.length !== 1 || ast.kindName(declarations[0]) !== "KindInterfaceDeclaration") return null;
+    declaration = declarations[0];
+  }
+  if (declaration === undefined) return null;
   const parameter = ast.typeParameters(declaration)[index];
   if (parameter === undefined || ast.kindName(parameter) !== "KindTypeParameter" || ast.parent(parameter) !== declaration) return null;
   if (!admit(scope, "edges", 4)) return null;
@@ -6536,6 +6586,27 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
             throw new TypeError("front: a callback result contribution requires its actual callable argument and formal.");
           }
           contributions.push(projected);
+          continue;
+        }
+        if (contribution.sourcePath[0]?.kind === "type-argument" && contribution.formalPath[0]?.kind === "type-argument") {
+          if (!admit(scope, "edges", 2)) return null;
+          const formal = application.signatureShape.parameters[origin.parameterIndex]?.declaration;
+          const annotation = formal === undefined ? undefined : ast.typeNode(formal);
+          const written = annotation === undefined ? undefined : sourceType(scope, { kind: "annotation", node: annotation });
+          if (scope.meter.refusal !== null) return null;
+          if (argument.sourceForm !== "value" || argument.parameterForm !== "parameter" || argument.selectedArgumentType !== contribution.sourceRootType
+            || formal === undefined || ast.parent(formal) !== declared || written?.type !== contribution.formalRootType || written.causes.length !== 0)
+            return throwInvariant(invariant("A projected argument contribution requires its actual authored argument and formal type roots."));
+          const subject = requiredCallReference(scope, origin.subject);
+          const declaration = requiredCallReference(scope, declared);
+          if (subject === null || declaration === null) return null;
+          const prefix = component(scope, declaration, { kind: "parameter", signature: original, index: origin.parameterIndex });
+          const projected = matchingInferenceProjection(scope, contribution, subject, declaration, prefix);
+          if (projected === null) {
+            if (scope.meter.refusal !== null) return null;
+            throw new TypeError("front: a projected argument contribution requires its actual declaration and type argument slots");
+          }
+          contributions.push({ declaration: parameter, origin: { ...origin, subject }, ...projected });
           continue;
         }
       }
@@ -7169,6 +7240,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (!scope.emptyCoreInventory) {
     const layout = layoutRole(scope.checked.sourceFacts.getFact(node, sourceMarkerFactKey));
     const marker = scope.checked.sourceFacts.getFact(application.callee.expression, sourceMarkerFactKey);
+    const pointer = typedPointerRole(marker);
     if (layout !== null) {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
@@ -7192,6 +7264,48 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
         if (capture === null) return null;
         scope.callCore.set(invocation.node, { role: "layout-query", capture, provider });
       }
+    } else if (pointer !== null) {
+      if (!admit(scope, "edges")) return null;
+      const fact = scope.checked.sourceFacts.getFact(node, pointerOperationFactKey);
+      if (fact === undefined) return throwInvariant(invariant("A selected pointer operation requires its actual installed call fact."));
+      if (fact.call !== node || fact.operation !== pointer || fact.selection.kind !== "observed"
+        || fact.selection.value.kind !== "applicable" || fact.selection.value.call !== node
+        || fact.selection.value.selection.application.instantiatedSignature !== application.instantiatedSignature
+        || fact.selection.value.selection.application.signature !== application.signature
+        || fact.selection.value.selection.application.signatureShape.declaration !== application.signatureShape.declaration)
+        return throwInvariant(invariant("A selected pointer operation must borrow the actual resolved call and declaration."));
+      const declaration = scope.tables.signatures[original]?.declaration;
+      const callable = declaration == null ? undefined : admittedTypeUse(scope, declaration);
+      if (rawApplication.kind !== "call" || declaration == null || callable === undefined || callable !== application.signatureShape.declaration)
+        return throwInvariant(invariant("A pointer operation must name its actual selected declaration."));
+      if (!admit(scope, "facts", 3)) return null;
+      const args: RawNodeRef[] = [];
+      const types: RawNodeRef[] = [];
+      if (fact.arguments.length !== sourceArguments.length)
+        return throwInvariant(invariant("A pointer operation must retain every actual authored argument."));
+      for (let position = 0; position < sourceArguments.length; position += 1) {
+        if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+        const authored = sourceArguments[position];
+        const actual = fact.arguments[position];
+        if (authored === undefined || actual === undefined || admittedTypeUse(scope, authored.occurrence) !== actual)
+          return throwInvariant(invariant("The selected pointer operand must be the actual authored argument."));
+        args.push(authored.occurrence);
+      }
+      const authoredTypes = scope.checked.ast.typeArguments(node);
+      if (authoredTypes.length !== fact.typeArguments.length)
+        return throwInvariant(invariant("A pointer operation must retain its actual authored type arguments."));
+      for (let position = 0; position < authoredTypes.length; position += 1) {
+        if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+        const actual = fact.typeArguments[position];
+        if (actual === undefined || actual !== authoredTypes[position])
+          return throwInvariant(invariant("A pointer type operand must be its actual authored occurrence."));
+        const reference = requiredCallReference(scope, actual);
+        if (reference === null) return null;
+        types.push(reference);
+      }
+      scope.callCore.set(invocation.node, { role: "pointer-operation",
+        capture: { family: "typed-location", selection: "applicable", operation: fact.operation, exportName: fact.exportName,
+          declaration, arguments: args, typeArguments: types, pointee: fact.pointee.kind === "available" ? "available" : fact.pointee.reason } });
     } else if (marker?.kind === "call-marker" && (marker.marker === "struct" || marker.marker === "field" || marker.marker === "default-value")) {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
@@ -8278,12 +8392,16 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       || scope.closedApplicationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
     const empty = coreFacts(reference, scope, noObservation);
-    const base = markers === undefined ? empty : { ...empty, markers: available(markers) };
+    const captured = markers === undefined ? empty : { ...empty, markers: available(markers) };
+    const pointerType = scope.registeredPointerTypes && kind === "KindTypeReference" ? capturedPointerType(scope, node) : undefined;
+    if (pointerType === null) break;
+    const base = pointerType === undefined ? captured : { ...captured, pointerType };
     const row = provider !== undefined ? { ...base, provider: available(provider) }
       : application === "ordinary"
         ? { ...base, provider: available(null) }
         : application?.role === "provider" ? { ...base, provider: available(application.receipt) }
-        : application?.role === "target-default" ? { ...base, provider: available(application.provider) } : base;
+        : application?.role === "target-default" ? { ...base, provider: available(application.provider) }
+          : application?.role === "pointer-operation" ? { ...base, pointerOperation: available(application.capture) } : base;
     if (input.platformLayouts !== null && kind === "KindVariableDeclaration" && provider !== undefined &&
       provider.identity.memberId === null && provider.identity.signatureId === null) {
       if (!admit(scope, "edges")) break;

@@ -2,7 +2,7 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedClassInterfaceSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedPointerFormalOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
@@ -82,7 +82,7 @@ function qualifiedObjectDeclaration(annotation: ObjectAliasReference, declaratio
   return declaration;
 }
 
-function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, read: CheckedSourceStorageRead):
+function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, read: Pick<CheckedSourceRead, "admit">):
   TypeNode<CheckedPhase> | null | undefined {
   let current = annotation;
   for (;;) {
@@ -295,7 +295,7 @@ function qualifySourceAllocation(expression: Extract<HirNode, { readonly kind: "
     && accept(target.owner, owner);
 }
 
-function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read: CheckedSourceRead): TypeNode<CheckedPhase> | null {
+function formalAnnotation(body: HirBody, local: HirLocal, type: TyId, read: CheckedSourceRead): TypeNode<CheckedPhase> | null {
   if (local.role !== "parameter" || local.declaration.kind !== "item") return null;
   const formal = read.nodeOf(local.declaration);
   if (formal?.kind !== "Parameter" || formal.id !== local.declaration.value.node || formal.tsonic.parent !== body.owner
@@ -320,11 +320,23 @@ function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read
   return null;
 }
 
+export const checkedPointerFormalOf: CheckedPointerFormalOf = (body, local, storage, read) => {
+  if (!read.admit(3, 0) || local.body !== body.body) return null;
+  const row = body.locals[local.local];
+  if (row?.id !== local.local || row.checkerSlot.kind !== "available" || row.checkerSlot.value !== storage) return null;
+  const annotation = formalAnnotation(body, row, storage, read);
+  if (annotation === null) return null;
+  const type = transparentAnnotation(annotation, storage, read);
+  if (type == null || !read.admit(1, 0)) return null;
+  const pointer = type.tsonic.core.pointerType;
+  return pointer.kind === "available" && pointer.value?.kind === "typed-location" ? pointer.value : null;
+};
+
 export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = (body, local, storage, read) => {
   if (!read.admit(3, 0) || local.body !== body.body) return false;
   const row = body.locals[local.local];
   if (row?.id !== local.local || row.checkerSlot.kind !== "available" || row.checkerSlot.value !== storage) return false;
-  const annotation = formalObjectAnnotation(body, row, storage, read);
+  const annotation = formalAnnotation(body, row, storage, read);
   if (annotation === null || !read.admit(2, 0) || !ordinaryObjectRepresentation(annotation.tsonic.core)) return false;
   const term = read.typeOf(storage);
   return visitNominalInstanceDeclarations<never>(term, work => read.admit(work, 0) ? null : false, owner => {
@@ -417,7 +429,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           continue;
         }
         if (localRow.role === "parameter") {
-          annotation = formalObjectAnnotation(currentBody, localRow, type, read);
+          annotation = formalAnnotation(currentBody, localRow, type, read);
           if (annotation === null) return null;
           actual = localRow.declaration.value.owner;
           break;

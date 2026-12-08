@@ -32,9 +32,10 @@ import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindin
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedParameterPropertyPlacementOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
-import type { CheckedInterfaceFormalOf, SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedPointerFormalOf, SameCheckedMemberTarget } from "./contract.js";
 import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedClassInterfaceSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
+  checkedPointerFormalOf as pointerFormal,
   checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage,
@@ -72,6 +73,7 @@ export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticF
 export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = classBaseSource;
 export const checkedClassInterfaceSourcesOf: CheckedClassInterfaceSourcesOf = classInterfaceSources;
 export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = interfaceFormal;
+export const checkedPointerFormalOf: CheckedPointerFormalOf = pointerFormal;
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = classCallQualifier;
 export const checkedClassTestOf: CheckedClassTestOf = classTest;
 export const checkedCatchClassViewOf: CheckedCatchClassViewOf = catchClassView;

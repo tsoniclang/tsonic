@@ -57,8 +57,11 @@ function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Constructi
 
 type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" }>;
 
-function contextualResultPath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
-  signature: RawSignatureId): ConversionResult<{ readonly slots: readonly ContextualSlot[]; readonly classSlot: boolean }> {
+type ProjectionRoot = { readonly kind: "result"; readonly signature: RawSignatureId }
+  | { readonly kind: "parameter"; readonly signature: RawSignatureId; readonly index: number };
+
+function inferenceProjectionPath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
+  root: ProjectionRoot): ConversionResult<{ readonly slots: readonly ContextualSlot[]; readonly classSlot: boolean }> {
   const { raw, typeWork, deps } = conversion;
   const slots: ContextualSlot[] = [];
   let classSlot = false;
@@ -95,22 +98,25 @@ function contextualResultPath(conversion: TypeConversion, source: RawComponent, 
       return fail("a contextual result contribution must retain its actual source and formal roots");
     from = sourceParent;
   }
-  if (to.path?.prefix !== null || to.path.step.kind !== "result" || to.path.step.signature !== signature)
-    return fail("a contextual result contribution must retain the actual original result selector");
+  const step = to.path?.step;
+  if (to.path?.prefix !== null || step?.kind !== root.kind || step.signature !== root.signature
+    || root.kind === "parameter" && (step.kind !== "parameter" || step.index !== root.index))
+    return fail("a projected inference contribution must retain its actual original selector");
   return { kind: "complete", value: { slots: slots.reverse(), classSlot } };
 }
 
-function verifyContextualResultSlots(conversion: TypeConversion, slots: readonly ContextualSlot[], classSlot: boolean,
-  sourceRoot: TyId, formalRoot: Signature, declared: RawSignature): ConversionResult<{ readonly source: TyId; readonly formal: TyId }> {
+function verifyInferenceProjectionSlots(conversion: TypeConversion, slots: readonly ContextualSlot[], classSlot: boolean,
+  sourceRoot: TyId, formalRoot: TyId, rawFormalRoot: () => RawTypeId | null): ConversionResult<{ readonly source: TyId; readonly formal: TyId }> {
   const { deps, raw, typeWork } = conversion;
   let sourceType = sourceRoot;
-  let formalType = formalRoot.result;
+  let formalType = formalRoot;
   let rawFormal: RawCheckedType | undefined;
   if (classSlot) {
     const retained = admitTypePublicationStep(typeWork, 2);
     if (retained !== null) return retained;
-    rawFormal = declared.result.kind === "available" ? raw.types.types[declared.result.value] : undefined;
-    if (rawFormal === undefined || declared.result.kind !== "available" || rawFormal.id !== declared.result.value)
+    const id = rawFormalRoot();
+    rawFormal = id === null ? undefined : raw.types.types[id];
+    if (rawFormal === undefined || rawFormal.id !== id)
       return fail("a contextual class contribution requires its actual raw signature result");
   }
   for (const slot of slots) {
@@ -159,6 +165,42 @@ function verifyContextualResultSlots(conversion: TypeConversion, slots: readonly
     formalType = to;
   }
   return { kind: "complete", value: { source: sourceType, formal: formalType } };
+}
+
+function lowerProjectedArgument(conversion: TypeConversion, node: Call | Construction, origin: {
+  readonly subject: RawNodeRef; readonly effectiveArgumentIndex: number; readonly parameterIndex: number
+}, argument: RawArgumentBinding | undefined, from: RawComponent, to: RawComponent, declared: RawSignature,
+  signature: Signature, checkedSource: CheckedCallSource, selected: RawTypeId,
+  parameter: TypeBinding["parameter"]): ConversionResult<Pick<Hir.HirInferenceContribution, "type"> & { readonly path: readonly ComponentSelector[] }> {
+  const { deps, raw, typeWork } = conversion;
+  const paid = admitTypePublicationStep(typeWork, 4);
+  if (paid !== null) return paid;
+  const syntax = argument === undefined ? undefined : node.arguments?.nodes[argument.sourceArgumentIndex];
+  const formal = signature.parameters[origin.parameterIndex];
+  if (argument?.parameterIndex !== origin.parameterIndex || argument.effectiveArgumentIndex !== origin.effectiveArgumentIndex
+    || argument.sourceForm !== "value" || argument.parameterForm !== "parameter" || !sameSource(argument.sourceArgument, origin.subject)
+    || syntax === undefined || syntax.kind === "SpreadElement" || !sameSource(origin.subject, { module: raw.module, node: syntax.id })
+    || formal === undefined)
+    return fail("a projected contribution requires the actual written argument and its selected parameter");
+  const path = inferenceProjectionPath(conversion, from, to,
+    { kind: "parameter", signature: declared.id, index: origin.parameterIndex });
+  if (path.kind !== "complete") return path;
+  const type = checkedSource.readOperand(syntax.id);
+  if (type.kind !== "complete") return type;
+  if (type.value.kind !== "available") return fail("a projected contribution requires its actual checked argument value");
+  const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, type.value.value, formal.type,
+    () => declared.parameters[origin.parameterIndex]?.type ?? null);
+  if (leaves.kind !== "complete") return leaves;
+  const output = admitTypePublicationStep(typeWork, 2, 4 + path.value.slots.length);
+  if (output !== null) return output;
+  const binder = readType(deps.types, leaves.value.formal);
+  const selectedType = typeOf(conversion, selected);
+  if (selectedType.kind !== "complete") return selectedType;
+  if (binder.kind !== "param" || binder.parameter !== parameter || selectedType.value !== leaves.value.source)
+    return fail("a projected contribution requires the actual selected argument slot and original binder");
+  return { kind: "complete", value: { type: { kind: "available", value: selectedType.value }, path: [
+    { kind: "parameter", signature: signature.id, index: origin.parameterIndex }, ...path.value.slots,
+  ] } };
 }
 
 function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, original: Signature,
@@ -645,7 +687,8 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         if (origin.kind === "argument") {
           if (sourceComponent.id !== source.component || originalSignature === undefined)
             return fail("a callback contribution requires its actual source component and original signature");
-          const projected = lowerCallbackContribution(conversion, node, origin, parameters[origin.effectiveArgumentIndex],
+          const project = sourceComponent.path.step.kind === "result" ? lowerCallbackContribution : lowerProjectedArgument;
+          const projected = project(conversion, node, origin, parameters[origin.effectiveArgumentIndex],
             sourceComponent, formalComponent, declared, originalSignature, checkedSource, contribution.source, parameter);
           if (projected.kind !== "complete") return projected;
           contributions.push({ parameter, role: "argument", source: qualifiedSource.occurrence,
@@ -655,9 +698,10 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation)
           || contextual.kind !== "available" || contextual.value === null || originalSignature === undefined)
           return fail("a projected inference contribution requires its actual contextual result");
-        const path = contextualResultPath(conversion, sourceComponent, formalComponent, originalId);
+        const path = inferenceProjectionPath(conversion, sourceComponent, formalComponent, { kind: "result", signature: originalId });
         if (path.kind !== "complete") return path;
-        const leaves = verifyContextualResultSlots(conversion, path.value.slots, path.value.classSlot, contextual.value, originalSignature, declared);
+        const leaves = verifyInferenceProjectionSlots(conversion, path.value.slots, path.value.classSlot, contextual.value, originalSignature.result,
+          () => declared.result.kind === "available" ? declared.result.value : null);
         if (leaves.kind !== "complete") return leaves;
         const stop = admitTypePublicationStep(deps.typeWork);
         if (stop !== null) return stop;

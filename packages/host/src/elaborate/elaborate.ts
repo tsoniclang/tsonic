@@ -696,7 +696,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a call must retain its one selected application decision", origin);
       const node = nodes[position];
       if (node?.kind !== "CallExpression") return callerDefect("a call decision must name its actual call syntax", origin);
-      if (decision.kind === "call" && decision.operation === null) {
+      if (decision.kind === "call") {
+        if (decision.operation !== null) {
+          if (decision.operation.kind !== "decided" || operations[position] !== undefined
+            || decision.operation.decision.result !== decision.application.result)
+            return callerDefect("a native call operation must retain its actual selected application result", origin);
+          const scope = constraint.application.permissionScope;
+          if (scope !== null) positionOf(scope);
+          operations[position] = { decision: decision.operation.decision, permissionScope: scope === null ? null : scope.node };
+        }
         applications[position] = { kind: "decided", decision: decision.application };
         const rest = decision.application.parameters.at(-1);
         if (rest?.kind === "array-rest") {
@@ -2463,6 +2471,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           }
           const layout = checkedLayoutRoleOf(node);
           const construction = checkedLayoutConstructionOf(node);
+          const operation = operations[position];
+          if (operation !== undefined) {
+            if (layout !== null || construction !== null || application.kind !== "decided")
+              return callerDefect("a native call operation must have its actual runtime application", node.origin);
+            read.operations.add(position);
+          }
           let arguments_: TirCallArguments;
           if (layout === "field-offset") {
             const operand = node.arguments.nodes[0];
@@ -2498,7 +2512,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (typeArguments.kind === "refused") return typeArguments;
           expressions[position] = { ...header(node), kind: "CallExpression", expression: expressionOf(node.expression),
             arguments: arguments_, typeArguments: typeArguments.value, questionDotToken: null,
-            tsonic: layout === null ? { ...valueOf(position, result, node.origin), operation: null, application: selected }
+            tsonic: layout === null ? { ...valueOf(position, result, node.origin),
+              operation: operation === undefined ? null : { kind: "decided", decision: operation }, application: selected }
               : { ...valueOf(position, result, node.origin), layout, application: selected } };
         } else visitCall(node);
         return;

@@ -914,9 +914,19 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         argumentSelection(completeSelected(candidate, checked), origin, input);
       function* completeSelected(candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSteps<ContributionOutcome> {
         const provider = constraint.application.captured.provider;
-        if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", origin);
-        if (provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
+        const memory = constraint.application.captured.pointerOperation;
+        const pointer = memory.kind === "available" && memory.value?.family === "typed-location"
+          && (memory.value.operation === "load" || memory.value.operation === "store") ? memory.value : null;
+        if (provider.kind !== "available" && pointer === null) return notDecidedYet("the actual selected native provider application law", origin);
+        if (provider.kind === "available" && provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
           return callerDefect("a native application must retain its actual selected bodyless provider endpoint", origin);
+        if (pointer !== null) {
+          const paid = admitTypePublicationStep(typeWork, 3 + candidate.declaration.length);
+          if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+          if (pointer.selection !== "applicable" || pointer.declaration !== candidate.declaration
+            || candidate.api.declaration !== pointer.declaration || candidate.api.body !== null || operands.receiver !== null)
+            return callerDefect("a native memory operation must retain its actual selected declaration", origin);
+        }
         const prepared = originalCandidate(deps, operands, candidate, origin, input);
         if ("kind" in prepared) return prepared;
         const type = prepared.advertised.result;
@@ -940,6 +950,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         }
         let outcome: ConstraintDecision;
         if (dependent) {
+          if (pointer !== null) return notDecidedYet("a native memory operation whose selected pointer type is still open", origin);
           if (checked === null) return callerDefect("a deferred candidate requires its actual original endpoint", origin);
           outcome = { kind: "deferred", deferred: { result: type, invocation: { rule: "candidate",
             input: { ...operands, candidates: [checked],
@@ -955,6 +966,33 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
             });
           if (selected.kind === "refused") return selected;
           outcome = selected.value.kind === "deferred" ? selected.value : { kind: "call", application: selected.value.decision, operation: null };
+          if (pointer !== null) {
+            const read = pointer.operation === "load";
+            const count = read ? 1 : 2;
+            const paid = admitTypePublicationStep(typeWork, 1 + count, 5 + count);
+            if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+            const actual = operands.arguments[0];
+            const evidence = actual?.value.pointer;
+            if (outcome.kind !== "call" || operands.arguments.length !== count || pointer.arguments.length !== count
+              || actual === undefined || evidence?.kind !== "typed-location" || !read && evidence.mutability !== "readwrite"
+              || !operands.arguments.every((argument, position) => {
+                const root = pointer.arguments[position];
+                return argument.kind === "value" && root?.kind === "body" && root.value.body === constraint.occurrence.body
+                  && root.value.body === argument.occurrence.body && root.value.node === argument.occurrence.node;
+              }))
+              return callerDefect("a native memory operation must retain each actual operand and its selected access mode", origin);
+            const applied = readSignature(deps.types, outcome.application.completion.signature);
+            const valueType = applied.parameters[1]?.type;
+            const result = readType(deps.types, type);
+            if (applied.kind !== "call" || applied.parameters.length !== count || applied.parameters[0]?.type !== actual.value.type
+              || (read ? evidence.pointee !== type : evidence.pointee !== valueType || result.kind !== "intrinsic" || result.intrinsic !== "void"))
+              return callerDefect("a native memory operation must use its selected pointee", origin);
+            outcome = { ...outcome, operation: { kind: "decided", decision: {
+              kind: "selected", operation: { kind: read ? "pointer-read" : "pointer-write" },
+              operands: read ? [actual.value.type] : [actual.value.type, evidence.pointee], result: type,
+              execution: { kind: "invocation", failure: "none", writesStorage: !read },
+            } } };
+          }
         }
         return publish(type, outcome);
       }

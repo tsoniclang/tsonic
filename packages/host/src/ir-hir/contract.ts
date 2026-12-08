@@ -4176,6 +4176,9 @@ export interface CheckedSourceRead extends HirBindingViews {
   readonly admit: (work: number, records: number) => boolean;
 }
 
+export type CheckedPointerFormalOf = (body: HirBody, local: LocalRef, type: TyId, read: CheckedSourceRead) =>
+  Extract<HirPointerTypeCapture, { readonly kind: "typed-location" }> | null;
+
 export interface CheckedSourceStorageRead extends CheckedSourceRead {
   readonly bodyOf: (body: BodyId) => HirBody | null;
 }
@@ -4530,7 +4533,8 @@ export type HirAddressIntegerCapture =
 export type HirPointerOperationCapture =
   | { readonly family: "typed-location"; readonly operation: "address-of" | "allocate" | "load" | "store"
       | "equal-pointer" | "hash-pointer" | "bind-pointer" | "project-pointer";
-      readonly exportName: string; readonly arguments: readonly SourceNodeRef[]; readonly typeArguments: readonly SourceNodeRef[];
+      readonly exportName: string; readonly declaration: DefId;
+      readonly arguments: readonly SourceNodeRef[]; readonly typeArguments: readonly SourceNodeRef[];
       readonly selection: "applicable" | "conditional-candidates" | "untyped" | "unvisited";
       readonly pointee: "available" | "unvisited" | "not-applicable" | "missing" }
   | { readonly family: "typed-location"; readonly operation: "view"; readonly pointer: SourceNodeRef;

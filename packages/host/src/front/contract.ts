@@ -742,7 +742,7 @@ export interface RawMarkers {
 
 export type RawPointerType =
   | { readonly kind: "raw-address" }
-  | { readonly kind: "typed-location"; readonly pointee: RawComponentId; readonly mutability: "readonly" | "readwrite" | "unspecified" }
+  | { readonly kind: "typed-location"; readonly pointee: RawNodeRef; readonly mutability: "readonly" | "readwrite" | "unspecified" }
   | { readonly kind: "native-pointer"; readonly declaration: RawNodeRef }
   | { readonly kind: "function-pointer"; readonly declaration: RawNodeRef;
       readonly parameters: readonly RawComponentId[]; readonly result: RawComponentId; readonly abi: readonly string[] };
@@ -760,7 +760,8 @@ export type RawAddressInteger =
 export type RawPointerOperation =
   | { readonly family: "typed-location"; readonly operation: "address-of" | "allocate" | "load" | "store"
       | "equal-pointer" | "hash-pointer" | "bind-pointer" | "project-pointer";
-      readonly exportName: string; readonly arguments: readonly RawNodeRef[]; readonly typeArguments: readonly RawNodeRef[];
+      readonly exportName: string; readonly declaration: RawNodeRef;
+      readonly arguments: readonly RawNodeRef[]; readonly typeArguments: readonly RawNodeRef[];
       readonly selection: "applicable" | "conditional-candidates" | "untyped" | "unvisited";
       readonly pointee: "available" | "unvisited" | "not-applicable" | "missing" }
   | { readonly family: "typed-location"; readonly operation: "view"; readonly pointer: RawNodeRef;

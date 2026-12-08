@@ -1,7 +1,109 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { OpenedProgram } from "../../packages/host/dist/front/handles.js";
+import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+
+function installedMemoryInput(fixture, source, entries) {
+  const name = "native-memory";
+  const root = `/project/node_modules/${name}`;
+  const registration = { package: fixture.packageOf("/semantics"), version: "1", moduleSpecifier: "./plugin.js", exportId: "memory" };
+  const declarations = `export interface Ptr<T> { readonly marker:T }
+    export declare function load<T>(pointer:Ptr<T>):T;
+    export declare function store<T>(pointer:Ptr<T>, value:T):void;`;
+  const base = analysisInput(fixture, "sdk-minimal", source, entries);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: base.snapshot.contributions.externalEntries,
+    providerPackages: [{ root: "/semantics", name: "semantics" }],
+    otherPackages: [{ root, name, modules: { "index.d.ts": ["declaration", declarations, true] } }],
+    extraFiles: { [root + "/package.json"]: JSON.stringify({ name, version: "1.0.0", types: "index.d.ts" }) },
+    semanticModules: [registration] });
+  const manifest = { moduleSpecifier: name, packageName: name, packageVersion: "1.0.0", capabilities: ["type-marker", "call-marker"],
+    exports: [{ kind: "type-marker", exportName: "Ptr", marker: "pointer" },
+      { kind: "call-marker", exportName: "load", marker: "load" }, { kind: "call-marker", exportName: "store", marker: "store" }] };
+  return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([
+    { reference: registration, value: { kind: "semantics-module", value: manifest } },
+  ]) };
+}
+
+test("an installed pointer load and its generic contribution retain the actual written pointee and operands", async () => {
+  const input = installedMemoryInput(await loadFrontFixture(), `
+    import { type Ptr, load as selected } from "native-memory";
+    interface Lookalike<T> { readonly marker:T; }
+    function ordinary(value:Lookalike<boolean>):boolean { return true; }
+    export function read(value:Ptr<boolean>):boolean { return selected(value); }
+    export function peer(value:Lookalike<boolean>):boolean { return ordinary(value); }
+  `, ["read", "peer"]);
+  const { snapshot } = input;
+  const { value, diagnostics, kind } = captureSourceBarrier(input);
+  assert.equal(kind, "ok", diagnostics[0]?.message);
+  const module = value.modules.find(entry => entry.module.module === snapshot.entryPoint).module;
+  const [read, peer] = module.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration"
+    && (node.name?.text === "read" || node.name?.text === "peer"));
+  const call = read.body.statements.nodes[0].expression;
+  const argument = call.arguments.nodes[0];
+  const annotation = read.parameters.nodes[0].type;
+  const pointer = annotation.tsonic.core.pointerType.value;
+  assert.equal(pointer.kind, "typed-location");
+  assert.equal(pointer.mutability, "readwrite");
+  assert.equal(pointer.pointee.type.kind, "available");
+  assert.equal(pointer.pointee.component.root.value.node, annotation.typeArguments.nodes[0].id);
+  const operation = call.tsonic.core.pointerOperation.value;
+  assert.deepEqual([operation.family, operation.operation, operation.selection, operation.pointee],
+    ["typed-location", "load", "applicable", "available"]);
+  assert.deepEqual(operation.arguments, [{ kind: "body", value: { body: read.tsonic.body, node: argument.id } }]);
+  const body = module.bodies.find(row => row.body === read.tsonic.body);
+  const candidate = body.candidateLists[0].candidates[0];
+  assert.equal(operation.declaration, candidate.declaration);
+  const projected = candidate.contributions.find(row => row.role === "argument");
+  assert.deepEqual(projected.source, operation.arguments[0]);
+  assert.deepEqual(projected.component.path.map(slot => [slot.kind, slot.index]), [["parameter", 0], ["type-argument", 0]]);
+  assert.deepEqual(projected.type, pointer.pointee.type);
+  assert.deepEqual(peer.parameters.nodes[0].type.tsonic.core.pointerType, { kind: "available", value: null });
+  assert.notEqual(peer.body.statements.nodes[0].expression.tsonic.core.pointerOperation.kind, "available");
+});
+
+test("selected pointer reads and writes require source permission at their actual calls, not at an ordinary peer", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    import { type Ptr, load as selectedRead, store as selectedWrite } from "native-memory";
+    export function read(pointer:Ptr<boolean>):boolean { return selectedRead(pointer); }
+    export function write(pointer:Ptr<boolean>, value:boolean):void { selectedWrite(pointer, value); }
+    function ordinary(flag:boolean):boolean { return flag; }
+    export function peer(flag:boolean):boolean { return ordinary(flag); }
+  `;
+  for (const [entry, operation] of [["read", "load"], ["write", "store"]]) {
+    const input = installedMemoryInput(fixture, source, [entry]);
+    const original = captureSourceBarrier(input);
+    assert.equal(original.kind, "ok", original.diagnostics[0]?.message);
+    const module = original.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const callable = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === entry);
+    const call = callable.body.statements.nodes[0].expression;
+    assert.equal(call.tsonic.core.pointerOperation.value.operation, operation);
+    const typed = typeSourceBarrier(input, original.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const body = [...typed.value.bodies.values()].find(row => row.body === callable.tsonic.body && row.bindings.kind === "instantiated");
+    const selected = body.root.statements.nodes[0].expression;
+    const use = selected.tsonic.operation.decision;
+    assert.equal(use.permissionScope, null);
+    assert.deepEqual(use.decision.operation, { kind: operation === "load" ? "pointer-read" : "pointer-write" });
+    assert.deepEqual(use.decision.operands, selected.arguments.nodes.map(node => node.tsonic.convertedType));
+    assert.deepEqual(use.decision.execution, { kind: "invocation", failure: "none", writesStorage: operation === "store" });
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(row => [row.source, row.code.rendered, row.site]), [
+      ["validate", "TSONIC_UNSAFE_CONTEXT_REQUIRED", { kind: "source", origin: call.origin }],
+    ]);
+  }
+  const peer = analyzeHostProgram(installedMemoryInput(fixture, source, ["peer"]));
+  assert.equal(peer.kind, "ok", peer.diagnostics[0]?.message);
+});
 
 for (const fixed of [false, true]) test(`declared extent retains the actual ${fixed ? "fixed-array" : "unrelated call"} marker producer boundary`, async () => {
   const fixture = await loadFrontFixture();

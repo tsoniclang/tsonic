@@ -273,8 +273,29 @@ function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = 
       }
       return lowering.deps.definitionOf(value.node);
     }), markers,
-    pointerType: capturedFact(pointerType, absenceOnly("pointer type")),
-    pointerOperation: capturedFact(pointerOperation, absenceOnly("pointer operation")),
+    pointerType: capturedFact(pointerType, (value): Hir.HirPointerTypeCapture | null => {
+      if (value === null || value.kind === "raw-address") return value;
+      if (value.kind !== "typed-location") throw new TypeError("front: the lowering of this present pointer type is not implemented");
+      const selected = markerType(lowering, value.pointee);
+      return { kind: value.kind, mutability: value.mutability,
+        pointee: { type: selected.type, component: { root: selected.typeNode, path: [] } } };
+    }),
+    pointerOperation: capturedFact(pointerOperation, (operation): Hir.HirPointerOperationCapture | null => {
+      if (operation === null) return null;
+      if (operation.family !== "typed-location" || !("exportName" in operation))
+        throw new TypeError("front: the lowering of this present pointer operation is not implemented");
+      if (selected === null) return throwInvariant(invariant("A typed pointer operation requires its actual selected call."));
+      const occurrence = (reference: RawNodeRef): SourceNodeRef => {
+        const source = sourceOccurrence(lowering.deps, reference);
+        if (reference.module !== raw.node.module || source === null)
+          return throwInvariant(invariant("A typed pointer operation must retain its actual authored operands."));
+        return source.occurrence;
+      };
+      return { family: operation.family, operation: operation.operation, exportName: operation.exportName,
+        declaration: lowering.deps.definitionOf(operation.declaration),
+        arguments: operation.arguments.map(occurrence), typeArguments: operation.typeArguments.map(occurrence),
+        selection: operation.selection, pointee: operation.pointee };
+    }),
     fieldBinding: capturedFact(fieldBinding, absenceOnly("field binding")),
     recordBinding: capturedFact(recordBinding, absenceOnly("record binding")),
     attribute: capturedFact(attribute, absenceOnly("attribute")), safety: capturedFact(safety, absenceOnly("safety")),
