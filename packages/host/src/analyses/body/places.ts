@@ -208,7 +208,7 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
       const bindings = deps.staticModuleBindingsOf(origin.value.module);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      if (bindings?.kind !== "instantiated") return bodyFrontier("An external static retains its actual initialized module execution binding.");
+      if (bindings?.kind !== "instantiated") return bodyFrontier("An external static retains its actual selected module binding.");
       rows.push({ place: place.id, declaration: reference.source, bindings });
       external.add(place.id);
     }

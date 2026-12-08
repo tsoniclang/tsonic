@@ -392,8 +392,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
   checkFormalFieldRequirements(summaries, 3, 0);
   const capture = configurationCost(input);
-  const exactWork = 25559 + capture.work;
-  const exactRecords = 6418 + capture.entries;
+  const exactWork = 25561 + capture.work;
+  const exactRecords = 6421 + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],
@@ -11611,9 +11611,10 @@ test("initialization follows the runtime dependency graph, not the compilation r
     const expectedRoots = expected.map(module => source.modules.find(row => row.module.module === module).module.tree);
     const checkPlan = result => {
       assert.equal(result.kind, "complete");
-      assert.equal(result.value.length, expectedRoots.length);
-      assert.equal(result.value.every((root, index) => root === expectedRoots[index]
+      assert.equal(result.value.roots.length, expectedRoots.length);
+      assert.equal(result.value.roots.every((root, index) => root === expectedRoots[index]
         && root.tsonic.body === initialization.modules[index].instance.body), true);
+      for (const { module } of source.modules) assert.equal(result.value.includes(module.module), expected.includes(module.module));
     };
     checkPlan(plan(account));
     const { work, entries } = InvocationAccount.stateOf(account);
@@ -12139,6 +12140,41 @@ test("a binary join retains a foreign original exactly once at all its uses", as
   assert.equal(typed.diagnostics.length, 2);
   assert.equal(originals.every(row => typed.diagnostics.includes(row)), true);
   assert.deepEqual(analyzeHostProgram(input), { kind: "refused", diagnostics: typed.diagnostics });
+});
+
+test("a refused module still analyzes independent local errors in a static reader", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const rejected = "export function write(values: readonly boolean[]): void { values[0] = false; }";
+  const reader = "export function inspect(flag: boolean): boolean { if (flag) return shared; let pending: boolean; return pending; }";
+  for (const declarations of [[rejected, reader], [reader, rejected]]) {
+    const text = ["let shared: boolean = true;", ...declarations].join("\n");
+    const input = analysisInput(fixture, "es5", text, ["write", "inspect"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const original = module.checkerDiagnostics.find(diagnostic => diagnostic.code.rendered === "TS2542");
+    assert.ok(original);
+    const account = createTypedAccount(input);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "diagnosed");
+    assert.equal(typed.value.required.moduleExecutions.has(module.module), false);
+    const result = analyzeTypedSource(input, typed.value, account);
+    assert.equal(result.kind, "refused");
+    assert.equal(Object.hasOwn(result, "value"), false);
+    const checker = result.diagnostics.filter(diagnostic => diagnostic.code.kind === "checker");
+    assert.equal(checker.length, 1);
+    assert.equal(checker[0] === original, true);
+    const host = result.diagnostics.filter(diagnostic => diagnostic.code.kind === "host");
+    assert.deepEqual(host.map(diagnostic => [diagnostic.code.rendered, diagnostic.site.origin.start]),
+      [["TSONIC_READ_BEFORE_INITIALIZATION", text.lastIndexOf("pending")]]);
+    assert.deepEqual(analyzeHostProgram(input), result);
+    const repaired = text.replace("readonly boolean[]", "boolean[]").replace("let pending: boolean;", "let pending: boolean = false;");
+    assert.equal(analyzeHostProgram(analysisInput(fixture, "es5", repaired, ["write", "inspect"])).kind, "ok");
+  }
 });
 
 test("one rejected body keeps both independently grounded original checker diagnostics", async () => {

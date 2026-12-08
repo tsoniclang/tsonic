@@ -334,7 +334,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
         environment: { types: table, nativeFacts: inputs.snapshot.nativeFacts, bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
           typeOf: type => readType(source.types, type), mirBody: instance => mir.get(instanceKey(instance)) ?? null,
           signatureOf: signature => readSignature(source.types, signature),
-          staticModuleBindingsOf: module => moduleExecutions.get(module)?.instance.bindings ?? null,
+          staticModuleBindingsOf: typed.staticModuleBindingsOf,
           staticTypeOf: reference => reference.kind === "item" ? typed.staticStorageOf(reference.value) : null,
           sourceOriginOf: (meter, reference) => {
             const owner = reference.kind === "body" ? reference.value.body : reference.value.owner;

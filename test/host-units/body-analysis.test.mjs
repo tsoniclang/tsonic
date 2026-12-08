@@ -3788,7 +3788,7 @@ test("module static reads use one actual cell per declaration and preserve the d
     const refused = { kind: "refused", diagnostics: [] };
     const stopped = createAccount(limits);
     assert.equal(run(stopped, { staticModuleBindingsOf: () => { refuseAccount(stopped, refused); return null; } }), refused);
-    assert.throws(() => run(createAccount(limits), { staticModuleBindingsOf: () => null }), /actual initialized module execution binding/);
+    assert.throws(() => run(createAccount(limits), { staticModuleBindingsOf: () => null }), /actual selected module binding/);
     const nodes = sourceOccurrences(member.tir, createAccount(limits)).value;
     const read = [...nodes.values()].find(node => node.kind === "Identifier" && node.tsonic.resolution?.kind === "static");
     assert.ok(read);
@@ -6025,8 +6025,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   assert.equal(captureSelection(configuration, input.snapshot).kind, "complete");
   const { work: configurationWork, entries: configurationRecords } = InvocationAccount.stateOf(configuration);
   assert.deepEqual([configurationWork, configurationRecords], [1003, 100]);
-  const maximumWork = 27082 + configurationWork;
-  const maximumRecords = 5902 + configurationRecords;
+  const maximumWork = 27084 + configurationWork;
+  const maximumRecords = 5905 + configurationRecords;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok");
   assert.deepEqual(result, ample);

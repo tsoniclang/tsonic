@@ -98,7 +98,7 @@ export async function checkDocumentedRefinementWalkthrough() {
   assert.deepEqual(operations.filter(row => row.kind === "call" && row.callee.kind === "direct").map(row => row.tir.node),
     [pure.expression.id, clear.expression.id]);
   checkFormalFieldRequirements(summaries, 3, 0);
-  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 27985, 9335);
+  await checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 27987, 9338);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -133,7 +133,7 @@ export async function checkNativeRefinementWalkthrough() {
       guard.thenStatement.statements.nodes[3].expression.right.expression.id,
     ]);
     checkFormalFieldRequirements(summaries, 2, 0);
-    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, replace ? 27192 : 27047, replace ? 9297 : 9159);
+    await checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, replace ? 27194 : 27049, replace ? 9300 : 9162);
   }
 }
 

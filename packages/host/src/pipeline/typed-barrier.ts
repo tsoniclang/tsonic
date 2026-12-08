@@ -8,7 +8,7 @@ import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, H
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, PlacedSignature } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
-import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { SpecializationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createSpecializationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
@@ -74,6 +74,7 @@ export interface ReadyTypedSource {
   readonly sourceNodeOf: (node: SourceNodeRef) => HirNode | null;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly staticStorageOf: StaticStorageOf;
+  readonly staticModuleBindingsOf: (module: ModuleId) => ArtifactBindings | null;
   readonly namedInitializerOf: (instance: BodyInstance) => Result<NamedInitializerDemand>;
   readonly database: Database<SourceSemanticInputs, SourceSemanticWitness, DeclaredSignatureErrorData>;
 }
@@ -793,7 +794,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return { kind: "ok", diagnostics: [], value: ready.body };
   };
   const explicit: TirBody[] = [];
-  for (const root of initialization.value) {
+  const { roots: initializationRoots, includes: initializes } = initialization.value;
+  for (const root of initializationRoots) {
     const result = requireBody({ body: root.tsonic.body, bindings: empty });
     if (result.kind === "refused") return hasTemplateError ? refusal(result) : result;
     if (result.kind === "ok") explicit.push(result.value);
@@ -1023,7 +1025,10 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     return null;
   };
+  const staticBindings = pay(1, 1);
+  if (staticBindings !== null) return verificationStop(staticBindings);
   const ready: ReadyTypedSource = { source, modules, checkedBodyOf: body => sources.bodies.get(body) ?? null, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly, namedInitializerOf,
+    staticModuleBindingsOf: module => initializes(module) ? empty : null,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
     placedSignatureByKey, signatureIdOf, required: required.value };
   if (diagnosed) {
@@ -1031,5 +1036,5 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return { kind: "diagnosed", diagnostics: original.diagnostics, value: { ...ready, refusal: original } };
   }
   const diagnostics = [...new Set([...database.diagnostics(), ...elaborationDiagnostics])];
-  return { kind: "ok", diagnostics, value: { ...ready, exposure: exposure.value, initializationRoots: initialization.value } };
+  return { kind: "ok", diagnostics, value: { ...ready, exposure: exposure.value, initializationRoots } };
 }
