@@ -10,7 +10,8 @@ import { captureSelection } from "../../packages/host/dist/pipeline/capture-sele
 
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
-    "analyzeHostProgram", "compilePreparedTarget", "createCheckerExtensions", "hostDiagnosticCode", "importPreparationOf", "instanceKey", "optionalValueDomainOf", "prepareImports",
+    "analyzeHostProgram", "bindingVectorKey", "compilePreparedTarget", "createCheckerExtensions", "fixedFormalCount", "hostDiagnosticCode",
+    "importPreparationOf", "instanceKey", "optionalValueDomainOf", "prepareImports",
   ]);
   await assert.rejects(import("@tsonic/host/dist/pipeline/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
   const fixtures = await loadFrontFixture();
