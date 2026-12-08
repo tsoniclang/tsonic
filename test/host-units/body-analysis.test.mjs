@@ -6132,9 +6132,10 @@ test("opaque native reference calls retain ordered referent effects and the actu
       + 'export function call(value:string):string{return forward(value);}'
       + 'function choose(value:string,flag:boolean):string {if(flag) return resolve(value); return resolve(value);}'
       + 'export function branch(value:string,flag:boolean):string {return choose(value,flag);}'
-      + 'export function writeValues():void {write("literal"); write(undefined);}' },
+      + 'export function writeValues():void {write("literal"); write(undefined);}'
+      + 'export function runWriter():void {writeValues();}' },
     libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
-    externalEntries: ["call", "branch", "writeValues"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
+    externalEntries: ["call", "branch", "writeValues", "runWriter"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
     providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
   });
   const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
@@ -6206,6 +6207,14 @@ test("opaque native reference calls retain ordered referent effects and the actu
     return [producer.kind, producer.text];
   }), [["immutable-string", "literal"]]);
   assert.equal(written.returns && written.unwinds, true);
+  const wrapper = result.value.index.initialization.external.find(row => row.name === "runWriter");
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === wrapper.definitions[0]);
+  const [completed] = bodySummaries(resultSummaries, caller.instance);
+  const [call] = caller.mir.blocks.flatMap(block => block.terminator.kind === "call" ? [block.terminator] : []);
+  assert.equal(completed.returns && completed.unwinds, true);
+  assert.equal(completed.retention.some(row => row.into.kind === "external"), false);
+  assert.equal(completed.arena.boundaries.some(row => row.kind === "opaque-invocation" && row.at.node.kind === "body"
+    && row.at.node.value.body === caller.instance.body && row.at.node.value.node === call.tir.node), true);
 });
 
 test("native outputs initialize all selected locals after their call without making them earlier inputs", async () => {
