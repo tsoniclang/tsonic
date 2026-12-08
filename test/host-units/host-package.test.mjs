@@ -6,7 +6,7 @@ import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
-    "analyzeHostProgram", "compilePreparedTarget", "createCheckerExtensions", "hostDiagnosticCode", "importPreparationOf", "instanceKey", "prepareImports",
+    "analyzeHostProgram", "compilePreparedTarget", "createCheckerExtensions", "hostDiagnosticCode", "importPreparationOf", "instanceKey", "optionalValueDomainOf", "prepareImports",
   ]);
   await assert.rejects(import("@tsonic/host/dist/pipeline/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
   const fixtures = await loadFrontFixture();
