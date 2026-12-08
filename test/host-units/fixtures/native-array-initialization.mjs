@@ -174,7 +174,9 @@ export async function checkPlacedArrayReturn() {
   assert.equal(initializer.mir.blocks.filter(block => block.terminator.kind === "array-start").length, 1);
   const [prefix, range, tail] = initializer.tir.root.elements.nodes;
   assert.equal(range.kind, "SpreadElement");
-  assert.equal(stage.terminator.range.kind, "place");
+  assert.equal(stage.terminator.range.operand.kind, "place");
+  assert.equal(stage.terminator.range.part, 1);
+  assert.equal(stage.terminator.fixedCount, 2);
   const steps = initializer.mir.blocks[stage.terminator.next].statements.filter(statement => "start" in statement);
   assert.deepEqual(steps.map(statement => [statement.kind, "part" in statement ? statement.part : null, statement.tir.node, statement.start]), [
     ["array-element", 0, prefix.id, stage.id], ["array-range", 1, range.expression.id, stage.id],
@@ -337,7 +339,9 @@ export async function checkNativeArrayLowering() {
     if (tir === ranged) {
       const array = tir.root.statements.nodes[0].tryBlock.statements.nodes[0].expression.expression;
       const [prefix, spread, tail] = array.elements.nodes;
-      assert.equal(start.range.kind, "place");
+      assert.equal(start.range.operand.kind, "place");
+      assert.equal(start.range.part, 1);
+      assert.equal(start.fixedCount, 2);
       assert.equal(start.extentFailure.kind, "abort");
       assert.equal(start.allocationFailure.kind, "carry");
       assert.deepEqual(continuation.statements.slice(0, 2).map(row => [row.kind, row.part, row.tir.node]),
@@ -348,11 +352,13 @@ export async function checkNativeArrayLowering() {
         [["array-element", tail.id], ["array-finish", array.id]]);
     } else if (tir === plain) {
       assert.equal(start.range, null);
+      assert.equal(start.fixedCount, 1);
       assert.equal(continuation.terminator.kind, "call");
       assert.equal(continuation.statements.some(row => row.kind === "array-element"), false);
       assert.deepEqual(body.blocks[continuation.terminator.next].statements.slice(0, 2).map(row => row.kind), ["array-element", "array-finish"]);
     } else {
       assert.equal(start.range, null);
+      assert.equal(start.fixedCount, 0);
       assert.deepEqual(rows.map(row => row.kind), ["array-finish"]);
     }
     let exact = 0;

@@ -122,10 +122,15 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
       case "class-allocate": return ops.record(6, () => copied({
         origin: value.origin, tir: value.tir, kind: "class-allocate", destination: value.destination, next: value.next, unwind: value.unwind,
       }));
-      case "array-start": return ops.record(8, () => then(optionalOperand(() => value.range), range => copied({
-        origin: value.origin, tir: value.tir, kind: "array-start", place: value.place, range, next: value.next,
-        extentFailure: value.extentFailure, allocationFailure: value.allocationFailure,
-      })));
+      case "array-start": return ops.record(9, () => ops.read(() => {
+        const range = value.range;
+        const finish = (projected: typeof range): MirTerminator => ({
+          origin: value.origin, tir: value.tir, kind: "array-start", place: value.place, fixedCount: value.fixedCount, range: projected,
+          next: value.next, extentFailure: value.extentFailure, allocationFailure: value.allocationFailure,
+        });
+        return range === null ? copied(finish(null)) : ops.record(2, () =>
+          then(operand(() => range.operand), projected => copied(finish({ operand: projected, part: range.part }))));
+      }));
       case "await": return ops.record(8, () => then(operand(() => value.operand), operand => copied({
         origin: value.origin, tir: value.tir, kind: "await", operand, destination: value.destination,
         resume: value.resume, unwind: value.unwind, step: value.step,

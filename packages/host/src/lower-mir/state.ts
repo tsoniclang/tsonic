@@ -4,7 +4,7 @@ import type { BlockId, BodyId, DefId, LocalId, LocalRef, Origin, PlaceId, TyId }
 import { blockId, constId, localId, placeId } from "../ids/index.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
 import type {
-  MirBlock, MirBody, MirConstantValue, MirCopyOps, MirEntry, MirKeyedConstant, MirLocal, MirLocalRole, MirLocalStorageMode, MirOperand,
+  MirArrayRange, MirBlock, MirBody, MirConstantValue, MirCopyOps, MirEntry, MirKeyedConstant, MirLocal, MirLocalRole, MirLocalStorageMode, MirOperand,
   MirPlace, MirPlaceBase, MirSite, MirStatement, MirTerminator,
 } from "../ir-mir/contract.js";
 import { constantKeyOfMir, projectMirConstantOrdinals, projectMirValues } from "../ir-mir/index.js";
@@ -191,6 +191,10 @@ export function buildDetachedBlock(state: LowerState, block: BlockId, build: () 
 }
 
 /** Adds a statement to the open block. False when the lowering is refused: nothing was added. */
+export function arrayRange(state: LowerState, operand: MirOperand, part: number): MirArrayRange | null {
+  return charge(state) ? { operand, part } : null;
+}
+
 export function emitStatement(state: LowerState, statement: MirStatement): boolean {
   if (state.refused) return false;
   if (state.current === null) return throwInvariant(invariant("a statement was emitted with no open block"));

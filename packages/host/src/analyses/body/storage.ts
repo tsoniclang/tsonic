@@ -204,7 +204,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       return [terminator.operand];
     case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
-    case "array-start": return terminator.range === null ? [] : [terminator.range];
+    case "array-start": return terminator.range === null ? [] : [terminator.range.operand];
     case "goto": case "unreachable": case "check": case "indexed-test": case "class-allocate":
     case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
     default: return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");

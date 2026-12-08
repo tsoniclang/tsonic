@@ -7,7 +7,7 @@ import { unwindToHandler } from "./bindings.js";
 import type { Evaluated, Lowering, NativeArrayWork } from "./model.js";
 import { callerDefect, failure, siteOf } from "./model.js";
 import { held, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
-import { emitStatement, enterBlock, newBlock, newLocal, placeOfLocal, terminate } from "./state.js";
+import { arrayRange, emitStatement, enterBlock, newBlock, newLocal, placeOfLocal, terminate } from "./state.js";
 
 export function beginNativeArray(lowering: Lowering, node: NodeHeader, decision: OperationDecision,
   length: number, argumentAt: (position: number) => Expression<TypedPhase> | undefined, firstAvailable: boolean): boolean {
@@ -49,7 +49,9 @@ function startArray(lowering: Lowering, work: NativeArrayWork, range: MirOperand
   const unwind = operation.extentFailure === "unwind" || operation.allocationFailure === "unwind"
     ? unwindToHandler(lowering, node) : abort;
   if (unwind === null) return null;
-  terminate(state, { ...site, kind: "array-start", place, range, next,
+  const stagedRange = range === null ? null : arrayRange(state, range, work.range);
+  if (range !== null && stagedRange === null) return null;
+  terminate(state, { ...site, kind: "array-start", place, fixedCount: operation.parts.length - (stagedRange === null ? 0 : 1), range: stagedRange, next,
     extentFailure: operation.extentFailure === "abort" ? abort : unwind,
     allocationFailure: operation.allocationFailure === "abort" ? abort : unwind });
   enterBlock(state, next);

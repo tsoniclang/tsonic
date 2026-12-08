@@ -63,6 +63,11 @@ export type MirOperand =
   | { readonly kind: "place"; readonly place: PlaceId }
   | { readonly kind: "constant"; readonly constant: ConstId };
 
+export interface MirArrayRange {
+  readonly operand: MirOperand;
+  readonly part: number;
+}
+
 export type MirProjection =
   | { readonly kind: "field"; readonly member: MemberSelection }
   | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number | "formal" }
@@ -263,7 +268,7 @@ export type MirTerminator = MirSite & (
   | { readonly kind: "invoke"; readonly operation: TypedOperation; readonly operands: readonly MirOperand[];
       readonly destination: PlaceId | null; readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
-  | { readonly kind: "array-start"; readonly place: PlaceId; readonly range: MirOperand | null;
+  | { readonly kind: "array-start"; readonly place: PlaceId; readonly fixedCount: number; readonly range: MirArrayRange | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
   | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }

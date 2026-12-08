@@ -222,7 +222,7 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);
       break;
     case "array-start":
-      if (terminator.range !== null && !operandReads(analysis, uses, terminator.range)
+      if (terminator.range !== null && !operandReads(analysis, uses, terminator.range.operand)
         || !edge(terminator.next, null, null) || !unwind(terminator.extentFailure)) return [];
       unwind(terminator.allocationFailure);
       break;
