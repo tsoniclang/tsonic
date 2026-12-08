@@ -1,4 +1,4 @@
-import type { InvariantFailure, Result } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
@@ -387,6 +387,7 @@ interface Lowering extends SuspensionConversion {
   readonly storage: Map<NodeId, RawStorageCapture>;
   readonly calls: ReadonlyMap<NodeId, RawCallSelection>;
   readonly protocols: ReadonlyMap<NodeId, RawProtocolCapture> | null;
+  readonly returnDiagnostics: ReadonlyMap<NodeId, readonly CheckerDiagnosticRef[]> | null;
   readonly candidateLists: Map<BodyId, Hir.HirCandidateList[]>;
   readonly expressions: Map<NodeId, Hir.Expression<Checked>>;
   readonly statements: Map<NodeId, Hir.Statement<Checked>>;
@@ -1719,7 +1720,8 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         declarationList: list.value, tsonic: null } };
     }
     case "ReturnStatement":
-      return { kind: "complete", value: { ...headerOf(node), kind: "ReturnStatement", expression: node.expression === null ? null : expression(lowering, node.expression), tsonic: null } };
+      return { kind: "complete", value: { ...headerOf(node), kind: "ReturnStatement", expression: node.expression === null ? null : expression(lowering, node.expression),
+        tsonic: lowering.returnDiagnostics?.get(node.id) ?? null } };
     case "ThrowStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ThrowStatement", expression: expression(lowering, node.expression), tsonic: null } };
     case "TryStatement": {
@@ -2581,6 +2583,21 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
       protocols.set(row.node.node, row);
     }
   }
+  let returnDiagnostics: Map<NodeId, CheckerDiagnosticRef[]> | null = null;
+  for (let index = 0; index < raw.diagnosticCoverage.length; index += 1) {
+    const read = admitTypePublicationStep(deps.typeWork, 1);
+    if (read !== null) return publicationRefusal(raw, read);
+    const row = raw.diagnosticCoverage[index];
+    if (row?.kind !== "complete" || row.purpose.kind !== "return") continue;
+    const statement = row.purpose.statement;
+    if (row.root.module !== raw.module || row.root.index !== index)
+      return throwInvariant(invariant("A rejected return requires its actual original local diagnostic."));
+    const previous = returnDiagnostics?.get(statement);
+    const retain = admitTypePublicationStep(deps.typeWork, 1, returnDiagnostics === null ? 4 : previous === undefined ? 3 : 1);
+    if (retain !== null) return publicationRefusal(raw, retain);
+    if (previous === undefined) (returnDiagnostics ??= new Map()).set(statement, [row.root]);
+    else previous.push(row.root);
+  }
   const lowering: Lowering = {
     suspended: null,
     ...conversion, bodyOf: structure.bodyOf, definitionAt, lexicalScopes: structure.lexicalScopes,
@@ -2596,7 +2613,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls, protocols, candidateLists: new Map(),
+    calls, protocols, returnDiagnostics, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
     authoredTypes: authoredAnnotations(raw), nativeArrayReferences: null, nativeArraySelections: null,
   };

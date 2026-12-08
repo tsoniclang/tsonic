@@ -16,6 +16,53 @@ function readyBody(fixture, program, entry, name) {
   return ready;
 }
 
+test("a native non-null assertion keeps its actual selected scalar carrier", async () => {
+  const fixture = await loadFrontFixture();
+  const input = await inputOf(fixture, `
+    export function asserted(value:Native|undefined):Native { return value!; }
+    export function plain(value:Native):Native { return value!; }
+  `, ["asserted", "plain"]);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
+  const { terms } = output.value.index.types;
+  const { tir, mir } = readyBody(fixture, output.value, input.snapshot.entryPoint, "asserted");
+  assert.deepEqual(terms[tir.completion], { kind: "primitive", primitive: "int32" });
+  const check = mir.blocks.find(row => row.terminator.kind === "check").terminator;
+  const present = mir.places[check.place];
+  const storage = mir.places[present.base.place];
+  assert.equal(present.storage, tir.completion);
+  assert.equal(present.base.projection.kind, "refined");
+  assert.equal(storage.base.local, mir.locals.find(local => local.role.kind === "parameter").id);
+  const use = mir.blocks[check.next].terminator;
+  assert.equal(use.kind, "return");
+  assert.deepEqual(use.value, { kind: "place", place: present.id });
+  const plain = readyBody(fixture, output.value, input.snapshot.entryPoint, "plain");
+  assert.deepEqual(terms[plain.tir.completion], { kind: "primitive", primitive: "int32" });
+  assert.equal(plain.mir.blocks.some(row => row.terminator.kind === "check"), false);
+});
+
+test("an absent-capable sibling retains its own original return diagnostic", async () => {
+  const fixture = await loadFrontFixture();
+  const crossed = await inputOf(fixture, `
+    export function crossed(first:boolean|undefined, second:boolean|undefined):boolean {
+      if (first!==undefined) return second;
+      return true;
+    }
+  `, ["crossed"]);
+  const refusal = analyzeHostProgram(crossed);
+  assert.equal(refusal.kind, "refused");
+  assert.deepEqual(refusal.diagnostics.map(row => row.code.rendered), ["TS2322"]);
+  const independent = await inputOf(fixture, `
+    export function crossed(first:boolean|undefined, second:boolean|undefined):boolean {
+      if (first!==undefined) return second;
+      return missing;
+    }
+  `, ["crossed"]);
+  const combined = analyzeHostProgram(independent);
+  assert.equal(combined.kind, "refused");
+  assert.deepEqual(combined.diagnostics.map(row => row.code.rendered), ["TS2322", "TS2304"]);
+});
+
 test("a native coalescing expression selects and reads the actual present carrier or its authored signed fallback", async () => {
   const fixture = await loadFrontFixture();
   const input = await inputOf(fixture, `

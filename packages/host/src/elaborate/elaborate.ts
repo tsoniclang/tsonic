@@ -1081,6 +1081,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const localPresence = (node: Identifier<CheckedPhase>, storage: TyId, present: TyId) =>
     node.tsonic.role === "value" && node.tsonic.value.views.read.kind === "available" && node.tsonic.value.views.read.value === present
       ? referencePresence(node, storage, present) : null;
+  const presentOptionalRead = (term: TypeTerm, origin: Origin) => {
+    let stop: TypePublicationStop | null = null;
+    const domain = optionalValueDomainOf(term, type =>
+      (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
+    return stop === null ? domain : refuseTypeConstruction(deps.typeWork, stop, origin, { query: "elaborateBody", key: body.body });
+  };
   const refinementOf = (node: HirNode, storage: TyId, present: TyId, view: Parameters<typeof deps.rules.refinement>[1]) => {
     const occurrence = { body: body.body, node: node.id };
     const evidence = (type: TyId): TypeEvidence => ({ type, component: { kind: "body", value: occurrence },
@@ -2555,24 +2561,29 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const operand = values[nodePosition(node.expression.id)];
         if (result.kind !== "available" || operand === undefined)
           return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
-        if (operand.convertedType !== result.value) {
-          const view = referencePresence(node.expression, operand.convertedType, result.value);
+        const storage = operand.convertedType;
+        const source = deps.typeOf(storage);
+        const domain = storage !== result.value && source.kind === "optional" ? presentOptionalRead(source, node.origin) : null;
+        if (domain?.kind === "refused") return domain;
+        const present = domain?.kind === "optional-value" ? domain.present
+          : source.kind === "primitive" || source.kind === "pointer" || source.kind === "string" ? storage : result.value;
+        if (storage !== present) {
+          const view = referencePresence(node.expression, storage, present);
           if (view !== null && "kind" in view)
             return refuseTypeConstruction(deps.typeWork, view, node.origin, { query: "elaborateBody", key: body.body });
-          const refined = refinementOf(node, operand.convertedType, result.value, view);
+          const refined = refinementOf(node, storage, present, view);
           if (refined.kind === "refused") return refined;
           const outcome = refined.value;
           if (outcome.kind !== "decided" || outcome.decision.kind !== "narrowed")
             return callerDefect("a non-null assertion requires the selected present view of its actual operand", node.origin);
           expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
-            tsonic: valueOf(position, result.value, node.origin, outcome.decision) };
+            tsonic: valueOf(position, present, node.origin, outcome.decision) };
           return;
         }
-        const type = readType(deps.types, result.value);
-        if (type.kind !== "primitive" && type.kind !== "string" && !(type.kind === "literal" && type.value.kind !== "absence"))
+        if (source.kind !== "primitive" && source.kind !== "pointer" && source.kind !== "string" && !(source.kind === "literal" && source.value.kind !== "absence"))
           return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
         expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
-          tsonic: valueOf(position, result.value, node.origin) };
+          tsonic: valueOf(position, present, node.origin) };
         return;
       }
       case "AsExpression": case "TypeAssertionExpression": case "SatisfiesExpression": {

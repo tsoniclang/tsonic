@@ -1,4 +1,4 @@
-import type { Diagnostic, Result } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
@@ -776,11 +776,13 @@ export function collectOriginalFact(deps: Pick<InferenceInputs, "checkerDiagnost
   for (const cause of fact.causes) {
     if (cause.kind !== "diagnostic" || cause.diagnostic.kind !== "checker")
       return callerDefect(PORT, "an original checker failure retains its actual checker diagnostic identity");
-    const reference = cause.diagnostic.diagnostic;
-    const diagnostic = deps.checkerDiagnosticsOf(reference.module)[reference.index];
-    if (diagnostic === undefined) return callerDefect(PORT, "a checker failure names its actual published diagnostic");
-    diagnostics.add(diagnostic);
+    diagnostics.add(originalDiagnostic(deps, cause.diagnostic.diagnostic));
   }
+}
+
+function originalDiagnostic(deps: Pick<InferenceInputs, "checkerDiagnosticsOf">, reference: CheckerDiagnosticRef): Diagnostic {
+  return deps.checkerDiagnosticsOf(reference.module)[reference.index]
+    ?? callerDefect(PORT, "a checker failure names its actual published diagnostic");
 }
 
 function resolvedValueName(deps: InferenceInputs, resolution: HirResolution): HirResolution {
@@ -888,6 +890,17 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     }
     if (!inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
+    if (current.kind === "ReturnStatement" && current.tsonic !== null) {
+      for (let index = 0; index < current.tsonic.length; index += 1) {
+        const read = admitTypePublicationStep(deps.typeWork, 1);
+        if (read !== null) return read;
+        const diagnostic = originalDiagnostic(deps, present(current.tsonic[index], "the checked return's original diagnostic"));
+        if (diagnostics.has(diagnostic)) continue;
+        const retain = admitTypePublicationStep(deps.typeWork, 1, 1);
+        if (retain !== null) return retain;
+        diagnostics.add(diagnostic);
+      }
+    }
     collectOriginalDiagnostics(deps, body, current, diagnostics);
     if (cut === null && diagnostics.size === 0 && (current.kind === "NewExpression"
       || current.kind === "CallExpression" && current.expression.kind === "SuperKeyword") && current.tsonic.application.kind === "available") {
@@ -1247,6 +1260,22 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const result = node.tsonic.views.read;
     if (result.kind !== "available")
       return notInferredYet(PORT, "a non-null assertion without its actual checked result", node.origin);
+    const operand = readySlotType(walk.generation, typeAt(walk, node.expression));
+    if (operand !== undefined && operand !== result.value) {
+      const { deps } = walk.generation;
+      const source = readType(deps.types, operand);
+      if (source.kind === "optional") {
+        const selected = presentOptionalRead(walk, source, node.origin);
+        if (selected.kind === "refused") return selected;
+        if (selected.kind === "optional-value") {
+          walk.typeOf.set(node.id, selected.present);
+          return;
+        }
+      } else if (source.kind === "primitive" || source.kind === "pointer" || source.kind === "string") {
+        walk.typeOf.set(node.id, operand);
+        return;
+      }
+    }
     walk.typeOf.set(node.id, result.value);
   }
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
@@ -2016,6 +2045,14 @@ function enumValueType(walk: Walk, member: EnumMember<CheckedPhase>, definition:
   if (!walk.generation.ownParts.has(key) && !walk.generation.outsideParts.has(key))
     return callerDefect(PORT, "an enum read requires its actual completed or owned value part");
   return { part };
+}
+
+function presentOptionalRead(walk: Walk, term: TypeTerm, origin: Origin) {
+  const { deps, group } = walk.generation;
+  let stop: TypePublicationStop | null = null;
+  const domain = optionalValueDomainOf(term, type =>
+    (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? readType(deps.types, type) : null);
+  return stop === null ? domain : refuseTypeConstruction(deps.typeWork, stop, origin, { query: "constraintsOf", key: group.id });
 }
 
 function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifier" }>, readWriteTarget: boolean): Slot | Refusal {

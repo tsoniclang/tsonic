@@ -4590,6 +4590,7 @@ function captureDiagnosticCoverage(scope: CaptureScope, diagnostics: readonly Di
     const group = groups.get(index);
     if (group === undefined || group === null) { rows.push({ kind: "unavailable", root }); continue; }
     const obligations: RawConstraint[] = [];
+    let returnSite: NodeId | null | undefined;
     for (const edge of group) {
       if (!admit(scope, "facts")) return null;
       const [leftEvidence, rightEvidence] = backingEndpoints(edge);
@@ -4603,12 +4604,29 @@ function captureDiagnosticCoverage(scope: CaptureScope, diagnostics: readonly Di
         case "index": obligations.push({ ...context, kind: "index", access: source(edge.access), receiver: left, index: right }); break;
         case "write-fit": obligations.push({ ...context, kind: "write-fit", source: left, destination: right }); break;
       }
+      if (returnSite !== null) {
+        const statement = checkedReturnSite(scope, edge, leftEvidence, rightEvidence);
+        returnSite = returnSite === undefined || returnSite === statement ? statement : null;
+      }
     }
     if (scope.meter.refusal !== null) return null;
-    rows.push(obligations.length === group.length ? { kind: "complete", root, obligations, purpose: { kind: "other" } }
-      : { kind: "unavailable", root });
+    if (obligations.length !== group.length) { rows.push({ kind: "unavailable", root }); continue; }
+    rows.push({ kind: "complete", root, obligations,
+      purpose: returnSite == null ? { kind: "other" } : { kind: "return", statement: returnSite } });
   }
   return rows;
+}
+
+function checkedReturnSite(scope: CaptureScope, edge: ResolvedCheckerBackingConstraint,
+  value: ResolvedCheckedComponentEvidence, destination: ResolvedCheckedComponentEvidence): NodeId | null {
+  if (edge.kind !== "write-fit" || value.root.kind !== "value" || destination.root.kind !== "annotation"
+    || edge.site !== value.root.node || !admit(scope, "edges")) return null;
+  const ast = scope.checked.ast;
+  const statement = ast.parent(edge.site);
+  if (statement === undefined || !admit(scope, "edges") || ast.kindName(statement) !== "KindReturnStatement"
+    || ast.as.AsReturnStatement(statement)?.Expression !== edge.site
+    || authoredReturnAnnotation(scope, statement) !== destination.root.node) return null;
+  return scope.ownNodes.get(statement) ?? null;
 }
 
 function tupleLiteralElementAnnotation(scope: CaptureScope, parent: Node, operand: Node): Node | undefined {
@@ -4685,18 +4703,23 @@ function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: No
     if (!admit(scope, "edges") || ast.as.AsBinaryExpression(owner)?.Right !== operand) return undefined;
     return scope.rootAssignmentAnnotations.get(owner);
   }
-  if (ast.kindName(owner) === "KindReturnStatement" && ast.as.AsReturnStatement(owner)?.Expression === operand) {
-    for (let enclosed: Node | undefined = owner; enclosed !== undefined;) {
-      if (!admit(scope, "edges")) return undefined;
-      const containing = ast.parent(enclosed);
-      if (containing === undefined) break;
-      const kind = ast.kindName(containing);
-      if (kind === "KindFunctionDeclaration" || kind === "KindFunctionExpression" || kind === "KindArrowFunction"
-        || kind === "KindMethodDeclaration" || kind === "KindGetAccessor" || kind === "KindSetAccessor" || kind === "KindConstructor") {
-        return ast.body(containing) === enclosed ? ast.typeNode(containing) : undefined;
-      }
-      enclosed = containing;
+  if (ast.kindName(owner) === "KindReturnStatement" && ast.as.AsReturnStatement(owner)?.Expression === operand)
+    return authoredReturnAnnotation(scope, owner);
+  return undefined;
+}
+
+function authoredReturnAnnotation(scope: CaptureScope, statement: Node): Node | undefined {
+  const ast = scope.checked.ast;
+  for (let enclosed: Node | undefined = statement; enclosed !== undefined;) {
+    if (!admit(scope, "edges")) return undefined;
+    const containing = ast.parent(enclosed);
+    if (containing === undefined) break;
+    const kind = ast.kindName(containing);
+    if (kind === "KindFunctionDeclaration" || kind === "KindFunctionExpression" || kind === "KindArrowFunction"
+      || kind === "KindMethodDeclaration" || kind === "KindGetAccessor" || kind === "KindSetAccessor" || kind === "KindConstructor") {
+      return ast.body(containing) === enclosed ? ast.typeNode(containing) : undefined;
     }
+    enclosed = containing;
   }
   return undefined;
 }

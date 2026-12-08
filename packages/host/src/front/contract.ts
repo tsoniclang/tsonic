@@ -428,6 +428,7 @@ export type RawDiagnosticCoverage =
       readonly obligations: readonly RawConstraint[];
       readonly purpose:
         | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef; readonly notes: readonly RawDiagnosticReference[] }
+        | { readonly kind: "return"; readonly statement: NodeId }
         | { readonly kind: "other" } };
 
 export type RawConstraint =

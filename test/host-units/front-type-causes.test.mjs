@@ -231,8 +231,8 @@ test("an actual foreign constraint answer names the original foreign module's pu
 });
 
 test("direct backing evidence retains exactly the published roots, operand occurrences and checked types", async () => {
-  for (const [text, kind, codes, operands] of [
-    ["export function convert(input: string): boolean { return input; }", "write-fit", [2322], ["input", "boolean"]],
+  for (const [text, kind, codes, operands, purpose = "other"] of [
+    ["export function convert(input: string): boolean { return input; }", "write-fit", [2322], ["input", "boolean"], "return"],
     ["export function convert(input: string): boolean { const output: boolean = input; return output; }", "write-fit", [2322], ["input", "boolean"]],
     ["export function convert(input: string): boolean { let output = false; output = input; return output; }", "write-fit", [2322], ["input", "output"]],
     ["export function compute(left: string, right: string): number { return left * right; }", "operator", [2362, 2363], ["left", "right"]],
@@ -246,7 +246,9 @@ test("direct backing evidence retains exactly the published roots, operand occur
       const root = { module: raw.module, index };
       assert.equal(coverage.kind, "complete", kind + " " + text);
       assert.deepEqual(coverage.root, root);
-      assert.deepEqual(coverage.purpose, { kind: "other" });
+      assert.deepEqual(coverage.purpose, purpose === "return"
+        ? { kind: purpose, statement: raw.tree.statements.nodes[0].body.statements.nodes[0].id }
+        : { kind: purpose });
       assert.equal(coverage.obligations.length, 1);
       const [proof] = coverage.obligations;
       assert.equal(proof.kind, kind);
@@ -327,8 +329,10 @@ test("backing capture pays the SDK read and the complete evidence before publish
   } };
   const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program));
   const callableEndWork = 9;
+  const returnRoleEdges = 2 + 2;
   for (const [dimension, beforeRead, exact] of [
-    ["maximumCapturedFactsPerModule", 40, 42], ["maximumCapturedEdgesPerModule", 26 + callableEndWork, 40 + callableEndWork],
+    ["maximumCapturedFactsPerModule", 40, 42],
+    ["maximumCapturedEdgesPerModule", 26 + callableEndWork, 40 + callableEndWork + returnRoleEdges],
   ]) for (let maximum = beforeRead; maximum <= exact; maximum += 1) {
     reads = 0;
     const outcome = captureSingleModule(fixture.front, { ...opened.deps,
@@ -348,4 +352,28 @@ test("backing capture pays the SDK read and the complete evidence before publish
   assert.equal(crossed.kind, "ok");
   assert.deepEqual(crossed.value.checkerDiagnostics, raw.checkerDiagnostics);
   assert.deepEqual(crossed.value.diagnosticCoverage, [{ kind: "unavailable", root: { module: raw.module, index: 0 } }]);
+});
+
+test("a rejected return retains its exact diagnostic without poisoning another read of the same value", async () => {
+  const { raw, lower } = await captured(`export function rejected(input: string, flag: boolean): boolean {
+    const other: boolean = input;
+    if (flag) return input;
+    return true;
+  }`);
+  const [assignment, returned] = raw.checkerDiagnostics;
+  assert.equal(raw.checkerDiagnostics.length, 2);
+  assert.deepEqual([assignment.code.number, returned.code.number], [2322, 2322]);
+  const lowered = lower();
+  assert.equal(lowered.kind, "ok");
+  const [, conditional, accepted] = lowered.value.tree.statements.nodes[0].body.statements.nodes;
+  const rejected = conditional.thenStatement;
+  const [otherEvidence, returnEvidence] = raw.diagnosticCoverage;
+  assert.deepEqual(otherEvidence.purpose, { kind: "other" });
+  assert.deepEqual(returnEvidence.purpose, { kind: "return", statement: rejected.id });
+  const reference = returnEvidence.root;
+  assert.equal(rejected.tsonic[0] === reference, true);
+  assert.equal(rejected.tsonic.length, 1);
+  assert.equal(rejected.expression.tsonic.value.views.read.kind, "available");
+  assert.equal(lowered.value.checkerDiagnostics[reference.index] === returned, true);
+  assert.equal(accepted.tsonic, null);
 });

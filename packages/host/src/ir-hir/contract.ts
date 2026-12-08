@@ -1,5 +1,5 @@
 import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
+import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
 import type { TypeBinding, TypeTerm } from "../ir-types/contract.js";
@@ -4910,7 +4910,7 @@ export interface CheckedPhase extends Phase {
   readonly ForInOrOfStatement: CheckedIteration;
   readonly BreakStatement: null;
   readonly ContinueStatement: null;
-  readonly ReturnStatement: null;
+  readonly ReturnStatement: readonly CheckerDiagnosticRef[] | null;
   readonly WithStatement: null;
   readonly SwitchStatement: null;
   readonly CaseBlock: null;
