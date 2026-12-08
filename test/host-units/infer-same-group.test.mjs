@@ -886,6 +886,7 @@ test("unary elaboration retains the actual Rules decision and rejects a missing 
   const constraints = record.constraints.find(set => set.constraints.some(constraint => constraint.kind === "op"));
   const body = program.domain.bodyOf.get(constraints.body);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.inputs.typeWork, rules: program.deps.rules, nodeOf: program.domain.nodeOf, bindingOf: program.deps.bindingOf,
+    nativeReferenceMethodOf: null,
     memberSelectionOf: () => assert.fail("The unary fixture has no selected accessor."),
     typeOf: type => fixture.types.readType(program.interner, type),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature),
@@ -1326,6 +1327,7 @@ test(`Elaborate replays the actual solved placed-body rows for ${operand} withou
   const typing = record.solution.bodies.find(typing => typing.body === body.body);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.inputs.typeWork, rules: { ...program.deps.rules,
     decideCaptureModes: () => assert.fail("Elaborate retains Rules authority; it does not select capture modes.") },
+    nativeReferenceMethodOf: null,
     memberSelectionOf: () => assert.fail("The placed fixture has no selected accessor."),
     ...fixture.hir.createModuleBindingViews([program.checked.bindings]),
     typeOf: type => fixture.types.readType(program.interner, type),

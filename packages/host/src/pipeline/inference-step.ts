@@ -148,6 +148,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (argumentsStop !== null) return argumentsStop;
     const { advertised, api } = candidate;
     let target: SelectedCallTarget = { kind: "ordinary", qualifier: null };
+    let nativeReference = false;
     if (savedReceiver !== null && authored.receiver !== null) {
       const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
       if (paid !== null) return paid;
@@ -164,7 +165,12 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
         if (operand === null || operand.kind === "SuperKeyword")
           return fail("A replayed virtual call requires the actual non-super receiver.");
-        target = { kind: term.kind === "array" ? "bound" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
+        if (term.kind === "declared" && api.role === "api-signature" && deps.nativeReferenceMethodOf !== null) {
+          const authority = chargeWork(account, 2 + api.declaration.length + term.definition.length);
+          if (authority !== null) return authority;
+          nativeReference = deps.nativeReferenceMethodOf(api.declaration, term.definition);
+        }
+        target = { kind: term.kind === "array" || nativeReference ? "bound" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
     } else {
       let stopped: DataflowStop | null = null;
@@ -198,7 +204,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       } else if (declaration.kind === "FunctionDeclaration") {
         if (savedReceiver !== null) return invalid();
       } else if (declaration.kind === "MethodDeclaration" || declaration.kind === "MethodSignature") {
-        if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual") return invalid();
+        if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual" && !nativeReference) return invalid();
       } else
         return invalid();
       const metadata = declaration.tsonic;

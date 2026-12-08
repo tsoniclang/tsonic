@@ -19,6 +19,7 @@ export interface ElaborateDeps<State> extends HirBindingViews {
   readonly bodyOf: (body: BodyId) => HirBody | null;
   readonly itemOf: (definition: DefId) => HirNode;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
+  readonly nativeReferenceMethodOf: ((method: DefId, receiver: DefId) => boolean) | null;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly staticStorageOf: StaticStorageOf;
   readonly enumValueTypeOf: (member: EnumMember<CheckedPhase>) => TyId | null;

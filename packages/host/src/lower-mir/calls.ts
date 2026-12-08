@@ -92,8 +92,9 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       || member.primary !== application.callee.decision.api.declaration)
       return callerDefect("a method call must retain its selected member and actual receiver occurrence", node.origin);
     if ("kind" in qualifier) {
+      const holding = lowering.typeOf(qualifier.carrier);
       if (application.callee.activation !== null || application.callee.decision.api.role !== "api-signature"
-        || lowering.typeOf(qualifier.carrier).kind !== "array")
+        || holding.kind !== "array" && (holding.kind !== "declared" || holding.facet !== "instance" || holding.extent !== null))
         return callerDefect("a bound native method call needs its actual declared endpoint and carrier", node.origin);
       lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: qualifier.carrier });
       if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;

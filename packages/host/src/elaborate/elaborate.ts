@@ -800,7 +800,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
             return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
           if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
-          (receiverCalls ??= new Map()).set(position, { kind: term.kind === "array" ? "bound" : "virtual", node: operand.id, carrier });
+          let bound = term.kind === "array";
+          const native = deps.nativeReferenceMethodOf;
+          if (term.kind === "declared" && decision.kind === "call" && decision.application.api.role === "api-signature" && native !== null) {
+            const endpoint = decision.application.api.declaration;
+            const authority = admitTypePublicationStep(deps.typeWork, 2 + endpoint.length + term.definition.length);
+            if (authority !== null) return refuseTypeConstruction(deps.typeWork, authority, origin, unit);
+            bound = native(endpoint, term.definition);
+          }
+          (receiverCalls ??= new Map()).set(position, { kind: bound ? "bound" : "virtual", node: operand.id, carrier });
           calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
           continue;
         }

@@ -48,6 +48,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
+  readonly nativeReferenceMethodOf: ((method: DefId, receiver: DefId) => boolean) | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
 
@@ -569,6 +570,12 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
       nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration) ?? null,
+      nativeReferenceMethodOf: nativeNominals === null || nativeSignatures === null ? null : (method, receiver) => {
+        const carrier = nativeNominals.get(receiver);
+        const endpoint = nativeSignatures.get(method);
+        return carrier?.holding === "by-reference" && endpoint !== undefined && endpoint.memberId !== null
+          && endpoint.module === carrier.provider.module && endpoint.exportId === carrier.provider.exportId;
+      },
       bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

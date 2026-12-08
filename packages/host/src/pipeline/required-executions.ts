@@ -522,11 +522,18 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (admitArtifactIdentity(instance.bindings, account) !== null) return null;
           const ready = memberSelection(instance, body, access.id);
           const carrier = readType(source.types, applied.carrier);
-          const element = decision.implementationBindings.classBindings[0];
           const self = decision.implementationBindings.selfBindings[0];
           if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory.receiver !== applied.carrier
-            || carrier.kind !== "array" || element?.kind !== "bound" || element.type !== carrier.element
             || self?.kind !== "bound" || self.type !== applied.carrier) return null;
+          if (carrier.kind === "array") {
+            const element = decision.implementationBindings.classBindings[0];
+            if (element?.kind !== "bound" || element.type !== carrier.element) return null;
+          } else {
+            const native = source.nativeReferenceMethodOf;
+            if (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null || native === null
+              || self.owner !== carrier.definition || chargeWork(account, 2 + decision.api.declaration.length + carrier.definition.length) !== null
+              || !native(decision.api.declaration, carrier.definition)) return null;
+          }
           callKind = "bound-method";
         }
       }
