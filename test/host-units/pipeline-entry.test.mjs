@@ -9150,7 +9150,9 @@ test("Evaluate materializes a selected exact Float64 literal without rounding", 
   }
   for (const token of ["0.1", "9_007_199_254_740_993"]) {
     const inexact = analysisInput(fixture, "sdk-minimal", `export function inexact(): number { return ${token}; }`);
-    assert.throws(() => analyzeHostProgram(inexact), /embedding of literal into float64/u);
+    const refused = analyzeHostProgram(inexact);
+    assert.equal(refused.kind, "refused");
+    assert.deepEqual(refused.diagnostics.map(row => row.code.rendered), ["TSONIC_INCOMPATIBLE_NATIVE_FLOW"]);
   }
 });
 
@@ -9229,7 +9231,9 @@ test("a contextual Float64 assignment produces native bits before the stored val
   for (const token of ["0.1", "9_007_199_254_740_993"]) {
     const inexact = analysisInput(fixture, "sdk-minimal",
       `export function inexact(): number { let value: number; value = ((${token})); return value; }`);
-    assert.throws(() => analyzeHostProgram(inexact), /embedding of literal into float64/u);
+    const refused = analyzeHostProgram(inexact);
+    assert.equal(refused.kind, "refused");
+    assert.deepEqual(refused.diagnostics.map(row => row.code.rendered), ["TSONIC_INCOMPATIBLE_NATIVE_FLOW"]);
   }
   const exact = analysisInput(fixture, "sdk-minimal",
     "export function exact(): number { let value: number; value = 1.25; return value; }");
@@ -9288,7 +9292,9 @@ test("fixed Float64 formals receive their authored exact literal values before t
   assert.equal(run.value.kind, "ok");
   assert.deepEqual(run.value.diagnostics, []);
   assert.deepEqual(run.value.value, { kind: "value", value: { kind: "floating", type: caller.tir.completion, bits: 0x3ff8000000000000n } });
-  assert.throws(() => analyzeHostProgram(inputFor("0.1")), /actual selected argument embedding contribution/u);
+  const refused = analyzeHostProgram(inputFor("0.1"));
+  assert.equal(refused.kind, "refused");
+  assert.deepEqual(refused.diagnostics.map(row => row.code.rendered), ["TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE"]);
 });
 
 test("Evaluate consumes the selected optional embedding without changing a native payload", checkOptionalEmbedding);

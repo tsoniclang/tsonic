@@ -1300,7 +1300,10 @@ test("native returns preserve exact integer storage and diagnose a nonliteral Fl
   }
   const inexact = analysisInput(fixture, "sdk-minimal",
     "export function read(): number { return 9_007_199_254_740_993; }", ["read"]);
-  assert.throws(() => analyzeHostProgram(inexact), /embedding of literal into float64 \(return\)/u);
+  const refused = analyzeHostProgram(inexact);
+  assert.equal(refused.kind, "refused");
+  assert.deepEqual(refused.diagnostics.map(row => [row.code.rendered, ...row.arguments.map(argument => argument.value)]),
+    [["TSONIC_INCOMPATIBLE_NATIVE_FLOW", "literal", "float64", "return", "lossy-numeric"]]);
 });
 
 test("a failed recursive native specialization leaves an independently demanded binding ready in either order", async () => {

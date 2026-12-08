@@ -1,5 +1,5 @@
 import type { TyId } from "../ids/contract.js";
-import type { ExactFloat64LiteralFit, LiteralCompatibilityOf, LiteralCompatibilityResult, LiteralTypeValue, NativeOptionalIntegerLiteralFitOf } from "./contract.js";
+import type { ExactFloat64LiteralFit, ExactRational, LiteralCompatibilityOf, LiteralCompatibilityResult, LiteralTypeValue, NativeOptionalIntegerLiteralFitOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { readLiteralBase } from "./native-carrier.js";
 import { isNativeIntegerPrimitive, nativeIntegerGeometryOf } from "./native-facts.js";
@@ -12,8 +12,7 @@ interface Frame {
   missing: LiteralCompatibilityResult | null;
 }
 
-export const exactFloat64LiteralFit: ExactFloat64LiteralFit = (value, format) => {
-  if (format.carrier !== "float64" || format.interchange !== "ieee754-binary64") return false;
+function fitsBinary64(value: ExactRational): boolean {
   const maximumDyadicDenominator = 1n << 1074n;
   const exclusiveMaximumMagnitude = 1n << 1024n;
   const { numerator, denominator } = value;
@@ -23,7 +22,10 @@ export const exactFloat64LiteralFit: ExactFloat64LiteralFit = (value, format) =>
   if (value.negativeZero || (denominator & (denominator - 1n)) !== 0n || denominator !== 1n && (numerator & 1n) === 0n) return false;
   const magnitude = numerator < 0n ? -numerator : numerator;
   return magnitude / (magnitude & -magnitude) < 0x20_0000_0000_0000n;
-};
+}
+
+export const exactFloat64LiteralFit: ExactFloat64LiteralFit = (value, format) =>
+  format.carrier === "float64" && format.interchange === "ieee754-binary64" && fitsBinary64(value);
 
 function fitsIntegerLiteral(value: LiteralTypeValue, minimum: bigint, maximum: bigint): boolean {
   const actual = value.kind === "bigint" ? value.value : value.kind === "number"
@@ -104,7 +106,8 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, valu
                 if (!reader.admit(1, 0)) return { kind: "resource-stop" };
                 const format = facts.floatingFormats[index];
                 if (format?.carrier !== "float64") continue;
-                if (exactFloat64LiteralFit(value.value, format)) result = { kind: "compatible" };
+                if (format.interchange === "ieee754-binary64")
+                  result = { kind: fitsBinary64(value.value) ? "compatible" : "incompatible" };
                 break;
               }
               break;
