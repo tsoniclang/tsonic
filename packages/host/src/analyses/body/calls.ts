@@ -813,6 +813,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   receiverFields: ProjectedReceiverCall | null, createdUnwind: CreatedCompletion<"unwind"> | null,
   immutable: ReadImmutableCompletion, heldInputs: DriveHoldings, receive: ReceiveHandles, tracksDrives: boolean): DataflowResult<CallValueEffects> {
   let usePrimitiveContents = receiverFields === null && createdUnwind === null;
+  let handles: ReceivedHandles | null = null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
@@ -826,8 +827,19 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     const kind = holding ?? valueKind(deps, signature.result);
     const classified = accountFailure(deps.account);
     if (classified !== null) return classified;
-    if (kind === null) return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
-    usePrimitiveContents &&= !hasValueOrigins(kind);
+    if (kind === null) {
+      const qualified = chargeWork(deps.account, 4);
+      if (qualified !== null) return qualified;
+      const returned = summary.arena.origins[summary.result];
+      if (returned?.kind !== "complete" || returned.includesAbsence || returned.producers.length === 0)
+        return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
+      const received = receive(point.block, summary);
+      if (received.kind !== "complete") return received;
+      if (received.value?.summary !== summary || received.value.subjects.size !== returned.producers.length)
+        return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
+      handles = received.value;
+      usePrimitiveContents = false;
+    } else usePrimitiveContents &&= !hasValueOrigins(kind);
   }
   const unwind = operation.unwind;
   const handled = summary.unwinds && unwind.kind === "handler";
@@ -900,19 +912,21 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     if (location === undefined) return frontier(operation, "A selected callee cell requires its actual static, capture or created-cell binding.");
     cells.push(location);
   }
-  const received = hasFactorySubject && operation.destination !== null ? receive(point.block, summary) : null;
-  if (received !== null && received.kind !== "complete") return received;
+  if (handles === null && hasFactorySubject && operation.destination !== null) {
+    const received = receive(point.block, summary);
+    if (received.kind !== "complete") return received;
+    handles = received.value;
+  }
   const context = valueContextId(arena.contexts.length);
   const environment = callCaptureBindings(deps, operation, captures, readValue);
   if (environment.kind !== "complete") return environment;
   const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver, arguments: arguments_, captures: environment.value }] };
-  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind, immutable, received?.value ?? null);
+  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind, immutable, handles);
   if (applied.kind !== "complete") return applied;
-  const handles = received?.value ?? null;
   const inputs = (heldInputs !== null || tracksDrives && handles !== null) && operation.destination !== null && summary.returns
     ? returnedInputPlaces(deps, arena, applied.value, arguments_, captures, receiverPlace, handles) : null;
   if (inputs !== null && inputs.kind !== "complete") return inputs;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;
-  return { kind: "complete", value: { kind: "applied", value: applied.value, received: received?.value ?? null, returnedInputs: inputs?.value ?? null } };
+  return { kind: "complete", value: { kind: "applied", value: applied.value, received: handles, returnedInputs: inputs?.value ?? null } };
 }

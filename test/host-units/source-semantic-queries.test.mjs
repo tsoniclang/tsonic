@@ -6920,6 +6920,35 @@ test("a task and both iterator families retain independent activation in one exe
     assert.deepEqual(crossed.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
     assert.equal(crossed.diagnostics[0].site.origin.start, file.text.indexOf("return " + storage) + "return ".length);
   }
+
+  const placed = await buildNativeInt32Input(fixture, source.replace(
+    "let held:Generator<boolean,boolean,boolean>;\n      held=iterator();", "const held=iterator();"
+  ), true, ["observe"], {}, libraries);
+  const placedInput = { ...placed, snapshot: { ...placed.snapshot,
+    nativeFacts: { ...placed.snapshot.nativeFacts, handleActivation: activation } } };
+  const { result: initialized, summaries } = observeAnalysis(() => analyzeHostProgram(placedInput));
+  assert.equal(initialized.kind, "ok", JSON.stringify(initialized.diagnostics));
+  const initializedChapter = initialized.value.modules.find(row => row.module === placedInput.snapshot.entryPoint);
+  const initializedCaller = initializedChapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";observe]"));
+  const initializer = initializedCaller.mir.blocks.map(block => block.terminator).find(term => term.kind === "call" && term.callee.kind === "body");
+  assert.ok(initializer);
+  assert.notEqual(initializer.destination, null);
+  const selectedInitializer = initializedChapter.bodies.find(row => row.kind === "selected"
+    && fixture.types.sameInstance(row.tir, initializer.callee.instance));
+  const selectedCall = selectedInitializer.mir.blocks.map(block => block.terminator).find(term => term.kind === "call");
+  assert.equal(selectedCall.callee.resolution.decision.activation, "when-first-driven");
+  const returned = summaries.find(summary => summary.key.kind === "body" && summary.key.execution.provided === 0
+    && fixture.types.sameInstance(summary.key.execution.instance, initializer.callee.instance));
+  const origins = returned.arena.origins[returned.result];
+  assert.deepEqual([origins.kind, origins.includesAbsence, origins.producers.length], ["complete", false, 1]);
+  const producer = returned.arena.producers[returned.arena.boundProducers[origins.producers[0]].producer];
+  assert.equal(producer.kind, "handle-formation");
+  assert.deepEqual(producer.at, selectedCall.tir);
+
+  const eager = analyzeHostProgram({ ...placedInput, snapshot: { ...placedInput.snapshot,
+    nativeFacts: { ...placedInput.snapshot.nativeFacts, handleActivation: { ...activation, generator: "at-creation" } } } });
+  assert.equal(eager.kind, "refused");
+  assert.deepEqual(eager.diagnostics.map(row => row.code.rendered), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
 });
 
 test("lazy handles start only on a possible first drive of that actual held value", async () => {
