@@ -718,7 +718,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const tracksAppliedFields = appliedReceiverFields !== null || hasArgumentFieldNeeds || receivedFieldNeeds;
   const ownedProjection = (projections !== null || tracksAppliedFields || hasFieldPlacements || hasHeldCalls)
     && (solved.value.classes !== null || objectValues !== null || projections?.caught === true);
-  if (projections !== null && !projections.onlyInline && !referenceInput && !ownedProjection)
+  if (projections?.needsReferenceEffects === true && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
   if (projectionSetup !== null) return projectionSetup;
@@ -1038,8 +1038,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const localEffects = projectionEffects;
   const incomingReceiver = tir.classReceiver !== undefined
     && (projections !== null || hasHeldCalls || hasFieldPlacements || hasIncomingFieldCalls) ? receiverLocal : null;
-  const incomingFormals = hasFieldFormals && (projections !== null && !projections.onlyInline || capturesFields) ? referenceFormals : null;
-  const incomingCaptures = projections !== null && !projections.onlyInline || capturesFields ? referenceCaptures : null;
+  const incomingFormals = hasFieldFormals && (projections?.needsReferenceEffects === true || capturesFields) ? referenceFormals : null;
+  const incomingCaptures = projections?.needsReferenceEffects === true || capturesFields ? referenceCaptures : null;
   const retainFieldEntry = (origins: OriginsId, path: ProjectionPathId, written: ProjectedStore): OriginsId | DataflowStop => {
     if (localEffects === null || values.kind !== "complete")
       return bodyFrontier("A conditional field write retains its original relative entry value.");

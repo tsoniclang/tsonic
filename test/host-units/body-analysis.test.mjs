@@ -5783,6 +5783,38 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
     () => assert.fail("A reference conversion does not form a code value."), point.block, 0), /reference operation value producer/);
 });
 
+test("a present native string retains the local or coalescing snapshot origins without a field effect", async () => {
+  const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
+  const { result, summaries } = await analyzeOptionalSource(`
+    export function pick(value: string|undefined, fallback: string): string { return value ?? fallback; }
+    export function requirePresentText(value: string|undefined): string { return value!; }
+  `, {}, ["pick", "requirePresentText"]);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  for (const [name, parameters] of [["pick", [0, 1]], ["requirePresentText", [0]]]) {
+    const body = result.value.modules.flatMap(module => module.bodies).find(row =>
+      row.kind === "selected" && row.instance.body.includes(`;${name}];function;0]`));
+    assert.ok(body);
+    const [summary] = bodySummaries(summaries, body.instance);
+    assert.ok(summary);
+    const present = summary.arena.origins[summary.result];
+    assert.equal(present.kind, "complete");
+    assert.equal(present.includesAbsence, false);
+    assert.deepEqual(present.producers.map(bound => {
+      const producer = summary.arena.producers[summary.arena.boundProducers[bound].producer];
+      assert.equal(producer.kind, "parameter");
+      assert.equal(producer.path, null);
+      return producer.index;
+    }).toSorted(), parameters);
+    assert.deepEqual(summary.arena.projections, []);
+    const view = body.mir.places.find(place => place.base.kind === "checked" && place.base.projection.kind === "refined");
+    assert.ok(view);
+    const guard = body.mir.blocks.map(block => block.terminator).find(terminator => name === "pick"
+      ? terminator.kind === "switch" && terminator.operand.kind === "place" && terminator.operand.place === view.base.place
+      : terminator.kind === "check" && terminator.place === view.id);
+    assert.ok(guard);
+  }
+});
+
 test("a direct reference throw carries its original value through cleanup unless the finalizer returns", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { result, summaries } = await analyzeOptionalSource(`

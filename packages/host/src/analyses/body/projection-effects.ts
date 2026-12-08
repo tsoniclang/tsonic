@@ -64,7 +64,7 @@ interface ReferenceCopy {
 }
 
 export interface HeldProjections {
-  readonly onlyInline: boolean;
+  readonly needsReferenceEffects: boolean;
   readonly writtenHolding: ((place: PlaceId, member: MemberSelection, storage: TyId) => DataflowResult<"reference" | "reference-optional" | null>) | null;
   readonly references: ReadonlySet<LocalId>;
   readonly resultOf: ((local: LocalId) => NodeId | null) | null;
@@ -660,7 +660,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     references.add(holder.id);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
-    return { kind: "complete", value: { onlyInline: true, writtenHolding: null, references, resultOf: null, places, includesAbsence: false,
+    return { kind: "complete", value: { needsReferenceEffects: false, writtenHolding: null, references, resultOf: null, places, includesAbsence: false,
       optionalValues: null, refined: null, saved: null, copies: null, caught: false } };
   if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
     const paid = chargeWork(account, 1);
@@ -699,6 +699,27 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const temporary = base.kind === "checked" ? mir.places[base.place] : undefined;
       const local = temporary?.base.kind === "local" ? mir.locals[temporary.base.local] : undefined;
       const node = base.kind === "checked" && base.tir.body === tir.body ? source.get(base.tir.node) : undefined;
+      if (node?.kind === "BinaryExpression") {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const short = node.tsonic;
+        if (short.role === "short-circuit" && short.selection.kind === "coalesce") {
+          const carrier = chargeWork(account, 3);
+          if (carrier !== null) return carrier;
+          if (short.selection.disposition !== "dynamic" || short.selection.control !== node.left.id || short.selection.right !== node.right.id
+            || short.type !== view.storage || local?.role.kind !== "temporary" || local.mode !== "local" || local.storage !== temporary?.storage)
+            return bodyFrontier("A coalesced reference retains the actual selected operands and saved optional cell.");
+          const storage = deps.typeOf(local.storage);
+          const cut = accountFailure(account);
+          if (cut !== null) return cut;
+          if (storage.kind !== "optional" || storage.value !== view.storage)
+            return bodyFrontier("A coalesced reference retains the actual present carrier of its saved optional cell.");
+          const keep = chargeResultEntries(account, 1);
+          if (keep !== null) return keep;
+          refined.set(view.id, local.id);
+          continue;
+        }
+      }
       const narrowing = node?.kind === "Identifier" && node.tsonic.role === "value" ? node.tsonic.narrowing
         : node?.kind === "NonNullExpression" && !("role" in node.tsonic) ? node.tsonic.narrowing : null;
       if (node !== undefined && narrowing != null && narrowing.kind !== "identity") {
@@ -927,7 +948,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   }
   const retained = hasResult || hasWriteOnly ? chargeResultEntries(account, Number(hasResult) + Number(hasWriteOnly)) : null;
   if (retained !== null) return retained;
-  return { kind: "complete", value: { onlyInline: false, references, resultOf: hasResult ? local => {
+  return { kind: "complete", value: { needsReferenceEffects: places.size !== inlineCount, references, resultOf: hasResult ? local => {
     const actual = holders.get(local);
     return typeof actual === "number" ? actual : actual !== undefined && "kind" in actual && actual.kind === "ForOfStatement" ? actual.id : null;
   } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
