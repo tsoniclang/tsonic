@@ -6,8 +6,9 @@ The complete C# and Rust manuals, references, architecture, and certification
 documentation live in [`docs/`](docs/README.md).
 
 The install instructions below describe the published CLI. The Keel Host on this
-branch stops at its in-process translation result; it does not yet drive the C#
-pack or report a native build result.
+branch exposes an in-process handoff for a completed translation. Scoped tests
+execute generated C#, but the installed C# session and the production CLI build
+path have not been accepted on this branch.
 
 Start with one command:
 
@@ -31,12 +32,12 @@ NativeAOT is a supported C# target outcome through normal .NET project configura
 ## Flow
 
 ```text
-TypeScript source
-  -> TSTS parse/bind/check/finalized extension facts
-  -> Tsonic host project orchestration
-  -> Target pack planner and target AST
-  -> Target printer writes source/project artifacts
-  -> Target toolchain owns build/publish/native output
+Project, TypeScript source and selected pack contributions
+  -> TSTS source check
+  -> Host selects source operations, storage and control
+  -> Selected pack consumes completed selections and renders native artifacts
+  -> Driver commits compiler-owned output
+  -> Only on build: driver invokes the selected native tool and reports its result
 ```
 
 ## Existing projects
@@ -85,10 +86,10 @@ dotnet build out/csharp/ExampleGenerated.csproj
 
 ## Architecture rules
 
-- TSTS diagnostics stop target emission for that target.
-- Target backends consume TSTS checker queries and finalized extension facts; they do not redo TypeScript inference or narrowing.
-- `outDir` is compiler-owned generated output. A successful build publishes one complete staged tree and replaces the previous tree atomically.
-- A build with errors or an incomplete artifact set leaves the last successfully published `outDir` unchanged.
+- An original source error on a demanded input stops emission; loading a dependency does not execute every body in it.
+- The Host owns SDK queries and source selections. The selected pack contributes declarations before checking and consumes completed decisions for emission, not a live checker.
+- The driver stages and commits the compiler-owned generated set, preserving user-owned configuration and unrelated files. An unsuccessful source commit cannot publish a partial set.
+- Emit-only reports committed sources, not a native verdict. A failed native build reports any source commit separately and cannot be reported as a new successful build.
 - C# source rendering is AST-only: planner builds `Csharp*` AST nodes, and only the C# printer turns those nodes into C# text.
 - Target-specific behavior lives in target packs. Generic host and target API packages do not know C# or .NET semantics.
 - Unsupported semantics produce deterministic diagnostics instead of fallback guesses.
@@ -137,12 +138,9 @@ increment(pointer);
 const stillTheSameLocation = equalptr(pointer, addressof(value));
 ```
 
-TSTS records the exact selected typed-location operations. Each target first
-converts those neutral facts into one target-owned operation or rejection.
-Only that target-owned model reaches its planner and printer. For C#, the
-example becomes closed `Location<int>` operations; Rust, Python, and GPU must
-either define their own exact operation or reject it without matching the
-public marker spelling.
+The Host selects the location operations from the SDK's qualified source
+associations. The pack renders the selected location and its native access;
+the marker spelling alone is not authority to choose a representation.
 
 Target-flavoured aliases remain in their target modules. C# owns
 `out`/`ref`/`inref`, `defaultof`, `ptr`, and `fnptr`; Rust owns explicit
