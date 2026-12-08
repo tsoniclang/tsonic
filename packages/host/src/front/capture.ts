@@ -7424,9 +7424,17 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
                 if (safety === null) return null;
                 scope.callCore.set(invocation.node, { role: "provider", receipt, safety });
               }
-            } else if (scope.checked.ast.body(callable) !== undefined) {
-              if (!admit(scope, "facts")) return null;
-              scope.callCore.set(invocation.node, "ordinary");
+            } else {
+              let ordinaryCallable = scope.checked.ast.body(callable) !== undefined;
+              if (!ordinaryCallable && application.receiver === undefined) {
+                if (!admit(scope, "edges")) return null;
+                const kind = scope.checked.ast.kindName(callable);
+                ordinaryCallable = kind === "KindFunctionType" || kind === "KindCallSignature";
+              }
+              if (ordinaryCallable) {
+                if (!admit(scope, "facts")) return null;
+                scope.callCore.set(invocation.node, "ordinary");
+              }
             }
           }
         }

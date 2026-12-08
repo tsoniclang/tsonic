@@ -1073,7 +1073,10 @@ test("provider session files share the actual opened source domain and retain re
         { name: "value", type: { kind: "number" }, passingMode: "byref-readwrite" }], returnType: { kind: "number" } }] }] }) };
   const registration = providerRegistration("/provider-one", provider);
   const source = 'import { take } from "native:thing";\nexport function invoke(value: number): number { return take(value); }\n'
-    + 'export const ready: boolean = true;\n';
+    + 'export const ready: boolean = true;\n'
+    + 'export function embedded(flag: boolean, code: (value: boolean) => boolean): boolean { return code(flag); }\n'
+    + 'interface NamedCode { (value: boolean): boolean; }\n'
+    + 'export function named(flag: boolean, code: NamedCode): boolean { return code(flag); }\n';
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": source }, libraries: bundled(),
     providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference] });
   const opened = openAndCapture(snapshot, [registration]);
@@ -1083,8 +1086,15 @@ test("provider session files share the actual opened source domain and retain re
     { name: "TypeError", message: "front: the module is not a module of the opened program" });
   const caller = captureSingleModule(front, opened.deps, opened.program, moduleOf(packageOf("/project"), "src/main.ts"));
   assert.equal(caller.kind, "ok");
-  const call = caller.value.calls[0];
+  const [call, inline, named] = caller.value.calls;
   assert.equal(call.kind, "applicable");
+  assert.equal(inline.kind, "applicable");
+  assert.equal(named.kind, "applicable");
+  assert.equal(inline.lexicalCallee.declaration.module, snapshot.entryPoint);
+  assert.equal(named.lexicalCallee, null);
+  for (const ordinary of [inline, named])
+    assert.deepEqual(caller.value.core[ordinary.invocation.node].provider, { kind: "available", value: null });
+  assert.equal(caller.value.core[call.invocation.node].provider.value.identity.signatureId, "Take.call");
   const literal = caller.value.tree.statements.nodes[2].declarationList.declarations.nodes[0].initializer;
   assert.deepEqual(caller.value.core[literal.id].layoutQuery, { kind: "available", value: null });
   assert.deepEqual(caller.value.core[call.invocation.node].layoutQuery, { kind: "available", value: null });
@@ -1098,6 +1108,9 @@ test("provider session files share the actual opened source domain and retain re
   assert.equal(openCaller.kind, "ok");
   assert.deepEqual(openCaller.value.core[openCaller.value.calls[0].invocation.node].layoutQuery,
     { kind: "unavailable", reason: "not-provided", causes: [] });
+  for (const ordinary of openCaller.value.calls.slice(1))
+    assert.deepEqual(openCaller.value.core[ordinary.invocation.node].provider,
+      { kind: "unavailable", reason: "not-provided", causes: [] });
   const selected = caller.value.types.candidates[call.candidates].candidates[0];
   const signature = caller.value.types.signatures[selected.application.signature];
   assert.deepEqual(signature.parameters[0].passing, { kind: "available", value: "byref-readwrite" });
