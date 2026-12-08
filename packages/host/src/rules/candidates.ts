@@ -187,7 +187,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   signature: Signature, original: Signature, advertised: Signature, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null,
   source: Pick<CandidateSource, "referenceArgument" | "nativeArgumentStorage">, work: RuleWork,
-  transport: "inferred" | "selected" | "constructor"): ArgumentSteps<readonly ParameterMapping[]> {
+  transport: "inferred" | "selected" | "constructor", nativeOmission = false): ArgumentSteps<readonly ParameterMapping[]> {
   const split = advertised !== signature;
   if (split) {
     const read = admitTypePublicationStep(work.typeWork);
@@ -267,7 +267,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     const next = supplied.next();
     if (next.done) {
       if (byReference) return noApplicableArgument(origin, "A native by-reference parameter requires a supplied storage operand.");
-      if (endpoint.body === null || !parameter.acceptsOmission)
+      if (!parameter.acceptsOmission || endpoint.body === null && (!nativeOmission || parameter.kind !== "optional" || parameter.initializer !== null))
         return notDecidedYet("the actual selected omission capability of a fixed formal", origin);
       const declared = original.parameters[index];
       if (declared?.declaration !== parameter.declaration || declared.kind !== parameter.kind
@@ -280,6 +280,12 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
         continue;
       }
       if (parameter.kind === "optional" && parameter.initializer === null) {
+        if (endpoint.body === null) {
+          const retained = retainTransport();
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+          parameters.push({ kind: "native-default", parameter: index, type: parameter.type });
+          continue;
+        }
         const domain = optionalValueDomainOf(readType(deps.types, parameter.type), value => readType(deps.types, value));
         if (domain.kind === "optional-value") {
           const retained = retainTransport();
@@ -454,10 +460,10 @@ function completeCandidate(deps: RulesDeps, input: CallOperands, ready: Prepared
 
 function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, source: CandidateSource, work: RuleWork,
-  authored: boolean, contextOf: () => Result<RuleContext>): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
+  authored: boolean, contextOf: () => Result<RuleContext>, nativeOmission = false): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
   const { candidate, signature, original, advertised } = ready;
   const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
-    checkedArguments, source, work, authored || input.receiver !== null ? "selected" : "inferred");
+    checkedArguments, source, work, authored || input.receiver !== null ? "selected" : "inferred", nativeOmission);
   if (parameters.kind === "refused") return parameters;
   const wider = advertised !== signature;
   if (wider) {
@@ -990,7 +996,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
               const retained = admitTypePublicationStep(typeWork, 1 + bindings, 6 + bindings);
               if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
               return { kind: "ok", diagnostics: [], value: { occurrence: constraint.occurrence, origin, bindings: rigidBindings(scope) } };
-            });
+            }, provider.kind === "available" && provider.value === candidate.api.declaration && candidate.api.role === "api-signature");
           if (selected.kind === "refused") return selected;
           outcome = selected.value.kind === "deferred" ? selected.value : { kind: "call", application: selected.value.decision, operation: null };
           if (marker !== null) {

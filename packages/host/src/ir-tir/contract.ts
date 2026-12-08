@@ -91,7 +91,7 @@ export interface MemberSelection {
 export type TirArgument =
   | { readonly kind: "provided"; readonly parameter: number; readonly expression: NodeId }
   | { readonly kind: "omitted"; readonly parameter: number;
-      readonly value: { readonly kind: "absence" } | { readonly kind: "initializer"; readonly instance: BodyInstance }
+      readonly value: { readonly kind: "absence" | "native-default" } | { readonly kind: "initializer"; readonly instance: BodyInstance }
         | { readonly kind: "empty-rest" } }
   | { readonly kind: "rest"; readonly parameter: number; readonly parts: readonly TirRestPart[] };
 

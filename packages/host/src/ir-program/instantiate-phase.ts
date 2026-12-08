@@ -197,14 +197,14 @@ export function prepareParameterMappings(scan: ProjectionInventory, values: read
           view: { caller: rewrite.type(caller), formal: rewrite.type(formal), fields: rows(rewrite) },
         }) };
       }
-      case "omitted": {
+      case "omitted": case "native-default": {
         const rowStop = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 3);
         if (rowStop !== null) return { kind: "refused", stop: rowStop };
         const type = parameter.type;
         const stop = inventoryType(scan, type);
         if (stop !== null) return { kind: "refused", stop };
-        const index = parameter.parameter;
-        return { kind: "copied", value: rewrite => ({ kind: "omitted", parameter: index, type: rewrite.type(type) }) };
+        const { kind, parameter: index } = parameter;
+        return { kind: "copied", value: rewrite => ({ kind, parameter: index, type: rewrite.type(type) }) };
       }
     }
   });

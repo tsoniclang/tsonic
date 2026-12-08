@@ -227,6 +227,8 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
       if (mapping.kind === "rest" || selected.value.kind === "empty-rest") return notLoweredYet("a rest call argument", node.origin);
       if (mapping.kind === "default" && selected.value.kind === "initializer") {
         if (mapping.initializer !== selected.value.instance.body) return callerDefect("an omitted call argument names another initializer", node.origin);
+      } else if (mapping.kind === "native-default" && selected.value.kind === "native-default") {
+        if (signature.parameters[position]?.type !== mapping.type) return callerDefect("a native default must retain its actual formal type", node.origin);
       } else if (!(mapping.kind === "omitted" && selected.value.kind === "absence"))
         return callerDefect("an omitted call argument differs from its selected default", node.origin);
       if (signature.parameters[position]?.acceptsOmission !== true)

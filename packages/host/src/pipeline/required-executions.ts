@@ -119,10 +119,12 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
       && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument") {
       if (mapping?.parameter !== parameter || formal === undefined || !formal.acceptsOmission)
         return fail("The omitted typed disposition requires the actual selected omission capability.");
-      if (mapping.kind === "omitted") {
-        if (formal.kind !== "optional" || formal.initializer !== null || mapping.type !== formal.type)
-          return fail("The selected absence omission requires its actual formal type without an initializer.");
-        if (transport !== undefined && (transport.kind !== "omitted" || transport.value.kind !== "absence")) return null;
+      if (mapping.kind === "omitted" || mapping.kind === "native-default") {
+        if (formal.kind !== "optional" || formal.initializer !== null || mapping.type !== formal.type
+          || mapping.kind === "native-default" && (decision.api.body !== null || decision.api.role !== "api-signature"))
+          return fail("The selected omission requires its actual formal type without an initializer.");
+        const kind = mapping.kind === "native-default" ? "native-default" : "absence";
+        if (transport !== undefined && (transport.kind !== "omitted" || transport.value.kind !== kind)) return null;
       } else if (mapping.kind !== "default" || formal.kind !== "default" || formal.initializer !== mapping.initializer)
         return fail("The omitted typed disposition must name its actual selected default.");
       else if (virtual !== undefined) {

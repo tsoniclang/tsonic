@@ -153,6 +153,13 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
       && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument") {
       formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals?.[parameter];
+      if (mapping.kind === "native-default") {
+        if (activationBindings !== null || formal?.kind !== "optional" || !formal.acceptsOmission
+          || formal.initializer !== null || formal.passing !== "by-value" || mapping.type !== formal.type)
+          return callerDefect("A native default retains its exact bodyless optional formal", origin);
+        operands.push({ kind: "omitted", parameter, value: { kind: "native-default" } });
+        continue;
+      }
       if (activationBindings === null || formal === undefined || !formal.acceptsOmission)
         return callerDefect("an omitted argument retains its actual selected omission and callee activation", origin);
       if (mapping.kind === "omitted" && formal.kind === "optional" && formal.initializer === null && mapping.type === formal.type) {

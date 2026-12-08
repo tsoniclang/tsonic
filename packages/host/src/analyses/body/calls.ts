@@ -322,7 +322,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     }
     if (argument?.kind === "omitted") {
       const mapping = selected;
-      if (selectedSignature === undefined || mapping?.parameter !== index || mapping.kind !== "default" && mapping.kind !== "omitted")
+      if (selectedSignature === undefined || mapping?.parameter !== index
+        || mapping.kind !== "default" && mapping.kind !== "omitted" && mapping.kind !== "native-default")
         return frontier(operation, "BodyAnalysis requires the actual selected argument omission and default mapping.");
       if (signature === null) {
         const signatureRead = chargeWork(deps.account, 1);
@@ -334,9 +335,9 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       const formalRead = chargeWork(deps.account, 1);
       if (formalRead !== null) return formalRead;
       const formal = signature.parameters[index];
-      if (mapping.kind === "omitted") {
+      if (mapping.kind === "omitted" || mapping.kind === "native-default") {
         if (formal?.kind !== "optional" || !formal.acceptsOmission || formal.passing !== "by-value"
-          || formal.initializer !== null || mapping.type !== formal.type)
+          || formal.initializer !== null || mapping.type !== formal.type || mapping.kind === "native-default" && declared === null)
           return frontier(operation, "BodyAnalysis requires the actual absence omission of a selected formal without an initializer.");
       } else if (formal?.kind !== "default" || !formal.acceptsOmission || formal.passing !== "by-value"
           || formal.initializer !== mapping.initializer)

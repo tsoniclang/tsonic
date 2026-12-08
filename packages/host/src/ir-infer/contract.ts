@@ -747,6 +747,7 @@ export type ParameterMapping =
       readonly passing: "by-value"; readonly view: ReferenceArgumentView }
   | { readonly kind: "default"; readonly parameter: number; readonly initializer: BodyId }
   | { readonly kind: "omitted"; readonly parameter: number; readonly type: TyId }
+  | { readonly kind: "native-default"; readonly parameter: number; readonly type: TyId }
   | { readonly kind: "rest"; readonly parameter: number; readonly arguments: readonly number[]; readonly passing: PassingMode }
   | { readonly kind: "array-rest"; readonly parameter: number; readonly arguments: readonly number[]; readonly passing: PassingMode;
       readonly plan: NativeArrayPlan };

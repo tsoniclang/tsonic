@@ -6050,10 +6050,22 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
     const role = parameterSyntax?.QuestionToken !== undefined && parameterSyntax.DotDotDotToken === undefined
       && parameter.parameterKind === "optional" && parameter.acceptsOmission ? "optional"
       : parameterSyntax?.QuestionToken === undefined && parameterSyntax?.DotDotDotToken !== undefined && parameter.parameterKind === "rest" ? "rest" : null;
+    let providerAnnotation: ResolvedSourceTypeInfo | undefined;
+    if (role === "optional" && originalUse !== null && parameterNode !== undefined && parameterSyntax?.Initializer === undefined
+      && draft.declaration !== null && parameterReference?.module === draft.declaration.module
+      && scope.checker.getSignatureDeclaration(draft.signature) === scope.checked.ast.parent(parameterNode) && draft.signature.parameters[index] === symbol
+      && OpenedProgram.file(program, draft.declaration.module)?.providerModel != null) {
+      if (!admit(scope, "edges")) return;
+      providerAnnotation = sourceType(scope, { kind: "annotation", node: originalUse });
+      if (scope.meter.refusal !== null) return;
+      if (providerAnnotation === undefined || providerAnnotation.causes.length !== 0)
+        return throwInvariant(invariant("A declared native optional formal must retain its actual checked annotation."));
+    }
+    const formalType = providerAnnotation?.type ?? parameter.type;
     const authoredArms = originalUse !== null && parameterNode !== undefined && parameterSyntax?.Initializer === undefined
       && role !== null && scope.checker.getSignatureDeclaration(draft.signature) === scope.checked.ast.parent(parameterNode) &&
-      draft.signature.parameters[index] === symbol ? authoredCompoundArms(scope, parameter.type, originalUse, role,
-        () => scope.shape.getUnionOrIntersectionTypes(parameter.type)) : null;
+      draft.signature.parameters[index] === symbol ? authoredCompoundArms(scope, formalType, originalUse, providerAnnotation === undefined ? role : "direct",
+        () => scope.shape.getUnionOrIntersectionTypes(formalType)) : null;
     if (scope.meter.refusal !== null) return;
     let use: FormalUse | AuthoredFormalArms | AppliedRestTupleUnion | undefined = draft.use?.formals?.get(index) ?? authoredArms ?? undefined;
     if (use === undefined && role === "rest" && draft.target !== null && scope.shape.isUnion(parameter.type)) {
@@ -6081,7 +6093,7 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
       if (source === null) return throwInvariant(invariant("A rest tuple must retain its actual authored annotation."));
       origin = source;
     }
-    const type = rawType(scope, () => withoutTypeCause(parameter.type, parameter.typeSource), position,
+    const type = rawType(scope, () => withoutTypeCause(formalType, providerAnnotation === undefined ? parameter.typeSource : originalUse ?? undefined), position,
       use !== undefined && "Kind" in use ? use : origin, use !== undefined && !("Kind" in use) ? use : null);
     if (type === null) return;
     const initializerNode = parameterSyntax?.Initializer;

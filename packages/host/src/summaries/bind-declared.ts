@@ -112,8 +112,10 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
           throw new TypeError("A default parameter retains its actual selected initializer");
         }
         break;
-      case "omitted":
-        if (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || position < provided || mapping.type !== parameter.type) {
+      case "omitted": case "native-default":
+        if (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || position < provided
+          || mapping.type !== parameter.type || mapping.kind === "native-default" && (input.execution.request.endpoint !== "api-signature"
+            || parameter.kind !== "optional" || parameter.initializer !== null || parameter.passing !== "by-value")) {
           throw new TypeError("An omitted parameter retains its actual omission capability");
         }
         break;
