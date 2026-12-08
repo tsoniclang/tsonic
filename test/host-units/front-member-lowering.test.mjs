@@ -56,6 +56,33 @@ test("actual declared type aliases lower member types, qualified origins and met
   assert.equal(table.signatures[callable.calls[0]].declaration, origins.get("method"));
 });
 
+test("a method read retains its exact overload group without accepting a same-shaped peer", async () => {
+  const { fixture, raw, lower } = await captured(`
+declare class Operations {
+  static choose(value: boolean): boolean;
+  static choose(value: boolean, other: boolean): boolean;
+  static peer(value: boolean, other: boolean): boolean;
+}
+export function choose(value: boolean, other: boolean): boolean {
+  return Operations.choose(value, other);
+}`);
+  const { checked } = lower();
+  const [owner] = checked.tree.statements.nodes;
+  const [first, second, peer] = owner.members.nodes;
+  const origins = [first, second].map(method => ({ kind: "declared", declaration: method.tsonic.definition }));
+  const access = fixture.hir.indexSyntaxTree(checked.tree).find(node => node?.kind === "PropertyAccessExpression");
+  assert.deepEqual(access.tsonic.origins, { kind: "available", value: origins });
+  const candidates = checked.bodies.flatMap(body => body.candidateLists.flatMap(list => list.candidates));
+  assert.equal(candidates.some(candidate => candidate.declaration === second.tsonic.definition), true);
+  assert.equal(candidates.some(candidate => candidate.declaration === peer.tsonic.definition), false);
+
+  const selected = raw.memberUses.find(row => row.kind === "property" && row.occurrence.node === access.id);
+  const replacement = { module: raw.module, node: peer.id };
+  const crossed = { ...raw, memberUses: raw.memberUses.map(row => row !== selected ? row :
+    { ...row, readDeclarations: [row.readDeclarations[0], replacement] }) };
+  assert.throws(() => lower(crossed), /exact selected receiver declarations/u);
+});
+
 test("actual generic and nested member annotations retain their genuine parameter and containing declaration identities", async () => {
   const { fixture, definitions, lower } = await captured(
     "export type Fields<T> = { value: T; nested: { leaf: boolean; }; };\n");

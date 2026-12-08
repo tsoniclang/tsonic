@@ -4223,6 +4223,9 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   }
   const readDeclaration = source(info.selectedReadDeclaration);
   if (scope.meter.refusal !== null) return null;
+  if (member.readKind === "method" && readDeclaration !== null &&
+    (info.selectedReadDeclaration === undefined || !captured.declarations.has(info.selectedReadDeclaration)))
+    return throwInvariant(invariant("A method read must belong to the actual checker member group."));
   const writeDeclaration = source(info.selectedWriteDeclaration);
   if (scope.meter.refusal !== null) return null;
   const readComponent = info.sourceReadType === undefined ? null : viewRead?.position ?? component(scope, occurrence, null);
@@ -4255,7 +4258,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
     : rawType(scope, () => withoutTypeCause(info.sourceWriteType), writeComponent, fieldWrite?.annotation ?? accessorWrite, fieldWrite?.arm ?? null);
   if (info.sourceWriteType !== undefined && write === null) return null;
   if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
-  const readDeclarations = readDeclaration === null ? [] : [readDeclaration];
+  const readDeclarations = readDeclaration === null ? [] : member.readKind === "method" ? member.declarations : [readDeclaration];
   const writeDeclarations = writeDeclaration === null ? [] : [writeDeclaration];
   const nativeExtent = !("argument" in info) && selector === undefined ? nativeExtentOf(scope, info, primary, member.key) : null;
   if (scope.meter.refusal !== null) return null;

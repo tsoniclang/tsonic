@@ -1,4 +1,4 @@
-import type { DataflowAccount } from "../dataflow/contract.js";
+import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, orderRows } from "../dataflow/index.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
@@ -6,7 +6,7 @@ import { decodeModuleId } from "../ids/index.js";
 import type { HostProgram, ModuleBodies, ProgramIndex, SignatureRecord } from "../ir-program/contract.js";
 import { admitArtifactIdentity } from "../ir-facts/index.js";
 import { instanceKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
-import type { PackageId } from "../ids/contract.js";
+import type { DefId, LibraryExportIdentity, PackageId } from "../ids/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
@@ -24,6 +24,12 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
   if (setup !== null) return analysisStop(setup, unit);
   const { source } = typed;
+  const nativeSignatureOf = source.nativeSignatureOf;
+  function providerOf(definition: DefId): DataflowResult<LibraryExportIdentity | null> {
+    if (nativeSignatureOf === null) return { kind: "complete", value: null };
+    const paid = chargeWork(account, 1 + definition.length);
+    return paid ?? { kind: "complete", value: nativeSignatureOf(definition) };
+  }
   const modules: ModuleBodies[] = [];
   const signatures = new Map<string, SignatureRecord>();
   const moduleRows = typed.modules.values();
@@ -60,8 +66,14 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         const hold = chargeWork(account, 1 + request.definition.length) ?? admitArtifactIdentity(request.bindings, account) ?? chargeResultEntries(account, 2);
         if (hold !== null) return analysisStop(hold, unit);
         const common = { definition: request.definition, bindings: request.bindings, ordinal: request.ordinal, signature: placed.signature.id };
-        const record: SignatureRecord = request.endpoint === "api-body" ? { ...common, kind: "api-body", body: tir.body }
-          : { ...common, kind: request.endpoint };
+        let record: SignatureRecord;
+        if (request.endpoint === "api-body") record = { ...common, kind: "api-body", body: tir.body };
+        else if (request.endpoint === "advertised") record = { ...common, kind: "advertised" };
+        else {
+          const provider = providerOf(request.definition);
+          if (provider.kind !== "complete") return analysisStop(provider, unit);
+          record = { ...common, kind: "api-signature", provider: provider.value };
+        }
         signatures.set(signatureRequestKey(request), record);
       }
     }
@@ -84,8 +96,10 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       }
       const keep = chargeResultEntries(account, 2);
       if (keep !== null) return analysisStop(keep, unit);
+      const provider = providerOf(request.definition);
+      if (provider.kind !== "complete") return analysisStop(provider, unit);
       signatures.set(key, { definition: request.definition, bindings: request.bindings, ordinal: request.ordinal,
-        signature: signature.id, kind: request.endpoint });
+        signature: signature.id, kind: request.endpoint, provider: provider.value });
     }
   }
   const orderText = (left: string, right: string) =>

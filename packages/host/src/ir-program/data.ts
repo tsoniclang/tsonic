@@ -1,4 +1,4 @@
-import type { BodyId, DefId, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
+import type { BodyId, DefId, LibraryExportIdentity, ModuleId, NodeId, PackageId, SigId } from "../ids/contract.js";
 import type { HirModuleBinding, HirModuleExport } from "../ir-hir/contract.js";
 import type { ArtifactBindings, ConstValue, ConstantReference, DeclarationRequest, Execution, TypeTable } from "../ir-types/contract.js";
 import type { MetadataRecord } from "../ir-facts/contract.js";
@@ -38,7 +38,8 @@ export type SignatureRecord = {
   readonly ordinal: number;
   readonly signature: SigId;
 } & (
-  | { readonly kind: "advertised" | "api-signature" }
+  | { readonly kind: "advertised" }
+  | { readonly kind: "api-signature"; readonly provider: LibraryExportIdentity | null }
   | { readonly kind: "api-body"; readonly body: BodyId | null }
 );
 

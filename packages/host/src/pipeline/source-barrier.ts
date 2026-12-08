@@ -1,7 +1,7 @@
 import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
+import type { BodyId, DefId, DefinitionPath, LibraryExportIdentity, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId, decodeModuleId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
@@ -45,6 +45,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
+  readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
 
@@ -506,6 +507,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   const libraryModels: ProviderLibraryModel[] = [];
   const libraryDocuments: ProviderLibraryDocument[] = [];
   const libraryOrigins: ProviderLibraryOrigin[] = [];
+  let nativeSignatures: Map<DefId, LibraryExportIdentity> | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
     const { document } = entry;
@@ -531,6 +533,14 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         return fail("A native declaration receipt must name its original qualified checked declaration.");
       if (source.kind === "FunctionType" || source.kind === "ConstructorType") continue;
       libraryOrigins.push({ package: document.package, identity: row.identity, definition });
+      if (row.identity.signatureId !== null) {
+        const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeSignatures === null ? 2 : 1);
+        if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin,
+          { query: "checkedNativeSignatures", key: document.module });
+        const signatures: Map<DefId, LibraryExportIdentity> = nativeSignatures ??= new Map();
+        if (signatures.has(definition)) return fail("An admitted provider declaration has one canonical signature identity.");
+        signatures.set(definition, row.identity);
+      }
     }
   }
   const admitted = bindProviderLibraries({ models: libraryModels, documents: libraryDocuments, origins: libraryOrigins },
@@ -544,6 +554,8 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
       checkedArrayMemberOf, checkedArrayIteratorOf,
-      nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
+      nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
+      nativeSignatureOf: nativeSignatures === null ? null : declaration => nativeSignatures.get(declaration) ?? null,
+      bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }
