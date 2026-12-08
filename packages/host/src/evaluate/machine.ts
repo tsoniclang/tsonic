@@ -192,7 +192,7 @@ function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { rea
       const domain = selectedOptionalDomain(machine, operand.type, terminator.origin);
       if (domain.kind === "resource-stop") return;
       const integral = operand.kind === "bigint" || operand.kind === "number" && operand.value.denominator === 1n && !operand.value.negativeZero;
-      if (domain.kind !== "optional-value" || domain.payload === "pointer" || (integral ? !isNativeIntegerPrimitive(domain.payload)
+      if (domain.kind !== "optional-value" || domain.payload === "pointer" || domain.payload === "callable" || (integral ? !isNativeIntegerPrimitive(domain.payload)
         : domain.payload !== (operand.kind === "floating" ? "float64" : operand.kind)))
         return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
       continue;

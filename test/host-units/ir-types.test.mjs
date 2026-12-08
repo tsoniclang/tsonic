@@ -68,7 +68,8 @@ test("native callable transfer compares its actual ordered ABI without merging s
   const source = signature(0, owner);
   const target = signature(1, other);
   const terms = [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "bool" },
-    { kind: "callable", calls: [0], constructs: [] }, { kind: "callable", calls: [1], constructs: [] }];
+    { kind: "callable", calls: [0], constructs: [] }, { kind: "callable", calls: [1], constructs: [] },
+    { kind: "optional", value: 3 }];
   const events = [];
   const observe = (rows, position, label) => {
     const actual = rows[position];
@@ -83,7 +84,7 @@ test("native callable transfer compares its actual ordered ABI without merging s
   for (let cap = 0; cap <= 10; cap += 1) {
     events.length = 0;
     const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
-    const compare = () => product.sameNativeCallableAbi(table, 2, 3, amount => chargeWork(account, amount));
+    const compare = () => product.sameNativeCallableAbi(table, 2, 3, "exact", amount => chargeWork(account, amount));
     const value = compare();
     assert.equal(value, cap === 10 ? true : accountFailure(account));
     assert.deepEqual(events, ["carrier", "first", "second"].slice(0, cap === 10 ? 3 : cap >= 8 ? 2 : cap >= 2 ? 1 : 0));
@@ -96,7 +97,21 @@ test("native callable transfer compares its actual ordered ABI without merging s
   for (const crossed of [{ ...target, result: 1 }, { ...target, parameters: [...target.parameters].reverse() },
     { ...target, receiver: 0 }, { ...target, parameters: [{ ...target.parameters[0], passing: "borrow-shared" }, target.parameters[1]] },
     { ...target, parameters: [{ ...target.parameters[0], acceptsOmission: true }, target.parameters[1]] }])
-    assert.equal(product.sameNativeCallableAbi({ terms, signatures: [source, crossed] }, 2, 3, () => null), false);
+    assert.equal(product.sameNativeCallableAbi({ terms, signatures: [source, crossed] }, 2, 3, "exact", () => null), false);
+  assert.equal(product.sameNativeCallableAbi(table, 2, 4, "exact", () => null), false);
+  for (let cap = 0; cap <= 11; cap += 1) {
+    events.length = 0;
+    const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
+    const compare = () => product.sameNativeCallableAbi(table, 2, 4, "present", amount => chargeWork(account, amount));
+    const selected = compare();
+    assert.equal(selected, cap === 11 ? true : accountFailure(account));
+    assert.deepEqual(events, ["carrier", "first", "second"].slice(0, cap === 11 ? 3 : cap >= 9 ? 2 : cap >= 3 ? 1 : 0));
+    if (cap < 11) {
+      events.length = 0;
+      assert.equal(compare(), selected);
+      assert.deepEqual(events, []);
+    }
+  }
 });
 
 test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {

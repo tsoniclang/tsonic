@@ -84,7 +84,7 @@ export type NativeCarrierOf = (table: TypeTable, type: TyId,
 export type NativeStringConcatenationOf = (table: TypeTable, operands: readonly TyId[],
   typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => TyId | "mixed-native-scalar" | "unavailable" | "resource-stop";
 export type OptionalValueDomain =
-  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | "pointer" | NativeIntegerPrimitive; readonly present: TyId;
+  | { readonly kind: "optional-value"; readonly payload: "boolean" | "float64" | "string" | "pointer" | "callable" | NativeIntegerPrimitive; readonly present: TyId;
       readonly category: CategoryEvidence }
   | { readonly kind: "not-optional-value" }
   | { readonly kind: "resource-stop" };
@@ -378,7 +378,7 @@ export type ClassDescriptionOf = (definition: DefId, facet: DeclaredFacet) => Ch
 
 
 export type SameNativeCallableAbi = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
-  admit: (work: number) => Stop | null) => boolean | Stop;
+  relation: "exact" | "present", admit: (work: number) => Stop | null) => boolean | Stop;
 
 export type SameNativeSignatureAbi = <Stop extends object>(left: Signature | undefined, right: Signature | undefined,
   admit: (work: number) => Stop | null) => boolean | Stop;

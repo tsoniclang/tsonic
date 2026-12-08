@@ -453,9 +453,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       }
       const admitted = chargeWork(account, 4);
       if (admitted !== null) return admitted;
-      if (conversion.kind !== "callable"
-        || sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression"
-        || actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
+      if (conversion.kind !== "callable") return fail("A native callable argument requires its selected callable view.");
+      if (sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression") return { kind: "complete", value: null };
+      if (actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
         return fail("A supplied native code value requires its actual capture-free Checked formation.");
       const checked = sourceArgument.tsonic;
       const chosen = actual.tsonic;
@@ -475,7 +475,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (child === undefined || scope === undefined || !checkedClosedClosureTemplateOf(sourceArgument, child, scope)
         || childSignature === undefined)
         return fail("A supplied native code value requires its independently owned body and physical signature.");
-      const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, amount => chargeWork(account, amount));
+      const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, "present",
+        amount => chargeWork(account, amount));
       if (typeof abi !== "boolean") return abi;
       if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
       if (formation.kind === "allocated-reference") {

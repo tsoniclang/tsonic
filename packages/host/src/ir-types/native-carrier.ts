@@ -10,11 +10,16 @@ function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]):
   return right.kind === "body" && left.value.body === right.value.body;
 }
 
-export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, admit) => {
+export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, relation, admit) => {
   const pick = admit(2);
   if (pick !== null) return pick;
   const source = table.terms[from];
-  const target = table.terms[to];
+  let target = table.terms[to];
+  if (target?.kind === "optional" && relation === "present") {
+    const payload = admit(1);
+    if (payload !== null) return payload;
+    target = table.terms[target.value];
+  }
   if (source?.kind !== "callable" || target?.kind !== "callable" || source.calls.length !== 1 || target.calls.length !== 1
     || source.constructs.length !== 0 || target.constructs.length !== 0) return false;
   const read = admit(4);
@@ -341,6 +346,8 @@ const numberOrAbsence: CategoryEvidence = { kind: "choice",
   alternatives: [{ kind: "known", category: "number" }, { kind: "known", category: "absence" }] };
 const stringOrAbsence: CategoryEvidence = { kind: "choice",
   alternatives: [{ kind: "known", category: "string" }, { kind: "known", category: "absence" }] };
+const callableOrAbsence: CategoryEvidence = { kind: "choice",
+  alternatives: [{ kind: "known", category: "callable" }, { kind: "known", category: "absence" }] };
 
 export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
   if (term.kind !== "optional") return { kind: "not-optional-value" };
@@ -350,6 +357,8 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
     return { kind: "optional-value", payload: "pointer", present: term.value, category: { kind: "dynamic" } };
   if (payload.kind === "string")
     return { kind: "optional-value", payload: "string", present: term.value, category: stringOrAbsence };
+  if (payload.kind === "callable")
+    return { kind: "optional-value", payload: "callable", present: term.value, category: callableOrAbsence };
   if (payload.kind === "primitive" && payload.primitive === "bool")
     return { kind: "optional-value", payload: "boolean", present: term.value, category: booleanOrAbsence };
   if (payload.kind === "primitive" && (payload.primitive === "float64" || isNativeIntegerPrimitive(payload.primitive)))

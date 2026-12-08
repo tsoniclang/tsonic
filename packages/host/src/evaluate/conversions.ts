@@ -173,7 +173,7 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
     } else {
       switch (value.kind) {
         case "bigint": case "number":
-          if (domain.payload === "pointer" || !isNativeIntegerPrimitive(domain.payload))
+          if (domain.payload === "pointer" || domain.payload === "callable" || !isNativeIntegerPrimitive(domain.payload))
             return fail("Evaluate requires the actual selected representation transformation for this conversion.", site.origin);
           if (value.type !== domain.present)
             return fail("An integer embedding requires the actual selected native present type.", site.origin);

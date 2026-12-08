@@ -70,7 +70,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -79,6 +79,10 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (target.kind === "pointer" && source.kind !== "open" && source.kind !== "error" && source.kind !== "param"
     && source.kind !== "merged-parameter" && source.kind !== "self" && source.kind !== "projection"
     && source.kind !== "alias-application") return "incompatible-domain";
+  if (source.kind === "callable" && target.kind === "optional") {
+    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, target.value, "exact", count => admitTypePublicationStep(work.typeWork, count));
+    return typeof equivalent !== "boolean" ? equivalent : equivalent ? "callable" : null;
+  }
   if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
     const flow = nativeIntegerFlowOf(source, target, deps.selectedNativeFacts, count => admitTypePublicationStep(work.typeWork, count));
     if (flow.kind === "resource-stop") return flow.stop;
@@ -121,6 +125,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
   if (absent) return "absence";
+  if (domain.payload === "callable") return null;
   if (domain.payload === "pointer") return source.kind === "pointer" && from === domain.present ? "union-injection" : null;
   if (isNativeIntegerPrimitive(domain.payload)) {
     if (integer === domain.present) return "union-injection";
@@ -176,7 +181,7 @@ export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   const source = readType(deps.types, from);
   const target = readType(deps.types, to);
   if (source.kind === "callable" && target.kind === "callable") {
-    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, to, count => admitTypePublicationStep(work.typeWork, count));
+    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, to, "exact", count => admitTypePublicationStep(work.typeWork, count));
     if (typeof equivalent !== "boolean") return refuseTypeConstruction(work.typeWork, equivalent, origin, work.unit);
     if (equivalent) return { kind: "ok", diagnostics: [], value: scalarEmbeddingOf("callable", "value") };
   }

@@ -346,7 +346,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       if (argument.component === null && checked.kind === "value" && checked.occurrence.body === argument.occurrence.body
         && checked.occurrence.node === argument.occurrence.node && checked.closure?.captureFree === true
         && parameter.kind === "required" && parameter.passing === "by-value" && deps.selectedNativeFacts.captureFreeCallableCreation !== null) {
-        const exact = sameNativeCallableAbi(viewTypes(deps.types), argument.value.type, parameter.type,
+        const exact = sameNativeCallableAbi(viewTypes(deps.types), argument.value.type, parameter.type, "exact",
           workCount => admitTypePublicationStep(work.typeWork, workCount));
         if (typeof exact !== "boolean") return refuseTypeConstruction(work.typeWork, exact, origin, work.unit);
         if (exact) {
@@ -420,7 +420,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if (form !== "identity" && (argument.component !== null || transport !== "inferred")) {
+    if (form !== "identity" && (form === "callable" || argument.component !== null || transport !== "inferred")) {
       const retained = admitTypePublicationStep(work.typeWork, 1, 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,
