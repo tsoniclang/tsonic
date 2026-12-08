@@ -50,6 +50,33 @@ before(async () => {
   ({ childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } = product);
 });
 
+test("ordinary instance field authority excludes static, abstract and crossed source declarations", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    abstract class First {
+      present: boolean = true;
+      static shared: boolean = false;
+      abstract abstractField: boolean;
+    }
+    class Second { present: boolean = false; }`);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [first, second] = source.tree.statements.nodes;
+  const [present, shared, abstractField] = first.members.nodes;
+  const peer = second.members.nodes[0];
+  const select = product.checkedOrdinaryInstanceField;
+  let paid = 0;
+  const admit = work => { paid += work; return true; };
+  assert.equal(select(first, present, admit), true);
+  assert.equal(paid > 0, true);
+  for (const field of [shared, abstractField, peer]) assert.equal(select(first, field, () => true), false);
+  const unopened = new Proxy(present, { get(_target, key) { assert.fail(`an unadmitted field read ${String(key)}`); } });
+  assert.equal(select(first, unopened, () => false), false);
+});
+
 test("a checked callable end belongs to its own body, not a sibling or module", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2020,7 +2047,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassInterfaceSourcesOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedClosedClosureTemplateOf", "checkedContextualTupleAssertionOf", "checkedExecutionChannelsOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedInterfaceFormalOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedOrdinaryInstanceField", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedPromiseCompletionOf", "checkedReferenceArgumentViewOf", "checkedResultLiteralOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedUnsafeScopeOf", "checkedValueCallOperandOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "nativeConstructorArgumentsOf", "nativeMethodArgumentsOf", "orderPragmaArguments", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure",
     "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression",

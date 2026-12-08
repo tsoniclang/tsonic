@@ -97,7 +97,7 @@ export function prepareEmbedding(scan: ProjectionInventory, value: EmbeddingDeci
   }
 }
 
-function prepareMember(scan: ProjectionInventory, value: MemberDecision): PreparedReferenceProjection<MemberDecision> {
+export function prepareMember(scan: ProjectionInventory, value: MemberDecision): PreparedReferenceProjection<MemberDecision> {
   const header = inventoryRecord(scan, 10);
   if (header !== null) return { kind: "refused", stop: header };
   const rawGetter = value.getter;

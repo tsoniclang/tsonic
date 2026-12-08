@@ -1,7 +1,7 @@
 import type { HirIteratorRead, HirIteratorResultArm } from "../ir-hir/contract.js";
-import type { IteratorCallDecision, IteratorDecision } from "../ir-infer/contract.js";
+import type { IteratorCallDecision, IteratorDecision, IteratorReadDecision } from "../ir-infer/contract.js";
 import type { TypedIteration } from "../ir-tir/contract.js";
-import { holdPhase, paidPhase, prepareConversion, typePhase, withOptionalPlan, withPlan } from "./instantiate-phase.js";
+import { holdPhase, paidPhase, prepareConversion, prepareMember, typePhase, withOptionalPlan, withPlan } from "./instantiate-phase.js";
 import type { PreparedPhase } from "./instantiate-phase.js";
 import { deferProjection, inventoryFields, inventorySignature, prepareBindingsProjection, prepareEndpoint, prepareProjectionRows } from "./program-values.js";
 import type { ProjectionInventory } from "./program-values.js";
@@ -37,10 +37,15 @@ function prepareCalls(scan: ProjectionInventory, read: () => IteratorDecision): 
       const reads = deferProjection(scan, () => {
         const paid = inventoryFields(scan, 1);
         if (paid !== null) return { kind: "refused", stop: paid };
-        return { kind: "copied", value: prepareProjectionRows(scan, calls.reads, read => paidPhase(scan, 3, () => {
-          const { arm, member, getter } = read();
-          return withPlan(withOptionalPlan(getter, entry => prepareIteratorCall(scan, () => entry)), application =>
-            ({ kind: "copied", value: image => ({ arm, member, getter: application(image) }) }));
+        return { kind: "copied", value: prepareProjectionRows(scan, calls.reads, read => paidPhase<IteratorReadDecision>(scan, 4, () => {
+          const selection = read();
+          const { arm, member } = selection;
+          if (selection.kind === "declared-property") return holdPhase(selection);
+          return selection.kind === "getter"
+            ? withPlan(prepareIteratorCall(scan, () => selection.getter), (application): PreparedPhase<IteratorReadDecision> =>
+              ({ kind: "copied", value: image => ({ kind: "getter", arm, member, getter: application(image) }) }))
+            : paidPhase(scan, 3, () => withPlan(prepareMember(scan, selection.field.decision), (field): PreparedPhase<IteratorReadDecision> =>
+              ({ kind: "copied", value: image => ({ kind: "field", arm, member, field: { decision: field(image), getter: null, setter: null } }) })));
         })) };
       });
       const next = deferProjection(scan, () => prepareIteratorCall(scan, () => calls.next));

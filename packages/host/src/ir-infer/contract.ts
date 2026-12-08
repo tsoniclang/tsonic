@@ -1145,9 +1145,11 @@ export interface IteratorCallDecision {
   readonly bindings: BindingVector;
 }
 
-export interface IteratorReadDecision extends IteratorReadRole {
-  readonly getter: IteratorCallDecision | null;
-}
+export type IteratorReadDecision = IteratorReadRole & (
+  | { readonly kind: "getter"; readonly getter: IteratorCallDecision }
+  | { readonly kind: "field"; readonly field: { readonly decision: MemberDecision; readonly getter: null; readonly setter: null } }
+  | { readonly kind: "declared-property" }
+);
 
 export interface IteratorDecision {
   readonly receiver: TyId;

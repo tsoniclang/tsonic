@@ -6335,8 +6335,10 @@ test("an iterator result's actual getter bodies are demanded at the loop; data f
       getters ? declarations.map(node => ["body", node.tsonic.body, 0]) : []);
     assert.equal(reads.every(edge => required.operations.includes(edge.target)), true);
     const calls = loop.tsonic.calls;
-    assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.getter?.endpoint.body ?? null]),
-      ["done", "value"].map((member, index) => [0, member, getters ? declarations[index].tsonic.body : null]));
+    assert.deepEqual(calls.reads.map(row => [row.arm, row.member, row.kind,
+      row.kind === "getter" ? row.getter.endpoint.body : row.field.decision.primary]),
+    ["done", "value"].map((member, index) => [0, member, getters ? "getter" : "field",
+      getters ? declarations[index].tsonic.body : declarations[index].tsonic.declaration.definition]));
     if (getters) {
       const { fixtureTypePermutation } = await import("./fixtures/types-construction.mjs");
       const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
@@ -6474,6 +6476,79 @@ test("a synchronous iterator's dynamic done bypasses value and a continue repeat
   assert.equal(testItem.kind, "switch");
   assert.equal(successor(testItem.targets[0].target).target, acquire.next);
   assert.equal(successor(testItem.otherwise).target, completed.target);
+});
+
+test("physical iterator fields read the actual next result, not an equal-carrier acquisition", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { walk } = await import("./fixtures/lower-mir/observe.mjs");
+  const sourceOf = done => `
+    class Cursor {
+      readonly done:${done}=false;
+      readonly value:boolean=true;
+      [Symbol.iterator]():Cursor { return new Cursor(); }
+      next():Cursor { return new Cursor(); }
+    }
+    export function run():boolean {
+      const cursor=new Cursor();
+      for (const value of cursor) return value;
+      return false;
+    }`;
+  const inputOf = done => {
+    const source = sourceOf(done);
+    const base = analysisInput(fixture, "es2024", source, ["run"]);
+    return { ...base, snapshot: fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+      externalEntries: base.snapshot.contributions.externalEntries,
+      libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]) }) };
+  };
+  for (const done of ["boolean", "false"]) {
+    const input = inputOf(done);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const { mir, tir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const loop = tir.root.statements.nodes.find(row => row.kind === "ForOfStatement");
+    const calls = mir.blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "iterator");
+    assert.deepEqual(calls.map(row => row.callee.role), ["acquire", "next"]);
+    const [acquire, next] = calls;
+    assert.equal(mir.places[acquire.destination].storage, mir.places[next.destination].storage);
+    assert.notEqual(acquire.destination, next.destination);
+    const reads = mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
+    assert.deepEqual(reads.map(row => [row.base.projection.member.decision.key.value, row.base.place, row.base.tir.node]),
+      [["done", next.destination, loop.id], ["value", next.destination, loop.id]]);
+    assert.deepEqual(reads.map(row => row.base.projection.member.decision.primary),
+      loop.tsonic.calls.reads.map(row => row.field.decision.primary));
+    const [doneRead, valueRead] = reads;
+    const continuation = mir.blocks[next.next];
+    if (done === "boolean") {
+      const control = continuation.terminator;
+      assert.equal(control.kind, "switch");
+      assert.deepEqual(control.operand, { kind: "place", place: doneRead.id });
+      assert.equal(walk(mir, { decide: row => row.kind === "switch" ? true : "normal" }).end, "return");
+      assert.equal(mir.blocks[control.targets[0].target].statements.some(row => row.value?.operand?.place === valueRead.id), false);
+      assert.equal(mir.blocks[control.otherwise].statements.some(row => row.value?.operand?.place === valueRead.id), true);
+    } else {
+      const reached = continuation.statements.filter(row => row.value?.operand?.kind === "place"
+        && reads.some(field => field.id === row.value.operand.place));
+      assert.deepEqual(reached.map(row => row.value.operand.place), [doneRead.id, valueRead.id]);
+    }
+  }
+  const lower = wiring.lowerMir.lowerToMir;
+  try {
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      const actual = lower(deps, body, ...rest);
+      if (actual.kind !== "ok" || !body.owner.endsWith(";run]")) return actual;
+      const acquire = actual.value.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.callee.role === "acquire");
+      const places = actual.value.places.map(row => row.base.kind === "place" && row.base.projection.kind === "field"
+        ? { ...row, base: { ...row.base, place: acquire.destination } } : row);
+      return { ...actual, value: { ...actual.value, places } };
+    };
+    assert.throws(() => analyzeHostProgram(inputOf("boolean")), error =>
+      error.cause?.owner === "analyses/body" &&
+      error.cause.message === "A selected held reference retains only its actual evaluated call destination.");
+  } finally {
+    wiring.lowerMir.lowerToMir = lower;
+  }
 });
 
 test("required iterator close preserves the existing throw but replaces a pending return on close failure", async () => {

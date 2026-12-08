@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { Identifier, NonNullExpression, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
+import type { ForOfStatement, Identifier, NonNullExpression, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -39,7 +39,8 @@ type HeldProjection = { readonly holder: LocalId } &
     | Extract<ScalarProjection, { readonly kind: "field" }> & {
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
-type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase> | ThisExpression<TypedPhase>;
+type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase>
+  | ThisExpression<TypedPhase> | ForOfStatement<TypedPhase>;
 
 function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
   return node.kind === "ThisKeyword";
@@ -519,7 +520,27 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     let member: MemberSelection | null = null;
     let constant: bigint | null = null;
     let inline = false;
-    if (index === null) member = fieldSelection(place, node);
+    let iteratorReceiver: ForOfStatement<TypedPhase> | null = null;
+    if (index === null && node?.kind === "ForOfStatement" && node.tsonic.role === "iterator"
+      && base.kind === "place" && base.projection.kind === "field") {
+      const fields = node.tsonic.calls.reads;
+      const parent = mir.places[base.place];
+      const selected = base.projection.member;
+      for (let position = 0; position < fields.length; position += 1) {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        const field = fields[position];
+        if (field?.kind !== "field" || field.field !== selected) continue;
+        const row = chargeWork(account, 2);
+        if (row !== null) return row;
+        if (node.tsonic.results[field.arm]?.type !== parent?.storage || selected.decision.read !== place.storage)
+          return bodyFrontier("An iterator field needs its selected next-result arm and actual read type.");
+        member = selected;
+        iteratorReceiver = node;
+        break;
+      }
+      if (iteratorReceiver === null) return bodyFrontier("An iterator field needs its actual selected result member.");
+    } else if (index === null) member = fieldSelection(place, node);
     else {
       const prepared = chargeWork(account, 3);
       if (prepared !== null) return prepared;
@@ -549,7 +570,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     let sourceReference = false;
     if (!originFree && !optional && !writeOnly) {
       const fieldRead = node.kind === "PropertyAccessExpression" && node.tsonic.role === "value"
-        || node.kind === "BindingElement" && node.tsonic.role === "field-binding";
+        || node.kind === "BindingElement" && node.tsonic.role === "field-binding" || iteratorReceiver !== null;
       if (member !== null && fieldRead && (kind === "reference" || kind === "reference-optional")) {
         value = kind;
       } else {
@@ -565,7 +586,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     hasWriteOnly ||= writeOnly;
     includesAbsence ||= optional || value === "reference-optional";
     let receiver;
-    if (node.kind === "BindingElement") {
+    if (iteratorReceiver !== null) receiver = null;
+    else if (node.kind === "BindingElement") {
       const admission = chargeWork(account, 2);
       if (admission !== null) return admission;
       const pattern = node.parent === null ? undefined : source.get(node.parent);
@@ -574,13 +596,13 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         return bodyFrontier("A held binding projection retains its original evaluated source.");
       receiver = declaration.initializer;
     } else receiver = node.expression;
-    while (receiver.kind === "ParenthesizedExpression") {
+    while (receiver?.kind === "ParenthesizedExpression") {
       const cut = chargeWork(account, 1);
       if (cut !== null) return cut;
       receiver = receiver.expression;
     }
-    const resolution = receiver.kind === "Identifier" && receiver.tsonic.role === "value" ? receiver.tsonic.resolution : null;
-    const receiverSource: ReceiverProducer | null = resolution?.kind === "local"
+    const resolution = receiver?.kind === "Identifier" && receiver.tsonic.role === "value" ? receiver.tsonic.resolution : null;
+    const receiverSource: ReceiverProducer | null = receiver === null ? iteratorReceiver : resolution?.kind === "local"
       ? receiver.kind === "Identifier" && receiver.tsonic.role === "value"
         && receiver.tsonic.narrowing !== null && receiver.tsonic.narrowing.kind !== "identity"
         ? receiver : resolution.local
@@ -634,7 +656,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           : { holder: id, kind: "index", constant, value: "origin-free-product", absentSlots: product.absentSlots });
     }
     holders.set(holder.id, receiverSource);
-    hasResult ||= typeof receiverSource === "number";
+    hasResult ||= typeof receiverSource === "number" || iteratorReceiver !== null;
     references.add(holder.id);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
@@ -843,7 +865,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const operand = statement.value.kind === "use" ? statement.value.operand : null;
       const sourcePlace = operand?.kind === "place" ? mir.places[operand.place]?.base : undefined;
       const sourceLocal = sourcePlace?.kind === "local" ? mir.locals[sourcePlace.local] : undefined;
-      if (assigned.has(target.local) || typeof expected === "number")
+      if (assigned.has(target.local) || typeof expected === "number" || "kind" in expected && expected.kind === "ForOfStatement")
         return bodyFrontier("A held reference retains only one actual selected producer.");
       if ("kind" in expected) {
         const paid = chargeWork(account, 3);
@@ -888,8 +910,12 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       return bodyFrontier("A saved optional field value cannot be replaced by a call result.");
     const expected = holders.get(destination.local);
     if (expected === undefined) continue;
-    if (typeof expected !== "number" || terminator.kind !== "call" || terminator.tir.body !== tir.body
-      || terminator.tir.node !== expected || assigned.has(destination.local))
+    if (terminator.kind !== "call" || terminator.tir.body !== tir.body || assigned.has(destination.local))
+      return bodyFrontier("A selected held reference retains only its actual evaluated call destination.");
+    if (typeof expected === "number" ? terminator.tir.node !== expected
+      : !("kind" in expected) || expected.kind !== "ForOfStatement" || expected.tsonic.role !== "iterator"
+        || terminator.tir.node !== expected.id || terminator.callee.kind !== "iterator" || terminator.callee.role !== "next"
+        || terminator.callee.selection !== expected.tsonic.calls.next)
       return bodyFrontier("A selected held reference retains only its actual evaluated call destination.");
     const retained = chargeResultEntries(account, 1);
     if (retained !== null) return retained;
@@ -905,7 +931,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   if (retained !== null) return retained;
   return { kind: "complete", value: { onlyInline: false, references, resultOf: hasResult ? local => {
     const actual = holders.get(local);
-    return typeof actual === "number" ? actual : null;
+    return typeof actual === "number" ? actual : actual !== undefined && "kind" in actual && actual.kind === "ForOfStatement" ? actual.id : null;
   } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
     const read = chargeWork(account, 4);
     if (read !== null) return read;

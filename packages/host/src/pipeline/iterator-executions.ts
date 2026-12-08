@@ -207,17 +207,26 @@ export function prepareIteratorEntries(deps: DispatchDeps, execution: Execution,
       const done = decision.member === "done" ? sourceArm.done : null;
       const original = done === null ? sourceArm.value : done.kind === "read" ? done.member : null;
       if (original === null || proof.input.original !== original) return invalid();
-      const application = decision.getter;
-      if (proof.kind === "property") return application === null ? { kind: "complete", value: null } : invalid();
+      if (proof.kind === "property") {
+        if (decision.kind === "declared-property") return { kind: "complete", value: null };
+        const fieldRead = chargeWork(account, 7);
+        if (fieldRead !== null) return fieldRead;
+        if (decision.kind !== "field") return invalid();
+        const field = decision.field.decision;
+        if (field.primary !== original.declaration.owner || field.read !== original.type || field.location.kind !== "data"
+          || field.location.receiver !== "by-reference" || field.location.check.kind !== "none"
+          || field.getter !== null || field.setter !== null || field.write !== null) return invalid();
+        return { kind: "complete", value: null };
+      }
       const before = chargeWork(account, 8) ?? chargeResultEntries(account, 1);
       if (before !== null) return before;
       const { qualified, signature, signatureId, origin } = proof.getter;
       const request = qualified.selection;
-      if (application === null || !("result" in request) || request.result !== proof.input.subject || request.role !== "getter"
+      if (decision.kind !== "getter" || !("result" in request) || request.result !== proof.input.subject || request.role !== "getter"
         || qualified.endpoint.declaration !== original.declaration.owner || origin.request !== qualified.unit || origin.position.kind !== "result"
         || qualified.unit.query !== "declaredSignatureOf" || signature.parameters.length !== 0 || signature.result !== original.type) return invalid();
       const role = { arm: decision.arm, member: decision.member };
-      const placed = place(role, application, advanced, typedArm.type, request.receiver, qualified.endpoint, original.declaration,
+      const placed = place(role, decision.getter, advanced, typedArm.type, request.receiver, qualified.endpoint, original.declaration,
         qualified.request, signature, signatureId, null);
       if (placed.kind !== "complete") return placed;
       const keep = chargeResultEntries(account, 1);

@@ -820,8 +820,14 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
     const decision = plan.calls.reads[read++];
     if (decision === undefined || decision.arm !== 0 || decision.member !== member)
       return callerDefect("the result alternative must retain its selected member", node.origin);
-    if (decision.getter === null) return notLoweredYet("the selected physical iterator result field", node.origin);
-    return iteratorCall(lowering, node, { arm: decision.arm, member }, decision.getter, result, bodyScope);
+    if (decision.kind === "getter") return iteratorCall(lowering, node, { arm: decision.arm, member }, decision.getter, result, bodyScope);
+    if (decision.kind === "declared-property") return notLoweredYet("the selected declaration-only iterator result property", node.origin);
+    const { field } = decision;
+    const { read: storage, location } = field.decision;
+    if (storage === null || location.kind !== "data" || location.receiver !== "by-reference")
+      return callerDefect("an iterator result field retains its actual readable data location", node.origin);
+    return newPlace(state, { kind: "place", place: result, projection: { kind: "field", member: field },
+      tir: site.tir }, storage, site.origin);
   };
   if (arm.done.kind === "read") {
     if (arm.done.optional) return notLoweredYet("an optional iterator result test", node.origin);
@@ -829,6 +835,13 @@ function enterProtocolLoop(lowering: Lowering, node: ForOfStatement<TypedPhase>,
     if (done === null) return false;
     const test = booleanControl(lowering, held(done, arm.done.member.type, site), node);
     if (test === null) return false;
+    if (test.kind === "known" && state.places[done]?.base.kind === "place") {
+      const read = readPlace(lowering, done, arm.done.member.type, site);
+      if (read === null) return false;
+      const saved = read.operand.kind === "place" ? state.places[read.operand.place]?.base : undefined;
+      if (saved?.kind !== "local") return callerDefect("an iterator read requires its evaluated completion value", node.origin);
+      bodyScope.locals.push(saved.local);
+    }
     if (test.kind === "dynamic" || test.value) {
       const exit = newBlock(state, site);
       if (exit === null) return false;

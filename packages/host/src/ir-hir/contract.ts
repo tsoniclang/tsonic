@@ -4245,6 +4245,10 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type CheckedOrdinaryInstanceField = (
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, field: PropertyDeclaration<CheckedPhase>,
+  admit: (work: number) => boolean,
+) => boolean;
 export type CheckedParameterProperty = ParameterDeclaration<CheckedPhase> & { readonly name: Identifier<CheckedPhase> };
 export type ParameterPropertyPlacement = "entry" | "after-base";
 export interface CheckedParameterPropertyRead {

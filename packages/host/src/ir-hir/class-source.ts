@@ -1,5 +1,5 @@
 import type { DefId, LocalRef, NodeRef } from "../ids/contract.js";
-import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedName, CheckedPhase, CheckedSourceTypeRead, ClassDeclaration,
+import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedName, CheckedOrdinaryInstanceField, CheckedPhase, CheckedSourceTypeRead, ClassDeclaration, ClassExpression,
   Expression, HirCoreCapture, HirNode, HirResolution, PropertyDeclaration } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 
@@ -8,7 +8,7 @@ export function ordinaryObjectRepresentation(core: HirCoreCapture): boolean {
     && core.markers.value.struct === null && core.markers.value.field === null && !core.markers.value.jsString;
 }
 
-export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> | PropertyDeclaration<CheckedPhase>,
+export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | PropertyDeclaration<CheckedPhase>,
   read: Pick<CheckedSourceTypeRead, "admit">): boolean | undefined {
   if (!read.admit(1, 0)) return undefined;
   if (node.flags.includes("Ambient")) return true;
@@ -24,6 +24,18 @@ export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> 
   }
   return false;
 }
+
+export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = (owner, field, admit) => {
+  if (!admit(5)) return false;
+  const expected = owner.tsonic;
+  const actual = field.tsonic;
+  const expectedModule = owner.origin.module;
+  const actualModule = field.origin.module;
+  if (!admit(expectedModule.length + actualModule.length) || expectedModule !== actualModule || owner.id !== field.parent
+    || expected.definition !== actual.parent || !ordinaryObjectRepresentation(expected.core) || !ordinaryObjectRepresentation(actual.core)) return false;
+  const read = { admit };
+  return excludesRuntimeDeclaration(owner, read) === false && excludesRuntimeDeclaration(field, read) === false;
+};
 
 type ClassNameRead = Pick<CheckedSourceTypeRead, "bindingOf" | "admit">;
 
