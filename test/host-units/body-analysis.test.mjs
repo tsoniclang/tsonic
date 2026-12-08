@@ -6122,14 +6122,18 @@ test("opaque native reference calls retain ordered referent effects and the actu
     getDeclarationModel: () => ({ moduleSpecifier: "native:text", providerModuleId: "native.text", exports: [
       { id: "ResolveText", name: "nativeText", exportName: "resolve", kind: "function", signatures: [{ id: "ResolveText.string",
         parameters: [{ name: "value", type: { kind: "string" } }], returnType: { kind: "string" } }] },
+      { id: "WriteText", name: "writeText", exportName: "write", kind: "function", signatures: [{ id: "WriteText.optionalString",
+        parameters: [{ name: "value", type: { kind: "union", types: [{ kind: "string" }, { kind: "undefined" }] } }],
+        returnType: { kind: "void" } }] },
     ] }) };
   const snapshot = projectSnapshot({
-    sourceFiles: { "main.ts": 'import { resolve } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
+    sourceFiles: { "main.ts": 'import { resolve, write } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
       + 'export function call(value:string):string{return forward(value);}'
       + 'function choose(value:string,flag:boolean):string {if(flag) return resolve(value); return resolve(value);}'
-      + 'export function branch(value:string,flag:boolean):string {return choose(value,flag);}' },
+      + 'export function branch(value:string,flag:boolean):string {return choose(value,flag);}'
+      + 'export function writeValues():void {write("literal"); write(undefined);}' },
     libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
-    externalEntries: ["call", "branch"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
+    externalEntries: ["call", "branch", "writeValues"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
     providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
   });
   const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
@@ -6188,6 +6192,19 @@ test("opaque native reference calls retain ordered referent effects and the actu
     assert.deepEqual(summary.parameters[1].writes, { kind: "complete", paths: [] });
     assert.equal(summary.returns && summary.unwinds, true);
   }
+  const writer = result.value.index.initialization.external.find(row => row.name === "writeValues");
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === writer.definitions[0]);
+  const calls = selected.mir.blocks.map(row => row.terminator).filter(terminator => terminator.kind === "call");
+  assert.deepEqual(calls.map(call => call.arguments[0].kind), ["value", "value"]);
+  const [written] = bodySummaries(resultSummaries, selected.instance);
+  assert.deepEqual(written.parameters, []);
+  const retained = written.retention.filter(row => row.into.kind === "external");
+  assert.deepEqual(retained.map(row => {
+    const bound = written.arena.boundProducers[row.source];
+    const producer = written.arena.producers[bound.producer];
+    return [producer.kind, producer.text];
+  }), [["immutable-string", "literal"]]);
+  assert.equal(written.returns && written.unwinds, true);
 });
 
 test("an actual discarded reference call retains its effects without writing a normal result destination", () => {

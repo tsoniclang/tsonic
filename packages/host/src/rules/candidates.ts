@@ -14,7 +14,6 @@ import { callerDefect, notDecidedYet } from "./frontier.js";
 import { mergeErrors } from "./errors.js";
 import { variableOf } from "./schemes.js";
 import { embeddingForm } from "./embed.js";
-import { isIntegerArgumentFit } from "../ir-infer/index.js";
 import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -421,10 +420,6 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if ((transport === "selected" || transport === "constructor" && argument.component === null) && form !== "identity"
-      && form !== "literal-fit" && form !== "integer-to-float" && form !== "optional-integer-literal"
-      && !isIntegerArgumentFit(form))
-      return notDecidedYet("the selected scalar transport to the physical formal", origin);
     if (form !== "identity" && (argument.component !== null || transport !== "inferred")) {
       const retained = admitTypePublicationStep(work.typeWork, 1, 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
