@@ -4,7 +4,7 @@ import type { DefId, TyId } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
 import type { TypeInterner } from "../ir-types/contract.js";
 import { readSignature, readType } from "../ir-types/index.js";
-import type { DeclaredSignatureRequest, GroupDeps, InferenceInputs } from "./contract.js";
+import type { DeclaredSignatureRequest, InferenceInputs } from "./contract.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 
 export function isLayoutOperand(body: HirBody): boolean {
@@ -40,14 +40,17 @@ export function isClassStaticInitializer(body: HirBody, owner: HirNode, port: st
   return true;
 }
 
-export function ownSignatureRequest(deps: GroupDeps, body: HirBody, port: string,
+export function authoredInitializerOf(body: HirBody, owner: HirNode | null):
+  Extract<HirNode, { readonly kind: "Parameter" | "VariableDeclaration" | "PropertyDeclaration" | "EnumMember" }> | null {
+  return owner !== null && (owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember")
+    && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body ? owner : null;
+}
+
+export function ownSignatureRequest(body: HirBody, owner: HirNode | null, port: string,
   ownDefinitions: ReadonlySet<DefId>): DeclaredSignatureRequest | null {
-  if (isLayoutOperand(body)) return null;
-  const owner = deps.itemOf(body.owner);
-  if (owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;
+  if (owner === null || owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;
   if (bindingDefaultOf(body, owner) !== null) return null;
-  if ((owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember")
-    && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body) return null;
+  if (authoredInitializerOf(body, owner) !== null) return null;
   const callable = checkedCallableBodyOf(owner, body);
   if (callable === "not-callable")
     return notInferredYet(port, `a body owned by a ${owner.kind}`, owner.origin);

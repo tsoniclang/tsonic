@@ -818,7 +818,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     const required = inferredPartsOf(body.owner, owner);
     const ready = required.map(part => parts.get(inferredPartKey(part)));
     if (ready.some(part => part === undefined)) {
-      const request = ownSignatureRequest(deps, body, PORT, ownDefinitions);
+      const request = ownSignatureRequest(body, owner, PORT, ownDefinitions);
       if (request === null) return callerDefect(PORT, "a same-group inferred part has no final value for signature placement");
       return request;
     }

@@ -5,13 +5,14 @@ import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, En
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
+import { decodeBodyId } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
-import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
+import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
@@ -147,6 +148,11 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
   const eligibleCandidates: DiscoveredCandidates[] = [];
   const parameters: ParameterIndex = new Map();
   const originalDiagnostics = new Set<Diagnostic>();
+  const stopInspection = (stop: TypePublicationStop, origin: Origin): Output => {
+    const refusal = refuseTypeConstruction(deps.typeWork, stop, origin, { query: "constraintsOf", key: group.id });
+    return { kind: "done", value: originalDiagnostics.size === 0 ? refusal
+      : { kind: "refused", diagnostics: [refusal.diagnostics[0], ...originalDiagnostics] } };
+  };
   const pauseForCut = (cut: FormCutRequest): Output => {
     const pending: readonly [FormCutRequest] = [cut];
     return { kind: "paused", requests: pending,
@@ -187,11 +193,28 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
   for (const reference of group.bodies) {
     const body = deps.hirBody(reference);
     if (body.body !== reference) return callerDefect(PORT, "a checked body belongs to another complete body identity");
+    const identity = decodeBodyId(reference);
+    const role = identity.kind === "decoded" ? identity.value.role : null;
+    const owner = (originalDiagnostics.size === 0 || role === "initializer" || role === "default-argument" || role === "field-initializer")
+      && role !== "layout-operand"
+      ? deps.itemOf(body.owner) : null;
+    const initializer = authoredInitializerOf(body, owner);
+    if (initializer !== null && initializer.kind !== "EnumMember") {
+      const read = admitTypePublicationStep(deps.typeWork, 1);
+      if (read !== null) return stopInspection(read, initializer.origin);
+      const annotation = initializer.type;
+      const fact = annotation?.tsonic.type;
+      if (annotation !== null && fact?.kind === "unavailable" && fact.reason === "checker-error") {
+        const admitted = admitTypePublicationStep(deps.typeWork, fact.causes.length);
+        if (admitted !== null) return stopInspection(admitted, annotation.origin);
+        collectOriginalFact(deps, fact, originalDiagnostics);
+      }
+    }
     if (originalDiagnostics.size === 0) {
-      const request = ownSignatureRequest(deps, body, PORT, ownDefinitions);
+      const request = ownSignatureRequest(body, owner, PORT, ownDefinitions);
       if (request !== null) signatureRequest(reference, request);
-      else if (ownDefinitions.has(body.owner) && !isLayoutOperand(body))
-        for (const part of inferredPartsOf(body.owner, deps.itemOf(body.owner))) requestPart(reference, part);
+      else if (owner !== null && ownDefinitions.has(body.owner))
+        for (const part of inferredPartsOf(body.owner, owner)) requestPart(reference, part);
     }
     for (const local of body.locals)
       if (local.role === "binding") inspectBinding(reference, { body: reference, local: local.id });
@@ -219,8 +242,7 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     const inspected = inspectCheckedExecution(deps, body, originalDiagnostics, part => requestPart(reference, part),
       request => signatureRequest(reference, { kind: "declaredSignatureOf", request }));
     if (inspected.kind === "form-cut") return pauseForCut(inspected);
-    if (inspected.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, inspected,
-      body.root.origin, { query: "constraintsOf", key: group.id }) };
+    if (inspected.kind === "resource-limit") return stopInspection(inspected, body.root.origin);
     const lists = inspected.lists;
     eligibleCandidates.push(inspected);
     if (originalDiagnostics.size !== 0) continue;
@@ -360,7 +382,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   for (const draft of drafts) {
     const { body } = draft;
     const reference = body.body;
-    const own = ownSignatureRequest(deps, body, PORT, generation.ownDefinitions);
+    const own = ownSignatureRequest(body, isLayoutOperand(body) ? null : deps.itemOf(body.owner), PORT, generation.ownDefinitions);
     const owned = generation.parts.get(reference) ?? [];
     const returnPart = owned.find(part => part.part.kind === "return");
     const walk: Walk = { generation, draft, signature: own === null ? undefined : signatures.get(signatureRequestKey(own.request)),
@@ -543,13 +565,13 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             { kind: "item", value: { owner: body.owner, node: owner.id } });
           continue;
         }
-        if (owner.kind !== "Parameter" && owner.kind !== "VariableDeclaration" && owner.kind !== "PropertyDeclaration"
-          || !("initializer" in owner.tsonic) || owner.tsonic.initializer !== body.body || owner.type === null
-          || owner.tsonic.declaredType.kind !== "available" || owner.tsonic.declaredType.value === null
-          || owner.type.tsonic.type.kind !== "available" || owner.type.tsonic.type.value !== owner.tsonic.declaredType.value)
+        const initializer = authoredInitializerOf(body, owner);
+        if (initializer === null || initializer.kind === "EnumMember" || initializer.type === null
+          || initializer.tsonic.declaredType.kind !== "available" || initializer.tsonic.declaredType.value === null
+          || initializer.type.tsonic.type.kind !== "available" || initializer.type.tsonic.type.value !== initializer.tsonic.declaredType.value)
           return notInferredYet(PORT, "an expression execution without its actual inferred part or checked declaration annotation", body.root.origin);
-        flow(walk, body.root, typeAt(walk, body.root), owner.tsonic.declaredType.value, "initialization",
-          { kind: "item", value: { owner: body.owner, node: owner.type.id } });
+        flow(walk, body.root, typeAt(walk, body.root), initializer.tsonic.declaredType.value, "initialization",
+          { kind: "item", value: { owner: body.owner, node: initializer.type.id } });
       } else flow(walk, body.root, typeAt(walk, body.root), { part }, "initialization", { kind: "body", value: refOf(walk, body.root) });
     }
   }
@@ -2518,7 +2540,7 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
 }
 
 function ownReadySignature(state: Generation, body: HirBody): Signature | undefined {
-  const request = ownSignatureRequest(state.deps, body, PORT, state.ownDefinitions);
+  const request = ownSignatureRequest(body, isLayoutOperand(body) ? null : state.deps.itemOf(body.owner), PORT, state.ownDefinitions);
   return request === null ? undefined : state.signatures.get(signatureRequestKey(request.request));
 }
 

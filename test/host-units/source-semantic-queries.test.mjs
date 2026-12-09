@@ -1504,6 +1504,33 @@ test("a refused module initializer retains its original cause while independent 
   }
 });
 
+test("a separate initializer retains the original failure of its actual destination annotation", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const local = "export function read():boolean { let value:Missing=true; return !value; }";
+  const both = local.replace("=true", "=missingValue");
+  const independent = "export type Invalid = readonly number;";
+  for (const [source, codes] of [[local, ["TS2304"]], [both, ["TS2304", "TS2304"]], [`${local}\n${independent}`, ["TS2304", "TS1354"]],
+    [`${independent}\n${local}`, ["TS1354", "TS2304"]], [local.replace("Missing", "boolean"), []]]) {
+    const input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, codes.length === 0 ? "ok" : "refused");
+    assert.deepEqual(typed.diagnostics.map(row => row.code.rendered), codes);
+    if (codes.length === 0) continue;
+    assert.equal(Object.hasOwn(typed, "value"), false);
+    const originals = module.checkerDiagnostics.filter(row => row.code.rendered === "TS2304");
+    assert.deepEqual(originals.map(row => row.site.origin.start), source === both
+      ? [source.indexOf("Missing"), source.indexOf("missingValue")] : [source.indexOf("Missing")]);
+    const retained = typed.diagnostics.filter(row => row.code.rendered === "TS2304");
+    assert.equal(retained.every((row, index) => row === originals[index]), true);
+  }
+});
+
 test("authored debugger statements reach Forms at their exact checked occurrences without hiding an independent error", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
