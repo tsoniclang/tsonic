@@ -126,7 +126,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     const candidateInput = invocation.input;
     const list = authored.candidates;
     const candidate = candidateInput.candidates[0];
-    if (candidateInput.kind !== "call" || candidateInput.candidates.length !== 1
+    if (candidateInput.kind !== (authored.valueOperand === null ? "call" : "value-call") || candidateInput.candidates.length !== 1
       || candidate === undefined || list.kind !== "available")
       return fail("A binding-dependent call must retain its actual candidate and operands.");
     const savedReceiver = candidateInput.receiver;
@@ -197,16 +197,28 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       if (!isCallableFamilyPair(advertised, offerDeps.callableFamilyOf(advertised.declaration), api, offerDeps.callableFamilyOf(api.declaration)))
         return fail("A binding-dependent overload must retain its actual checked family.");
     }
+    const decide = (applied: typeof candidateInput): ReturnType<ReplayTirCandidate> => {
+      const selection = deps.rules.candidate(applied, candidateSource, { typeWork: deps.typeWork, unit });
+      return settle(selection, selected => {
+        if (selected.kind === "refused") return selected;
+        if (selected.value.kind !== "decided")
+          return fail("A bound candidate must produce a completed selected application.");
+        return complete(selected.value.decision, target);
+      });
+    };
+    if (target.kind === "indirect") {
+      const component = candidateInput.callee.component;
+      if (component.kind !== "body" || component.value.body !== occurrence.body || component.value.node !== target.operand)
+        return fail("A bound indirect call must keep its actual callee operand.");
+      return decide(candidateInput);
+    }
     const bindings: ArtifactBindings = { kind: "instantiated", bindings: candidate.bindings };
     const place = (endpoint: HirCallableEndpoint): Result<Signature> | DataflowStop => {
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
       const declaration = deps.itemOf(endpoint.declaration);
       const invalid = () => fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
-      if (declaration.kind === "FunctionType" || declaration.kind === "CallSignature" || declaration.kind === "FunctionExpression"
-        || declaration.kind === "ArrowFunction") {
-        if (target.kind !== "indirect") return invalid();
-      } else if (declaration.kind === "FunctionDeclaration") {
+      if (declaration.kind === "FunctionDeclaration") {
         if (savedReceiver !== null) return invalid();
       } else if (declaration.kind === "MethodDeclaration" || declaration.kind === "MethodSignature") {
         if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual" && nativeHolding === null) return invalid();
@@ -239,16 +251,8 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       return fail("A replayed candidate must retain the independently selected advertised result.");
     const implementation = split ? place(api) : placedHeader;
     if (implementation.kind !== "ok") return implementation;
-    const selection = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
-      advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
-      candidateSource,
-      { typeWork: deps.typeWork, unit });
-    return settle(selection, selected => {
-      if (selected.kind === "refused") return selected;
-      if (selected.value.kind !== "decided")
-        return fail("A bound candidate must produce a completed selected application.");
-      return complete(selected.value.decision, target);
-    });
+    return decide({ ...candidateInput, candidates: [{ ...candidate,
+      advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] });
   };
 }
 

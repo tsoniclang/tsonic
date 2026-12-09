@@ -827,7 +827,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             return callerDefect("an array rest plan must cover exactly the actual reached slots", origin);
         }
       } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate" || decision.deferred.invocation.rule === "overload-result"
-        || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
+        || decision.deferred.invocation.rule === "candidate" && (decision.deferred.invocation.input.kind === "call"
+          || decision.deferred.invocation.input.kind === "value-call"))) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       if (constraint.application.receiver !== null) {
         const unit = { query: "elaborateBody", key: body.body };

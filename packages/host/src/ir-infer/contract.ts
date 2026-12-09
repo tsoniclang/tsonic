@@ -159,6 +159,7 @@ export interface ApplicationReceiver {
 
 export interface ApplicationConstraintData {
   readonly captured: HirCoreCapture;
+  readonly valueOperand?: NodeId;
   readonly permissionScope: NodeRef | null;
   readonly callee: TyId;
   readonly receiver: ApplicationReceiver | null;
@@ -547,7 +548,7 @@ export interface CandidateEndpoint extends CallOfferSelection {
 
 export interface CandidateInput {
   readonly context: RuleContext;
-  readonly kind: "call" | "construct" | "accessor-get" | "accessor-set";
+  readonly kind: "call" | "value-call" | "construct" | "accessor-get" | "accessor-set";
   readonly callee: TypeEvidence;
   readonly receiver: TypeEvidence | null;
   readonly typeArguments: readonly TypeEvidence[];

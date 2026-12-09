@@ -48,7 +48,7 @@ type CallOperands = Omit<CandidateInput, "context" | "candidates">;
 function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, occurrence: NodeRef,
   origin: Origin, source: CandidateSource, work: RuleWork):
   PreparedCandidate | Extract<Result<never>, { readonly kind: "refused" }> {
-  if (input.kind !== "call")
+  if (input.kind !== "call" && input.kind !== "value-call")
     return notDecidedYet("the selected argument and receiver application contributions", origin);
   const receiver = input.receiver;
   let instance = false;
@@ -83,10 +83,10 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
       || carrier.kind === "merged-interface") instance = true;
     else return notDecidedYet("the actual closed receiver carrier of a selected member", origin);
   }
-  const signature = readSignature(deps.types, candidate.apiSignature);
+  let signature = readSignature(deps.types, candidate.apiSignature);
   const original = candidate.api.signature === signature.id ? signature : readSignature(deps.types, candidate.api.signature);
   const split = candidate.advertised.declaration !== candidate.api.declaration;
-  const advertised = split ? readSignature(deps.types, candidate.advertisedSignature) : signature;
+  let advertised = split ? readSignature(deps.types, candidate.advertisedSignature) : signature;
   if (signature.declaration !== candidate.api.declaration || original.declaration !== candidate.api.declaration
     || candidate.advertised.declaration !== candidate.declaration || advertised.declaration !== candidate.declaration
     || (split ? candidate.advertised.role !== "advertised" || candidate.advertised.body !== null
@@ -97,9 +97,33 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
     const binding = candidate.bindings.methodBindings[index];
     return binding?.kind !== "bound" || binding.parameter !== original.typeParameters[index]?.declaration || binding.type !== argument.type;
   })) return callerDefect("an authored type argument must match the original binder's actual selected binding", origin);
+  const callee = readType(deps.types, input.callee.type);
+  if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
+  if (input.kind === "value-call") {
+    if (receiver !== null || split) return callerDefect("an indirect invocation requires its actual callable operand", origin);
+    if (original.typeParameters.length === 0) {
+      let offered: Signature | undefined;
+      for (let position = 0; position < callee.calls.length; ++position) {
+        const paid = admitTypePublicationStep(work.typeWork, 2);
+        if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+        const id = callee.calls[position];
+        if (id === undefined) return callerDefect("a callable must retain its ordered signature inventory", origin);
+        const row = readSignature(deps.types, id);
+        if (row.declaration !== candidate.declaration) continue;
+        const owner = row.owner, sourceOwner = original.owner;
+        if (owner === null || sourceOwner === null || owner.value.node !== sourceOwner.value.node
+          || (owner.kind === "item" ? sourceOwner.kind !== "item" || owner.value.owner !== sourceOwner.value.owner
+            : sourceOwner.kind !== "body" || owner.value.body !== sourceOwner.value.body)) continue;
+        if (offered !== undefined) return notDecidedYet("an indirect call with ambiguous signatures at its selected declaration", origin);
+        offered = row;
+      }
+      if (offered === undefined) return callerDefect("a callable operand must own its selected call signature", origin);
+      signature = offered;
+      advertised = offered;
+    }
+  }
   if (signature.kind !== "call" || signature.receiver !== null || signature.typeParameters.length !== 0)
     return notDecidedYet("the native applicability of a receiver, formal or generic candidate", origin);
-  const callee = readType(deps.types, input.callee.type);
   let valueSignature = split ? candidate.advertised.signature : original.typeParameters.length !== 0 ? original.id : signature.id;
   if (instance && original.typeParameters.length !== 0) {
     const setup = admitTypePublicationStep(work.typeWork, 1, 1);
@@ -116,7 +140,7 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
     if (applied === undefined) return callerDefect("a receiver-bound method value requires its actual lexical signature", origin);
     valueSignature = applied;
   }
-  if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
+  if (input.kind === "value-call" && original.typeParameters.length === 0) return { candidate, signature, original, advertised };
   let contains = false;
   if (receiver === null) contains = callee.calls.includes(valueSignature);
   else for (let position = 0; position < callee.calls.length; position += 1) {
@@ -913,7 +937,11 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
       }
       const { callee, receiver, typeArguments, arguments_, destination, error } = resolveApplication(deps, input);
       if (error !== null) return applicationError(deps, input, destination, error);
-      const operands = { kind: "call", callee: callee.value, receiver: receiver?.value ?? null,
+      const valueOperand = constraint.application.valueOperand;
+      if (valueOperand !== undefined && (callee.value.component.kind !== "body" || callee.value.component.value.body !== constraint.occurrence.body
+        || callee.value.component.value.node !== valueOperand))
+        return callerDefect("a value call must retain its checked callee occurrence", origin);
+      const operands = { kind: valueOperand === undefined ? "call" : "value-call", callee: callee.value, receiver: receiver?.value ?? null,
         typeArguments: typeArguments.map(argument => argument.value), arguments: arguments_ } satisfies CallOperands;
       const scoped = scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0;
       const publish = (type: TyId, outcome: ConstraintDecision): Result<ContributionOutcome> => {

@@ -84,6 +84,26 @@ test("native code delivered to one physical formal invokes only the reached capt
     && edge.target.execution.instance.body === execution.environment.formals[0].reached.instance.body)), true);
 });
 
+test("invoking a saved factory result uses the operand ABI rather than rebinding the factory's lexical receiver", async () => {
+  const fixture = await loadFrontFixture();
+  for (const resultAnnotation of ["", ": () => boolean"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+      class Holder {
+        flag: boolean = true;
+        make()${resultAnnotation} { return () => this.flag; }
+      }
+      export function main(): boolean {
+        const object = new Holder();
+        const read = object.make();
+        object.flag = false;
+        return !read();
+      }
+    `, ["main"]), "allocated-reference");
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  }
+});
+
 test("an indirect call through an initialized local reaches its own closure, not a same-signature peer", async () => {
   const fixture = await loadFrontFixture();
   const source = `export function run(flag:boolean):boolean {

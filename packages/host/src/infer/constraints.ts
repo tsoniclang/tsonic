@@ -248,7 +248,7 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     eligibleCandidates.push(inspected);
     if (originalDiagnostics.size !== 0) continue;
     for (const list of lists) {
-      if (inspected.isConstruction?.(list)) continue;
+      if (inspected.selectedApplication?.(list) !== undefined) continue;
       for (const candidate of list.candidates) {
         if (unavailableCandidate(candidate) !== null) continue;
         const { advertised, api } = candidateEndpoints(deps, candidate);
@@ -892,7 +892,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
   let statementList = false;
   let directCallee = false;
   const selectedLists = new Set<HirCandidateList>();
-  let constructions: Set<HirCandidateList> | null = null;
+  let selections: Map<HirCandidateList, HirApplication> | null = null;
   let authored: Map<NodeId, AuthoredExecutableOffers> | null = null;
   let cut: { readonly request: FormCutRequest; readonly depth: number } | null = null;
   while (node !== undefined || pending.length !== 0) {
@@ -957,10 +957,10 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
           const list = body.candidateLists[application.candidates.value];
           if (list?.id !== application.candidates.value)
             return callerDefect(PORT, "a checked construction must retain its actual candidate list");
-          const retain = admitTypePublicationStep(deps.typeWork, 1, constructions === null ? 4 : 2);
+          const retain = admitTypePublicationStep(deps.typeWork, 1, selections === null ? 4 : 2);
           if (retain !== null) return retain;
           selectedLists.add(list);
-          (constructions ??= new Set()).add(list);
+          (selections ??= new Map()).set(list, application);
         }
       }
     }
@@ -998,7 +998,16 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
               break;
             }
           }
-          if (cut === null) selectedLists.add(list);
+          if (cut === null) {
+            selectedLists.add(list);
+            if (application.valueOperand !== null) {
+              const retain = admitTypePublicationStep(deps.typeWork, 1, selections === null ? 2 : 1);
+              if (retain !== null) return retain;
+              if (application.valueOperand !== current.expression.id || application.receiver !== null)
+                return callerDefect(PORT, "a selected callable value must name the actual callee expression");
+              (selections ??= new Map()).set(list, application);
+            }
+          }
         }
       }
     }
@@ -1065,12 +1074,12 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
   if (cut !== null && diagnostics.size === 0) return cut.request;
   const lists = [...selectedLists];
   lists.sort((left, right) => left.id - right.id);
-  const reached = constructions;
-  const isConstruction = reached === null ? null : (list: HirCandidateList) => reached.has(list);
+  const reached = selections;
+  const selectedApplication = reached === null ? null : (list: HirCandidateList) => reached.get(list);
   const inventory = authored;
-  if (inventory === null) return { kind: "complete", lists, isConstruction, authored: null };
+  if (inventory === null) return { kind: "complete", lists, selectedApplication, authored: null };
   const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
-  return retained ?? { kind: "complete", lists, isConstruction, authored: node => inventory.get(node) ?? null };
+  return retained ?? { kind: "complete", lists, selectedApplication, authored: node => inventory.get(node) ?? null };
 }
 
 function unaryConstraint(walk: Walk, node: HirNode, source: Expression<CheckedPhase>, operator: WrittenOperatorConstraint["operator"]): void {
@@ -1730,6 +1739,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     }
     const application = {
       captured: node.tsonic.core, permissionScope, callee, receiver, typeArguments, arguments: arguments_,
+      ...(captured.value.kind === "call" && captured.value.valueOperand !== null ? { valueOperand: captured.value.valueOperand } : {}),
       candidates: captured.value.candidates.value, result,
     } satisfies DraftApplication["application"];
     walk.draft.constraints.push({ kind, occurrence, application });
@@ -2572,14 +2582,15 @@ function ownReadySignature(state: Generation, body: HirBody): Signature | undefi
   return request === null ? undefined : state.signatures.get(signatureRequestKey(request.request));
 }
 
-function readyCandidates(state: Generation, { lists, isConstruction }: DiscoveredCandidates):
+function readyCandidates(state: Generation, { lists, selectedApplication }: DiscoveredCandidates):
   { readonly kind: "complete"; readonly value: readonly InferenceCandidateList[] } | TypePublicationStop {
   const { types, typeWork } = state.deps;
   const result: InferenceCandidateList[] = [];
   for (const list of lists) {
     const candidates: InferenceCandidateList["candidates"][number][] = [];
     for (const candidate of list.candidates) {
-      if (isConstruction?.(list)) {
+      const selected = selectedApplication?.(list);
+      if (selected !== undefined && selected.kind !== "call") {
         const retain = admitTypePublicationStep(typeWork, 1, 2);
         if (retain !== null) return retain;
         candidates.push({ ...candidate, endpoints: { kind: "unavailable", reason: "not-provided", causes: [] } });
@@ -2593,6 +2604,16 @@ function readyCandidates(state: Generation, { lists, isConstruction }: Discovere
       const { advertised, api } = candidateEndpoints(state.deps, candidate);
       if (candidate.bindings.kind !== "available" || candidate.appliedSignature.kind !== "available")
         return callerDefect(PORT, "a candidate must retain its complete bindings and checked signature");
+      if (selected !== undefined) {
+        const retain = admitTypePublicationStep(typeWork, 3, 3);
+        if (retain !== null) return retain;
+        const signature = candidate.appliedSignature.value;
+        if (advertised !== api || selected.resolvedSignature.kind !== "available" || selected.resolvedSignature.value !== signature
+          || readSignature(types, signature).declaration !== advertised.declaration)
+          return callerDefect(PORT, "an indirect invocation must retain its actual selected operand signature");
+        candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised, advertisedSignature: signature, api, apiSignature: signature } } });
+        continue;
+      }
       const environment = { kind: "instantiated", bindings: candidate.bindings.value } satisfies SignatureRequest["bindings"];
       const request = endpointRequest(state.deps, advertised, environment);
       const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");
