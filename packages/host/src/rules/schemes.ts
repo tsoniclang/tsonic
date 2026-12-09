@@ -4,13 +4,14 @@ import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
-  ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
+  StringIterationDecision,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
@@ -208,7 +209,7 @@ function selectIndexTypes(deps: RulesDeps, receiverType: TyId, keyType: TyId, ac
     writeCheck: access === "read" ? null : deps.selectedNativeFacts.destinationCheck };
 }
 
-export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationInput, work: RuleWork): Result<IndexedIterationDecision> {
+export function decideIndexedIteration(deps: RulesDeps, input: IterationInput, work: RuleWork): Result<IndexedIterationDecision> {
   const stop = admitTypePublicationStep(work.typeWork, 9);
   if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin, work.unit);
   const { occurrence, origin, subject, checked, receiver } = input;
@@ -237,6 +238,50 @@ export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationI
   return ok({ index: selectIndexTypes(deps, receiver, cursor, "read", origin),
     advance: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: extent },
       operands: [cursor, cursor], result: cursor, execution: { kind: "pure" } } });
+}
+
+export function decideStringIteration(deps: RulesDeps, input: IterationInput, work: RuleWork): Result<StringIterationDecision> {
+  const started = admitTypePublicationStep(work.typeWork, 9);
+  if (started !== null) return refuseTypeConstruction(work.typeWork, started, input.origin, work.unit);
+  const { occurrence, origin, subject, checked, receiver } = input;
+  const mechanism = checked.mechanism;
+  if (subject.body !== occurrence.body || subject.node !== checked.subject || receiver !== checked.iterable)
+    return callerDefect("a string iteration requires its actual checked receiver occurrence and type", origin);
+  if (mechanism.kind !== "string-code-points" || mechanism.source !== receiver || deps.selectedNativeFacts.stringIteration !== "utf16-code-points")
+    return notDecidedYet("the actual checked native code-point iteration mechanism", origin);
+  const table = viewTypes(deps.types);
+  let stopped: TypePublicationStop | null = null;
+  const read = (type: TyId) => {
+    stopped ??= admitTypePublicationStep(work.typeWork);
+    return stopped === null ? table.terms[type] : null;
+  };
+  const selected = nativeCarrierOf(table, receiver, read);
+  if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
+  const storage = selected.kind === "needs-selected-association" ? read(selected.type) : null;
+  const element = read(checked.element);
+  if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
+  if (storage?.kind !== "string" || element?.kind !== "string")
+    return notDecidedYet("native code-point iteration without its actual primitive string and element", origin);
+  const types = internTypeGraph({ types: deps.types, work: work.typeWork }, {
+    typeBase: table.terms.length, signatureBase: table.signatures.length,
+    terms: [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "bool" }], signatures: [],
+  });
+  if (types.kind !== "complete") return refuseTypeConstruction(work.typeWork, types, origin, work.unit);
+  const [cursor, condition] = types.value.types;
+  if (cursor === undefined || condition === undefined) return callerDefect("a native string cursor retains its selected storage and test", origin);
+  const plan = admitTypePublicationStep(work.typeWork, 13, 17);
+  if (plan !== null) return refuseTypeConstruction(work.typeWork, plan, origin, work.unit);
+  return ok({
+    test: { kind: "selected", operation: { kind: "utf16-string-iteration", step: "test" },
+      operands: [receiver, cursor], result: condition, execution: { kind: "pure" } },
+    width: { kind: "selected", operation: { kind: "utf16-string-iteration", step: "width" },
+      operands: [receiver, cursor], result: cursor, execution: { kind: "pure" } },
+    value: { kind: "selected", operation: { kind: "utf16-string-iteration", step: "value" },
+      operands: [receiver, cursor, cursor], result: checked.element,
+      execution: { kind: "invocation", writesStorage: false, failure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" } },
+    advance: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: "int32" },
+      operands: [cursor, cursor], result: cursor, execution: { kind: "pure" } },
+  });
 }
 
 export function indexScheme(deps: RulesDeps): IndexContributionScheme {

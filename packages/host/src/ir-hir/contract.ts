@@ -4138,7 +4138,7 @@ export type HirIteratorExecution =
 export type HirIterationAtom =
   | { readonly kind: "synchronous-iterator-protocol"; readonly source: TyId; readonly execution: HirIteratorExecution }
   | { readonly kind: "array-like-index"; readonly source: TyId; readonly indexedElement: TyId }
-  | { readonly kind: "string-code-unit-index" | "untyped-dynamic-iteration"; readonly source: TyId };
+  | { readonly kind: "string-code-points" | "string-code-unit-index" | "untyped-dynamic-iteration"; readonly source: TyId };
 
 export interface HirIteration {
   readonly subject: NodeId;

@@ -147,6 +147,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayIteration: "checked" | "indexed";
+  readonly stringIteration: "checked" | "utf16-code-points";
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
   readonly integerOverflow: readonly NativeOverflow[];

@@ -69,7 +69,7 @@ async function selectedInterfaceMember(member, declarations, shared = "", interf
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   return { ast, checker, typeShape, receiver, original, selected, declaration, capture, limits: deps.navigationCapture };
@@ -220,7 +220,7 @@ test("a mapped index value retains the actual different merged parameter group",
       request.kind === "annotation" && request.node === first ? { ...answer, indexedRead: secondAnswer.indexedRead } : undefined) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, crossed, module), /actual checked index signature and annotation/u);
   const programResult = analyzeHostProgram(input);
   assert.equal(programResult.kind, "ok", JSON.stringify(programResult.diagnostics));
@@ -546,7 +546,7 @@ test("captured constraints retain each merged interface fragment's actual type p
     return checked.ast.parent(node);
   } } }, OpenedProgram.table(program), OpenedProgram.modules(program).modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   const repeated = captureSingleModule(fixture.front, opened.deps, observed, main);
   assert.equal(repeated.kind, "ok");
   assert.equal(reads.length, declarations.size, "one owner-index read per actual merged declaration, not per use");
@@ -777,7 +777,7 @@ for (const nested of ["(Box<T>)", "Identity<Box<T>>", "Box<Identity<T>>"]) {
       } } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
     const run = () => captureSingleModule(fixture.front, deps, observed, module);
     const result = run();
     assert.equal(result.kind, "ok");
@@ -852,7 +852,7 @@ test("recursive receiver admission preserves the actual source-reader stop befor
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   for (const [limit, exact] of [["maximumCapturedFactsPerModule", 173], ["maximumCapturedEdgesPerModule", 233]]) {
     const captureAt = maximum => captureSingleModule(fixture.front, { ...deps,
       navigationCapture: { ...deps.navigationCapture, [limit]: maximum } }, observed, module);
@@ -1489,7 +1489,7 @@ for (const wrapped of [false, true]) test(wrapped ? "an alias-wrapped self resul
       }) } };
     } }, OpenedProgram.table(opened.program), opened.set.modules.map(entry =>
       OpenedProgram.file(opened.program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
     const result = captureSingleModule(fixture.front, opened.deps, program, module);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     assert.equal(sourceReads, 1);
@@ -1614,7 +1614,7 @@ test("a transparent self alias follows its actual forwarded formal before readin
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.deepEqual(reads, ["actual"]);
   const result = analyzeHostProgram(input);
@@ -1891,7 +1891,7 @@ test("the composed rest preserves the original authored argument reader stop", a
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.equal(reads.length === 2 && reads[0] === bare && reads[1] === argument, true);
 });
@@ -1960,7 +1960,7 @@ for (const scenario of ["direct", "crossed", "stop"]) test("a composed receiver 
       } } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
     assert.throws(() => captureSingleModule(fixture.front, deps, observed, libraryModule), error => error === stop);
     assert.deepEqual(reads, ["original"]);
     return;
@@ -2429,7 +2429,7 @@ test("a union arm cannot classify a mixed declaration inventory from its first n
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), /a merged type parameter requires its actual selected declaration association/);
   assert.equal(checkedSecond, 1);
   assert.equal(readArm, 0);

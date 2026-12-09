@@ -146,7 +146,7 @@ function iterationAtom(conversion: TypeConversion, raw: RawAtomicIteration): Sel
       const indexedElement = iterationType(conversion, raw.indexedElement);
       return indexedElement.kind === "complete" ? complete({ kind, source: source.value, indexedElement: indexedElement.value }) : indexedElement;
     }
-    case "string-code-unit-index": case "untyped-dynamic-iteration": return complete({ kind, source: source.value });
+    case "string-code-points": case "string-code-unit-index": case "untyped-dynamic-iteration": return complete({ kind, source: source.value });
     default: return throwInvariant(invalidIteration);
   }
 }

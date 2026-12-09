@@ -501,7 +501,7 @@ export interface IndexInput {
   readonly result: TyId;
 }
 
-export interface IndexedIterationInput {
+export interface IterationInput {
   readonly occurrence: NodeRef;
   readonly origin: Origin;
   readonly subject: NodeRef;
@@ -511,6 +511,13 @@ export interface IndexedIterationInput {
 
 export interface IndexedIterationDecision {
   readonly index: IndexDecision;
+  readonly advance: OperationDecision;
+}
+
+export interface StringIterationDecision {
+  readonly test: OperationDecision;
+  readonly width: OperationDecision;
+  readonly value: OperationDecision;
   readonly advance: OperationDecision;
 }
 
@@ -844,6 +851,7 @@ export type OperationIdentity =
   | { readonly kind: "class-test"; readonly target: ItemNodeRef; readonly qualifier: NodeRef }
   | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "string-extent"; readonly declaration: ItemNodeRef }
+  | { readonly kind: "utf16-string-iteration"; readonly step: "test" | "width" | "value" }
   | { readonly kind: "object-construction" | "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
   | NativeArrayConstructionOperation
   | NativeClosureAllocation
@@ -1370,7 +1378,8 @@ export interface RuleTable<State> {
     work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
-  readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
+  readonly indexedIteration: (input: IterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
+  readonly stringIteration: (input: IterationInput, work: RuleWork) => Result<StringIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, source: CandidateSource, work: RuleWork) => ArgumentSelection<RuleOutcome<ApplicationDecision>>;
   readonly correspondImplementation: (input: ClassDispatchCorrespondenceInput, work: RuleWork) => Result<ClassDispatchCorrespondence>;

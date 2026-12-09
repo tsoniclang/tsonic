@@ -387,6 +387,8 @@ export type TypedIteration =
   | { readonly role: "protocol"; readonly protocol: RuleOutcome<TirProtocol> }
   | { readonly role: "iterator"; readonly calls: IteratorDecision; readonly results: readonly HirIteratorResultArm[];
       readonly storage: TyId; readonly conversion: ConversionDecision }
+  | { readonly role: "string"; readonly test: TypedOperation; readonly width: TypedOperation; readonly value: TypedOperation;
+      readonly advance: TypedOperation; readonly storage: TyId; readonly conversion: ConversionDecision }
   | { readonly role: "indexed"; readonly index: IndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
       readonly conversion: ConversionDecision };
 

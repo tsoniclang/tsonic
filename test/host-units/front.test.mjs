@@ -1201,7 +1201,7 @@ test("provider session files share the actual opened source domain and retain re
   const withFacts = getFact => OpenedProgram.create({ ...checked, sourceFacts: { getFact,
     getFacts: subject => facts.getFacts(subject),
     getVirtualDeclarationDocument: path => facts.getVirtualDeclarationDocument(path) } }, opened.deps.extensions,
-  files, OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+  files, OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   for (const [change, message] of [
     [fact => ({ ...fact, artifactFileName: "/not-admitted.ts" }), "A provider declaration must retain its actual admitted session document."],
     [fact => ({ ...fact, providerVersion: "foreign" }), "A provider declaration fact must agree with its actual admitted provider identity."],
@@ -1884,7 +1884,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
     error => error.cause?.message === "An original checker diagnostic cannot belong to two published roots.");
   const native = OpenedProgram.checked(program);
   const altered = (ast, extensionDiagnostics) => OpenedProgram.create({ ...native, ast, extensionDiagnostics },
-    deps.extensions, [actualFile], [], OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
+    deps.extensions, [actualFile], [], OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
   const [nodeDiagnostic, spanDiagnostic] = native.extensionDiagnostics;
   const collect = changed => captureFileDiagnostics(changed, leaf, actualFile, ids, new Map(), () => true);
   assert.deepEqual(collect(altered(native.ast, [{ ...nodeDiagnostic, nodeOrSpan: undefined }])), checkerDiagnostics.slice(2));
@@ -2688,18 +2688,18 @@ test("the checker diagnostic adapter preserves actual related records, source ow
   const input = OpenedProgram.file(opened.program, opened.module);
   const sessionRoot = { ...related, relatedInformation: [original, related] };
   const sessionProgram = OpenedProgram.create({ ...checked, diagnostics: [sessionRoot], extensionDiagnostics: [] },
-    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   const capturedSession = captureSessionDiagnostics(sessionProgram);
   assert.equal(capturedSession.length, 1, "constructed session adapter input retains one root and its actual supplied notes");
   assert.deepEqual(capturedSession[0].site, { kind: "none" });
   assert.equal(capturedSession[0].message, rendered.message);
   assert.deepEqual(capturedSession[0].related, rendered.related);
-  const altered = text => OpenedProgram.create(checked, opened.deps.extensions, [{ ...input, text }], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+  const altered = text => OpenedProgram.create(checked, opened.deps.extensions, [{ ...input, text }], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   for (const text of ["", "x".repeat(input.text.length)])
     assert.throws(() => altered(text),
       error => error.cause?.message === "The checker's text of a module does not join its captured text.");
   const missingRange = OpenedProgram.create({ ...checked, ast: { ...checked.ast, sourceRange: () => ({ kind: "unavailable" }) } },
-    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+    opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   assert.throws(() => captureCheckerDiagnostic(missingRange, original, () => true),
     error => error.cause?.message === "A checker diagnostic has no authored source range.");
   assert.throws(() => captureCheckerDiagnostic(altered(input.text), { ...original, file: OpenedProgram.checked(another.program).getSourceFiles().find(file => file !== undefined && checked.ast.getFileName(file) !== "/project/src/main.ts") }, () => true),
@@ -2708,7 +2708,7 @@ test("the checker diagnostic adapter preserves actual related records, source ow
   const counted = OpenedProgram.create({ ...checked, ast: { ...checked.ast, getSourceText: file => {
     textReads += 1;
     return checked.ast.getSourceText(file);
-  } } }, opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+  } } }, opened.deps.extensions, [input], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   assert.equal(textReads, 1, "the owning file admission validates the whole captured-text join once");
   const manyRelated = { ...original, relatedInformation: Array(32).fill(original) };
   for (let count = 0; count < 64; count += 1) {
@@ -3043,7 +3043,7 @@ async function observedProtocolCapture(opened, operation) {
         hook(queries.checker[operation], node, admit) } };
     } };
     const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
     return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
   };
 }
@@ -3875,7 +3875,7 @@ test("syntax admission stops actual SDK child enumeration on the first refused n
       return stop(child);
     }) };
     const program = OpenedProgram.create({ ...checked, ast }, opened.deps.extensions,
-      [OpenedProgram.file(opened.program, opened.module)], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+      [OpenedProgram.file(opened.program, opened.module)], [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
     const result = captureSingleModule(front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedNodesPerModule: maximum,
     } }, program, opened.module);
@@ -4682,7 +4682,7 @@ test("mixed tuple spread slots retain their native union order and own authored 
   const files = OpenedProgram.modules(independent.program).modules.map(entry => OpenedProgram.file(independent.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const altered = OpenedProgram.create(crossed, OpenedProgram.table(independent.program), files,
-    OpenedProgram.libraryData(independent.program), OpenedProgram.contributions(independent.program), OpenedProgram.arrayIteration(independent.program));
+    OpenedProgram.libraryData(independent.program), OpenedProgram.contributions(independent.program), OpenedProgram.arrayIteration(independent.program), OpenedProgram.stringIteration(independent.program));
   assert.throws(() => captureSingleModule(front, independent.deps, altered, module), { name: "TypeError",
     message: "front: a spread union tuple member requires its actual effective argument at this authored spread" });
 });
@@ -4908,7 +4908,7 @@ test("a finite spread borrows the actual selected producer's written tuple resul
   const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   const result = captureSingleModule(front, opened.deps, program, opened.module);
   assert.equal(result.kind, "ok");
   assert.deepEqual([...acquisitions.values()], [1, 1, 1]);
@@ -5788,7 +5788,7 @@ function captureBeforeMemberRead(OpenedProgram, sourceText, maximum, read) {
   const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
     entry.kind === "snapshot" ? entry.module : entry.document.module));
   const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+    OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
   return captureSingleModule(front, { ...opened.deps, navigationCapture: { ...opened.deps.navigationCapture,
     maximumCapturedFactsPerModule: maximum } }, program, opened.module);
 }
@@ -6019,7 +6019,7 @@ test("capture admits each reached native overload declaration row before reading
         target === symbol ? rows : original.checker.getSymbolDeclarations(target) } };
     } };
     const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program), OpenedProgram.stringIteration(opened.program));
     const result = captureSingleModule(front, { ...opened.deps, navigationCapture: {
       ...opened.deps.navigationCapture, maximumCapturedEdgesPerModule: maximum,
     } }, program, opened.module);

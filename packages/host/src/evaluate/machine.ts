@@ -435,7 +435,7 @@ function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): bool
 
 function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply" }>["operation"], site: MirSite, unwind: MirUnwind | null): void {
   const operation = selected.decision.operation;
-  if (operation.kind === "library" || operation.kind === "core") {
+  if (operation.kind === "library" || operation.kind === "core" || operation.kind === "utf16-string-iteration") {
     notConstant(machine, site, "external-operation");
     return;
   }

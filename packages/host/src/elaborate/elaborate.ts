@@ -2209,15 +2209,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return callerDefect("a for-of must retain its exact solved element binding", node.origin);
         const receiver = operandType(node.expression);
         const mechanism = checked.value.mechanism;
-        const index = mechanism.kind !== "array-like-index" ? null : deps.rules.indexedIteration({
+        const indexed = mechanism.kind === "array-like-index" || mechanism.kind === "string-code-points" ? {
           occurrence: { body: body.body, node: node.id }, origin: node.origin,
           subject: { body: body.body, node: node.expression.id }, checked: checked.value, receiver,
-        }, { typeWork: deps.typeWork, unit });
+        } : null;
+        const index = indexed !== null && mechanism.kind === "array-like-index"
+          ? deps.rules.indexedIteration(indexed, { typeWork: deps.typeWork, unit }) : null;
         if (index?.kind === "refused") return index;
-        const calls = index === null ? iterations?.get(position) : undefined;
-        if (index === null && (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected" || calls === undefined))
+        const string = indexed !== null && mechanism.kind === "string-code-points"
+          ? deps.rules.stringIteration(indexed, { typeWork: deps.typeWork, unit }) : null;
+        if (string?.kind === "refused") return string;
+        const calls = indexed === null ? iterations?.get(position) : undefined;
+        if (indexed === null && (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected" || calls === undefined))
           return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
-        const variables = variableList(initializer, index === null ? null : fit.destination);
+        const variables = variableList(initializer, indexed === null ? null : fit.destination);
         if (variables.kind === "refused") return variables;
         if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
         if (fit.embedding.kind === "refused") return notElaboratedYet("a refused iteration binding", node.origin);
@@ -2229,6 +2234,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (advanceRecord !== null) return refuseTypeConstruction(deps.typeWork, advanceRecord, node.origin, unit);
           plan = { role: "indexed", index: index.value.index, advance: { permissionScope: null, decision: index.value.advance },
             storage: fit.destination, conversion };
+        } else if (string !== null) {
+          const operations = admitTypePublicationStep(deps.typeWork, 4, 4);
+          if (operations !== null) return refuseTypeConstruction(deps.typeWork, operations, node.origin, unit);
+          plan = { role: "string", test: { permissionScope: null, decision: string.value.test },
+            width: { permissionScope: null, decision: string.value.width }, value: { permissionScope: null, decision: string.value.value },
+            advance: { permissionScope: null, decision: string.value.advance }, storage: fit.destination, conversion };
         } else {
           const planRead = admitTypePublicationStep(deps.typeWork, 4);
           if (planRead !== null) return refuseTypeConstruction(deps.typeWork, planRead, node.origin, unit);

@@ -8002,6 +8002,21 @@ function readSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Nod
   return selected;
 }
 
+function sameIterationStringLiteral(scope: CaptureScope, authored: Type, selected: Type): boolean {
+  if (!admit(scope, "edges")) return false;
+  const original = scope.shape.getStringLiteralTypeValue(authored);
+  if (original === undefined || !admit(scope, "edges")) return false;
+  const offered = scope.shape.getStringLiteralTypeValue(selected);
+  if (offered === undefined || !admit(scope, "edges", 2)) return false;
+  return scope.shape.getBaseTypeOfLiteralType(authored) === scope.shape.getBaseTypeOfLiteralType(selected)
+    && admit(scope, "edges", original.length + offered.length) && original === offered;
+}
+
+function unavailableSynchronousIteration(occurrence: RawNodeRef, operand: RawNodeRef): RawProtocolCapture {
+  return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
+    selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
+}
+
 function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
   iterable: RawTypeId, checked: Type, source: Node | null): RawProtocolCapture | null {
   if (!admit(scope, "facts", 2) || scope.tables.iterations !== null && !admit(scope, "edges")) return null;
@@ -8010,14 +8025,32 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   if (selected === null)
     return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of", selection: notProvided() }) };
   if (!admit(scope, "edges", 2)) return null;
-  if (selected.sourceIterableType !== checked)
-    return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
-      selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
+  const selectedSource = selected.sourceIterableType;
+  const sameSourceType = selectedSource === checked;
+  const stringLaw = OpenedProgram.stringIteration(scope.program) === "utf16-code-points";
+  const sameLiteral = !sameSourceType && stringLaw && sameIterationStringLiteral(scope, checked, selectedSource);
+  if (scope.meter.refusal !== null) return null;
+  if (!sameSourceType && !sameLiteral) return unavailableSynchronousIteration(occurrence, operand);
   const selectedElement = selected.sourceElementType;
   if (!admit(scope, "edges")) return null;
   const route = selected.mechanism;
+  let nativeString = false;
+  let sameRoute: boolean | null = null;
+  if (stringLaw
+    && (route.kind === "string-code-unit-index" || route.kind === "synchronous-iterator-protocol")) {
+    if (!admit(scope, "edges")) return null;
+    sameRoute = route.sourceIterableType === selectedSource;
+    if (sameRoute) {
+      if (!sameLiteral && !admit(scope, "edges")) return null;
+      if (sameLiteral || scope.shape.isStringLike(checked)) {
+        if (!admit(scope, "edges")) return null;
+        nativeString = scope.shape.isStringLike(selectedElement);
+      }
+    }
+  }
+  if (!sameSourceType && !nativeString) return unavailableSynchronousIteration(occurrence, operand);
   let nativeIndex = false;
-  if (route.kind === "synchronous-iterator-protocol" && route.sourceIterableType === checked
+  if (!nativeString && route.kind === "synchronous-iterator-protocol" && (sameRoute ?? route.sourceIterableType === checked)
     && OpenedProgram.arrayIteration(scope.program) === "indexed") {
     const array = scope.shape.acquireNativeArrayType(checked, nativeCaptureAdmission(scope));
     if (array.kind === "refused") {
@@ -8044,7 +8077,9 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   }
   const element = captureIterationElement(scope, operand, selectedElement, elementSource);
   if (element === null) return null;
-  const mechanism: RawIterationMechanism | null = nativeIndex
+  const mechanism: RawIterationMechanism | null = nativeString
+    ? admit(scope, "edges") && admit(scope, "facts") ? { kind: "string-code-points", source: iterable } : null
+    : nativeIndex
     ? admit(scope, "edges", 2) && admit(scope, "facts") ? { kind: "array-like-index", source: iterable, indexedElement: element } : null
     : captureIterationMechanism(scope, occurrence, operand, iterable, route, selectedElement, element);
   if (mechanism === null || !admit(scope, "facts", 2)) return null;

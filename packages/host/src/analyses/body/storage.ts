@@ -274,7 +274,9 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   }
   const primitive = operation.kind === "native-operator" && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
-  const text = operation.kind === "string-operator" && operation.operator === "+" && execution.kind === "invocation" && !execution.writesStorage;
+  const text = (operation.kind === "string-operator" && operation.operator === "+"
+    || operation.kind === "utf16-string-iteration" && operation.step === "value")
+    && execution.kind === "invocation" && !execution.writesStorage;
   const closure = operation.kind === "closure-allocate" && execution.kind === "invocation" && !execution.writesStorage;
   if (destination === null || !memory && (!primitive && !text && !closure || failure === null || failure === "none"
     || (failure === "abort" ? invoke.unwind.kind !== "abort" : invoke.unwind.kind !== "handler" && invoke.unwind.kind !== "escape" && invoke.unwind.kind !== "carry")

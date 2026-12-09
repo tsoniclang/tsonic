@@ -6089,7 +6089,7 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   checkFormalFieldRequirements(effects, 7, 1);
   const { configurationCost } = await import("./fixtures/configuration-cost.mjs");
   const { work: configurationWork, entries: configurationRecords } = configurationCost(input);
-  const iterationSelectionWork = 1 + input.snapshot.nativeFacts.arrayIteration.length;
+  const iterationSelectionWork = 2 + input.snapshot.nativeFacts.arrayIteration.length + input.snapshot.nativeFacts.stringIteration.length;
   assert.deepEqual([configurationWork, configurationRecords], [1003 + iterationSelectionWork, 100]);
   const maximumWork = 27084 + configurationWork;
   const maximumRecords = 5905 + configurationRecords;

@@ -9,6 +9,7 @@ import { rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, IteratorProtection, LocalScope, LoopContinuation, Lowering, SwitchDispatch, SwitchTarget, TryProtection, Work } from "./model.js";
 import { callerDefect, executingValue, failure, notLoweredYet, siteOf } from "./model.js";
 import { booleanControl, logicalCondition } from "./condition.js";
+import { writeInvocation } from "./operations.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveRead, temporary } from "./operands.js";
 import { beginLocalScope, bindIterationTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals, unwindToHandler } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
@@ -681,33 +682,36 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   if (initializer.declarations.nodes.length !== 1 || declaration === undefined || initializer.tsonic.role !== "ordinary")
     return callerDefect("a for-of must retain one actual iteration binding", node.origin);
   if (plan.role === "iterator") return enterProtocolLoop(lowering, node, initializer, declaration);
-  const element = plan.index.read;
+  const element = plan.role === "string" ? plan.value.decision.result : plan.index.read;
+  const cursorType = plan.role === "string" ? plan.advance.decision.result : plan.index.key;
+  const receiverType = plan.role === "string" ? plan.test.decision.operands[0] : plan.index.receiver;
+  const byReference = plan.role === "string" || plan.index.holding === "by-reference";
   const value = popOperand(lowering, failure("an indexed for-of has no evaluated receiver", node.origin));
-  if (element === null || value.storage !== plan.index.receiver || plan.index.write !== null)
+  if (element === null || value.storage !== receiverType || plan.role === "indexed" && plan.index.write !== null)
     return callerDefect("an indexed for-of must retain its actual receiver and read-only element", node.origin);
   const scope = beginLocalScope(lowering);
-  const receiver = plan.index.holding === "by-reference" ? holdReceiver(lowering, value)
+  const receiver = byReference ? holdReceiver(lowering, value)
     : value.operand.kind === "place" ? value.operand.place : callerDefect("an in-place for-of must retain the actual array location", node.origin);
   if (receiver === null) return false;
   const site = siteOf(body, node);
-  const cursor = temporary(lowering, plan.index.key, site);
+  const cursor = temporary(lowering, cursorType, site);
   if (cursor === null) return false;
   const cursorBase = state.places[cursor]?.base;
   if (cursorBase?.kind !== "local") return callerDefect("an iteration cursor must have private local storage", node.origin);
-  if (plan.index.holding === "by-reference") {
+  if (byReference) {
     const saved = state.places[receiver]?.base;
     if (saved?.kind !== "local" || state.locals[saved.local]?.role.kind !== "temporary")
       return callerDefect("a by-reference iteration must retain its once-evaluated receiver", node.origin);
     scope.locals.push(saved.local);
   }
   scope.locals.push(cursorBase.local);
-  const zero = constantOperand(state, plan.index.key, { kind: "literal", value: {
+  const zero = constantOperand(state, cursorType, { kind: "literal", value: {
     kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero: false },
   } });
-  const one = constantOperand(state, plan.index.key, { kind: "literal", value: {
+  const one = plan.role === "string" ? null : constantOperand(state, cursorType, { kind: "literal", value: {
     kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false },
   } });
-  if (zero === null || one === null || !emitStatement(state, { ...site, kind: "assign", place: cursor,
+  if (zero === null || plan.role === "indexed" && one === null || !emitStatement(state, { ...site, kind: "assign", place: cursor,
     value: { kind: "use", operand: zero }, step: null })) return false;
   const head = newBlock(state, site);
   if (head === null) return false;
@@ -716,18 +720,39 @@ export function enterForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>)
   const done = newBlock(state, site);
   if (done === null) return false;
   const operand: MirOperand = { kind: "place", place: cursor };
-  const place = newPlace(state, { kind: "checked", place: receiver, projection: { kind: "index", operand }, tir: site.tir }, element, site.origin);
-  if (place === null) return false;
+  const indexed = plan.role === "indexed" ? newPlace(state, { kind: "checked", place: receiver, projection: { kind: "index", operand }, tir: site.tir }, element, site.origin) : null;
+  if (plan.role === "indexed" && indexed === null) return false;
   terminate(state, { ...site, kind: "goto", target: head });
   enterBlock(state, head);
-  terminate(state, { ...site, kind: "indexed-test", place, next, done });
+  const collection: MirOperand = { kind: "place", place: receiver };
+  if (plan.role === "string") {
+    const condition = temporary(lowering, plan.test.decision.result, site);
+    const yes = constantOperand(state, plan.test.decision.result, { kind: "literal", value: { kind: "boolean", value: true } });
+    if (condition === null || yes === null || !emitStatement(state, { ...site, kind: "assign", place: condition,
+      value: { kind: "binary", operation: plan.test, left: collection, right: operand }, step: null })) return false;
+    terminate(state, { ...site, kind: "switch", operand: { kind: "place", place: condition },
+      targets: [{ constant: yes.constant, target: next }], otherwise: done, step: null });
+  } else if (indexed !== null) terminate(state, { ...site, kind: "indexed-test", place: indexed, next, done });
   const loop = placeLoop(lowering, node, { head, update: null, locals: scope, protection: lowering.protection });
   loop.scope.exit = done;
   enterBlock(state, next);
   const bodyScope = beginLocalScope(lowering);
-  if (!bindIterationValue(lowering, node, initializer, declaration, bodyScope, element, place, plan.storage, plan.conversion)) return false;
+  let place = indexed;
+  let stride: MirOperand | null = one;
+  if (plan.role === "string") {
+    const width = temporary(lowering, cursorType, site);
+    if (width === null || !emitStatement(state, { ...site, kind: "assign", place: width,
+      value: { kind: "binary", operation: plan.width, left: collection, right: operand }, step: null })) return false;
+    stride = { kind: "place", place: width };
+    if (!writeInvocation(lowering, node, plan.value, [collection, operand, stride], declaration)) return false;
+    const produced = popOperand(lowering, failure("a native string iteration has no materialized element", node.origin));
+    if (produced.storage !== element || produced.operand.kind !== "place")
+      return callerDefect("a native string iteration retains the actual selected string value", node.origin);
+    place = produced.operand.place;
+  }
+  if (place === null || stride === null || !bindIterationValue(lowering, node, initializer, declaration, bodyScope, element, place, plan.storage, plan.conversion)) return false;
   if (!emitStatement(state, { ...site, kind: "assign", place: cursor,
-      value: { kind: "binary", operation: plan.advance, left: operand, right: one }, step: null })) return false;
+      value: { kind: "binary", operation: plan.advance, left: operand, right: stride }, step: null })) return false;
   lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
     { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });
   return true;

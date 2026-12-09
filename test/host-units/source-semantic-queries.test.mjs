@@ -7506,6 +7506,47 @@ test("a structurally array-like declaration keeps its actual iterator protocol",
   assert.notEqual(receiver.kind, "array");
 });
 
+test("native code-point selection qualifies the checked string and not a string-valued protocol", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const libraries = fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]);
+  const base = await buildNativeInt32Input(fixture, `
+    interface Cursor { next(): {done:false, value:string} | {done:true}; }
+    interface Bag { [Symbol.iterator](): Cursor; }
+    export function text(source:string):string { for (const value of source) return value; return ""; }
+    export function protocol(source:Bag):string { for (const value of source) return value; return ""; }
+    export function authoredLiteral():string { for (const value of "😀z") return value; return ""; }
+  `, true, ["text"], {}, libraries);
+  const capture = stringIteration => captureSourceBarrier({ ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, stringIteration } } });
+  const stopped = capture("checked");
+  assert.equal(stopped.kind, "ok", stopped.diagnostics[0]?.message);
+  const selected = capture("utf16-code-points");
+  assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+  const loopsIn = current => current.modules.find(row => row.module.module === base.snapshot.entryPoint).nodes
+    .filter(node => node.kind === "ForOfStatement");
+  const [string, protocol, literal] = loopsIn(selected.value);
+  const [checkedString, checkedProtocol] = loopsIn(stopped.value);
+  assert.equal(string.tsonic.iteration.kind, "available");
+  const actual = string.tsonic.iteration.value;
+  assert.equal(actual.subject, string.expression.id);
+  assert.deepEqual(actual.mechanism, { kind: "string-code-points", source: actual.iterable });
+  assert.deepEqual(fixture.types.readType(selected.value.types, actual.iterable), { kind: "string" });
+  assert.deepEqual(fixture.types.readType(selected.value.types, actual.element), { kind: "string" });
+  assert.notEqual(checkedString.tsonic.iteration.value.mechanism.kind, "string-code-points");
+  const unchanged = protocol.tsonic.iteration.value.mechanism;
+  assert.equal(unchanged.kind, "synchronous-iterator-protocol");
+  assert.equal(unchanged.execution.kind, "selected");
+  assert.deepEqual(unchanged.execution.acquire.member, checkedProtocol.tsonic.iteration.value.mechanism.execution.acquire.member);
+  assert.equal(literal.tsonic.iteration.kind, "available");
+  const exactLiteral = literal.tsonic.iteration.value;
+  assert.equal(exactLiteral.subject, literal.expression.id);
+  assert.deepEqual(exactLiteral.mechanism, { kind: "string-code-points", source: exactLiteral.iterable });
+  const literalType = fixture.types.readType(selected.value.types, exactLiteral.iterable);
+  assert.equal(literalType.kind, "literal");
+  assert.deepEqual(literalType.value, { kind: "string", value: "😀z" });
+  assert.deepEqual(fixture.types.readType(selected.value.types, literalType.base), { kind: "string" });
+});
+
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

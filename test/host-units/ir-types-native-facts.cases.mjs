@@ -308,6 +308,16 @@ export async function nativeFactsCases(suite, product) {
       assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "arrayIteration", null)]);
   });
 
+  await suite.test("native string iteration is an independent required closed selection", () => {
+    const original = nativeFactsFixture();
+    const { stringIteration, ...missing } = original;
+    assert.equal(stringIteration, "checked");
+    for (const arrayIteration of ["checked", "indexed"])
+      assert.deepEqual(product.verifyNativeFacts({ ...original, arrayIteration, stringIteration: "utf16-code-points" }), []);
+    for (const malformed of [missing, { ...original, stringIteration: "code-unit-index" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "stringIteration", null)]);
+  });
+
   await suite.test("array construction is selected independently of storage, extent and allocation", () => {
     const original = nativeFactsFixture();
     const grant = { kind: "exact-length", extentFailure: "unwind", rangeCopy: "contiguous" };

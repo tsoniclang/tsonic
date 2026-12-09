@@ -402,6 +402,14 @@ function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: 
   if (role === "protocol") return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
     ({ kind: "copied", value: image => ({ role, protocol: protocol(image) }) })));
   if (role === "iterator") return prepareSelectedIteration(scan, value, at);
+  if (role === "string") return paidPhase(scan, 6, () => withPlan(prepareTypedOperation(scan, value.test, at + ".test"), test =>
+    withPlan(prepareTypedOperation(scan, value.width, at + ".width"), width =>
+      withPlan(prepareTypedOperation(scan, value.value, at + ".value"), element =>
+        withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
+          withPlan(typePhase(scan, value.storage), storage =>
+            withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion => ({ kind: "copied", value: image =>
+              ({ role, test: test(image), width: width(image), value: element(image), advance: advance(image), storage: storage(image),
+                conversion: conversion(image) }) }))))))));
   return paidPhase(scan, 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
     withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
       withPlan(typePhase(scan, value.storage), storage =>
