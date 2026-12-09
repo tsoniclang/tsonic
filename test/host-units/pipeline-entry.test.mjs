@@ -2357,6 +2357,41 @@ for (const [label, source, codes] of [
   assert.deepEqual(accepted.diagnostics, []);
 });
 
+test("a selected function using a missing type import returns the original diagnostic rather than analyzing a recovered any", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal");
+  const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
+  for (const body of [
+    "export function keep(value: Flag): Flag { return value; }",
+    "export function keep(value: Flag): boolean { return true; }",
+    "export function keep(value: boolean): Flag { return value; }",
+    "export function keep(value: Flag, picked = value): boolean { return picked; }",
+  ]) {
+    const snapshot = name => fixture.projectSnapshot({
+      sourceFiles: { "main.ts": `import type { Flag } from './${name}.js'; ${body}`, "units.ts": "export type Flag = boolean;" },
+      externalEntries: [{ module, name: "keep" }],
+      libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    });
+    const failed = { ...input, snapshot: snapshot("absent") };
+    const captured = captureSourceBarrier(failed);
+    assert.equal(captured.kind, "ok");
+    const originals = captured.value.modules.find(row => row.module.module === module).module.checkerDiagnostics;
+    assert.deepEqual(originals.map(issue => issue.code.number), [2307]);
+    const typed = typeSourceBarrier(failed, captured.value, createTypedAccount(failed));
+    assert.equal(typed.diagnostics.length === 1 && typed.diagnostics[0] === originals[0], true);
+    const refused = analyzeHostProgram(failed);
+    assert.equal(refused.kind, "refused");
+    assert.equal(Object.hasOwn(refused, "value"), false);
+    assert.deepEqual(refused.diagnostics, originals);
+    const repaired = analyzeHostProgram({ ...input, snapshot: snapshot("units") });
+    assert.equal(repaired.kind, "ok", body);
+    assert.deepEqual(repaired.diagnostics, []);
+  }
+});
+
 for (const [label, main, relay, code] of [
   ["direct", "import { missing } from './library.js'; export function read(): boolean { return ((missing)); }", null, 2305],
   ["missing module", "import { value } from './absent.js'; export function read(): boolean { return value; }", null, 2307],

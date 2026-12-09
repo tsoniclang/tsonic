@@ -45,6 +45,56 @@ test("authored failed type answers retain their original checker roots while act
   assert.equal(checked.value.tree.statements.nodes[2].type.tsonic.type.kind, "available");
 });
 
+test("failed imported type names retain the import diagnostic, not the checker's recovered any", async () => {
+  for (const [imported, use] of [["{ Flag as Switch }", "Switch"], ["* as Units", "Units.Flag"]]) {
+    const source = `import type ${imported} from './absent.js'; export function keep(input: ${use}): ${use} { return input; } export type Open = any;`;
+    const { raw, lower } = await captured(source);
+    assert.deepEqual(raw.checkerDiagnostics.map(report => report.code.number), [2307]);
+    const [original] = raw.checkerDiagnostics;
+    const { start, length } = original.site.origin;
+    assert.equal(source.slice(start, start + length), "'./absent.js'");
+    const checked = lower();
+    assert.equal(checked.kind, "ok");
+    const [, callable, open] = checked.value.tree.statements.nodes;
+    const failure = { kind: "unavailable", reason: "checker-error", causes: [
+      { kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: { module: raw.module, index: 0 } } },
+    ] };
+    assert.deepEqual(callable.parameters.nodes[0].tsonic.declaredType, failure);
+    assert.deepEqual(callable.type.tsonic.type, failure);
+    assert.equal(open.type.tsonic.type.kind, "available");
+    assert.equal(checked.value.checkerDiagnostics[0] === original, true);
+  }
+});
+
+test("type aliases through a re-export distinguish the original unresolved import from a genuine exported any", async () => {
+  const fixture = await loadFrontFixture();
+  for (const missing of [false, true]) {
+    const opened = fixture.openAndCapture(fixture.projectSnapshot({ sourceFiles: {
+      "main.ts": "import type { Forward } from './relay.js'; export type Answer=Forward;",
+      "relay.ts": `export type { Flag as Forward } from './${missing ? "missing" : "units"}.js';`,
+      "units.ts": "export type Flag=any;",
+    }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }));
+    const capture = path => captureSingleModule(fixture.front, opened.deps, opened.program,
+      fixture.moduleOf(fixture.packageOf("/project"), "src/" + path));
+    const answer = capture("main.ts");
+    assert.equal(answer.kind, "ok");
+    const raw = answer.value;
+    assert.deepEqual(raw.checkerDiagnostics, []);
+    const type = raw.tree.statements.nodes[1].type.id;
+    const row = raw.types.types.find(entry => entry.authoredTypeNode?.node === type && entry.authoredTypeNode.module === raw.module);
+    if (!missing) {
+      assert.deepEqual(row.form, { kind: "available", value: { kind: "scalar", scalar: "any" } });
+      continue;
+    }
+    const relay = capture("relay.ts");
+    assert.equal(relay.kind, "ok");
+    assert.deepEqual(relay.value.checkerDiagnostics.map(issue => issue.code.number), [2307]);
+    assert.deepEqual(row.form, { kind: "unavailable", reason: "checker-error", causes: [
+      { kind: "diagnostic", diagnostic: { kind: "checker", diagnostic: { module: relay.value.module, index: 0 } } },
+    ] });
+  }
+});
+
 test("type-operator grammar failures keep each actual original cause apart from legal symbol types", async () => {
   const { raw } = await captured("export type Invalid = unique symbol; export type Other = readonly number;"
     + "export interface Keys { readonly uniqueKey: unique symbol; broadKey: symbol; }");

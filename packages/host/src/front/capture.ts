@@ -620,10 +620,41 @@ function sourceType(scope: CaptureScope, request: SourceTypeRequest): ResolvedSo
     return throwInvariant(invariant("A source-type acquisition must retain its actual first capture refusal."));
   if (result.kind !== "complete") return undefined;
   if (annotation !== undefined) {
+    const answer = authoredAliasAnswer(scope, annotation, result.value);
+    if (answer === undefined) return undefined;
     if (!admit(scope, "facts", scope.tables.authoredSourceTypes === null ? 2 : 1)) return undefined;
-    (scope.tables.authoredSourceTypes ??= new Map()).set(annotation, result.value);
+    (scope.tables.authoredSourceTypes ??= new Map()).set(annotation, answer);
+    return answer;
   }
   return result.value;
+}
+
+function authoredAliasAnswer(scope: CaptureScope, annotation: Node, answer: ResolvedSourceTypeInfo | undefined): ResolvedSourceTypeInfo | undefined {
+  if (answer === undefined || answer.causes.length !== 0 || !scope.shape.isAny(answer.type)) return answer;
+  const ast = scope.checked.ast;
+  if (ast.kindName(annotation) !== "KindTypeReference") return answer;
+  if (!admit(scope, "edges")) return undefined;
+  let name = ast.as.AsTypeReferenceNode(annotation)?.TypeName;
+  while (name !== undefined) {
+    if (!admit(scope, "edges")) return undefined;
+    let symbol = scope.checker.getSymbolAtLocation(name);
+    let seen: Set<CheckerSymbol> | null = null;
+    while (symbol !== undefined) {
+      if (!admit(scope, "edges")) return undefined;
+      const step = scope.checker.getAliasStep(symbol);
+      const failure = step?.kind === "exported-value-member" ? step.member : step;
+      if (failure?.kind === "unresolved")
+        return admit(scope, "facts", 2) ? { ...answer, causes: [failure.cause] } : undefined;
+      if (step?.kind !== "symbol" || seen?.has(step.symbol) === true) break;
+      if (!admit(scope, "facts", seen === null ? 2 : 1)) return undefined;
+      (seen ??= new Set()).add(symbol);
+      symbol = step.symbol;
+    }
+    if (ast.kindName(name) !== "KindQualifiedName") break;
+    if (!admit(scope, "edges")) return undefined;
+    name = ast.as.AsQualifiedName(name)?.Left;
+  }
+  return answer;
 }
 
 function variableReadType(scope: CaptureScope, node: Node, answer: ResolvedSourceTypeInfo | undefined): ResolvedSourceTypeInfo | undefined {

@@ -208,6 +208,10 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
       }
       const declaration = parameterDeclaration(deps, owner, selected.parameter);
       const checked = declaration.tsonic.declaredType;
+      if (checked.kind === "unavailable" && checked.reason === "checker-error") {
+        collectOriginalFact(deps, checked, originalDiagnostics);
+        continue;
+      }
       if (checked.kind !== "available") return notInferredYet(PORT, "the actual captured parameter type availability", declaration.origin);
       if (checked.value !== null || selected.parameter.initializer === null) continue;
       requestPart(reference, { definition: owner.owner, part: { kind: "parameter-initializer", index: selected.index } });
@@ -783,6 +787,13 @@ export function collectOriginalFact(deps: Pick<InferenceInputs, "checkerDiagnost
 function originalDiagnostic(deps: Pick<InferenceInputs, "checkerDiagnosticsOf">, reference: CheckerDiagnosticRef): Diagnostic {
   return deps.checkerDiagnosticsOf(reference.module)[reference.index]
     ?? callerDefect(PORT, "a checker failure names its actual published diagnostic");
+}
+
+function originalRefusal(deps: InferenceInputs, fact: Extract<CapturedFact<unknown>, { readonly kind: "unavailable" }>): Refusal {
+  const originals = new Set<Diagnostic>();
+  collectOriginalFact(deps, fact, originals);
+  const [first, ...rest] = originals;
+  return { kind: "refused", diagnostics: [present(first, "the actual original checker failure"), ...rest] };
 }
 
 function resolvedValueName(deps: InferenceInputs, resolution: HirResolution): HirResolution {
@@ -1856,8 +1867,10 @@ function returnValue(walk: Walk, expression: Expression<CheckedPhase>): Refusal 
       if (completion.kind === "intrinsic" && completion.intrinsic === "void") return;
     }
   }
-  flow(walk, expression, typeAt(walk, expression), target, "return", own === undefined
-    ? channel?.component.root ?? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) });
+  const component: SourceNodeRef | Refusal = own === undefined
+    ? channel?.component.root ?? returnComponent(walk, target) : { kind: "body", value: refOf(walk, expression) };
+  if (component.kind === "refused") return component;
+  flow(walk, expression, typeAt(walk, expression), target, "return", component);
   return undefined;
 }
 
@@ -2341,6 +2354,7 @@ function parameterType(state: Generation, owner: HirBody, selected: ParameterPos
     }
   }
   const checked = declaration.tsonic.declaredType;
+  if (checked.kind === "unavailable" && checked.reason === "checker-error") return originalRefusal(state.deps, checked);
   if (checked.kind !== "available") return notInferredYet(PORT, "the actual parameter type availability", declaration.origin);
   if (selected.parameter.role === "optional") {
     const formal = ownReadySignature(state, owner)?.parameters[selected.index];
@@ -2388,12 +2402,14 @@ function contextualParameterType(state: Generation, owner: HirBody, selected: Pa
   return formal.type;
 }
 
-function returnComponent(walk: Walk, type: Slot): SourceNodeRef {
+function returnComponent(walk: Walk, type: Slot): SourceNodeRef | Refusal {
   const owner = walk.generation.deps.itemOf(walk.draft.body.owner);
   switch (owner.kind) {
     case "FunctionDeclaration": case "FunctionExpression": case "ArrowFunction": case "MethodDeclaration": case "GetAccessor": {
       const annotation = owner.type;
-      if (annotation === null || annotation.tsonic.type.kind !== "available" || annotation.tsonic.type.value !== type)
+      const checked = annotation?.tsonic.type;
+      if (checked?.kind === "unavailable" && checked.reason === "checker-error") return originalRefusal(walk.generation.deps, checked);
+      if (annotation === null || checked?.kind !== "available" || checked.value !== type)
         return callerDefect(PORT, "the ready return type requires its actual checked annotation component");
       return { kind: "item", value: { owner: walk.draft.body.owner, node: annotation.id } };
     }
