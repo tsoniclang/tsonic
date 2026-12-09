@@ -1,13 +1,21 @@
-import { withAnalyzedHost } from "../pipeline/index.js";
+import type { Result } from "../diag/contract.js";
+import { withSelectedHost } from "../pipeline/index.js";
 import type { CompilePreparedTarget } from "./contract.js";
 
-export const compilePreparedTarget: CompilePreparedTarget = (inputs, handoff) => withAnalyzedHost(inputs, (source, options) => {
-  const emitted = handoff(source.value, options);
-  if (source.diagnostics.length === 0) return emitted;
-  if (emitted.kind === "refused") {
-    const [failure, ...others] = emitted.diagnostics;
-    const [first, ...preceding] = source.diagnostics;
-    return first === undefined ? emitted : { kind: "refused", diagnostics: [first, ...preceding, failure, ...others] };
-  }
-  return { kind: "ok", value: emitted.value, diagnostics: [...source.diagnostics, ...emitted.diagnostics] };
-});
+function proceed<Input, Output>(input: Result<Input>, next: (value: Input) => Result<Output>): Result<Output> {
+  if (input.kind === "refused") return input;
+  const result = next(input.value);
+  const prefix = input.diagnostics;
+  const first = prefix[0];
+  if (first === undefined) return result;
+  return result.kind === "refused"
+    ? { kind: "refused", diagnostics: [first, ...prefix.slice(1), ...result.diagnostics] }
+    : { kind: "ok", value: result.value, diagnostics: [...prefix, ...result.diagnostics] };
+}
+
+export const compilePreparedTarget: CompilePreparedTarget = (request, withSession) =>
+  withSelectedHost(request, () => ({ query: "CompilePreparedTarget", key: request.targetModule }), (selection, analyze) => {
+    const options = selection.target.options;
+    return withSession(selection, session => proceed(session.prepareSource(), prepared =>
+      proceed(analyze(prepared), program => session.handoff(program, options))));
+  });

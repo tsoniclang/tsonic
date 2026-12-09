@@ -6020,11 +6020,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const { result: ample, summaries: effects } = observeAnalysis(() => bounded(140753, 18815));
   assert.equal(ample.kind, "ok");
   checkFormalFieldRequirements(effects, 7, 1);
-  const { captureSelection } = await import("../../packages/host/dist/pipeline/capture-selection.js");
-  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
-  const configuration = createAccount(input.limits.dataflow);
-  assert.equal(captureSelection(configuration, input.snapshot).kind, "complete");
-  const { work: configurationWork, entries: configurationRecords } = InvocationAccount.stateOf(configuration);
+  const { configurationCost } = await import("./fixtures/configuration-cost.mjs");
+  const { work: configurationWork, entries: configurationRecords } = configurationCost(input);
   assert.deepEqual([configurationWork, configurationRecords], [1003, 100]);
   const maximumWork = 27084 + configurationWork;
   const maximumRecords = 5905 + configurationRecords;

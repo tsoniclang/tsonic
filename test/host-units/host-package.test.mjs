@@ -6,7 +6,15 @@ import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
-import { captureSelection } from "../../packages/host/dist/pipeline/capture-selection.js";
+import { captureSelection } from "./fixtures/configuration-cost.mjs";
+import { selectionCapture } from "../../packages/host/dist/pipeline/capture-selection.js";
+
+const ok = value => ({ kind: "ok", value, diagnostics: [] });
+
+function requestFor(input) {
+  return { limits: input.limits, targetModule: input.snapshot.source.input.packages.rootPackage,
+    get selection() { return input.snapshot.selection; } };
+}
 
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
@@ -47,32 +55,44 @@ test("the Host package prepares source and hands off only the completed selected
       extensions: input.extensions,
     };
     const emitted = { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
-    const result = host.compilePreparedTarget(inputs, (program, selectedOptions) => {
-      handoffs += 1;
-      assert.equal(positive, true, "source refusal must not enter the target");
-      assert.deepEqual(selectedOptions, options);
-      assert.equal(selectedOptions === options, false);
-      const actual = program.modules.find(chapter => chapter.module === input.snapshot.entryPoint);
-      const total = program.index.initialization.external.find(entry => entry.name === "total");
-      const body = actual.bodies.find(row => row.kind === "selected" && total.definitions.includes(row.tir.owner));
-      const calls = body.mir.blocks.map(block => block.terminator).filter(terminator => terminator.kind === "call");
-      assert.equal(calls.length, 1);
-      const [terminator] = calls;
-      assert.equal(terminator.callee.kind, "direct");
-      const activation = host.instanceKey(terminator.callee.resolution.activation);
-      const add = actual.bodies.find(row => row.kind === "selected" && host.instanceKey(row.instance) === activation);
-      const signature = program.index.types.signatures[add.tir.signature];
-      assert.deepEqual(signature.parameters.map(formal => program.index.types.terms[formal.type].primitive), ["int32", "int32"]);
-      assert.equal(program.index.types.terms[body.mir.result].primitive, "int32");
-      assert.deepEqual(terminator.arguments.map(argument => {
-        assert.equal(argument.kind, "value");
-        assert.equal(argument.operand.kind, "constant");
-        const constant = body.mir.constants[argument.operand.constant];
-        assert.equal(program.index.types.terms[constant.type].primitive, "int32");
-        return constant.value.value.value.numerator;
-      }), [20n, 22n]);
-      return emitted;
+    const events = [];
+    const result = host.compilePreparedTarget(requestFor(inputs), (selected, compile) => {
+      events.push("open");
+      try {
+        return compile({ prepareSource() { events.push("prepare"); return ok(inputs); },
+          handoff(program, selectedOptions) {
+            events.push("handoff");
+            assert.equal(selectedOptions === selected.target.options, true);
+            handoffs += 1;
+            assert.equal(positive, true, "source refusal must not enter the target");
+            assert.deepEqual(selectedOptions, options);
+            assert.equal(selectedOptions === options, false);
+            const actual = program.modules.find(chapter => chapter.module === input.snapshot.entryPoint);
+            const total = program.index.initialization.external.find(entry => entry.name === "total");
+            const body = actual.bodies.find(row => row.kind === "selected" && total.definitions.includes(row.tir.owner));
+            const calls = body.mir.blocks.map(block => block.terminator).filter(terminator => terminator.kind === "call");
+            assert.equal(calls.length, 1);
+            const [terminator] = calls;
+            assert.equal(terminator.callee.kind, "direct");
+            const activation = host.instanceKey(terminator.callee.resolution.activation);
+            const add = actual.bodies.find(row => row.kind === "selected" && host.instanceKey(row.instance) === activation);
+            const signature = program.index.types.signatures[add.tir.signature];
+            assert.deepEqual(signature.parameters.map(formal => program.index.types.terms[formal.type].primitive), ["int32", "int32"]);
+            assert.equal(program.index.types.terms[body.mir.result].primitive, "int32");
+            assert.deepEqual(terminator.arguments.map(argument => {
+              assert.equal(argument.kind, "value");
+              assert.equal(argument.operand.kind, "constant");
+              const constant = body.mir.constants[argument.operand.constant];
+              assert.equal(program.index.types.terms[constant.type].primitive, "int32");
+              return constant.value.value.value.numerator;
+            }), [20n, 22n]);
+            return emitted;
+          } });
+      } finally {
+        events.push("close");
+      }
     });
+    assert.deepEqual(events, positive ? ["open", "prepare", "handoff", "close"] : ["open", "prepare", "close"]);
     assert.equal(selections, 1);
     assert.equal(handoffs, positive ? 1 : 0);
     if (positive) {
@@ -90,7 +110,7 @@ test("the Host package prepares source and hands off only the completed selected
 test("public Host input capture refuses before the first unpaid configuration pull", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", "export function echo(value:boolean):boolean { return value; }", ["echo"]);
-  for (const compile of [host.analyzeHostProgram, request => host.compilePreparedTarget(request, () => assert.fail("refusal entered receiver"))]) {
+  for (const compile of [host.analyzeHostProgram, input => host.compilePreparedTarget(requestFor(input), () => assert.fail("refusal opened the target"))]) {
     for (const width of [1, 1024]) {
       let reads = 0;
       const fields = Array.from({ length: width }, (_, index) => {
@@ -111,6 +131,37 @@ test("public Host input capture refuses before the first unpaid configuration pu
   }
 });
 
+test("target setup and prepared input capture spend one invocation budget in order", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal");
+  const request = requestFor(input);
+  const meter = createAccount(input.limits.dataflow);
+  assert.equal(selectionCapture(meter).target(request).kind, "complete");
+  const { work, entries } = InvocationAccount.stateOf(meter);
+  for (const [dimension, maximum, expectedOpens] of [
+    ["maximumWork", work - 1, 0], ["maximumWork", work, 1],
+    ["maximumResultEntries", entries - 1, 0], ["maximumResultEntries", entries, 1],
+  ]) {
+    let opens = 0;
+    let pulls = 0;
+    const result = host.compilePreparedTarget({ ...request, limits: { ...input.limits,
+      dataflow: { ...input.limits.dataflow, [dimension]: maximum } } }, (_, compile) => {
+      opens += 1;
+      return compile({ prepareSource: () => ok({ get extensions() { assert.fail("Unadmitted inputs opened the checker table"); }, snapshot: { ...input.snapshot,
+        get contributions() { pulls += 1; return input.snapshot.contributions; },
+        get nativeFacts() { assert.fail("Source input exhaustion reached native facts"); },
+      } }), handoff: () => assert.fail("No program may escape a partial input capture") });
+    });
+    assert.equal(opens, expectedOpens);
+    assert.equal(pulls, dimension === "maximumResultEntries" && expectedOpens === 1 ? 1 : 0);
+    assert.equal(result.kind, "refused");
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    assert.equal(result.diagnostics[0].evidence[1], opens === 0 ? "CompilePreparedTarget" : "AnalyzeHostProgram");
+    assert.equal("value" in result, false);
+  }
+});
+
 test("the Host owns the same completed option values through a stack-safe handoff", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", "export function echo(value:boolean):boolean { return value; }", ["echo"]);
@@ -123,25 +174,50 @@ test("the Host owns the same completed option values through a stack-safe handof
   const shared = { kind: "record", fields: [["owned", true]] };
   const options = { kind: "record", fields: [pair, ["left", shared], ["right", shared]] };
   const { selection } = input.snapshot;
-  const snapshot = { ...input.snapshot, selection: { ...selection, target: { ...selection.target, options } } };
-  const result = host.compilePreparedTarget({ ...input, snapshot }, (_, selected) => {
-    leaf[0] = "changed after capture";
-    let value = selected.fields[0][1];
-    for (let depth = 0; depth <= 4096; depth += 1) {
-      assert.equal(Array.isArray(value), true);
-      value = value[0];
-    }
-    assert.equal(value, "original");
-    assert.deepEqual(selected.fields.slice(1), [["left", shared], ["right", shared]]);
-    return { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
-  });
+  const submittedSurfaces = [...selection.surfaceIds];
+  const snapshot = { ...input.snapshot, selection: { ...selection, surfaceIds: submittedSurfaces, target: { ...selection.target, options } } };
+  const result = host.compilePreparedTarget(requestFor({ ...input, snapshot }), (captured, compile) => compile({
+    prepareSource() {
+      leaf[0] = "changed while opening the session";
+      options.fields[0] = ["replaced", false];
+      shared.fields.push(["extra", true]);
+      submittedSurfaces.push("foreign");
+      return ok(input);
+    },
+    handoff(_, selected) {
+      assert.equal(selected === captured.target.options, true);
+      let value = selected.fields[0][1];
+      for (let depth = 0; depth <= 4096; depth += 1) {
+        assert.equal(Array.isArray(value), true);
+        value = value[0];
+      }
+      assert.equal(value, "original");
+      const original = { kind: "record", fields: [["owned", true]] };
+      assert.deepEqual(selected.fields.slice(1), [["left", original], ["right", original]]);
+      assert.deepEqual(captured.surfaceIds, selection.surfaceIds);
+      return { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
+    },
+  }));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   assert.equal(pulls, 1);
   shared.fields.push(["cycle", shared]);
-  const invalid = host.analyzeHostProgram({ ...input, snapshot });
+  const invalid = host.analyzeHostProgram({ ...input, snapshot: { ...snapshot,
+    get source() { assert.fail("An invalid option has its own cause; it must not read a source key."); },
+  } });
   assert.equal(invalid.kind, "refused");
   assert.equal(invalid.diagnostics[0].code.rendered, "TSONIC_PROJECT_SNAPSHOT_INVALID");
   assert.match(invalid.diagnostics[0].message, /cyclic target options/u);
+  const denied = host.compilePreparedTarget({ limits: input.limits, selection: snapshot.selection,
+    get targetModule() { assert.fail("An invalid option must not ask for a resource-limit key."); },
+  }, () => assert.fail("The invalid selection opened a session."));
+  assert.deepEqual(denied.diagnostics, invalid.diagnostics);
+  const invalidFacts = host.compilePreparedTarget(requestFor(input), (_, compile) => compile({
+    prepareSource: () => ok({ get extensions() { assert.fail("Invalid native facts opened the checker table."); }, snapshot: { ...input.snapshot, nativeFacts: null,
+      get source() { assert.fail("An invalid native-facts record must not open the prepared source."); },
+    } }), handoff: () => assert.fail("Invalid native facts reached the emitter."),
+  }));
+  assert.equal(invalidFacts.kind, "refused");
+  assert.equal(invalidFacts.diagnostics[0].message, "Invalid project snapshot: configuration record.");
 });
 
 test("configuration capture pays both resource axes before pulling the next option or native fact", async () => {

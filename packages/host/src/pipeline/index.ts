@@ -2,14 +2,14 @@ import { createAccount } from "../dataflow/index.js";
 import type { DataflowAccount } from "../dataflow/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import { verifySnapshot } from "../snapshot/index.js";
-import type { AnalyzeHostProgram, HostAnalysisInputs, HostAnalysisResult, ImportPreparationOf, PrepareImports, WithAnalyzedHost } from "./contract.js";
+import type { AnalyzeHostProgram, HostAnalysisInputs, HostAnalysisResult, ImportPreparationOf, PrepareImports, WithSelectedHost } from "./contract.js";
 import { extensionReferencesOf, importPreparationOf as readPreparation, prepareSourceImports } from "../front/index.js";
 import { captureSourceBarrier } from "./source-barrier.js";
 import { typeSourceBarrier } from "./typed-barrier.js";
 import { analyzeTypedSource } from "./analysis-barrier.js";
 import { publishHostProgram } from "./publication.js";
 import { analysisStop } from "./analysis-stop.js";
-import { captureSelection } from "./capture-selection.js";
+import { selectionCapture } from "./capture-selection.js";
 
 export const prepareImports: PrepareImports = prepareSourceImports;
 export const importPreparationOf: ImportPreparationOf = readPreparation;
@@ -35,17 +35,24 @@ function analyzeCapturedHost(inputs: HostAnalysisInputs, account: DataflowAccoun
   return publishHostProgram(inputs, typed.value, analyzed.value, account);
 }
 
-export const analyzeHostProgram: AnalyzeHostProgram = request => withAnalyzedHost(request, source => source);
-
-export const withAnalyzedHost: WithAnalyzedHost = (request, complete) => {
-  const { snapshot: supplied, extensions, limits } = request;
+export const withSelectedHost: WithSelectedHost = (request, selectionUnit, use) => {
+  const { limits } = request;
   const account = createAccount(limits.dataflow);
-  const { source, entryPoint } = supplied;
-  const captured = captureSelection(account, supplied);
-  if (captured.kind !== "complete") {
-    return analysisStop(captured, { query: "AnalyzeHostProgram", key: source.input.packages.fingerprint });
-  }
-  const snapshot = { source, entryPoint, ...captured.value };
-  const result = analyzeCapturedHost({ snapshot, extensions, limits }, account);
-  return result.kind === "refused" ? result : complete(result, snapshot.selection.target.options);
+  const capture = selectionCapture(account);
+  const target = capture.target(request);
+  if (target.kind === "refused") return target;
+  if (target.kind === "resource-limit") return analysisStop(target, selectionUnit());
+  return use(target.value, inputs => {
+    const { snapshot } = inputs;
+    const captured = capture.finish(target.value, snapshot);
+    if (captured.kind === "refused") return captured;
+    if (captured.kind === "resource-limit") return analysisStop(captured, { query: "AnalyzeHostProgram", key: snapshot.source.input.packages.fingerprint });
+    return analyzeCapturedHost({ snapshot: { source: snapshot.source, entryPoint: snapshot.entryPoint, ...captured.value },
+      extensions: inputs.extensions, limits }, account);
+  });
 };
+
+export const analyzeHostProgram: AnalyzeHostProgram = request => withSelectedHost({
+  get selection() { return request.snapshot.selection; },
+  limits: request.limits,
+}, () => ({ query: "AnalyzeHostProgram", key: request.snapshot.source.input.packages.fingerprint }), (_, analyze) => analyze(request));

@@ -10,6 +10,13 @@ branch exposes an in-process handoff for a completed translation. Scoped tests
 execute generated C#, but the installed C# session and the production CLI build
 path have not been accepted on this branch.
 
+In-process, `compilePreparedTarget(request, withSession)` captures the selected
+options before opening the target. The session supplies source inputs; Host
+checks them and invokes `handoff(program, options)` only on success, with the
+same options that configured the session. Target setup and input capture share
+one invocation budget. Use `analyzeHostProgram` for prepared analysis without
+opening an emitting session.
+
 Start with one command:
 
 ```sh

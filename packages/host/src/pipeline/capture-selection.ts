@@ -22,7 +22,7 @@ function arrayOption(value: JsonValue): value is readonly JsonValue[] {
   return Array.isArray(value);
 }
 
-export function captureSelection(account: DataflowAccount, snapshot: Selection): DataflowResult<Selection> {
+export function selectionCapture(account: DataflowAccount) {
   function* invalid(detail: string): Capture<never> {
     const code = hostDiagnosticCode("TSONIC_PROJECT_SNAPSHOT_INVALID");
     yield refuseAccount(account, { kind: "refused", diagnostics: [{
@@ -316,12 +316,19 @@ export function captureSelection(account: DataflowAccount, snapshot: Selection):
     });
   }
 
-  const result = record(function* (): Capture<Selection> {
-    return {
-      selection: yield* selected(yield* object(() => snapshot.selection)),
-      contributions: yield* contributions(yield* object(() => snapshot.contributions)),
-      nativeFacts: yield* facts(yield* object(() => snapshot.nativeFacts)),
-    };
-  }).next();
-  return result.done === true ? { kind: "complete", value: result.value } : result.value;
+  function settle<Value>(steps: Capture<Value>): DataflowResult<Value> {
+    const result = steps.next();
+    return result.done === true ? { kind: "complete", value: result.value } : result.value;
+  }
+  return {
+    target(request: Pick<Selection, "selection">): DataflowResult<SelectedTarget> {
+      return settle(record(function* () { return yield* selected(yield* object(() => request.selection)); }));
+    },
+    finish(selection: SelectedTarget, snapshot: Omit<Selection, "selection">): DataflowResult<Selection> {
+      return settle((function* () { return {
+        selection, contributions: yield* contributions(yield* object(() => snapshot.contributions)),
+        nativeFacts: yield* facts(yield* object(() => snapshot.nativeFacts)),
+      }; })());
+    },
+  };
 }

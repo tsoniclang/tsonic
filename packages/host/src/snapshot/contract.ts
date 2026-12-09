@@ -282,12 +282,15 @@ export interface SourceContributions {
   readonly externalEntries: readonly SourceExternalEntry[];
 }
 
-export interface ProjectSnapshot<Source extends CapturedSource = CapturedSource> {
+export interface ProjectSourceInputs<Source extends CapturedSource = CapturedSource> {
   readonly source: Source;
   readonly entryPoint: ModuleId;
-  readonly selection: SelectedTarget;
   readonly contributions: SourceContributions;
   readonly nativeFacts: SelectedNativeFacts;
+}
+
+export interface ProjectSnapshot<Source extends CapturedSource = CapturedSource> extends ProjectSourceInputs<Source> {
+  readonly selection: SelectedTarget;
 }
 
 export interface EffectFailure {

@@ -1,8 +1,8 @@
-import type { Result } from "../diag/contract.js";
+import type { Result, UnitRequest } from "../diag/contract.js";
 import type { HostProgram, InstantiationLimits } from "../ir-program/contract.js";
 import type { AnalysisLimits } from "../ir-facts/contract.js";
 import type { QueryLimits } from "../query/contract.js";
-import type { ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput, TargetOptions } from "../snapshot/contract.js";
+import type { ImportPreparation, PreparedSource, ProjectSnapshot, ProjectSourceInputs, SelectedTarget, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CheckerExtensions, NavigationCaptureLimits, PreparationDeps, SourcePreparationReceipt } from "../front/contract.js";
 import type { InferenceLimits } from "../infer/contract.js";
 import type { EvaluatorLimits } from "../evaluate/contract.js";
@@ -39,6 +39,17 @@ export interface HostAnalysisInputs {
 
 export type HostAnalysisResult = Result<HostProgram>;
 export type AnalyzeHostProgram = (inputs: HostAnalysisInputs) => HostAnalysisResult;
-export type WithAnalyzedHost = <Value>(inputs: HostAnalysisInputs,
-  complete: (source: Extract<HostAnalysisResult, { readonly kind: "ok" }>, options: TargetOptions) => Result<Value>,
+export interface SelectedHostRequest {
+  readonly selection: SelectedTarget;
+  readonly limits: CompilerLimits;
+}
+
+export interface SelectedHostSource {
+  readonly snapshot: ProjectSourceInputs<PreparedImportSource>;
+  readonly extensions: CheckerExtensions;
+}
+
+export type WithSelectedHost = <Value>(request: SelectedHostRequest,
+  selectionUnit: () => UnitRequest,
+  use: (selection: SelectedTarget, analyze: (source: SelectedHostSource) => HostAnalysisResult) => Result<Value>,
 ) => Result<Value>;

@@ -3,7 +3,8 @@ import type { ModuleId, PackageId } from "../ids/contract.js";
 import type { SelectedNativeFacts } from "../ir-types/contract.js";
 import type { HostProgram } from "../ir-program/contract.js";
 import type {
-  CheckerExtensions, CompilerLimits, HostAnalysisInputs, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot, PreparedImportSource,
+  CheckerExtensions, CompilerLimits, HostAnalysisResult, PrepareImports, PreparedAnalysisSnapshot, PreparedImportSource,
+  SelectedHostRequest, SelectedHostSource,
 } from "../pipeline/contract.js";
 import type {
   Artifact,
@@ -72,9 +73,17 @@ export type TargetHandoff = (
   options: TargetOptions,
 ) => Result<TargetArtifacts>;
 
-export type CompilePreparedTarget = (
-  inputs: HostAnalysisInputs,
-  handoff: TargetHandoff,
+export interface PreparedTargetSession {
+  readonly prepareSource: () => Result<SelectedHostSource>;
+  readonly handoff: TargetHandoff;
+}
+
+export interface PreparedTargetRequest extends SelectedHostRequest {
+  readonly targetModule: PackageId;
+}
+
+export type CompilePreparedTarget = (request: PreparedTargetRequest,
+  withSession: <Value>(selection: SelectedTarget, compile: (session: PreparedTargetSession) => Result<Value>) => Result<Value>,
 ) => Result<TargetArtifacts>;
 
 export interface TargetFailure {
