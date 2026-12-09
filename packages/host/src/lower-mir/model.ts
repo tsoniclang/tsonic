@@ -142,9 +142,9 @@ export type Work =
   | { readonly kind: "hold-call-operand"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
   | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
-      readonly receiver: PlaceId }
+      readonly receiver: PlaceId | null }
   | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: MemberAccess;
-      readonly receiver: PlaceId; readonly member: MemberSelection; readonly result: "new" | "old" }
+      readonly receiver: PlaceId | null; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;

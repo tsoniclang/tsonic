@@ -4,7 +4,7 @@ import type { ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance,
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBody, HirCallableEndpoint, HirLexicalScope, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ApplicationSelection, BodyCaptureRow, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, MemberDecision, NativeClosureAllocation, NativeCodeValueDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
-import type { ArrowFunction, CheckedClassCallQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
+import type { ArrowFunction, CheckedClassQualifier, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, ParameterPropertyPlacement, TextRange } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
@@ -107,7 +107,7 @@ export interface TirBoundReceiver {
 
 export interface TirOrdinaryApplication {
   readonly callee: ResolvedCallee;
-  readonly receiver: CheckedClassCallQualifier | TirBoundReceiver | null;
+  readonly receiver: CheckedClassQualifier | TirBoundReceiver | null;
   readonly arguments: readonly TirArgument[];
 }
 

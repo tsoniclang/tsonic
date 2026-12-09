@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, ReceiverAccess, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedClassCallQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ConstraintSet, FlowRole, OverloadResultInput, ReadyMemberSelection, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
 import type { CompletedConversionDecision, ForwardedFormalResult, ForwardedOverloadResult, StaticStorageOf, TirApplication, TirBody, TirBoundReceiver, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
@@ -89,7 +89,7 @@ export interface SelectedCallOperands {
 }
 
 export type SelectedCallTarget =
-  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null; readonly forwarding?: ForwardedFormalResult }
+  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassQualifier | null; readonly forwarding?: ForwardedFormalResult }
   | { readonly kind: "indirect"; readonly operand: NodeId }
   | TirBoundReceiver
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };

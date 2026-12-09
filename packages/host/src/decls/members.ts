@@ -7,9 +7,9 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   ReceiverAccess, Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import { checkedMemberKeyOf } from "../ir-hir/index.js";
-import type { DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
+import type { CheckedPhase, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+import { checkedClassQualifierOf, checkedMemberKeyOf } from "../ir-hir/index.js";
+import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
 type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
@@ -142,9 +142,11 @@ function declarationNode(deps: DeclsDeps, declaration: DefId, unit: UnitRequest)
 }
 
 type AccessorAdmission = (work?: number, retained?: number) => TypePublicationStop | null;
+const staticPropertyBindings: BindingVector = { classBindings: [], capturedBindings: [], methodBindings: [], selfBindings: [] };
 
-function authoredAccessorDefinition<Marker>(input: MemberQualificationDeps<Marker>,
-  selection: Extract<AccessorArmRequest, { readonly operand: NodeRef }>, admit: AccessorAdmission): DefId | TypePublicationStop {
+function authoredAccessorDefinition<Marker, Value>(input: MemberQualificationDeps<Marker>,
+  selection: Extract<AccessorArmRequest, { readonly operand: NodeRef }>, admit: AccessorAdmission,
+  complete: (definition: DefId, receiver: Expression<CheckedPhase>) => Value): Value | TypePublicationStop {
   const { occurrence, operand, access, role } = selection;
   const sourceWork = admit(2 + occurrence.body.length + operand.body.length, 1);
   if (sourceWork !== null) return sourceWork;
@@ -207,7 +209,7 @@ function authoredAccessorDefinition<Marker>(input: MemberQualificationDeps<Marke
   if (originalWork !== null) return originalWork;
   const actual = originals.length === 1 ? originals[0] : undefined;
   if (actual?.kind !== "declared") throw new TypeError("decls: an accessor needs one actual original declared arm");
-  return actual.declaration;
+  return complete(actual.declaration, node.expression);
 }
 
 function iteratorAccessorDeclaration<Marker>(input: MemberQualificationDeps<Marker>,
@@ -269,9 +271,20 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   };
   const first = admit(1, 1);
   if (first !== null) return stopped(first);
-  const original = "operand" in selection ? authoredAccessorDefinition(input, selection, admit)
-    : iteratorAccessorDeclaration(input, selection, admit);
-  if (typeof original !== "string" && "kind" in original) return stopped(original);
+  if ("operand" in selection) {
+    const result = authoredAccessorDefinition(input, selection, admit, (definition, receiver) =>
+      bindAccessorArm(input, selection, unit, definition, receiver, admit, stopped));
+    return result.kind === "ok" || result.kind === "refused" ? result : stopped(result);
+  }
+  const original = iteratorAccessorDeclaration(input, selection, admit);
+  if ("kind" in original) return stopped(original);
+  return bindAccessorArm(input, selection, unit, original, null, admit, stopped);
+};
+
+function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
+  unit: UnitRequest, original: DefId | ItemNodeRef, operand: Expression<CheckedPhase> | null,
+  admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
+  const deps = input.declarations;
   const definition = typeof original === "string" ? original : original.owner;
   const role = selection.role;
   const offeredOrigins = selection.origins;
@@ -309,11 +322,12 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     const native = deps.nativePropertyOf?.(definition);
     if (native?.node !== declaration || role === "setter" && !native.writable)
       throw new TypeError("decls: a native accessor needs its actual qualified property and selected role");
+    if (native.receiver === "static") return bindStaticPropertyArm(input, selection, unit, definition, native, operand, admit, stopped);
     const opened = native.endpoint(role, unit);
     if (opened.kind === "refused") return opened;
     endpoint = opened.value;
     ordinal = role === "getter" ? 0 : 1;
-    holding = native.holding;
+    holding = native.receiver;
   } else {
     if (declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || declaration.tsonic.definition !== definition)
       throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
@@ -330,12 +344,40 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   const carrier = readType(deps.types, receiverType);
   if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self")
     throw new TypeError("decls: an accessor needs its actual nominal receiver application");
+  const receiver = holding;
   const bound = descriptionBindings(deps, receiverType, carrier, unit);
   if (bound.kind === "refused") return bound;
   return bindNominalEndpoint(input, endpoint, declaration.parent, declaration.tsonic.parent, receiverType, bound.value, "accessor",
     admit, stopped, (request, qualifiedUnit) =>
-      ready({ kind: "qualified", arm: { selection, endpoint, request, holding, unit: qualifiedUnit } }), ordinal);
-};
+      ready({ kind: "qualified", arm: { selection, endpoint, request, receiver, unit: qualifiedUnit } }), ordinal);
+}
+
+function bindStaticPropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
+  unit: UnitRequest, definition: DefId, property: NativePropertySource, operand: Expression<CheckedPhase> | null,
+  admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
+  const deps = input.declarations;
+  const bindingWork = admit(2);
+  if (bindingWork !== null) return stopped(bindingWork);
+  const carrier = readType(deps.types, selection.receiver);
+  if (operand === null || !("operand" in selection) || carrier.kind !== "declared" || carrier.facet !== "value"
+    || carrier.arguments.length !== 0 || carrier.extent !== null)
+    throw new TypeError("decls: a static accessor requires its actual checked class qualifier");
+  let stop: TypePublicationStop | null = null;
+  const qualifier = checkedClassQualifierOf(operand, selection.operand.node, carrier.definition,
+    { bindingOf: input.bindingOf, admit: (work, records) => (stop ??= admit(work, records)) === null });
+  if (stop !== null) return stopped(stop);
+  if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
+  const opened = property.endpoint(selection.role, unit);
+  if (opened.kind === "refused") return opened;
+  const endpoint = opened.value;
+  if (endpoint.declaration !== definition || endpoint.role !== "api-signature" || endpoint.body !== null)
+    throw new TypeError("decls: a static native accessor must retain its declared endpoint");
+  const scopeWork = admit(2 + endpoint.declaration.length);
+  if (scopeWork !== null) return stopped(scopeWork);
+  return finishEndpointScope(deps, endpoint, deps.bindingScopeOf(endpoint.declaration), staticPropertyBindings, "accessor", admit, stopped,
+    (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "static", qualifier, unit: qualifiedUnit } }),
+    selection.role === "getter" ? 0 : 1);
+}
 
 function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marker>, endpoint: HirCallableEndpoint,
   parent: NodeId | null, declaringOwner: DefId | null, receiverType: TyId, bound: BoundDescription,
@@ -343,7 +385,7 @@ function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marke
   admit: (work?: number, retained?: number) => TypePublicationStop | null, stopped: (stop: TypePublicationStop) => Result<never>,
   finish: (request: SignatureRequest, qualifiedUnit: UnitRequest) => Result<Value>, ordinal = 0): Result<Value> {
   const deps = input.declarations;
-  const { declaration: definition, role: endpointRole } = endpoint;
+  const { declaration: definition } = endpoint;
   const scopeWork = admit(2 + definition.length);
   if (scopeWork !== null) return stopped(scopeWork);
   const scope = deps.bindingScopeOf(definition);
@@ -381,6 +423,14 @@ function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marke
     supplied = { classBindings: supplied.classBindings, methodBindings: supplied.methodBindings, capturedBindings: supplied.capturedBindings,
       selfBindings: [{ kind: "bound", owner, type: receiverType }] };
   }
+  return finishEndpointScope(deps, endpoint, scope, supplied, role, admit, stopped, finish, ordinal);
+}
+
+function finishEndpointScope<Value>(deps: DeclsDeps, endpoint: HirCallableEndpoint, scope: ReturnType<DeclsDeps["bindingScopeOf"]>,
+  supplied: BindingVector, role: "accessor" | "iterator method", admit: AccessorAdmission,
+  stopped: (stop: TypePublicationStop) => Result<never>,
+  finish: (request: SignatureRequest, qualifiedUnit: UnitRequest) => Result<Value>, ordinal: number): Result<Value> {
+  const { declaration: definition, role: endpointRole } = endpoint;
   const projected = projectBindingScope(supplied, scope, admit);
   if (projected.kind === "resource-stop") return stopped(projected.stop);
   const bindings = projected.value;

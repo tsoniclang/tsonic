@@ -505,6 +505,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (term.group !== solution.group) return callerDefect("a flow references an inference variable of another group", origin);
     return finals[term.variable] ?? callerDefect("a flow references an unfinalized inference variable", origin);
   };
+  const retainQualifierTerminal = (id: NodeId, carrier: TyId, origin: Origin): Result<never> | null => {
+    const admission = admitTypePublicationStep(deps.typeWork, 1, classQualifierTypes === null ? 2 : 1);
+    if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, { query: "elaborateBody", key: body.body });
+    const terminal = nodePosition(id);
+    const name = nodes[terminal];
+    const type = finalType(carrier, origin);
+    if (name?.kind !== "Identifier" || name.tsonic.role !== "value" || name.tsonic.value.views.read.kind !== "available"
+      || name.tsonic.value.views.read.value !== type)
+      return callerDefect("a sequenced class qualifier must retain its actual class name and type", origin);
+    (classQualifierTypes ??= new Map()).set(terminal, type);
+    return null;
+  };
   for (const solved of solution.constraints) {
     if (solved.constraint.body !== body.body) continue;
     const constraint = constraints.constraints[solved.constraint.index]
@@ -720,6 +732,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a refined field value must retain its selected read storage", origin);
       if (result === null || result !== finalType(constraint.result, origin))
         return callerDefect("a selected member access retains its actual finalized result type", origin);
+      const location = decision.member.location;
+      if (location.kind === "accessor" && location.receiver === "static") {
+        const node = nodes[position];
+        if ((node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression")
+          || node.expression.id !== location.qualifier.node)
+          return callerDefect("a selected static accessor retains its actual checked qualifier", origin);
+        if (location.qualifier.sequenceTerminal !== null) {
+          const stopped = retainQualifierTerminal(location.qualifier.sequenceTerminal, constraint.receiver, origin);
+          if (stopped !== null) return stopped;
+        }
+      }
       members[position] = decision;
     } else if (constraint.kind === "index") {
       if (decision.kind !== "index" || indexes[position] !== undefined || nodes[position]?.kind !== "ElementAccessExpression")
@@ -840,15 +863,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, origin, unit);
         (classQualifiers ??= new Map()).set(position, qualifier);
         if (qualifier.sequenceTerminal !== null) {
-          const admission = admitTypePublicationStep(deps.typeWork, 1, classQualifierTypes === null ? 2 : 1);
-          if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
-          const terminal = nodePosition(qualifier.sequenceTerminal);
-          const name = nodes[terminal];
-          const type = finalType(constraint.application.receiver.type, origin);
-          if (name?.kind !== "Identifier" || name.tsonic.role !== "value" || name.tsonic.value.views.read.kind !== "available"
-            || name.tsonic.value.views.read.value !== type)
-            return callerDefect("a sequenced class qualifier must retain its actual class name and type", origin);
-          (classQualifierTypes ??= new Map()).set(terminal, type);
+          const stopped = retainQualifierTerminal(qualifier.sequenceTerminal, constraint.application.receiver.type, origin);
+          if (stopped !== null) return stopped;
         }
       }
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
@@ -1238,7 +1254,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const accessors = ready.accessors;
     const checked = node.tsonic;
     const access = checked.role === "assignment-target" ? checked.access : "read";
-    const receiver = expressionOf(node.expression);
+    const location = member.location;
+    if (location.kind !== "accessor") return callerDefect("an accessor needs its selected access location", node.origin);
+    const receiver = location.receiver === "static" ? location.qualifier.node : expressionOf(node.expression).id;
     const armOf = (role: "getter" | "setter", reached: boolean, endpoint: HirCallableEndpoint | null): Result<TirAccessorApplication | null> => {
       if (!reached) {
         if (endpoint !== null) return callerDefect("an unused accessor role cannot carry a selected endpoint", node.origin);
@@ -1254,8 +1272,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       const { selection, request } = qualified;
       if (qualified.endpoint !== endpoint || selection.role !== role || selection.access !== access
         || selection.occurrence.body !== body.body || selection.occurrence.node !== node.id
-        || !("operand" in selection) || selection.operand.body !== body.body || selection.operand.node !== receiver.id
-        || values[nodePosition(receiver.id)]?.convertedType !== proof.receiver
+        || !("operand" in selection) || selection.operand.body !== body.body || selection.operand.node !== receiver
+        || qualified.receiver !== location.receiver
+        || (qualified.receiver === "static" && location.receiver === "static"
+          ? qualified.qualifier.node !== location.qualifier.node || qualified.qualifier.sequenceTerminal !== location.qualifier.sequenceTerminal
+          : values[nodePosition(receiver)]?.convertedType !== proof.receiver)
         || origin.request !== qualified.unit || origin.position.kind !== "result"
         || deps.signatureOf(proof.signatureId) !== signature || signature.declaration !== endpoint.declaration
         || request.bindings.kind !== "instantiated")
@@ -1332,6 +1353,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   };
   const declarationReceiver = (location: MemberDecision["location"] | undefined): boolean =>
     location?.kind === "static" && location.qualifier === "name"
+    || location?.kind === "accessor" && location.receiver === "static" && location.qualifier.sequenceTerminal === null
     || location?.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null;
 
   const block = (node: Block<CheckedPhase>): Block<TypedPhase> => ({ ...header(node), kind: "Block", multiLine: node.multiLine, tsonic: null,

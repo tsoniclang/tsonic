@@ -207,7 +207,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const discardDeclared = (identity: string): void => { declared?.delete(identity); };
   const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
     scope: BindingScope, checked: HirCoreCarrier | null, kind: DeclaredParameterTransport["kind"],
-    transport: readonly ParameterMapping[] | AppliedIteratorCall | null): SummaryKey | null => {
+    transport: readonly ParameterMapping[] | AppliedIteratorCall | "static" | "physical"): SummaryKey | null => {
     const execution: DeclaredExecution = { request, provided };
     const key: SummaryKey = { kind: "declared", execution };
     const stop = admitSummaryIdentity(key, account);
@@ -224,6 +224,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (previous !== undefined) {
       if (previous.kind !== kind && !(previous.kind === "bound-method" && kind === "iterator"
         || previous.kind === "iterator" && kind === "bound-method")) return fail("A declared entry cannot borrow another invocation transport.");
+      if ((previous.kind === "getter" || previous.kind === "setter") && previous.receiver !== transport)
+        return fail("A declared accessor cannot borrow a different receiver transport.");
       return { kind: "declared", execution: previous.execution };
     }
     const claim = chargeWork(account, 2 * request.definition.length) ?? admitArtifactIdentity(request.bindings, account);
@@ -245,11 +247,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
     const ready: DeclaredExecution = { request: placement.request, provided };
     declared.set(identity, kind === "getter" || kind === "setter"
-      ? { kind, execution: ready, placement, source: site, scope, guarantee }
+      ? { kind, receiver: typeof transport === "string" ? transport : fail("A declared accessor retains its selected receiver transport."),
+        execution: ready, placement, source: site, scope, guarantee }
       : kind === "iterator" ? { kind, execution: ready, placement, source: site, scope, guarantee,
-        application: transport !== null && "call" in transport ? transport : fail("An iterator retains its applied declared method.") }
+        application: typeof transport !== "string" && "call" in transport ? transport : fail("An iterator retains its applied declared method.") }
       : { kind, execution: ready, placement, source: site, scope, guarantee,
-        parameters: transport !== null && !("call" in transport) ? transport : fail("A selected declared call retains its actual parameters.") });
+        parameters: typeof transport !== "string" && !("call" in transport) ? transport : fail("A selected declared call retains its actual parameters.") });
     return { kind: "declared", execution: ready };
   };
 
@@ -723,7 +726,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           return absent();
       }
       if (endpoint.body === null) {
-        const target = retainDeclared(request, provided, signature, site, scope, item.tsonic, role, null);
+        const target = retainDeclared(request, provided, signature, site, scope, item.tsonic, role,
+          qualified.receiver === "static" ? "static" : "physical");
         if (target === null) return accountFailure(account) ?? absent();
         return { kind: "complete", value: target };
       }
@@ -770,7 +774,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
           memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
         operation.execution, body, at, loop, acquire, (role, request, signature, site, scope, method, application) => {
-          const target = retainDeclared(request, 0, signature, site, scope, method, typeof role === "string" ? "iterator" : "getter", application);
+          const target = typeof role === "string" ? retainDeclared(request, 0, signature, site, scope, method, "iterator",
+            application ?? fail("An iterator retains its applied declared method."))
+            : retainDeclared(request, 0, signature, site, scope, method, "getter", "physical");
           return target === null ? accountFailure(account) ?? fail("A declared iterator requires its selected entry.")
             : recordDispatch(at, role, target, signature);
         },

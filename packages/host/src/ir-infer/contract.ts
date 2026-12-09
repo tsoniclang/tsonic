@@ -4,7 +4,7 @@ import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarri
 import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeOverflowLaw, NativeShiftCountLaw, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedCatchClassView, CheckedClassQualifier, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 import type { HirSuspension } from "../ir-hir/contract.js";
 import type { HirIteratorRead } from "../ir-hir/contract.js";
@@ -636,11 +636,14 @@ export type OperationExecution =
   | { readonly kind: "suspension" }
   | { readonly kind: "invocation"; readonly writesStorage: boolean; readonly failure: FailureKind };
 
+export type AccessorReceiver = { readonly receiver: ReceiverAccess }
+  | { readonly receiver: "static"; readonly qualifier: CheckedClassQualifier };
+
 export type AccessLocation =
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
   | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
   | { readonly kind: "method"; readonly call: NodeRef }
-  | { readonly kind: "accessor"; readonly receiver: ReceiverAccess };
+  | ({ readonly kind: "accessor" } & AccessorReceiver);
 
 // The logical capture of one captured local. A captured location preserves its source location identity: the closure and
 // the creating body denote the same storage. A captured value is the value the binding holds at creation; when that value
@@ -1088,13 +1091,12 @@ export type AccessorArmRequest = AccessorRequestSite & (
   | { readonly result: IteratorResultSubject; readonly ordinal: number; readonly access: "read"; readonly role: "getter" }
 );
 
-export interface QualifiedAccessorArm {
+export type QualifiedAccessorArm = AccessorReceiver & {
   readonly selection: AccessorArmRequest;
-  readonly holding: ReceiverAccess;
   readonly endpoint: HirCallableEndpoint;
   readonly request: SignatureRequest;
   readonly unit: UnitRequest;
-}
+};
 
 export interface IteratorCallRequest {
   readonly occurrence: NodeRef;

@@ -1,4 +1,4 @@
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { className, ordinaryObjectRepresentation } from "./class-source.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { checkedDirectBase } from "./storage.js";
@@ -16,6 +16,13 @@ export const classQualifierTerminalOf: ClassQualifierTerminalOf = (expression, a
       current = current.right;
     } else return null;
   }
+};
+
+export const checkedClassQualifierOf: CheckedClassQualifierOf = (receiver, node, definition, read) => {
+  let sequenced = false;
+  const terminal = classQualifierTerminalOf(receiver, () => read.admit(1, 0), () => { sequenced = true; });
+  if (terminal === null || className(terminal, definition, read) !== true) return null;
+  return !read.admit(2, 1) ? null : { node, sequenceTerminal: sequenced ? terminal.id : null };
 };
 
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurrence, declaration, read) => {
@@ -68,10 +75,7 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
     if (modifiers[position]?.kind === "StaticKeyword") { staticMethod = true; break; }
   }
   if (!staticMethod) return null;
-  let sequenced = false;
-  const terminal = classQualifierTerminalOf(receiver, () => read.admit(1, 0), () => { sequenced = true; });
-  if (terminal === null || className(terminal, type.definition, read) !== true) return null;
-  return !read.admit(2, 1) ? null : { node, sequenceTerminal: sequenced ? terminal.id : null };
+  return checkedClassQualifierOf(receiver, node, type.definition, read);
 };
 
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {

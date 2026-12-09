@@ -446,6 +446,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       return fail("An accessor arm must belong to its actual pending member contribution.");
     const selected = pipelineWiring.decls.qualifyAccessorArm({
       declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,
+      bindingOf: inputs.inference.bindingOf,
       protectionOf: inputs.sources.formOfDeclaration,
     }, selection, paused.unit);
     if (selected.kind === "refused") return { way: "abandon", diagnostics: selected.diagnostics };

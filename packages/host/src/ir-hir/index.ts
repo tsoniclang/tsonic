@@ -12,8 +12,8 @@ import { prepareSyntaxArgumentList as argumentList } from "./control-slots.js";
 import type { CheckedResultLiteralOf, CheckedUnsafeScopeOf, CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
 import type { PrepareSyntaxCopy } from "./contract.js";
 import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
-import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
-import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
+import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import type { CheckedOrdinaryInstanceField } from "./contract.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedOrdinaryInstanceField as ordinaryInstanceField } from "./class-source.js";
@@ -77,6 +77,7 @@ export const checkedClassInterfaceSourcesOf: CheckedClassInterfaceSourcesOf = cl
 export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = interfaceFormal;
 export const checkedUnsafeScopeOf: CheckedUnsafeScopeOf = unsafeScope;
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = classCallQualifier;
+export const checkedClassQualifierOf: CheckedClassQualifierOf = classQualifier;
 export const checkedClassTestOf: CheckedClassTestOf = classTest;
 export const checkedCatchClassViewOf: CheckedCatchClassViewOf = catchClassView;
 export const classQualifierTerminalOf: ClassQualifierTerminalOf = qualifierTerminal;

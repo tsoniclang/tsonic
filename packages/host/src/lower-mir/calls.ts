@@ -1,14 +1,14 @@
 import { requirePresent } from "../diag/index.js";
 import type { LocalId } from "../ids/contract.js";
 import type { CallExpression, Expression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
-import { classQualifierTerminalOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
 import type { NativeResultLocation, Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
+import { classQualifierEffects, exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
@@ -104,7 +104,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   }
   const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
   const qualifier = application.receiver;
-  let effects: Expression<TypedPhase>[] | null = null;
+  let effects: readonly Expression<TypedPhase>[] | null = null;
   if (qualifier !== null) {
     const member = callee.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
       && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
@@ -125,13 +125,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       else lowering.work.push({ kind: "hold-call-operand", node: callee.expression }, { kind: "expression", node: callee.expression });
       return true;
     }
-    if (qualifier.sequenceTerminal !== null) {
-      effects = [];
-      const sequence = effects;
-      const terminal = classQualifierTerminalOf<TypedPhase>(callee.expression, () => true, operand => sequence.push(operand.left));
-      if (effects.length === 0 || terminal?.id !== qualifier.sequenceTerminal || terminal.tsonic.role !== "declaration-name-expression")
-        return callerDefect("a static method qualifier must retain its selected class name and evaluated prefix", node.origin);
-    }
+    if (qualifier.sequenceTerminal !== null) effects = classQualifierEffects(callee.expression, qualifier.sequenceTerminal);
   }
   if (directName && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
     const { advertised, api } = application.callee.decision;

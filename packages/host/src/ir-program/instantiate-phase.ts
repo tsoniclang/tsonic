@@ -7,7 +7,7 @@ import type {
   ConversionDecision, ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirIndirectCallee, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
 } from "../ir-tir/contract.js";
 import type {
-  CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
+  CapturedFact, CheckedClassQualifier, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
 } from "../ir-hir/contract.js";
 import type { ArtifactBindings, BindingVector, NativeSumInjection, TypeEvidence } from "../ir-types/contract.js";
 import type { TyId } from "../ids/contract.js";
@@ -120,6 +120,16 @@ function prepareMemberFields(scan: ProjectionInventory, value: MemberDecision, g
     const node = inventoryRecord(scan, 2);
     if (node !== null) return { kind: "refused", stop: node };
     selectedLocation = { kind: "method", call: { body: call.body, node: call.node } };
+  } else if (location.kind === "accessor") {
+    const read = inventoryFields(scan, 1);
+    if (read !== null) return { kind: "refused", stop: read };
+    if (location.receiver === "static") {
+      const header = inventoryRecord(scan, 1);
+      if (header !== null) return { kind: "refused", stop: header };
+      const qualifier = copyClassQualifier(scan, () => location.qualifier);
+      if ("kind" in qualifier) return qualifier;
+      selectedLocation = { kind: "accessor", receiver: "static", qualifier };
+    }
   }
   return { kind: "copied", value: rewrite => ({
     key, origins, selectedDeclarations, primary, location: selectedLocation, bindings: bindings.value(rewrite),
@@ -896,13 +906,26 @@ function prepareAccessorProof(scan: ProjectionInventory, value: AppliedAccessorA
     const { definition, endpoint: role, ordinal, bindings } = qualified.request;
     const actual = prepareArtifactBindings(scan, bindings);
     if (actual.kind === "refused") return actual;
-    const { selection, unit, holding } = qualified;
-    return { kind: "copied", value: rewrite => ({
-      signature, signatureId: rewrite.signature(signatureId), receiver: rewrite.type(receiver), origin,
-      qualified: { selection, unit, holding, endpoint: endpoint.value(rewrite),
-        request: { definition, endpoint: role, ordinal, bindings: actual.value(rewrite) } },
-    }) };
+    const { selection, unit, receiver: placement } = qualified;
+    const qualifier = placement === "static" ? copyClassQualifier(scan, () => qualified.qualifier) : null;
+    if (qualifier !== null && "kind" in qualifier) return qualifier;
+    return { kind: "copied", value: rewrite => {
+      const selected = endpoint.value(rewrite);
+      const request = { definition, endpoint: role, ordinal, bindings: actual.value(rewrite) };
+      return { signature, signatureId: rewrite.signature(signatureId), receiver: rewrite.type(receiver), origin,
+        qualified: placement !== "static" ? { selection, unit, receiver: placement, endpoint: selected, request }
+          : { selection, unit, receiver: "static", endpoint: selected, request,
+            qualifier: requirePresent(qualifier ?? undefined, { owner: "ir-program", query: null, origin: null,
+              message: "A static accessor must retain its actual qualifier." }) } };
+    } };
   });
+}
+
+function copyClassQualifier(scan: ProjectionInventory, read: () => CheckedClassQualifier): CheckedClassQualifier | { readonly kind: "refused"; readonly stop: InstantiationStop } {
+  const stop = inventoryRecord(scan, 2);
+  if (stop !== null) return { kind: "refused", stop };
+  const { node, sequenceTerminal } = read();
+  return { node, sequenceTerminal };
 }
 
 export function prepareAccessorEvidence(scan: ProjectionInventory, value: AppliedAccessorSelection): PreparedPhase<AppliedAccessorSelection> {

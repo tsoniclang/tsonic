@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, ReceiverAccess, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyDeclaration, SyntaxKind } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyDeclaration, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -151,7 +151,7 @@ export type ClassInterfaceOf = (deps: HeritageOfDeps, request: ClassInterfaceReq
 export interface NativePropertySource {
   readonly node: PropertyDeclaration<CheckedPhase>;
   readonly writable: boolean;
-  readonly holding: ReceiverAccess;
+  readonly receiver: ReceiverAccess | "static";
   readonly getter: HirCallableEndpoint | null;
   readonly setter: HirCallableEndpoint | null;
   readonly endpoint: (role: "getter" | "setter", unit: UnitRequest) => Result<HirCallableEndpoint>;
@@ -250,7 +250,9 @@ export interface MemberQualificationDeps<Marker> {
 export type AccessorQualification<Marker> = { readonly kind: "qualified"; readonly arm: QualifiedAccessorArm }
   | { readonly kind: "protected"; readonly marker: Marker };
 
-export type QualifyAccessorArm = <Marker>(deps: MemberQualificationDeps<Marker>, request: AccessorArmRequest, unit: UnitRequest) =>
+export interface AccessorQualificationDeps<Marker> extends MemberQualificationDeps<Marker>, HirBindingViews {}
+
+export type QualifyAccessorArm = <Marker>(deps: AccessorQualificationDeps<Marker>, request: AccessorArmRequest, unit: UnitRequest) =>
   Result<AccessorQualification<Marker>>;
 
 export type IteratorCallQualification<Marker> = { readonly kind: "qualified"; readonly call: QualifiedIteratorCall }

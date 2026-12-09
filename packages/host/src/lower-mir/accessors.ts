@@ -8,11 +8,11 @@ import { unwindToHandler } from "./bindings.js";
 import { enterShortCircuit } from "./control.js";
 import type { AccessorWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, failure, siteOf, workNode } from "./model.js";
-import { held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { classQualifierEffects, held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { enterBlock, newBlock, terminate } from "./state.js";
 
 function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection,
-  role: "getter" | "setter", receiver: PlaceId, arguments_: readonly MirCallArgument[], destination: PlaceId | null,
+  role: "getter" | "setter", receiver: PlaceId | null, arguments_: readonly MirCallArgument[], destination: PlaceId | null,
   continuation: NodeHeader): boolean {
   const application = member[role];
   const endpoint = member.decision[role];
@@ -23,9 +23,33 @@ function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSele
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
   terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
-    callee: { kind: "accessor", role, endpoint, application }, receiver: { kind: "place", place: receiver },
+    callee: { kind: "accessor", role, endpoint, application }, receiver: receiver === null ? null : { kind: "place", place: receiver },
     arguments: arguments_, destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
+  return true;
+}
+
+export function enterAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection, write: AccessorWrite | null): boolean {
+  const location = member.decision.location;
+  if (location.kind !== "accessor") return callerDefect("an accessor must retain its reached member decision", node.origin);
+  if (location.receiver !== "static") {
+    lowering.work.push({ kind: "accessor-receiver", node, member, write }, { kind: "expression", node: node.expression });
+    return true;
+  }
+  const { qualifier } = location;
+  if (qualifier.node !== node.expression.id) return callerDefect("a static accessor needs its selected class qualifier", node.origin);
+  lowering.work.push({ kind: "accessor-apply", node, member, write, receiver: null });
+  if (node.kind === "ElementAccessExpression") {
+    const key = node.argumentExpression;
+    lowering.work.push({ kind: "discard", node: key, read: null }, { kind: "expression", node: key });
+  }
+  if (qualifier.sequenceTerminal !== null) {
+    const effects = classQualifierEffects(node.expression, qualifier.sequenceTerminal);
+    for (let position = effects.length - 1; position >= 0; position -= 1) {
+      const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
+      lowering.work.push({ kind: "discard", node: operand, read: null }, { kind: "expression", node: operand });
+    }
+  }
   return true;
 }
 
@@ -47,7 +71,7 @@ export function finishAccessorReceiver(lowering: Lowering, pending: Extract<Work
 }
 
 export function applyAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection, write: AccessorWrite | null,
-  receiver: PlaceId): boolean {
+  receiver: PlaceId | null): boolean {
   const site = siteOf(lowering.body, node);
   if (write === null) {
     const next = requirePresent(lowering.work.at(-1), failure("a getter has no consumer", node.origin));

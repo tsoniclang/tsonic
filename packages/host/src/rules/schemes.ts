@@ -545,7 +545,9 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
     selectedDeclarations: getter !== null && setter !== null && primary.declaration !== setter.qualified.endpoint.declaration
       ? [primary.declaration, setter.qualified.endpoint.declaration] : [primary.declaration],
     primary: primary.declaration, bindings: bindings.bindings, read, write, getter: getter?.qualified.endpoint ?? null,
-    setter: setter?.qualified.endpoint ?? null, location: { kind: "accessor", receiver: arm.qualified.holding } };
+    setter: setter?.qualified.endpoint ?? null, location: qualified.receiver === "static"
+      ? { kind: "accessor", receiver: "static", qualifier: qualified.qualifier }
+      : { kind: "accessor", receiver: qualified.receiver } };
   return { kind: "done", value: ok({ kind: "accessor", accessors: { getter, setter }, value: {
     bounds: variable === null ? [] : [bound(destination.key, variable, "producer",
       { value: resultEvidence(deps, valueType, destination.occurrence, []), error: null })],

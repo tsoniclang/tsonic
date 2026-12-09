@@ -825,7 +825,8 @@ test("accessor qualification keeps the actual getter and setter independent at t
   ]) {
     const selection = { occurrence, operand, receiver, access, role, key: original.key, origins: own, origin: member.origin };
     const open = (work, opened, protectionOf = () => null) => ({
-      declarations: declarations(work), protectionOf, declarationSourceOf: source.checked.declarationSourceOf, nodeOf: reference => {
+      declarations: declarations(work), protectionOf, bindingOf: () => assert.fail("An instance accessor cannot resolve a static qualifier"),
+      declarationSourceOf: source.checked.declarationSourceOf, nodeOf: reference => {
         opened.push(reference.value.node);
         return source.checked.nodeOf(reference);
       },

@@ -4224,12 +4224,17 @@ export type CheckedClassInterfaceSourcesOf = <Stop extends object>(
     readonly visit: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Stop | null;
   },
 ) => Stop | null;
-export interface CheckedClassCallQualifier {
+export interface CheckedClassQualifier {
   readonly node: NodeId;
   readonly sequenceTerminal: NodeId | null;
 }
+export interface CheckedClassQualifierRead extends HirBindingViews {
+  readonly admit: (work: number, records: number) => boolean;
+}
+export type CheckedClassQualifierOf = (receiver: Expression<CheckedPhase>, node: NodeId, definition: DefId,
+  read: CheckedClassQualifierRead) => CheckedClassQualifier | null;
 export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
-  read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
+  read: CheckedSourceTypeRead) => CheckedClassQualifier | null;
 export interface CheckedClassTest {
   readonly operand: NodeId;
   readonly qualifier: NodeId;

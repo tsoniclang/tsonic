@@ -1,13 +1,24 @@
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { BlockId, LocalId, PlaceId, TyId } from "../ids/contract.js";
+import type { BlockId, LocalId, NodeId, PlaceId, TyId } from "../ids/contract.js";
+import type { Expression } from "../ir-hir/contract.js";
+import { classQualifierTerminalOf } from "../ir-hir/index.js";
 import type { MirOperand, MirSite, MirStatement } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
+import type { TypedPhase } from "../ir-tir/contract.js";
 import type { NativeResultLocation } from "../ir-types/contract.js";
 import type { DiscardRead, Evaluated, Lowering } from "./model.js";
-import { failure } from "./model.js";
+import { callerDefect, failure } from "./model.js";
 import type { ReadAnchor } from "./state.js";
 import { emitAtRead, emitBeforeTerminator, emitStatement, markCatchBindingChanged, markRead, newLocal, newPlace, placeOfLocal } from "./state.js";
+
+export function classQualifierEffects(expression: Expression<TypedPhase>, terminal: NodeId): readonly Expression<TypedPhase>[] {
+  const effects: Expression<TypedPhase>[] = [];
+  const name = classQualifierTerminalOf<TypedPhase>(expression, () => true, operand => effects.push(operand.left));
+  if (effects.length === 0 || name?.id !== terminal || name.tsonic.role !== "declaration-name-expression")
+    return callerDefect("a static qualifier must retain its selected class name and evaluated prefix", expression.origin);
+  return effects;
+}
 
 /** Pushes an evaluated operand; one read in place from a handed-out local is also exposed. */
 export function pushOperand(lowering: Lowering, evaluated: Evaluated): void {

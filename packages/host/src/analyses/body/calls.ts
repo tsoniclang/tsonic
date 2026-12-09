@@ -179,9 +179,9 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 }
 
 export function hasPhysicalReceiver(operation: Call): boolean {
-  return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "accessor" || operation.callee.kind === "iterator"
+  return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "iterator"
     || operation.callee.kind === "direct" && operation.callee.resolution.activation === null && operation.receiver !== null
-    || operation.callee.kind === "body" && operation.receiver !== null;
+    || (operation.callee.kind === "body" || operation.callee.kind === "accessor") && operation.receiver !== null;
 }
 
 function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary: TirIndirectCallee["decision"],

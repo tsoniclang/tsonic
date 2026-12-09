@@ -15,7 +15,7 @@ import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import { checkedSourceViews } from "./checked-inputs.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
-import { nativePropertySource, providerInstanceMembers } from "./provider-members.js";
+import { nativePropertySource, providerStorageMembers } from "./provider-members.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -568,7 +568,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       if (source.kind === "PropertyDeclaration" && row.identity.signatureId === null && row.identity.memberId !== null) {
         const unit = { query: "checkedNativeMembers", key: document.module };
         if (members === null) {
-          const inventory = providerInstanceMembers(model, typeWork);
+          const inventory = providerStorageMembers(model, typeWork);
           if ("kind" in inventory) return refuseTypeConstruction(typeWork, inventory, source.origin, unit);
           members = inventory;
         }
@@ -590,7 +590,8 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
           nativeProperties ??= new Map();
           if (nativeProperties.has(definition)) return fail("An admitted native property has one actual qualified provider declaration.");
           propertyTypes ??= { types, work: typeWork };
-          nativeProperties.set(definition, nativePropertySource(propertyTypes, definition, source, row.identity, !member.readonly, nominal.holding));
+          nativeProperties.set(definition, nativePropertySource(propertyTypes, definition, source, row.identity, !member.readonly,
+            member.static ? "static" : nominal.holding));
           continue;
         }
         const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeFields === null ? 2 : 1);

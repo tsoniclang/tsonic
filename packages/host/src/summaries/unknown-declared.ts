@@ -48,12 +48,14 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     argumentsOrigins.push({ kind: "provided", origins: origin });
     return null;
   };
-  if (deps.signature.receiver !== null || deps.transport.kind !== "ordinary") {
+  const transport = deps.transport;
+  const physicalReceiver = transport.kind === "getter" || transport.kind === "setter" ? transport.receiver === "physical"
+    : deps.signature.receiver !== null || transport.kind !== "ordinary";
+  if (physicalReceiver) {
     const row = formal("receiver", 0);
     if (typeof row !== "number") return row;
     receiver = row;
   }
-  const transport = deps.transport;
   if (transport.kind === "setter") {
     const stop = provide(0);
     if (stop !== null) return stop;

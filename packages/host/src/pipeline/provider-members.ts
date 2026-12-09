@@ -1,12 +1,12 @@
 import type { LibraryMember, LibraryModuleModel } from "../libraries/contract.js";
-import type { ReceiverAccess, TypeGraphDeps, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
+import type { TypeGraphDeps, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internTypeGraph, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { DefId, LibraryExportIdentity } from "../ids/contract.js";
 import { tyId } from "../ids/index.js";
 import type { CheckedPhase, HirCallableEndpoint, PropertyDeclaration } from "../ir-hir/contract.js";
 import type { NativePropertySource } from "../decls/contract.js";
 
-export function providerInstanceMembers(model: LibraryModuleModel, work: TypePublicationWork):
+export function providerStorageMembers(model: LibraryModuleModel, work: TypePublicationWork):
   ReadonlyMap<string, ReadonlyMap<string, LibraryMember>> | TypePublicationStop {
   const setup = admitTypePublicationStep(work, 1, 1);
   if (setup !== null) return setup;
@@ -21,7 +21,7 @@ export function providerInstanceMembers(model: LibraryModuleModel, work: TypePub
       const read = admitTypePublicationStep(work);
       if (read !== null) return read;
       const member = declaration.members[position];
-      if (member === undefined || member.static || member.kind !== "field" && member.kind !== "property") continue;
+      if (member === undefined || member.kind !== "property" && (member.kind !== "field" || member.static)) continue;
       const retained = admitTypePublicationStep(work, member.id.length + (members === null ? 1 + declaration.id.length : 0),
         members === null ? 3 : 1);
       if (retained !== null) return retained;
@@ -36,9 +36,9 @@ export function providerInstanceMembers(model: LibraryModuleModel, work: TypePub
 }
 
 export function nativePropertySource(deps: TypeGraphDeps, definition: DefId, node: PropertyDeclaration<CheckedPhase>,
-  provider: LibraryExportIdentity, writable: boolean, holding: ReceiverAccess): NativePropertySource & { readonly provider: LibraryExportIdentity } {
+  provider: LibraryExportIdentity, writable: boolean, receiver: NativePropertySource["receiver"]): NativePropertySource & { readonly provider: LibraryExportIdentity } {
   const property: NativePropertySource & { readonly provider: LibraryExportIdentity; getter: HirCallableEndpoint | null; setter: HirCallableEndpoint | null } = {
-    node, provider, writable, holding, getter: null, setter: null,
+    node, provider, writable, receiver, getter: null, setter: null,
     endpoint(role, unit) {
       const entered = admitTypePublicationStep(deps.work);
       if (entered !== null) return refuseTypeConstruction(deps.work, entered, node.origin, unit);

@@ -17,7 +17,7 @@ import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPl
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endIterator, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishReturn, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, enterNativeConstruction, finishCall, finishCallSpread, beginCallRest, holdCallOperand } from "./calls.js";
-import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
+import { applyAccessor, enterAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { enterSuspension, finishSuspension } from "./suspension.js";
 import { writeInvocation, writeOperation } from "./operations.js";
@@ -791,9 +791,7 @@ function update(lowering: Lowering, node: NodeHeader, operand: Expression<TypedP
         { operation: "update", node, value: payload, calculation, postfix });
     if (leaf.questionDotToken !== null) return callerDefect("an accessor update cannot have an optional target", leaf.origin);
     value(lowering, payload, node);
-    lowering.work.push({ kind: "accessor-receiver", node: leaf, member,
-      write: { kind: "update", node, calculation, postfix } }, { kind: "expression", node: leaf.expression });
-    return true;
+    return enterAccessor(lowering, leaf, member, { kind: "update", node, calculation, postfix });
   }
   const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
   if (target?.role !== "assignment-target" || target.access.kind !== "read-write"
@@ -863,9 +861,7 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
     const location = member.decision.location;
     if (location.kind === "accessor" && target.questionDotToken === null) {
       value(lowering, payload, node);
-      lowering.work.push({ kind: "accessor-receiver", node: target, member, write: { kind: "assignment", node, calculation,
-        conditional: selection !== null } }, { kind: "expression", node: target.expression });
-      return true;
+      return enterAccessor(lowering, target, member, { kind: "assignment", node, calculation, conditional: selection !== null });
     }
     return enterFieldWrite(lowering, target, member, payload.storage, selected.access.kind === "read-write" ? read : null,
       { operation: "assignment", node, read, value: payload, conditional: selection !== null, calculation });
@@ -1001,8 +997,7 @@ function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<Typ
   const access = member.decision.location;
   if (access.kind === "accessor") {
     value(lowering, payload, node);
-    lowering.work.push({ kind: "accessor-receiver", node, member, write: null }, { kind: "expression", node: node.expression });
-    return true;
+    return enterAccessor(lowering, node, member, null);
   }
   if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
   if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);

@@ -73,6 +73,7 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
   if (transport.kind === "getter" || transport.kind === "setter") {
     const role = transport.kind;
     if (signature.kind !== "call" || input.execution.request.endpoint !== "api-signature"
+      || transport.receiver === "static" && signature.receiver !== null
       || provided !== (role === "getter" ? 0 : 1) || signature.parameters.length !== provided)
       throw new TypeError("A declared accessor uses its exact selected role and provided arity");
     if (role === "setter") {
