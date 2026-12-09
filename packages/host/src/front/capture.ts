@@ -466,7 +466,7 @@ type CallCore = MarkerApplication
   | { readonly role: "provider"; readonly receipt: RawProviderDeclaration; readonly safety: RawSafety | undefined }
   | { readonly role: "layout-construction"; readonly capture: RawLayoutConstruction; readonly provider: RawProviderDeclaration | undefined }
   | { readonly role: "layout-query"; readonly capture: RawLayoutQuery; readonly provider: RawProviderDeclaration | undefined }
-  | "ordinary";
+  | "ordinary" | "base-initialization";
 
 type LayoutRole =
   | { readonly kind: "construction"; readonly construction: "value" | "array" | "field" }
@@ -4454,12 +4454,20 @@ function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean
   };
 }
 
-function sourceClassRepresentation(scope: CaptureScope, kind: string, node: NodeId): boolean {
+function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: NodeId, annotation: RawTypeId | null): boolean {
   if (kind === "KindClassDeclaration" || kind === "KindClassExpression" || kind === "KindConstructor"
-    || kind === "KindPropertyDeclaration") return true;
-  if (kind !== "KindParameter" || !admit(scope, "edges")) return false;
-  const parameter = scope.syntaxOf(node);
-  return parameter?.kind === "Parameter" && parameter.parent !== null && scope.syntaxOf(parameter.parent)?.kind === "Constructor";
+    || kind === "KindPropertyDeclaration" || kind === "KindInterfaceDeclaration") return true;
+  if (kind !== "KindParameter" && annotation === null) return false;
+  if (!admit(scope, "edges")) return false;
+  if (annotation !== null) {
+    const form = scope.tables.types[annotation]?.form;
+    if (form?.kind !== "available" || (form.value.kind !== "declared" || form.value.facet !== "instance")
+      && form.value.kind !== "merged-interface-dependency" || form.value.nativeArrayReadonly !== null) return false;
+  }
+  const source = scope.syntaxOf(node);
+  if (source === undefined || source.parent === null) return false;
+  const parent = scope.syntaxOf(source.parent);
+  return source.kind === "Parameter" ? parent?.kind === "Constructor" : parent?.kind === "Parameter" && parent.type === source;
 }
 
 function capturedPointerType(scope: CaptureScope, node: Node): RawFact<RawPointerType | null> | null {
@@ -4534,7 +4542,8 @@ function capturedMarkers(scope: CaptureScope, node: Node, occurrence: NodeId): R
   let application: RawMarkers["application"] = available(null);
   if ((structure !== undefined || field !== undefined || defaultValue !== undefined) && scope.checked.ast.kindName(node) === "KindCallExpression") {
     const selected = scope.callCore.get(occurrence);
-    const marker = selected !== "ordinary" && selected?.role === "target-default" ? selected.application : selected;
+    const marker = selected === "base-initialization" ? undefined
+      : selected !== "ordinary" && selected?.role === "target-default" ? selected.application : selected;
     application = marker !== undefined && marker !== "ordinary" && (marker.role === "struct" && structure !== undefined
       || marker.role === "field" && field !== undefined || marker.role === "default-value" && defaultValue !== undefined)
       ? available(marker) : { kind: "unavailable", reason: "incomplete-association", causes: [] };
@@ -7539,7 +7548,12 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (scope.meter.refusal !== null) return null;
   const completed = scope.tables.signatures[signature];
   if (completed === undefined) return throwInvariant(invariant("A selected call has no completed captured signature."));
-  if (!scope.emptyCoreInventory) {
+  if (rawApplication.kind === "base-initialization") {
+    if (!scope.emptyObservationInventory) {
+      if (!admit(scope, "facts")) return null;
+      scope.callCore.set(invocation.node, "base-initialization");
+    }
+  } else if (!scope.emptyCoreInventory) {
     const layout = layoutRole(scope.checked.sourceFacts.getFact(node, sourceMarkerFactKey));
     const marker = scope.checked.sourceFacts.getFact(application.callee.expression, sourceMarkerFactKey);
     const pointer = typedPointerRole(marker);
@@ -7653,10 +7667,12 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
               }
             } else {
               let ordinaryCallable = scope.checked.ast.body(callable) !== undefined;
-              if (!ordinaryCallable && application.receiver === undefined) {
+              if (!ordinaryCallable && (application.receiver === undefined || rawApplication.receiverBindings.kind === "interface")) {
                 if (!admit(scope, "edges")) return null;
                 const kind = scope.checked.ast.kindName(callable);
-                ordinaryCallable = kind === "KindFunctionType" || kind === "KindCallSignature";
+                ordinaryCallable = application.receiver === undefined
+                  ? kind === "KindFunctionType" || kind === "KindCallSignature"
+                  : kind === "KindMethodSignature";
               }
               if (ordinaryCallable) {
                 if (!admit(scope, "facts")) return null;
@@ -8745,6 +8761,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const providerDeclarations: RawProviderDeclaration[] = [];
   const dataLayouts: RawDataLayout[] = [];
   let unmarked: RawFact<RawMarkers> | null = null;
+  let nextAnnotation = 0;
+  const recordStorage = !scope.emptyApplicationProviders && scope.closedCheckerExtensions && input.origin.kind === "snapshot";
   for (const [node, id] of ownNodes) {
     if (own.numbering.excluded?.has(node) === true) continue;
     if (!admit(scope, "facts")) break;
@@ -8758,12 +8776,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     }
     const markers = capturedMarkers(scope, node, id);
     if (markers === null) break;
-    const application = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
-    const noObservation = kind !== "KindCallExpression" || application !== "ordinary" && application?.role === "layout-construction"
+    const callCore = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
+    const application = callCore === "base-initialization" ? undefined : callCore;
+    const noObservation = kind !== "KindCallExpression" || callCore === "base-initialization"
+      || application !== "ordinary" && application?.role === "layout-construction"
       || scope.closedApplicationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
-    const ownRepresentation = !scope.emptyApplicationProviders && scope.closedCheckerExtensions && input.origin.kind === "snapshot"
-      && sourceClassRepresentation(scope, kind, id);
+    const annotation = recordStorage ? annotations[nextAnnotation] : undefined;
+    if (annotation?.node === id) nextAnnotation += 1;
+    const ownRepresentation = recordStorage && sourceStorageRepresentation(scope, kind, id, annotation?.node === id ? annotation.type : null);
     if (scope.meter.refusal !== null) break;
     let markerCapture: RawFact<RawMarkers>;
     if (markers !== undefined) markerCapture = available(markers);

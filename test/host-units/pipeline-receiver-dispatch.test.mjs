@@ -135,6 +135,72 @@ export function run(flag:boolean):boolean { return new Box(${arguments_}).read()
   }
 });
 
+test("a selected base initializer is not a layout observation in a provider profile", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  const raw = create(`
+class Base { constructor(readonly flag:boolean) {} }
+class Derived extends Base {
+  constructor(flag:boolean) { super(!flag); }
+  read():boolean { return !this.flag; }
+}
+export function run(flag:boolean):boolean { return new Derived(flag).read(); }`);
+  const snapshot = { ...raw.snapshot, contributions: { ...raw.snapshot.contributions,
+    externalEntries: [{ module: raw.snapshot.entryPoint, name: "run" }] } };
+  const input = { ...raw, snapshot };
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+  const derived = source.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name?.text === "Derived");
+  const constructor = derived.members.nodes.find(node => node.kind === "Constructor");
+  const call = constructor.body.statements.nodes[0].expression;
+  assert.equal(call.tsonic.application.value.kind, "base-initialization");
+  assert.deepEqual(call.tsonic.observation, { kind: "available", value: null });
+  assert.equal(call.tsonic.core.provider.kind, "unavailable");
+  const chapter = program.value.modules.find(row => row.module === snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === constructor.tsonic.definition);
+  assert.equal(body.layoutValues, null);
+  const transfers = body.mir.blocks.filter(row => row.terminator.kind === "call" && row.terminator.callee.kind === "construction");
+  assert.equal(transfers.length, 1);
+  assert.equal(transfers[0].terminator.tir.node, call.id);
+});
+
+test("a registered provider does not replace an authored interface dispatch", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  const raw = create(`
+interface View { read():boolean; }
+class First implements View { constructor(readonly flag:boolean) {} read():boolean { return this.flag; } }
+class Second implements View { constructor(readonly flag:boolean) {} read():boolean { return !this.flag; } }
+function through(value:View):boolean { return value.read(); }
+export function run(flag:boolean):boolean { return through(new First(flag)) !== through(new Second(flag)); }`);
+  const snapshot = { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" },
+    contributions: { ...raw.snapshot.contributions,
+      externalEntries: [{ module: raw.snapshot.entryPoint, name: "run" }] } };
+  const input = { ...raw, snapshot };
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+  const view = source.tree.statements.nodes.find(node => node.kind === "InterfaceDeclaration" && node.name.text === "View");
+  const through = source.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === "through");
+  const formalType = through.parameters.nodes[0].type;
+  for (const represented of [view, formalType]) {
+    assert.deepEqual(represented.tsonic.core.provider, { kind: "available", value: null });
+    assert.equal(represented.tsonic.core.markers.kind, "available");
+  }
+  const call = through.body.statements.nodes[0].expression;
+  assert.deepEqual(call.tsonic.core.provider, { kind: "available", value: null });
+  const chapter = program.value.modules.find(row => row.module === snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === through.tsonic.definition);
+  const dispatch = body.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "virtual");
+  assert.equal(dispatch.terminator.tir.node, call.id);
+  assert.equal(dispatch.terminator.callee.slot.decision.advertised.declaration, view.members.nodes[0].tsonic.definition);
+});
+
 test("two concrete arguments reach different implementations through one physical interface formal", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `
