@@ -2897,34 +2897,38 @@ function deferredAliasApplication(scope: CaptureScope, type: Type, parent: RawCo
       if (actual?.type !== type || actual.causes.length !== 0) return null;
     }
   }
+  const parameters = ast.typeParameters(owner);
+  const annotations = reference?.TypeArguments?.Nodes;
+  const explicitConditional = answer !== undefined && annotations?.length === parameters.length;
   let native = answer?.application ?? retained?.bindings ?? null;
-  if (forwarding === null && (reference === undefined || native === null)) {
+  if (forwarding === null && !explicitConditional && (reference === undefined || native === null)) {
     if (!admit(scope, "edges")) return null;
     const actual = retained ?? nativeAliasApplication(scope, type, scope.shape.acquireTypeAliasApplication);
     if (scope.meter.refusal !== null) return null;
     if (actual?.result !== type || actual.declaration !== owner || actual.typeNode !== definition) return null;
     native = actual.bindings;
   }
-  const parameters = ast.typeParameters(owner);
-  if ((forwarding?.arguments.length ?? native?.length) !== parameters.length) return null;
+  if (!explicitConditional && (forwarding?.arguments.length ?? native?.length) !== parameters.length) return null;
   const declaration = referenceTo(scope, scope.program, owner);
   if (scope.meter.refusal !== null) return null;
   if (declaration === null) return throwInvariant(invariant("An open alias must retain its actual admitted declaration."));
   const arguments_: RawTypeId[] = [];
-  const annotations = reference?.TypeArguments?.Nodes;
   for (let index = 0; index < parameters.length; ++index) {
     if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
     const row = native?.[index];
     const authoredInput = forwarding?.arguments[index];
-    const argument = authoredInput?.argument ?? row?.argument;
-    if (argument === undefined || authoredInput === undefined && (row === undefined || row.declaration !== parameters[index]))
-      return throwInvariant(invariant("An open alias application must pair its actual ordered formal declarations."));
     const source = authoredInput?.source ?? annotations?.[index];
+    const formal = parameters[index];
+    if (authoredInput === undefined && (formal === undefined || (row === undefined ? !explicitConditional : row.declaration !== formal)))
+      return throwInvariant(invariant("An open alias application must pair its actual ordered formal declarations."));
+    let argument = authoredInput?.argument ?? row?.argument;
     if (source !== undefined && authoredInput === undefined) {
       const actual = sourceType(scope, { kind: "annotation", node: source });
       if (scope.meter.refusal !== null) return null;
-      if (actual?.type !== argument || actual.causes.length !== 0) return null;
+      if (actual === undefined || actual.causes.length !== 0 || argument !== undefined && actual.type !== argument) return null;
+      if (explicitConditional) argument = actual.type;
     }
+    if (argument === undefined) return throwInvariant(invariant("An open alias application must retain its actual argument."));
     const step: RawComponentStep = { kind: "argument-place", index };
     let captured: RawTypeId | null;
     if (source === undefined) captured = selectedOperand(scope, parent, argument, step);
