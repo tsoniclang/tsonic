@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { ForOfStatement, Identifier, NonNullExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
+import type { ForOfStatement, Identifier, NewExpression, NonNullExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -41,7 +41,7 @@ type HeldProjection = { readonly holder: LocalId } &
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
 type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase>
-  | ForOfStatement<TypedPhase>;
+  | ForOfStatement<TypedPhase> | NewExpression<TypedPhase>;
 
 function sameReceiver(previous: ReceiverProducer, current: ReceiverProducer): boolean {
   if (previous === current) return true;
@@ -605,6 +605,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         ? receiver : resolution.local
       : receiver.kind === "NonNullExpression" && !("role" in receiver.tsonic) && receiver.tsonic.narrowing?.kind === "narrowed" ? receiver
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
+      : receiver.kind === "NewExpression" && "classConstruction" in receiver.tsonic
+        && receiver.tsonic.classConstruction.decision.execution.kind === "allocation" ? receiver
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
         ? receiver : null;
     const holderBase = mir.places[base.place]?.base;
@@ -677,7 +679,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           : { holder: id, kind: "index", constant, value: "origin-free-product", absentSlots: product.absentSlots });
     }
     holders.set(holder.id, receiverSource);
-    hasResult ||= typeof receiverSource === "number" || iteratorReceiver !== null;
+    hasResult ||= typeof receiverSource === "number" || iteratorReceiver !== null || receiver?.kind === "NewExpression";
     references.add(holder.id);
   }
   if (inlineCount !== 0 && inlineCount === projections.length && views === null)
@@ -905,7 +907,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const operand = statement.value.kind === "use" ? statement.value.operand : null;
       const sourcePlace = operand?.kind === "place" ? mir.places[operand.place]?.base : undefined;
       const sourceLocal = sourcePlace?.kind === "local" ? mir.locals[sourcePlace.local] : undefined;
-      if (assigned.has(target.local) || typeof expected === "number" || "kind" in expected && expected.kind === "ForOfStatement")
+      if (assigned.has(target.local) || typeof expected === "number" || "kind" in expected
+        && (expected.kind === "ForOfStatement" || expected.kind === "NewExpression"))
         return bodyFrontier("A held reference retains only one actual selected producer.");
       if ("kind" in expected) {
         const paid = chargeWork(account, 3);
@@ -943,12 +946,18 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       return bodyFrontier("A saved optional field value cannot be replaced by a call result.");
     const expected = holders.get(destination.local);
     if (expected === undefined) continue;
-    if (terminator.kind !== "call" || terminator.tir.body !== tir.body || assigned.has(destination.local))
-      return bodyFrontier("A selected held reference retains only its actual evaluated call destination.");
-    if (typeof expected === "number" ? terminator.tir.node !== expected
+    if (terminator.tir.body !== tir.body || assigned.has(destination.local))
+      return bodyFrontier("A selected held reference retains only its actual evaluated destination.");
+    if (typeof expected !== "number" && "kind" in expected && expected.kind === "NewExpression") {
+      const read = chargeWork(account, 3);
+      if (read !== null) return read;
+      if (terminator.kind !== "class-allocate" || terminator.tir.node !== expected.id ||
+        !("classConstruction" in expected.tsonic) || expected.tsonic.classConstruction.receiver.storage !== mir.locals[destination.local]?.storage)
+        return bodyFrontier("A held allocation retains its selected instance in its actual destination.");
+    } else if (terminator.kind !== "call" || (typeof expected === "number" ? terminator.tir.node !== expected
       : !("kind" in expected) || expected.kind !== "ForOfStatement" || expected.tsonic.role !== "iterator"
         || terminator.tir.node !== expected.id || terminator.callee.kind !== "iterator" || terminator.callee.role !== "next"
-        || terminator.callee.selection !== expected.tsonic.calls.next)
+        || terminator.callee.selection !== expected.tsonic.calls.next))
       return bodyFrontier("A selected held reference retains only its actual evaluated call destination.");
     const retained = chargeResultEntries(account, 1);
     if (retained !== null) return retained;
@@ -964,7 +973,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   if (retained !== null) return retained;
   return { kind: "complete", value: { needsReferenceEffects: places.size !== inlineCount, references, resultOf: hasResult ? local => {
     const actual = holders.get(local);
-    return typeof actual === "number" ? actual : actual !== undefined && "kind" in actual && actual.kind === "ForOfStatement" ? actual.id : null;
+    return typeof actual === "number" ? actual : actual !== undefined && "kind" in actual
+      && (actual.kind === "ForOfStatement" || actual.kind === "NewExpression") ? actual.id : null;
   } : null, places, includesAbsence, optionalValues, refined, saved, copies, caught, writtenHolding: !hasWriteOnly ? null : (place, member, storage) => {
     const read = chargeWork(account, 4);
     if (read !== null) return read;

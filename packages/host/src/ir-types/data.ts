@@ -426,7 +426,7 @@ export type SourceObjectHolding = {
 } & (
   | { readonly kind: "local"; readonly local: LocalRef }
   | { readonly kind: "class-receiver"; readonly at: NodeRef }
-  | { readonly kind: "call-result"; readonly at: NodeRef; readonly call: NodeRef }
+  | { readonly kind: "application-result"; readonly at: NodeRef }
 );
 
 export type SourceObjectField = SourceObjectHolding & {

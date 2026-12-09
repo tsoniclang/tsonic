@@ -1137,6 +1137,44 @@ test("an inferred immutable allocation supplies its own checked field holding", 
   }
 });
 
+test("a field on a parenthesized allocation uses its own qualified construction and declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Cell { constructor(readonly value:boolean) {} }
+    class Peer { constructor(readonly value:boolean) {} }
+    export function first(flag:boolean):boolean { return (new Cell(flag)).value; }
+    export function second(flag:boolean):boolean { return (new Peer(flag)).value; }
+  `, ["first", "second"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [cell, peer, first, second] = module.tree.statements.nodes;
+  const body = checked.bodies.get(first.tsonic.body);
+  const access = body.root.statements.nodes[0].expression;
+  const other = checked.bodies.get(second.tsonic.body).root.statements.nodes[0].expression;
+  const allocation = access.expression.expression;
+  const readers = { bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, bindingOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)),
+    typeOf: type => fixture.types.readType(types, type), admit: () => true };
+  const selected = fixture.hir.checkedSourceObjectFieldsOf(body, readers).field(access);
+  assert.equal(selected.field, module.items.find(row => row.node === cell.members.nodes[0].parameters.nodes[0].id).definition);
+  assert.equal(selected.kind, "application-result");
+  assert.deepEqual(selected.at, { body: body.body, node: access.expression.id });
+  assert.equal(selected.declaration, cell.tsonic.definition);
+  assert.equal(selected.receiver, allocation.tsonic.application.value.selection.instance);
+  for (const opposite of [
+    { nodeOf: at => at.kind === "body" && at.value.body === body.body && at.value.node === allocation.id
+      ? other.expression.expression : checked.nodeOf(at) },
+    { itemOf: definition => definition === cell.tsonic.definition ? peer : readers.itemOf(definition) },
+  ]) {
+    const fields = fixture.hir.checkedSourceObjectFieldsOf(body, { ...readers, ...opposite });
+    assert.equal(fields.field(access), null);
+    assert.equal(fields.ready(access.id), null);
+  }
+});
+
 test("checked class field access retains the native primitive of its actual declaration", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

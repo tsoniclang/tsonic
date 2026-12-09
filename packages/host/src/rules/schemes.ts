@@ -796,7 +796,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
       && receiverEvidence.component.value.node === field.at.node;
   let actual = false;
   if (held && field !== undefined) {
-    if (field.kind === "call-result") {
+    if (field.kind === "application-result") {
       const paid = admitTypePublicationStep(work.typeWork, 2);
       if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
       const source = receiverEvidence.component;

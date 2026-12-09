@@ -7650,6 +7650,12 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
             ? { role: "target-default", application: selectedMarker, provider: provider ?? null } : selectedMarker);
         }
       }
+    } else if (marker === undefined && rawApplication.kind === "construct" && scope.closedApplicationRoles && rawApplication.classOwner !== null) {
+      if (!admit(scope, "edges")) return null;
+      if (snapshotDeclaration(scope.program, rawApplication.classOwner)) {
+        if (!admit(scope, "facts")) return null;
+        scope.callCore.set(invocation.node, "ordinary");
+      }
     } else if (marker === undefined && rawApplication.kind === "call") {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
@@ -8781,7 +8787,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     }
     const markers = capturedMarkers(scope, node, id);
     if (markers === null) break;
-    const callCore = kind === "KindCallExpression" ? scope.callCore.get(id) : undefined;
+    const callCore = kind === "KindCallExpression" || kind === "KindNewExpression" ? scope.callCore.get(id) : undefined;
     const application = callCore === "base-initialization" ? undefined : callCore;
     const noObservation = kind !== "KindCallExpression" || callCore === "base-initialization"
       || application !== "ordinary" && application?.role === "layout-construction"
@@ -8793,7 +8799,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (scope.meter.refusal !== null) break;
     let markerCapture: RawFact<RawMarkers>;
     if (markers !== undefined) markerCapture = available(markers);
-    else if (!scope.emptyApplicationProviders && !ownRepresentation) markerCapture = notProvided();
+    else if (!scope.emptyApplicationProviders && !ownRepresentation && application !== "ordinary") markerCapture = notProvided();
     else {
       if (unmarked === null) {
         if (!scope.emptyApplicationProviders && !admit(scope, "facts", 3)) break;
