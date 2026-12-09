@@ -12,7 +12,7 @@ import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task, Unwind
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
 import { current, enterUnwind, finish, notConstant, takeCarriedFailure, transferCleanup } from "./execution.js";
 import { EvaluationSuspension } from "./pause.js";
-import { nativeNumericOperation } from "./integer.js";
+import { integerDivision, nativeNumericOperation } from "./integer.js";
 import { binaryFloating } from "./comparison.js";
 import { packFloat64Literal, selectedConversion } from "./conversions.js";
 
@@ -454,6 +454,12 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     if (values.length !== 2 || left === undefined || right === undefined || unwind !== null)
       return fail("A selected floating arithmetic operation requires exactly two operands and its pure continuation.", site.origin);
     const value = binaryFloating(machine, operation, selected.decision.result, site, left, right);
+    if (value !== null) put(machine, value, site);
+    return;
+  }
+  if (operation.kind === "integer-division") {
+    if (!arithmetic(machine, 1, site.origin)) return;
+    const value = integerDivision(machine, operation.law, selected.decision.result, site, unwind, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;
   }

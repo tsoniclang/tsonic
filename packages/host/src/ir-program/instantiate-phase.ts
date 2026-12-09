@@ -373,6 +373,18 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const { operator, carrier, widening, law } = value;
       return { kind: "copied", value: () => ({ kind: "floating-arithmetic", operator, carrier, widening, law }) };
     });
+    case "integer-division": return paidPhase(scan, 2, () => {
+      const law = value.law;
+      return paidPhase<OperationIdentity>(scan, 5, () => {
+        const { operator, carrier, zero } = law;
+        if (operator === "/") {
+          const { rounding, signedOverflow } = law;
+          return { kind: "copied", value: () => ({ kind: "integer-division", law: { operator, carrier, zero, rounding, signedOverflow } }) };
+        }
+        const { sign, signedOverflow } = law;
+        return { kind: "copied", value: () => ({ kind: "integer-division", law: { operator, carrier, zero, sign, signedOverflow } }) };
+      });
+    });
     case "object-construction": case "array-construction": return paidPhase(scan, 2, () => {
       const kind = value.kind;
       const parts = prepareProjectionRows(scan, value.parts, (read, index) =>

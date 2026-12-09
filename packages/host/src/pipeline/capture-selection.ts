@@ -1,7 +1,7 @@
 import { chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { NativeConversionResult, NativeZeroBehavior, PlatformDeclaration, SelectedNativeFacts } from "../ir-types/contract.js";
+import type { NativeConversionResult, NativeIntegerDivisionLaw, PlatformDeclaration, SelectedNativeFacts } from "../ir-types/contract.js";
 import type { ExtensionReference, JsonRecord, JsonValue, SelectedTarget, SourceContributions } from "../snapshot/contract.js";
 import type { PreparedAnalysisSnapshot } from "./contract.js";
 
@@ -212,13 +212,16 @@ export function selectionCapture(account: DataflowAccount) {
       }
     });
   }
-  function* zeroBehavior(row: NativeZeroBehavior): Capture<NativeZeroBehavior> {
+  function* integerDivision(row: NativeIntegerDivisionLaw): Capture<NativeIntegerDivisionLaw> {
     return yield* record(function* () {
+      yield* work(1);
+      const operator = row.operator;
+      if (operator !== "/" && operator !== "%") return yield* invalid("native-facts-valid");
       const carrier = yield* scalar(() => row.carrier);
-      const law = yield* scalar(() => row.law);
-      if (carrier === "float16" || carrier === "float32" || carrier === "float64") return { carrier, law };
-      if (law === "ieee754") return yield* invalid("native-facts-valid");
-      return { carrier, law };
+      const zero = yield* scalar(() => row.zero);
+      return operator === "/"
+        ? { operator, carrier, zero, rounding: yield* scalar(() => row.rounding), signedOverflow: yield* scalar(() => row.signedOverflow) }
+        : { operator, carrier, zero, sign: yield* scalar(() => row.sign), signedOverflow: yield* scalar(() => row.signedOverflow) };
     });
   }
   function* facts(input: SelectedNativeFacts): Capture<SelectedNativeFacts> {
@@ -248,17 +251,7 @@ export function selectionCapture(account: DataflowAccount) {
         integerOverflow: yield* list(() => input.integerOverflow, function* (row) { return yield* record(function* () { return {
           carrier: yield* scalar(() => row.carrier), operation: yield* scalar(() => row.operation), result: yield* scalar(() => row.result), law: yield* scalar(() => row.law),
         }; }); }),
-        divisionByZero: yield* list(() => input.divisionByZero, zeroBehavior),
-        remainderByZero: yield* list(() => input.remainderByZero, zeroBehavior),
-        signedQuotientOverflow: yield* list(() => input.signedQuotientOverflow, function* (row) { return yield* record(function* () { return {
-          carrier: yield* scalar(() => row.carrier), law: yield* scalar(() => row.law),
-        }; }); }),
-        divisionRounding: yield* list(() => input.divisionRounding, function* (row) { return yield* record(function* () { return {
-          carrier: yield* scalar(() => row.carrier), rounding: yield* scalar(() => row.rounding),
-        }; }); }),
-        remainderSign: yield* list(() => input.remainderSign, function* (row) { return yield* record(function* () { return {
-          carrier: yield* scalar(() => row.carrier), sign: yield* scalar(() => row.sign),
-        }; }); }),
+        integerDivision: yield* list(() => input.integerDivision, integerDivision),
         arrayConstruction: construction === null ? null : yield* record(function* () { return {
           kind: yield* scalar(() => construction.kind), extentFailure: yield* scalar(() => construction.extentFailure),
           rangeCopy: yield* scalar(() => construction.rangeCopy),

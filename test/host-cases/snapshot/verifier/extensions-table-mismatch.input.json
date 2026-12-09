@@ -94,14 +94,12 @@
       "surfaceIds": []
     },
     "nativeFacts": {
+      "arrayIteration": "checked",
+      "stringIteration": "checked",
       "carrierHolding": [],
       "nativeIntegerWidths": [],
       "integerOverflow": [],
-      "divisionByZero": [],
-      "remainderByZero": [],
-      "signedQuotientOverflow": [],
-      "divisionRounding": [],
-      "remainderSign": [],
+      "integerDivision": [],
       "invalidShiftCount": [],
       "conversions": [],
       "arrayIndexFailure": "unwind",

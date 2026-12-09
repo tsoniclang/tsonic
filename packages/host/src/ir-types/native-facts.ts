@@ -386,16 +386,14 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && (operation === "add" || operation === "subtract" || operation === "multiply" || operation === "negate"
         || operation === "increment" || operation === "decrement" || operation === "left-shift");
   });
-  rows(value.divisionByZero, "divisionByZero", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? isNativeBinaryFloatPrimitive(row.carrier) : failure(row.law)));
-  rows(value.remainderByZero, "remainderByZero", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? isNativeBinaryFloatPrimitive(row.carrier) : failure(row.law)));
-  rows(value.signedQuotientOverflow, "signedQuotientOverflow", 6, row => row.carrier,
-    row => isNativeSignedIntegerPrimitive(row.carrier) && (row.law === "wrap" || failure(row.law)));
-  rows(value.divisionRounding, "divisionRounding", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && rounding(row.rounding));
-  rows(value.remainderSign, "remainderSign", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && (row.sign === "dividend" || row.sign === "divisor" || row.sign === "nonnegative"));
+  rows(value.integerDivision, "integerDivision", 24, row => encodeKey([row.carrier, row.operator]), row => {
+    if (!isNativeIntegerPrimitive(row.carrier) || !failure(row.zero)) return false;
+    if (isNativeSignedIntegerPrimitive(row.carrier) === (row.signedOverflow === null)) return false;
+    if (row.operator === "/") return rounding(row.rounding)
+      && (row.signedOverflow === null || row.signedOverflow === "wrap" || failure(row.signedOverflow));
+    return row.operator === "%" && (row.sign === "dividend" || row.sign === "divisor" || row.sign === "nonnegative")
+      && (row.signedOverflow === null || row.signedOverflow === "zero" || failure(row.signedOverflow));
+  });
   rows(value.invalidShiftCount, "invalidShiftCount", 12, row => row.carrier,
     row => isNativeIntegerPrimitive(row.carrier) && row.law !== null && row.law !== undefined
       && (row.law.kind === "mask" ? typeof row.law.mask === "bigint" && row.law.mask >= 0n : row.law.kind === "fail" && failure(row.law.failure)));

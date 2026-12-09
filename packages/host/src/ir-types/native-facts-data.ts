@@ -1,4 +1,4 @@
-import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativePrimitive, NativeSignedIntegerPrimitive } from "./data.js";
+import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativePrimitive } from "./data.js";
 
 export type CheckFailure = "unwind" | "abort";
 export type ReceiverAccess = "in-place" | "by-reference";
@@ -35,7 +35,6 @@ export interface PlatformFacts {
 export type NativeArithmeticCarrier = NativeIntegerPrimitive | NativeBinaryFloatPrimitive | "decimal" | "bigint";
 export type NativeIntegerOperation = "add" | "subtract" | "multiply" | "negate" | "increment" | "decrement" | "left-shift";
 export type NativeOverflowLaw = "wrap" | CheckFailure;
-export type NativeZeroLaw = "ieee754" | CheckFailure;
 export type NativeRounding = "toward-zero" | "floor" | "ceiling" | "nearest-even" | "nearest-away";
 export type NativeConversionResult =
   | { readonly kind: "wrap" | "saturate" | "not-applicable" }
@@ -92,24 +91,13 @@ export interface NativeOverflow {
   readonly law: NativeOverflowLaw;
 }
 
-export type NativeZeroBehavior =
-  | { readonly carrier: NativeBinaryFloatPrimitive; readonly law: NativeZeroLaw }
-  | { readonly carrier: NativeIntegerPrimitive | "decimal" | "bigint"; readonly law: CheckFailure };
-
-export interface NativeQuotientOverflow {
-  readonly carrier: NativeSignedIntegerPrimitive;
-  readonly law: NativeOverflowLaw;
-}
-
-export interface NativeDivisionRounding {
-  readonly carrier: NativeArithmeticCarrier;
-  readonly rounding: NativeRounding;
-}
-
-export interface NativeRemainderSign {
-  readonly carrier: NativeArithmeticCarrier;
-  readonly sign: "dividend" | "divisor" | "nonnegative";
-}
+export type NativeIntegerDivisionLaw = {
+  readonly carrier: NativeIntegerPrimitive;
+  readonly zero: CheckFailure;
+} & (
+  | { readonly operator: "/"; readonly rounding: NativeRounding; readonly signedOverflow: NativeOverflowLaw | null }
+  | { readonly operator: "%"; readonly sign: "dividend" | "divisor" | "nonnegative"; readonly signedOverflow: CheckFailure | "zero" | null }
+);
 
 export interface NativeShiftCount {
   readonly carrier: NativeIntegerPrimitive;
@@ -151,11 +139,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
   readonly integerOverflow: readonly NativeOverflow[];
-  readonly divisionByZero: readonly NativeZeroBehavior[];
-  readonly remainderByZero: readonly NativeZeroBehavior[];
-  readonly signedQuotientOverflow: readonly NativeQuotientOverflow[];
-  readonly divisionRounding: readonly NativeDivisionRounding[];
-  readonly remainderSign: readonly NativeRemainderSign[];
+  readonly integerDivision: readonly NativeIntegerDivisionLaw[];
   readonly invalidShiftCount: readonly NativeShiftCount[];
   readonly conversions: readonly NativeConversion[];
   readonly arrayIndexFailure: CheckFailure;

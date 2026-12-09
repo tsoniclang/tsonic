@@ -702,8 +702,8 @@ test("the selected native receipt is mandatory and not inferred from geometry, t
     verify(value, [nativeIssue("native-fact-value", "nativeFacts", null)]);
   }
   const invalid = snapshot();
-  invalid.nativeFacts.divisionByZero[0].law = "unknown";
-  verify(invalid, [nativeIssue("native-fact-value", "divisionByZero", 0)]);
+  invalid.nativeFacts.integerDivision[0].zero = "unknown";
+  verify(invalid, [nativeIssue("native-fact-value", "integerDivision", 0)]);
   const missingGeometry = snapshot();
   missingGeometry.nativeFacts.geometry = undefined;
   verify(missingGeometry, [nativeIssue("native-fact-value", "geometry", null)]);

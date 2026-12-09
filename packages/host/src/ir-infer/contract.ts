@@ -1,7 +1,7 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, NativeResultLocation, ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedHandleActivation, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
-import type { NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
+import type { NativeIntegerDivisionLaw, NativeIntegerTransfer, NativeSumInjection, SelectedIntegerFlowFacts, SelectedNativeSumFacts, SelectedStringExtentFacts } from "../ir-types/contract.js";
 import type { IteratorCallRole, IteratorReadRole, NativeBinaryFloatPrimitive, NativeFloatingArithmeticLaw, NativeFloatingOperation, NativeFloatingWidening } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
@@ -843,7 +843,8 @@ export type OperationIdentity =
       readonly left: NativeIntegerPrimitive; readonly right: NativeIntegerPrimitive }
   | { readonly kind: "floating-arithmetic"; readonly operator: NativeFloatingOperation; readonly carrier: NativeBinaryFloatPrimitive;
       readonly widening: NativeFloatingWidening | null; readonly law: NativeFloatingArithmeticLaw }
-  | { readonly kind: "native-operator"; readonly operator: HirUnaryOperator | HirBinaryOperator; readonly carrier: NativePrimitive }
+  | { readonly kind: "integer-division"; readonly law: NativeIntegerDivisionLaw }
+  | { readonly kind: "native-operator"; readonly operator: HirUnaryOperator | Exclude<HirBinaryOperator, "/" | "%">; readonly carrier: NativePrimitive }
   | { readonly kind: "bigint-operator"; readonly operator: HirUnaryOperator | HirBinaryOperator }
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }

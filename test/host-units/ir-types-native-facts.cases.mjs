@@ -270,8 +270,7 @@ export async function nativeFactsCases(suite, product) {
       nativeIntegerWidths: row => { row.bits = 64; },
       floatingFormats: row => { row.nanPayloadObservable = false; },
       integerOverflow: row => { row.result = "int128"; },
-      divisionRounding: row => { row.rounding = "floor"; },
-      remainderSign: row => { row.sign = "divisor"; },
+      integerDivision: row => { row.sign = "divisor"; },
       invalidShiftCount: row => { row.law.mask = 127n; },
       conversions: row => { row.positiveInfinity.value += 1n; },
     };
@@ -372,32 +371,27 @@ export async function nativeFactsCases(suite, product) {
     for (const operation of ["add", "subtract", "multiply", "negate", "increment", "decrement", "left-shift"]) {
       for (const law of ["wrap", "unwind", "abort"]) {
         const facts = nativeFactsFixture(); facts.integerOverflow[0] = { carrier: "uint128", operation, result: "uint128", law };
-        facts.signedQuotientOverflow[0] = { carrier: "native-int", law };
+        facts.integerDivision = [{ ...facts.integerDivision[1], carrier: "native-int", signedOverflow: law }];
         assert.deepEqual(product.verifyNativeFacts(facts), []);
       }
     }
-    for (const carrier of ["bigint", "decimal", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int128", "uint128", "native-int", "native-uint"]) {
-      const facts = nativeFactsFixture(); facts.divisionByZero = [{ carrier, law: "unwind" }];
-      facts.remainderByZero = [{ carrier, law: "abort" }];
-      assert.deepEqual(product.verifyNativeFacts(facts), []);
-    }
-    for (const carrier of ["float16", "float32", "float64"]) {
+    for (const carrier of ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]) {
+      const signed = carrier.includes("int") && !carrier.includes("uint");
       const facts = nativeFactsFixture();
-      facts.divisionByZero = [{ carrier, law: "ieee754" }];
-      facts.remainderByZero = [{ carrier, law: "ieee754" }];
-      assert.deepEqual(product.verifyNativeFacts(facts), []);
-    }
-    for (const carrier of ["int8", "int16", "int32", "int64", "int128", "native-int"]) {
-      const facts = nativeFactsFixture(); facts.signedQuotientOverflow[0].carrier = carrier;
+      facts.integerDivision = facts.integerDivision.map(row => ({ ...row, carrier, signedOverflow: signed ? row.signedOverflow : null }));
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const rounding of ["toward-zero", "floor", "ceiling", "nearest-even", "nearest-away"]) {
-      const facts = nativeFactsFixture(); facts.divisionRounding[0].rounding = rounding;
+      const facts = nativeFactsFixture(); facts.integerDivision[1].rounding = rounding;
       facts.conversions[0].rounding = rounding;
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const sign of ["dividend", "divisor", "nonnegative"]) {
-      const facts = nativeFactsFixture(); facts.remainderSign[0].sign = sign;
+      const facts = nativeFactsFixture(); facts.integerDivision[0].sign = sign;
+      assert.deepEqual(product.verifyNativeFacts(facts), []);
+    }
+    for (const signedOverflow of ["zero", "abort", "unwind"]) {
+      const facts = nativeFactsFixture(); facts.integerDivision[0].signedOverflow = signedOverflow;
       assert.deepEqual(product.verifyNativeFacts(facts), []);
     }
     for (const result of [{ kind: "wrap" }, { kind: "saturate" }, { kind: "constant", value: 9007199254740993n }, { kind: "fail", failure: "unwind" }]) {
@@ -454,11 +448,12 @@ export async function nativeFactsCases(suite, product) {
         { carrier: "int64", operation: "unknown", result: "int64", law: "wrap" },
         { carrier: "int64", operation: "add", result: "unknown", law: "wrap" },
         { carrier: "int64", operation: "add", result: "int64", law: "unknown" }],
-      divisionByZero: [{ carrier: "unknown", law: "unwind" }, { carrier: "int64", law: "ieee754" }, { carrier: "float64", law: "unknown" }],
-      remainderByZero: [{ carrier: "bool", law: "unwind" }, { carrier: "int64", law: "ieee754" }, { carrier: "float64", law: "unknown" }],
-      signedQuotientOverflow: [{ carrier: "uint64", law: "wrap" }, { carrier: "int64", law: "unknown" }],
-      divisionRounding: [{ carrier: "bool", rounding: "floor" }, { carrier: "int64", rounding: "unknown" }],
-      remainderSign: [{ carrier: "bool", sign: "dividend" }, { carrier: "int64", sign: "unknown" }],
+      integerDivision: [
+        ...[{ carrier: "float64" }, { carrier: "bigint" }, { carrier: "decimal" }, { carrier: "uint64" }, { zero: "ieee754" },
+          { signedOverflow: null }, { signedOverflow: "wrap" }, { sign: "unknown" }, { operator: "+" }]
+          .map(change => ({ ...facts.integerDivision[0], ...change })),
+        ...[{ signedOverflow: "zero" }, { rounding: "unknown" }].map(change => ({ ...facts.integerDivision[1], ...change })),
+      ],
       invalidShiftCount: [{ carrier: "float64", law: { kind: "fail", failure: "unwind" } }, { carrier: "int64", law: null },
         { carrier: "int64", law: { kind: "mask", mask: -1n } }, { carrier: "int64", law: { kind: "mask", mask: 1 } },
         { carrier: "int64", law: { kind: "unknown" } }, { carrier: "int64", law: { kind: "fail", failure: "unknown" } }],

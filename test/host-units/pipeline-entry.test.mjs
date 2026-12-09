@@ -5144,8 +5144,9 @@ test("authored native faults take their selected abort, handler and call-unwind 
     export function bound(left = 5, right = 2) { try { return left % right; } catch (error) { return left; } }`,
     ["remainder", "direct", "called", "bound"]);
   for (const law of ["abort", "unwind"]) {
-    const nativeFacts = { ...input.snapshot.nativeFacts, remainderSign: [{ carrier: "int64", sign: "dividend" }],
-      remainderByZero: [{ carrier: "int64", law }] };
+    const nativeFacts = { ...input.snapshot.nativeFacts, integerDivision: [
+      { carrier: "int64", operator: "%", zero: law, sign: "dividend", signedOverflow: "zero" },
+    ] };
     const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } }));
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
@@ -10903,17 +10904,14 @@ test(`native local compound ${family} preserves its own faults and stores only o
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const carrier = "int64";
-  const zero = [{ carrier, law: "abort" }];
   for (const [operator, token, outcomes] of cases) {
     const input = analysisInput(fixture, "sdk-minimal", `export function compute(left = 1, right = 1) { return left ${operator}= (left = right); }`, ["compute"]);
     const nativeFacts = { ...input.snapshot.nativeFacts,
       invalidShiftCount: family === "shift" ? [{ carrier, law: { kind: "fail", failure: "abort" } }] : [],
       integerOverflow: operator === "<<" ? [{ carrier, operation: "left-shift", result: carrier, law: "abort" }] : [],
-      divisionByZero: family === "division" ? zero : [],
-      divisionRounding: family === "division" ? [{ carrier, rounding: "ceiling" }] : [],
-      signedQuotientOverflow: family === "division" ? [{ carrier, law: "abort" }] : [],
-      remainderByZero: family === "remainder" ? zero : [],
-      remainderSign: family === "remainder" ? [{ carrier, sign: "dividend" }] : [],
+      integerDivision: family === "division"
+        ? [{ operator: "/", carrier, zero: "abort", rounding: "ceiling", signedOverflow: "abort" }]
+        : family === "remainder" ? [{ operator: "%", carrier, zero: "abort", sign: "dividend", signedOverflow: "zero" }] : [],
     };
     const program = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
     assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
@@ -10932,7 +10930,8 @@ test(`native local compound ${family} preserves its own faults and stores only o
     assert.equal(entry.terminator.tir.node, assignment.id);
     assert.deepEqual(entry.terminator.unwind, { kind: "abort" });
     assert.deepEqual(entry.terminator.operation.decision, { kind: "selected",
-      operation: { kind: "native-operator", operator, carrier }, operands: [type, type], result: type,
+      operation: family === "shift" ? { kind: "native-operator", operator, carrier } : { kind: "integer-division", law: nativeFacts.integerDivision[0] },
+      operands: [type, type], result: type,
       execution: { kind: "invocation", writesStorage: false, failure: "abort" } });
     const stores = body.mir.blocks.flatMap(block => block.statements.flatMap(row =>
       row.kind === "assign" && row.tir.node === assignment.id && row.value.kind === "use" ? [block.id] : []));
@@ -11020,16 +11019,13 @@ test("authored integer division uses independently selected rounding, zero and q
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const input = analysisInput(fixture, "sdk-minimal", "export function divide(left = 1, right = 1) { return left / right; } "
     + "export const observed = 19 / 4;", ["divide"]);
-  const base = { ...input.snapshot.nativeFacts, integerOverflow: [], remainderSign: [], remainderByZero: [],
-    divisionByZero: [{ carrier: "int64", law: "abort" }] };
+  const base = { ...input.snapshot.nativeFacts, integerOverflow: [] };
   const analyze = nativeFacts => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
-  assert.throws(() => analyze(input.snapshot.nativeFacts), /distinct native division-by-zero and signed quotient overflow continuations/u);
-  for (const [absent, diagnostic] of [["divisionByZero", /division-by-zero law/u],
-    ["divisionRounding", /division rounding law/u], ["signedQuotientOverflow", /signed quotient overflow law/u]])
-    assert.throws(() => analyze({ ...base, [absent]: [] }), diagnostic);
+  assert.throws(() => analyze(input.snapshot.nativeFacts), /distinct native zero-divisor and signed integer overflow continuations/u);
+  assert.throws(() => analyze({ ...base, integerDivision: [] }), /actual selected native integer quotient law/u);
   for (const [rounding, overflow, expected] of [["toward-zero", "wrap", 4n], ["ceiling", "abort", 5n]]) {
-    const nativeFacts = { ...base, divisionRounding: [{ carrier: "int64", rounding }],
-      signedQuotientOverflow: [{ carrier: "int64", law: overflow }] };
+    const law = { carrier: "int64", operator: "/", zero: "abort", rounding, signedOverflow: overflow };
+    const nativeFacts = { ...base, integerDivision: [law] };
     const program = analyze(nativeFacts);
     assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
     const { index, modules } = program.value;
@@ -11045,7 +11041,7 @@ test("authored integer division uses independently selected rounding, zero and q
       const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === bodyId);
       const type = body.tir.completion;
       const [invoke] = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "invoke");
-      assert.deepEqual(invoke.operation.decision, { kind: "selected", operation: { kind: "native-operator", operator: "/", carrier: "int64" },
+      assert.deepEqual(invoke.operation.decision, { kind: "selected", operation: { kind: "integer-division", law },
         operands: [type, type], result: type, execution: { kind: "invocation", writesStorage: false, failure: "abort" } });
       assert.deepEqual(invoke.unwind, { kind: "abort" });
       const args = operands.map(numerator => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } }));
@@ -11067,24 +11063,22 @@ test("authored integer remainder preserves its independent sign and zero-divisor
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const original = analysisInput(fixture, "sdk-minimal",
     "export function remainder(left = 5, right = 2) { return left % right; } export const observed = remainder();", ["remainder"]);
-  const native = { ...original.snapshot.nativeFacts, integerOverflow: [], divisionRounding: [],
-    divisionByZero: [{ carrier: "int64", law: "unwind" }], signedQuotientOverflow: [{ carrier: "int64", law: "unwind" }] };
-  const run = (remainderSign, remainderByZero) => {
-    const nativeFacts = { ...native, remainderSign, remainderByZero };
+  const native = { ...original.snapshot.nativeFacts, integerOverflow: [] };
+  const run = integerDivision => {
+    const nativeFacts = { ...native, integerDivision };
     const snapshot = { ...original.snapshot, nativeFacts };
     return { nativeFacts, result: analyzeHostProgram({ ...original, snapshot }) };
   };
-  const zero = [{ carrier: "int64", law: "abort" }];
-  const selectedSign = [{ carrier: "int64", sign: "dividend" }];
-  assert.throws(() => run(selectedSign, []), /actual selected native remainder-by-zero law/u);
-  assert.throws(() => run([], zero), /actual selected native remainder sign law/u);
-  assert.throws(() => run([{ carrier: "uint64", sign: "dividend" }], zero), /actual selected native remainder sign law/u);
+  assert.throws(() => run([]), /actual selected native integer remainder law/u);
+  assert.throws(() => run([{ carrier: "uint64", operator: "%", zero: "abort", sign: "dividend", signedOverflow: null }]),
+    /actual selected native integer remainder law/u);
   for (const [sign, operands, expected] of [
     ["dividend", [-5n, 3n], -2n],
     ["divisor", [5n, -3n], -1n],
     ["nonnegative", [-5n, -3n], 1n],
   ]) {
-    const { nativeFacts, result } = run([{ carrier: "int64", sign }], zero);
+    const law = { carrier: "int64", operator: "%", zero: "abort", sign, signedOverflow: "zero" };
+    const { nativeFacts, result } = run([law]);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const { index, modules } = result.value;
     const module = modules.find(row => row.module === original.snapshot.entryPoint);
@@ -11097,7 +11091,7 @@ test("authored integer remainder preserves its independent sign and zero-divisor
     assert.deepEqual(index.types.terms[type], { kind: "primitive", primitive: "int64" });
     const [invoke] = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "invoke");
     assert.deepEqual(invoke.unwind, { kind: "abort" });
-    assert.deepEqual(invoke.operation.decision, { kind: "selected", operation: { kind: "native-operator", operator: "%", carrier: "int64" },
+    assert.deepEqual(invoke.operation.decision, { kind: "selected", operation: { kind: "integer-division", law },
       operands: [type, type], result: type, execution: { kind: "invocation", writesStorage: false, failure: "abort" } });
     for (const [numbers, value] of [[operands, expected], [[9007199254740993n, 2n], 1n],
       [[-9223372036854775808n, -1n], 0n], [[1n, 0n], null]]) {

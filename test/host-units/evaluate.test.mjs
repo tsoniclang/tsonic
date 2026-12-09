@@ -1236,14 +1236,13 @@ function multiplicationFixture(name, carrier, type, left, right, law = "wrap", r
 }
 
 function divisionFixture(name, carrier, type, left, right, rounding = "toward-zero", zeroLaw = "unwind", overflowLaw = "wrap", result = type) {
-  const decision = selected({ kind: "native-operator", operator: "/", carrier }, [type, type], result,
+  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
+  const law = { carrier, operator: "/", zero: zeroLaw, rounding, signedOverflow: signed ? overflowLaw : null };
+  const decision = selected({ kind: "integer-division", law }, [type, type], result,
     { kind: "invocation", writesStorage: false, failure: zeroLaw });
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
     builder.num(String(left), type), "SlashToken", builder.num(String(right), type), result, decision))));
-  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
-  const facts = { ...value.deps.selectedNativeFacts, divisionByZero: [{ carrier, law: zeroLaw }],
-    divisionRounding: [{ carrier, rounding }], signedQuotientOverflow: signed ? [{ carrier, law: overflowLaw }] : [] };
-  const deps = { ...value.deps, selectedNativeFacts: facts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
@@ -1434,13 +1433,15 @@ test("right shift requires the actual ready count law and never silently repairs
   assert.equal(stopped.value.kind, "refused");
 });
 
-function remainderFixture(name, carrier, type, left, right, sign = "dividend", zeroLaw = "unwind", result = type, nativeFacts = nativeFactsFixture()) {
-  const decision = selected({ kind: "native-operator", operator: "%", carrier }, [type, type], result,
+function remainderFixture(name, carrier, type, left, right, sign = "dividend", zeroLaw = "unwind", result = type,
+  nativeFacts = nativeFactsFixture(), overflowLaw = "zero") {
+  const signed = ["int8", "int16", "int32", "int64", "int128", "native-int"].includes(carrier);
+  const law = { carrier, operator: "%", zero: zeroLaw, sign, signedOverflow: signed ? overflowLaw : null };
+  const decision = selected({ kind: "integer-division", law }, [type, type], result,
     { kind: "invocation", writesStorage: false, failure: zeroLaw });
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
     builder.num(String(left), type), "PercentToken", builder.num(String(right), type), result, decision))), [], nativeFacts);
-  const facts = { ...value.deps.selectedNativeFacts, remainderByZero: [{ carrier, law: zeroLaw }], remainderSign: [{ carrier, sign }] };
-  const deps = { ...value.deps, selectedNativeFacts: facts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
@@ -1481,7 +1482,7 @@ test("integer remainder zero follows its own selected failure without borrowing 
   for (const law of ["unwind", "abort"]) {
     const value = remainderFixture(`evaluate-remainder.zero.${law}`, carrier, type, 1n, 0n, "dividend", law);
     const facts = { ...value.deps.selectedNativeFacts };
-    for (const field of ["remainderSign", "divisionByZero", "divisionRounding", "signedQuotientOverflow", "integerOverflow"])
+    for (const field of ["integerDivision", "integerOverflow"])
       Object.defineProperty(facts, field, { get() { assert.fail(`Remainder zero does not read ${field}.`); } });
     const result = value.run({ ...value.deps, selectedNativeFacts: facts });
     assert.equal(result.value.value.value.kind, "error");
@@ -1506,7 +1507,7 @@ test("integer remainder admits every width-dependent operation before the origin
     [-6n, 3n, "nonnegative", 142], [7n, 3n, "divisor", 158], [-7n, 3n, "divisor", 166],
     [7n, 3n, "nonnegative", 150], [-7n, 3n, "nonnegative", 166], [-7n, -3n, "nonnegative", 174]]) {
     const value = remainderFixture(`evaluate-remainder.work.${left}.${right}.${sign}`, carrier, type, left, right, sign);
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3 + 8;
     for (let maximum = 0; maximum <= needed; maximum += 1) {
       const result = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: maximum } });
       assert.equal(result.value.kind, maximum < needed ? "refused" : "ok", `actual remainder work ${left}/${right}/${sign}/${maximum}`);
@@ -1515,7 +1516,7 @@ test("integer remainder admits every width-dependent operation before the origin
     }
   }
   for (const [law, operationWork] of [["abort", 70], ["unwind", 71]]) {
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     const zero = remainderFixture(`evaluate-remainder.zero-work.${law}`, carrier, type, 1n, 0n, "dividend", law);
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(zero.run({ ...zero.deps, limits: { ...zero.deps.limits, maximumArithmeticWork: maximum } }).value.kind,
@@ -1526,13 +1527,13 @@ test("integer remainder admits every width-dependent operation before the origin
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, [dimension]: maximum } }).value.kind,
         maximum < needed ? "refused" : "ok");
-  const unread = [];
-  unread.length = 10000;
-  Object.defineProperty(unread, 0, { get() { assert.fail("No unadmitted remainder row."); } });
-  for (const [right, field] of [[3n, "remainderSign"], [0n, "remainderByZero"]]) {
+  for (const [right, field] of [[3n, "sign"], [0n, "zero"]]) {
     const guarded = remainderFixture(`evaluate-remainder.unread.${field}`, carrier, type, 7n, right);
-    assert.equal(guarded.run({ ...guarded.deps, selectedNativeFacts: { ...guarded.deps.selectedNativeFacts, [field]: unread },
-      limits: { ...guarded.deps.limits, maximumArithmeticWork: 69 } }).value.kind, "refused");
+    const body = structuredClone(guarded.body);
+    const { law } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    Object.defineProperty(law, field, { get() { assert.fail("No unadmitted remainder law field."); } });
+    assert.equal(guarded.run({ ...guarded.deps,
+      limits: { ...guarded.deps.limits, maximumArithmeticWork: 69 } }, body).value.kind, "refused");
   }
   assert.equal(value.run({ ...value.deps, typeOf() { assert.fail("No type payload after original refusal."); },
     limits: { ...value.deps.limits, maximumArithmeticWork: 0 } }).value.kind, "refused");
@@ -1546,22 +1547,18 @@ test("integer remainder requires actual sign, zero and result association withou
   const [carrier, type] = comparisonTypes[0];
   const value = remainderFixture("evaluate-remainder.ready-inputs", carrier, type, -128n, -1n);
   const facts = { ...value.deps.selectedNativeFacts };
-  for (const field of ["remainderByZero", "integerOverflow", "divisionByZero", "divisionRounding", "signedQuotientOverflow"])
+  for (const field of ["integerDivision", "integerOverflow"])
     Object.defineProperty(facts, field, { get() { assert.fail(`Nonzero remainder does not read ${field}.`); } });
   assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 0n);
-  for (const rows of [[], [{ carrier: "uint8", sign: "dividend" }], [{ carrier, sign: "unselected" }]])
-    assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, remainderSign: rows } }),
-      /actual selected integer remainder sign law/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    remainderSign: [undefined] } }), /complete selected integer remainder sign relation/u);
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    remainderSign: [{ carrier: "uint8", sign: "nonnegative" }, { carrier, sign: "dividend" }] } }).value.value.value.value.numerator, 0n);
-  const zero = remainderFixture("evaluate-remainder.missing-zero", carrier, type, 1n, 0n);
-  for (const rows of [[], [{ carrier, law: "ieee754" }]])
-    assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts, remainderByZero: rows } }),
-      /actual selected integer remainder-by-zero law/u);
+  for (const signedOverflow of ["unwind", "abort"]) {
+    const fault = remainderFixture(`evaluate-remainder.minimum.${signedOverflow}`, carrier, type, -128n, -1n,
+      "dividend", signedOverflow, type, nativeFactsFixture(), signedOverflow);
+    const result = fault.run();
+    assert.equal(result.value.value.value.kind, "error");
+    assert.match(result.value.diagnostics[0].message, /integer overflow/u);
+  }
   const cross = remainderFixture("evaluate-remainder.unselected-result", carrier, type, 7n, 3n, "dividend", "unwind", T.int32);
-  assert.throws(() => cross.run(), /actual Rules-selected integer remainder result conversion association/u);
+  assert.throws(() => cross.run(), /actual Rules-selected integer division result carrier/u);
   assert.throws(() => value.run({ ...value.deps, typeOf: () => ({ kind: "shape", members: [], indexes: [], calls: [], constructs: [] }) }),
     /actual selected integer result carrier association/u);
   const malformed = structuredClone(value.body);
@@ -1569,9 +1566,9 @@ test("integer remainder requires actual sign, zero and result association withou
   operation.operands.pop();
   assert.throws(() => value.run(value.deps, malformed), /two actual operands/u);
   operation.operands.push(structuredClone(value.body.blocks.find(block => block.terminator.kind === "invoke").terminator.operands[1]));
-  operation.operation.decision.operation.carrier = "bool";
+  operation.operation.decision.operation.law.carrier = "bool";
   operation.operation.decision.result = T.bool;
-  assert.throws(() => value.run(value.deps, malformed), /actual selected integer remainder geometry/u);
+  assert.throws(() => value.run(value.deps, malformed), /actual selected integer division geometry/u);
 });
 
 test("selected bitwise integer operations retain their full native carrier instead of host32 coercion", () => {
@@ -1626,7 +1623,7 @@ test("integer bitwise operations do not borrow unrelated native policies or inve
   const [carrier, type] = comparisonTypes[0];
   const value = bitwiseFixture("evaluate-bitwise.ready-inputs", carrier, type, "^", 5n, 3n);
   const facts = { ...value.deps.selectedNativeFacts };
-  for (const field of ["integerOverflow", "divisionByZero", "divisionRounding", "signedQuotientOverflow"])
+  for (const field of ["integerOverflow", "integerDivision"])
     Object.defineProperty(facts, field, { get() { assert.fail(`No irrelevant ${field} row for a bitwise operation.`); } });
   assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 6n);
   const cross = bitwiseFixture("evaluate-bitwise.unselected-result", carrier, type, "^", 5n, 3n, T.int32);
@@ -1688,18 +1685,20 @@ test("integer division keeps zero and signed quotient overflow on their distinct
       assert.equal(result.value.value.value.kind, "error");
       assert.equal(result.value.diagnostics[0].code.name, "TSONIC_CONSTANT_EVALUATION_FAILED");
     }
-    const facts = { ...value.deps.selectedNativeFacts,
-      get divisionRounding() { assert.fail("Signed quotient overflow does not infer a rounding law."); } };
-    assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.kind, "ok");
+    const body = structuredClone(value.body);
+    const { law: selected } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    Object.defineProperty(selected, "rounding", { get() { assert.fail("Signed quotient overflow does not read the rounding law."); } });
+    assert.equal(value.run(value.deps, body).value.kind, "ok");
   }
   const exactMinimum = divisionFixture("evaluate-division.minimum-exact", carrier, type, -128n, 2n);
   assert.equal(exactMinimum.run().value.value.value.value.numerator, -64n);
   for (const law of ["unwind", "abort"]) {
     const zero = divisionFixture(`evaluate-division.zero.${law}`, carrier, type, 1n, 0n, "toward-zero", law);
-    const facts = { ...zero.deps.selectedNativeFacts,
-      get divisionRounding() { assert.fail("Division by zero has no invented rounded value."); },
-      get signedQuotientOverflow() { assert.fail("Zero does not read the signed quotient-overflow relation."); } };
-    const result = zero.run({ ...zero.deps, selectedNativeFacts: facts });
+    const body = structuredClone(zero.body);
+    const { law: selected } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+    for (const field of ["rounding", "signedOverflow"])
+      Object.defineProperty(selected, field, { get() { assert.fail(`Division by zero does not read ${field}.`); } });
+    const result = zero.run(zero.deps, body);
     assert.equal(result.value.value.value.kind, "error");
     assert.equal(result.value.diagnostics[0].message.includes("division by zero"), true);
     const malformed = structuredClone(zero.body);
@@ -1726,7 +1725,7 @@ test("integer division precharges every quotient, residual, rounding and row rea
     [-8n, 3n, "nearest-even", 270], [8n, -3n, "nearest-even", 270], [-8n, -3n, "nearest-even", 278],
     [1n, 2n, "nearest-even", 263], [3n, 2n, "nearest-even", 271], [-128n, -1n, "toward-zero", 86]]) {
     const value = divisionFixture(`evaluate-division.work.${left}.${right}.${rounding}`, carrier, type, left, right, rounding);
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     for (let maximum = 0; maximum <= needed; maximum += 1) {
       const result = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: maximum } });
       assert.equal(result.value.kind, maximum < needed ? "refused" : "ok", `actual quotient work ${left}/${right}/${maximum}`);
@@ -1735,7 +1734,7 @@ test("integer division precharges every quotient, residual, rounding and row rea
     }
   }
   for (const [law, operationWork] of [["abort", 70], ["unwind", 71]]) {
-    const needed = 2 + operationWork;
+    const needed = 2 + operationWork + 3;
     const zero = divisionFixture(`evaluate-division.zero-work.${law}`, carrier, type, 1n, 0n, "toward-zero", law);
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(zero.run({ ...zero.deps, limits: { ...zero.deps.limits, maximumArithmeticWork: maximum } }).value.kind,
@@ -1746,39 +1745,29 @@ test("integer division precharges every quotient, residual, rounding and row rea
     for (let maximum = 0; maximum <= needed; maximum += 1)
       assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, [dimension]: maximum } }).value.kind,
         maximum < needed ? "refused" : "ok");
-  const unread = [];
-  unread.length = 10000;
-  Object.defineProperty(unread, 0, { get() { assert.fail("No unadmitted selected quotient row."); } });
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: unread },
-    limits: { ...value.deps.limits, maximumArithmeticWork: 77 } }).value.kind, "refused");
-  const row = { carrier, get rounding() { assert.fail("No rounding payload after division-work refusal."); } };
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: [row] },
-    limits: { ...value.deps.limits, maximumArithmeticWork: 78 } }).value.kind, "refused");
+  const body = structuredClone(value.body);
+  const { law } = body.blocks.find(block => block.terminator.kind === "invoke").terminator.operation.decision.operation;
+  Object.defineProperty(law, "rounding", { get() { assert.fail("No rounding payload after division-work refusal."); } });
+  for (const maximumArithmeticWork of [77, 78])
+    assert.equal(value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork } }, body).value.kind, "refused");
 });
 
 test("integer division does not invent missing rounding, failure, representation or result-conversion evidence", () => {
   const [carrier, type] = comparisonTypes[0];
   const value = divisionFixture("evaluate-division.ready-inputs", carrier, type, 8n, 2n);
-  for (const rows of [[], [{ carrier: "uint8", rounding: "toward-zero" }]])
-    assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, divisionRounding: rows } }),
-      /actual selected integer division rounding law/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionRounding: [undefined] } }), /complete selected integer division rounding relation/u);
-  assert.throws(() => value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionRounding: [{ carrier, rounding: "unselected-rounding" }] } }), /actual selected integer division rounding law/u);
-  assert.equal(value.run({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts,
-    divisionByZero: [], signedQuotientOverflow: [], divisionRounding: [{ carrier: "uint8", rounding: "floor" },
-      { carrier, rounding: "toward-zero" }] } }).value.value.value.value.numerator, 4n);
-  const zero = divisionFixture("evaluate-division.missing-zero-law", carrier, type, 1n, 0n);
-  assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts, divisionByZero: [] } }),
-    /actual selected integer division-by-zero law/u);
-  assert.throws(() => zero.run({ ...zero.deps, selectedNativeFacts: { ...zero.deps.selectedNativeFacts,
-    divisionByZero: [{ carrier, law: "ieee754" }] } }), /actual selected integer division-by-zero law/u);
-  const minimum = divisionFixture("evaluate-division.missing-overflow-law", carrier, type, -128n, -1n);
-  assert.throws(() => minimum.run({ ...minimum.deps, selectedNativeFacts: { ...minimum.deps.selectedNativeFacts, signedQuotientOverflow: [] } }),
-    /actual selected signed integer quotient overflow law/u);
+  const facts = { ...value.deps.selectedNativeFacts,
+    get integerDivision() { assert.fail("Evaluate must consume the selected quotient law, not the configuration vector."); } };
+  assert.equal(value.run({ ...value.deps, selectedNativeFacts: facts }).value.value.value.value.numerator, 4n);
+  for (const [left, right, rounding, zero, signedOverflow, message] of [
+    [-7n, 3n, "unselected", "unwind", "wrap", /actual selected integer division rounding law/u],
+    [1n, 0n, "toward-zero", "ieee754", "wrap", /selected integer zero-divisor law/u],
+    [-128n, -1n, "toward-zero", "unwind", null, /selected signed minimum divided by negative one law/u],
+  ]) {
+    const invalid = divisionFixture("evaluate-division.invalid-operation-law", carrier, type, left, right, rounding, zero, signedOverflow);
+    assert.throws(() => invalid.run(), message);
+  }
   const cross = divisionFixture("evaluate-division.missing-conversion", carrier, type, 8n, 2n, "toward-zero", "unwind", "wrap", T.int32);
-  assert.throws(() => cross.run(), /actual Rules-selected integer quotient result conversion association/u);
+  assert.throws(() => cross.run(), /actual Rules-selected integer division result carrier/u);
   assert.throws(() => value.run({ ...value.deps, typeOf: () => ({ kind: "shape", members: [], indexes: [], calls: [], constructs: [] }) }),
     /actual selected integer result carrier association/u);
   const malformed = structuredClone(value.body);
@@ -1786,7 +1775,7 @@ test("integer division does not invent missing rounding, failure, representation
   operation.operands.pop();
   assert.throws(() => value.run(value.deps, malformed), /two actual operands/u);
   operation.operands.push(structuredClone(value.body.blocks.find(block => block.terminator.kind === "invoke").terminator.operands[1]));
-  operation.operation.decision.operation.carrier = "bool";
+  operation.operation.decision.operation.law.carrier = "bool";
   operation.operation.decision.result = T.bool;
   assert.throws(() => value.run(value.deps, malformed), /actual selected integer division geometry/u);
 });

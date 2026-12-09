@@ -4,7 +4,7 @@ import { hostDiagnosticCode } from "../diag/index.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { OperationDecision, OperatorQualification, RuleWork } from "../ir-infer/contract.js";
 import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive,
+import { admitTypePublicationStep, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive,
   nativeAbsenceComparisonOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeMixedIntegerComparisonOf, nativeStringConcatenationOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -246,25 +246,28 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
         operands: [left.type, right.type], ...arithmeticSelection(deps, carrier.primitive, left.type, result, countFailure ?? overflowFailure) };
     }
-    const division = operator === "/";
-    const zero = (division ? deps.selectedNativeFacts.divisionByZero : deps.selectedNativeFacts.remainderByZero)
-      .find(row => row.carrier === carrier.primitive);
-    if (zero === undefined || zero.law === "ieee754")
-      return notDecidedYet(`the actual selected native ${division ? "division" : "remainder"}-by-zero law for ${named} at ${at(occurrence)}`, origin);
-    if (division) {
-      if (!deps.selectedNativeFacts.divisionRounding.some(row => row.carrier === carrier.primitive))
-        return notDecidedYet(`the actual selected native division rounding law for ${named} at ${at(occurrence)}`, origin);
-      if (isNativeSignedIntegerPrimitive(carrier.primitive)) {
-        const overflow = deps.selectedNativeFacts.signedQuotientOverflow.find(row => row.carrier === carrier.primitive);
-        if (overflow === undefined)
-          return notDecidedYet(`the actual selected native signed quotient overflow law for ${named} at ${at(occurrence)}`, origin);
-        if (overflow.law !== "wrap" && overflow.law !== zero.law)
-          return notDecidedYet("distinct native division-by-zero and signed quotient overflow continuations", origin);
-      }
-    } else if (!deps.selectedNativeFacts.remainderSign.some(row => row.carrier === carrier.primitive))
-      return notDecidedYet(`the actual selected native remainder sign law for ${named} at ${at(occurrence)}`, origin);
-    return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
-      operands: [left.type, right.type], result: left.type, execution: { kind: "invocation", writesStorage: false, failure: zero.law } };
+    const tableAdmission = admitTypePublicationStep(work.typeWork);
+    if (tableAdmission !== null) return tableAdmission;
+    const laws = deps.selectedNativeFacts.integerDivision;
+    for (let position = 0; position < laws.length; position += 1) {
+      const candidate = admitTypePublicationStep(work.typeWork, 2);
+      if (candidate !== null) return candidate;
+      const law = laws[position];
+      if (law === undefined) return callerDefect("the selected integer division laws must be dense", origin);
+      if (law.operator !== operator) continue;
+      const compare = admitTypePublicationStep(work.typeWork);
+      if (compare !== null) return compare;
+      if (law.carrier !== carrier.primitive) continue;
+      const decision = admitTypePublicationStep(work.typeWork, 2, 4);
+      if (decision !== null) return decision;
+      const zero = law.zero;
+      const overflow = law.signedOverflow;
+      if ((overflow === "unwind" || overflow === "abort") && overflow !== zero)
+        return notDecidedYet("distinct native zero-divisor and signed integer overflow continuations", origin);
+      return { kind: "selected", operation: { kind: "integer-division", law }, operands: [left.type, right.type],
+        result: left.type, execution: { kind: "invocation", writesStorage: false, failure: zero } };
+    }
+    return notDecidedYet(`the actual selected native integer ${operator === "/" ? "quotient" : "remainder"} law for ${named} at ${at(occurrence)}`, origin);
   }
   const selection = overflowSelection(deps, carrier.primitive, left.type, operator === "+" ? "add" : operator === "-" ? "subtract" : "multiply",
     named, occurrence, origin);

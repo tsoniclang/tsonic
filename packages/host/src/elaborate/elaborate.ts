@@ -558,6 +558,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         || decision.operation.operation.kind === "mixed-integer-comparison")
         && decision.operation.operation.operator !== constraint.operator)
         return callerDefect("the native operator decision must retain its selected operator", origin);
+      if (decision.operation.operation.kind === "integer-division" && decision.operation.operation.law.operator !== constraint.operator)
+        return callerDefect("the native integer division decision must retain its selected operator", origin);
       const scope = constraint.permissionScope;
       if (scope !== null) positionOf(scope);
       operations[position] = { decision: decision.operation, permissionScope: scope === null ? null : scope.node };
