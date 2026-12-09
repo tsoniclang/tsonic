@@ -97,6 +97,28 @@ test("an indirect call through an initialized local reaches its own closure, not
   }
 });
 
+test("a saved factory result invokes the closure it returned, not another return of the same ABI", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    function identity():(v:boolean)=>boolean {return (v:boolean):boolean=>v;}
+    function invert():(v:boolean)=>boolean {return (v:boolean):boolean=>!v;}
+    export function run(flag:boolean):boolean {
+      const left=identity(); const right=invert(); return left(flag) && right(false);
+    }`;
+  for (const law of ["native-value", "allocated-reference"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]), law);
+    const { captured, inventory } = stages(input);
+    const tree = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree;
+    const [identity, invert, run] = tree.statements.nodes;
+    const returned = run.body.statements.nodes.at(-1).expression;
+    for (const [call, factory] of [[returned.left, identity], [returned.right, invert]]) {
+      const edges = inventory.dependencies.filter(edge => edge.at.body === run.tsonic.body && edge.at.node === call.id && edge.reason === "code");
+      assert.deepEqual(edges.map(edge => [edge.target.execution.instance.body, edge.target.execution.provided]),
+        [[factory.body.statements.nodes[0].expression.tsonic.body, 1]]);
+    }
+  }
+});
+
 test("allocated callable code is required without calling it; only formation takes the selection's allocation exit", async () => {
   const fixture = await loadFrontFixture();
   const source = `

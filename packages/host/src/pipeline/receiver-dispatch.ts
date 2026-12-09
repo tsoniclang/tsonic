@@ -224,7 +224,15 @@ function returnedAllocation(deps: DispatchDeps, at: NodeRef, producer: CallExpre
 
 export function returnedBodyAllocation(deps: DispatchDeps, target: Extract<SummaryKey, { readonly kind: "body" }>,
   definition: DefId, resultOf: () => TyId | null): DataflowResult<HirConstructSelection | null> {
-  const { account, sources } = deps;
+  return withReturnedExpression(deps.account, deps.sources, target, definition, "construction", value => {
+    const allocated = value.kind === "NewExpression" ? capturedAllocation(value) : null;
+    return { kind: "complete", value: allocated !== null && allocated.instance === resultOf() ? allocated : null };
+  });
+}
+
+export function withReturnedExpression<Value>(account: DataflowAccount, sources: CheckedSourceViews,
+  target: Extract<SummaryKey, { readonly kind: "body" }>, definition: DefId, selected: "construction" | "code",
+  finish: (value: Expression<CheckedPhase>, statement: NodeId) => DataflowResult<Value | null>): DataflowResult<Value | null> {
   const body = target.execution.instance.body;
   const entered = chargeWork(account, 3 + body.length);
   if (entered !== null) return entered;
@@ -246,12 +254,12 @@ export function returnedBodyAllocation(deps: DispatchDeps, target: Extract<Summa
     if (wrapper !== null) return wrapper;
     value = value.expression;
   }
-  if (value.kind !== "NewExpression") return { kind: "complete", value: null };
+  if (selected === "construction" ? value.kind !== "NewExpression" : value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression")
+    return { kind: "complete", value: null };
   const read = chargeWork(account, 3 + body.length);
   if (read !== null) return read;
   if (sources.nodeOf({ kind: "body", value: { body, node: value.id } }) !== value) return { kind: "complete", value: null };
-  const allocated = capturedAllocation(value);
-  return { kind: "complete", value: allocated !== null && allocated.instance === resultOf() ? allocated : null };
+  return finish(value, actual.id);
 }
 
 function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: ClassDispatchSlot, role: ClassDispatchRole,
@@ -789,7 +797,8 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
   readyBodyOf: DispatchQueries["readyBodyOf"], body: TirBody, receiver: Extract<Expression<CheckedPhase>, { kind: "Identifier" }>,
   typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, family: "class" | "code",
   formalOf: ((local: LocalRef, view: TyId) => DataflowResult<Value | null>) | null, crossed: () => never,
-  finish: (body: TirBody, original: Expression<CheckedPhase>, value: Expression<TypedPhase>, view: TyId | null) =>
+  finish: (body: TirBody, original: Expression<CheckedPhase>, value: Expression<TypedPhase>, view: TyId | null,
+    initializer: TirBody, declaration: NodeId) =>
     DataflowResult<Value | null>): DataflowResult<Value | null> {
   const read = (work: number) => chargeWork(account, work);
   let view: TyId | null = null;
@@ -846,14 +855,14 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
     const initializer = declared.tsonic.initializer;
     const root = declared.initializer;
     if (initializer === null || root === null || root.kind !== "Identifier" && (family === "class" ? root.kind !== "NewExpression"
-      : root.kind !== "ArrowFunction" && root.kind !== "FunctionExpression")) return { kind: "complete", value: null };
+      : root.kind !== "ArrowFunction" && root.kind !== "FunctionExpression" && root.kind !== "CallExpression")) return { kind: "complete", value: null };
     const rootWork = read(3 + initializer.length) ?? admitArtifactIdentity(body.bindings, account);
     if (rootWork !== null) return rootWork;
     const checked = sources.bodies.get(initializer);
     const typed = readyBodyOf({ body: initializer, bindings: body.bindings });
     if (checked?.root !== root || typed === null || typed.root.id !== root.id) return { kind: "complete", value: null };
     const value = typed.root;
-    if (value.kind !== "NewExpression" && value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression"
+    if (value.kind !== "NewExpression" && value.kind !== "ArrowFunction" && value.kind !== "FunctionExpression" && value.kind !== "CallExpression"
       && (value.kind !== "Identifier" || value.tsonic.role !== "value")) return { kind: "complete", value: null };
     if (value.kind !== root.kind) return crossed();
     const inspect = read(3);
@@ -876,7 +885,7 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
       typedReceiver = value;
       continue;
     }
-    return finish(body, root, value, view);
+    return finish(body, root, value, view, typed, declared.id);
   }
 }
 

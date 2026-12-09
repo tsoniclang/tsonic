@@ -9,7 +9,7 @@ import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchA
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedCode, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, prepareClassBindings, readSignature, readType, sameNativeCallableAbi, sameNativeSignatureAbi, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
@@ -18,11 +18,11 @@ import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
-import { entryPlacementReader, constructedFormalClass, dispatchReader, localDispatchValue, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
+import { entryPlacementReader, constructedFormalClass, dispatchReader, localDispatchValue, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch, withReturnedExpression } from "./receiver-dispatch.js";
 import { classInterfaceEntries, inheritedMemberSlot, type AuthoredMemberSlot } from "./class-member-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
-import { readyOperationCut } from "./ready-executions.js";
+import { readyOperationCut, settleReturnedCode, type ReturnedCodeUse } from "./ready-executions.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
@@ -407,7 +407,17 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   };
   const rootCount = operations.length;
   let unavailable: { readonly cause: ElaborationNoResult; readonly ordinals: number[] } | null = null;
-  for (let index = 0; index < operations.length; index += 1) {
+  let returnedCode: ReturnedCodeUse[] | null = null;
+  for (let index = 0; index < operations.length || returnedCode !== null; ++index) {
+    if (index === operations.length) {
+      const pending: ReturnedCodeUse[] | null = returnedCode;
+      returnedCode = null;
+      if (pending !== null) {
+        const stop = settleReturnedCode(account, dependencies, pending);
+        if (stop !== null) return analysisStop(stop, unit);
+      }
+      if (index === operations.length) break;
+    }
     const operation = operations[index];
     if (operation === undefined) return fail("The required execution inventory must be dense.");
     if (operation.kind === "declared") {
@@ -889,9 +899,75 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
           || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
           return fail("A reached native code call must read its actual local or by-value formal.");
+        const invoke = (reached: ReachedCode, receiver?: ReachedClass): DataflowResult<BodyOperation> => {
+          const decision = application.callee.decision;
+          const signatures = chargeWork(account, 2);
+          if (signatures !== null) return signatures;
+          const selected = readSignature(source.types, decision.completion.signature);
+          const child = readSignature(source.types, reached.signature);
+          const abi = sameNativeSignatureAbi(child, selected, amount => chargeWork(account, amount));
+          if (typeof abi !== "boolean") return abi;
+          if (!abi) return fail("A reached native code call retains the actual closure ABI.");
+          const provided = providedAt(account, source.types, checked, decision, selected, null, { arguments: application.arguments, bindings: reached.instance.bindings });
+          if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
+            return fail("A reached native code call supplies its actual fixed argument list.");
+          if ("kind" in provided) return provided;
+          return reachedDispatch(at, "code", reached.instance, provided.count, child, receiver, null);
+        };
         if (code === null) {
           const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
-            () => fail("A saved native code value requires its actual immutable local and initializer."), (_owner, root, formed, view) => {
+            () => fail("A saved native code value requires its actual immutable local and initializer."), (owner, root, formed, view, initializer, declaration) => {
+              if (root.kind === "CallExpression" && formed.kind === "CallExpression" && owner === body) {
+                const step = chargeWork(account, 4);
+                if (step !== null) return step;
+                const phase = formed.tsonic;
+                if (!("type" in phase)) return { kind: "complete", value: null };
+                const storage = view ?? phase.type;
+                const applied = "application" in phase ? phase.application : null;
+                if (applied?.kind !== "decided") return { kind: "complete", value: null };
+                const reason = "kind" in applied.decision ? applied.decision.kind === "virtual" ? "dispatch" : "code" : "call";
+                const keep = chargeResultEntries(account, returnedCode === null ? 5 : 4);
+                if (keep !== null) return keep;
+                (returnedCode ??= []).push({ caller: operation, declaration, producer: formed.id, reason,
+                  placed: placement => {
+                    const read = chargeWork(account, 2) ?? admitArtifactIdentity(placement.execution.instance.bindings, account);
+                    return read ?? { kind: "complete", value: placement.execution.provided === 0
+                      && dispatchQueries.readyBodyOf(placement.execution.instance) === initializer };
+                  },
+                  invoke: factory => {
+                    const read = chargeWork(account, 3) ?? admitArtifactIdentity(factory.execution.instance.bindings, account);
+                    if (read !== null) return read;
+                    const typed = dispatchQueries.readyBodyOf(factory.execution.instance);
+                    if (typed === null) return null;
+                    const result = withReturnedExpression(account, sources, factory, typed.owner, "code", (original, statement) => {
+                      const slots = chargeWork(account, 4);
+                      if (slots !== null) return slots;
+                      if (typed.root.kind !== "Block" || typed.root.statements.nodes.length !== 1) return { kind: "complete", value: null };
+                      const last = typed.root.statements.nodes[0];
+                      if (last?.kind !== "ReturnStatement" || last.id !== statement) return { kind: "complete", value: null };
+                      let value = last.expression;
+                      while (value?.kind === "ParenthesizedExpression") {
+                        const paid = chargeWork(account, 1);
+                        if (paid !== null) return paid;
+                        value = value.expression;
+                      }
+                      if (value?.kind !== "ArrowFunction" && value?.kind !== "FunctionExpression" || value.id !== original.id
+                        || value.tsonic.convertedType !== typed.completion) return { kind: "complete", value: null };
+                      const code = codeFormation(source, sources, account, original, value, value.tsonic.type, storage);
+                      if (code.kind !== "complete" || code.value === null) return code.kind === "complete" ? { kind: "complete", value: null } : code;
+                      const closure = value.tsonic.closure;
+                      return invoke(code.value.reached, closure.kind === "allocated-reference" && closure.operation.decision.operation.binding === "receiver"
+                        ? factory.execution.environment?.receiver ?? undefined : undefined);
+                    });
+                    if (result.kind !== "complete") return result;
+                    if (result.value === null) return null;
+                    const stop = add(result.value) ?? chargeResultEntries(account, 2);
+                    if (stop !== null) return stop;
+                    dependencies.push({ dependent: operation.execution, at, reason: "code", target: result.value });
+                    return null;
+                  } });
+                return { kind: "complete", value: null };
+              }
               if (formed.kind !== "ArrowFunction" && formed.kind !== "FunctionExpression") return { kind: "complete", value: null };
               const read = chargeWork(account, 4);
               return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type);
@@ -900,19 +976,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (selected.value === null) return { kind: "complete", value: null };
           code = selected.value.reached;
         }
-        const decision = application.callee.decision;
-        const signatures = chargeWork(account, 2);
-        if (signatures !== null) return signatures;
-        const selected = readSignature(source.types, decision.completion.signature);
-        const child = readSignature(source.types, code.signature);
-        const abi = sameNativeSignatureAbi(child, selected, amount => chargeWork(account, amount));
-        if (typeof abi !== "boolean") return abi;
-        if (!abi) return fail("A reached native code call retains the actual closure ABI.");
-        const provided = providedAt(account, source.types, checked, decision, selected, null, { arguments: application.arguments, bindings: code.instance.bindings });
-        if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
-          return fail("A reached native code call supplies its actual fixed argument list.");
-        if ("kind" in provided) return provided;
-        return reachedDispatch(at, "code", code.instance, provided.count, child, undefined, null);
+        return invoke(code);
       },
       operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });

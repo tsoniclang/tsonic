@@ -1,8 +1,118 @@
-import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
+import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, orderGraph } from "../dataflow/index.js";
 import { throwInvariant } from "../diag/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
+import type { NodeId } from "../ids/contract.js";
+
+type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
+
+export interface ReturnedCodeUse {
+  readonly caller: BodyOperation;
+  readonly declaration: NodeId;
+  readonly producer: NodeId;
+  readonly reason: "call" | "dispatch" | "code";
+  readonly placed: (initializer: BodyOperation) => DataflowResult<boolean>;
+  readonly invoke: (factory: BodyOperation) => DataflowStop | null;
+}
+
+interface SelectedEdge {
+  caller: string;
+  reason: ExecutionDependency["reason"];
+  readonly use: ReturnedCodeUse;
+  target: BodyOperation | null;
+  ambiguous: boolean;
+}
+
+export function settleReturnedCode(account: DataflowAccount, dependencies: readonly ExecutionDependency[],
+  uses: readonly ReturnedCodeUse[]): DataflowStop | null {
+  const setup = chargeResultEntries(account, 2);
+  if (setup !== null) return setup;
+  const index = new Map<NodeId, SelectedEdge[]>();
+  const ordered: SelectedEdge[] = [];
+  const want = (node: NodeId, row: SelectedEdge) => {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const list = index.get(node);
+    const keep = chargeResultEntries(account, list === undefined ? 3 : 1);
+    if (keep !== null) return keep;
+    if (list === undefined) index.set(node, [row]);
+    else list.push(row);
+    return null;
+  };
+  const match = () => {
+    for (let position = 0; position < dependencies.length; ++position) {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const edge = dependencies[position];
+      if (edge === undefined) return fail("Selected execution edges are dense.");
+      const list = index.get(edge.at.node);
+      if (list === undefined) continue;
+      let key: string | null = null;
+      for (let slot = 0; slot < list.length; ++slot) {
+        const step = chargeWork(account, 2);
+        if (step !== null) return step;
+        const row = list[slot];
+        if (row === undefined) return fail("Saved callable requests are dense.");
+        if (edge.reason !== row.reason) continue;
+        if (key === null) {
+          const owner: BodyOperation = { kind: "body", execution: edge.dependent };
+          const identity = admitSummaryIdentity(owner, account);
+          if (identity !== null) return identity;
+          key = summaryKey(owner);
+        }
+        const compare = chargeWork(account, key.length + row.caller.length);
+        if (compare !== null) return compare;
+        if (key !== row.caller) continue;
+        if (row.target !== null || edge.target.kind !== "body") row.ambiguous = true;
+        else row.target = edge.target;
+      }
+    }
+    return null;
+  };
+  for (let position = 0; position < uses.length; ++position) {
+    const step = chargeWork(account, 1);
+    if (step !== null) return step;
+    const use = uses[position];
+    if (use === undefined) return fail("Saved callable uses are dense.");
+    const retain = admitSummaryIdentity(use.caller, account) ?? chargeResultEntries(account, 2);
+    if (retain !== null) return retain;
+    const row: SelectedEdge = { caller: summaryKey(use.caller), reason: "initializer", use, target: null, ambiguous: false };
+    ordered.push(row);
+    const stop = want(use.declaration, row);
+    if (stop !== null) return stop;
+  }
+  const placed = match();
+  if (placed !== null) return placed;
+  index.clear();
+  for (const row of ordered) {
+    const step = chargeWork(account, 1);
+    if (step !== null) return step;
+    if (row.target === null || row.ambiguous) continue;
+    const initializer = row.target;
+    row.target = null;
+    const checked = row.use.placed(initializer);
+    if (checked.kind !== "complete") return checked;
+    if (!checked.value) continue;
+    const identity = admitSummaryIdentity(initializer, account);
+    if (identity !== null) return identity;
+    row.caller = summaryKey(initializer);
+    row.reason = row.use.reason;
+    const stop = want(row.use.producer, row);
+    if (stop !== null) return stop;
+  }
+  if (index.size === 0) return null;
+  const supplied = match();
+  if (supplied !== null) return supplied;
+  for (const row of ordered) {
+    const step = chargeWork(account, 1);
+    if (step !== null) return step;
+    if (row.target === null || row.ambiguous) continue;
+    const stop = row.use.invoke(row.target);
+    if (stop !== null) return stop;
+  }
+  return null;
+}
 
 interface ReadyOperationCut {
   readonly operations: readonly boolean[];
