@@ -8,8 +8,8 @@ import { classInterfaceOf, classifyCycle, declaredSignatureOf, describeDefinitio
   resumeDeclaredSignatureOf, resumeEnumOf, resumeProduceType } from "../decls/index.js";
 import type { CreateRuleTable, DecideCaptureModes, TypePatternMatch } from "../rules/contract.js";
 import { createRuleTable, decideCaptureModes, matchTypePattern } from "../rules/index.js";
-import type { CompleteArgumentSelection, ConstraintsOf, GroupsOf, ResumeConstraintsOf, ResumeSolveGroup, SelectAuthoredOffer, SolveGroup } from "../infer/contract.js";
-import { completeArgumentSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup } from "../infer/index.js";
+import type { CompleteNominalSelection, ConstraintsOf, GroupsOf, ResumeConstraintsOf, ResumeSolveGroup, SelectAuthoredOffer, SolveGroup } from "../infer/contract.js";
+import { completeNominalSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup } from "../infer/index.js";
 import type { AttachDefault, Elaborate, ElaborateSelectedCall, ElaborateSelectedConversion } from "../elaborate/contract.js";
 import { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion } from "../elaborate/index.js";
 import type { LowerToMir } from "../lower-mir/contract.js";
@@ -40,7 +40,7 @@ export interface PipelineWiring {
   readonly decls: DeclsWiring;
   readonly rules: { readonly createRuleTable: CreateRuleTable; readonly decideCaptureModes: DecideCaptureModes;
     readonly matchTypePattern: TypePatternMatch };
-  readonly infer: { readonly completeArgumentSelection: CompleteArgumentSelection; readonly constraintsOf: ConstraintsOf; readonly groupsOf: GroupsOf; readonly resumeConstraintsOf: ResumeConstraintsOf;
+  readonly infer: { readonly completeNominalSelection: CompleteNominalSelection; readonly constraintsOf: ConstraintsOf; readonly groupsOf: GroupsOf; readonly resumeConstraintsOf: ResumeConstraintsOf;
     readonly resumeSolveGroup: ResumeSolveGroup; readonly selectAuthoredOffer: SelectAuthoredOffer; readonly solveGroup: SolveGroup };
   readonly elaborate: { readonly attachDefault: AttachDefault; readonly elaborate: Elaborate;
     readonly elaborateSelectedCall: ElaborateSelectedCall; readonly elaborateSelectedConversion: ElaborateSelectedConversion };
@@ -93,7 +93,7 @@ export const pipelineWiring: PipelineWiring = {
   decls: { classifyCycle, describeDefinitions, declaredSignatureOf, resumeDeclaredSignatureOf, errorSignature, placeSignature, membersOf, memberTypeOf,
     qualifyAccessorArm, qualifyIteratorCall, projectIteratorResult, heritageOf, classInterfaceOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
   rules: { createRuleTable, decideCaptureModes, matchTypePattern },
-  infer: { completeArgumentSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
+  infer: { completeNominalSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
   elaborate: { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion },
   lowerMir: { lowerToMir },
   evaluate: { evaluate, resumeEvaluate },

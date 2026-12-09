@@ -3,7 +3,7 @@ import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNod
 import type { BindingScope, BindingVector, NativeResultLocation, ReceiverAccess, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { ApplicationSelection, NominalSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { ApplicationClosure, BoundMethodCallee, IteratorCallAnswer, IteratorCallsOf, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
@@ -110,10 +110,10 @@ export interface ClassSelectionDeps extends AuthoredOfferDeps {
 }
 
 export type ReadClassSelection<Next> = (request: ClassSelectionSolveRequest, resume: (answer: ClassSelectionSolveAnswer) => Next) => Next;
-export type CompleteArgumentSelection = <Value, Next>(deps: ClassSelectionDeps, origin: Origin, unit: UnitRequest,
-  caller: () => BindingVector | BindingScope, read: ReadClassSelection<Next>, finish: (result: Result<Value>) => Next, selection: ArgumentSelection<Value>) => Next;
+export type CompleteNominalSelection = <Value, Next>(deps: ClassSelectionDeps, origin: Origin, unit: UnitRequest,
+  caller: () => BindingVector | BindingScope, read: ReadClassSelection<Next>, finish: (result: Result<Value>) => Next, selection: NominalSelection<Value>) => Next;
 
-export type SettleArguments<Next> = <Value>(selection: ArgumentSelection<Value>, finish: (value: Result<Value>) => Next) => Next;
+export type SettleArguments<Next> = <Value>(selection: NominalSelection<Value>, finish: (value: Result<Value>) => Next) => Next;
 
 export type SelectAuthoredOffer = <Value, Next>(
   deps: AuthoredOfferDeps, authored: AuthoredExecutableOffers, pressure: CallOfferPressure<Value>,

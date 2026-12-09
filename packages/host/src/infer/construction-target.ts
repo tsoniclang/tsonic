@@ -3,9 +3,9 @@ import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import { checkedReferenceClass, nativeConstructorArgumentsOf } from "../ir-hir/index.js";
-import type { AppliedClassBase, ArgumentSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalArgumentRequest } from "../ir-infer/contract.js";
+import type { AppliedClassBase, NominalSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalViewRequest } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
-import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteArgumentSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
+import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteNominalSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
 import { collectOriginalFact } from "./constraints.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
@@ -167,25 +167,28 @@ export function selectAppliedClass<State>(deps: InferDeps<State>, occurrence: No
       missingDeclaringClass));
 }
 
-export const completeArgumentSelection: CompleteArgumentSelection = (deps, origin, unit, caller, read, finish, selection) => {
-  if (selection.kind !== "nominal-reference-argument") return finish(selection);
-  const { occurrence, argument, authored, signature, parameter, source, destination } = selection.request;
-  const complete = (answer: NominalArgumentRequest | null) =>
-    completeArgumentSelection(deps, origin, unit, caller, read, finish, selection.resume(answer));
+export const completeNominalSelection: CompleteNominalSelection = (deps, origin, unit, caller, read, finish, selection) => {
+  if (selection.kind !== "nominal-reference-view") return finish(selection);
+  const { occurrence, source, destination } = selection.request;
+  const complete = (answer: NominalViewRequest | null) =>
+    completeNominalSelection(deps, origin, unit, caller, read, finish, selection.resume(answer));
   return classSelection(deps, occurrence, origin, unit, read, finish, ({ admit, stopped, pause, refuseForm, walk, unavailable }) => {
-    const qualify = admit(9 + occurrence.body.length + argument.body.length);
-    if (qualify !== null) return stopped(qualify);
-    const invocation = deps.checkedNodeOf({ kind: "body", value: occurrence });
-    const application = invocation?.kind === "CallExpression" || invocation?.kind === "NewExpression" ? invocation.tsonic.application : null;
-    const operand = application?.kind === "available" ? application.value.arguments[authored] : undefined;
-    const formal = readSignature(deps.types, signature).parameters[parameter];
-    if (occurrence.body !== argument.body || operand?.kind !== "value" || operand.expression !== argument.node
-      || formal?.type !== destination || formal.passing !== "by-value")
-      return callerDefect(PORT, "a nominal argument must retain its authored occurrence and actual receiving formal");
+    if (selection.request.kind === "argument") {
+      const { argument, authored, signature, parameter } = selection.request;
+      const qualify = admit(9 + occurrence.body.length + argument.body.length);
+      if (qualify !== null) return stopped(qualify);
+      const invocation = deps.checkedNodeOf({ kind: "body", value: occurrence });
+      const application = invocation?.kind === "CallExpression" || invocation?.kind === "NewExpression" ? invocation.tsonic.application : null;
+      const operand = application?.kind === "available" ? application.value.arguments[authored] : undefined;
+      const formal = readSignature(deps.types, signature).parameters[parameter];
+      if (occurrence.body !== argument.body || operand?.kind !== "value" || operand.expression !== argument.node
+        || formal?.type !== destination || formal.passing !== "by-value")
+        return callerDefect(PORT, "a nominal argument must retain its authored occurrence and actual receiving formal");
+    }
     const from = readType(deps.types, source);
     const to = readType(deps.types, destination);
     if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null)
-      return callerDefect(PORT, "a nominal argument requires its actual source instance");
+      return callerDefect(PORT, "a nominal reference view requires its actual source instance");
     const owner = from.definition;
     const definitions = admit(owner.length + 1);
     if (definitions !== null) return stopped(definitions);
@@ -245,10 +248,10 @@ export const completeArgumentSelection: CompleteArgumentSelection = (deps, origi
   });
 };
 
-export function completeGroupArguments<State, Value>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
-  caller: () => BindingVector | BindingScope, earned: () => readonly Diagnostic[], selection: ArgumentSelection<Value>,
+export function completeGroupSelection<State, Value>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  caller: () => BindingVector | BindingScope, earned: () => readonly Diagnostic[], selection: NominalSelection<Value>,
   finish: (value: Result<Value>) => Step<State>): Step<State> {
-  return completeArgumentSelection<Value, Step<State>>(deps, origin, unit, caller, (request, resume) => {
+  return completeNominalSelection<Value, Step<State>>(deps, origin, unit, caller, (request, resume) => {
     const paused = issueClassSelectionSolve(deps, occurrence, request, { resume });
     return { kind: "paused", requests: paused.requests, paused, earned: earned() };
   }, finish, selection);

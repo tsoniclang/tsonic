@@ -221,20 +221,19 @@ export type ClassInterface = ClassHeritageOwner & (
       readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
 );
 
-export interface NominalArgumentRequest {
+export type NominalViewRequest = {
   readonly occurrence: NodeRef;
-  readonly argument: NodeRef;
-  readonly authored: number;
-  readonly signature: SigId;
-  readonly parameter: number;
   readonly source: TyId;
   readonly destination: TyId;
-}
+} & (
+  | { readonly kind: "argument"; readonly argument: NodeRef; readonly authored: number; readonly signature: SigId; readonly parameter: number }
+  | { readonly kind: "flow"; readonly constraint: FlowConstraint }
+);
 
-export type ArgumentSelection<Value> = Result<Value> | {
-  readonly kind: "nominal-reference-argument";
-  readonly request: NominalArgumentRequest;
-  readonly resume: (answer: NominalArgumentRequest | null) => ArgumentSelection<Value>;
+export type NominalSelection<Value> = Result<Value> | {
+  readonly kind: "nominal-reference-view";
+  readonly request: NominalViewRequest;
+  readonly resume: (answer: NominalViewRequest | null) => NominalSelection<Value>;
 };
 
 export interface AppliedClassBase extends ClassHeritageOwner {
@@ -1260,7 +1259,7 @@ export interface FlowContributionScheme {
   readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
     readonly scopeOf: () => BindingScope;
-    readonly optionalTarget: QualifiedOptionalDestination | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
+    readonly optionalTarget: QualifiedOptionalDestination | null }, work: RuleWork) => NominalSelection<ContributionOutcome | DetectedFlowContribution>;
 }
 
 export interface DetectedFlowContribution extends ContributionOutcome {
@@ -1308,8 +1307,8 @@ export interface ConstructionContributionScheme {
 
 export interface CallOfferPressure<Value = ContributionOutcome> {
   readonly kind: "call-offer-pressure";
-  readonly applicable: (signature: Signature) => ArgumentSelection<boolean>;
-  readonly select: (candidate: CallOfferSelection) => ArgumentSelection<Value>;
+  readonly applicable: (signature: Signature) => NominalSelection<boolean>;
+  readonly select: (candidate: CallOfferSelection) => NominalSelection<Value>;
   readonly exhausted: () => Result<never>;
 }
 
@@ -1319,7 +1318,7 @@ export interface NativeMethodOfferPressure {
   readonly member: MemberDecision;
   readonly operands: readonly CandidateArgument[];
   readonly typeArguments: readonly TypeEvidence[];
-  readonly select: (candidate: CallOfferSelection) => ArgumentSelection<ContributionOutcome>;
+  readonly select: (candidate: CallOfferSelection) => NominalSelection<ContributionOutcome>;
 }
 
 export interface CallContributionScheme {
@@ -1328,7 +1327,7 @@ export interface CallContributionScheme {
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & CandidateSource & { readonly origin: Origin;
     readonly authored: AuthoredExecutableOffers | null; readonly nativeMethod: MemberDecision | null;
     readonly scope: BindingScope }) =>
-    ArgumentSelection<ContributionOutcome> | CallOfferPressure | NativeMethodOfferPressure;
+    NominalSelection<ContributionOutcome> | CallOfferPressure | NativeMethodOfferPressure;
 }
 
 export interface ConstructContributionScheme {
@@ -1344,7 +1343,7 @@ export interface ConstructContributionScheme {
 export interface ConstructionTargetPressure {
   readonly kind: "construction-target-pressure";
   readonly operands: readonly CandidateArgument[];
-  readonly complete: (target: ConstructionTarget) => ArgumentSelection<ContributionOutcome>;
+  readonly complete: (target: ConstructionTarget) => NominalSelection<ContributionOutcome>;
 }
 
 export interface ConstraintSchemes<State> {
@@ -1384,7 +1383,7 @@ export interface RuleTable<State> {
   readonly indexedIteration: (input: IterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly stringIteration: (input: IterationInput, work: RuleWork) => Result<StringIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
-  readonly candidate: (input: CandidateInput, source: CandidateSource, work: RuleWork) => ArgumentSelection<RuleOutcome<ApplicationDecision>>;
+  readonly candidate: (input: CandidateInput, source: CandidateSource, work: RuleWork) => NominalSelection<RuleOutcome<ApplicationDecision>>;
   readonly correspondImplementation: (input: ClassDispatchCorrespondenceInput, work: RuleWork) => Result<ClassDispatchCorrespondence>;
   readonly authoredCandidate: (input: AuthoredCandidateInput, source: CandidateSource, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;

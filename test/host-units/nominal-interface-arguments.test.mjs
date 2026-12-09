@@ -88,6 +88,25 @@ test("a class view follows the applied extends chain, not an equal-shaped declar
   assert.throws(() => analyzeHostProgram(peer), /the actual selected argument embedding contribution/u);
 });
 
+test("a nominal return carries its selected reference to the actual result slot", async () => {
+  for (const expression of ["new Square()", "new Derived()", "saved"]) {
+    const input = await inputFor(source + `export function run(saved:Square):Shape {return ${expression};}`);
+    const result = accepted(analyzeHostProgram(input));
+    const chapter = result.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const views = viewStatements(body.mir);
+    assert.equal(views.length, 1);
+    const operation = views[0].value.operation.decision.operation;
+    assert.ok(result.index.types.terms[operation.to].definition.endsWith(";Shape]"));
+    assert.equal(operation.embedding.check.kind, "none");
+    assert.equal(body.mir.blocks.filter(row => row.terminator.kind === "class-allocate").length, expression === "saved" ? 0 : 1);
+  }
+  const peer = await inputFor(source + "export function run():Shape {return new Peer();}");
+  assert.throws(() => analyzeHostProgram(peer), /embedding of declared into declared \(return\)/u);
+  const unselected = await inputFor(source + "export function run():Shape {return new Square();}", null);
+  assert.throws(() => analyzeHostProgram(unselected), /embedding of declared into declared \(return\)/u);
+});
+
 test("a base argument uses the applied destination, even when its type parameter has no fields", async () => {
   const definitions = `
     class Root<Part> {}
@@ -113,6 +132,28 @@ test("distinct actual interface arguments use separate same-carrier operand prod
   const [first, second] = viewStatements(mir);
   assert.equal(mir.places[first.value.operand.place].storage, mir.places[second.value.operand.place].storage);
   assert.notEqual(first.value.operand.place, second.value.operand.place);
+});
+
+test("a nominal local initialization and assignment preserve their distinct source operands", async () => {
+  const input = await inputFor(source + `export function run(saved:Square):Shape {
+    let answer:Shape = new Square();
+    answer = saved;
+    return answer;
+  }`);
+  const program = accepted(analyzeHostProgram(input));
+  const chapter = program.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const call = body.mir.blocks[0].terminator;
+  assert.equal(call.kind, "call");
+  assert.equal(call.callee.kind, "body");
+  const initializer = chapter.bodies.find(row => row.kind === "selected" && instanceKey(row.instance) === instanceKey(call.callee.instance));
+  assert.notEqual(initializer.instance.body, body.instance.body);
+  const initial = viewStatements(initializer.mir);
+  const written = viewStatements(body.mir);
+  assert.equal(initial.length, 1);
+  assert.equal(written.length, 1);
+  assert.equal(initial[0].value.to, written[0].value.to);
+  assert.equal(body.mir.places[written[0].value.operand.place].base.local, body.mir.locals.find(local => local.role.kind === "parameter").id);
 });
 
 test("a nominal interface argument requires the selected law and never uses structural lookalikes", async () => {

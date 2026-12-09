@@ -13,7 +13,7 @@ import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplicat
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNominalInstance, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
@@ -98,7 +98,9 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
       || role === "return" && destination.kind === "optional" && destination.value === from
       && (source.kind === "declared" || source.kind === "shape"));
-  if (!absence && !injection && !optionalLiteral && !callableView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  const nominalView = embedding.conversion === "nominal-reference-view" && source.kind === "declared"
+    && isNominalInstance(source) && isNominalInstance(destination);
+  if (!absence && !injection && !optionalLiteral && !callableView && !nominalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {

@@ -1,6 +1,6 @@
-import type { ApplicationDecision, ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
-  NominalArgumentRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalTypeValuesEqual, optionalValueDomainOf,
+import type { ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
+  NominalViewRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
+import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, sameNativeCallableAbi, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
@@ -13,12 +13,12 @@ import type { RulesDeps } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { mergeErrors } from "./errors.js";
 import { variableOf } from "./schemes.js";
-import { embeddingForm } from "./embed.js";
+import { embeddingForm, pauseNominalView, possibleNominalView } from "./embed.js";
 import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
 import { selectNativeSumPayload } from "./sums.js";
 
-export function decideCandidate(deps: RulesDeps, input: CandidateInput, source: CandidateSource, work: RuleWork): ArgumentSelection<RuleOutcome<ApplicationDecision>> {
+export function decideCandidate(deps: RulesDeps, input: CandidateInput, source: CandidateSource, work: RuleWork): NominalSelection<RuleOutcome<ApplicationDecision>> {
   const { occurrence, origin } = input.context;
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
@@ -148,40 +148,23 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   }
 }
 
-type ArgumentSteps<Value> = Generator<NominalArgumentRequest, Result<Value>, NominalArgumentRequest | null>;
+type ArgumentSteps<Value> = Generator<NominalViewRequest, Result<Value>, boolean>;
 
-function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, work: RuleWork): ArgumentSelection<Value> {
-  const take = (step: IteratorResult<NominalArgumentRequest, Result<Value>>): ArgumentSelection<Value> => {
+function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, work: RuleWork): NominalSelection<Value> {
+  const take = (step: IteratorResult<NominalViewRequest, Result<Value>>): NominalSelection<Value> => {
     if (step.done) return step.value;
-    let pending = true;
-    return { kind: "nominal-reference-argument", request: step.value, resume: path => {
-      if (!pending) return callerDefect("an argument selection may resume only its actual pending correspondence", origin);
-      pending = false;
-      const cut = admitTypePublicationStep(work.typeWork, 0);
-      if (cut !== null) return refuseTypeConstruction(work.typeWork, cut, origin, work.unit);
-      return take(steps.next(path));
-    } };
+    return pauseNominalView(step.value, origin, work, selected => take(steps.next(selected)));
   };
   return take(steps.next());
-}
-
-function possibleNominalView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
-  if (source === destination || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return false;
-  const paid = admitTypePublicationStep(work.typeWork, 2);
-  if (paid !== null) return paid;
-  const from = readType(deps.types, source);
-  return from.kind === "declared" && isNominalInstance(from) && isNominalInstance(readType(deps.types, destination));
 }
 
 function* nominalArgument(occurrence: NodeRef, argument: NodeRef, authored: number, signature: Signature, parameter: number,
   source: TyId, destination: TyId, origin: Origin, work: RuleWork): ArgumentSteps<boolean> {
   const paid = admitTypePublicationStep(work.typeWork, 1, 3);
   if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
-  const request = { occurrence, argument, authored, signature: signature.id, parameter, source, destination };
-  const path = yield request;
-  if (path !== null && path !== request)
-    return callerDefect("a nominal argument requires its own applied source and destination", origin);
-  return { kind: "ok", diagnostics: [], value: path !== null };
+  const request: NominalViewRequest = { kind: "argument", occurrence, argument, authored, signature: signature.id, parameter, source, destination };
+  const selected = yield request;
+  return { kind: "ok", diagnostics: [], value: selected };
 }
 
 function noApplicableArgument(origin: Origin, message: string): Result<never> {
@@ -456,7 +439,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
 }
 
 function completeCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
-  source: CandidateSource, work: RuleWork, context: RuleContext): ArgumentSelection<ApplicationDecision> {
+  source: CandidateSource, work: RuleWork, context: RuleContext): NominalSelection<ApplicationDecision> {
   return argumentSelection(replay(), origin, work);
   function* replay(): ArgumentSteps<ApplicationDecision> {
     const selected = yield* selectCandidate(deps, input, ready, occurrence, origin, null, source, work, true,
@@ -592,7 +575,7 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
 }
 
 function orderedPressure<Value>(deps: RulesDeps, operands: CallOperands, occurrence: NodeRef, origin: Origin, work: RuleWork,
-  select: (candidate: CallOfferSelection) => ArgumentSelection<Value>): CallOfferPressure<Value> {
+  select: (candidate: CallOfferSelection) => NominalSelection<Value>): CallOfferPressure<Value> {
   return { kind: "call-offer-pressure",
     applicable: signature => argumentSelection(nativeOfferFit(deps, operands.arguments, signature, occurrence, origin, work), origin, work),
     select,
@@ -964,7 +947,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
             : outcome.kind === "deferred" && outcome.deferred.invocation.rule === "overload-result"
               ? outcome.deferred.invocation.input.selection.candidate : null } };
       };
-      const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSelection<ContributionOutcome> =>
+      const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): NominalSelection<ContributionOutcome> =>
         argumentSelection(completeSelected(candidate, checked), origin, input);
       function* completeSelected(candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSteps<ContributionOutcome> {
         const provider = constraint.application.captured.provider;

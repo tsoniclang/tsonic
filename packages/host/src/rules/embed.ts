@@ -1,10 +1,10 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerArgumentFit, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerArgumentFit, NominalSelection, NominalViewRequest, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, sameNativeCallableAbi, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -12,6 +12,27 @@ import { selectNativeSumPayload } from "./sums.js";
 
 type EmbeddingRefusal = Extract<EmbeddingDecision, { readonly kind: "refused" }>;
 type FlowDiagnostic = UnitDiagnostic & { readonly identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> };
+
+export function possibleNominalView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
+  if (source === destination || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return false;
+  const paid = admitTypePublicationStep(work.typeWork, 2);
+  if (paid !== null) return paid;
+  const from = readType(deps.types, source);
+  return from.kind === "declared" && isNominalInstance(from) && isNominalInstance(readType(deps.types, destination));
+}
+
+export function pauseNominalView<Value>(request: NominalViewRequest, origin: Origin, work: RuleWork,
+  next: (selected: boolean) => NominalSelection<Value>): NominalSelection<Value> {
+  let pending = true;
+  return { kind: "nominal-reference-view", request, resume: path => {
+    if (!pending) return callerDefect("a nominal selection may resume only its actual pending correspondence", origin);
+    pending = false;
+    const cut = admitTypePublicationStep(work.typeWork, 0);
+    if (cut !== null) return refuseTypeConstruction(work.typeWork, cut, origin, work.unit);
+    if (path !== null && path !== request) return callerDefect("a nominal view requires its own applied source and destination", origin);
+    return next(path !== null);
+  } };
+}
 
 export function incompatibleFlow(deps: RulesDeps, from: TyId, to: TyId, role: FlowRole, occurrence: NodeRef, origin: Origin,
   reason: EmbeddingRefusal["reason"], unit: UnitRequest): { readonly error: ErrorValue; readonly emission: FlowDiagnostic } {

@@ -3,7 +3,7 @@ import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contrac
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
-  AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  AppliedAccessorSelection, NominalSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, ContextualFormalSlot, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeMethodOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
@@ -20,7 +20,7 @@ import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
 import { selectNativeMethod } from "./method-application.js";
-import { completeGroupArguments, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
+import { completeGroupSelection, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { IteratorCallsOf } from "../ir-infer/contract.js";
 import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
@@ -589,7 +589,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
       const owned = item;
       return selectConstructionTarget(frame.deps, reached.constraint.occurrence, reached.origin, unit, reached, reached.bindings,
-        evaluated.operands, earned, target => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+        evaluated.operands, earned, target => completeGroupSelection(frame.deps, reached.constraint.occurrence, reached.origin, unit,
           () => reached.bindings, earned, evaluated.complete(target), result =>
             finishContribution(frame, task.index, owned, result, null, target) ?? continueSolve(frame, position + 1)));
     }
@@ -599,7 +599,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
         return ruleDefect("authored offer pressure must belong to its actual direct call");
       const owned = item;
       return selectAuthoredCall(frame.deps, reached.authored, evaluated, reached.constraint.occurrence, reached.origin, unit,
-        earned, (selection, next) => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+        earned, (selection, next) => completeGroupSelection(frame.deps, reached.constraint.occurrence, reached.origin, unit,
           () => reached.scope, earned, selection, next),
         result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
     }
@@ -619,15 +619,23 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
           return finishContribution(frame, task.index, owned, selection, null) ?? continueSolve(frame, position + 1);
         if (placement === null) return ruleDefect("a native method offer must receive its exact placement");
         method.placement = placement;
-        return completeGroupArguments(deps, occurrence, origin, unit, () => reached.scope, earned, evaluated.select(selection.value),
+        return completeGroupSelection(deps, occurrence, origin, unit, () => reached.scope, earned, evaluated.select(selection.value),
           result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
       });
     }
-    if (evaluated.kind === "nominal-reference-argument") {
+    if (evaluated.kind === "nominal-reference-view") {
       const reached = item.reached;
       const owned = item;
-      if (reached.kind !== "call") return ruleDefect("nominal argument pressure must belong to its actual call");
-      return completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+      if (reached.kind === "flow") {
+        const { constraint } = reached;
+        if (evaluated.request.kind !== "flow" || evaluated.request.constraint !== constraint)
+          return ruleDefect("nominal flow pressure must belong to its actual source flow");
+        const source = present(frame.deps.checkedNodeOf({ kind: "body", value: constraint.occurrence }) ?? undefined, "the actual nominal flow source");
+        return completeGroupSelection(frame.deps, constraint.occurrence, source.origin, unit, () => constraint.bindings, earned, evaluated,
+          result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+      }
+      if (reached.kind !== "call" || evaluated.request.kind !== "argument") return ruleDefect("nominal argument pressure must belong to its actual call");
+      return completeGroupSelection(frame.deps, reached.constraint.occurrence, reached.origin, unit,
         () => reached.scope, earned, evaluated,
         result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
     }
@@ -1001,7 +1009,7 @@ function nominalFieldBindings<State>(deps: InferDeps<State>, receiverType: TyId,
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | ArgumentSelection<ContributionOutcome> | Result<DetectedFlowContribution>
+  reads: readonly FinalVariable[]): MemberStep<State> | NominalSelection<ContributionOutcome> | Result<DetectedFlowContribution>
   | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure | NativeMethodOfferPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };

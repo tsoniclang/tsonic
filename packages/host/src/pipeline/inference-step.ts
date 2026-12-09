@@ -4,7 +4,7 @@ import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
-import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { ApplicationDecision, NominalSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { ArtifactBindings, BodyInstance, ReceiverAccess, Signature, SignatureRequest, TypeTable } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
@@ -46,8 +46,8 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (header !== null) return header;
     const { input } = invocation;
     const { occurrence, origin } = input.context;
-    const settle = <Value, Next>(selection: ArgumentSelection<Value>, finish: (value: Result<Value>) => Next): Next =>
-      pipelineWiring.infer.completeArgumentSelection(offerDeps, origin, unit, () => input.context.bindings,
+    const settle = <Value, Next>(selection: NominalSelection<Value>, finish: (value: Result<Value>) => Next): Next =>
+      pipelineWiring.infer.completeNominalSelection(offerDeps, origin, unit, () => input.context.bindings,
         (request, resume) => {
           if (request.kind === "form-cut") return finish(refuseDeclaration(request.definition));
           const answer = selectClass(request);
