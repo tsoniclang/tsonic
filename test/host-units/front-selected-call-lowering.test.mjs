@@ -3,6 +3,34 @@ import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
 
+test("class callable fields select their stored operand, not a method receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `class Cell<T> {
+    first:(value:T)=>T;
+    constructor(public second:(value:T)=>T) { this.first=second; }
+    method(value:T):T { return value; }
+  }
+  export function run(cell:Cell<boolean>, flag:boolean):boolean {
+    return cell.first(cell.second(cell.method(flag)));
+  }`;
+  const { checked, raw } = fixture.checkedModuleOf(source);
+  const calls = fixture.hir.indexSyntaxTree(checked.tree).filter(node => node.kind === "CallExpression");
+  assert.equal(calls.length, 3);
+  for (const call of calls) {
+    const access = call.expression;
+    const application = call.tsonic.application.value;
+    const field = access.name.text !== "method";
+    assert.equal(application.kind, "call");
+    assert.equal(application.valueOperand, field ? access.id : null);
+    assert.equal(application.receiver, field ? null : access.expression.id);
+    const selected = raw.calls.find(row => row.invocation.node === call.id);
+    const candidate = raw.types.candidates[selected.candidates].candidates[0];
+    assert.equal(candidate.application.receiver.node, access.expression.id);
+    const [binding] = candidate.application.receiverBindings.arguments;
+    assert.equal(binding.argument.kind, "available");
+  }
+});
+
 test("Checked calls retain the actual authored offer order separately from the checker winner", async () => {
   const fixture = await loadFrontFixture();
   const source = "function choose(flag:boolean):boolean; function choose(flag:boolean, other:boolean):boolean;"
@@ -345,7 +373,7 @@ test("selected interface calls retain their original lexical fragments independe
     const bound = { ...conversion, typeWork, deps: { ...conversion.deps, typeWork } };
     const lower = () => projectReceiverBindings(bound, application, raw.types.signatures[first.offer].declaration, first.offer, [],
       { callee, readOperand: () => { record("operand"); return { kind: "complete", value: read }; },
-        scopeOf: () => assert.fail("the interface call is not a lexical callee"), localOf: () => assert.fail("this is not a local callee") });
+        scopeOf: () => assert.fail("the interface call is not a lexical callee"), localOf: () => assert.fail("this is not a local callee") }, null);
     const value = lower();
     if (value.kind === "resource-limit") {
       const before = reached.length;

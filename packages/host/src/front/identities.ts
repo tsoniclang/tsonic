@@ -101,7 +101,7 @@ function sourceShape(node: Hir.SyntaxNode<Hir.SyntaxPhase>):
   if (node.kind === "TypeOperator" && node.operator === "KeyOfKeyword") return { typeSyntax: { kind: "keyof", target: node.type.id } };
   if (node.kind === "ConditionalType") return { typeSyntax: {
     kind: "conditional", check: node.checkType.id, extends: node.extendsType.id, whenTrue: node.trueType.id, whenFalse: node.falseType.id } };
-  if (node.kind === "PropertySignature" && node.type !== null)
+  if ((node.kind === "PropertySignature" || node.kind === "PropertyDeclaration") && node.type !== null)
     return { typeSyntax: { kind: "property-annotation", type: node.type.id } };
   if (node.kind === "IndexedAccessType") return { typeSyntax: { kind: "indexed", index: node.indexType.id, object: node.objectType.id } };
   if (node.kind === "TypeAliasDeclaration") return { typeSyntax: { kind: "alias", result: node.type.id,

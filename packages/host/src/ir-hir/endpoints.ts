@@ -105,9 +105,7 @@ export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = (input
   return { kind: "refined", arguments: refined };
 };
 
-export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (call, admit) => {
-  if (!admit(1)) return null;
-  const root = call.kind === "CallExpression" ? call.expression : call.tag;
+export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit) => {
   let expression = root;
   for (;;) {
     if (!admit(1)) return null;

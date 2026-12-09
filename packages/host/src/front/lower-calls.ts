@@ -5,7 +5,7 @@ import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/cont
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { RawArgumentBinding, RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawLexicalCallee, RawNodeRef, RawSignature } from "./contract.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
-import { projectLexicalCallBindings, projectReceiverBindings } from "./lower-call-receiver.js";
+import { callableFieldOf, projectLexicalCallBindings, projectReceiverBindings } from "./lower-call-receiver.js";
 import type { CheckedCallSource } from "./lower-call-receiver.js";
 import { convertRawType, originalCallableSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
@@ -400,6 +400,7 @@ interface LoweredCandidate {
   readonly declaration: RawNodeRef;
   readonly instance: TyId | null;
   readonly receiver: NodeId | null;
+  readonly valueMember: boolean;
 }
 
 type LoweredApplicableCall = LoweredCandidate & (
@@ -602,10 +603,13 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
   const typeArguments: TyId[] = [];
   if (lexical !== null && (application.kind !== "call" || appliedId !== originalId))
     return fail("a lexical call requires its actual unchanged original type signature");
+  const field = application.kind === "call" && declared.receiver.kind === "available" && declared.receiver.value === null
+    ? callableFieldOf(conversion, application, original) : null;
+  if (field !== null && "kind" in field) return field;
   const receiverBindings = application.kind !== "call" ? null
     : lexical !== null ? projectLexicalCallBindings(conversion, application, original, lexical, bindings, checkedSource)
     : receiver !== null || application.receiverBindings.kind !== "unqualified"
-      ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource) : null;
+      ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource, field) : null;
   if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {
@@ -787,7 +791,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     }
   }
   return { kind: "complete", value: { declared, declaredId: originalId, declaration: original, typeArguments, instance,
-    receiver: receiver?.node ?? null,
+    receiver: field === null ? receiver?.node ?? null : null, valueMember: field !== null,
     candidate: { ordinal: candidate.ordinal, declaration: definition,
     appliedSignature: { kind: "available", value: selected.value },
     bindings: constructing ? completeClassBindings && owner !== null && instance !== null

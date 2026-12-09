@@ -33,6 +33,11 @@ type IncomingFamily = "field" | "array";
 type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
+
+function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typeof valueKind> {
+  return kind === "callable" || kind === "array-reference" ? "reference" : kind;
+}
+
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
     ({ readonly value: "origin-free" | "absence" | "inline-scalar" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
@@ -487,7 +492,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         || field.node !== node.id || field.owner !== formal.declaration || formal.storage !== place.storage
         || holder?.role.kind !== "receiver" || tir.classReceiver?.storage !== parent?.storage || tir.bindings.kind !== "instantiated")
         return bodyFrontier("A parameter field store retains its actual formal and selected physical constructor receiver.");
-      let value = valueKind(deps, place.storage);
+      let value = fieldHolding(valueKind(deps, place.storage));
       const stop = accountFailure(account);
       if (stop !== null) return stop;
       if (value === null && formal.local !== null && formal.local.body === tir.body) {
@@ -556,7 +561,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression" && node?.kind !== "BindingElement"
       && node?.kind !== "ForOfStatement")
       return bodyFrontier("A held projection retains its actual selected receiver syntax.");
-    const kind = valueKind(deps, place.storage);
+    const storageKind = valueKind(deps, place.storage);
+    const kind = member === null ? storageKind : fieldHolding(storageKind);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
     const originFree = kind === "primitive" || index !== null && isOriginFreeProduct(kind);
@@ -1215,7 +1221,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     const { read, write } = row.projection.member.decision;
     const storage = read ?? write;
     if (storage === null) return bodyFrontier("An unchanged receiver field retains its actual storage type.");
-    let kind = valueKind(deps, storage);
+    let kind = fieldHolding(valueKind(deps, storage));
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
     if (kind === null && holding !== null && written !== null) {

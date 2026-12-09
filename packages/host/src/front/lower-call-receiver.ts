@@ -105,8 +105,33 @@ function verifyMemberOrigin(conversion: TypeConversion,
   return null;
 }
 
+export function callableFieldOf(conversion: TypeConversion, application: Call, original: RawNodeRef):
+  RawNodeRef | TypePublicationStop | null {
+  const qualifier = application.receiverBindings;
+  if (qualifier.kind !== "class" || application.receiver === null) return null;
+  const { deps, typeWork } = conversion;
+  const head = admitTypePublicationStep(typeWork);
+  if (head !== null) return head;
+  const signature = sourceOccurrence(deps, original);
+  if (signature?.kind !== "FunctionType" || signature.parent === null) return null;
+  const slot = admitTypePublicationStep(typeWork, 3, 1);
+  if (slot !== null) return slot;
+  const member = { module: original.module, node: signature.parent };
+  const storage = sourceOccurrence(deps, member);
+  if (storage?.parent == null || qualifier.owner.module !== member.module) return null;
+  if (storage.kind === "PropertyDeclaration")
+    return storage.parent === qualifier.owner.node && storage.typeSyntax?.kind === "property-annotation"
+      && storage.typeSyntax.type === signature.node ? member : null;
+  if (storage.kind !== "Parameter" || storage.parameterAnnotation !== signature.node) return null;
+  const header = admitTypePublicationStep(typeWork, 2, 1);
+  if (header !== null) return header;
+  const constructor = sourceOccurrence(deps, { module: member.module, node: storage.parent });
+  return constructor?.kind === "Constructor" && constructor.parent === qualifier.owner.node ? member : null;
+}
+
 export function projectReceiverBindings(conversion: TypeConversion, application: Call, original: RawNodeRef,
-  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource): CandidateBindings {
+  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], checked: CheckedCallSource,
+  callableField: RawNodeRef | null): CandidateBindings {
   const { raw, typeWork } = conversion;
   const first = admitTypePublicationStep(typeWork, 5);
   if (first !== null) return first;
@@ -120,7 +145,7 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
   if (qualifier.kind === "interface")
     return projectInterfaceBindings(conversion, application, qualifier, original, offer, argumentBindings, checked, access);
   if (receiver === null || access === null) return fail("a selected receiver must be the actual authored callee operand");
-  const selected = verifyMemberOrigin(conversion, access, original);
+  const selected = verifyMemberOrigin(conversion, access, callableField ?? original);
   if (selected !== null) return selected;
   const family = access.tsonic.role === "value" ? access.tsonic.staticFamilyQualifier : null;
   if (qualifier.kind === "unqualified" && family === null) return unavailable();
@@ -142,7 +167,7 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     });
     return stop ?? (selected === null ? unavailable() : staticCallBindings(typeWork, argumentBindings));
   }
-  return projectClassBindings(conversion, application, qualifier, original, offer, argumentBindings, checkedType.value.value);
+  return projectClassBindings(conversion, application, qualifier, original, offer, argumentBindings, checkedType.value.value, callableField);
 }
 
 function projectInterfaceBindings(conversion: TypeConversion, application: Call,
@@ -257,7 +282,7 @@ function staticCallBindings(work: TypePublicationWork, methodBindings: readonly 
 
 function projectClassBindings(conversion: TypeConversion, application: Call,
   qualifier: Extract<RawCallReceiverBindings, { readonly kind: "class" }>, original: RawNodeRef,
-  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], receiverType: TyId): CandidateBindings {
+  offer: RawSignatureId, argumentBindings: readonly TypeBinding[], receiverType: TyId, callableField: RawNodeRef | null): CandidateBindings {
   const { deps, raw, typeWork } = conversion;
   const receiverTerm = readType(deps.types, receiverType);
   const classOwner = qualifier.owner;
@@ -300,8 +325,8 @@ function projectClassBindings(conversion: TypeConversion, application: Call,
   if (scope !== null) return scope;
   const declaration = sourceOccurrence(deps, original);
   const classPath = decodeDefId(owner);
-  const fullScope = declaration?.kind === "MethodDeclaration" && original.module === classOwner.module && declaration.parent === classOwner.node
-    && classPath.kind === "decoded" && classPath.value.segments.length === 1;
+  const fullScope = classPath.kind === "decoded" && classPath.value.segments.length === 1 && (callableField !== null
+    || declaration?.kind === "MethodDeclaration" && original.module === classOwner.module && declaration.parent === classOwner.node);
   if (staticReceiver) return fullScope ? staticCallBindings(typeWork, argumentBindings) : unavailable();
   const reserve = fullScope ? admitTypePublicationStep(typeWork, 0, 6) : null;
   if (reserve !== null) return reserve;
@@ -336,6 +361,9 @@ function projectClassBindings(conversion: TypeConversion, application: Call,
     classBindings?.push({ kind: "bound", parameter, type: selected });
   }
   if (classBindings === null) return unavailable();
+  if (callableField !== null) return { kind: "complete", value: { kind: "available", value: {
+    classBindings: [], methodBindings: argumentBindings, capturedBindings: classBindings, selfBindings: [],
+  } } };
   return { kind: "complete", value: { kind: "available", value: { classBindings,
     methodBindings: argumentBindings, capturedBindings: [], selfBindings: [{ kind: "bound", owner, type }] } } };
 }

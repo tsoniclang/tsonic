@@ -2,7 +2,7 @@ import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contra
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, NominalSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferenceDeclaration, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
@@ -177,10 +177,11 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
           : nativeHolding === "in-place" ? "bound-place" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
     } else {
-      let stopped: DataflowStop | null = null;
-      const operand = checkedValueCallOperandOf(call, work => (stopped ??= chargeWork(account, work)) === null);
+      const stopped = chargeWork(account, 1);
       if (stopped !== null) return stopped;
+      const operand = authored.valueOperand;
       if (operand !== null) {
+        if (operand !== call.expression.id) return fail("A replayed value call must use its checked callee operand.");
         const retained = chargeResultEntries(account, 1);
         if (retained !== null) return retained;
         target = { kind: "indirect", operand };

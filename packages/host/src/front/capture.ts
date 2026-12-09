@@ -6855,6 +6855,19 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     let valueFacet = false;
     if (qualifier !== undefined) {
       if (!admit(scope, "edges")) return null;
+      if (declared !== undefined && ast.kindName(declared) === "KindFunctionType") {
+        if (!admit(scope, "edges", 3)) return null;
+        const field = application.callee.selectedDeclaration;
+        if (field !== undefined && ast.parent(declared) === field && ast.typeNode(field) === declared) {
+          const parent = ast.parent(field);
+          if (ast.kindName(field) === "KindPropertyDeclaration" && parent === classDeclaration) {
+            if (lexicalTypeSource(scope, field) === null) return null;
+          } else if (ast.kindName(field) === "KindParameter" && parent !== undefined
+            && ast.kindName(parent) === "KindConstructor" && ast.parent(parent) === classDeclaration) {
+            if (lexicalTypeSource(scope, field) === null || lexicalTypeSource(scope, parent) === null) return null;
+          }
+        }
+      }
       const type = qualifier.type;
       const symbol = scope.checker.getTypeSymbol(type);
       valueFacet = symbol !== undefined && scope.checker.getSymbolValueDeclaration(symbol) === classDeclaration
@@ -7679,12 +7692,11 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
               }
             } else {
               let ordinaryCallable = scope.checked.ast.body(callable) !== undefined;
-              if (!ordinaryCallable && (application.receiver === undefined || rawApplication.receiverBindings.kind === "interface")) {
+              if (!ordinaryCallable) {
                 if (!admit(scope, "edges")) return null;
                 const kind = scope.checked.ast.kindName(callable);
-                ordinaryCallable = application.receiver === undefined
-                  ? kind === "KindFunctionType" || kind === "KindCallSignature"
-                  : kind === "KindMethodSignature";
+                ordinaryCallable = kind === "KindFunctionType" || (application.receiver === undefined
+                  ? kind === "KindCallSignature" : rawApplication.receiverBindings.kind === "interface" && kind === "KindMethodSignature");
               }
               if (ordinaryCallable) {
                 if (!admit(scope, "facts")) return null;

@@ -7,7 +7,7 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedClosedClosureTemplateOf, checkedResultLiteralOf, checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedClosedClosureTemplateOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -2616,10 +2616,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           else {
             const qualifier = classQualifiers?.get(position) ?? null;
             const receiverCall = receiverCalls?.get(position);
-            let stopped: TypePublicationStop | null = null;
-            const operand = qualifier !== null || receiverCall !== undefined ? null
-              : checkedValueCallOperandOf(node, work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
-            if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, executionUnit);
+            const checked = node.tsonic.application;
+            const operand = checked.kind === "available" && checked.value.kind === "call" ? checked.value.valueOperand : null;
+            if (operand !== null && (qualifier !== null || receiverCall !== undefined || operand !== node.expression.id))
+              return callerDefect("an indirect call must evaluate its own callee without a method receiver", node.origin);
             const forwarding = application.forwarding;
             if (forwarding !== undefined && (receiverCall !== undefined || qualifier !== null || operand !== null))
               return callerDefect("the selected forwarding result requires its actual direct ordinary invocation", node.origin);

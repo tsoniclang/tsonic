@@ -4080,7 +4080,8 @@ interface HirApplicationFields {
 export type HirApplication = HirApplicationFields &
   ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
     | { readonly kind: "base-initialization"; readonly selection: HirConstructSelection | null }
-    | { readonly kind: "call" | "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
+    | { readonly kind: "call"; readonly authoredOffers: HirAuthoredOffers | null; readonly valueOperand: NodeId | null }
+    | { readonly kind: "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {
   readonly id: CandidateListId;
@@ -5243,7 +5244,7 @@ export type ReadCallableTypeSignature = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly signature: Signature | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export type CheckedValueCallOperandOf = (call: CallExpression<CheckedPhase> | TaggedTemplateExpression<CheckedPhase>,
+export type CheckedValueCallOperandOf = (root: Expression<CheckedPhase>,
   admit: (work: number) => boolean) => NodeId | null;
 
 export interface SyntaxBindingPath<P extends Phase> {

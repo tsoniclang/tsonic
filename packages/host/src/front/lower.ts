@@ -3,7 +3,7 @@ import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
+import { binaryOperatorOf, checkedValueCallOperandOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
   resolveAdmittedModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
@@ -1656,7 +1656,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let candidates: readonly Hir.HirCandidate[];
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
-  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null }
+  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null; readonly valueOperand: NodeId | null }
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
@@ -1673,8 +1673,13 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
     receiver = selected.value.receiver;
-    application = selected.value.kind === "call" ? { kind: "call", authoredOffers: selected.value.authoredOffers }
-      : { kind: selected.value.kind, selection: selected.value.selection };
+    if (selected.value.kind === "call") {
+      let stopped: TypePublicationStop | null = null;
+      const valueOperand = receiver !== null ? null : selected.value.valueMember ? callee.id
+        : checkedValueCallOperandOf(callee, work => (stopped = admitTypePublicationStep(lowering.typeWork, work)) === null);
+      if (stopped !== null) return stopped;
+      application = { kind: "call", authoredOffers: selected.value.authoredOffers, valueOperand };
+    } else application = { kind: selected.value.kind, selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
     const rejected = lowerRejectedCall(lowering, node, call, contextual, read, checkedSource);
@@ -1684,7 +1689,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     resolvedSignature = rejected.value.failure;
     receiver = rejected.value.receiver;
     const mode = constructionMode(node);
-    application = mode === "call" ? { kind: mode, authoredOffers: null } : { kind: mode, selection: null };
+    application = mode === "call" ? { kind: mode, authoredOffers: null, valueOperand: null } : { kind: mode, selection: null };
     declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];
