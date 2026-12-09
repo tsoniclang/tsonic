@@ -184,6 +184,15 @@ test("actual native fields and unsigned layout observations evaluate the authore
   const { instance, mir } = total;
   const totalRows = observationsOf(observations, [total]);
   const type = total.tir.completion;
+  assert.deepEqual(total.layoutValues, mir.constants.flatMap(constant => {
+    if (constant.value.kind !== "observation") return [];
+    const observation = totalRows.find(row => row.node === constant.value.at.node);
+    assert.ok(observation);
+    assert.equal(constant.value.at.body, instance.body);
+    assert.equal(constant.type, observation.result);
+    return [{ constant: constant.id, value: observation.value }];
+  }));
+  assert.equal(buffer.layoutValues, null);
   assert.deepEqual(index.types.terms[type], { kind: "primitive", primitive: "native-uint" });
   assert.deepEqual(totalRows.map(row => [row.operation, row.result, row.value]), [
     ["size", type, 6n], ["size", type, 8n], ["stride", type, 8n],

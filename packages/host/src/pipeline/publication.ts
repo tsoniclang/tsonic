@@ -3,10 +3,12 @@ import { chargeResultEntries, chargeWork, orderRows } from "../dataflow/index.js
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import { decodeModuleId } from "../ids/index.js";
-import type { HostProgram, ModuleBodies, ProgramIndex, SignatureRecord } from "../ir-program/contract.js";
+import type { HostProgram, ModuleBodies, ProgramIndex, PublishedLayoutValue, SignatureRecord } from "../ir-program/contract.js";
 import { admitArtifactIdentity } from "../ir-facts/index.js";
+import type { ObservationFact } from "../ir-facts/contract.js";
 import { instanceKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { DefId, LibraryExportIdentity, PackageId } from "../ids/contract.js";
+import type { MirBody } from "../ir-mir/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
@@ -17,6 +19,41 @@ function fail(message: string): never {
 }
 
 const compareText = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
+
+function layoutValuesOf(account: DataflowAccount, mir: MirBody,
+  observations: readonly ObservationFact[]): DataflowResult<readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null> {
+  const setup = chargeResultEntries(account, 1);
+  if (setup !== null) return setup;
+  const settled = new Map<ObservationFact["node"], ObservationFact>();
+  for (let index = 0; index < observations.length; index++) {
+    const read = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+    if (read !== null) return read;
+    const observation = observations[index];
+    if (observation === undefined) return fail("A completed observation inventory is dense.");
+    const node = observation.node;
+    if (settled.has(node)) return fail("A published observation requires its one completed value at the actual source node.");
+    settled.set(node, observation);
+  }
+  let values: [PublishedLayoutValue, ...PublishedLayoutValue[]] | null = null;
+  for (let index = 0; index < mir.constants.length; index++) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const constant = mir.constants[index];
+    if (constant === undefined || constant.id !== index) return fail("The actual MIR constant inventory is dense.");
+    const source = constant.value;
+    if (source.kind !== "observation") continue;
+    const retain = chargeWork(account, 1) ?? chargeResultEntries(account, values === null ? 3 : 2);
+    if (retain !== null) return retain;
+    const { at } = source;
+    const observation = settled.get(at.node);
+    if (at.body !== mir.body || observation?.result !== constant.type)
+      return fail("A published layout value must belong to its actual MIR body, node and carrier.");
+    const value = { constant: constant.id, value: observation.value };
+    if (values === null) values = [value];
+    else values.push(value);
+  }
+  return { kind: "complete", value: values };
+}
 
 export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourceBarrier,
   analysis: AnalysisBarrier, account: DataflowAccount): Result<HostProgram> {
@@ -61,7 +98,19 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       } else {
         const mir = analysis.mir.get(identity);
         if (mir === undefined) return fail("A selected publication requires its actual lowered MIR.");
-        published.push({ kind: "selected", instance, tir, mir });
+        let layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null = null;
+        const observations = analysis.observations;
+        if (observations !== null) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return analysisStop(read, unit);
+          const actual = observations.get(identity);
+          if (actual !== undefined && actual.length !== 0) {
+            const projected = layoutValuesOf(account, mir, actual);
+            if (projected.kind !== "complete") return analysisStop(projected, unit);
+            layoutValues = projected.value;
+          }
+        }
+        published.push({ kind: "selected", instance, tir, mir, layoutValues });
       }
       const placed = typed.placedSignatureByKey(identity);
       if (placed === null) return fail("Each published TIR body needs its actual placed signature answer.");

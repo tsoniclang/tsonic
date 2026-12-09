@@ -1,4 +1,4 @@
-import type { ModuleId, NodeId, TyId } from "../ids/contract.js";
+import type { ConstId, ModuleId, NodeId, TyId } from "../ids/contract.js";
 import type { BodyInstance, TypeInterner } from "../ir-types/contract.js";
 import type { CheckedPhase, DefaultInitializerOwner, Expression, HirCallableFamily } from "../ir-hir/contract.js";
 import type { DeferredInvocation, EmbedInput, PlacedSignature, ReadyMemberSelection } from "../ir-infer/contract.js";
@@ -8,6 +8,11 @@ import type { ProgramWork } from "./work.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { SpecializationLimits } from "./work-data.js";
 import type { ProgramIndex } from "./data.js";
+
+export interface PublishedLayoutValue {
+  readonly constant: ConstId;
+  readonly value: bigint;
+}
 export type { MirOperand } from "../ir-mir/contract.js";
 export type { InstantiationLimits, SpecializationLimits } from "./work-data.js";
 
@@ -21,7 +26,7 @@ export type PublishedBody = {
   readonly tir: TirBody;
 } & (
   | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mir: MirBody }
+  | { readonly kind: "selected"; readonly mir: MirBody; readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null }
 );
 
 export interface ModuleBodies {

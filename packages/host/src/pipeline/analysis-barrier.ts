@@ -36,6 +36,7 @@ function fail(message: string): never {
 
 export interface AnalysisBarrier {
   readonly mir: ReadonlyMap<string, MirBody>;
+  readonly observations: ReadonlyMap<string, readonly ObservationFact[]> | null;
   readonly constants: readonly ConstantRecord[];
   readonly metadata: readonly MetadataRecord[];
   readonly initialization: ProgramInitialization;
@@ -748,5 +749,6 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
   return { kind: "ok", diagnostics, value: { mir,
+    observations: staticValues.value.rows.length === 0 ? null : observations,
     constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization } };
 }
