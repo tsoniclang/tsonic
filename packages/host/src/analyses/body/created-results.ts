@@ -1,14 +1,17 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BodyId, BoundProducerId, DefId, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
+import type { BlockId, BodyId, BoundProducerId, DefId, OpenBoundaryId, OriginsId, PlaceId, ValueContextId } from "../../ids/contract.js";
 import { decodeBodyId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, FieldInputSubject, InitializationPoint, MirPoint, Producer, RelationalArena, Summary, SummaryKey, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedProducerValue, AppliedSummary, BoundProducer, CallResultOrigin, CaptureBinding, FieldInputSubject, InitializationPoint, MirPoint, OpenBoundaryRef, Producer, RelationalArena, Summary, SummaryKey, ValueArgument, ValueContext } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BindingVector, Execution } from "../../ir-types/contract.js";
 import { executionKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
+
+export type ReadCallBoundary = (reference: OpenBoundaryRef) => OpenBoundaryId | DataflowStop;
+export type CompletionImage = BoundProducerId | ((value: AppliedProducerValue) => BoundProducerId | DataflowStop) | null;
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 type Completion = CallResultOrigin["exit"];
@@ -39,13 +42,14 @@ export interface ProjectedBinding {
   readonly projected: ReadonlyMap<number, number> | null;
 }
 
-interface CreatedCompletionSource<Exit extends Completion> {
+export interface CreatedCompletionSource<Exit extends Completion> {
   readonly exit: Exit;
   readonly summary: Summary;
   readonly origins: ReadonlySet<BoundProducerId>;
   readonly declaration: DefId;
   readonly bindings: BindingVector;
   readonly presentCreated: boolean;
+  readonly boundCallables: number;
   readonly origin: "created-call-result" | "immutable-call-result";
 }
 
@@ -57,9 +61,22 @@ export interface CreatedCompletion<Exit extends Completion> extends CreatedCompl
 
 export type CreatedReturn = CreatedCompletion<"return">;
 
+export interface ImmutableCompletion extends CreatedCompletionSource<Completion> {
+  readonly producer: BoundProducerId | null;
+  readonly boundValue: ((application: AppliedSummary, value: AppliedProducerValue, boundary: ReadCallBoundary) => BoundProducerId | DataflowStop) | null;
+}
+
+export function completionImage(completion: ImmutableCompletion | CreatedCompletion<Completion> | null,
+  application: AppliedSummary, boundary: ReadCallBoundary): CompletionImage {
+  const read = completion !== null && "boundValue" in completion ? completion.boundValue : null;
+  const ordinary = completion?.producer ?? null;
+  return read === null ? ordinary : value => value.callableReceiver !== undefined ? read(application, value, boundary)
+    : ordinary ?? bodyFrontier("A completed callable retains its actual receiver or its ordinary value.");
+}
+
 export type CreatedReturns = ReadonlyMap<BlockId, CreatedReturn>;
 
-export type FormedInput = { readonly place: PlaceId; readonly subject: number | "receiver" | `capture:${number}` };
+export type FormedInput = { readonly place: PlaceId; readonly subject: number | "receiver" | "callable-receiver" | `capture:${number}` };
 export type FormedInputs = ReadonlyMap<FormedInput["subject"], FormedInput>;
 
 export interface ReceivedHandle {
@@ -103,11 +120,11 @@ export function receivedSubject(deps: BodyRoundDeps, received: ReceivedHandles, 
   return received.subjects.get(reference.producer) ?? null;
 }
 
-export function receivedImage(deps: BodyRoundDeps, received: ReceivedHandles | null, applied: AppliedSummary, ordinary: BoundProducerId | null) {
+export function receivedImage(deps: BodyRoundDeps, received: ReceivedHandles | null, applied: AppliedSummary, ordinary: CompletionImage) {
   if (received === null) return ordinary;
   return (alternative: AppliedProducerValue): BoundProducerId | DataflowStop => {
     const row = receivedSubject(deps, received, applied, alternative);
-    if (row === null) return ordinary ?? bodyFrontier("A returned alternative retains its exact applied completion producer.");
+    if (row === null) return typeof ordinary === "function" ? ordinary(alternative) : ordinary ?? bodyFrontier("A returned alternative retains its exact applied completion producer.");
     return "kind" in row ? row : row.producer;
   };
 }
@@ -332,7 +349,7 @@ export function receiveHandleContexts(deps: BodyRoundDeps, received: ReceivedHan
 }
 
 export type ReadImmutableCompletion = (call: Call, point: MirPoint, summary: Summary, exit: Completion) =>
-  DataflowResult<CreatedCompletion<Completion> | null>;
+  DataflowResult<ImmutableCompletion | null>;
 
 export function completionOriginAt(body: BodyId, producer: Producer | undefined): CreatedCompletionSource<Completion>["origin"] | null {
   if (producer?.path !== null) return null;
@@ -376,6 +393,7 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
   if (result?.id !== selected) return bodyFrontier("A selected reference call retains its actual finite completion.");
   const alternatives = result.producers;
   let created: Set<BoundProducerId> | null = null;
+  let boundCallables = 0;
   for (let index = 0; index < alternatives.length; index += 1) {
     const work = chargeWork(account, 2);
     if (work !== null) return work;
@@ -386,6 +404,7 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
     const source = summary.arena.producers[bound.producer];
     const kind = completionOriginAt(summary.key.execution.instance.body, source);
     if (kind !== origin) continue;
+    if (source !== undefined && "callableReceiver" in source) ++boundCallables;
     const retained = chargeResultEntries(account, created === null ? 2 : 1);
     if (retained !== null) return retained;
     created ??= new Set();
@@ -400,14 +419,14 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
   const bindings = selectedBindings.bindings;
   const presentCreated = origin === "created-call-result" && created.size === alternatives.length && result.kind === "complete" && !result.includesAbsence;
   if (call.callee.kind === "direct" || call.callee.kind === "indirect") return { kind: "complete", value: {
-    exit, summary, origins: created, declaration: call.callee.resolution.decision.api.declaration, bindings, presentCreated, origin } };
+    exit, summary, origins: created, declaration: call.callee.resolution.decision.api.declaration, bindings, presentCreated, origin, boundCallables } };
   const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.kind === "construction"
     ? call.callee.execution.instance.body : summary.key.execution.instance.body;
   const read = chargeWork(account, body.length);
   if (read !== null) return read;
   const owner = decodeBodyId(body);
   if (owner.kind !== "decoded") return bodyFrontier("A selected placed initializer has its actual body owner.");
-  return { kind: "complete", value: { exit, summary, origins: created, declaration: owner.value.owner, bindings, presentCreated, origin } };
+  return { kind: "complete", value: { exit, summary, origins: created, declaration: owner.value.owner, bindings, presentCreated, origin, boundCallables } };
 }
 
 export function admitCreatedCompletion(deps: BodyRoundDeps, proof: CreatedCompletionSource<Completion>, exit: Completion,

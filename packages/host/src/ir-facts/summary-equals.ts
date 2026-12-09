@@ -238,11 +238,14 @@ const producerValue: Equal<RelationalArena["producers"][number]> = (account, lef
     case "allocation": return right.kind === "allocation" && field(account, left, right, "at", site);
     case "code-value": return right.kind === "code-value" && field(account, left, right, "at", node) && fields(account, left, right, "block", "statement", "creator");
     case "immutable-string": return right.kind === "immutable-string" && fields(account, left, right, "text");
-    case "immutable-operation-result": case "handle-formation":
+    case "immutable-operation-result": return right.kind === left.kind && field(account, left, right, "at", node)
+      && fields(account, left, right, "block") && field(account, left, right, "callableReceiver", scalar);
+    case "handle-formation":
       return right.kind === left.kind && field(account, left, right, "at", node) && fields(account, left, right, "block");
     case "returned-handle": return right.kind === "returned-handle" && field(account, left, right, "at", node) && fields(account, left, right, "block", "source");
     case "stored-call-value": return right.kind === "stored-call-value" && field(account, left, right, "at", node)
-      && field(account, left, right, "callee", key) && fields(account, left, right, "block", "source", "completion");
+      && field(account, left, right, "callee", key) && fields(account, left, right, "block", "source", "completion")
+      && field(account, left, right, "callableReceiver", scalar);
     case "parameter": case "capture": return right.kind === left.kind && fields(account, left, right, "index");
     case "receiver": return right.kind === "receiver";
     case "local": return right.kind === "local" && field(account, left, right, "local", local);

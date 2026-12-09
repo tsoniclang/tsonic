@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { LocalId, PlaceId } from "../../ids/contract.js";
-import type { Summary } from "../../ir-facts/contract.js";
+import type { LocalId, OriginsId, PlaceId } from "../../ids/contract.js";
+import type { FieldInputSubject, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { capturedFieldInput, scalarArgument } from "./calls.js";
@@ -10,13 +10,50 @@ import { visitSavedFieldInputs } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
 
 export type PhysicalSlot = LocalId | "carried" | `cleanup:${number}`;
-export type InputSlot = { readonly holder: PhysicalSlot; readonly input: FormedInput };
+export type InputKey = FormedInput | "callable-receiver";
+export type InputSlot = { readonly holder: PhysicalSlot; readonly input: InputKey };
 export type FieldSlot = PhysicalSlot | InputSlot | `entry:${number}`;
-export type SlotIndex = Map<PhysicalSlot, Map<FormedInput, InputSlot>>;
+export type SlotIndex = Map<PhysicalSlot, Map<InputKey, InputSlot>>;
 type State<Value> = ReadonlyMap<FieldSlot, Value> | null;
 
 function hasInput(inputs: FormedInputs | null, subject: FormedInput["subject"]): boolean {
   return inputs?.has(subject) === true;
+}
+
+function actualInputPlace(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>, source: FieldInputSubject):
+  DataflowResult<PlaceId | null> {
+  if (source.kind === "capture") {
+    const capture = capturedFieldInput(deps, call, source.index);
+    return capture.kind === "complete" ? { kind: "complete", value: capture.value.place } : capture;
+  }
+  const operand = source.kind === "parameter" ? scalarArgument(deps, call, source.index) : null;
+  if (operand !== null && operand.kind !== "complete") return operand;
+  const location = operand?.value ?? call.receiver;
+  return { kind: "complete", value: location?.kind === "place" ? location.place : null };
+}
+
+export function returnedReceiverPlace(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>,
+  summary: Summary, origin: OriginsId):
+  DataflowResult<PlaceId | null> {
+  const paid = chargeWork(deps.account, 1);
+  if (paid !== null) return paid;
+  const target = summary.arena.origins[origin];
+  if (target?.kind !== "complete" || target.includesAbsence) return bodyFrontier("A bound callable retains its actual nonabsent receiver.");
+  let selected: PlaceId | null = null;
+  for (const identity of target.producers) {
+    const read = chargeWork(deps.account, 3);
+    if (read !== null) return read;
+    const bound = summary.arena.boundProducers[identity];
+    const source = bound === undefined ? undefined : summary.arena.producers[bound.producer];
+    if (source?.path !== null || source.kind !== "receiver" && source.kind !== "parameter" && source.kind !== "capture")
+      return { kind: "complete", value: null };
+    const place = actualInputPlace(deps, call, source);
+    if (place.kind !== "complete" || place.value === null) return place;
+    if (selected !== null && selected !== place.value)
+      return bodyFrontier("Distinct saved receiver alternatives require their separate evaluated holdings.");
+    selected = place.value;
+  }
+  return { kind: "complete", value: selected };
 }
 
 export function receivedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator, { readonly kind: "call" }>, factory: Summary,
@@ -32,12 +69,9 @@ export function receivedInputs(deps: BodyRoundDeps, call: Extract<MirTerminator,
     if (field.kind === "cell") continue;
     const slot: FormedInput["subject"] = field.input.kind === "receiver" ? "receiver" : field.input.kind === "capture" ? `capture:${field.input.index}` : field.input.index;
     const stopped = visitSavedFieldInputs(deps, factory, handle, field.input, source => {
-      const operand = source.kind === "parameter" ? scalarArgument(deps, call, source.index) : null;
-      if (operand !== null && operand.kind !== "complete") return operand;
-      const capture = source.kind === "capture" ? capturedFieldInput(deps, call, source.index) : null;
-      if (capture !== null && capture.kind !== "complete") return capture;
-      const location = operand?.value ?? call.receiver;
-      const place = capture?.value.place ?? (location?.kind === "place" ? location.place : null);
+      const actual = actualInputPlace(deps, call, source);
+      if (actual.kind !== "complete") return actual;
+      const place = actual.value;
       if (place === null) return bodyFrontier("A returned handle requires the evaluated reference of its selected factory input.");
       const before = inputs.get(slot);
       if (before !== undefined) return before.place === place ? null : bodyFrontier("A saved input must retain all of its distinct evaluated alternatives.");
@@ -102,7 +136,7 @@ export function updateInputSlots<Value extends object>(account: DataflowAccount,
     }
     return null;
   };
-  const install = (input: FormedInput, value: Value): DataflowStop | null => {
+  const install = (input: InputKey, value: Value): DataflowStop | null => {
     if (target === undefined) return null;
     let slot = targets?.get(input);
     if (slot === undefined) {
@@ -117,7 +151,7 @@ export function updateInputSlots<Value extends object>(account: DataflowAccount,
   if (targets !== undefined) for (const [input, slot] of targets) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    if (forming?.inputs.get(input.subject) === input) continue;
+    if (typeof input === "string" ? forming?.inputs.has(input) : forming?.inputs.get(input.subject) === input) continue;
     const from = sources?.get(input);
     const stop = set(slot, from === undefined ? undefined : before?.get(from));
     if (stop !== null) return stop;
@@ -128,7 +162,7 @@ export function updateInputSlots<Value extends object>(account: DataflowAccount,
       if (read !== null) return read;
       const held = forming.sampled(input.place);
       if (held.kind !== "complete") return held;
-      const stop = install(input, held.value);
+      const stop = install(input.subject === "callable-receiver" ? input.subject : input, held.value);
       if (stop !== null) return stop;
     }
   } else if (sources !== undefined) for (const [input, slot] of sources) {

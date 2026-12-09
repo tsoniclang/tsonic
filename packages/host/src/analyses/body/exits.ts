@@ -8,7 +8,7 @@ import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { completionOriginAt } from "./created-results.js";
-import type { ReadCallBoundary } from "./open-calls.js";
+import type { ReadCallBoundary } from "./created-results.js";
 import { bodyFrontier, readLocal } from "./places.js";
 import { orderedRows } from "./source.js";
 

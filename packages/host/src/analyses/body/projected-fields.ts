@@ -15,7 +15,8 @@ import { orderedRows } from "./source.js";
 import { equalHoldings, joinHoldings, replaceHolding } from "./held-aliases.js";
 import { updateInputSlots } from "./formed-fields.js";
 import type { FieldSlot, PhysicalSlot, SlotIndex } from "./formed-fields.js";
-import type { FormedInput, FormedInputs } from "./created-results.js";
+import type { FormedInputs } from "./created-results.js";
+import type { InputKey } from "./formed-fields.js";
 import type { BindingVector, Execution } from "../../ir-types/contract.js";
 
 export interface ProjectedStore {
@@ -256,14 +257,14 @@ export interface ProjectedFields {
     summary: Summary, resolve: () => OriginsId | DataflowStop) => DataflowResult<ProjectedState>;
   readonly apply: (state: ProjectedState, place: HeldLocation, binding: ProjectedBinding,
     application: AppliedSummary, arena: RelationalArena, exit: "return" | "unwind", resolve: ResolveContents) => DataflowResult<ProjectedState>;
-  readonly applyHeld: (state: ProjectedState, place: PlaceId | null, path: ProjectionPathId, value: OriginsId, arena: RelationalArena,
+  readonly applyHeld: (state: ProjectedState, place: PlaceId | null, input: "callable-receiver" | null, path: ProjectionPathId, value: OriginsId, arena: RelationalArena,
     point: MirPoint, source: ProjectedCellSource, join: JoinContents, separate: SeparateHoldings,
     keepsEntry: () => boolean | DataflowStop) => DataflowResult<ProjectedState>;
   readonly rebind: (state: ProjectedState, place: HeldLocation, contents: "empty" | "unknown" | null) => DataflowResult<ProjectedState>;
   readonly transfer: (state: ProjectedState, source: HeldLocation | null, target: HeldLocation | null,
     consume: boolean) => DataflowResult<ProjectedState>;
   readonly form: (state: ProjectedState, destination: PlaceId, inputs: FormedInputs | null) => DataflowResult<ProjectedState>;
-  readonly readInput: (state: ProjectedState, handle: PlaceId, input: FormedInput, identify: () => ProjectionPathId | DataflowStop) =>
+  readonly readInput: (state: ProjectedState, handle: PlaceId, input: InputKey, identify: () => ProjectionPathId | DataflowStop) =>
     DataflowResult<{ readonly status: FieldRead; readonly entry: OriginsId | null }>;
   readonly incoming: (receiver: LocalId | null, fieldFormals: ReadonlyMap<number, "field" | "array"> | null,
     entries: readonly { readonly local: LocalId; readonly role: { readonly kind: "receiver" } | { readonly kind: "parameter"; readonly index: number } }[],
@@ -278,7 +279,7 @@ export interface ProjectedFields {
     separate: SeparateHoldings, locals: readonly OriginsId[], subjects: VisitSubjects | null) => DataflowResult<ProjectedState>;
   readonly read: (state: ProjectedState, field: Field) => DataflowResult<FieldRead>;
   readonly content: (state: ProjectedState, field: Field) => DataflowResult<FieldContent>;
-  readonly contentAt: (state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldContent>;
+  readonly contentAt: (state: ProjectedState, receiver: PlaceId, input: "callable-receiver" | null, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldContent>;
   readonly readPathAt: (state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldRead>;
   readonly readAt: (state: ProjectedState, receiver: PlaceId, member: MemberSelection) => DataflowResult<FieldRead>;
   readonly completed: (state: ProjectedState, place: HeldLocation) => DataflowResult<InitializedFields | null>;
@@ -649,12 +650,17 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
     return work ?? readSlot(state, field.holder, () => pathOf(field.member), select);
   };
   const receiverField = <Value>(state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop,
-    select: (known: ProjectedStore | undefined, held: HeldReference | undefined) => Value): DataflowResult<Value> => {
+    select: (known: ProjectedStore | undefined, held: HeldReference | undefined) => Value, input: InputKey | null): DataflowResult<Value> => {
     const prior = accountFailure(account);
     if (prior !== null) return prior;
     if (state === null) return { kind: "complete", value: select(undefined, undefined) };
-    const work = chargeWork(account, 1);
-    return work ?? readSlot(state, location(receiver), identify, select);
+    const work = chargeWork(account, input === null ? 1 : 2);
+    if (work !== null) return work;
+    const slot = location(receiver);
+    const held = input === null || slot === undefined ? slot : inputSlots?.get(slot)?.get(input);
+    if (input !== null && (held === undefined || !state.has(held)))
+      return bodyFrontier("A saved input needs its captured reference on the actual held value.");
+    return readSlot(state, held, identify, select);
   };
   let inputSlots: SlotIndex | null = null;
   const movedInputs = (state: ProjectedState, result: DataflowResult<ProjectedState>, from: PhysicalSlot | undefined,
@@ -839,12 +845,14 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       }
       return complete(current);
     },
-    applyHeld(state, place, path, value, arena, point, source, join, separate, keepsEntry) {
+    applyHeld(state, place, input, path, value, arena, point, source, join, separate, keepsEntry) {
       if (state === null || place === null) return complete(state);
-      const read = chargeWork(account, 1);
+      const read = chargeWork(account, input === null ? 1 : 2);
       if (read !== null) return read;
       const slot = location(place);
-      const held = slot === undefined ? undefined : state.get(slot);
+      const target = slot === undefined || input === null ? slot : inputSlots?.get(slot)?.get(input);
+      const held = target === undefined ? undefined : state.get(target);
+      if (held === undefined && input !== null) return bodyFrontier("A bound call writes through its saved receiver holding.");
       if (held === undefined) return complete(state);
       if (held.initialContents === "empty" && !held.initialized.has(path)) {
         const entry = keepsEntry();
@@ -887,7 +895,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       if (paid !== null) return paid;
       const holder = location(handle);
       const slot = holder === undefined ? undefined : inputSlots?.get(holder)?.get(input);
-      if (slot === undefined || !state?.has(slot)) return bodyFrontier("A first drive needs its captured input reference on the actual held handle.");
+      if (slot === undefined || !state?.has(slot)) return bodyFrontier("A saved input needs its captured reference on the actual held value.");
       const retained = chargeResultEntries(account, 1);
       return retained ?? readSlot(state, slot, identify, (store, held) => ({ status: readStatus(store, held), entry: held?.entry ?? null }));
     },
@@ -1025,9 +1033,9 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       return { kind: "complete", value: slot === undefined ? null : state.get(slot)?.initialized ?? null };
     },
     content: (state, field) => ownField(state, field, contentOf),
-    contentAt: (state, receiver, identify) => receiverField(state, receiver, identify, contentOf),
-    readPathAt: (state, receiver, identify) => receiverField(state, receiver, identify, readStatus),
+    contentAt: (state, receiver, input, identify) => receiverField(state, receiver, identify, contentOf, input),
+    readPathAt: (state, receiver, identify) => receiverField(state, receiver, identify, readStatus, null),
     read: (state, field) => ownField(state, field, readStatus),
-    readAt: (state, receiver, member) => receiverField(state, receiver, () => pathOf(member), readStatus),
+    readAt: (state, receiver, member) => receiverField(state, receiver, () => pathOf(member), readStatus, null),
   } };
 }

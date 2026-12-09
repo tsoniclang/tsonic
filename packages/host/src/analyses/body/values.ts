@@ -3,13 +3,13 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/
 import { requirePresent } from "../../diag/index.js";
 import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, AppliedProducerValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { orderedRows } from "./source.js";
 import { bodyFrontier } from "./places.js";
-import type { ReadCallBoundary } from "./open-calls.js";
+import type { CompletionImage, ReadCallBoundary } from "./created-results.js";
 import type { CreatedReturn, CreatedCompletion } from "./created-results.js";
 import { admitCreatedCompletion } from "./created-results.js";
 
@@ -384,7 +384,6 @@ export function presentOrigins(deps: BodyRoundDeps, values: ValueOrigins, id: Or
   return internValue(deps, values, source.producers, false, source.kind === "open" ? source.boundaries : noBoundaries, admit);
 }
 
-export type CompletionImage = BoundProducerId | ((value: AppliedProducerValue) => BoundProducerId | DataflowStop) | null;
 
 export function appliedOrigins(deps: BodyRoundDeps, values: ValueOrigins, value: AppliedOriginsValue,
   admit: AdmitOrigins, readBoundary: ReadCallBoundary, createdReturn: CompletionImage): OriginsId | DataflowStop {

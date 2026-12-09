@@ -144,6 +144,70 @@ test("a receiver-bound callable supplied to one formal dispatches on each actual
   assert.equal(unbound[0].target.execution.environment, undefined);
 });
 
+test("a returned bound callable keeps its receiver from formation through both selected factories", async () => {
+  const fixture = await loadFrontFixture();
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+    class Holder {flag:boolean=true; make():()=>boolean{return ()=>this.flag;}}
+    function save(holder:Holder):()=>boolean{return holder.make();}
+    export function main():()=>boolean{return save(new Holder());}`, ["main"]), "allocated-reference");
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const bodies = summaries.filter(row => row.key.kind === "body");
+  const reached = name => bodies.find(row => row.key.execution.instance.body.endsWith(`;${name}];function;0]`));
+  const subject = (summary, origins) => {
+    const row = summary.arena.origins[origins];
+    assert.equal(row.kind, "complete");
+    assert.equal(row.producers.length, 1);
+    return summary.arena.producers[summary.arena.boundProducers[row.producers[0]].producer];
+  };
+  for (const [name, produced, receiver] of [["Holder/make", "immutable-operation-result", "receiver"],
+    ["save", "stored-call-value", "parameter"], ["main", "stored-call-value", "allocation"]]) {
+    const summary = reached(name);
+    const value = subject(summary, summary.result);
+    assert.equal(value.kind, produced, name);
+    const target = subject(summary, value.callableReceiver);
+    assert.equal(target.kind, receiver, name);
+    if (target.kind === "parameter") assert.equal(target.index, 0);
+  }
+});
+
+test("returned delegates read and write the saved object's fields, not another object's fields", async () => {
+  const fixture = await loadFrontFixture();
+  const holder = "class Box{flag:boolean; read():()=>boolean{return ()=>this.flag;} write():()=>boolean{return ()=>this.set();}set():boolean{this.flag=true;return this.flag;}}";
+  for (const [actions, failedRead] of [
+    ["const read=first.read();second.flag=true;return read();", "this.flag"],
+    ["const read=first.read();first.flag=true;return read();", null],
+    ["const write=first.write();write();return first.flag;", null],
+    ["const write=second.write();write();return first.flag;", "first.flag"],
+    ["first.flag=false;second.flag=true;const a=first.read();const b=second.read();return !a()&&b();", null],
+  ]) {
+    const source = holder + "export function main():boolean{const first=new Box();const second=new Box();" + actions + "}";
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["main"]), "allocated-reference");
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, failedRead === null ? "ok" : "refused", actions);
+    assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site.origin.start, row.site.origin.length]),
+      failedRead === null ? [] : [["TSONIC_READ_BEFORE_INITIALIZATION", source.indexOf(failedRead), failedRead.length]], actions);
+  }
+});
+
+test("the result of a bound field reader is the value written after formation", async () => {
+  const fixture = await loadFrontFixture();
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+    class Box {value:string; constructor(first:string){this.value=first;} read():()=>string{return ()=>this.value;}}
+    export function main(first:string,second:string):string {
+      const box=new Box(first);const read=box.read();box.value=second;return read();
+    }`, ["main"]), "allocated-reference");
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const main = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.endsWith(";main];function;0]"));
+  const row = main.arena.origins[main.result];
+  assert.equal(row.kind, "complete");
+  assert.deepEqual(row.producers.map(id => {
+    const source = main.arena.producers[main.arena.boundProducers[id].producer];
+    return [source.kind, source.index, source.path];
+  }), [["parameter", 1, null]]);
+});
+
 test("a saved factory result invokes the closure it returned, not another return of the same ABI", async () => {
   const fixture = await loadFrontFixture();
   const source = `

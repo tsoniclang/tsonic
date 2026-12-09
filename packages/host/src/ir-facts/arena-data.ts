@@ -45,11 +45,11 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "allocation"; readonly at: RelationalSite }
   | { readonly kind: "code-value"; readonly at: NodeRef; readonly block: BlockId; readonly statement: number; readonly creator: BodyId }
   | { readonly kind: "immutable-string"; readonly text: string }
-  | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId }
+  | { readonly kind: "immutable-operation-result"; readonly at: NodeRef; readonly block: BlockId; readonly callableReceiver?: OriginsId }
   | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
   | { readonly kind: "stored-call-value"; readonly at: NodeRef; readonly block: BlockId; readonly callee: SummaryKey;
-    readonly source: BoundProducerId; readonly completion: "created-call-result" | "immutable-call-result" | null }
+    readonly source: BoundProducerId; readonly completion: "created-call-result" | "immutable-call-result" | null; readonly callableReceiver?: OriginsId }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }

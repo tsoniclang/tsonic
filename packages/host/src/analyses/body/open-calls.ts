@@ -10,7 +10,7 @@ import { bodyFrontier } from "./places.js";
 import { completionOriginAt, iteratorCompletion } from "./created-results.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
-export type ReadCallBoundary = (reference: OpenBoundaryRef) => OpenBoundaryId | DataflowStop;
+import type { ReadCallBoundary } from "./created-results.js";
 
 export const noCallBoundary: ReadCallBoundary = () => bodyFrontier("BodyAnalysis requires the actual created or open call-result Origins producer.");
 

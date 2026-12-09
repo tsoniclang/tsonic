@@ -15,6 +15,7 @@ export interface ValueEntryBinding {
 }
 
 export interface AppliedProducerValue {
+  readonly callableReceiver?: AppliedOriginsValue;
   readonly at: { readonly execution: Execution; readonly point: MirPoint };
   readonly context: ValueContextId;
   readonly producer: { readonly owner: RelationalOwner; readonly producer: BoundProducerId };

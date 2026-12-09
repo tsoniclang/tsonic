@@ -3905,8 +3905,15 @@ export function choose(flag:boolean):()=>boolean { const box=new Box(); if(flag)
     assert.equal(role.anchor.exit, "return");
     const projection = initializer.arena.projections[role.path].projection;
     const produced = initializer.arena.producers[initializer.arena.boundProducers[stored.source].producer];
-    assert.equal(produced.kind, "immutable-call-result");
-    assert.equal(produced.callee.definition, projection.member.decision.primary);
+    assert.equal(produced.kind, "stored-call-value");
+    assert.equal(produced.completion, "immutable-call-result");
+    const [formation] = bodySummaries(summaries, produced.callee.execution.instance);
+    const fieldBody = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected"
+      && row.tir.body === produced.callee.execution.instance.body);
+    assert.equal(fieldBody.tir.owner, projection.member.decision.primary);
+    const boundReceiver = formation.arena.producers[formation.arena.boundProducers[produced.source].producer];
+    assert.equal(boundReceiver.kind, "immutable-operation-result");
+    assert.equal(boundReceiver.callableReceiver, formation.arena.contexts[0].receiver);
     assert.equal(projection.member.decision.key.kind, "text");
     return projection.member.decision.key.value;
   });

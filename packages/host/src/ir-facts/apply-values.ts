@@ -57,6 +57,7 @@ export function applyValueOrigins(input: ValueApplicationInput, limits: ValueApp
   const summaryOwner: RelationalOwner = { kind: "summary", key: input.summary.key };
   const callerOwner: RelationalOwner = { kind: "body", execution: input.at.execution };
   const subjects: AppliedSubject[] = [];
+  let receivers: { readonly value: { callableReceiver?: AppliedOriginsValue }; readonly origins: OriginsId }[] | null = null;
   for (let index = 0; index < input.summary.arena.boundProducers.length; index += 1) {
     const stop = chargeWork(limits.account, 1) ?? chargeResultEntries(limits.account, 1);
     if (stop !== null) return stop;
@@ -83,8 +84,17 @@ export function applyValueOrigins(input: ValueApplicationInput, limits: ValueApp
         : selected !== undefined && "origins" in selected)
         throw new TypeError("A copied capture binds its actual caller value, not a storage location");
     }
-    subjects.push(actual === undefined ? { kind: "callee", value: { at: input.at, context: input.context,
-      producer: { owner: summaryOwner, producer: bound.id } } } : { kind: "caller", value: { owner: callerOwner, origins: actual.id } });
+    if (actual !== undefined) subjects.push({ kind: "caller", value: { owner: callerOwner, origins: actual.id } });
+    else {
+      const value: AppliedProducerValue & { callableReceiver?: AppliedOriginsValue } = { at: input.at, context: input.context,
+        producer: { owner: summaryOwner, producer: bound.id } };
+      if ("callableReceiver" in producer) {
+        const retained = chargeWork(limits.account, 1) ?? chargeResultEntries(limits.account, receivers === null ? 3 : 2);
+        if (retained !== null) return retained;
+        (receivers ??= []).push({ value, origins: producer.callableReceiver });
+      }
+      subjects.push({ kind: "callee", value });
+    }
   }
   const rowsStop = chargeWork(limits.account, 1) ?? chargeResultEntries(limits.account, 1);
   if (rowsStop !== null) return rowsStop;
@@ -127,7 +137,9 @@ export function applyValueOrigins(input: ValueApplicationInput, limits: ValueApp
         if (caller.length + callee.length >= limits.maximumOriginAlternatives) return refuseAccount(limits.account, limits.refusal);
         const growth = chargeResultEntries(limits.account, 1);
         if (growth !== null) return growth;
-        callee.push({ at: input.at, context: input.context, producer: { owner: summaryOwner, producer: bound } });
+        const selected = subjects[bound];
+        if (selected?.kind !== "callee") throw new TypeError("A created origin retains its actual applied subject");
+        callee.push(selected.value);
       } else {
         if (importedValues.has(actual.id)) continue;
         const importStop = chargeResultEntries(limits.account, 1);
@@ -158,6 +170,13 @@ export function applyValueOrigins(input: ValueApplicationInput, limits: ValueApp
       if (boundaryStop !== null) return boundaryStop;
     }
     rows.push({ caller, callee, includesAbsence, boundaries });
+  }
+  if (receivers !== null) for (const receiver of receivers) {
+    const read = chargeWork(limits.account, 1);
+    if (read !== null) return read;
+    const origins = rows[receiver.origins];
+    if (origins === undefined) throw new TypeError("A bound callable retains its evaluated receiver in the same value arena");
+    receiver.value.callableReceiver = origins;
   }
   return { kind: "complete", value: { key, origins: rows, subjects } };
 }
