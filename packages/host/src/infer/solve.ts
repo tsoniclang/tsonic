@@ -1,5 +1,5 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
-import type { BodyId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
@@ -11,7 +11,7 @@ import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDe
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassTestOf, checkedNativeArgumentStorageOf, checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -345,19 +345,25 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
       }
     }
     if (outcome.decision.kind === "member") {
-    if (item.reached.kind !== "member") return ruleDefect("a selected member must retain its actual contribution");
+      if (item.reached.kind !== "member") return ruleDefect("a selected member must retain its actual contribution");
       if (!take(frame, 1)) return exhausted(frame);
       const occurrence = item.reached.constraint.occurrence;
-      if (inheritedField !== null && (accessors !== null || outcome.decision.member.location.kind !== "data"))
-        return ruleDefect("an inherited field must retain its actual physical storage role");
-    if (inventory === null && (accessors?.getter?.qualified.endpoint.body != null || accessors?.setter?.qualified.endpoint.body != null))
-      return ruleDefect("a selected member without a completed receiver inventory must retain its actual bodyless property");
-    const ready: ReadyMemberSelection = accessors !== null ? { occurrence, inventory, accessors }
-      : inventory === null ? ruleDefect("a selected member must retain its completed receiver inventory")
-        : inheritedField === null ? { occurrence, inventory } : { occurrence, inventory, inheritedField };
-      memberInventories.push(ready);
       const method = item.reached.method;
       const member = outcome.decision.member;
+      if (inheritedField !== null && (accessors !== null || member.location.kind !== "data"))
+        return ruleDefect("an inherited field must retain its actual physical storage role");
+      if (inventory === null && (accessors?.getter?.qualified.endpoint.body != null || accessors?.setter?.qualified.endpoint.body != null))
+        return ruleDefect("a selected member without a completed receiver inventory must retain its actual bodyless property");
+      if (inventory === null && accessors === null) {
+        if (method === null || method.staticRead === null || member.location.kind !== "method" || member.location.call !== method.call
+          || member.read !== method.staticRead || member.primary !== method.declaration || member.bindings !== method.bindings)
+          return ruleDefect("a selected member without a receiver inventory must retain its actual selected static method");
+      } else {
+        const selected: ReadyMemberSelection = accessors !== null ? { occurrence, inventory, accessors }
+          : inventory === null ? ruleDefect("an ordinary member must retain its completed receiver inventory")
+            : inheritedField === null ? { occurrence, inventory } : { occurrence, inventory, inheritedField };
+        memberInventories.push(selected);
+      }
       if (method !== null && member.location.kind === "method" && member.bindings !== method.bindings) {
         const { typeWork } = frame.deps;
         const { body, node } = method.call;
@@ -1335,7 +1341,10 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, reached.origin, unit);
         const nativeMethod = methods?.get(occurrence.body)?.get(occurrence.node)?.member ?? null;
         return deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored,
-          scope: reached.scope, nativeMethod, checkedBodyOf: deps.hirBody });
+          scope: reached.scope, nativeMethod, checkedBodyOf: deps.hirBody,
+          staticQualifier: (at: NodeRef, declaration: DefId, receiver: TyId, admit: (work: number, records: number) => boolean) =>
+            checkedClassCallQualifierOf(at, declaration, { nodeOf: deps.checkedNodeOf, bindingOf: deps.bindingOf, itemOf: deps.itemOf,
+              typeOf: type => readType(deps.types, type), admit }, receiver) !== null });
       }
       return deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
         appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });

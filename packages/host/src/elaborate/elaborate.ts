@@ -853,7 +853,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         let stopped: TypePublicationStop | null = null;
         const qualifier = checkedClassCallQualifierOf(constraint.occurrence, selected.declaration,
           { nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
-            admit: (work, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
+            admit: (work, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, work, records)) === null }, carrier);
         if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
         if (qualifier === null)
           return notElaboratedYet("the exact dispatch and evaluation of a computed class-value qualifier", origin);

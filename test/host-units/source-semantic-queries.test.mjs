@@ -4244,7 +4244,8 @@ test("a native callable value cannot substitute the checked endpoint signature f
   const rules = program.inputs.inference.rules;
   const work = { typeWork: program.inputs.inference.typeWork, unit: { query: "solutionOf", key: group.id } };
   const referenceArgument = () => assert.fail("A call without supplied operands never opens a reference argument.");
-  const source = { referenceArgument, checkedBodyOf: program.inputs.inference.hirBody };
+  const source = { referenceArgument, checkedBodyOf: program.inputs.inference.hirBody,
+    staticQualifier: () => assert.fail("this candidate has no static family qualifier") };
   const chosen = rules.candidate(input, source, work);
   assert.equal(chosen.kind, "ok");
   assert.equal(chosen.value.decision.completion.signature, actual.apiSignature);

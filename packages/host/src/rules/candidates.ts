@@ -26,7 +26,7 @@ export function decideCandidate(deps: RulesDeps, input: CandidateInput, source: 
   if (candidate === undefined || input.candidates.length !== 1)
     return notDecidedYet("native ordered applicability over multiple or missing candidates", origin);
   if (candidate.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", origin);
-  const prepared = originalCandidate(deps, input, candidate, origin, work);
+  const prepared = originalCandidate(deps, input, candidate, occurrence, origin, source, work);
   if ("kind" in prepared) return prepared;
   return argumentSelection(complete(prepared), origin, work);
 
@@ -45,7 +45,8 @@ interface PreparedCandidate {
 
 type CallOperands = Omit<CandidateInput, "context" | "candidates">;
 
-function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, origin: Origin, work: RuleWork):
+function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, occurrence: NodeRef,
+  origin: Origin, source: CandidateSource, work: RuleWork):
   PreparedCandidate | Extract<Result<never>, { readonly kind: "refused" }> {
   if (input.kind !== "call")
     return notDecidedYet("the selected argument and receiver application contributions", origin);
@@ -59,6 +60,15 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
       if (carrier.arguments.length !== 0 || carrier.extent !== null
         || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
         return callerDefect("a class-value qualifier supplies neither instance arguments nor a Self binding", origin);
+    } else if (carrier.kind === "intersection") {
+      let stop: TypePublicationStop | null = null;
+      const qualified = source.staticQualifier(occurrence, candidate.api.declaration, receiver.type,
+        (count, records) => (stop ??= admitTypePublicationStep(work.typeWork, count, records)) === null);
+      if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
+      if (!qualified) return notDecidedYet("the actual qualified static member of a checked class family", origin);
+      if (candidate.api.role !== "api-signature" || candidate.api.body !== null
+        || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
+        return callerDefect("a native static family call supplies no instance argument or Self binding", origin);
     } else if (carrier.kind === "array") {
       const paid = admitTypePublicationStep(work.typeWork, 5);
       if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
@@ -603,7 +613,7 @@ export function replayAuthoredCandidate(deps: RulesDeps, input: AuthoredCandidat
   const { context: { origin, occurrence } } = input;
   const operands = { kind: "call", callee: input.callee, receiver: null, typeArguments: [], arguments: input.arguments } satisfies CallOperands;
   return orderedPressure(deps, operands, occurrence, origin, work, candidate => {
-    const prepared = originalCandidate(deps, operands, candidate, origin, work);
+    const prepared = originalCandidate(deps, operands, candidate, occurrence, origin, source, work);
     return "kind" in prepared ? prepared : completeCandidate(deps, operands, prepared, occurrence, origin, source, work, input.context);
   });
 }
@@ -974,7 +984,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
             || candidate.api.declaration !== pointer.declaration || candidate.api.body !== null || operands.receiver !== null)
             return callerDefect("a native memory operation must retain its actual selected declaration", origin);
         }
-        const prepared = originalCandidate(deps, operands, candidate, origin, input);
+        const prepared = originalCandidate(deps, operands, candidate, constraint.occurrence, origin, input, input);
         if ("kind" in prepared) return prepared;
         const type = prepared.advertised.result;
         let dependent = false;

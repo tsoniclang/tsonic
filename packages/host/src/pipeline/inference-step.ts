@@ -1,6 +1,6 @@
 import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedNativeArgumentStorageOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
@@ -67,7 +67,10 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     const nativeArgumentStorage = (argument: NodeRef) => checkedNativeArgumentStorageOf(argument, {
       bodyOf, nodeOf: deps.nodeOf, admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
-    const candidateSource = { referenceArgument, nativeArgumentStorage, checkedBodyOf: bodyOf };
+    const candidateSource = { referenceArgument, nativeArgumentStorage, checkedBodyOf: bodyOf,
+      staticQualifier: (occurrence: NodeRef, declaration: DefId, receiver: TyId, admit: (work: number, records: number) => boolean) =>
+        checkedClassCallQualifierOf(occurrence, declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf, typeOf: deps.typeOf,
+          bindingOf: deps.bindingOf, admit }, receiver) !== null };
     const complete = (decision: ApplicationDecision, target: SelectedCallTarget): ReturnType<ReplayTirCandidate> => {
       if (decision.result !== result) return fail("A bound candidate must retain the originally verified result carrier.");
       const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { target, argumentAt: position => {
@@ -153,11 +156,11 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
       if (paid !== null) return paid;
       const term = deps.typeOf(savedReceiver.type);
-      if (term.kind === "declared" && term.facet === "value") {
+      if (term.kind === "declared" && term.facet === "value" || term.kind === "intersection") {
         let stopped: DataflowStop | null = null;
         const qualifier = checkedClassCallQualifierOf(occurrence, api.declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf,
           typeOf: deps.typeOf, bindingOf: deps.bindingOf,
-          admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null });
+          admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null }, savedReceiver.type);
         if (stopped !== null) return stopped;
         if (qualifier === null) return fail("A replayed static call must retain its actual class qualifier.");
         target = { kind: "ordinary", qualifier };

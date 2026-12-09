@@ -3,13 +3,13 @@ import { hostDiagnosticCode } from "../diag/index.js";
 import { checkedPromiseCompletionOf } from "../ir-hir/index.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
-  AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
+  AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
   StringIterationDecision,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
-  SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
+  SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -700,23 +700,9 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
   if (phase.kind === "checked-type")
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
   if (phase.kind === "method-type") {
-    if (destination.kind !== "contribution" || read === null || write !== null || term.kind !== "callable")
+    if (read === null || write !== null)
       return callerDefect("a method designator requires its actual bound callable type, not storage", origin);
-    const variable = variableOf(deps, destination.result, destination.occurrence, null);
-    if (variable === null && destination.result !== read)
-      return callerDefect("a closed method designator must agree with its actual bound callable type", origin);
-    const retain = admit(4, variable === null ? 10 : 14);
-    if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
-    const { method, inventory } = phase;
-    const member: MemberDecision = { key: inventory.key, origins: inventory.origins,
-      selectedDeclarations: [method.declaration], primary: method.declaration, bindings: method.bindings,
-      read, write: null, getter: null, setter: null, location: { kind: "method", call: method.call } };
-    return { kind: "done", value: ok({ kind: "contribution", value: {
-      bounds: variable === null ? [] : [{ contribution: destination.key, variable, kind: "producer", error: null,
-        value: { type: read, component: { kind: "body", value: destination.occurrence },
-          category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null } }],
-      decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
-    } }) };
+    return finishMethodDesignator(deps, destination, phase.method, phase.inventory, read, term, origin, work);
   }
   const { inventory, storage } = phase;
   if (storage === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
@@ -774,7 +760,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
   if (nativeProperty) {
     const operand = receiverEvidence.component;
-    if (term.kind !== "declared" || operand.kind !== "body" || operand.value.body !== context.occurrence.body
+    if (term.kind !== "declared" && term.kind !== "intersection" || operand.kind !== "body" || operand.value.body !== context.occurrence.body
       || destination.kind !== "contribution" || storage !== null)
       return callerDefect("a selected native property needs its actual checked receiver and contribution", context.origin);
     const retained = admitTypePublicationStep(work.typeWork, 0, 1);
@@ -831,6 +817,26 @@ function finishMember(deps: RulesDeps, destination: MemberDestination, error: Er
     error, occurrence, key, variableOf(deps, result, occurrence, null)) }) };
 }
 
+function finishMethodDesignator(deps: RulesDeps, destination: MemberDestination, method: BoundMethodCallee,
+  selection: { readonly key: MemberKey; readonly origins: readonly MemberOrigin[] }, read: TyId, term: TypeTerm, origin: Origin, work: RuleWork): MemberStep {
+  if (destination.kind !== "contribution" || term.kind !== "callable")
+    return callerDefect("a method designator requires its actual bound callable type, not storage", origin);
+  const variable = variableOf(deps, destination.result, destination.occurrence, null);
+  if (variable === null && destination.result !== read)
+    return callerDefect("a closed method designator must agree with its actual bound callable type", origin);
+  const retain = admitTypePublicationStep(work.typeWork, 4, variable === null ? 10 : 14);
+  if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+  const member: MemberDecision = { key: selection.key, origins: selection.origins,
+    selectedDeclarations: [method.declaration], primary: method.declaration, bindings: method.bindings,
+    read, write: null, getter: null, setter: null, location: { kind: "method", call: method.call } };
+  return { kind: "done", value: ok({ kind: "contribution", value: {
+    bounds: variable === null ? [] : [{ contribution: destination.key, variable, kind: "producer", error: null,
+      value: { type: read, component: { kind: "body", value: destination.occurrence },
+        category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null } }],
+    decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
+  } }) };
+}
+
 function selectionError(type: TyId, error: NonNullable<InferenceValue["error"]>, occurrence: NodeRef,
   key: ContributionKey, variable: number | null): ContributionOutcome {
   const value: InferenceValue = { error, value: { type, component: { kind: "body", value: occurrence },
@@ -884,6 +890,12 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         const selection = hasDeclaredOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
         if (typeof selection !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, selection, input.origin, work.unit) };
         if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
+        if (method.staticRead !== null) {
+          const retain = admitTypePublicationStep(work.typeWork, 1, 1);
+          if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
+          return finishMethodDesignator(deps, { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key,
+            result: constraint.result, checkedRead: null }, method, constraint, method.staticRead, readType(deps.types, method.staticRead), input.origin, work);
+        }
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);
         if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
         let request: MemberInventoryRequest = selected.value.type;

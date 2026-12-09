@@ -1,4 +1,7 @@
 import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedClassQualifierRead, CheckedPhase, CheckedStaticFamilyQualifier, Expression } from "./contract.js";
+import type { DefId, NodeId, TyId } from "../ids/contract.js";
+import type { TypeTerm } from "../ir-types/contract.js";
 import { className, ordinaryObjectRepresentation } from "./class-source.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { checkedDirectBase } from "./storage.js";
@@ -18,14 +21,53 @@ export const classQualifierTerminalOf: ClassQualifierTerminalOf = (expression, a
   }
 };
 
-export const checkedClassQualifierOf: CheckedClassQualifierOf = (receiver, node, definition, read) => {
+function qualifierSyntax(receiver: Expression<CheckedPhase>, node: NodeId, definition: DefId, expected: NodeId | null,
+  read: CheckedClassQualifierRead) {
   let sequenced = false;
   const terminal = classQualifierTerminalOf(receiver, () => read.admit(1, 0), () => { sequenced = true; });
-  if (terminal === null || className(terminal, definition, read) !== true) return null;
+  if (terminal === null || (expected !== null && terminal.id !== expected) || className(terminal, definition, read) !== true) return null;
   return !read.admit(2, 1) ? null : { node, sequenceTerminal: sequenced ? terminal.id : null };
+}
+
+function checkedReceiverType(receiver: Expression<CheckedPhase>): TyId | null {
+  const phase = receiver.tsonic;
+  const value = phase !== null && "value" in phase ? phase.value : phase;
+  return value !== null && "views" in value && value.views.read.kind === "available" ? value.views.read.value : null;
+}
+
+function classValueDefinition(type: TypeTerm | undefined, family: CheckedStaticFamilyQualifier | null,
+  read: CheckedClassQualifierRead): DefId | null {
+  if (family === null) return type?.kind === "declared" && type.facet === "value" && type.extent === null
+    && type.arguments.length === 0 ? type.definition : null;
+  if (type?.kind !== "intersection" || !read.admit(3, 0) || family.typeArgumentCount !== 0) return null;
+  const definition = family.variant;
+  let found = false;
+  for (let index = 0; index < type.members.length; index += 1) {
+    if (!read.admit(2, 0)) return null;
+    const member = type.members[index];
+    if (member === undefined) return null;
+    const facet = read.typeOf(member);
+    if (facet?.kind !== "declared" || facet.facet !== "value" || facet.extent !== null || facet.arguments.length !== 0) continue;
+    if (!read.admit(facet.definition.length + definition.length, 0)) return null;
+    if (facet.definition === definition) {
+      if (found) return null;
+      found = true;
+    }
+  }
+  return found ? definition : null;
+}
+
+export const checkedClassQualifierOf: CheckedClassQualifierOf = (receiver, node, receiverType, definition, family, read) => {
+  if (family === null) return qualifierSyntax(receiver, node, definition, null, read);
+  if (!read.admit(1, 0)) return null;
+  const type = checkedReceiverType(receiver);
+  if (type !== receiverType) return null;
+  const selected = classValueDefinition(read.typeOf(type), family, read);
+  if (selected === null || !read.admit(selected.length + definition.length, 0) || selected !== definition) return null;
+  return qualifierSyntax(receiver, node, family.valueDeclaration, family.terminal, read);
 };
 
-export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurrence, declaration, read) => {
+export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurrence, declaration, read, expectedReceiver) => {
   if (!read.admit(1 + occurrence.body.length, 0)) return null;
   const call = read.nodeOf({ kind: "body", value: occurrence });
   if (call?.kind !== "CallExpression" || call.id !== occurrence.node || call.questionDotToken !== null
@@ -43,14 +85,13 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
   const node = receiver.id;
   if (node !== applied.receiver || !read.admit(1 + occurrence.body.length, 0)
     || read.nodeOf({ kind: "body", value: { body: occurrence.body, node } }) !== receiver) return null;
-  const phase = receiver.tsonic;
-  const value = phase !== null && "value" in phase ? phase.value : phase;
-  if (value === null || !("views" in value) || value.views.read.kind !== "available" || !read.admit(1, 0)) return null;
-  const type = read.typeOf(value.views.read.value);
-  if (type?.kind !== "declared" || type.facet !== "value" || type.extent !== null || type.arguments.length !== 0
-    || !read.admit(1 + type.definition.length, 0)) return null;
-  const owner = read.itemOf(type.definition);
-  if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== type.definition) return null;
+  const receiverType = checkedReceiverType(receiver);
+  if (receiverType === null || (expectedReceiver !== null && receiverType !== expectedReceiver) || !read.admit(1, 0)) return null;
+  const family = access.tsonic.staticFamilyQualifier;
+  const definition = classValueDefinition(read.typeOf(receiverType), family, read);
+  if (definition === null || !read.admit(1 + definition.length, 0)) return null;
+  const owner = read.itemOf(definition);
+  if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== definition) return null;
   let found = false;
   const origins = access.tsonic.origins.value;
   for (let position = 0; position < origins.length; position += 1) {
@@ -65,7 +106,8 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
   if (method?.kind !== "MethodDeclaration" || method.tsonic.definition !== declaration || !read.admit(1, 0)) return null;
   const parent = method.tsonic.parent;
   if (parent === null || !read.admit(1 + parent.length, 0)) return null;
-  const declaring = parent === type.definition ? owner : read.itemOf(parent);
+  if (family !== null && parent !== definition) return null;
+  const declaring = parent === definition ? owner : read.itemOf(parent);
   if (declaring?.kind !== "ClassDeclaration" && declaring?.kind !== "ClassExpression" || declaring.id !== method.parent
     || declaring.tsonic.definition !== parent || declaring.origin.module !== method.origin.module) return null;
   const modifiers = method.modifiers?.nodes;
@@ -75,7 +117,7 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
     if (modifiers[position]?.kind === "StaticKeyword") { staticMethod = true; break; }
   }
   if (!staticMethod) return null;
-  return checkedClassQualifierOf(receiver, node, type.definition, read);
+  return qualifierSyntax(receiver, node, family?.valueDeclaration ?? definition, family?.terminal ?? null, read);
 };
 
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {

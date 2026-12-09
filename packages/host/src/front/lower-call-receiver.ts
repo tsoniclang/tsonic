@@ -1,8 +1,8 @@
 import type { DefId, LocalRef, NodeId, RawSignatureId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { unparenthesizedExpression } from "../ir-hir/index.js";
-import type { BindingScope, TypeBinding } from "../ir-types/contract.js";
+import { checkedClassQualifierOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import type { BindingScope, TypeBinding, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
 import type { RawCallCandidate, RawCallReceiverBindings, RawLexicalCallee, RawNodeRef } from "./contract.js";
@@ -13,7 +13,7 @@ function fail(message: string): never {
   throw new TypeError("front: " + message);
 }
 
-export interface CheckedCallSource {
+export interface CheckedCallSource extends Hir.HirBindingViews {
   readonly callee: Hir.Expression<Hir.CheckedPhase>;
   readonly readOperand: (node: NodeId) => ConversionResult<Hir.CapturedFact<TyId>>;
   readonly scopeOf: (node: NodeId) => BindingScope | null;
@@ -122,10 +122,26 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
   if (receiver === null || access === null) return fail("a selected receiver must be the actual authored callee operand");
   const selected = verifyMemberOrigin(conversion, access, original);
   if (selected !== null) return selected;
-  if (qualifier.kind === "unqualified") return unavailable();
+  const family = access.tsonic.role === "value" ? access.tsonic.staticFamilyQualifier : null;
+  if (qualifier.kind === "unqualified" && family === null) return unavailable();
   const checkedType = checked.readOperand(receiver.node);
   if (checkedType.kind !== "complete") return checkedType;
   if (checkedType.value.kind !== "available") return unavailable();
+  if (qualifier.kind === "unqualified") {
+    if (family === null) return fail("a static family call requires its actual qualifier");
+    const opened = admitTypePublicationStep(typeWork, 4);
+    if (opened !== null) return opened;
+    const declaration = sourceOccurrence(conversion.deps, original);
+    if (declaration?.kind !== "MethodDeclaration" || declaration.parent === null
+      || conversion.deps.definitionOf({ module: original.module, node: declaration.parent }) !== family.variant)
+      return fail("a static family call must name its actual declaring variant");
+    let stop: TypePublicationStop | null = null;
+    const selected = checkedClassQualifierOf(access.expression, receiver.node, checkedType.value.value, family.variant, family, {
+      bindingOf: checked.bindingOf, typeOf: type => readType(conversion.deps.types, type),
+      admit: (work, records) => (stop ??= admitTypePublicationStep(typeWork, work, records)) === null,
+    });
+    return stop ?? (selected === null ? unavailable() : staticCallBindings(typeWork, argumentBindings));
+  }
   return projectClassBindings(conversion, application, qualifier, original, offer, argumentBindings, checkedType.value.value);
 }
 
@@ -233,6 +249,12 @@ function projectInterfaceBindings(conversion: TypeConversion, application: Call,
   } } };
 }
 
+function staticCallBindings(work: TypePublicationWork, methodBindings: readonly TypeBinding[]): CandidateBindings {
+  const reserve = admitTypePublicationStep(work, 0, 5);
+  if (reserve !== null) return reserve;
+  return { kind: "complete", value: { kind: "available", value: { classBindings: [], methodBindings, capturedBindings: [], selfBindings: [] } } };
+}
+
 function projectClassBindings(conversion: TypeConversion, application: Call,
   qualifier: Extract<RawCallReceiverBindings, { readonly kind: "class" }>, original: RawNodeRef,
   offer: RawSignatureId, argumentBindings: readonly TypeBinding[], receiverType: TyId): CandidateBindings {
@@ -280,7 +302,8 @@ function projectClassBindings(conversion: TypeConversion, application: Call,
   const classPath = decodeDefId(owner);
   const fullScope = declaration?.kind === "MethodDeclaration" && original.module === classOwner.module && declaration.parent === classOwner.node
     && classPath.kind === "decoded" && classPath.value.segments.length === 1;
-  const reserve = fullScope ? admitTypePublicationStep(typeWork, 0, staticReceiver ? 5 : 6) : null;
+  if (staticReceiver) return fullScope ? staticCallBindings(typeWork, argumentBindings) : unavailable();
+  const reserve = fullScope ? admitTypePublicationStep(typeWork, 0, 6) : null;
   if (reserve !== null) return reserve;
   const classBindings: TypeBinding[] | null = fullScope ? [] : null;
   for (let index = 0; index < arguments_.length; index += 1) {
@@ -314,5 +337,5 @@ function projectClassBindings(conversion: TypeConversion, application: Call,
   }
   if (classBindings === null) return unavailable();
   return { kind: "complete", value: { kind: "available", value: { classBindings,
-    methodBindings: argumentBindings, capturedBindings: [], selfBindings: staticReceiver ? [] : [{ kind: "bound", owner, type }] } } };
+    methodBindings: argumentBindings, capturedBindings: [], selfBindings: [{ kind: "bound", owner, type }] } } };
 }

@@ -9,7 +9,7 @@ import { decodeBodyId } from "../ids/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -1232,8 +1232,26 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
   if (item.kind !== "MethodDeclaration" && item.kind !== "MethodSignature") return undefined;
   if (item.tsonic.definition !== candidate.declaration)
     return callerDefect(PORT, "a method callee must retain its own checked method declaration");
+  let staticRead: TyId | null = null;
+  if (item.kind === "MethodDeclaration" && item.body === null && item.tsonic.core.provider.kind === "available"
+    && item.tsonic.core.provider.value !== null) {
+    let stop: TypePublicationStop | null = null;
+    const qualifier = checkedClassCallQualifierOf(refOf(walk, node), candidate.declaration, {
+      bindingOf: deps.bindingOf, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, typeOf: type => readType(deps.types, type),
+      admit: (work, records) => (stop ??= admitTypePublicationStep(deps.typeWork, work, records)) === null,
+    }, null);
+    if (stop !== null) return stop;
+    if (qualifier !== null) {
+      const paid = admitTypePublicationStep(deps.typeWork, 2);
+      if (paid !== null) return paid;
+      const supplied = callee.tsonic.value.views.read;
+      if (supplied.kind !== "available" || readType(deps.types, supplied.value).kind !== "callable")
+        return callerDefect(PORT, "a selected native static method must retain its actual checked callable value");
+      staticRead = supplied.value;
+    }
+  }
   const retain = admitTypePublicationStep(deps.typeWork, 3, 2);
-  return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, bindings: candidate.bindings.value };
+  return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, bindings: candidate.bindings.value, staticRead };
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
@@ -2496,7 +2514,8 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
   const quotation = layoutQuotation(node);
   if (quotation?.views.contextual.kind === "available" && quotation.views.contextual.value === type)
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
-  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "union" || term.kind === "param" || term.kind === "merged-parameter"
+  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "union" || term.kind === "intersection"
+    || term.kind === "param" || term.kind === "merged-parameter"
     || term.kind === "self" || term.kind === "intrinsic" && (term.intrinsic === "unknown" || term.intrinsic === "any" || term.intrinsic === "void"))
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "declared")

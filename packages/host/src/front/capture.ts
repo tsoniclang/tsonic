@@ -1,6 +1,6 @@
 import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceGeneratorInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
 import type { CompletedRestTupleUnion, NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
-import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, pointerFactKey, pointerOperationFactKey, providerVirtualDeclarationFactKey,
+import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, pointerFactKey, pointerOperationFactKey, providerTypeFamilyFactKey, providerVirtualDeclarationFactKey,
   rawPointerFactKey, sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
 import type { Cause, CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
@@ -20,9 +20,9 @@ import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
 import { captureNode, expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import type { SyntaxCaptureContext } from "./syntax-support.js";
-import type { RawSymbolTarget } from "./contract.js";
+import type { RawStaticFamilyQualifier, RawSymbolTarget } from "./contract.js";
 import { authoredNumericType, capturePragmas, originOf, writtenCompoundAssignmentKinds } from "./syntax-support.js";
-import { isModuleBindingKind, readLayoutDescriptor, readLayoutSelector } from "../ir-hir/index.js";
+import { classQualifierTerminalOf, isModuleBindingKind, readLayoutDescriptor, readLayoutSelector } from "../ir-hir/index.js";
 import { captureFileDiagnostics } from "./diagnostics.js";
 import { sameSource } from "./bindings.js";
 
@@ -428,6 +428,7 @@ interface CaptureScope extends CaptureAdmission {
     "getReturnTypeOfSignature" | "getResolvedCallInfo" | "getResolvedStorageInfo">;
   readonly shape: Omit<TypeShapeQueries, "getTypeFromTypeNode" | "getReturnTypeOfSignature" | "getSignatureParameterInfos">;
   readonly ownNodes: ReadonlyMap<Node, NodeId>;
+  readonly sourceNodes: readonly Node[];
   readonly emptyCoreInventory: boolean;
   readonly emptyApplicationProviders: boolean;
   readonly emptyObservationInventory: boolean;
@@ -4144,7 +4145,7 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode,
     callCallee: info.callCallee, optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
-    selectedDeclarations: [selected], nativeExtent: null, readDeclarations: read === null ? [] : [selected],
+    selectedDeclarations: [selected], nativeExtent: null, staticFamilyQualifier: null, readDeclarations: read === null ? [] : [selected],
     writeDeclarations: write === null ? [] : [selected], read, write,
     arms: [{ kind: "index", receiver: receiverComponent,
       selection: { kind: info.nativeArray === null ? "index-signature" : "array-element", declarations: [selected] },
@@ -4189,6 +4190,51 @@ function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node,
   if (authored === undefined || authored.causes.length !== 0 || !scope.shape.isStringLike(authored.type) || !admit(scope, "edges")) return null;
   return actualOwner === scope.checker.getTypeSymbol(receiver)
     && actualOwner === scope.checker.getTypeSymbol(scope.shape.getApparentType(authored.type)) ? "string-extent" : null;
+}
+
+function capturedStaticFamilyQualifier(scope: CaptureScope, receiver: RawNodeRef, type: Type,
+  member: Node): RawStaticFamilyQualifier | null {
+  if (!scope.shape.isIntersection(type) || !admit(scope, "edges")) return null;
+  const syntax = scope.syntaxOf(receiver.node);
+  if (syntax?.kind !== "Identifier" && syntax?.kind !== "ParenthesizedExpression" && syntax?.kind !== "BinaryExpression") return null;
+  const terminal = classQualifierTerminalOf<Hir.SyntaxPhase>(syntax, () => admit(scope, "edges"), () => {});
+  if (terminal === null || !admit(scope, "edges", 2)) return null;
+  const source = scope.sourceNodes[terminal.id];
+  if (source === undefined || scope.ownNodes.get(source) !== terminal.id)
+    return throwInvariant(invariant("A static family qualifier must retain its own checked name."));
+  const symbol = scope.checker.getSymbolAtLocation(source);
+  if (symbol === undefined) return null;
+  const target = scope.checker.getAliasStep(symbol)?.kind === "symbol" ? scope.checker.getAliasedSymbol(symbol) : symbol;
+  const family = scope.checked.sourceFacts.getFact(target, providerTypeFamilyFactKey);
+  if (target === undefined || family === undefined || !admit(scope, "edges", 3)) return null;
+  const { ast } = scope.checked;
+  const owner = ast.parent(member);
+  const value = scope.checker.getSymbolValueDeclaration(target);
+  if (owner === undefined || ast.kindName(owner) !== "KindClassDeclaration" || value === undefined || ast.kindName(value) !== "KindVariableDeclaration")
+    return null;
+  const selected = providerFactOf(scope, member);
+  const declaring = providerFactOf(scope, owner);
+  if (selected?.memberId === undefined || declaring?.exportId === undefined || !sameProviderExport(selected, declaring)) return null;
+  let arity: number | null = null;
+  for (const variant of family.variants) {
+    if (!admit(scope, "edges", 2)) return null;
+    if (!sameProviderExport(variant.declaration, declaring)) continue;
+    if (arity !== null) return throwInvariant(invariant("A static family qualifier must select one actual declaring variant."));
+    arity = variant.sourceTypeArgumentCount;
+  }
+  if (arity === null || !admit(scope, "edges")) return null;
+  for (const facet of scope.shape.getUnionOrIntersectionTypes(type)) {
+    if (!admit(scope, "edges", 2)) return null;
+    const classSymbol = scope.checker.getTypeSymbol(facet);
+    if (classSymbol === undefined || scope.checker.getSymbolValueDeclaration(classSymbol) !== owner) continue;
+    const valueDeclaration = referenceTo(scope, scope.program, value);
+    const variant = referenceTo(scope, scope.program, owner);
+    if (scope.meter.refusal !== null || !admit(scope, "facts")) return null;
+    if (valueDeclaration === null || variant === null)
+      return throwInvariant(invariant("A static family qualifier must retain the actual family declaration and its selected class."));
+    return { terminal: { module: receiver.module, node: terminal.id }, valueDeclaration, variant, typeArgumentCount: arity };
+  }
+  return null;
 }
 
 function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMemberAccess,
@@ -4281,6 +4327,8 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (selected === null) throw new TypeError("front: selected property transport requires its actual source declaration");
   if (selectedMember === undefined || !captured.declarations.has(selectedMember))
     throw new TypeError("front: the selected declaration is missing from its actual receiver member inventory");
+  const staticFamilyQualifier = capturedStaticFamilyQualifier(scope, receiver, info.receiver.type, selectedMember);
+  if (scope.meter.refusal !== null) return null;
   if (selector === undefined && snapshotDeclaration(scope.program, selected)) {
     if (!admit(scope, "edges")) return null;
     const owner = ast.parent(primary);
@@ -4337,7 +4385,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (scope.meter.refusal !== null) return null;
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode, callCallee: info.callCallee,
     optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
-    selectedDeclarations: member.declarations, readDeclarations, writeDeclarations, read, write, nativeExtent,
+    selectedDeclarations: member.declarations, readDeclarations, writeDeclarations, read, write, nativeExtent, staticFamilyQualifier,
     arms: [{ kind: "member", receiver: receiverComponent, member,
       readDeclarations, writeDeclarations }] };
 }
@@ -4483,13 +4531,24 @@ function capturedMarkers(scope: CaptureScope, node: Node, occurrence: NodeId): R
   return { struct: capturedStruct, field: capturedField, defaultValue: capturedDefault, jsString, application };
 }
 
-function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNodeRef): RawProviderDeclaration | null | undefined {
+function providerFactOf(scope: CaptureScope, node: Node) {
   const facts = scope.checked.sourceFacts;
   let fact = facts.getFact(node, providerVirtualDeclarationFactKey);
   if (fact === undefined) {
     const name = scope.checked.ast.name(node);
     if (name !== undefined) fact = facts.getFact(scope.checker.getSymbolAtLocation(name), providerVirtualDeclarationFactKey);
   }
+  return fact;
+}
+
+function sameProviderExport(left: NonNullable<ReturnType<typeof providerFactOf>>, right: NonNullable<ReturnType<typeof providerFactOf>>): boolean {
+  return left.providerId === right.providerId && left.providerVersion === right.providerVersion
+    && left.providerModuleId === right.providerModuleId && left.moduleSpecifier === right.moduleSpecifier && left.exportId === right.exportId
+    && left.artifactFileName === right.artifactFileName;
+}
+
+function providerDeclaration(scope: CaptureScope, node: Node, reference: RawNodeRef): RawProviderDeclaration | null | undefined {
+  const fact = providerFactOf(scope, node);
   if (fact === undefined || fact.exportId === undefined) return undefined;
   const module = OpenedProgram.moduleAt(scope.program, fact.artifactFileName);
   const input = module === undefined ? undefined : OpenedProgram.file(scope.program, module);
@@ -8180,7 +8239,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   if (tree.kind !== "SourceFile") return throwInvariant(invariant("A module's captured tree is not a source file."));
   const queries = checked.getSourceFileQueries(file);
   const scope: CaptureScope = { ...admission, program, file, numericLiterals, generatorResumeSources: null, syntaxOf: syntax.syntaxOf, checked, checker: queries.checker,
-    shape: queries.typeShape, ownNodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
+    shape: queries.typeShape, ownNodes, sourceNodes: nodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(), storage: [],
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
       authoredSourceTypes: null, callReads: null, iterations: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,

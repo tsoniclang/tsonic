@@ -1056,7 +1056,8 @@ function callContext(program, group, constraint) {
   const body = program.domain.bodyOf.get(constraint.occurrence.body);
   const node = program.domain.nodeOf({ kind: "body", value: constraint.occurrence });
   return { origin: node.origin, authored: null, nativeMethod: null, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
-    checkedBodyOf: program.deps.hirBody, unit: { query: "solutionOf", key: group.id } };
+    checkedBodyOf: program.deps.hirBody, staticQualifier: () => assert.fail("this candidate has no static family qualifier"),
+    unit: { query: "solutionOf", key: group.id } };
 }
 
 test("constructed call result categories retain the selected native carrier without fabricating number evidence for char", () => {

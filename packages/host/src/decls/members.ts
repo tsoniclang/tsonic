@@ -7,7 +7,7 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedClassQualifier, CheckedPhase, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import { checkedClassQualifierOf, checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
@@ -152,7 +152,7 @@ const staticPropertyBindings: BindingVector = { classBindings: [], capturedBindi
 
 function authoredAccessorDefinition<Marker, Value>(input: MemberQualificationDeps<Marker>,
   selection: Extract<AccessorArmRequest, { readonly operand: NodeRef }>, admit: AccessorAdmission,
-  complete: (definition: DefId, receiver: Expression<CheckedPhase>) => Value): Value | TypePublicationStop {
+  complete: (definition: DefId, receiver: Expression<CheckedPhase>, family: CheckedStaticFamilyQualifier | null) => Value): Value | TypePublicationStop {
   const { occurrence, operand, access, role } = selection;
   const sourceWork = admit(2 + occurrence.body.length + operand.body.length, 1);
   if (sourceWork !== null) return sourceWork;
@@ -215,7 +215,8 @@ function authoredAccessorDefinition<Marker, Value>(input: MemberQualificationDep
   if (originalWork !== null) return originalWork;
   const actual = originals.length === 1 ? originals[0] : undefined;
   if (actual?.kind !== "declared") throw new TypeError("decls: an accessor needs one actual original declared arm");
-  return complete(actual.declaration, node.expression);
+  const family = checked.role === "value" || checked.role === "assignment-target" ? checked.staticFamilyQualifier : null;
+  return complete(actual.declaration, node.expression, family);
 }
 
 function iteratorAccessorDeclaration<Marker>(input: MemberQualificationDeps<Marker>,
@@ -278,18 +279,19 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   const first = admit(1, 1);
   if (first !== null) return stopped(first);
   if ("operand" in selection) {
-    const result = authoredAccessorDefinition(input, selection, admit, (definition, receiver) =>
-      bindAccessorArm(input, selection, unit, definition, receiver, admit, stopped));
+    const result = authoredAccessorDefinition(input, selection, admit, (definition, receiver, family) =>
+      bindAccessorArm(input, selection, unit, definition, receiver, family, admit, stopped));
     return result.kind === "ok" || result.kind === "refused" ? result : stopped(result);
   }
   const original = iteratorAccessorDeclaration(input, selection, admit);
   if ("kind" in original) return stopped(original);
-  return bindAccessorArm(input, selection, unit, original, null, admit, stopped);
+  return bindAccessorArm(input, selection, unit, original, null, null, admit, stopped);
 };
 
 function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
   unit: UnitRequest, original: DefId | ItemNodeRef, operand: Expression<CheckedPhase> | null,
-  admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
+  family: CheckedStaticFamilyQualifier | null, admit: AccessorAdmission,
+  stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
   const deps = input.declarations;
   const definition = typeof original === "string" ? original : original.owner;
   const role = selection.role;
@@ -325,7 +327,7 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
     const native = deps.nativePropertyOf?.(definition);
     if (native?.node !== declaration || role === "setter" && !native.writable)
       throw new TypeError("decls: a native accessor needs its actual qualified property and selected role");
-    return bindNativePropertyArm(input, selection, unit, definition, native, operand, admit, stopped);
+    return bindNativePropertyArm(input, selection, unit, definition, native, operand, family, admit, stopped);
   }
   if (declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || declaration.tsonic.definition !== definition)
     throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
@@ -350,25 +352,33 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
 
 function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
   unit: UnitRequest, definition: DefId, property: NativePropertySource, operand: Expression<CheckedPhase> | null,
-  admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
+  family: CheckedStaticFamilyQualifier | null, admit: AccessorAdmission,
+  stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
   const deps = input.declarations;
   const bindingWork = admit(2);
   if (bindingWork !== null) return stopped(bindingWork);
   const carrier = readType(deps.types, selection.receiver);
-  if (carrier.kind !== "declared" || carrier.extent !== null)
-    throw new TypeError("decls: a native accessor requires its actual nominal carrier");
   const placement = property.receiver;
   let qualifier: CheckedClassQualifier | null = null;
   let bindings = staticPropertyBindings;
   if (placement === "static") {
-    if (operand === null || !("operand" in selection) || carrier.facet !== "value" || carrier.arguments.length !== 0)
+    if (family !== null) {
+      const step = admit(2);
+      if (step !== null) return stopped(step);
+    }
+    const owner = family === null
+      ? carrier.kind === "declared" && carrier.facet === "value" && carrier.extent === null && carrier.arguments.length === 0 ? carrier.definition : null
+      : carrier.kind === "intersection" && family.variant === property.node.tsonic.parent ? family.variant : null;
+    if (operand === null || !("operand" in selection) || owner === null)
       throw new TypeError("decls: a static accessor requires its actual checked class qualifier");
     let stop: TypePublicationStop | null = null;
-    qualifier = checkedClassQualifierOf(operand, selection.operand.node, carrier.definition,
-      { bindingOf: input.bindingOf, admit: (work, records) => (stop ??= admit(work, records)) === null });
+    qualifier = checkedClassQualifierOf(operand, selection.operand.node, selection.receiver, owner, family,
+      { bindingOf: input.bindingOf, typeOf: type => readType(deps.types, type), admit: (work, records) => (stop ??= admit(work, records)) === null });
     if (stop !== null) return stopped(stop);
     if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
   } else {
+    if (carrier.kind !== "declared" || carrier.extent !== null || family !== null)
+      throw new TypeError("decls: a native accessor requires its actual nominal carrier");
     const ownerRead = admit(2 + carrier.definition.length);
     if (ownerRead !== null) return stopped(ownerRead);
     const { node } = property;

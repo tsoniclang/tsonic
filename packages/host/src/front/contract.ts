@@ -596,6 +596,13 @@ export type RawMemberArm =
       readonly key: RawComponentId; readonly read: RawComponentId | null;
       readonly write: RawComponentId | null; readonly readonly: boolean };
 
+export interface RawStaticFamilyQualifier {
+  readonly terminal: RawNodeRef;
+  readonly valueDeclaration: RawNodeRef;
+  readonly variant: RawNodeRef;
+  readonly typeArgumentCount: number;
+}
+
 export interface RawPropertyUse {
   readonly kind: "property";
   readonly occurrence: RawNodeRef;
@@ -614,6 +621,7 @@ export interface RawPropertyUse {
   readonly read: RawTypeId | null;
   readonly write: RawTypeId | null;
   readonly nativeExtent: "array-extent" | "string-extent" | null;
+  readonly staticFamilyQualifier: RawStaticFamilyQualifier | null;
   readonly arms: readonly RawMemberArm[];
 }
 

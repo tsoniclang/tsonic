@@ -558,7 +558,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           const item = sources.declarationSourceOf(definition);
           return item?.kind !== "item" || item.value.owner !== definition ? null : sources.nodeOf(item);
         }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
-      }) === null) return null;
+      }, null) === null) return null;
       const signatureRead = chargeWork(account, 1);
       if (signatureRead !== null) return null;
       const checked = sources.bodies.get(body.body);

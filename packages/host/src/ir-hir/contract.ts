@@ -4228,13 +4228,20 @@ export interface CheckedClassQualifier {
   readonly node: NodeId;
   readonly sequenceTerminal: NodeId | null;
 }
+export interface CheckedStaticFamilyQualifier {
+  readonly terminal: NodeId;
+  readonly valueDeclaration: DefId;
+  readonly variant: DefId;
+  readonly typeArgumentCount: number;
+}
 export interface CheckedClassQualifierRead extends HirBindingViews {
   readonly admit: (work: number, records: number) => boolean;
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
 }
-export type CheckedClassQualifierOf = (receiver: Expression<CheckedPhase>, node: NodeId, definition: DefId,
-  read: CheckedClassQualifierRead) => CheckedClassQualifier | null;
+export type CheckedClassQualifierOf = (receiver: Expression<CheckedPhase>, node: NodeId, receiverType: TyId, definition: DefId,
+  family: CheckedStaticFamilyQualifier | null, read: CheckedClassQualifierRead) => CheckedClassQualifier | null;
 export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
-  read: CheckedSourceTypeRead) => CheckedClassQualifier | null;
+  read: CheckedSourceTypeRead, expectedReceiver: TyId | null) => CheckedClassQualifier | null;
 export interface CheckedClassTest {
   readonly operand: NodeId;
   readonly qualifier: NodeId;
@@ -4722,6 +4729,7 @@ export interface CheckedMemberValue extends HirCoreCarrier {
   readonly value: CheckedValue;
   readonly origins: CapturedFact<readonly MemberOrigin[]>;
   readonly accessor: CapturedFact<HirApplication | null>;
+  readonly staticFamilyQualifier: CheckedStaticFamilyQualifier | null;
 }
 
 export interface CheckedMemberTarget extends HirCoreCarrier {
@@ -4731,6 +4739,7 @@ export interface CheckedMemberTarget extends HirCoreCarrier {
   readonly access: "write" | "read-write";
   readonly origins: CapturedFact<readonly MemberOrigin[]>;
   readonly accessor: CapturedFact<HirApplication | null>;
+  readonly staticFamilyQualifier: CheckedStaticFamilyQualifier | null;
 }
 
 export type CheckedMember = CheckedMemberValue | CheckedMemberTarget | (HirCoreCarrier & (

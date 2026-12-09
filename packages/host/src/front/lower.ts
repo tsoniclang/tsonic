@@ -1045,12 +1045,14 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
   readonly accessor: Hir.CapturedFact<Hir.HirApplication | null>;
   readonly place: Hir.CapturedFact<Hir.HirStoragePlace>;
   readonly extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null;
+  readonly staticFamilyQualifier: Hir.CheckedStaticFamilyQualifier | null;
 }): Hir.PropertyAccessExpression<Checked> {
   if (node.name.kind !== "Identifier") return throwInvariant(invariant("A checked property retains its actual identifier."));
   const core = selected.extent?.core ?? coreOf(lowering, node.id);
   const tsonic: Hir.CheckedMember = selected.extent ?? (access === "read"
-    ? { core, origins: selected.origins, accessor: selected.accessor, role: "value", value }
-    : { core, origins: selected.origins, accessor: selected.accessor, role: "assignment-target", views: value.views, access, place: selected.place });
+    ? { core, origins: selected.origins, accessor: selected.accessor, staticFamilyQualifier: selected.staticFamilyQualifier, role: "value", value }
+    : { core, origins: selected.origins, accessor: selected.accessor, staticFamilyQualifier: selected.staticFamilyQualifier,
+      role: "assignment-target", views: value.views, access, place: selected.place });
   return { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),
     questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken),
     name: { ...headerOf(node.name), kind: "Identifier", text: node.name.text,
@@ -1067,7 +1069,7 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   if (selected === undefined) {
     if (node.kind !== "PropertyAccessExpression") return throwInvariant(invariant("An element member requires its actual selected property."));
     return { kind: "complete", value: checkedProperty(lowering, node, value, access,
-      { key: missing, origins: missing, accessor: missing, place: missing, extent: null }) };
+      { key: missing, origins: missing, accessor: missing, place: missing, extent: null, staticFamilyQualifier: null }) };
   }
   if (selected.kind !== "property") return throwInvariant(invariant("An enum member is not a structural property use."));
   if (selected.receiver.module !== lowering.raw.module || selected.receiver.node !== node.expression.id
@@ -1158,12 +1160,25 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   const origins = { kind: "available", value: access === "write" ? writeOrigins : readOrigins } satisfies Hir.CapturedFact<readonly MemberOrigin[]>;
   const application: Hir.CapturedFact<Hir.HirApplication | null> = accessor
     ? { kind: "unavailable", reason: "incomplete-association", causes: [] } : { kind: "available", value: null };
+  let staticFamilyQualifier: Hir.CheckedStaticFamilyQualifier | null = null;
+  const family = selected.staticFamilyQualifier;
+  if (family !== null) {
+    const paid = admitTypePublicationStep(lowering.typeWork, 5, 1);
+    if (paid !== null) return paid;
+    const terminal = family.terminal;
+    const captured = lowering.expressions.get(terminal.node);
+    if (terminal.module !== lowering.raw.module || captured?.kind !== "Identifier" || captured.tsonic.role !== "value"
+      || receiverRow.form.kind !== "available" || receiverRow.form.value.kind !== "intersection" || extent !== null)
+      return throwInvariant(invariant("A static family qualifier must retain its actual checked name and original receiver type."));
+    staticFamilyQualifier = { terminal: terminal.node, valueDeclaration: lowering.deps.definitionOf(family.valueDeclaration),
+      variant: lowering.deps.definitionOf(family.variant), typeArgumentCount: family.typeArgumentCount };
+  }
   let actual: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>;
   if (node.kind === "PropertyAccessExpression") actual = checkedProperty(lowering, node, value, access,
-    { key: { kind: "available", value: key.value }, origins, accessor: application, place, extent });
+    { key: { kind: "available", value: key.value }, origins, accessor: application, place, extent, staticFamilyQualifier });
   else {
     const core = coreOf(lowering, node.id);
-    const common = { core, key: key.value, origins, accessor: application };
+    const common = { core, key: key.value, origins, accessor: application, staticFamilyQualifier };
     const tsonic: Hir.CheckedElement = access === "read" ? { ...common, role: "value", value }
       : { ...common, role: "assignment-target", views: value.views, access, place };
     actual = { ...headerOf(node), kind: node.kind, questionDotToken: null, expression: expression(lowering, node.expression),
@@ -1224,8 +1239,8 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
     lowering.memberUses.delete(node.id);
   }
   const core = coreOf(lowering, node.id);
-  return { kind: "complete", value: access === "read" ? { core, origins, accessor, role: "value", value }
-    : { core, origins, accessor, role: "assignment-target", views: value.views, access, place } };
+  return { kind: "complete", value: access === "read" ? { core, origins, accessor, staticFamilyQualifier: null, role: "value", value }
+    : { core, origins, accessor, staticFamilyQualifier: null, role: "assignment-target", views: value.views, access, place } };
 }
 
 type FieldSelectorContext = {
@@ -1636,7 +1651,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
-  const checkedSource = { callee, scopeOf: (node: NodeId) => lowering.lexicalScopes?.get(node) ?? null,
+  const checkedSource = { callee, bindingOf: lowering.checkedBindings.bindingOf, scopeOf: (node: NodeId) => lowering.lexicalScopes?.get(node) ?? null,
     localOf: (node: NodeId) => lowering.locals.get(node) ?? null, readOperand: (operand: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
     const views = checkerViewsOf(lowering, operand);
     return views.kind === "complete" ? { kind: "complete", value: views.value.read } : views;

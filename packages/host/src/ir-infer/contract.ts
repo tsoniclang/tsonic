@@ -986,6 +986,8 @@ export interface CandidateSource {
   readonly referenceArgument: ReadReferenceArgument;
   readonly nativeArgumentStorage: ReadNativeArgumentStorage;
   readonly checkedBodyOf: CheckedExecutionBodyOf;
+  readonly staticQualifier: (occurrence: NodeRef, declaration: DefId, receiver: TyId,
+    admit: (work: number, records: number) => boolean) => boolean;
 }
 
 export interface VariableRule {
@@ -1211,6 +1213,7 @@ export interface BoundMethodCallee {
   readonly call: NodeRef;
   readonly declaration: DefId;
   readonly bindings: BindingVector;
+  readonly staticRead: TyId | null;
 }
 
 export interface MemberContributionScheme<State> {
