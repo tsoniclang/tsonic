@@ -14,14 +14,25 @@ function proceed<Input, Output>(input: Result<Input>, next: (value: Input) => Re
     : { kind: "ok", value: result.value, diagnostics: [...prefix, ...result.diagnostics] };
 }
 
+function mismatch(rendered: string, message: string): Result<never> {
+  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: hostDiagnosticCode(rendered), rendered },
+    severity: "error", site: { kind: "none" }, source: "orchestration", message,
+    arguments: [], related: [], evidence: [], fix: null }] };
+}
+
 export const compilePreparedTarget: CompilePreparedTarget = (request, pack) =>
   withSelectedHost(request, () => ({ query: "CompilePreparedTarget", key: request.targetModule }), (selection, analyze) => {
     const options = selection.target.options;
-    if (pack.package !== request.targetModule) {
-      const rendered = "TSONIC_TARGET_PACKAGE_MISMATCH";
-      return { kind: "refused", diagnostics: [{ code: { kind: "host", name: hostDiagnosticCode(rendered), rendered },
-        severity: "error", site: { kind: "none" }, source: "orchestration", message: "The loaded target package is not the selected package.",
-        arguments: [], related: [], evidence: [], fix: null }] };
+    if (pack.package !== request.targetModule)
+      return mismatch("TSONIC_TARGET_PACKAGE_MISMATCH", "The loaded target package is not the selected package.");
+    const requested = request.capabilityModules;
+    const loaded = pack.capabilityModules;
+    if (!Array.isArray(requested) || !Array.isArray(loaded) || requested.length !== selection.capabilityIds.length || loaded.length !== requested.length)
+      return mismatch("TSONIC_CAPABILITY_PACKAGE_MISMATCH", "Each selected capability requires its loaded package.");
+    for (let position = 0; position < selection.capabilityIds.length; position++) {
+      const owner = requested[position];
+      if (owner === undefined || loaded[position] !== owner)
+        return mismatch("TSONIC_CAPABILITY_PACKAGE_MISMATCH", "The loaded capability package is not the selected package.");
     }
     return pack.withSession(selection, session => proceed(session.prepareSource(), prepared =>
       proceed(analyze(prepared), program => session.handoff(program, options))));

@@ -80,10 +80,12 @@ export interface PreparedTargetSession {
 
 export interface PreparedTargetRequest extends SelectedHostRequest {
   readonly targetModule: PackageId;
+  readonly capabilityModules: readonly PackageId[];
 }
 
 export interface PreparedTargetPack {
   readonly package: PackageId;
+  readonly capabilityModules: readonly PackageId[];
   readonly withSession: <Value>(selection: SelectedTarget, compile: (session: PreparedTargetSession) => Result<Value>) => Result<Value>;
 }
 

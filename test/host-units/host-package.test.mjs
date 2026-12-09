@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,7 +16,7 @@ import { selectionCapture } from "../../packages/host/dist/pipeline/capture-sele
 const ok = value => ({ kind: "ok", value, diagnostics: [] });
 
 function requestFor(input) {
-  return { limits: input.limits, targetModule: input.snapshot.source.input.packages.rootPackage,
+  return { limits: input.limits, targetModule: input.snapshot.source.input.packages.rootPackage, capabilityModules: [],
     get selection() { return input.snapshot.selection; } };
 }
 
@@ -75,10 +75,46 @@ test("the installed source module invokes only its actual named factory under it
   }
 });
 
+test("a selected plugin opens the captured package entry and invokes its own factory once", async () => {
+  const fixture = await loadFrontFixture();
+  const root = mkdtempSync(join(tmpdir(), "tsonic-plugin-"));
+  try {
+    const entry = join(root, "index.js");
+    const marker = join(root, "opened");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "@fixture/measure", version: "2.3.4", type: "module",
+      exports: "./index.js", tsonic: { kind: "plugin", contractVersion: 1, entry: "." } }));
+    writeFileSync(entry, `import { appendFileSync } from "node:fs";
+      appendFileSync(${JSON.stringify(marker)}, "import ");
+      export function createTsonicPlugin() { appendFileSync(${JSON.stringify(marker)}, "factory "); return { kind: "target-capability", id: "measures", targetId: "native" }; }`);
+    const request = { package: fixture.packageOf(root), packageName: "@fixture/measure", packageRoot: root, entry };
+    for (const other of [{ ...request, package: fixture.packageOf("/peer") }, { ...request, packageName: "peer" }]) {
+      assert.equal((await host.loadPackagePlugin(other)).kind, "refused");
+      assert.equal(existsSync(marker), false);
+    }
+    const opened = await host.loadPackagePlugin(request);
+    assert.equal(opened.kind, "ok", opened.diagnostics[0]?.message);
+    assert.deepEqual(opened.value.reference, { package: request.package, version: "2.3.4", moduleSpecifier: "./index.js", exportId: "createTsonicPlugin" });
+    assert.deepEqual(opened.value.plugin, { kind: "target-capability", id: "measures", targetId: "native" });
+    assert.equal(readFileSync(marker, "utf8"), "import factory ");
+    const input = analysisInput(fixture, "sdk-minimal");
+    const peer = fixture.packageOf("/peer");
+    const requested = { ...requestFor(input), selection: { ...input.snapshot.selection, capabilityIds: ["measures", "other"] },
+      capabilityModules: [opened.value.reference.package, peer] };
+    for (const offered of [[], [peer, opened.value.reference.package], [opened.value.reference.package]]) {
+      const denied = host.compilePreparedTarget(requested, { package: requested.targetModule, capabilityModules: offered,
+        get withSession() { assert.fail("A missing or crossed capability opened the target."); } });
+      assert.equal(denied.kind, "refused");
+      assert.equal(denied.diagnostics[0].code.rendered, "TSONIC_CAPABILITY_PACKAGE_MISMATCH");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the Host package prepares source and hands off only the completed selected program", async () => {
   assert.deepEqual(Object.keys(host).sort(), [
     "analyzeHostProgram", "bindingVectorKey", "compilePreparedTarget", "createCheckerExtensions", "fixedFormalCount", "hostDiagnosticCode",
-    "importPreparationOf", "instanceKey", "loadPackageSourceModule", "optionalValueDomainOf", "prepareImports",
+    "importPreparationOf", "instanceKey", "loadPackagePlugin", "loadPackageSourceModule", "optionalValueDomainOf", "prepareImports",
   ]);
   await assert.rejects(import("@tsonic/host/dist/pipeline/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
   const fixtures = await loadFrontFixture();
@@ -115,7 +151,7 @@ test("the Host package prepares source and hands off only the completed selected
     };
     const emitted = { kind: "ok", value: { artifacts: [], roots: [], contracts: [] }, diagnostics: [] };
     const events = [];
-    const result = host.compilePreparedTarget(requestFor(inputs), { package: input.snapshot.source.input.packages.rootPackage, withSession(selected, compile) {
+    const result = host.compilePreparedTarget(requestFor(inputs), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession(selected, compile) {
       events.push("open");
       try {
         return compile({ prepareSource() { events.push("prepare"); return ok(inputs); },
@@ -205,7 +241,7 @@ test("target setup and prepared input capture spend one invocation budget in ord
     let opens = 0;
     let pulls = 0;
     const result = host.compilePreparedTarget({ ...request, limits: { ...input.limits,
-      dataflow: { ...input.limits.dataflow, [dimension]: maximum } } }, { package: request.targetModule, withSession(_, compile) {
+      dataflow: { ...input.limits.dataflow, [dimension]: maximum } } }, { package: request.targetModule, capabilityModules: [], withSession(_, compile) {
       opens += 1;
       return compile({ prepareSource: () => ok({ get extensions() { assert.fail("Unadmitted inputs opened the checker table"); }, snapshot: { ...input.snapshot,
         get contributions() { pulls += 1; return input.snapshot.contributions; },
@@ -236,7 +272,7 @@ test("the Host owns the same completed option values through a stack-safe handof
   const { selection } = input.snapshot;
   const submittedSurfaces = [...selection.surfaceIds];
   const snapshot = { ...input.snapshot, selection: { ...selection, surfaceIds: submittedSurfaces, target: { ...selection.target, options } } };
-  const result = host.compilePreparedTarget(requestFor({ ...input, snapshot }), { package: input.snapshot.source.input.packages.rootPackage, withSession: (captured, compile) => compile({
+  const result = host.compilePreparedTarget(requestFor({ ...input, snapshot }), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession: (captured, compile) => compile({
     prepareSource() {
       leaf[0] = "changed while opening the session";
       options.fields[0] = ["replaced", false];
@@ -271,7 +307,7 @@ test("the Host owns the same completed option values through a stack-safe handof
     get targetModule() { assert.fail("An invalid option must not ask for a resource-limit key."); },
   }, { get package() { assert.fail("Invalid options read the package."); }, withSession: () => assert.fail("The invalid selection opened a session.") });
   assert.deepEqual(denied.diagnostics, invalid.diagnostics);
-  const invalidFacts = host.compilePreparedTarget(requestFor(input), { package: input.snapshot.source.input.packages.rootPackage, withSession: (_, compile) => compile({
+  const invalidFacts = host.compilePreparedTarget(requestFor(input), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession: (_, compile) => compile({
     prepareSource: () => ok({ get extensions() { assert.fail("Invalid native facts opened the checker table."); }, snapshot: { ...input.snapshot, nativeFacts: null,
       get source() { assert.fail("An invalid native-facts record must not open the prepared source."); },
     } }), handoff: () => assert.fail("Invalid native facts reached the emitter."),

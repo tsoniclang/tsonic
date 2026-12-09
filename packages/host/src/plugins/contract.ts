@@ -138,3 +138,10 @@ export interface PackageSourceValue<Kind extends ExtensionKind, Value> {
 }
 
 export type LoadPackageSourceModule = (packageRoot: string, moduleUrl: string) => Promise<Result<PackageSourceModule>>;
+
+export interface PackagePluginInstance {
+  readonly reference: ExtensionReference;
+  readonly plugin: { readonly kind: "target" | "target-capability"; readonly id: string; readonly targetId: string };
+}
+
+export type LoadPackagePlugin = (request: PluginLoadRequest) => Promise<Result<PackagePluginInstance>>;

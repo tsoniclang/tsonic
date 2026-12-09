@@ -1,1 +1,1 @@
-export { loadPackageSourceModule } from "./effects.js";
+export { loadPackagePlugin, loadPackageSourceModule } from "./effects.js";
