@@ -38,7 +38,7 @@ async function withStorageReader(opened, reader) {
       } } };
   } }, OpenedProgram.table(opened.program), OpenedProgram.modules(opened.program).modules.map(origin =>
     OpenedProgram.file(opened.program, origin.kind === "snapshot" ? origin.module : origin.document.module)),
-  OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+  OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
 }
 
 test("actual SDK plain assignment storage retains its expression, writable type and qualified captured local", async () => {

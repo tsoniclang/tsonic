@@ -346,6 +346,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       && (row.holding === "in-place" || row.holding === "by-reference"));
   rows(value.arrayExtents, "arrayExtents", 2, row => row.carrier,
     row => (row.carrier === "array" || row.carrier === "fixed-array") && isNativeIntegerPrimitive(row.result));
+  scalar(value.arrayIteration === "checked" || value.arrayIteration === "indexed", "arrayIteration");
   const construction = value.arrayConstruction;
   scalar(construction === null || construction !== undefined && construction.kind === "exact-length"
     && failure(construction.extentFailure) && construction.rangeCopy === "contiguous", "arrayConstruction");

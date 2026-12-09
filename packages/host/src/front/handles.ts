@@ -109,10 +109,11 @@ export class OpenedProgram {
   private readonly moduleRows: ProgramModuleSet;
   private readonly roleRows: readonly PackageLibraryData[];
   private readonly contributionRows: ProjectSnapshot["contributions"];
+  private readonly nativeArrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"];
   private readonly syntaxRows = new Map<string, FileSyntaxEntry>();
 
   private constructor(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"]) {
+    contributions: ProjectSnapshot["contributions"], arrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"]) {
     this.checkedProgram = checked;
     this.extensionTable = table;
     for (const entry of files) {
@@ -128,12 +129,14 @@ export class OpenedProgram {
     this.moduleRows = { modules: files.map(entry => entry.origin) };
     this.roleRows = libraryData;
     this.contributionRows = contributions;
+    this.nativeArrayIteration = arrayIteration;
   }
 
   static create(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: ProjectSnapshot["contributions"]): OpenedProgram {
-    return new OpenedProgram(checked, table, files, libraryData, contributions);
+    contributions: ProjectSnapshot["contributions"], arrayIteration: ProjectSnapshot["nativeFacts"]["arrayIteration"]): OpenedProgram {
+    return new OpenedProgram(checked, table, files, libraryData, contributions, arrayIteration);
   }
+  static arrayIteration(program: OpenedProgram): ProjectSnapshot["nativeFacts"]["arrayIteration"] { return program.nativeArrayIteration; }
   /** The snapshot's library data: the closed inventory of library roles of the packages it captured. */
   static libraryData(program: OpenedProgram): readonly PackageLibraryData[] { return program.roleRows; }
   /** The snapshot's source contributions (safety providers, semantics modules, declaration providers). */

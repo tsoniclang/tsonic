@@ -7470,6 +7470,42 @@ test("indexed iteration passes the native element of the actual array, not the c
   }
 });
 
+test("a structurally array-like declaration keeps its actual iterator protocol", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const libraries = fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts", "lib.es2015.iterable.d.ts"]);
+  const base = await buildNativeInt32Input(fixture, `
+    interface Cursor {
+      next(): {done:false, value:Native} | {done:true};
+    }
+    interface Bag {
+      readonly length:number;
+      readonly [index:number]:Native;
+      [Symbol.iterator](): Cursor;
+    }
+    export function first(values:Bag):Native {
+      for (const value of values) return value;
+      return 0;
+    }`, true, ["first"], {}, libraries);
+  const input = { ...base, snapshot: { ...base.snapshot,
+    nativeFacts: { ...base.snapshot.nativeFacts, arrayIteration: "indexed" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { nodes } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const loop = nodes.find(node => node.kind === "ForOfStatement");
+  const selection = loop.tsonic.iteration;
+  assert.equal(selection.kind, "available");
+  assert.equal(selection.value.subject, loop.expression.id);
+  assert.equal(selection.value.mechanism.kind, "synchronous-iterator-protocol");
+  assert.equal(selection.value.mechanism.execution.kind, "selected");
+  const bag = nodes.find(node => node.kind === "InterfaceDeclaration" && node.name.text === "Bag");
+  const iterator = bag.members.nodes.find(node => node.kind === "MethodSignature" && node.name.kind === "ComputedPropertyName");
+  const { member } = selection.value.mechanism.execution.acquire;
+  assert.equal(member.node, iterator.id);
+  assert.equal(captured.value.descriptions.get(member.owner).parent, bag.tsonic.definition);
+  const receiver = fixture.types.readType(captured.value.types, selection.value.iterable);
+  assert.notEqual(receiver.kind, "array");
+});
+
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

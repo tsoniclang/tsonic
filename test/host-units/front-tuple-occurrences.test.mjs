@@ -214,7 +214,7 @@ test("the actual optional arm reader stops before the next written source arm", 
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
   const captureAt = maximumCapturedEdgesPerModule => captureSingleModule(fixture.front, { ...deps,
     navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   assert.equal(captureAt(0).kind, "refused");
@@ -335,7 +335,7 @@ test("an indexed tuple retains the written slot of the actually selected declare
     }) } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
   assert.throws(() => captureSingleModule(fixture.front, deps, observed, module), error => error === stop);
   assert.deepEqual(reads, ["actual"]);
   const composed = analyzeHostProgram(input);
@@ -406,7 +406,7 @@ test("a first-class selected method consumes one occurrence and only its proved 
         } } };
       } }, OpenedProgram.table(program), set.modules.map(entry =>
         OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-      OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+      OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
       const capture = captureSingleModule(fixture.front, deps, observed, module);
       assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
       assert.equal(selected, 1);
@@ -470,7 +470,7 @@ async function openedMethodCalls(inherited, other = "", bracketedCall = false, g
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...patch } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   }
   const captureAll = () => fixture.front.captureModules(deps, program,
@@ -880,7 +880,7 @@ async function demandedTupleProperty(source, name, declarations, includeArrayInd
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   const reference = node => {
@@ -910,7 +910,7 @@ async function resultProbe(source, observedMethod = "produce", foreignSource) {
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query }, typeShape: { ...queries.typeShape, ...shape } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observedProgram, module);
   };
   const reference = node => {
@@ -1356,7 +1356,7 @@ async function indexedTupleProbe(readonly) {
       return sourceFile === file ? { ...queries, checker: { ...queries.checker, ...query } } : queries;
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
     return captureSingleModule(fixture.front, { ...deps, navigationCapture: limits }, observed, module);
   };
   return { ast, checker, typeShape, receipt, syntax, capture, module, limits: deps.navigationCapture };
@@ -1433,7 +1433,7 @@ test("a selected index from the wrong owner or a crossed template row does not q
       }) } };
     } }, OpenedProgram.table(program), set.modules.map(entry =>
       OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-    OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
     assert.throws(() => captureSingleModule(fixture.front, deps, crossed, module), /its actual native declared-index receipt/u);
     assert.equal(selected, 1);
     assert.equal(later, 0);
@@ -2053,7 +2053,7 @@ test("a callable inventory does not fetch the next native signature before its e
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
   const run = maximumCapturedEdgesPerModule => {
     reads.length = 0;
     return captureSingleModule(fixture.front, { ...deps,
@@ -2108,7 +2108,7 @@ test("type-form classification does not fetch the next native declaration before
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
-  OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
+  OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program));
   const run = maximumCapturedEdgesPerModule => {
     reads.length = 0;
     return captureSingleModule(fixture.front, { ...deps,

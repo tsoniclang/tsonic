@@ -298,6 +298,16 @@ export async function nativeFactsCases(suite, product) {
     }
   });
 
+  await suite.test("array iteration policy is a required closed selection", () => {
+    const original = nativeFactsFixture();
+    const { arrayIteration, ...missing } = original;
+    assert.equal(arrayIteration, "checked");
+    assert.deepEqual(product.verifyNativeFacts(original), []);
+    assert.deepEqual(product.verifyNativeFacts({ ...original, arrayIteration: "indexed" }), []);
+    for (const malformed of [missing, { ...original, arrayIteration: "iterator" }])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "arrayIteration", null)]);
+  });
+
   await suite.test("array construction is selected independently of storage, extent and allocation", () => {
     const original = nativeFactsFixture();
     const grant = { kind: "exact-length", extentFailure: "unwind", rangeCopy: "contiguous" };

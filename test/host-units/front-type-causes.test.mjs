@@ -377,7 +377,7 @@ test("backing capture pays the SDK read and the complete evidence before publish
       return [{ ...fit, source: { ...fit.source, root: { ...fit.source.root, type }, type } }];
     } } };
   } };
-  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program));
+  const program = OpenedProgram.create(checked, opened.deps.extensions, files, [], OpenedProgram.contributions(opened.program), OpenedProgram.arrayIteration(opened.program));
   const callableEndWork = 9;
   const returnRoleEdges = 2 + 2;
   for (const [dimension, beforeRead, exact] of [

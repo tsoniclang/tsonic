@@ -8016,10 +8016,20 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   const selectedElement = selected.sourceElementType;
   if (!admit(scope, "edges")) return null;
   const route = selected.mechanism;
+  let nativeIndex = false;
+  if (route.kind === "synchronous-iterator-protocol" && route.sourceIterableType === checked
+    && OpenedProgram.arrayIteration(scope.program) === "indexed") {
+    const array = scope.shape.acquireNativeArrayType(checked, nativeCaptureAdmission(scope));
+    if (array.kind === "refused") {
+      if (array.stop !== scope.meter.refusal) return throwInvariant(invariant("Native array acquisition must preserve its first capture refusal."));
+      return null;
+    }
+    nativeIndex = array.kind === "complete" && array.value.element === selectedElement;
+  }
   let elementSource: Node | null = null;
-  if (source !== null && scope.sourcePrimitiveFacts && route.kind === "array-like-index") {
+  if (source !== null && scope.sourcePrimitiveFacts && (nativeIndex || route.kind === "array-like-index")) {
     if (!admit(scope, "edges")) return null;
-    if (route.sourceIterableType === checked) {
+    if (nativeIndex || route.kind === "array-like-index" && route.sourceIterableType === checked) {
       const application = readInterfaceApplication(scope, checked);
       if (scope.meter.refusal !== null) return null;
       if (application != null && application.nativeArrayReadonly !== null) {
@@ -8034,7 +8044,9 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
   }
   const element = captureIterationElement(scope, operand, selectedElement, elementSource);
   if (element === null) return null;
-  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, route, selectedElement, element);
+  const mechanism: RawIterationMechanism | null = nativeIndex
+    ? admit(scope, "edges", 2) && admit(scope, "facts") ? { kind: "array-like-index", source: iterable, indexedElement: element } : null
+    : captureIterationMechanism(scope, occurrence, operand, iterable, route, selectedElement, element);
   if (mechanism === null || !admit(scope, "facts", 2)) return null;
   return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
     selection: available({ iterable, element, mechanism }) }) };

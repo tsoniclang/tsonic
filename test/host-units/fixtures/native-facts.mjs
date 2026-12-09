@@ -13,6 +13,7 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
       { carrier: "fixed-array", holding: fixedArrayHolding }, { carrier: "float64", holding: "in-place" },
       { carrier: "int64", holding: "in-place" }, { carrier: "native-int", holding: "in-place" }],
     arrayExtents: [{ carrier: "array", result: arrayExtent }, { carrier: "fixed-array", result: fixedArrayExtent }],
+    arrayIteration: "checked",
     arrayConstruction: null,
     stringExtent,
     captureFreeCallableCreation,

@@ -234,6 +234,7 @@ export function selectionCapture(account: DataflowAccount) {
         arrayExtents: yield* list(() => input.arrayExtents, function* (row) { return yield* record(function* () { return {
           carrier: yield* scalar(() => row.carrier), result: yield* scalar(() => row.result),
         }; }); }),
+        arrayIteration: yield* scalar(() => input.arrayIteration),
         nativeIntegerWidths: yield* list(() => input.nativeIntegerWidths, function* (row) { return yield* record(function* () { return {
           carrier: yield* scalar(() => row.carrier), bits: yield* scalar(() => row.bits),
         }; }); }),
