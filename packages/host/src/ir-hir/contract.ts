@@ -4153,7 +4153,7 @@ export interface HirStoragePlace {
     | { readonly kind: "place"; readonly node: NodeId }
     | { readonly kind: "receiver"; readonly node: NodeId };
   readonly step:
-    | { readonly kind: "member"; readonly key: MemberKey; readonly origins: readonly MemberOrigin[] }
+    | { readonly kind: "member"; readonly key: MemberKey; readonly origins: readonly MemberOrigin[]; readonly initialization?: true }
     | { readonly kind: "index"; readonly expression: NodeId }
     | { readonly kind: "deref" }
     | null;

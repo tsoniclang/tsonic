@@ -436,6 +436,7 @@ export type SourceObjectField = SourceObjectHolding & {
   readonly parent: SourceObjectField | null;
   readonly requiredReference: TyId | null;
   readonly presence: SourceObjectFieldPresence | null;
+  readonly initialization?: { readonly read: TyId | null; readonly write: TyId };
 };
 
 export interface SourceObjectFieldPresence {

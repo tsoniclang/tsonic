@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { mirDispatchRoleOf, visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { ForOfStatement, Identifier, NonNullExpression, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
+import type { ForOfStatement, Identifier, NonNullExpression, PropertyAccessExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -41,11 +41,7 @@ type HeldProjection = { readonly holder: LocalId } &
         readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
       });
 type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | NonNullExpression<TypedPhase>
-  | ThisExpression<TypedPhase> | ForOfStatement<TypedPhase>;
-
-function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
-  return node.kind === "ThisKeyword";
-}
+  | ForOfStatement<TypedPhase>;
 
 function sameReceiver(previous: ReceiverProducer, current: ReceiverProducer): boolean {
   if (previous === current) return true;
@@ -610,8 +606,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       : receiver.kind === "NonNullExpression" && !("role" in receiver.tsonic) && receiver.tsonic.narrowing?.kind === "narrowed" ? receiver
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
-        ? receiver : isThisExpression(receiver) && receiver.tsonic.role === "receiver"
-          && tir.classReceiver?.storage === receiver.tsonic.type ? receiver : null;
+        ? receiver : null;
     const holderBase = mir.places[base.place]?.base;
     const holder = holderBase?.kind === "local" ? mir.locals[holderBase.local] : undefined;
     const inPlaceField = member?.decision.location.kind === "data" && member.decision.location.receiver === "in-place";
@@ -646,6 +641,19 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       places.set(place.id, constant === null ? { holder: holder.id, kind: "element", value: "inline-scalar" }
         : { holder: holder.id, kind: "index", constant, value: "inline-scalar" });
       inlineCount++;
+      continue;
+    }
+    if (holder?.role.kind === "receiver") {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      if (member === null || receiver?.kind !== "ThisKeyword" || !("role" in receiver.tsonic) || receiver.tsonic.role !== "receiver"
+        || holder.mode !== "by-value" || holder.source !== null || holder.storage !== tir.classReceiver?.storage
+        || holder.storage !== receiver.tsonic.type)
+        return bodyFrontier("A lexical field place requires its actual class receiver.");
+      const retained = chargeResultEntries(account, 3);
+      if (retained !== null) return retained;
+      places.set(place.id, { holder: holder.id, kind: "field", member, value, sourceReference });
+      references.add(holder.id);
       continue;
     }
     const previous = holder === undefined ? undefined : holders.get(holder.id);
@@ -902,19 +910,12 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       if ("kind" in expected) {
         const paid = chargeWork(account, 3);
         if (paid !== null) return paid;
-        if (expected.kind === "ThisKeyword") {
-          if (sourceLocal?.role.kind !== "receiver" || sourceLocal.mode !== "by-value" || sourceLocal.source !== null
-            || sourceLocal.storage !== tir.classReceiver?.storage || sourceLocal.storage !== targetPlace.storage
-            || statement.tir.body !== tir.body || statement.tir.node !== expected.id)
-            return bodyFrontier("A held this value retains its actual lexical class receiver.");
-        } else {
-          const original = operand?.kind === "place" ? mir.places[operand.place] : undefined;
-          if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
-            || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
-            || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
-            || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== "reference" : refined?.has(original.id) !== true))
-            return bodyFrontier("A held reference retains one actual projected or checked field operand.");
-        }
+        const original = operand?.kind === "place" ? mir.places[operand.place] : undefined;
+        if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
+          || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
+          || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
+          || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== "reference" : refined?.has(original.id) !== true))
+          return bodyFrontier("A held reference retains one actual projected or checked field operand.");
       } else {
         if (sourceLocal?.source?.body !== expected.body || sourceLocal.source.local !== expected.local || sourceLocal.storage !== targetPlace.storage)
           return bodyFrontier("A held reference retains one actual copy of its selected local binding.");

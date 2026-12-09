@@ -1115,7 +1115,10 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
       const captured = member.origins.find(origin => {
         if (origin.kind !== "declaration" && origin.kind !== "source-member") return false;
         const reference = origin.kind === "declaration" ? origin.declaration : origin.occurrence;
-        return origin.access === mode && reference.module === declaration.module && reference.node === declaration.node;
+        const selectedReadonlyWrite = mode === "write" && member.readonly && member.readKind === "property"
+          && origin.kind === "declaration" && sameSource(primary, declaration);
+        return (origin.access === mode || selectedReadonlyWrite)
+          && reference.module === declaration.module && reference.node === declaration.node;
       });
       if (original?.module !== declaration.module || original.node !== declaration.node || captured === undefined)
         throw new TypeError("front: member origins must retain the exact selected receiver declarations");
@@ -1151,8 +1154,14 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
       ? { kind: "complete", value: { kind: "unavailable", reason: "not-provided", causes: [] } }
       : typeFactOf(lowering, { kind: "available", value: selected.read });
     if (read.kind !== "complete") return read;
+    const initialization = member.readonly && member.readKind === "property";
+    if (initialization) {
+      const paid = admitTypePublicationStep(lowering.typeWork);
+      if (paid !== null) return paid;
+    }
     place = { kind: "available", value: { base: { kind: "receiver", node: node.expression.id },
-      step: { kind: "member", key: key.value, origins: writeOrigins }, read: read.value, write: written.value } };
+      step: { kind: "member", key: key.value, origins: writeOrigins, ...(initialization ? { initialization: true } : null) },
+      read: read.value, write: written.value } };
   }
   lowering.memberUses.delete(node.id);
   const accessor = readOrigins.length !== 0 && member.readKind === "accessor"

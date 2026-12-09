@@ -8,7 +8,7 @@ import type {
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
   StringIterationDecision,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
+import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -650,6 +650,18 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
             access === "write" ? "setter" : "getter", origin, null, destination, work);
         }
         if (member.kind !== "property") return notDecidedYet("a method member access without its selected designator", origin);
+        const storage = phase.storage;
+        const initialization = storage !== null && "field" in storage ? storage.field.initialization : undefined;
+        if (initialization !== undefined) {
+          const paid = admit(4, 8);
+          if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+          const original = hasDeclaredOrigin(member.readOrigins, phase.declaration, admit);
+          if (typeof original !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, original, origin, work.unit) };
+          if (storage === null || phase.access === "read" || !member.readonly || !original
+            || (phase.access === "write") !== (initialization.read === null))
+            return callerDefect("a readonly initialization requires the actual checked constructor write and member", origin);
+          return finishStoredMember(deps, member, storage, phase.access, initialization.read, initialization.write, destination, origin);
+        }
         if (phase.access !== "write" && !member.readOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
           return callerDefect("a member read must retain its original readable declaration", origin);
         if (phase.access !== "read" && !member.writeOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
@@ -705,8 +717,17 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
     return finishMethodDesignator(deps, destination, phase.method, phase.inventory, read, term, origin, work);
   }
   const { inventory, storage } = phase;
-  if (storage === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
+  if (storage === null)
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
+  return finishStoredMember(deps, inventory, storage, access, read, write, destination, origin);
+}
+
+function finishStoredMember(deps: RulesDeps, inventory: MemberInventoryEntry, storage: BoundMemberStorage, access: MemberTypeAccess,
+  read: TyId | null, write: TyId | null, destination: MemberDestination, origin: Origin): MemberStep {
+  const selected = access === "write" ? write : read;
+  if (selected === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
+    return notDecidedYet("the actual selected native receiver representation of this member access", origin);
+  if (destination.kind === "iterator-read") return callerDefect("an iterator read cannot use a stored member result", origin);
   const staticField = "staticField" in storage ? storage.staticField : null;
   const objectField = "field" in storage ? storage.field : null;
   const definition = "staticField" in storage ? storage.staticField.field.owner

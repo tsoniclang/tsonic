@@ -4353,6 +4353,11 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
     return throwInvariant(invariant("A method read must belong to the actual checker member group."));
   const writeDeclaration = source(info.selectedWriteDeclaration);
   if (scope.meter.refusal !== null) return null;
+  if (member.readonly && writeDeclaration !== null) {
+    if (!admit(scope, "edges")) return null;
+    if (!info.writable || info.selectedWriteDeclaration !== primary || member.readKind !== "property")
+      return throwInvariant(invariant("A selected readonly storage write requires its actual writable declaration."));
+  }
   const readComponent = info.sourceReadType === undefined ? null : viewRead?.position ?? component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
   const resultReceiver = methodResult?.carrier === "array" ? methodResult : null;

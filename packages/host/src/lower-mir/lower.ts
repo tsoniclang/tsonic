@@ -1049,7 +1049,8 @@ function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, 
   let base: PlaceId;
   if (receiver.kind === "by-reference") {
     const value = popOperand(lowering, failure("a field access was reached without its receiver", node.origin));
-    const holder = holdReceiver(lowering, value);
+    const holder = value.kind === "local-read" && value.local === lowering.receiver
+      ? value.root : holdReceiver(lowering, value);
     if (holder === null) return null;
     base = holder;
   } else if (staticRoot !== null) base = staticRoot;

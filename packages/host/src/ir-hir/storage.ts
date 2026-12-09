@@ -849,10 +849,34 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
       if (presence !== null && (payload.role === "assignment-target" ? checkedMemberStorageOf(access)?.write !== presence.storage
         : payload.role !== "value" || payload.value.views.read.kind !== "available"
           || payload.value.views.read.value !== presence.storage && payload.value.views.read.value !== presence.present)) return null;
+      let initialization: SourceObjectField["initialization"];
+      const step = payload.role === "assignment-target" && payload.place.kind === "available" ? payload.place.value.step : null;
+      if (step?.kind === "member" && step.initialization === true) {
+        if (holding.kind !== "class-receiver" || parent !== null || inheritedFrom !== undefined
+          || container.kind !== "ClassDeclaration" || holding.declaration !== memberOwner
+          || !admit(1 + body.owner.length, 0)) return null;
+        const constructor = read.itemOf(body.owner);
+        if (constructor?.kind !== "Constructor" || constructor.parent !== container.id
+          || constructor.body !== body.root || constructor.tsonic.body !== body.body
+          || constructor.tsonic.parent !== memberOwner || constructor.tsonic.definition !== body.owner
+          || !admit(1, 0)) return null;
+        const modifiers = property.modifiers?.nodes;
+        if (modifiers === undefined) return null;
+        let readonly = false;
+        for (let index = 0; index < modifiers.length; index += 1) {
+          if (!admit(1, 0)) return null;
+          const modifier = modifiers[index];
+          if (modifier?.kind === "ReadonlyKeyword" && modifier.parent === property.id) { readonly = true; break; }
+        }
+        if (!readonly || !admit(1, 1)) return null;
+        initialization = checkedMemberStorageOf(access) ?? undefined;
+        if (initialization === undefined) return null;
+      }
       if (!admit(1, fields === null ? 5 : 4)) return null;
       const row: CheckedField = { access, proof: { ...holding, ...(inheritedFrom === undefined ? null : { inheritedFrom }),
         occurrence: { body: body.body, node: access.id }, field: reached.declaration, parent,
-        requiredReference: presence === null ? value?.type ?? null : null, presence }, value };
+        requiredReference: presence === null ? value?.type ?? null : null, presence,
+        ...(initialization === undefined ? null : { initialization }) }, value };
       (fields ??= new Map()).set(access.id, row);
       return row;
     });
@@ -1537,7 +1561,7 @@ export const sameCheckedMemberTarget: SameCheckedMemberTarget = (receiver, targe
       : access.read.kind !== "unavailable" || read.reason !== "not-provided" || access.read.reason !== "not-provided")) return false;
   if (step?.kind === "index") return actual?.kind === "index" && actual.expression === step.expression;
   if (step?.kind !== "member" || actual?.kind !== "member" || compareAdmittedMemberKeys(step.key, actual.key, admit) !== 0
-    || step.origins.length !== actual.origins.length) return false;
+    || step.initialization !== actual.initialization || step.origins.length !== actual.origins.length) return false;
   for (let position = 0; position < step.origins.length; position += 1) {
     if (!admit(1)) return false;
     const left = step.origins[position];

@@ -7,7 +7,8 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
-import { instanceKey, sameInstance } from "../../packages/host/dist/ir-types/index.js";
+import { checkedSourceObjectFieldsOf } from "../../packages/host/dist/ir-hir/index.js";
+import { admitTypePublicationStep, instanceKey, readType, sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -133,6 +134,64 @@ export function run(flag:boolean):boolean { return new Box(${arguments_}).read()
     assert.equal(selected.mir.places[fieldPlace.base.place].base.kind, "local");
     assert.equal(fieldPlace.base.projection.member.decision.location.kind, "data");
   }
+});
+
+test("an own constructor initializes the same readonly field that the ordinary receiver reads", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  const raw = create(`
+class Box {
+  readonly flag:boolean;
+  constructor(flag:boolean) { this.flag = !flag; }
+  read():boolean { return this.flag; }
+}
+export function run(flag:boolean):boolean { return new Box(flag).read(); }`);
+  const snapshot = { ...raw.snapshot, contributions: { ...raw.snapshot.contributions,
+    externalEntries: [{ module: raw.snapshot.entryPoint, name: "run" }] } };
+  const input = { ...raw, snapshot };
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value.modules.find(row => row.module.module === snapshot.entryPoint).module;
+  const box = source.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name?.text === "Box");
+  const writtenConstructor = box.members.nodes.find(node => node.kind === "Constructor");
+  const writtenGetter = box.members.nodes.find(node => node.kind === "MethodDeclaration");
+  const access = writtenConstructor.body.statements.nodes[0].expression.left;
+  const checked = captured.value;
+  const sourceBody = checked.checked.bodies.get(writtenConstructor.tsonic.body);
+  const reader = {
+    bodyOf: identity => checked.checked.bodies.get(identity) ?? null,
+    itemOf(definition) {
+      const reference = checked.checked.declarationSourceOf(definition);
+      return reference === null ? null : checked.checked.nodeOf(reference);
+    },
+    nodeOf: checked.checked.nodeOf,
+    bindingOf: checked.bindingOf,
+    typeOf: type => readType(checked.types, type),
+    admit: (work, records) => admitTypePublicationStep(checked.typeWork, work, records) === null,
+  };
+  const selected = checkedSourceObjectFieldsOf(sourceBody, reader).field(access);
+  assert.equal(selected.kind, "class-receiver");
+  assert.notEqual(selected.initialization.write, null);
+  assert.equal(checkedSourceObjectFieldsOf({ ...sourceBody, owner: writtenGetter.tsonic.definition }, reader).field(access), null);
+  const { bodies } = program.value.modules.find(row => row.module === snapshot.entryPoint);
+  const constructor = bodies.find(row => row.kind === "selected" && row.tir.owner === writtenConstructor.tsonic.definition);
+  const getter = bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";Box/read]"));
+  assert.ok(constructor);
+  assert.ok(getter);
+  const fieldOf = body => body.mir.places.find(row => row.base.kind === "place" && row.base.projection.kind === "field");
+  const write = fieldOf(constructor);
+  const read = fieldOf(getter);
+  assert.ok(write);
+  assert.ok(read);
+  assert.equal(write.base.projection.member.decision.primary, read.base.projection.member.decision.primary);
+  assert.equal(write.base.projection.member.decision.write, read.base.projection.member.decision.read);
+  assert.equal(read.base.projection.member.decision.write, null);
+  assert.equal(constructor.mir.locals[constructor.mir.places[write.base.place].base.local].role.kind, "receiver");
+  const assignment = constructor.mir.blocks.flatMap(block => block.statements)
+    .find(statement => statement.kind === "assign" && constructor.mir.places[statement.place] === write);
+  assert.ok(assignment);
 });
 
 test("a selected base initializer is not a layout observation in a provider profile", async () => {
