@@ -1,10 +1,19 @@
-import type { Cause, ErrorValue } from "../diag/contract.js";
-import { diagnosticIdentityKey, unitPositionData } from "../diag/index.js";
+import type { Cause, ErrorValue, Result } from "../diag/contract.js";
+import { diagnosticIdentityKey, hostDiagnosticCode, unitPositionData } from "../diag/index.js";
+import type { Origin } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { InferenceValue } from "../ir-infer/contract.js";
 import { readType } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { callerDefect } from "./frontier.js";
+
+export function storageRefusal(origin: Origin, reason: "carrier-conflict" | "inexact-literal"): Result<never> {
+  const code = hostDiagnosticCode(reason === "carrier-conflict" ? "TSONIC_NATIVE_STORAGE_CARRIER_CONFLICT" : "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT");
+  const message = reason === "carrier-conflict" ? "The compound writes require different native carriers for this storage."
+    : "The authored literal does not fit its required native carrier.";
+  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+    site: { kind: "source", origin }, source: "rules", evidence: [], message, arguments: [], related: [], fix: null }] };
+}
 
 export function mergeErrors(values: readonly InferenceValue[]): ErrorValue | null {
   const errors: ErrorValue[] = [];

@@ -100,8 +100,9 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (target.kind === "pointer" && source.kind !== "open" && source.kind !== "error" && source.kind !== "param"
     && source.kind !== "merged-parameter" && source.kind !== "self" && source.kind !== "projection"
     && source.kind !== "alias-application") return "incompatible-domain";
-  if (source.kind === "callable" && target.kind === "optional") {
-    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, target.value, "exact", count => admitTypePublicationStep(work.typeWork, count));
+  if (source.kind === "callable" && (target.kind === "optional" || target.kind === "callable")) {
+    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, target.kind === "optional" ? target.value : to,
+      "exact", count => admitTypePublicationStep(work.typeWork, count));
     return typeof equivalent !== "boolean" ? equivalent : equivalent ? "callable" : null;
   }
   if (source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
@@ -201,11 +202,6 @@ export function decideComponentEmbedding(deps: RulesDeps, from: TyId, to: TyId,
   }
   const source = readType(deps.types, from);
   const target = readType(deps.types, to);
-  if (source.kind === "callable" && target.kind === "callable") {
-    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, to, "exact", count => admitTypePublicationStep(work.typeWork, count));
-    if (typeof equivalent !== "boolean") return refuseTypeConstruction(work.typeWork, equivalent, origin, work.unit);
-    if (equivalent) return { kind: "ok", diagnostics: [], value: scalarEmbeddingOf("callable", "value") };
-  }
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);
 }
 

@@ -911,10 +911,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a literal default must retain the selected type of its actual solved occurrence", origin);
       variables[position] = { kind: "literal-decision", id: constraint.variable, type: decision.type };
     } else if (constraint.kind === "literal") {
-      if (decision.kind !== "literal" || variables[position] !== undefined || !matchesNumericLiteral(nodes[position], constraint.value))
+      if (decision.kind !== "literal" || decision.embedding.kind !== "identity" || variables[position] !== undefined
+        || !matchesNumericLiteral(nodes[position], constraint.value))
         return callerDefect("a contextual literal requires its one actual decision and exact authored payload", origin);
-      if (decision.embedding.kind !== "identity")
-        return notElaboratedYet("an authored literal that does not fit its selected native destination", origin);
       variables[position] = { kind: "contextual-literal", type: finalType(constraint.destination, origin), target: null };
     } else if (constraint.kind === "protocol" && constraint.protocol === "await" && decision.kind === "protocol") {
       const paid = admitTypePublicationStep(deps.typeWork, 13, 1);

@@ -50,7 +50,8 @@ type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "t
 };
 type DraftCapture = Omit<ClosureCapture, "type"> & { readonly type: Slot };
 type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
-  readonly application: Omit<CallConstraint["application"], "arguments" | "receiver"> & {
+  readonly application: Omit<CallConstraint["application"], "callee" | "arguments" | "receiver"> & {
+    readonly callee: Slot;
     readonly receiver: { readonly occurrence: NodeRef; readonly type: Slot } | null;
     readonly arguments: readonly DraftArgument[];
   };
@@ -602,6 +603,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         ? { ...constraint, subject: typeOf(present(constraint.subject ?? undefined, "an await operand slot")) }
       : constraint.kind === "literal" ? { ...constraint, destination: typeOf(constraint.destination) }
       : constraint.kind === "call" || constraint.kind === "construct" ? { ...constraint, application: { ...constraint.application,
+        callee: typeOf(constraint.application.callee),
         receiver: constraint.application.receiver === null ? null
           : { occurrence: constraint.application.receiver.occurrence, type: typeOf(constraint.application.receiver.type) },
         arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type),
@@ -1699,7 +1701,6 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (mode === "base-initialization" && keyword?.kind !== "available")
       return callerDefect(PORT, "a base initializer requires its actual checked SuperKeyword evidence");
     const callee = keyword?.kind === "available" && mode === "base-initialization" ? keyword.value : typeAt(walk, node.expression);
-    if (typeof callee !== "number") return notInferredYet(PORT, "a callee whose signature is an unresolved inferred part", node.origin);
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push(construction === null
       ? { kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope, authored: walk.draft.authored?.(node.id) ?? null }

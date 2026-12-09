@@ -1,21 +1,12 @@
-import type { Result } from "../diag/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
-import type { Origin } from "../ids/contract.js";
 import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, EqualityContributionScheme, InferenceValue, VariableBound, VariableRule } from "../ir-infer/contract.js";
 import type { CategoryEvidence } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
 import { fitsFloat64, nativeNumericLiteralFit } from "./embed.js";
+import { storageRefusal } from "./errors.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
-
-function storageRefusal(origin: Origin, name: "TSONIC_NATIVE_STORAGE_CARRIER_CONFLICT" | "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT",
-  message: string): Result<never> {
-  const code = hostDiagnosticCode(name);
-  return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
-    site: { kind: "source", origin }, source: "rules", evidence: [], message, arguments: [], related: [], fix: null }] };
-}
 
 export function literalVariableRule(deps: RulesDeps): VariableRule {
   return {
@@ -63,7 +54,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
         return notDecidedYet("a separate bound on a literal with a native default", null);
       const { origin } = input;
       if (input.final.value.type !== input.bound.value.type)
-        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_CARRIER_CONFLICT", "The compound writes require different native carriers for this storage.");
+        return storageRefusal(origin, "carrier-conflict");
       const stopped = admitTypePublicationStep(work.typeWork);
       if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
       const type = readType(deps.types, input.final.value.type);
@@ -72,7 +63,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       const fit = nativeNumericLiteralFit(deps, input.variable.value, input.final.value.type, work);
       if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
       if (fit !== "literal-fit")
-        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", "The authored literal does not fit its required native carrier.");
+        return storageRefusal(origin, "inexact-literal");
       return { kind: "ok", value: { kind: "satisfied", embedding: { kind: "identity" } }, diagnostics: [] };
     },
   };

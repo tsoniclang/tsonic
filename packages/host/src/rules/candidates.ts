@@ -1,7 +1,7 @@
 import type { ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
   NominalViewRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
-  readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, sameNativeCallableAbi, substituteSignature, viewTypes } from "../ir-types/index.js";
+  readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
 import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
@@ -343,23 +343,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     const nominalView = argument.component === null && possibleNominalView(deps, argument.value.type, parameter.type, work);
     if (typeof nominalView !== "boolean") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
     let needsReferenceProof = false;
+    let needsInferredValue = false;
     if (checkedArguments !== null && argument.value.type !== parameter.type) {
       const checked = checkedArguments[argument.index];
       if (checked === undefined) return notDecidedYet("the actual inferred argument embedding contribution", origin);
-      if (argument.component === null && checked.kind === "value" && checked.occurrence.body === argument.occurrence.body
-        && checked.occurrence.node === argument.occurrence.node && checked.closure?.captureFree === true
-        && parameter.kind === "required" && parameter.passing === "by-value" && deps.selectedNativeFacts.captureFreeCallableCreation !== null) {
-        const exact = sameNativeCallableAbi(viewTypes(deps.types), argument.value.type, parameter.type, "exact",
-          workCount => admitTypePublicationStep(work.typeWork, workCount));
-        if (typeof exact !== "boolean") return refuseTypeConstruction(work.typeWork, exact, origin, work.unit);
-        if (exact) {
-          const retained = admitTypePublicationStep(work.typeWork, 1, 2);
-          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
-          parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
-            conversion: { kind: "callable", from: argument.value.type, to: parameter.type } });
-          continue;
-        }
-      }
       if (readType(deps.types, checked.type).kind === "open") {
         if (checked.occurrence.body !== argument.occurrence.body || checked.occurrence.node !== argument.occurrence.node)
           return notDecidedYet("the actual inferred argument embedding contribution", origin);
@@ -370,14 +357,15 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
           if (slot === undefined || slot !== argument.value.type && readType(deps.types, slot).kind !== "open")
             return notDecidedYet("the actual inferred tuple slot embedding contribution", origin);
         } else if (transport === "inferred" || referenceShape) {
-          if ((!referenceShape && !nominalView) || checked.kind !== "value")
-            return notDecidedYet("the actual inferred argument embedding contribution", origin);
+          if (checked.kind !== "value") return notDecidedYet("the actual inferred argument embedding contribution", origin);
+          needsInferredValue = !referenceShape && !nominalView;
           needsReferenceProof = referenceShape;
         }
       }
     }
     const form = embeddingForm(deps, argument.value.type, parameter.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
+    if (needsInferredValue && form !== "callable") return notDecidedYet("the actual inferred argument embedding contribution", origin);
     if (form === null && nominalView) {
       const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
       if (view.kind === "refused") return view;
@@ -424,7 +412,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
     if (form !== "identity" && (form === "callable" || argument.component !== null || transport !== "inferred")) {
-      const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+      const retained = admitTypePublicationStep(work.typeWork, 1, form === "callable" ? 2 : 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,
         component: argument.component, passing: "by-value", conversion: { from: argument.value.type, to: parameter.type, kind: form } });

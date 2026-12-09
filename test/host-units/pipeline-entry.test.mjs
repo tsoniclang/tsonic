@@ -6911,9 +6911,12 @@ test("numeric assignment fits the authored literal into finalized native static 
     } });
     assert.equal(body.mir.constants.some(constant => index.types.terms[constant.type]?.primitive === "float64"), false);
   }
-  for (const literal of ["9_223_372_036_854_775_808", "1.5"]) {
-    assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `export let value = 1; value = ${literal};`)),
-      /an authored literal that does not fit its selected native destination/);
+  for (const [prefix, literal] of [["export let value = 1; value = ", "9_223_372_036_854_775_808"],
+    ["export let value = 1; value = ", "1.5"], ["export let value:number = 1; value += ", "9_007_199_254_740_993"]]) {
+    const refused = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix + literal + ";"));
+    assert.equal(refused.kind, "refused");
+    assert.deepEqual(refused.diagnostics.map(row => [row.code.rendered, row.site.origin.start, row.site.origin.length]),
+      [["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", prefix.length, literal.length]]);
   }
 });
 
