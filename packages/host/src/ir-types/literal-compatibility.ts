@@ -2,7 +2,7 @@ import type { TyId } from "../ids/contract.js";
 import type { ExactFloat64LiteralFit, ExactRational, LiteralCompatibilityOf, LiteralCompatibilityResult, LiteralTypeValue, NativeOptionalIntegerLiteralFitOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { readLiteralBase } from "./native-carrier.js";
-import { isNativeIntegerPrimitive, nativeIntegerGeometryOf } from "./native-facts.js";
+import { isNativeIntegerPrimitive, nativeIntegerLiteralGeometryOf } from "./native-facts.js";
 
 interface Frame {
   readonly selected: TyId;
@@ -50,7 +50,7 @@ export const nativeOptionalIntegerLiteralFitOf: NativeOptionalIntegerLiteralFitO
   const base = readLiteralBase(table, source.base, read, { value, admit });
   if (base.kind === "resource-stop" || base.kind === "incompatible") return base;
   if (base.kind === "malformed-type") return { kind: "malformed-type", type: base.type };
-  const geometry = nativeIntegerGeometryOf(present.primitive, facts, admit);
+  const geometry = nativeIntegerLiteralGeometryOf(present.primitive, facts, admit);
   if (geometry.kind === "resource-stop") return geometry;
   if (geometry.kind !== "integer")
     return { kind: "needs-selected-evidence", type: presentType, primitive: present.primitive, requirement: "representation" };
@@ -112,7 +112,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, valu
               }
               break;
             }
-            const integer = nativeIntegerGeometryOf(term.primitive, facts, reader.admit);
+            const integer = nativeIntegerLiteralGeometryOf(term.primitive, facts, reader.admit);
             if (integer.kind === "resource-stop") return integer;
             if (integer.kind === "integer") {
               result = { kind: fitsIntegerLiteral(value, integer.minimum, integer.maximum) ? "compatible" : "incompatible" };

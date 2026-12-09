@@ -243,9 +243,13 @@ export function selectionCapture(account: DataflowAccount) {
         }; }); }),
         arrayIteration: yield* scalar(() => input.arrayIteration),
         stringIteration: yield* scalar(() => input.stringIteration),
-        nativeIntegerWidths: yield* list(() => input.nativeIntegerWidths, function* (row) { return yield* record(function* () { return {
-          carrier: yield* scalar(() => row.carrier), bits: yield* scalar(() => row.bits),
-        }; }); }),
+        nativeIntegerWidths: yield* list(() => input.nativeIntegerWidths, function* (row) { return yield* record(function* () {
+          const carrier = yield* scalar(() => row.carrier);
+          const bits = yield* read(() => row.bits);
+          if (typeof bits === "number") return { carrier, bits };
+          if (bits === null || typeof bits !== "object" || Array.isArray(bits)) return yield* invalid("native-facts-valid");
+          return { carrier, bits: yield* record(function* () { return { minimum: yield* scalar(() => bits.minimum) }; }) };
+        }); }),
         floatingFormats: yield* list(() => input.floatingFormats, function* (row) { return yield* record(function* () { return {
           carrier: yield* scalar(() => row.carrier), interchange: yield* scalar(() => row.interchange), nanSignObservable: yield* scalar(() => row.nanSignObservable), nanPayloadObservable: yield* scalar(() => row.nanPayloadObservable), signalingNaNObservable: yield* scalar(() => row.signalingNaNObservable),
         }; }); }),

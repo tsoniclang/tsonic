@@ -99,6 +99,38 @@ export async function literalCompatibilityCases(suite, types) {
       assert.deepEqual(check([{ kind }], number(0n)), { kind: "needs-selected-evidence", type: 0, primitive: null, requirement: "checked-association" });
   });
 
+  await suite.test("portable native integer bounds admit literals but cannot supply the exact arithmetic width", () => {
+    for (const [primitive, minimum, maximum] of [["native-int", -(1n << 31n), (1n << 31n) - 1n],
+      ["native-uint", 0n, (1n << 32n) - 1n]]) {
+      const terms = [{ kind: "primitive", primitive }];
+      let admitted = 0;
+      let readAt = null;
+      const supplied = { ...facts, nativeIntegerWidths: [{ carrier: primitive, bits: {
+        get minimum() { readAt = admitted; return 32; },
+      } }] };
+      assert.deepEqual(types.nativeIntegerGeometryOf(primitive, supplied, () => true), { kind: "missing-native-width", carrier: primitive });
+      assert.equal(readAt, null);
+      const read = maximumWork => types.literalCompatibilityOf(table(terms), 0, number(maximum), supplied, {
+        numericRepresentation: "literal-operand", typeOf: id => terms[id],
+        admit: work => { if (admitted + work > maximumWork) return false; admitted += work; return true; },
+      });
+      assert.equal(read(1000).kind, "compatible");
+      const first = readAt;
+      assert.ok(first > 0);
+      admitted = 0;
+      readAt = null;
+      assert.equal(read(first - 1).kind, "resource-stop");
+      assert.equal(readAt, null);
+      for (const value of [minimum, maximum]) assert.equal(check(terms, number(value), 0, supplied).kind, "compatible");
+      for (const value of [minimum - 1n, maximum + 1n]) assert.equal(check(terms, number(value), 0, supplied).kind, "incompatible");
+      const literal = number(maximum);
+      const optional = [...terms, { kind: "literal", value: literal, base: 0 }, { kind: "optional", value: 0 }];
+      const injected = types.nativeOptionalIntegerLiteralFitOf(table(optional), 1, 2, supplied, id => optional[id], () => true);
+      assert.equal(injected.kind, "compatible");
+      assert.equal(injected.value === literal, true);
+    }
+  });
+
   await suite.test("structural readers keep malformed references, recursive dependency and original resource stop distinct", () => {
     assert.deepEqual(check([], boolean), { kind: "malformed-type", type: 0 });
     assert.deepEqual(check([undefined], boolean), { kind: "malformed-type", type: 0 });

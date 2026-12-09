@@ -3,7 +3,8 @@ import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf,
   NativeFloatingArithmeticOf, NativeFloatingFormatSelection, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeFloatingWidth,
-  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeIntegerGeometryOf, NativeLiteralAdmission, NativeMixedIntegerComparisonOf,
+  NativeIntegerFloatingFit, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeIntegerGeometryOf, NativeIntegerGeometryResult,
+  NativeLiteralAdmission, NativeMixedIntegerComparisonOf,
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
@@ -46,7 +47,14 @@ type IntegerWidth =
   | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
   | { readonly kind: "resource-stop" };
 
-function integerWidthOf(primitive: NativePrimitive, facts: Pick<SelectedLiteralGeometryFacts, "nativeIntegerWidths">, admit: NativeLiteralAdmission): IntegerWidth {
+type IntegerWidthUse = "exact" | "portable-literal";
+
+function positiveWidth(bits: unknown): bits is number {
+  return typeof bits === "number" && Number.isSafeInteger(bits) && bits > 0;
+}
+
+function integerWidthOf(primitive: NativePrimitive, facts: Pick<SelectedLiteralGeometryFacts, "nativeIntegerWidths">,
+  use: IntegerWidthUse, admit: NativeLiteralAdmission): IntegerWidth {
   if (!admit(1, 0)) return { kind: "resource-stop" };
   let bits: number;
   let signed: boolean;
@@ -70,9 +78,16 @@ function integerWidthOf(primitive: NativePrimitive, facts: Pick<SelectedLiteralG
         if (row === undefined) throw new TypeError("A selected native integer width requires its actual ready row");
         if (row.carrier !== primitive) continue;
         const actual = row.bits;
-        if (!Number.isSafeInteger(actual) || actual <= 0)
+        if (typeof actual === "number") width = actual;
+        else {
+          if (actual === null || typeof actual !== "object" || Array.isArray(actual))
+            throw new TypeError("A selected native integer width requires an exact count or a portable bound");
+          if (use === "exact") return { kind: "missing-native-width", carrier: primitive };
+          if (!admit(1, 0)) return { kind: "resource-stop" };
+          width = actual.minimum;
+        }
+        if (!positiveWidth(width))
           throw new TypeError("A selected native integer width is an actual positive safe count");
-        width = actual;
         break;
       }
       if (width === null) return { kind: "missing-native-width", carrier: primitive };
@@ -93,10 +108,10 @@ export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit)
   if (source === target || !isNativeIntegerPrimitive(source) || !isNativeIntegerPrimitive(target)) return { kind: "unavailable" };
   let stopped: ReturnType<typeof admit> = null;
   const widthRoom = (work: number) => (stopped = admit(work)) === null;
-  const origin = integerWidthOf(source, facts, widthRoom);
+  const origin = integerWidthOf(source, facts, "exact", widthRoom);
   if (stopped !== null) return { kind: "resource-stop", stop: stopped };
   if (origin.kind !== "width") return { kind: "unavailable" };
-  const destination = integerWidthOf(target, facts, widthRoom);
+  const destination = integerWidthOf(target, facts, "exact", widthRoom);
   if (stopped !== null) return { kind: "resource-stop", stop: stopped };
   if (destination.kind !== "width") return { kind: "unavailable" };
   if ((!origin.signed || destination.signed)
@@ -121,16 +136,17 @@ export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit)
 export const nativeMixedIntegerComparisonOf: NativeMixedIntegerComparisonOf = (left, right, facts, admit) => {
   if (left.kind !== "primitive" || right.kind !== "primitive" || left.primitive === right.primitive
     || !isNativeIntegerPrimitive(left.primitive) || !isNativeIntegerPrimitive(right.primitive)) return { kind: "unavailable" };
-  const first = integerWidthOf(left.primitive, facts, admit);
+  const first = integerWidthOf(left.primitive, facts, "exact", admit);
   if (first.kind === "resource-stop") return first;
   if (first.kind !== "width") return { kind: "unavailable" };
-  const second = integerWidthOf(right.primitive, facts, admit);
+  const second = integerWidthOf(right.primitive, facts, "exact", admit);
   if (second.kind === "resource-stop") return second;
   return second.kind === "width" ? { kind: "selected", left: left.primitive, right: right.primitive } : { kind: "unavailable" };
 };
 
-export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = (primitive, facts, admit) => {
-  const shape = integerWidthOf(primitive, facts, admit);
+function integerGeometryOf(primitive: NativePrimitive, facts: SelectedLiteralGeometryFacts, use: IntegerWidthUse,
+  admit: NativeLiteralAdmission): NativeIntegerGeometryResult {
+  const shape = integerWidthOf(primitive, facts, use, admit);
   if (shape.kind !== "width") return shape;
   const { bits, signed } = shape;
   if (!admit(bits, bits)) return { kind: "resource-stop" };
@@ -142,7 +158,13 @@ export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = (primitive, fact
   const maximum = signed ? lower : high + lower;
   if (!admit(1, 0)) return { kind: "resource-stop" };
   return { kind: "integer", bits, signed, minimum, maximum };
-};
+}
+
+export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = (primitive, facts, admit) =>
+  integerGeometryOf(primitive, facts, "exact", admit);
+
+export const nativeIntegerLiteralGeometryOf: NativeIntegerGeometryOf = (primitive, facts, admit) =>
+  integerGeometryOf(primitive, facts, "portable-literal", admit);
 
 export function floatingFormatWidth(format: NativeFloatingFormat): 16 | 32 | 64 | null {
   switch (format.interchange) {
@@ -170,7 +192,7 @@ export const nativeIntegerFloatingFitOf: NativeIntegerFloatingFitOf = (primitive
 
 function integerFloatingFit(primitive: NativeIntegerPrimitive, width: NativeFloatingWidth, facts: SelectedLiteralGeometryFacts,
   admit: NativeLiteralAdmission): NativeIntegerFloatingFit {
-  const integer = integerWidthOf(primitive, facts, admit);
+  const integer = integerWidthOf(primitive, facts, "exact", admit);
   if (integer.kind === "resource-stop" || integer.kind === "missing-native-width") return integer;
   if (integer.kind !== "width") return { kind: "does-not-fit" };
   const floating = nativeFloatingGeometryOf(width);
@@ -365,8 +387,11 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   const construction = value.arrayConstruction;
   scalar(construction === null || construction !== undefined && construction.kind === "exact-length"
     && failure(construction.extentFailure) && construction.rangeCopy === "contiguous", "arrayConstruction");
-  rows(value.nativeIntegerWidths, "nativeIntegerWidths", 2, row => row.carrier,
-    row => (row.carrier === "native-int" || row.carrier === "native-uint") && Number.isSafeInteger(row.bits) && row.bits > 0);
+  rows(value.nativeIntegerWidths, "nativeIntegerWidths", 2, row => row.carrier, row => {
+    if (row.carrier !== "native-int" && row.carrier !== "native-uint") return false;
+    const bits = row.bits;
+    return positiveWidth(bits) || typeof bits === "object" && bits !== null && !Array.isArray(bits) && positiveWidth(bits.minimum);
+  });
   rows(value.floatingFormats, "floatingFormats", 3, row => row.carrier,
     row => isNativeBinaryFloatPrimitive(row.carrier)
       && (row.interchange === "ieee754-binary16" || row.interchange === "ieee754-binary32" || row.interchange === "ieee754-binary64")

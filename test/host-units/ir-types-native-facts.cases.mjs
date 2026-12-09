@@ -447,7 +447,8 @@ export async function nativeFactsCases(suite, product) {
       floatingFormats: [{ carrier: "int64", interchange: "ieee754-binary64", nanSignObservable: true, nanPayloadObservable: true, signalingNaNObservable: true },
         ...[{ interchange: "unknown" }, { nanSignObservable: "yes" }, { nanPayloadObservable: 1 }, { signalingNaNObservable: null }]
           .map(change => ({ ...facts.floatingFormats[0], ...change }))],
-      nativeIntegerWidths: [{ carrier: "int64", bits: 64 }, ...[0, -1, NaN, Infinity, 1.5].map(bits => ({ carrier: "native-int", bits }))],
+      nativeIntegerWidths: [{ carrier: "int64", bits: 64 }, ...[0, -1, NaN, Infinity, 1.5, {}, { minimum: 0 },
+        { minimum: 1.5 }, { minimum: "32" }, null, []].map(bits => ({ carrier: "native-int", bits }))],
       integerOverflow: [{ carrier: "bool", operation: "add", result: "int64", law: "wrap" },
         { carrier: "int64", operation: "unknown", result: "int64", law: "wrap" },
         { carrier: "int64", operation: "add", result: "unknown", law: "wrap" },
@@ -612,6 +613,30 @@ export async function nativeFactsCases(suite, product) {
       });
       assert.deepEqual(reads, maximum === 0 ? [] : maximum < 3 ? required.slice(0, 1) : required);
       assert.deepEqual(result, maximum === 3 ? { kind: "fits", bits: 54, signed: true } : { kind: "resource-stop" });
+    }
+  });
+
+  await suite.test("floating arithmetic requires the exact selected integer width, not its portable literal bound", () => {
+    const facts = nativeFactsFixture();
+    const floating = { kind: "primitive", primitive: "float64", type: 0 };
+    const integer = { kind: "primitive", primitive: "native-int", type: 1 };
+    const exact = { ...facts, nativeIntegerWidths: [{ carrier: "native-int", bits: 32 }] };
+    const portable = { ...facts, nativeIntegerWidths: [{ carrier: "native-int", bits: {
+      get minimum() { assert.fail("An arithmetic widening cannot read the portable literal domain"); },
+    } }] };
+    const stop = { kind: "resource-limit" };
+    for (const [left, right, widening] of [[integer, floating, "left"], [floating, integer, "right"]]) {
+      let total = 0;
+      const select = (profile, admit) => product.nativeFloatingOperandsOf(left, right, "*", profile, admit);
+      assert.deepEqual(select(exact, count => { total += count; return null; }),
+        { kind: "complete", carrier: "float64", type: floating.type, widening, law: "nearest-even-gradual-first-quiet" });
+      for (let maximum = 0; maximum < total; ++maximum) {
+        let remaining = maximum;
+        const result = select(exact, count => { if (remaining < count) return stop; remaining -= count; return null; });
+        assert.equal(result.kind, "resource-stop");
+        assert.equal(result.stop === stop, true);
+      }
+      assert.deepEqual(select(portable, () => null), { kind: "unavailable", reason: "width" });
     }
   });
 

@@ -62,7 +62,7 @@ export interface NativeArrayConstruction {
 
 export interface NativeIntegerWidth {
   readonly carrier: "native-int" | "native-uint";
-  readonly bits: number;
+  readonly bits: number | { readonly minimum: number };
 }
 
 export type NativeFloatingInterchange = "ieee754-binary16" | "ieee754-binary32" | "ieee754-binary64";

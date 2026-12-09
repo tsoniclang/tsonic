@@ -235,6 +235,36 @@ test("public Host input capture refuses before the first unpaid configuration pu
   }
 });
 
+test("portable integer width is retained and read once at its admitted configuration field", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal");
+  let meter = createAccount(input.limits.dataflow);
+  let reads = 0;
+  let prefix;
+  const raw = { get minimum() {
+    reads += 1;
+    const { work, entries } = InvocationAccount.stateOf(meter);
+    prefix = { work, entries };
+    return 32;
+  } };
+  const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+    nativeIntegerWidths: [{ carrier: "native-uint", bits: raw }] } };
+  const result = captureSelection(meter, snapshot);
+  assert.equal(result.kind, "complete");
+  const [width] = result.value.nativeFacts.nativeIntegerWidths;
+  assert.deepEqual(width.bits, { minimum: 32 });
+  assert.equal(width.bits === raw, false);
+  assert.equal(reads, 1);
+  for (const [dimension, maximum] of [["maximumWork", prefix.work - 1], ["maximumResultEntries", prefix.entries - 1]]) {
+    reads = 0;
+    meter = createAccount({ ...input.limits.dataflow, [dimension]: maximum });
+    const stop = captureSelection(meter, snapshot);
+    assert.equal(stop === accountFailure(meter), true);
+    assert.equal(captureSelection(meter, snapshot) === stop, true);
+    assert.equal(reads, 0);
+  }
+});
+
 test("target setup and prepared input capture spend one invocation budget in order", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal");
