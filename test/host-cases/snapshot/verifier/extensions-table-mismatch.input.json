@@ -128,7 +128,7 @@
       "floatingFormats": [],
       "floatingArithmetic": [],
       "nominalReferenceView": null,
-      "captureFreeCallableCreation": null,
+      "nativeCallableCreation": null,
       "nonOptionalSumConstruction": null,
       "nonOptionalSumProjection": null
     },

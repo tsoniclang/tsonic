@@ -446,8 +446,8 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   scalar(value.derivedFieldInitialization === "before-base" || value.derivedFieldInitialization === "after-base", "derivedFieldInitialization");
   scalar(value.constructionIdentity === "available" || value.constructionIdentity === "unavailable", "constructionIdentity");
   scalar(value.nominalReferenceView === null || value.nominalReferenceView === "preserve-reference", "nominalReferenceView");
-  scalar(value.captureFreeCallableCreation === null || value.captureFreeCallableCreation === "native-value"
-    || value.captureFreeCallableCreation === "allocated-reference", "captureFreeCallableCreation");
+  scalar(value.nativeCallableCreation === null || value.nativeCallableCreation === "native-value"
+    || value.nativeCallableCreation === "allocated-reference", "nativeCallableCreation");
   scalar(value.nonOptionalSumConstruction === null || value.nonOptionalSumConstruction === "native-value", "nonOptionalSumConstruction");
   scalar(value.nonOptionalSumProjection === null || value.nonOptionalSumProjection === "known-arm", "nonOptionalSumProjection");
   if (value.geometry === null || value.geometry === undefined || !Array.isArray(value.geometry.layouts)) {

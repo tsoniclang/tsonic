@@ -5,7 +5,7 @@ import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot, SyntaxCopyResult } from "../ir-hir/contract.js";
 import type { BindingLookup, TypeReferenceRewrite } from "./canonical-types.js";
-import type { DefId, SigId, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, ComponentSelector, PointerEvidence, SelfBinding, SumArmRole, SumEvidence,
   TypeBinding, TypeComponent, TypeEvidence, TypeParameter,
@@ -54,6 +54,7 @@ export function createBindingLookup(
 }
 
 export interface SpecializationReplay {
+  readonly body: BodyId;
   readonly candidate: ReplayTirCandidate;
   readonly embedding: ReplayTirEmbedding;
   readonly pending: ((image: TypeReferenceRewrite) => InstantiationStop | null)[];

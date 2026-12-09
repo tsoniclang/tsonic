@@ -161,7 +161,7 @@ export const specializeTir: SpecializeTir = (template, instance, placement, type
     artifactPlacement = { kind: "selected", signature: selected.signature.id };
   }
   const defaults: SpecializationDefaults = { checkedRootOf: evidence.checkedDefaultOf, owners: null };
-  const replay: SpecializationProjection = { candidate: evidence.replay, embedding: evidence.embedding, pending: [], defaults,
+  const replay: SpecializationProjection = { body: instance.body, candidate: evidence.replay, embedding: evidence.embedding, pending: [], defaults,
     members: evidence.members, selectedMembers: null };
   const projected = projectBody(meter, types, template, instance.bindings, artifactPlacement, replay);
   if (projected.kind !== "complete") return projected;

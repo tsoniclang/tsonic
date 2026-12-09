@@ -7,9 +7,11 @@ export const decideClosure: DecideClosure = (deps, input, work) => {
   const entry = admitTypePublicationStep(work.typeWork, 2);
   if (entry !== null) return refuseTypeConstruction(work.typeWork, entry, origin, work.unit);
   if (input.captures.length !== 0) return notDecidedYet("a selected native captured environment", origin);
-  const formation = deps.selectedNativeFacts.captureFreeCallableCreation;
-  if (formation === null)
+  const formation = deps.selectedNativeFacts.nativeCallableCreation;
+  if (formation === null && !input.capturesReceiver)
     return notDecidedYet("the selected capture-free native callable formation law", origin);
+  if (formation === null || input.capturesReceiver && formation !== "allocated-reference")
+    return notDecidedYet("the selected native callable formation law for the lexical receiver", origin);
   const ready = admitTypePublicationStep(work.typeWork, 3);
   if (ready !== null) return refuseTypeConstruction(work.typeWork, ready, origin, work.unit);
   const { callable } = input;
@@ -27,7 +29,7 @@ export const decideClosure: DecideClosure = (deps, input, work) => {
     const retained = admitTypePublicationStep(work.typeWork, 1, 3);
     if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
     return { kind: "ok", diagnostics: [], value: { kind: "decided", decision: {
-      carrier: callable.type, execution: { kind: "invocation", writesStorage: false,
+      carrier: callable.type, binding: input.capturesReceiver ? "receiver" : "unbound", execution: { kind: "invocation", writesStorage: false,
         failure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" },
     } } };
   }

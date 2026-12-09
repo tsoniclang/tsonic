@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import type { ParameterSlot, Summary,
   MetadataRecord, ObservationFact, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
@@ -117,7 +117,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
             work => (stopped = chargeWork(account, work)) === null);
           if (stopped !== null || template === true) return stopped;
         }
-      } else if (inputs.snapshot.nativeFacts.captureFreeCallableCreation !== null) {
+      } else if (inputs.snapshot.nativeFacts.nativeCallableCreation !== null) {
         const before = chargeWork(account, 1 + child.length);
         if (before !== null) return before;
         const nested = sources.bodies.get(child);
@@ -126,7 +126,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
           if (admitted !== null) return admitted;
           const original = itemOf(nested.owner);
           const scope = source.descriptions.get(nested.owner)?.generics;
-          if (original !== null && scope !== undefined && checkedClosedClosureTemplateOf(original, nested, scope)) return null;
+          if (original !== null && scope !== undefined && checkedLocalFreeClosureTemplateOf(original, nested, scope)) return null;
         }
       }
       const instance: BodyInstance = { body: child, bindings: body.bindings };

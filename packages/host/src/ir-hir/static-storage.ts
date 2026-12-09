@@ -1,5 +1,5 @@
 import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
-import type { CheckedClassQualifierRead, CheckedPhase, CheckedStaticFamilyQualifier, Expression } from "./contract.js";
+import type { CheckedClassQualifierRead, CheckedPhase, CheckedStaticFamilyQualifier, Expression, HirNode } from "./contract.js";
 import type { DefId, NodeId, TyId } from "../ids/contract.js";
 import type { TypeTerm } from "../ir-types/contract.js";
 import { className, ordinaryObjectRepresentation } from "./class-source.js";
@@ -206,13 +206,23 @@ export const visitCheckedClassInitializers: VisitCheckedClassInitializers = (own
   return null;
 };
 
-export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, itemOf, admit) => {
+export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, lexicalClass, itemOf, admit) => {
   if (!admit(1)) return null;
   const definition = body.owner;
   if (!admit(1 + definition.length)) return null;
   const declaration = itemOf(definition);
   if (declaration === null || declaration.id !== body.root.parent) return false;
-  let member = declaration;
+  if (declaration.kind === "ArrowFunction") {
+    if (!admit(1)) return null;
+    if (!("capturesReceiver" in declaration.tsonic) || !declaration.tsonic.capturesReceiver
+      || checkedCallableBodyOf(declaration, body) !== declaration.tsonic) return false;
+    if (!admit(1 + lexicalClass.length)) return null;
+    const owner = itemOf(lexicalClass);
+    if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== lexicalClass
+      || !ordinaryObjectRepresentation(owner.tsonic.core)) return false;
+    return admit(1, 1) ? { role: "bound-closure", owner } : null;
+  }
+  let member: HirNode = declaration;
   if (member.kind === "Parameter") {
     if (!admit(1)) return null;
     const parent = member.tsonic.parent;
@@ -250,11 +260,12 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, i
     }
   }
   const owner = member.tsonic.parent;
-  if (owner === null || member.parent === null) return false;
+  if (owner !== lexicalClass || member.parent === null) return false;
   if (!admit(1 + owner.length)) return null;
   const class_ = itemOf(owner);
-  return (class_?.kind === "ClassDeclaration" || class_?.kind === "ClassExpression") && class_.id === member.parent
-    && class_.tsonic.definition === owner && ordinaryObjectRepresentation(class_.tsonic.core) ? class_ : false;
+  if (class_?.kind !== "ClassDeclaration" && class_?.kind !== "ClassExpression" || class_.id !== member.parent
+    || class_.tsonic.definition !== owner || !ordinaryObjectRepresentation(class_.tsonic.core)) return false;
+  return admit(1, 1) ? { role: "member", owner: class_ } : null;
 };
 
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = (module, member, body, itemOf, admit) => {

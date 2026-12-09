@@ -2654,7 +2654,7 @@ test("a native method settles its callback formal before its body and lowers the
     }
   `, true, ["run"]);
   const originalFacts = input.snapshot.nativeFacts;
-  const selectedNativeFacts = { ...originalFacts, captureFreeCallableCreation: "native-value",
+  const selectedNativeFacts = { ...originalFacts, nativeCallableCreation: "native-value",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       ...originalFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };
@@ -2738,7 +2738,7 @@ test("a native code value keeps its actual creator through argument transport wi
     export function run(): Native { return carry(); }
   `, true, ["run"]);
   const native = input.snapshot.nativeFacts;
-  const snapshot = { ...input.snapshot, nativeFacts: { ...native, captureFreeCallableCreation: "native-value",
+  const snapshot = { ...input.snapshot, nativeFacts: { ...native, nativeCallableCreation: "native-value",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
@@ -3401,10 +3401,10 @@ test("unused capture-free callable values retain their real templates without ac
     return flag;
   }`, ["run"]);
   assert.throws(() => analyzeHostProgram(input), /the selected capture-free native callable formation law/u);
-  const nativeFacts = { ...input.snapshot.nativeFacts, captureFreeCallableCreation: "native-value" };
+  const nativeFacts = { ...input.snapshot.nativeFacts, nativeCallableCreation: "native-value" };
   assert.deepEqual(verifyNativeFacts(nativeFacts), []);
-  assert.equal(verifyNativeFacts({ ...nativeFacts, captureFreeCallableCreation: "allocated" })
-    .some(row => row.site.field === "captureFreeCallableCreation"), true);
+  assert.equal(verifyNativeFacts({ ...nativeFacts, nativeCallableCreation: "allocated" })
+    .some(row => row.site.field === "nativeCallableCreation"), true);
   const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
   const captured = captureSourceBarrier(selected);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);

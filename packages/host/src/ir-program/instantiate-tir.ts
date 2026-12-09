@@ -68,14 +68,16 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   const sentStop = inventoryType(scan, sent);
   if (sentStop !== null) return sentStop;
   let receiverDeclaration: TirClassReceiver["declaration"] | undefined;
+  let receiverRole: NonNullable<TirBody["classReceiver"]>["role"] | undefined;
   let receiverStorage: TirClassReceiver["storage"] | undefined;
   if ("classReceiver" in value) {
-    const retained = inventoryRecord(scan, 3);
+    const retained = inventoryRecord(scan, 4);
     if (retained !== null) return retained;
-    const { declaration, storage } = value.classReceiver;
+    const { declaration, storage, role } = value.classReceiver;
     const receiverType = inventoryType(scan, storage);
     if (receiverType !== null) return receiverType;
     receiverDeclaration = declaration;
+    receiverRole = role;
     receiverStorage = storage;
   }
   const stop = drainProjectionInventory(scan);
@@ -88,8 +90,8 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
       lexicalBindings: lexical.value(rewrite), signature: placement.kind === "selected" ? placement.signature : rewrite.signature(signature),
       completion: rewrite.type(completion),
       yielded: yielded === null ? null : rewrite.type(yielded), sent: sent === null ? null : rewrite.type(sent),
-      ...(receiverDeclaration === undefined || receiverStorage === undefined ? {} :
-        { classReceiver: { declaration: receiverDeclaration, storage: rewrite.type(receiverStorage) } }),
+      ...(receiverDeclaration === undefined || receiverStorage === undefined || receiverRole === undefined ? {} :
+        { classReceiver: { role: receiverRole, declaration: receiverDeclaration, storage: rewrite.type(receiverStorage) } }),
       locals: locals(rewrite), evidence: evidence(rewrite),
     }),
   } };

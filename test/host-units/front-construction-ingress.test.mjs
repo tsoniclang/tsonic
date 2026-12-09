@@ -668,8 +668,9 @@ test("placed local initializers use the actual enclosing class receiver", async 
     return checked.bodies.get(declaration.tsonic.initializer);
   });
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
-  const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, itemOf, admit);
-  assert.equal(ownerOf(placed[0]) === itemOf(constructor.classReceiver.declaration.owner), true);
+  const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, constructor.classReceiver.declaration.owner, itemOf, admit);
+  assert.equal(ownerOf(placed[0]).owner === itemOf(constructor.classReceiver.declaration.owner), true);
+  assert.equal(ownerOf(placed[0]).role, "member");
   assert.equal(ownerOf({ ...placed[0], root: placed[1].root }), false);
   assert.equal(ownerOf(placed[0], () => false), null);
   const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;

@@ -119,7 +119,7 @@ test("a diagnosed ready cut distinguishes two reached code inputs to one physica
   `;
   const original = analysisInput(fixture, "sdk-minimal", source, ["safe", "blocked"]);
   const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: {
-    ...original.snapshot.nativeFacts, captureFreeCallableCreation: "native-value",
+    ...original.snapshot.nativeFacts, nativeCallableCreation: "native-value",
   } } };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok");

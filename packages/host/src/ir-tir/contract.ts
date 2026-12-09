@@ -875,7 +875,7 @@ export interface TirBody {
   readonly completion: TyId;
   readonly yielded: TyId | null;
   readonly sent: TyId | null;
-  readonly classReceiver?: TirClassReceiver;
+  readonly classReceiver?: TirClassReceiver & { readonly role: "member" | "bound-closure" };
   readonly params: readonly TirFormal[];
   readonly locals: readonly TirLocal[];
   readonly root: TirBodyRoot;

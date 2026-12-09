@@ -3,6 +3,24 @@ import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
 
+test("receiver capture propagates through nested arrows but not across an ordinary callable", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`class Box {
+    value:boolean=true;
+    nested(){ return ()=>()=>this.value; }
+    other(){ return ()=>{ class Other { value:boolean=false; read():boolean{return this.value;} } return new Other().read(); }; }
+    separate(){ return ()=>():boolean=>true; }
+  }`);
+  const roles = checked.tree.statements.nodes[0].members.nodes.slice(1).map(method =>
+    fixture.hir.indexSyntaxTree(method.body).filter(node => node.kind === "ArrowFunction" || node.kind === "FunctionExpression")
+      .map(node => [node.kind, node.tsonic.capturesReceiver]));
+  assert.deepEqual(roles, [
+    [["ArrowFunction", true], ["ArrowFunction", true]],
+    [["ArrowFunction", false]],
+    [["ArrowFunction", false], ["ArrowFunction", false]],
+  ]);
+});
+
 test("class callable fields select their stored operand, not a method receiver", async () => {
   const fixture = await loadFrontFixture();
   const source = `class Cell<T> {

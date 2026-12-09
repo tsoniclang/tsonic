@@ -511,6 +511,13 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         if (template?.body !== instance.body || instance.bindings.kind !== "instantiated" || rawType(phase) !== operation.decision.result)
           return callerDefect("an allocated closure must retain its actual native body and carrier", node.origin);
         value(lowering, phase, node);
+        if (operation.decision.operation.binding === "receiver") {
+          if (lowering.receiver === null || body.classReceiver === undefined || operation.decision.operands.length !== 1
+            || operation.decision.operands[0] !== body.classReceiver.storage)
+            return callerDefect("a receiver-bound callable requires its actual lexical class receiver", node.origin);
+          const place = placeOfLocal(state, lowering.receiver);
+          return place !== null && writeInvocation(lowering, node, operation, [{ kind: "place", place }], null);
+        }
         return writeInvocation(lowering, node, operation, [], null);
       }
       const decision = phase.closure.decision;

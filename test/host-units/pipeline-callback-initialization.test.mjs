@@ -19,7 +19,7 @@ test("WT-8 runEither credits the actual shared write on both reached callback al
     const source = missing ? eitherSource.replace("() => { x = 2; }", "() => { }") : eitherSource;
     const original = await nativeInt32Input(fixture, source, true, ["runEither"]);
     const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: {
-      ...original.snapshot.nativeFacts, captureFreeCallableCreation: "native-value",
+      ...original.snapshot.nativeFacts, nativeCallableCreation: "native-value",
     } } };
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);

@@ -5,7 +5,7 @@ import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedLocalFreeClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, PlacedSignature } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
@@ -466,7 +466,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               const child = children[index];
               if (child === undefined) return fail("The checked nested body inventory is dense.");
               if (unopenedChild(checked, child, bindings) !== null) continue;
-              if (mode === "instantiated" && (checked.root.kind === "SourceFile" || inputs.snapshot.nativeFacts.captureFreeCallableCreation !== null)) {
+              if (mode === "instantiated" && (checked.root.kind === "SourceFile" || inputs.snapshot.nativeFacts.nativeCallableCreation !== null)) {
                 const before = checked.root.kind === "SourceFile" ? null : chargeWork(account, 1 + child.length);
                 if (before !== null) return refusal(analysisStop(before, unit));
                 const nested = bodyOf(child);
@@ -477,7 +477,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
                     work => (stopped = chargeWork(account, work)) === null) === true;
                 } else {
                   stopped = chargeWork(account, 1 + nested.owner.length);
-                  if (stopped === null) retained = checkedClosedClosureTemplateOf(itemOf(nested.owner), nested, scopeOf(nested.owner));
+                  if (stopped === null) retained = checkedLocalFreeClosureTemplateOf(itemOf(nested.owner), nested, scopeOf(nested.owner));
                 }
                 if (stopped !== null) return refusal(analysisStop(stopped, unit));
                 if (retained) {

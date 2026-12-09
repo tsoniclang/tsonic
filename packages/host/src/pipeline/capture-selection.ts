@@ -299,7 +299,7 @@ export function selectionCapture(account: DataflowAccount) {
         derivedFieldInitialization: yield* scalar(() => input.derivedFieldInitialization),
         constructionIdentity: yield* scalar(() => input.constructionIdentity),
         nominalReferenceView: yield* scalar(() => input.nominalReferenceView),
-        captureFreeCallableCreation: yield* scalar(() => input.captureFreeCallableCreation),
+        nativeCallableCreation: yield* scalar(() => input.nativeCallableCreation),
         nonOptionalSumConstruction: yield* scalar(() => input.nonOptionalSumConstruction),
         nonOptionalSumProjection: yield* scalar(() => input.nonOptionalSumProjection),
         handleActivation: yield* record(function* () { return {

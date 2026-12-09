@@ -4301,8 +4301,8 @@ export type CheckedClassMemberTemplateOf = (
 ) => boolean | null;
 
 export type CheckedClassReceiverOwnerOf = (
-  body: HirBody, itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
-) => ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | false | null;
+  body: HirBody, lexicalClass: DefId, itemOf: (definition: DefId) => HirNode | null, admit: (work: number, records?: number) => boolean,
+) => { readonly role: "member" | "bound-closure"; readonly owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> } | false | null;
 
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
@@ -4761,6 +4761,7 @@ export interface CheckedProtocol extends CheckedValue, HirCoreCarrier {
 
 export interface CheckedClosure extends CheckedValue, CheckedCallable {
   readonly body: BodyId;
+  readonly capturesReceiver: boolean;
   readonly captures: readonly LocalRef[];
 }
 
@@ -5174,7 +5175,7 @@ export interface HirBody {
 }
 
 export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
-export type CheckedClosedClosureTemplateOf = (owner: HirNode, body: HirBody, scope: BindingScope) => boolean;
+export type CheckedLocalFreeClosureTemplateOf = (owner: HirNode, body: HirBody, scope: BindingScope) => boolean;
 export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
   number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";
 

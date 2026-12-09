@@ -1341,7 +1341,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (fields !== null) return fields;
     const value = statement.value;
     if (value.kind !== "closure" || value.captures.length !== 0 || value.instance.bindings.kind !== "parametric"
-      || deps.nativeFacts.captureFreeCallableCreation !== "native-value" || statement.tir.body !== tir.body
+      || deps.nativeFacts.nativeCallableCreation !== "native-value" || statement.tir.body !== tir.body
       || mir.blocks[block]?.statements[position] !== statement)
       return bodyFrontier("A native code Origin requires its actual capture-free closure formation.");
     const growth = admitRelations(2, 2) ?? chargeResultEntries(account, 3 + (points === undefined ? 2 : 0) + (callableOrigins === null ? 1 : 0));

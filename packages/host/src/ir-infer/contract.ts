@@ -668,6 +668,7 @@ export interface NativeCodeValueDecision {
 
 export type ClosureDecision = NativeCodeValueDecision | {
   readonly carrier: TyId;
+  readonly binding: "receiver" | "unbound";
   readonly execution: { readonly kind: "invocation"; readonly writesStorage: false; readonly failure: CheckFailure };
 };
 
@@ -681,6 +682,7 @@ export interface ClosureCaptureEvidence extends CaptureModeEvidence {
 export interface ClosureInput {
   readonly context: RuleContext;
   readonly callable: TypeEvidence;
+  readonly capturesReceiver: boolean;
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
@@ -816,6 +818,7 @@ export interface NativeArrayConstructionOperation {
 
 export interface NativeClosureAllocation {
   readonly kind: "closure-allocate";
+  readonly binding: "receiver" | "unbound";
   readonly instance: BodyInstance;
   readonly provided: number;
 }
@@ -1441,7 +1444,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly allocationFailure: "observable" | "abort";
   readonly constructionIdentity: "available" | "unavailable";
   readonly nominalReferenceView: "preserve-reference" | null;
-  readonly captureFreeCallableCreation: "native-value" | "allocated-reference" | null;
+  readonly nativeCallableCreation: "native-value" | "allocated-reference" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;

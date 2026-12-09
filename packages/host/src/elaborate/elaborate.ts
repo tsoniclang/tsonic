@@ -7,9 +7,9 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { checkedClosedClosureTemplateOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedLocalFreeClosureTemplateOf, checkedResultLiteralOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ClosureDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
-import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
+import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClosureFormation, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -320,7 +320,7 @@ export function elaborateBody<State>(deps: ElaborateDeps<State>, input: Elaborat
           const authored = deps.itemOf(actual.owner);
           const selected = body.root.kind === "SourceFile" ? checkedClassMemberTemplateOf(body.root, authored, actual, deps.itemOf,
             work => admitTypePublicationStep(deps.typeWork, work) === null)
-            : checkedClosedClosureTemplateOf(authored, actual, deps.bindingScopeOf(actual.owner));
+            : checkedLocalFreeClosureTemplateOf(authored, actual, deps.bindingScopeOf(actual.owner));
           if (selected === null) {
             const stop = admitTypePublicationStep(deps.typeWork, 0)
               ?? compilerDefect("a class template read refused without its Types stop", body.root.origin);
@@ -380,16 +380,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
   const executionUnit = { query: "elaborateBody", key: body.body };
-  let classReceiver: TirClassReceiver | undefined;
+  let classReceiver: TirBody["classReceiver"];
   let constructorClass: Extract<HirNode, { readonly kind: "ClassDeclaration" }> | null = null;
   const lexicalClass = scope.selfOwners.at(-1);
   if (lexicalClass !== undefined) {
     const unit = { query: "elaborateBody", key: body.body };
     let stop: TypePublicationStop | null = null;
-    const owner = checkedClassReceiverOwnerOf(body, deps.itemOf, work => (stop = admitTypePublicationStep(deps.typeWork, work)) === null);
-    if (owner === null) return refuseTypeConstruction(deps.typeWork,
+    const receiver = checkedClassReceiverOwnerOf(body, lexicalClass, deps.itemOf,
+      (work, records) => (stop = admitTypePublicationStep(deps.typeWork, work, records)) === null);
+    if (receiver === null) return refuseTypeConstruction(deps.typeWork,
       stop ?? compilerDefect("a class receiver admission did not return its stop", rootOrigin), rootOrigin, unit);
-    if (owner !== false) {
+    if (receiver !== false) {
+      const { owner, role } = receiver;
       const signature = deps.signatureOf(typing.signature);
       if (owner.tsonic.definition !== lexicalClass || signature.receiver !== null)
         return callerDefect("an implicit class receiver has its own checked lexical class and no authored signature receiver", rootOrigin);
@@ -401,7 +403,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "self", owner: lexicalClass }], signatures: [],
       });
       if (selected.kind !== "complete") return refuseTypeConstruction(deps.typeWork, selected, rootOrigin, unit);
-      classReceiver = { declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
+      classReceiver = { role, declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
         failure("compiler defect", "the actual receiver type was not retained", rootOrigin)) };
     }
   }
@@ -2038,17 +2040,21 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             const placement = admitTypePublicationStep(deps.typeWork, 4 + child.body.length + child.owner.length);
             if (placement !== null) return refuseTypeConstruction(deps.typeWork, placement, node.origin, executionUnit);
             const original = deps.bodyOf(child.body);
-            if (original === null || !checkedClosedClosureTemplateOf(node, original, deps.bindingScopeOf(child.owner)))
+            if (original === null || !checkedLocalFreeClosureTemplateOf(node, original, deps.bindingScopeOf(child.owner)))
               return notElaboratedYet("an allocated callable without its actual closed native body", node.origin);
             const signature = deps.signatureOf(child.signature);
-            const kept = admitTypePublicationStep(deps.typeWork, 1, 11);
+            const bound = decision.binding === "receiver";
+            if (bound && (classReceiver === undefined || child.classReceiver?.role !== "bound-closure"
+              || child.classReceiver.declaration.owner !== classReceiver.declaration.owner)
+              || !bound && child.classReceiver !== undefined)
+              return notElaboratedYet("a callable with a different native receiver environment", node.origin);
+            const kept = admitTypePublicationStep(deps.typeWork, bound ? 2 : 1, 6);
             if (kept !== null) return refuseTypeConstruction(deps.typeWork, kept, node.origin, executionUnit);
             closure = { kind: "allocated-reference", operation: { permissionScope: null, decision: {
-              kind: "selected", operands: [], result: decision.carrier, execution: decision.execution,
-              operation: { kind: "closure-allocate", provided: signature.parameters.length,
-                instance: { body: child.body, bindings: { kind: "instantiated", bindings: {
-                  classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [],
-                } } } },
+              kind: "selected", operands: bound && classReceiver !== undefined ? [classReceiver.storage] : [],
+              result: decision.carrier, execution: decision.execution,
+              operation: { kind: "closure-allocate", binding: decision.binding, provided: signature.parameters.length,
+                instance: { body: child.body, bindings: { kind: "instantiated", bindings: child.lexicalBindings } } },
             } } };
           }
           const selected = elaborateClosure(deps, node, child,

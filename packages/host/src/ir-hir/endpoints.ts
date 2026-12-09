@@ -1,7 +1,7 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { isNativeIntegerPrimitive } from "../ir-types/index.js";
-import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedClosedClosureTemplateOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
@@ -191,11 +191,10 @@ export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = (owner, body) =>
   return selected ?? "missing-endpoint";
 };
 
-export const checkedClosedClosureTemplateOf: CheckedClosedClosureTemplateOf = (owner, body, scope) =>
+export const checkedLocalFreeClosureTemplateOf: CheckedLocalFreeClosureTemplateOf = (owner, body, scope) =>
   (owner.kind === "ArrowFunction" || owner.kind === "FunctionExpression") && !("role" in owner.tsonic)
   && owner.tsonic.captures.length === 0 && body.captures.length === 0
-  && scope.classParameters.length === 0 && scope.methodParameters.length === 0
-  && scope.capturedParameters.length === 0 && scope.selfOwners.length === 0
+  && scope.methodParameters.length === 0
   && checkedCallableBodyOf(owner, body) === owner.tsonic;
 
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = (callable, body, definitionAt) => {

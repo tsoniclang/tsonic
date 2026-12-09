@@ -342,9 +342,9 @@ function prepareBackedIdentity(scan: ProjectionInventory, value: BackedIdentity)
 }
 
 function prepareClosureAllocation(scan: ProjectionInventory, value: NativeClosureAllocation): PreparedPhase<NativeClosureAllocation> {
-  return paidPhase(scan, 3, () => withPlan(prepareInstance(scan, value.instance, null), instance => {
-    const provided = value.provided;
-    return { kind: "copied", value: image => ({ kind: "closure-allocate", instance: instance(image), provided }) };
+  return paidPhase(scan, 4, () => withPlan(prepareInstance(scan, value.instance, null), instance => {
+    const { provided, binding } = value;
+    return { kind: "copied", value: image => ({ kind: "closure-allocate", binding, instance: instance(image), provided }) };
   }));
 }
 
@@ -572,14 +572,18 @@ function prepareCandidateEndpoint(scan: ProjectionInventory, read: () => Candida
   });
 }
 
+type InvocationDomain = (occurrence: RuleContext["occurrence"]) => "original" | "image";
+
 function prepareInvocation(scan: ProjectionInventory, value: DeferredInvocation, at: string,
-  domain: "image" | "original"): PreparedPhase<DeferredInvocation> {
+  selectDomain: InvocationDomain | null): PreparedPhase<DeferredInvocation> {
   const stop = inventoryRecord(scan, 2) ?? inventoryRecord(scan, 3);
   if (stop !== null) return { kind: "refused", stop };
   const { bindings, occurrence, origin } = value.input.context;
   return withPlan(prepareBindingsProjection(scan, bindings), ready => {
     const context: PhaseProject<RuleContext> = image => ({ occurrence, origin, bindings: ready(image) });
-    return prepareInvocationInput(scan, value, context, at, domain);
+    const admitted = selectDomain === null ? null : inventoryFields(scan, 1);
+    if (admitted !== null) return { kind: "refused", stop: admitted };
+    return prepareInvocationInput(scan, value, context, at, selectDomain === null ? "image" : selectDomain(occurrence));
   });
 }
 
@@ -736,8 +740,9 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
           } }) };
         }));
     });
-    case "closure": return paidPhase(scan, 3, () => {
+    case "closure": return paidPhase(scan, 4, () => {
       const input = invocation.input;
+      const capturesReceiver = input.capturesReceiver;
       const captures = prepareProjectionRows<ClosureCaptureEvidence, ClosureCaptureEvidence>(scan, input.captures,
         read => paidPhase(scan, 4, () => {
           const capture = read();
@@ -747,23 +752,24 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
           });
         }));
       return withPlan(evidence(() => input.callable), callable => ({
-        kind: "copied", value: image => ({ rule: "closure", input: { context: context(image), captures: captures(image), callable: callable(image) } }),
+        kind: "copied", value: image => ({ rule: "closure", input: { context: context(image), capturesReceiver,
+          captures: captures(image), callable: callable(image) } }),
       }));
     });
   }
 }
 
 function prepareDeferredInDomain(scan: ProjectionInventory, value: DeferredDecision, at: string,
-  domain: "image" | "original"): PreparedPhase<DeferredDecision> {
+  selectDomain: InvocationDomain | null): PreparedPhase<DeferredDecision> {
   return paidPhase(scan, 2, () => {
-    const invocation = deferProjection(scan, () => prepareInvocation(scan, value.invocation, at + ".invocation", domain));
+    const invocation = deferProjection(scan, () => prepareInvocation(scan, value.invocation, at + ".invocation", selectDomain));
     return withPlan(typePhase(scan, value.result), result =>
       ({ kind: "copied", value: image => ({ invocation: invocation(image), result: result(image) }) }));
   });
 }
 
 export function prepareDeferred(scan: ProjectionInventory, value: DeferredDecision, at: string): PreparedPhase<DeferredDecision> {
-  return prepareDeferredInDomain(scan, value, at, "image");
+  return prepareDeferredInDomain(scan, value, at, null);
 }
 
 function prepareRuleOutcome<Decision>(scan: ProjectionInventory, read: () => RuleOutcome<Decision>,
@@ -788,11 +794,20 @@ const missingReplay: InvariantFailure = { owner: "ir-program", query: null, orig
   message: "A selected Typed decision requires its actual completed replay." };
 
 function prepareReplay<Value>(scan: ProjectionInventory, value: DeferredDecision, at: string, replay: SpecializationReplay,
-  settle: (input: DeferredDecision) => DataflowResult<Value>): PreparedPhase<Value> {
-  return withPlan(prepareDeferredInDomain(scan, value, at, "original"), deferred => paidPhase(scan, 1, () => {
+  transport: (input: DeferredDecision) => Value, settle: (input: DeferredDecision) => DataflowResult<Value>): PreparedPhase<Value> {
+  let owned = false;
+  return withPlan(prepareDeferredInDomain(scan, value, at, occurrence => {
+    owned = occurrence.body === replay.body;
+    return owned ? "original" : "image";
+  }), deferred => paidPhase(scan, 1, () => {
     let selected: Value | undefined;
     replay.pending.push(image => {
-      const result = settle(deferred(image));
+      const input = deferred(image);
+      if (!owned) {
+        selected = transport(input);
+        return null;
+      }
+      const result = settle(input);
       if (result.kind !== "complete") return result;
       selected = result.value;
       return null;
@@ -804,11 +819,12 @@ function prepareReplay<Value>(scan: ProjectionInventory, value: DeferredDecision
 export function prepareReplayedApplication(scan: ProjectionInventory, read: () => RuleOutcome<TirApplication>, at: string,
   replay: SpecializationReplay): PreparedPhase<RuleOutcome<TirApplication>> {
   return prepareRuleOutcome(scan, read, value => prepareTirApplication(scan, value, "selected"), value =>
-    withPlan(prepareReplay(scan, value, at + ".deferred", replay, input => {
+    prepareReplay<RuleOutcome<TirApplication>>(scan, value, at + ".deferred", replay, deferred => ({ kind: "deferred", deferred }), input => {
       if (input.invocation.rule !== "candidate" && input.invocation.rule !== "authored-candidate")
         throw new TypeError("A selected application needs an actual deferred candidate.");
-      return replay.candidate(input.invocation, input.result);
-    }), selected => ({ kind: "copied", value: image => ({ kind: "decided", decision: selected(image) }) })));
+      const result = replay.candidate(input.invocation, input.result);
+      return result.kind === "complete" ? { kind: "complete", value: { kind: "decided", decision: result.value } } : result;
+    }));
 }
 
 type CallExecution = "transport" | "selected";
@@ -1112,7 +1128,7 @@ export function prepareConversion(scan: ProjectionInventory, value: ConversionDe
       const replay = scan.replay;
       if (replay === null) return withPlan(prepareDeferred(scan, value.deferred, at + ".deferred"), deferred =>
         ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) }));
-      return prepareReplay(scan, value.deferred, at + ".deferred", replay, deferred => {
+      return prepareReplay<ConversionDecision>(scan, value.deferred, at + ".deferred", replay, deferred => ({ kind: "deferred", deferred }), deferred => {
         if (deferred.invocation.rule !== "embed") throw new TypeError("A selected conversion needs its actual deferred embedding.");
         return replay.embedding(deferred.invocation.input, deferred.result);
       });

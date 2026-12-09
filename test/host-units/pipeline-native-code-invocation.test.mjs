@@ -14,7 +14,7 @@ import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
 function nativeCodeInput(input, creation = "native-value", allocationFailure = input.snapshot.nativeFacts.allocationFailure) {
   return { ...input, snapshot: { ...input.snapshot, nativeFacts: {
-    ...input.snapshot.nativeFacts, captureFreeCallableCreation: creation, allocationFailure,
+    ...input.snapshot.nativeFacts, nativeCallableCreation: creation, allocationFailure,
   } } };
 }
 

@@ -300,8 +300,8 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
     if (failure !== (deps.nativeFacts.allocationFailure === "abort" ? "abort" : "unwind"))
       return bodyFrontier("An allocating operation requires its selected allocation failure.");
     if (text && type.kind !== "string") return bodyFrontier("A string operation requires its native string result.");
-    if (closure && (type.kind !== "callable" || deps.nativeFacts.captureFreeCallableCreation !== "allocated-reference"
-      || selected.permissionScope !== null || invoke.operands.length !== 0))
+    if (closure && (type.kind !== "callable" || deps.nativeFacts.nativeCallableCreation !== "allocated-reference"
+      || selected.permissionScope !== null || invoke.operands.length !== (operation.binding === "receiver" ? 1 : 0)))
       return bodyFrontier("A managed delegate formation requires its actual allocated callable result.");
     return immutable(block, invoke) ?? { kind: "complete", value: destination };
   }

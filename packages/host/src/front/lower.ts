@@ -369,6 +369,7 @@ interface Lowering extends SuspensionConversion {
   readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
+  readonly receiverArrows: ReadonlySet<NodeId> | null;
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
   readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly views: ReadonlyMap<NodeId, RawCheckerViews>;
@@ -406,6 +407,7 @@ interface NodeBodies {
   readonly definitions: ReadonlyMap<NodeId, DefId>;
   readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
+  readonly receiverArrows: ReadonlySet<NodeId> | null;
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
   /** The bodies each body directly encloses, in preorder of their roots. */
   readonly children: ReadonlyMap<BodyId, readonly BodyId[]>;
@@ -423,6 +425,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const definitionAt = new Map<NodeId, DefId>([[raw.tree.id, moduleDefinition]]);
   const bodies = new Map<NodeId, BodyId>();
   const captureParent = new Map<BodyId, BodyId>();
+  let receiverArrows: Set<NodeId> | null = null;
   const children = new Map<BodyId, BodyId[]>();
   const locals = new Map<NodeId, LocalRef>();
   const localCounts = new Map<BodyId, number>();
@@ -441,9 +444,9 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const labels = new Map<string, LabelBinding>();
   type Frame = { readonly node: Hir.SyntaxNode<Syntax>; readonly context: SourceBodyTransition;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined>; readonly mutable: boolean; readonly label: LabelBinding | null;
-    readonly localPattern: boolean };
+    readonly localPattern: boolean; readonly receiverArrow: Frame | null };
   const enter = (node: Hir.SyntaxNode<Syntax>, scope: SourceBodyScope, mutable: boolean, blockVariable: boolean,
-    role: "binding" | "catch" | "iteration", localPattern: boolean): Frame => {
+    role: "binding" | "catch" | "iteration", localPattern: boolean, receiverArrow: Frame | null): Frame => {
     if (!definitionAt.has(node.id) && sourceIdentityName(node, properties, layout) !== null)
       definitionAt.set(node.id, deps.definitionOf({ module: raw.module, node: node.id }));
     const body = scope.body;
@@ -488,11 +491,11 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       localCounts.set(body, local.local + 1);
       variables.push({ node, mutable: role === "catch" || mutable, local, role });
     }
-    return { node, context, children: iterateChildrenOfSyntax(node), label,
+    return { node, context, children: iterateChildrenOfSyntax(node), label, receiverArrow,
       mutable: node.kind === "VariableDeclarationList" ? !node.flags.includes("Const") : mutable,
       localPattern: node.kind === "VariableDeclaration" ? ownsLocal && node.name.kind !== "Identifier" : localPattern };
   };
-  const pending: Frame[] = [enter(raw.tree, { body: moduleBody, lexicalBody: moduleBody, callableBody: null }, true, false, "binding", false)];
+  const pending: Frame[] = [enter(raw.tree, { body: moduleBody, lexicalBody: moduleBody, callableBody: null }, true, false, "binding", false, null)];
   for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
     const next = frame.children.next();
     if (next.done) {
@@ -541,7 +544,23 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       : enclosing?.kind === "ForOfStatement" && enclosing.initializer === frame.node && child.kind === "VariableDeclaration" ? "iteration" : "binding";
     const localPattern = frame.localPattern && ((frame.node.kind === "ArrayBindingPattern" || frame.node.kind === "ObjectBindingPattern") && child.kind === "BindingElement"
       || (frame.node.kind === "VariableDeclaration" || frame.node.kind === "BindingElement") && frame.node.name === child);
-    pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern));
+    let receiverArrow = frame.receiverArrow;
+    if (boundary?.kind === "function" && (child === boundary.root || child.kind === "Parameter"))
+      receiverArrow = frame.node.kind === "ArrowFunction" ? frame : null;
+    else if (frame.node.kind === "ArrowFunction" && boundary === null
+      || (frame.node.kind === "PropertyDeclaration" || frame.node.kind === "ClassStaticBlockDeclaration") && child === boundary?.root)
+      receiverArrow = null;
+    if (child.kind === "ThisKeyword" || child.kind === "SuperKeyword") {
+      for (let arrow = receiverArrow; arrow !== null; arrow = arrow.receiverArrow) {
+        const read = admitTypePublicationStep(deps.typeWork);
+        if (read !== null) return read;
+        if (receiverArrows?.has(arrow.node.id)) break;
+        const keep = admitTypePublicationStep(deps.typeWork, 1, receiverArrows === null ? 2 : 1);
+        if (keep !== null) return keep;
+        (receiverArrows ??= new Set()).add(arrow.node.id);
+      }
+    }
+    pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern, receiverArrow));
     if (lexicalRoots?.has(child.id) === true) {
       const setup = admitTypePublicationStep(deps.typeWork, 2, lexicalScopes === null ? 2 : 1);
       if (setup !== null) return setup;
@@ -555,7 +574,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   }
   if (lexicalRoots !== null && lexicalRoots.size !== lexicalScopes?.size)
     return throwInvariant(invariant("Every lexical call scope must name its actual authored node."));
-  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
+  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, receiverArrows, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
 }
 
 function headerOf<P extends Hir.Phase>(node: Hir.NodeHeader): Hir.NodeHeader & Record<never, P> {
@@ -2346,7 +2365,7 @@ function buildClosure(lowering: Lowering, node: ClosureSyntax, value: Hir.Checke
       }
       const callable = callableAnnotation(coreOf(lowering, node.id), value.memory, parent, definition, body, signature.value, parameters);
       return { kind: "complete", value: { ...value, ...callable,
-        captures: lowering.captures.get(body)?.ordered ?? [] } };
+        captures: lowering.captures.get(body)?.ordered ?? [], capturesReceiver: lowering.receiverArrows?.has(node.id) === true } };
     });
   if (prepared.kind !== "complete") return prepared;
   const { body, ...parts } = prepared.value;
@@ -2659,7 +2678,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
   const lowering: Lowering = {
     suspended: null,
     checkedBindings: deps.checkedBindings,
-    ...conversion, bodyOf: structure.bodyOf, definitionAt, lexicalScopes: structure.lexicalScopes,
+    ...conversion, bodyOf: structure.bodyOf, receiverArrows: structure.receiverArrows, definitionAt, lexicalScopes: structure.lexicalScopes,
     captureParent: structure.captureParent, captures: new Map(),
     enums: new Map(raw.enums.map(row => [row.declaration.node, row])),
     assignmentTargets: structure.assignmentTargets,

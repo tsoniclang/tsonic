@@ -4,7 +4,7 @@ import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedClosedClosureTemplateOf } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -516,7 +516,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const scope = source.descriptions.get(checked.definition)?.generics;
       const type = readType(source.types, conversion.from);
       const childSignature = type.kind === "callable" ? type.calls[0] : undefined;
-      if (child === undefined || scope === undefined || !checkedClosedClosureTemplateOf(sourceArgument, child, scope)
+      if (child === undefined || scope === undefined || !checkedLocalFreeClosureTemplateOf(sourceArgument, child, scope)
         || childSignature === undefined)
         return fail("A supplied native code value requires its independently owned body and physical signature.");
       const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, "present",
@@ -531,11 +531,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
         return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature } } };
       }
-      const keep = chargeResultEntries(account, 9);
+      const keep = chargeResultEntries(account, 4);
       return keep ?? { kind: "complete", value: { kind: "code", reached: {
-        instance: { body: template.body, bindings: { kind: "instantiated", bindings: {
-          classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [],
-        } } }, signature: childSignature,
+        instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature,
       } } };
     };
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
