@@ -3,12 +3,12 @@ import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { UnitRequest } from "../diag/contract.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { admitBindingIdentity } from "../ir-facts/index.js";
-import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { CheckedPhase, ClassDeclaration, ClassExpression, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassInterfaceSourcesOf } from "../ir-hir/index.js";
 import type { ClassHeritage, ClassHeritageRequest } from "../ir-infer/contract.js";
 import type { TirBody, TirClassConstruction } from "../ir-tir/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, MemberInventoryEntry, ReachedClass, Signature, TypeBinding } from "../ir-types/contract.js";
-import { prepareClassBindings, projectBindingScope, readSignature, readType } from "../ir-types/index.js";
+import { prepareClassBindings, projectBindingScope, readSignature, readType, visitSignatureInstances } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
@@ -96,29 +96,17 @@ export function methodBindings(classBindings: BindingVector, sourceMethods: read
 export type AuthoredMethodSlot = { readonly kind: "new" }
   | { readonly kind: "override"; readonly definition: DefId; readonly body: BodyInstance };
 
-export function allocatedInterfaceEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
+export function classInterfaceEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
   heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
   offer: (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null) => DataflowStop | null,
-  invalid: (message: string) => never): (construction: TirClassConstruction) => DataflowStop | null {
+  invalid: (message: string) => never) {
   const admit: Admit = (work = 1, records = 0) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records));
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
-  return construction => {
-    const fields = admit(2);
-    if (fields !== null) return fields;
-    const receiver = construction.receiver;
-    const declaration = receiver.declaration;
-    const lookup = admit(declaration.owner.length);
-    if (lookup !== null) return lookup;
-    const type = receiver.storage;
-    const node = sources.nodeOf({ kind: "item", value: declaration });
-    if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
-      return invalid("An authored allocation requires its own class declaration.");
-    if (node.heritageClauses === null) return null;
+  const include = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, type: TyId, lexical: () => BindingVector): DataflowStop | null => {
     const storage = admit(3, 3);
     if (storage !== null) return storage;
-    const target = construction.decision.target;
-    const bindingsOf = prepareClassBindings(target.inherited[0]?.bindings ?? target.bindings, scopeOf, admit, invalid);
+    const bindingsOf = prepareClassBindings(lexical(), scopeOf, admit, invalid);
     const lineage = new Map<DefId, ReachedClass>();
     let current = type;
     for (;;) {
@@ -126,10 +114,10 @@ export function allocatedInterfaceEntries(source: SourceBarrier, sources: Checke
       if (header !== null) return header;
       const term = readType(source.types, current);
       if (term.kind !== "declared" || term.facet !== "instance" || term.extent !== null)
-        return invalid("An allocated class hierarchy has concrete instance carriers.");
+        return invalid("A required class declaration has concrete instance carriers.");
       const paid = admit(2 + term.definition.length, 2);
       if (paid !== null) return paid;
-      if (lineage.has(term.definition)) return invalid("An allocated class hierarchy cannot repeat a declaring class.");
+      if (lineage.has(term.definition)) return invalid("A class hierarchy cannot repeat a declaring class.");
       const bindings = bindingsOf(current, term.definition, term.arguments);
       if ("kind" in bindings) return bindings;
       lineage.set(term.definition, { type: current, bindings });
@@ -140,7 +128,7 @@ export function allocatedInterfaceEntries(source: SourceBarrier, sources: Checke
     }
     const reached = lineage.get(node.tsonic.definition);
     if (reached === undefined || reached.type !== type)
-      return invalid("The allocated class must own its instantiated declaration and member inventory.");
+      return invalid("The required class must own its instantiated declaration and member inventory.");
     for (const definition of lineage.keys()) {
       const read = admit(2 + definition.length);
       if (read !== null) return read;
@@ -183,7 +171,7 @@ export function allocatedInterfaceEntries(source: SourceBarrier, sources: Checke
               const read = admit(3 + owner.length + endpoint.declaration.length);
               if (read !== null) return read;
               const applied = lineage.get(owner);
-              if (applied === undefined) return invalid("An implemented member belongs to the actual allocated class hierarchy.");
+              if (applied === undefined) return invalid("An implemented member belongs to the actual class hierarchy.");
               const scope = scopeOf(endpoint.declaration);
               if (scope.methodParameters.length !== 0) return null;
               const exact = methodBindings(applied.bindings, [], scope, admit);
@@ -204,6 +192,36 @@ export function allocatedInterfaceEntries(source: SourceBarrier, sources: Checke
       if (scan !== null) return scan;
     }
     return null;
+  };
+  return {
+    allocated(construction: TirClassConstruction): DataflowStop | null {
+      const fields = admit(2);
+      if (fields !== null) return fields;
+      const receiver = construction.receiver;
+      const declaration = receiver.declaration;
+      const lookup = admit(declaration.owner.length);
+      if (lookup !== null) return lookup;
+      const node = sources.nodeOf({ kind: "item", value: declaration });
+      if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
+        return invalid("An authored allocation requires its own class declaration.");
+      if (node.heritageClauses === null) return null;
+      return include(node, receiver.storage, () => {
+        const target = construction.decision.target;
+        return target.inherited[0]?.bindings ?? target.bindings;
+      });
+    },
+    exposed(body: TirBody): DataflowStop | null {
+      if (!source.hasClassInterfaceRecipes || body.root.kind === "SourceFile") return null;
+      return visitSignatureInstances<DataflowStop>(source.types, body.signature,
+        { work: admit, retain: count => admit(0, count) }, (type, definition) => {
+          if (source.nativeNominals?.has(definition) || source.classDescriptionOf(definition, "instance") === null) return null;
+          const reference = sources.declarationSourceOf(definition);
+          const node = reference === null ? null : sources.nodeOf(reference);
+          if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
+            return invalid("An exposed class recipe belongs to its original declaration.");
+          return node.heritageClauses === null ? null : include(node, type, () => body.lexicalBindings);
+        });
+    },
   };
 }
 

@@ -19,7 +19,7 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
-import { allocatedInterfaceEntries, inheritedMethodSlot, type AuthoredMethodSlot } from "./class-method-slot.js";
+import { classInterfaceEntries, inheritedMethodSlot, type AuthoredMethodSlot } from "./class-method-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
 import { readyOperationCut } from "./ready-executions.js";
@@ -316,13 +316,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     return null;
   };
-  const allocatedClass = allocatedInterfaceEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
+  const classEntries = classInterfaceEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
   for (const body of roots) {
     if (body.bindings.kind !== "instantiated") continue;
     const instance = { body: body.body, bindings: body.bindings };
     const signatureWork = chargeWork(account, 1);
     if (signatureWork !== null) return analysisStop(signatureWork, unit);
-    const stopped = offerEntries(instance, readSignature(source.types, body.signature), null);
+    const stopped = offerEntries(instance, readSignature(source.types, body.signature), null) ?? classEntries.exposed(body);
     if (stopped !== null) return analysisStop(stopped, unit);
   }
 
@@ -815,7 +815,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       (receiverCalls ??= new Map()).set(at.node, { callee, target: ready });
       return ready;
     };
-    const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt, allocatedClass,
+    const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt, allocatedClass: classEntries.allocated,
       signatureOf: signature => readSignature(source.types, signature),
       capturesOf: bodyId => sources.bodies.get(bodyId)?.captures ?? null,
       calleeAt: (at, callee, call) => selectCallee(at, callee, "occurrence", call), accessorAt, initializerAt,

@@ -3,7 +3,8 @@ import type { NativeArrayExtentOf, NativeCarrierHoldingOf, IsNativeBinaryFloatPr
   DeclaredExecutionKey, BindingVectorKey, ReadBindingVectorKey, ArtifactBindingsKey, BindingVectorData, ArtifactBindingsData,
   SignatureRequestData, SignatureRequestKey, MemberTypeRequestData, TypeProductionRequestData, ConstantReferenceKey, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, RigidBindings,
   AdmitTypePublicationStep, CreateTypePublicationWork, InternTypeGraph, RefuseTypeConstruction, TypePublicationRefusalOf } from "./contract.js";
-import { createTypeInterner as create, internType as intern,
+import type { VisitSignatureInstances } from "./contract.js";
+import { createTypeInterner as create, internType as intern, visitSignatureInstances as visitInstances,
   readType as read, readSignature as readCallable, viewTypes as view } from "./interner.js";
 import { substitute as transform, substituteSignature as transformSignature, projectBindingValues as projectBindings, projectSelectedSignature as projectSignature,
   hasLexicalTypeDependency as dependsOnLexicalType, readLexicalTypeSupport as readLexicalSupport } from "./substitute.js";
@@ -37,6 +38,7 @@ import { compareIndexSignatures as compareIndexes, artifactBindingsData as proje
   constantReferenceKeyOf, rigidBindings as rigid, memberStorageData as projectMemberStorage } from "./value.js";
 
 export const createTypeInterner: CreateTypeInterner = create;
+export const visitSignatureInstances: VisitSignatureInstances = visitInstances;
 export const createTypePublicationWork: CreateTypePublicationWork = publicationWork;
 export const admitTypePublicationStep: AdmitTypePublicationStep = publicationStep;
 export const refuseTypeConstruction: RefuseTypeConstruction = constructionRefusal;

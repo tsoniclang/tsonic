@@ -59,6 +59,51 @@ const parameterDeclaration = (owner, ordinal) => {
 };
 const owner = definition("Owner");
 const other = definition("Other");
+test("an exposed signature visits each actual nominal instance across shared and recursive ABI slots", () => {
+  const types = createTypeInterner();
+  const parameter = type => ({ kind: "required", declaration: null, type, passing: "by-value", acceptsOmission: false, initializer: null });
+  const nominal = definition => ({ kind: "declared", facet: "instance", definition, arguments: [], extent: null });
+  const issued = insertFixtureGraph(product, types, [
+    nominal(owner), nominal(other), { kind: "array", element: 0, readonly: true },
+    { kind: "callable", calls: [0], constructs: [] }, nominal(definition("Unexposed")),
+  ], [signature({ parameters: [parameter(2), parameter(3), parameter(0)], result: 1 })]);
+  const visit = (maximumWork, maximumResultEntries) => {
+    const account = createAccount({ maximumWork, maximumResultEntries });
+    const observed = [];
+    let work = 0, entries = 0;
+    const run = () => product.visitSignatureInstances(types, issued.signatures[0], {
+      work: count => { work += count; return chargeWork(account, count); },
+      retain: count => { entries += count; return chargeResultEntries(account, count); },
+    }, (type, declaration) => { observed.push([type, declaration]); return null; });
+    const result = run();
+    assert.equal(result, accountFailure(account));
+    if (result !== null) {
+      const prefix = observed.slice();
+      assert.equal(run(), result);
+      assert.deepEqual(observed, prefix);
+    }
+    return { result, work, entries, observed };
+  };
+  const full = visit(10000, 10000);
+  assert.equal(full.result, null);
+  assert.deepEqual(full.observed, [[issued.types[0], owner], [issued.types[1], other]]);
+  const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 10 });
+  const refused = chargeWork(stopped, 1);
+  const first = [];
+  assert.equal(product.visitSignatureInstances(types, issued.signatures[0], fixtureTypeAdmission(), (type, declaration) => {
+    first.push([type, declaration]);
+    return refused;
+  }), refused);
+  assert.deepEqual(first, [[issued.types[0], owner]]);
+  for (const dimension of ["work", "entries"]) {
+    for (let cap = 0; cap <= full[dimension]; ++cap) {
+      const actual = visit(dimension === "work" ? cap : full.work, dimension === "entries" ? cap : full.entries);
+      assert.equal(actual.result === null, cap === full[dimension]);
+      assert.deepEqual(actual.observed, full.observed.slice(0, actual.observed.length));
+    }
+  }
+});
+
 test("native callable transfer compares its actual ordered ABI without merging signature owners", () => {
   const slot = (declaration, type) => ({ declaration, kind: "required", type, passing: "by-value",
     initializer: null, acceptsOmission: false });

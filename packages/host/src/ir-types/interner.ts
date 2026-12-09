@@ -1,8 +1,9 @@
-import type { TypeInterner, TypeTerm, Signature, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes } from "./contract.js";
+import type { TypeInterner, TypeTerm, Signature, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes, VisitSignatureInstances } from "./contract.js";
 import type { TyId, SigId } from "../ids/contract.js";
-import { TypeArena } from "./arena.js";
-import { typeIdentifier } from "./value.js";
-import { fixedTypeTerm } from "./canonical.js";
+import { TypeArena, type GraphIdentity } from "./arena.js";
+import { signatureIdentifier, typeIdentifier } from "./value.js";
+import { fixedTypeTerm, graphReferences, type GraphValue } from "./canonical.js";
+import { admitGraphSignature, admitGraphType } from "./publication-read.js";
 import { copyType } from "./copy.js";
 import { typeTermKey } from "./identity.js";
 
@@ -38,6 +39,49 @@ function publish(storage: TypeInterner, term: TypeTerm): TyId {
 }
 
 export const createTypeInterner: CreateTypeInterner = () => TypeArena.create();
+
+export const visitSignatureInstances: VisitSignatureInstances = (interner, signature, admission, visit) => {
+  const setup = admission.retain(4);
+  if (setup !== null) return setup;
+  const pending: GraphIdentity[] = [{ kind: "signature", identity: signature }];
+  const types = new Set<number>();
+  const signatures = new Set<number>();
+  for (let row = pending.pop(); row !== undefined; row = pending.pop()) {
+    const next = admission.work(1);
+    if (next !== null) return next;
+    const seen = row.kind === "type" ? types : signatures;
+    if (seen.has(row.identity)) continue;
+    const keep = admission.retain(1);
+    if (keep !== null) return keep;
+    seen.add(row.identity);
+    let graph: GraphValue;
+    if (row.kind === "type") {
+      const type = typeIdentifier(row.identity);
+      const value = storedType(interner, type);
+      const fields = admitGraphType(value, admission.work, admission.retain);
+      if (fields !== null) return fields;
+      if (value.kind === "declared" && value.facet === "instance" && value.extent === null) {
+        const named = admission.work(value.definition.length);
+        if (named !== null) return named;
+        const stop = visit(type, value.definition);
+        if (stop !== null) return stop;
+      }
+      graph = { kind: "type", value };
+    } else {
+      const value = storedSignature(interner, signatureIdentifier(row.identity));
+      const fields = admitGraphSignature(value, admission.work, admission.retain);
+      if (fields !== null) return fields;
+      graph = { kind: "signature", value };
+    }
+    const children = graphReferences(graph);
+    for (let position = children.length - 1; position >= 0; --position) {
+      const child = children[position];
+      if (child === undefined) throw new TypeError("An admitted signature graph has dense type references.");
+      pending.push(child);
+    }
+  }
+  return null;
+};
 
 
 export const internType: InternType = (interner, term) => {

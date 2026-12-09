@@ -283,6 +283,25 @@ test("an allocated interface implementation retains declaration entries but no a
   assert.equal(inventory.dependencies.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === spare), false);
 });
 
+test("an externally exposed class needs its implemented slot without an allocation or call", async () => {
+  const fixture = await loadFrontFixture();
+  for (const signature of ["(value:Chosen):Chosen", "(value:Chosen[]):Chosen[]"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      interface Reader {read():boolean;}
+      class Chosen implements Reader { read():boolean {return true;} spare():boolean {return false;} }
+      class Peer implements Reader { read():boolean {throw false;} }
+      export function identity${signature} {return value;}
+    `, ["identity"]);
+    const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const selected = result.value.modules.find(module => module.module === input.snapshot.entryPoint).bodies.filter(row => row.kind === "selected");
+    const implementation = selected.find(row => row.tir.owner.endsWith(";Chosen/read]"));
+    assert.deepEqual(implementation?.mir.entries.map(entry => entry.provided), [0]);
+    assert.equal(selected.some(row => /;(?:Peer\/read|Chosen\/spare)\]$/u.test(row.tir.owner)), false);
+    assert.equal(inventory.dependencies.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === implementation.instance.body), false);
+  }
+});
+
 test("two concrete arguments reach different implementations through one physical interface formal", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `
