@@ -26,7 +26,7 @@ export const EXECUTIONS = {
 
 /** `+` over a carrier, with the execution its decision states. */
 export const plus = (carrier, type, execution = PURE) => carrier === "float64"
-  ? selected({ kind: "floating-arithmetic", operator: "+", carrier, widening: null }, [type, type], type, execution)
+  ? selected({ kind: "floating-arithmetic", operator: "+", carrier, widening: null, law: "nearest-even-gradual-first-quiet" }, [type, type], type, execution)
   : native("+", carrier, [type, type], type, execution);
 
 /** function <name>(a: <type>, b: <type>): <type> { return a + b; } */

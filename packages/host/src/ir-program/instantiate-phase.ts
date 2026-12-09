@@ -365,9 +365,9 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
       const { operator, left, right } = value;
       return { kind: "copied", value: () => ({ kind: "mixed-integer-comparison", operator, left, right }) };
     });
-    case "floating-arithmetic": return paidPhase(scan, 4, () => {
-      const { operator, carrier, widening } = value;
-      return { kind: "copied", value: () => ({ kind: "floating-arithmetic", operator, carrier, widening }) };
+    case "floating-arithmetic": return paidPhase(scan, 5, () => {
+      const { operator, carrier, widening, law } = value;
+      return { kind: "copied", value: () => ({ kind: "floating-arithmetic", operator, carrier, widening, law }) };
     });
     case "object-construction": case "array-construction": return paidPhase(scan, 2, () => {
       const kind = value.kind;

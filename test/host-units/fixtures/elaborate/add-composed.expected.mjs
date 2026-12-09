@@ -34,7 +34,7 @@ export function expectedComposedAdd(hir, run) {
   const value = () => ({ type: F, convertedType: F, conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" } });
   const name = node => ({ ...header(node), kind: "Identifier", text: node.text,
     tsonic: { role: "value", resolution: { kind: "local", local: node.tsonic.resolution.local }, ...value() } });
-  const decision = { kind: "selected", operation: { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null }, operands: [F, F], result: F,
+  const decision = { kind: "selected", operation: { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "nearest-even-gradual-first-quiet" }, operands: [F, F], result: F,
     execution: { kind: "pure" } };
   const typedBinary = { ...header(binary), kind: "BinaryExpression", modifiers: null, type: null, left: name(binary.left),
     operatorToken: { ...header(binary.operatorToken), kind: "PlusToken", tsonic: null }, right: name(binary.right),

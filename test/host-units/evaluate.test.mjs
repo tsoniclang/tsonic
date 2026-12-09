@@ -641,7 +641,7 @@ test("selected native floating arithmetic rounds once and preserves the exact no
     ]) {
       const nativeFacts = { ...nativeFactsFixture(), floatingFormats: [format],
         floatingArithmetic: [{ carrier, operation: operator, law: "nearest-even-gradual-first-quiet" }] };
-      const decision = selected({ kind: "floating-arithmetic", operator, carrier, widening: null }, [type, type], type);
+      const decision = selected({ kind: "floating-arithmetic", operator, carrier, widening: null, law: "nearest-even-gradual-first-quiet" }, [type, type], type);
       const owner = fixture(`evaluate.floatingArithmetic.${carrier}.${token}`, type, builder => builder.block(builder.returns(
         builder.arithmetic(builder.id("left", 0, type), token, builder.id("right", 1, type), type, decision))),
       [["left", "required", type], ["right", "required", type]], nativeFacts);
@@ -660,8 +660,25 @@ test("selected native floating arithmetic rounds once and preserves the exact no
   }
 });
 
+test("target-runtime floating arithmetic remains a nonconstant at the real selected operation", () => {
+  const identity = { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "target-runtime" };
+  const decision = selected(identity, [T.float64, T.float64], T.float64);
+  const facts = nativeFactsFixture();
+  const owner = fixture("evaluate.floatingArithmetic.runtime", T.float64, builder => builder.block(builder.returns(
+    builder.arithmetic(builder.id("left", 0, T.float64), "PlusToken", builder.id("right", 1, T.float64), T.float64, decision))),
+  [["left", "required", T.float64], ["right", "required", T.float64]],
+    { ...facts, floatingArithmetic: [{ carrier: "float64", operation: "+", law: "target-runtime" }] });
+  const operands = [0x3ff0000000000000n, 0x4000000000000000n].map(bits => ({ kind: "floating", type: T.float64, bits }));
+  const operation = owner.body.blocks.flatMap(block => block.statements)
+    .find(row => row.kind === "assign" && row.value.kind === "binary");
+  const run = overrides => product.evaluate({ ...owner.deps, ...overrides },
+    owner.entry, owner.body, operands, "compile-time", owner.unit);
+  assert.deepEqual(run({}).value.value, { kind: "not-constant", at: operation.tir, reason: "external-operation" });
+  assert.throws(() => run({ selectedNativeFacts: facts }), /actual selected operation law and format/u);
+});
+
 test("floating arithmetic evaluates a selected native integer widening", () => {
-  const identity = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "right" };
+  const identity = { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: "right", law: "nearest-even-gradual-first-quiet" };
   const decision = selected(identity, [T.float64, T.int32], T.float64);
   const owner = fixture("evaluate.floatingArithmetic.widening", T.float64, builder => builder.block(builder.returns(
     builder.arithmetic(builder.id("left", 0, T.float64), "MinusToken", builder.id("right", 1, T.int32), T.float64, decision))),

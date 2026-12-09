@@ -77,11 +77,12 @@ export interface NativeFloatingFormat {
 }
 
 export type NativeFloatingOperation = "+" | "-" | "*";
+export type NativeFloatingArithmeticLaw = "nearest-even-gradual-first-quiet" | "target-runtime";
 
 export interface NativeFloatingArithmetic {
   readonly carrier: NativeBinaryFloatPrimitive;
   readonly operation: NativeFloatingOperation;
-  readonly law: "nearest-even-gradual-first-quiet";
+  readonly law: NativeFloatingArithmeticLaw;
 }
 
 export interface NativeOverflow {

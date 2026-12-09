@@ -207,7 +207,7 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         admitTypePublicationStep(work.typeWork, workUnits));
       if (selected.kind === "resource-stop") return selected.stop;
       if (selected.kind === "complete") {
-        return { kind: "selected", operation: { kind: "floating-arithmetic", operator, carrier: selected.carrier, widening: selected.widening },
+        return { kind: "selected", operation: { kind: "floating-arithmetic", operator, carrier: selected.carrier, widening: selected.widening, law: selected.law },
           operands: [left.type, right.type], result: selected.type, execution: { kind: "pure" } };
       }
       if (selected.reason === "law")

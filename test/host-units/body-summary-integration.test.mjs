@@ -20,7 +20,7 @@ function prepared(name) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const nativeFacts = nativeFactsFixture();
   const number = T.float64;
-  const program = add(name, number, selected({ kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null },
+  const program = add(name, number, selected({ kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "nearest-even-gradual-first-quiet" },
     [number, number], number));
   const execution = { instance: { body: program.tir.body, bindings: program.tir.bindings }, provided: 2 };
   const unit = { query: "bodyRound", key: executionKey(execution) };

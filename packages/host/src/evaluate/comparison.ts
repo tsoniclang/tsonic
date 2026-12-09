@@ -7,6 +7,7 @@ import { floatingBitsFit, floatingFormatWidth, isNativeIntegerPrimitive, literal
   nativeFloatingGeometryOf, nativeIntegerFloatingFitOf } from "../ir-types/index.js";
 import { arithmetic, selectedFloatingFormat, selectedFloatingWidth } from "./budget.js";
 import { admittedBits, floatingSignBit, packFloat64Literal, roundNativeFloat, widenedIntegerBits } from "./conversions.js";
+import { notConstant } from "./execution.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
 
@@ -199,9 +200,15 @@ export function binaryFloating(machine: Machine, selection: Extract<OperationIde
   const law = nativeFloatingArithmeticOf(carrier, operator, machine.deps.selectedNativeFacts,
     work => arithmetic(machine, work, origin) ? null : machine);
   if (law.kind === "resource-stop") return null;
+  if (law.law === null || law.law !== selection.law)
+    return fail("Floating arithmetic requires its actual selected operation law and format.");
+  if (law.law === "target-runtime") {
+    notConstant(machine, site, "external-operation");
+    return null;
+  }
   const format = law.format;
-  const width = format === null ? null : floatingFormatWidth(format);
-  if (format === null || width === null) return fail("Floating arithmetic requires its actual selected operation law and format.");
+  const width = floatingFormatWidth(format);
+  if (width === null) return fail("Floating arithmetic requires its actual selected operation law and format.");
   if (!admittedBits(machine, width, origin)) return null;
   if (!arithmetic(machine, 1, origin)) return null;
   const destination = machine.deps.typeOf(result);

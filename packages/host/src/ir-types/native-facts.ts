@@ -7,7 +7,7 @@ import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSi
   SelectedLiteralGeometryFacts } from "./contract.js";
 import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
-  NativeFloatingFormat, NativeRounding, PlatformDeclaration, SelectedNativeFacts } from "./native-facts-data.js";
+  NativeFloatingArithmeticLaw, NativeFloatingFormat, NativeRounding, PlatformDeclaration, SelectedNativeFacts } from "./native-facts-data.js";
 
 function declarationData(value: PlatformDeclaration): KeyData {
   return [value.providerId, value.providerVersion, value.providerModuleId, value.moduleSpecifier, value.exportId];
@@ -211,7 +211,7 @@ export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = (first, second
   if (law.kind === "resource-stop") return law;
   if (law.format === null) return { kind: "unavailable", reason: "law" };
   if (leftFloat && rightFloat)
-    return { kind: "complete", carrier, type: selected.type, widening: null };
+    return { kind: "complete", carrier, type: selected.type, widening: null, law: law.law };
   const source = other.primitive;
   if (!isNativeIntegerPrimitive(source)) return { kind: "unavailable", reason: "carry" };
   let stopped: ReturnType<typeof admit> = null;
@@ -222,7 +222,7 @@ export const nativeFloatingOperandsOf: NativeFloatingOperandsOf = (first, second
   if (stopped !== null) return { kind: "resource-stop", stop: stopped };
   if (outcome.kind === "missing-native-width") return { kind: "unavailable", reason: "width" };
   if (outcome.kind !== "fits") return { kind: "unavailable", reason: "lossy" };
-  return { kind: "complete", carrier, type: selected.type, widening: leftFloat ? "right" : "left" };
+  return { kind: "complete", carrier, type: selected.type, widening: leftFloat ? "right" : "left", law: law.law };
 };
 
 export function floatingBitsFit(bits: bigint, format: NativeFloatingFormat): boolean {
@@ -274,23 +274,30 @@ export const nativeArrayExtentOf: NativeArrayExtentOf = (facts, carrier) => {
   return result;
 };
 
+function missingFloatingArithmetic(): { readonly kind: "complete"; readonly format: null; readonly law: null } {
+  return { kind: "complete", format: null, law: null };
+}
+
 export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, operation, facts, admit) => {
   const started = admit(1);
   if (started !== null) return { kind: "resource-stop", stop: started };
   const laws = facts.floatingArithmetic;
-  if (!Array.isArray(laws) || laws.length > 9) return { kind: "complete", format: null };
-  let selected = false;
+  if (!Array.isArray(laws) || laws.length > 9) return missingFloatingArithmetic();
+  let selected: NativeFloatingArithmeticLaw | null = null;
   for (let index = 0; index < laws.length; index += 1) {
     const read = admit(1);
     if (read !== null) return { kind: "resource-stop", stop: read };
     const law = laws[index];
-    if (law === undefined) return { kind: "complete", format: null };
+    if (law === undefined) return missingFloatingArithmetic();
     if (law.carrier !== carrier || law.operation !== operation) continue;
-    if (selected || law.law !== "nearest-even-gradual-first-quiet") return { kind: "complete", format: null };
-    selected = true;
+    const actual = law.law;
+    if (selected !== null || actual !== "nearest-even-gradual-first-quiet" && actual !== "target-runtime") return missingFloatingArithmetic();
+    selected = actual;
   }
-  if (!selected) return { kind: "complete", format: null };
-  return nativeFloatingFormatOf(carrier, facts, admit);
+  if (selected === null) return missingFloatingArithmetic();
+  const format = nativeFloatingFormatOf(carrier, facts, admit);
+  if (format.kind === "resource-stop") return format;
+  return format.format === null ? missingFloatingArithmetic() : { kind: "complete", format: format.format, law: selected };
 };
 
 function floatingCarrierWidth(carrier: NativeBinaryFloatPrimitive): NativeFloatingWidth {
@@ -365,7 +372,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       row?.carrier === "float64" && row.interchange === "ieee754-binary64"), "stringExtent");
   rows(value.floatingArithmetic, "floatingArithmetic", 9, row => encodeKey([row.carrier, row.operation]),
     row => isNativeBinaryFloatPrimitive(row.carrier) && (row.operation === "*" || row.operation === "+" || row.operation === "-")
-      && row.law === "nearest-even-gradual-first-quiet");
+      && (row.law === "nearest-even-gradual-first-quiet" || row.law === "target-runtime"));
   rows(value.integerOverflow, "integerOverflow", 84, row => encodeKey([row.carrier, row.operation]), row => {
     const operation = row.operation;
     return isNativeIntegerPrimitive(row.carrier) && isNativeIntegerPrimitive(row.result) && (row.law === "wrap" || failure(row.law))

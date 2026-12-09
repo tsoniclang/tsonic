@@ -7328,8 +7328,8 @@ test("authored floating multiplication consumes the provider law and retains an 
   assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "float64" });
   assert.deepEqual(body.mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "binary")
     .map(row => row.value.operation.decision.operation), [
-    { kind: "floating-arithmetic", operator: "*", carrier: "float64", widening: null },
-    { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null },
+    { kind: "floating-arithmetic", operator: "*", carrier: "float64", widening: null, law: "nearest-even-gradual-first-quiet" },
+    { kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null, law: "nearest-even-gradual-first-quiet" },
   ]);
   const answer = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
     selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation },
@@ -7363,7 +7363,7 @@ test("authored mixed floating arithmetic widens only its actual full-domain inte
       statement.kind === "assign" && statement.value.kind === "binary");
     assert.equal(operations.length, 1, name);
     assert.deepEqual(operations[0].value.operation.decision.operation,
-      { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: name });
+      { kind: "floating-arithmetic", operator: "-", carrier: "float64", widening: name, law: "nearest-even-gradual-first-quiet" });
     const integer = types.signatures[row.tir.signature].parameters[0].type;
     assert.deepEqual(types.terms[integer], { kind: "primitive", primitive: "int32" });
     const operands = name === "left" ? [integer, result] : [result, integer];

@@ -549,12 +549,18 @@ export async function nativeFactsCases(suite, product) {
       });
       assert.deepEqual(observed, reads.slice(0, maximum));
       if (maximum < reads.length) assert.equal(result.stop, original);
-      else assert.equal(result.format, exact);
+      else assert.deepEqual(result, { kind: "complete", format: exact, law: "nearest-even-gradual-first-quiet" });
     }
     const formatOnly = { floatingArithmetic: [], get floatingFormats() { assert.fail("no format read without the selected law"); } };
-    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", formatOnly, () => null), { kind: "complete", format: null });
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", formatOnly, () => null), { kind: "complete", format: null, law: null });
     assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", { ...facts,
-      floatingFormats: [{ ...exact, interchange: "ieee754-binary32" }] }, () => null), { kind: "complete", format: null });
+      floatingFormats: [{ ...exact, interchange: "ieee754-binary32" }] }, () => null), { kind: "complete", format: null, law: null });
+    const runtime = { ...facts, floatingArithmetic: [{ ...facts.floatingArithmetic[0], law: "target-runtime" }] };
+    assert.deepEqual(product.verifyNativeFacts(runtime), []);
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "*", runtime, () => null),
+      { kind: "complete", format: exact, law: "target-runtime" });
+    assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "+", runtime, () => null),
+      { kind: "complete", format: null, law: null });
     const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
     assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
   });
