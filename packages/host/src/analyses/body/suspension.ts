@@ -1,6 +1,6 @@
-import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
+import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BoundProducerId, OriginsId, PlaceId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, OriginsId, PlaceId, TyId } from "../../ids/contract.js";
 import type { Producer, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
@@ -11,6 +11,36 @@ import { isOriginFreeProduct, valueKind } from "./values.js";
 import type { FormedHandle } from "./initialization.js";
 import { heldHandleOf } from "./initialization.js";
 import type { ReceivedHandle, ReceivedHandles } from "./created-results.js";
+export function nativeAwaitStorages(input: BodyRoundInput, account: DataflowAccount):
+  DataflowResult<ReadonlySet<TyId> | null> {
+  let storages: Set<TyId> | null = null;
+  const retain = (storage: TyId): DataflowStop | null => {
+    if (storages?.has(storage) === true) return null;
+    const keep = chargeResultEntries(account, storages === null ? 2 : 1);
+    if (keep !== null) return keep;
+    (storages ??= new Set()).add(storage);
+    return null;
+  };
+  for (let position = 0; position < input.suspensionEdges.length; position++) {
+    const row = chargeWork(account, 1);
+    if (row !== null) return row;
+    const edge = input.suspensionEdges[position];
+    if (edge === undefined) return bodyFrontier("Selected handle storage requires the admitted suspension edge.");
+    if (edge.role !== "resume") continue;
+    const block = chargeWork(account, 3);
+    if (block !== null) return block;
+    const term = input.mir.blocks[edge.block]?.terminator;
+    if (term?.kind !== "await" || term.route !== "native-promise") continue;
+    const read = chargeWork(account, 4);
+    if (read !== null) return read;
+    const operand = term.operand;
+    const storage = operand.kind === "place" ? input.mir.places[operand.place]?.storage : input.mir.constants[operand.constant]?.type;
+    if (storage === undefined) return bodyFrontier("A native await retains its selected operand's actual storage.");
+    const keep = retain(storage);
+    if (keep !== null) return keep;
+  }
+  return { kind: "complete", value: storages };
+}
 
 export function enterHeldComputations(deps: BodyRoundDeps, arena: RelationalArena, handles: ReadonlyMap<BlockId, FormedHandle> | null, received: ReadonlyMap<BlockId, ReceivedHandles> | null,
   operand: OriginsId, dormant: ReadonlySet<BoundProducerId> | undefined,

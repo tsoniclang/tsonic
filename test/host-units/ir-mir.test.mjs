@@ -237,7 +237,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
   for (const [source, expected] of [
     [{ ...site, kind: "invoke", operation, operands: [oldFirst, oldSecond], destination: 1, next: 2, unwind, step: null },
       { operands: [finalFirst, finalSecond] }],
-    [{ ...common, kind: "await", operand: oldFirst }, { operand: finalFirst }],
+    [{ ...common, kind: "await", route: "native-promise", operand: oldFirst }, { operand: finalFirst }],
     [{ ...common, kind: "yield", operand: oldFirst, return: { destination: 2, target: 3 } }, { operand: finalFirst }],
     [{ ...common, kind: "yield", operand: null, return: { destination: 2, target: 3 } }, {}],
     [{ ...common, kind: "delegate", iterator: oldSecond, return: { destination: 2, target: 3 } }, { iterator: finalSecond }],

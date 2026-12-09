@@ -4,7 +4,7 @@ import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId
 import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, IteratorCallDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
-import type { MirOperand, MirSite } from "../ir-mir/contract.js";
+import type { MirAwaitRoute, MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure, NativeResultLocation } from "../ir-types/contract.js";
 import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
@@ -156,8 +156,8 @@ export type Work =
   | (IndexWork & { readonly kind: "index-receiver" })
   | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })
   | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
-  | { readonly kind: "suspend"; readonly node: NodeHeader; readonly form: "await" | "yield" | "yield-empty";
-      readonly result: TyId; readonly input: TyId | null }
+  | { readonly kind: "suspend"; readonly node: NodeHeader; readonly result: TyId; readonly input: TyId | null } &
+    ({ readonly form: "await"; readonly route: MirAwaitRoute } | { readonly form: "yield" | "yield-empty" })
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" }
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId }
   | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }

@@ -284,7 +284,7 @@ test("assembly: constants take their canonical order and every reference to a co
     next => ({ ...site, kind: "call", callee: { kind: "direct", resolution: callee }, receiver: null, arguments: [], destination: null, next,
       unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "invoke", operation, operands: [text, { kind: "place", place }], destination: null, next, unwind: { kind: "none" }, step: null }),
-    next => ({ ...site, kind: "await", operand: yes, destination: place, resume: next, unwind: { kind: "escape" }, step: null }),
+    next => ({ ...site, kind: "await", route: "immediate", operand: yes, destination: place, resume: next, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "yield", operand: null, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "yield", operand: no, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),
     next => ({ ...site, kind: "delegate", iterator: text, destination: place, resume: next, return: { destination: place, target: next }, unwind: { kind: "escape" }, step: null }),

@@ -35,6 +35,39 @@ test("S-1: placed binding and array executions reproduce their facts at their ex
 test("a native array result preserves independent borrowed and created producer alternatives", checkNativeArrayAlternatives);
 test("a wholly borrowed native array result creates no new caller backing", checkBorrowedNativeArrayReturn);
 
+test("the installed Promise formal retains its incoming handle through a selected native await", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es5",
+    "export async function receive(task:Promise<boolean>):Promise<boolean> { return await task; }", ["receive"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const selected = modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";receive]"));
+  const { mir, tir } = selected;
+  const end = mir.blocks.find(block => block.terminator.kind === "await").terminator;
+  assert.equal(end.route, "native-promise");
+  assert.equal(end.unwind.kind, "escape");
+  const formal = mir.locals.find(local => local.role.kind === "parameter" && local.role.index === 0);
+  assert.deepEqual(mir.places[end.operand.place].base, { kind: "local", local: formal.id });
+  assert.equal(mir.places[end.operand.place].storage, formal.storage);
+  assert.equal(mir.places[end.destination].storage, tir.completion);
+  assert.equal(index.types.terms[tir.completion].primitive, "bool");
+  assert.equal(mir.result, tir.completion);
+  assert.notEqual(index.types.signatures[tir.signature].result, tir.completion);
+  const summary = bodySummaries(summaries, selected.instance).find(row => row.key.execution.provided === 1);
+  const { arena } = summary;
+  const [argument] = arena.contexts[0].arguments;
+  assert.equal(argument.kind, "provided");
+  const [bound] = arena.origins[argument.origins].producers;
+  const producer = arena.producers[arena.boundProducers[bound].producer];
+  assert.equal(producer.kind, "parameter");
+  assert.equal(producer.index, 0);
+  assert.equal(producer.path, null);
+});
+
 test("indexed iteration reads the native tuple element into its real local and preserves the tuple slots", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

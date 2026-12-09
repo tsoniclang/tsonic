@@ -75,6 +75,7 @@ test("native await retains the selected route of a scalar, a promise parameter a
     assert.equal(operation.result, tir.completion);
     assert.equal(index.types.terms[operation.result].primitive, "int32");
     const block = mir.blocks.find(row => row.terminator.kind === "await" && row.terminator.tir.node === site.id);
+    assert.equal(block.terminator.route, route);
     assert.equal(mir.places[block.terminator.operand.place].storage, operation.operands[0]);
     assert.equal(mir.places[block.terminator.destination].storage, tir.completion);
     assert.equal(block.terminator.unwind.kind, "escape");

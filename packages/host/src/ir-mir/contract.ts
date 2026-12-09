@@ -257,6 +257,8 @@ export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | Itera
 //                                    for an awaited handle, the resume or unwind edge of its `await`. An await of one
 //                                    handle states nothing about another.
 // No occurrence has two records: effects by law 9, steps and the one completion branch of a step by law 6, entries by law 7.
+export type MirAwaitRoute = "native-promise" | "immediate" | "invocation";
+
 export type MirTerminator = MirSite & (
   | { readonly kind: "goto"; readonly target: BlockId }
   | { readonly kind: "switch"; readonly operand: MirOperand;
@@ -271,7 +273,7 @@ export type MirTerminator = MirSite & (
   | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
   | { readonly kind: "array-start"; readonly place: PlaceId; readonly fixedCount: number; readonly range: MirArrayRange | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
-  | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId | null;
+  | { readonly kind: "await"; readonly route: MirAwaitRoute; readonly operand: MirOperand; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "yield"; readonly operand: MirOperand | null; readonly destination: PlaceId | null;
       readonly resume: BlockId; readonly return: MirSuspensionReturn; readonly unwind: MirUnwind; readonly step: MirStepRef | null }

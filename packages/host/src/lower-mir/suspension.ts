@@ -28,13 +28,14 @@ export function enterSuspension(lowering: Lowering, node: Suspension,
     if (protocol.steps.length !== 1 || step?.role !== "await" || step.callee !== null)
       return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
     const operation = step.operation.decision;
-    if (intrinsicAwaitRouteOf(operation) === null && (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind"))
+    const route = intrinsicAwaitRouteOf(operation);
+    if (route === null && (operation.execution.kind !== "invocation" || operation.execution.failure !== "unwind"))
       return notLoweredYet("an await protocol with separate selected calls or operations", node.origin);
     const input = operation.operands[0];
     if (operation.result !== result || operation.operands.length !== 1 || input === undefined)
       return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
     prepareValue(lowering, phase, node);
-    lowering.work.push({ kind: "suspend", form: "await", node, result, input }, { kind: "expression", node: node.expression });
+    lowering.work.push({ kind: "suspend", form: "await", route: route ?? "invocation", node, result, input }, { kind: "expression", node: node.expression });
     return true;
   }
   if (!lowering.body.generator || outcome.kind !== "decided") return callerDefect("a yield requires its selected generator protocol", node.origin);
@@ -54,7 +55,8 @@ export function enterSuspension(lowering: Lowering, node: Suspension,
   return true;
 }
 
-export function finishSuspension(lowering: Lowering, { node, form, result, input }: Extract<Work, { readonly kind: "suspend" }>): boolean {
+export function finishSuspension(lowering: Lowering, work: Extract<Work, { readonly kind: "suspend" }>): boolean {
+  const { node, form, result, input } = work;
   const source = form === "yield-empty" ? null : popOperand(lowering, failure("a suspension requires its evaluated operand", node.origin));
   if (source !== null && input !== null && input !== source.storage)
     return callerDefect("a suspension step must retain its selected operand, result and unwind", node.origin);
@@ -73,7 +75,7 @@ export function finishSuspension(lowering: Lowering, { node, form, result, input
   const step = { protocol: 0, step: 0 };
   if (form === "await") {
     const handle = requirePresent(source ?? undefined, failure("an await requires its evaluated handle", node.origin));
-    terminate(lowering.state, { ...site, kind: "await", operand: handle.operand, destination, resume, unwind, step });
+    terminate(lowering.state, { ...site, kind: "await", route: work.route, operand: handle.operand, destination, resume, unwind, step });
   } else {
     const completion = lowering.body.completion;
     const type = lowering.typeOf(completion);

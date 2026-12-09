@@ -46,7 +46,7 @@ import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueRetention } from "./exits.js";
-import { enterHeldComputations, prepareSuspensions, retainSuspensionSurvivors } from "./suspension.js";
+import { enterHeldComputations, nativeAwaitStorages, prepareSuspensions, retainSuspensionSurvivors } from "./suspension.js";
 import type { EscapeTarget } from "../../ir-facts/contract.js";
 import { projectSummaryContexts, projectSummarySubjects } from "./summary-subjects.js";
 
@@ -179,6 +179,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     hasOptional = true;
   }
   let referenceFormals: Map<number, "field" | "array"> | null = null;
+  let awaitedStorages: ReadonlySet<TyId> | null | undefined;
   let hasFieldFormals = false;
   let referenceCaptures: Set<number> | null = null;
   let referenceReceiver = false;
@@ -359,6 +360,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (retained !== null) return retained;
       arrayLocals ??= new Set();
       arrayLocals.add(local.id);
+    }
+    if (kind === null && local.role.kind === "parameter" && local.mode === "by-value" && local.source?.body === tir.body
+      && input.suspensionEdges.length !== 0) {
+      if (awaitedStorages === undefined) {
+        const selected = nativeAwaitStorages(input, account);
+        if (selected.kind !== "complete") return selected;
+        awaitedStorages = selected.value;
+      }
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      if (awaitedStorages?.has(local.storage) === true) kind = "handle";
     }
     if (kind === null) return bodyFrontier("BodyAnalysis requires the actual Origins reference/cell producer for this selected local.");
     if (isOriginFreeProduct(kind) && inlinePlaces !== null) {

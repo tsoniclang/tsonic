@@ -134,8 +134,8 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
         return range === null ? copied(finish(null)) : ops.record(2, () =>
           then(operand(() => range.operand), projected => copied(finish({ operand: projected, part: range.part }))));
       }));
-      case "await": return ops.record(8, () => then(operand(() => value.operand), operand => copied({
-        origin: value.origin, tir: value.tir, kind: "await", operand, destination: value.destination,
+      case "await": return ops.record(9, () => then(operand(() => value.operand), operand => copied({
+        origin: value.origin, tir: value.tir, kind: "await", route: value.route, operand, destination: value.destination,
         resume: value.resume, unwind: value.unwind, step: value.step,
       })));
       case "yield": return ops.record(9, () => then(optionalOperand(() => value.operand), operand => copied({
