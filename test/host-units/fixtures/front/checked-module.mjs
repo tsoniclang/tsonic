@@ -109,7 +109,7 @@ export async function loadFrontFixture() {
   const bundled = () => sdk.getBundledLibraryClosure(["lib.es2024.d.ts"]).map(library => ({ name: library.name, text: library.text }));
 
   /** A verifier-valid snapshot: a project package with source modules, a package holding the bundled libraries, and packages of providers. */
-  function projectSnapshot({ sourceFiles, libraries, providerPackages = [], declarationProviders = [], compilerExtensions = [], requiredProviderModules = [],
+  function captureProject({ sourceFiles, libraries, providerPackages = [], declarationProviders = [], compilerExtensions = [], requiredProviderModules = [],
     otherPackages = [], extraFiles = {}, installedDeclarations = "none", semanticModules = [], safetyProviders = [], externalEntries = [] }) {
     const project = packageOf("/project");
     const checker = packageOf("/checker");
@@ -162,12 +162,17 @@ export async function loadFrontFixture() {
         .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0), installedDeclarations },
     };
     return {
-      source: preparedSource(input),
+      source: { input },
       entryPoint: moduleOf(project, `src/${Object.keys(sourceFiles)[0]}`),
       selection: { target: { id: "native", surfaces: [], options: { kind: "record", fields: [] } }, providerId: "native-provider", capabilityIds: [], surfaceIds: [] },
       contributions: { requiredProviderModules, compilerExtensions, declarationProviders, semanticModules, safetyProviders, dataLayouts: [], externalEntries },
       nativeFacts: nativeFactsFixture(),
     };
+  }
+
+  function projectSnapshot(options) {
+    const project = captureProject(options);
+    return { ...project, source: preparedSource(project.source.input) };
   }
 
   function preparedSource(input) {
@@ -345,6 +350,6 @@ export async function loadFrontFixture() {
       numbering: { nodes, ids: numbers, parents, excluded: null } }, file, null).tree;
   }
 
-  return { front, ids, snapshots, types, hir, sdk, packageOf, moduleOf, bundled, projectSnapshot, preparedSource, openAndCapture,
+  return { front, ids, snapshots, types, hir, sdk, packageOf, moduleOf, bundled, captureProject, projectSnapshot, preparedSource, openAndCapture,
     openedModule, lowerDepsFor, checkedModuleOf, captureModulesOf, checkedModulesOf, captureSyntaxOf };
 }

@@ -1,6 +1,8 @@
 import { createAccount } from "../dataflow/index.js";
 import type { DataflowAccount } from "../dataflow/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
+import type { Result } from "../diag/contract.js";
+import type { ProjectSnapshot } from "../snapshot/contract.js";
 import { verifySnapshot } from "../snapshot/index.js";
 import type { AnalyzeHostProgram, HostAnalysisInputs, HostAnalysisResult, ImportPreparationOf, PrepareImports, WithSelectedHost } from "./contract.js";
 import { extensionReferencesOf, importPreparationOf as readPreparation, prepareSourceImports } from "../front/index.js";
@@ -15,8 +17,7 @@ export const prepareImports: PrepareImports = prepareSourceImports;
 export const importPreparationOf: ImportPreparationOf = readPreparation;
 export { createCheckerExtensions } from "../front/index.js";
 
-function analyzeCapturedHost(inputs: HostAnalysisInputs, account: DataflowAccount): HostAnalysisResult {
-  const { snapshot, extensions } = inputs;
+function snapshotRefusal(snapshot: ProjectSnapshot, extensions: HostAnalysisInputs["extensions"]): Result<never> | null {
   const invalid = verifySnapshot(snapshot, extensionReferencesOf(extensions))[0];
   if (invalid !== undefined) {
     const code = hostDiagnosticCode("TSONIC_PROJECT_SNAPSHOT_INVALID");
@@ -25,6 +26,10 @@ function analyzeCapturedHost(inputs: HostAnalysisInputs, account: DataflowAccoun
       message: `Invalid project snapshot: ${invalid.rule}.`, arguments: invalid.detail,
       evidence: [], related: [], fix: null }] };
   }
+  return null;
+}
+
+function analyzeCapturedHost(inputs: HostAnalysisInputs, account: DataflowAccount): HostAnalysisResult {
   const source = captureSourceBarrier(inputs);
   if (source.kind === "refused") return source;
   const typed = typeSourceBarrier(inputs, source.value, account);
@@ -43,12 +48,30 @@ export const withSelectedHost: WithSelectedHost = (request, selectionUnit, use) 
   if (target.kind === "refused") return target;
   if (target.kind === "resource-limit") return analysisStop(target, selectionUnit());
   return use(target.value, inputs => {
-    const { snapshot } = inputs;
-    const captured = capture.finish(target.value, snapshot);
+    if (inputs.kind === "prepared") {
+      const { snapshot } = inputs;
+      const captured = capture.finish(target.value, snapshot, contributions => contributions.externalEntries);
+      if (captured.kind === "refused") return captured;
+      if (captured.kind === "resource-limit") return analysisStop(captured, { query: "AnalyzeHostProgram", key: snapshot.source.input.packages.fingerprint });
+      const extensions = inputs.extensions;
+      const prepared = { source: snapshot.source, entryPoint: snapshot.entryPoint, ...captured.value };
+      return snapshotRefusal(prepared, extensions) ?? analyzeCapturedHost({ snapshot: prepared, extensions, limits }, account);
+    }
+    const unit = { query: "AnalyzeHostProgram", key: inputs.owner };
+    let project: ReturnType<typeof inputs.project> | undefined;
+    const captured = capture.finish(target.value, inputs.supplied, () => (project ??= inputs.project()).externalEntries);
     if (captured.kind === "refused") return captured;
-    if (captured.kind === "resource-limit") return analysisStop(captured, { query: "AnalyzeHostProgram", key: snapshot.source.input.packages.fingerprint });
-    return analyzeCapturedHost({ snapshot: { source: snapshot.source, entryPoint: snapshot.entryPoint, ...captured.value },
-      extensions: inputs.extensions, limits }, account);
+    if (captured.kind === "resource-limit") return analysisStop(captured, unit);
+    const readyProject = project ??= inputs.project();
+    const mounted = capture.mount(readyProject, inputs.owner, () => inputs.supplied.declarations);
+    if (mounted.kind !== "complete") return analysisStop(mounted, unit);
+    const extensions = inputs.supplied.extensions;
+    const snapshot = { source: { input: mounted.value.input }, entryPoint: mounted.value.entryPoint, ...captured.value };
+    const invalid = snapshotRefusal(snapshot, extensions);
+    if (invalid !== null) return invalid;
+    const prepared = prepareImports({ navigationCapture: limits.navigationCapture }, mounted.value.input);
+    if (prepared.kind === "refused") return prepared;
+    return analyzeCapturedHost({ snapshot: { ...snapshot, source: prepared.value }, extensions, limits }, account);
   });
 };
 
@@ -59,7 +82,7 @@ export const analyzeHostProgram: AnalyzeHostProgram = request => {
     get selection() { return source().selection; },
     limits: request.limits,
   }, () => ({ query: "AnalyzeHostProgram", key: "target-selection" }), (_, analyze) => analyze({
-    snapshot: source(),
+    kind: "prepared", snapshot: source(),
     get extensions() { return request.extensions; },
   }));
 };

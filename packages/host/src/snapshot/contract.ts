@@ -274,13 +274,16 @@ export interface SourceExternalEntry {
   readonly name: string;
 }
 
-export interface SourceContributions {
+export interface SourceProviderContributions {
   readonly requiredProviderModules: readonly RequiredProviderModule[];
   readonly compilerExtensions: readonly ExtensionReference[];
   readonly declarationProviders: readonly ExtensionReference[];
   readonly semanticModules: readonly ExtensionReference[];
   readonly safetyProviders: readonly SourceSafetyProvider[];
   readonly dataLayouts: readonly PlatformDeclaration[];
+}
+
+export interface SourceContributions extends SourceProviderContributions {
   readonly externalEntries: readonly SourceExternalEntry[];
 }
 

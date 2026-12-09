@@ -6,7 +6,7 @@ import { selectionCapture } from "../../../packages/host/dist/pipeline/capture-s
 export function captureSelection(account, snapshot) {
   const capture = selectionCapture(account);
   const selected = capture.target(snapshot);
-  return selected.kind === "complete" ? capture.finish(selected.value, snapshot) : selected;
+  return selected.kind === "complete" ? capture.finish(selected.value, snapshot, contributions => contributions.externalEntries) : selected;
 }
 
 export function configurationCost(input) {

@@ -23,7 +23,8 @@ function mismatch(rendered: string, message: string): Result<never> {
 export const compilePreparedTarget: CompilePreparedTarget = (request, pack) =>
   withSelectedHost(request, () => ({ query: "CompilePreparedTarget", key: request.targetModule }), (selection, analyze) => {
     const options = selection.target.options;
-    if (pack.package !== request.targetModule)
+    const owner = request.targetModule;
+    if (pack.package !== owner)
       return mismatch("TSONIC_TARGET_PACKAGE_MISMATCH", "The loaded target package is not the selected package.");
     const requested = request.capabilityModules;
     const loaded = pack.capabilityModules;
@@ -34,6 +35,6 @@ export const compilePreparedTarget: CompilePreparedTarget = (request, pack) =>
       if (owner === undefined || loaded[position] !== owner)
         return mismatch("TSONIC_CAPABILITY_PACKAGE_MISMATCH", "The loaded capability package is not the selected package.");
     }
-    return pack.withSession(selection, session => proceed(session.prepareSource(), prepared =>
-      proceed(analyze(prepared), program => session.handoff(program, options))));
+    return pack.withSession(selection, session => proceed(session.supplySource(), supplied =>
+      proceed(analyze({ kind: "captured", project: () => request.source, owner, supplied }), program => session.handoff(program, options))));
   });

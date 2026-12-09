@@ -8,7 +8,7 @@ import * as host from "@tsonic/host";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
-import { createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { captureSelection } from "./fixtures/configuration-cost.mjs";
 import { selectionCapture } from "../../packages/host/dist/pipeline/capture-selection.js";
@@ -17,7 +17,15 @@ const ok = value => ({ kind: "ok", value, diagnostics: [] });
 
 function requestFor(input) {
   return { limits: input.limits, targetModule: input.snapshot.source.input.packages.rootPackage, capabilityModules: [],
-    get selection() { return input.snapshot.selection; } };
+    get selection() { return input.snapshot.selection; }, get source() {
+      const snapshot = input.snapshot;
+      return { input: snapshot.source.input, entryPoint: snapshot.entryPoint, externalEntries: snapshot.contributions.externalEntries };
+    } };
+}
+
+function suppliedBy(input, declarations = []) {
+  return { declarations, get contributions() { return input.snapshot.contributions; },
+    get nativeFacts() { return input.snapshot.nativeFacts; }, get extensions() { return input.extensions; } };
 }
 
 test("the installed source module invokes only its actual named factory under its package and version", async () => {
@@ -154,7 +162,7 @@ test("the Host package prepares source and hands off only the completed selected
     const result = host.compilePreparedTarget(requestFor(inputs), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession(selected, compile) {
       events.push("open");
       try {
-        return compile({ prepareSource() { events.push("prepare"); return ok(inputs); },
+        return compile({ supplySource() { events.push("prepare"); return ok(suppliedBy(inputs)); },
           handoff(program, selectedOptions) {
             events.push("handoff");
             assert.equal(selectedOptions === selected.target.options, true);
@@ -243,10 +251,10 @@ test("target setup and prepared input capture spend one invocation budget in ord
     const result = host.compilePreparedTarget({ ...request, limits: { ...input.limits,
       dataflow: { ...input.limits.dataflow, [dimension]: maximum } } }, { package: request.targetModule, capabilityModules: [], withSession(_, compile) {
       opens += 1;
-      return compile({ prepareSource: () => ok({ get extensions() { assert.fail("Unadmitted inputs opened the checker table"); }, snapshot: { ...input.snapshot,
+      return compile({ supplySource: () => ok({ get extensions() { assert.fail("Unadmitted inputs opened the checker table"); },
         get contributions() { pulls += 1; return input.snapshot.contributions; },
         get nativeFacts() { assert.fail("Source input exhaustion reached native facts"); },
-      } }), handoff: () => assert.fail("No program may escape a partial input capture") });
+      }), handoff: () => assert.fail("No program may escape a partial input capture") });
     } });
     assert.equal(opens, expectedOpens);
     assert.equal(pulls, dimension === "maximumResultEntries" && expectedOpens === 1 ? 1 : 0);
@@ -273,12 +281,12 @@ test("the Host owns the same completed option values through a stack-safe handof
   const submittedSurfaces = [...selection.surfaceIds];
   const snapshot = { ...input.snapshot, selection: { ...selection, surfaceIds: submittedSurfaces, target: { ...selection.target, options } } };
   const result = host.compilePreparedTarget(requestFor({ ...input, snapshot }), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession: (captured, compile) => compile({
-    prepareSource() {
+    supplySource() {
       leaf[0] = "changed while opening the session";
       options.fields[0] = ["replaced", false];
       shared.fields.push(["extra", true]);
       submittedSurfaces.push("foreign");
-      return ok(input);
+      return ok(suppliedBy(input));
     },
     handoff(_, selected) {
       assert.equal(selected === captured.target.options, true);
@@ -307,13 +315,107 @@ test("the Host owns the same completed option values through a stack-safe handof
     get targetModule() { assert.fail("An invalid option must not ask for a resource-limit key."); },
   }, { get package() { assert.fail("Invalid options read the package."); }, withSession: () => assert.fail("The invalid selection opened a session.") });
   assert.deepEqual(denied.diagnostics, invalid.diagnostics);
-  const invalidFacts = host.compilePreparedTarget(requestFor(input), { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession: (_, compile) => compile({
-    prepareSource: () => ok({ get extensions() { assert.fail("Invalid native facts opened the checker table."); }, snapshot: { ...input.snapshot, nativeFacts: null,
-      get source() { assert.fail("An invalid native-facts record must not open the prepared source."); },
-    } }), handoff: () => assert.fail("Invalid native facts reached the emitter."),
+  const invalidFacts = host.compilePreparedTarget({ ...requestFor(input), source: {
+    externalEntries: input.snapshot.contributions.externalEntries,
+    get input() { assert.fail("An invalid native-facts record must not open the prepared source."); },
+  } }, { package: input.snapshot.source.input.packages.rootPackage, capabilityModules: [], withSession: (_, compile) => compile({
+    supplySource: () => ok({ declarations: [], contributions: input.snapshot.contributions, nativeFacts: null,
+      get extensions() { assert.fail("Invalid native facts opened the checker table."); },
+    }), handoff: () => assert.fail("Invalid native facts reached the emitter."),
   }) });
   assert.equal(invalidFacts.kind, "refused");
   assert.equal(invalidFacts.diagnostics[0].message, "Invalid project snapshot: configuration record.");
+});
+
+test("Host mounts only the selected package's declarations before preparing the captured project", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal",
+    "type Selected = PackFlag; export function echo(value: boolean): boolean { return value; }", ["echo"]);
+  const request = requestFor(input);
+  const artifacts = { artifacts: [], roots: [], contracts: [] };
+  let reads = 0;
+  const declaration = { fileName: "pack-flags.d.ts", get text() {
+    reads += 1;
+    return "type PackFlag = boolean;";
+  } };
+  let handoffs = 0;
+  function compile(declarations, captured = request) {
+    return host.compilePreparedTarget(captured, { package: request.targetModule, capabilityModules: [],
+      withSession: (_, use) => use({ supplySource: () => ok(suppliedBy(input, declarations)), handoff(program) {
+        handoffs += 1;
+        assert.ok(program.index.modules.some(row => row.package === request.targetModule &&
+          row.module === fixture.moduleOf(request.targetModule, declaration.fileName)));
+        return ok(artifacts);
+      } }) });
+  }
+  assert.deepEqual(compile([]).diagnostics.map(row => row.code.rendered), ["TS2304"]);
+  const accepted = compile([declaration]);
+  assert.equal(accepted.kind, "ok", accepted.diagnostics[0]?.message);
+  assert.equal(accepted.value === artifacts, true);
+  assert.equal(reads, 1);
+  assert.equal(handoffs, 1);
+  const duplicate = compile([declaration, { fileName: declaration.fileName,
+    get text() { assert.fail("A duplicate declaration reopened its text."); } }]);
+  assert.equal(duplicate.kind, "refused");
+  assert.match(duplicate.diagnostics[0].message, /target declaration would replace a captured file/u);
+  const escaping = compile([{ fileName: "../pack-flags.d.ts",
+    get text() { assert.fail("An escaping declaration reached its text."); } }]);
+  assert.equal(escaping.kind, "refused");
+  assert.match(escaping.diagnostics[0].message, /target declaration filename/u);
+  const project = request.source;
+  const reversed = { ...request, source: { ...project, input: { ...project.input,
+    packages: { ...project.input.packages, files: [...project.input.packages.files].reverse() } } } };
+  const invalid = compile([declaration], reversed);
+  assert.equal(invalid.kind, "refused");
+  assert.match(invalid.diagnostics[0].message, /files-order/u);
+  assert.equal(handoffs, 1);
+});
+
+test("target declaration mounting preserves the original paid prefix and never replaces captured files", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal");
+  const request = requestFor(input);
+  const project = request.source;
+  const owner = request.targetModule;
+  function mount(limits) {
+    const events = [];
+    const account = createAccount(limits);
+    const declarations = ["second", "first"].map(name => ({
+      get fileName() { events.push(`${name}/name`); return `${name}.d.ts`; },
+      get text() { events.push(`${name}/text`); return `type ${name} = boolean;`; },
+    }));
+    const capture = selectionCapture(account);
+    const result = capture.mount(project, owner, () => declarations);
+    return { result, events, capture, account };
+  }
+  const full = mount(input.limits.dataflow);
+  assert.equal(full.result.kind, "complete");
+  assert.deepEqual(full.events, ["second/name", "second/text", "first/name", "first/text"]);
+  assert.deepEqual(full.result.value.input.declarationModules.slice(-2),
+    [fixture.moduleOf(owner, "first.d.ts"), fixture.moduleOf(owner, "second.d.ts")]);
+  assert.deepEqual(project.input.declarationModules, []);
+  const spent = InvocationAccount.stateOf(full.account);
+  for (const [dimension, amount] of [["maximumWork", spent.work], ["maximumResultEntries", spent.entries]]) {
+    let previous = 0;
+    for (let maximum = 0; maximum < amount; maximum += 1) {
+      const limited = mount({ ...input.limits.dataflow, [dimension]: maximum });
+      assert.equal(limited.result.kind, "resource-limit", `${dimension}:${maximum}`);
+      assert.equal(limited.result === accountFailure(limited.account), true);
+      assert.ok(previous <= limited.events.length);
+      previous = limited.events.length;
+      assert.deepEqual(limited.events, full.events.slice(0, previous));
+      const retry = limited.capture.mount(project, owner, () => assert.fail("A resource stop opened the declaration list again."));
+      assert.equal(retry === limited.result, true);
+    }
+    assert.equal(mount({ ...input.limits.dataflow, [dimension]: amount }).result.kind, "complete");
+  }
+  const path = "/project/first.d.ts";
+  const captured = { ...project, input: { ...project.input, packages: { ...project.input.packages,
+    files: [...project.input.packages.files, { kind: "physical", path, realPath: path, text: "type first = number;" }] } } };
+  const crossed = selectionCapture(createAccount(input.limits.dataflow)).mount(captured, owner, () => [{ fileName: "first.d.ts",
+    get text() { assert.fail("The declaration would replace a physical input."); } }]);
+  assert.equal(crossed.kind, "refused");
+  assert.match(crossed.diagnostics[0].message, /target declaration would replace a captured file/u);
 });
 
 test("configuration capture pays both resource axes before pulling the next option or native fact", async () => {

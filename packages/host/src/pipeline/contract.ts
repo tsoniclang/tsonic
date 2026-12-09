@@ -10,6 +10,9 @@ import type { DataflowLimits } from "../dataflow/contract.js";
 import type { SummaryLimits } from "../summaries/contract.js";
 import type { MetadataLimits } from "../metadata/contract.js";
 import type { LowerMirLimits } from "../lower-mir/contract.js";
+import type { ModuleId, PackageId } from "../ids/contract.js";
+import type { SelectedNativeFacts } from "../ir-types/contract.js";
+import type { SourceExternalEntry, SourceProviderContributions } from "../snapshot/contract.js";
 
 export type { CheckerExtensions } from "../front/contract.js";
 
@@ -44,10 +47,28 @@ export interface SelectedHostRequest {
   readonly limits: CompilerLimits;
 }
 
-export interface SelectedHostSource {
-  readonly snapshot: ProjectSourceInputs<PreparedImportSource>;
+export interface CapturedTargetProject {
+  readonly input: SourcePreparationInput;
+  readonly entryPoint: ModuleId;
+  readonly externalEntries: readonly SourceExternalEntry[];
+}
+
+export interface TargetDeclarationFile {
+  readonly fileName: string;
+  readonly text: string;
+}
+
+export interface TargetSourceContributions {
+  readonly declarations: readonly TargetDeclarationFile[];
+  readonly contributions: SourceProviderContributions;
+  readonly nativeFacts: SelectedNativeFacts;
   readonly extensions: CheckerExtensions;
 }
+
+export type SelectedHostSource =
+  | { readonly kind: "prepared"; readonly snapshot: ProjectSourceInputs<PreparedImportSource>; readonly extensions: CheckerExtensions }
+  | { readonly kind: "captured"; readonly project: () => CapturedTargetProject; readonly owner: PackageId;
+      readonly supplied: TargetSourceContributions };
 
 export type WithSelectedHost = <Value>(request: SelectedHostRequest,
   selectionUnit: () => UnitRequest,
