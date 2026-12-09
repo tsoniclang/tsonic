@@ -736,7 +736,6 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     created: CreatedReturn | null, resultProducer: CompletionImage, application: AppliedSummary | null,
     boundary: ReadCallBoundary, entered: DriveHoldings,
     returnedInputs: readonly ReturnedOperand[] | null): DataflowResult<CurrentValues> => {
-    const resolve = (value: AppliedOriginsValue) => appliedOrigins(deps, values, value, admit, boundary, null);
     const destination = operation.destination;
     if (destination === null) return { kind: "complete", value: state };
     const fieldResult = (source: PlaceId | null): DataflowResult<ProjectedState> => {
@@ -752,7 +751,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const bound = projected.rebind(state.projected ?? null, destination, selected);
       if (bound.kind !== "complete") return bound;
       if (created !== null && application !== null && created.projected !== null)
-        return projected.apply(bound.value, destination, created, application, arena, "return", resolve);
+        return projected.apply(bound.value, destination, created, application, arena, "return",
+          value => appliedStoredOrigins(deps, operation, application, value, values, admit, boundary, prepared?.storedValue,
+            created, prepared?.unwinds?.get(block) ?? null));
       return projected.initialize(bound.value, operation, block, summary,
         () => application === null ? originsId(0) : appliedOrigins(deps, values, application.result, admit, boundary, resultProducer));
     };
@@ -1146,7 +1147,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               if (effects !== null) return outgoing;
             }
             let resultProducer = createdReturn?.producer ?? null;
-            if (resultProducer === null && result.value.received === null && destination !== null && result.value.value.result.callee.length !== 0) {
+            if (resultProducer === null && result.value.received === null && terminator.destination !== null && result.value.value.result.callee.length !== 0) {
               const held = immutable(terminator, point, selected, "return");
               if (held.kind !== "complete") return outgoing;
               resultProducer = held.value?.producer ?? null;
@@ -1188,7 +1189,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               const opened = projected.rebind(fields, held, createdUnwind.presentCreated ? "empty" : "unknown");
               if (opened.kind !== "complete") return outgoing;
               projection = projected.apply(opened.value, held, createdUnwind, result.value.value, arena, "unwind",
-                value => appliedOrigins(deps, values, value, admit, boundary, null));
+                value => appliedStoredOrigins(deps, terminator, application, value, values, admit, boundary, stored, createdReturn, createdUnwind));
             } else projection = place === null ? updated : projected?.rebind(fields, place, null);
             if (projection !== undefined && projection.kind !== "complete") return outgoing;
             const incoming = projection === undefined ? applied : keepFields(applied.value, projection.value);

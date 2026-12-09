@@ -3876,6 +3876,43 @@ test("module static reads use one actual cell per declaration and preserve the d
   assert.equal(written.initialization.points.some(point => point.kind === "need"), false);
 });
 
+test("two same-signature callable fields of a returned object keep their distinct initializers", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+class Box { flag:boolean=false; left:()=>boolean=()=>this.flag; right:()=>boolean=()=>!this.flag; }
+export function choose(flag:boolean):()=>boolean { const box=new Box(); if(flag) return box.left; return box.right; }`, ["choose"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...input.snapshot.nativeFacts, nativeCallableCreation: "allocated-reference" } } }));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";choose]"));
+  const [summary] = bodySummaries(summaries, body.instance);
+  const returned = summary.arena.origins[summary.result];
+  assert.equal(returned.kind, "complete");
+  assert.equal(returned.includesAbsence, false);
+  const fields = returned.producers.map(bound => {
+    const stored = summary.arena.producers[summary.arena.boundProducers[bound].producer];
+    assert.equal(stored.kind, "stored-call-value");
+    assert.equal(stored.created, false);
+    const call = body.mir.blocks[stored.block].terminator;
+    assert.equal(call.kind, "call");
+    assert.deepEqual(stored.at, call.tir);
+    const [initializer] = bodySummaries(summaries, stored.callee.execution.instance);
+    const content = initializer.contentsOnReturn.find(row => initializer.arena.origins[row.value].producers.includes(stored.source));
+    const role = initializer.arena.cells[content.target].role;
+    assert.equal(role.kind, "projected");
+    assert.equal(role.anchor.exit, "return");
+    const projection = initializer.arena.projections[role.path].projection;
+    const produced = initializer.arena.producers[initializer.arena.boundProducers[stored.source].producer];
+    assert.equal(produced.kind, "immutable-call-result");
+    assert.equal(produced.callee.definition, projection.member.decision.primary);
+    assert.equal(projection.member.decision.key.kind, "text");
+    return projection.member.decision.key.value;
+  });
+  assert.deepEqual(fields.toSorted(), ["left", "right"]);
+});
+
 test("string static writes bind the current cell without changing an earlier returned value", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const source = `let value:string = "initial";

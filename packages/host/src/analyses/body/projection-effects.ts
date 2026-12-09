@@ -34,7 +34,7 @@ type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 
-function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typeof valueKind> {
+export function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typeof valueKind> {
   return kind === "callable" || kind === "array-reference" ? "reference" : kind;
 }
 

@@ -27,7 +27,7 @@ import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { IncomingFieldExits, InitializedFields, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -1116,10 +1116,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const fieldFlow = localEffects === null || incomingReceiver === null && incomingFormals === null && incomingCaptures === null && !appliesCompletionFields && !hasFieldPlacements && (projections === null && !tracksAppliedFields && !hasHeldCalls
     || classAllocations === null && (createdReturns === null || objectValues === null) && projections?.caught !== true) ? null
     : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
-      const kind = valueKind(deps, storage);
+      const kind = fieldHolding(valueKind(deps, storage));
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      if (kind !== "primitive" && kind !== "reference" && kind !== "reference-optional") return { kind: "complete", value: null };
+      if (kind !== "primitive" && kind !== "primitive-optional" && kind !== "reference" && kind !== "reference-optional")
+        return { kind: "complete", value: null };
       const key = deps.initializerFieldKeyOf(account, field);
       if (key.kind !== "complete") return key;
       if (key.value === null) return bodyFrontier("An initialized field retains its actual checked key.");
@@ -1132,7 +1133,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } };
     }, localEffects.heldFieldPath, retainFieldEntry,
     storage => {
-      const kind = valueKind(deps, storage);
+      const kind = fieldHolding(valueKind(deps, storage));
       const stopped = accountFailure(account);
       return stopped ?? (kind === "reference" || kind === "reference-optional");
     });
@@ -1213,7 +1214,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
     : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
-      ...(hasHeldCalls || hasStringStatics ? { storedValue } : {}),
+      ...(hasHeldCalls || hasStringStatics || appliesCompletionFields ? { storedValue } : {}),
       ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
@@ -2207,7 +2208,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const opened = localFields.rebind(null, "carried", "unknown");
             if (opened.kind !== "complete") return opened;
             const appliedFields = localFields.apply(opened.value, "carried", createdUnwind, applied.value, arena, "unwind",
-              value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
+              value => appliedStoredOrigins(deps, terminator, applied.value, value, values.value, admitUnion, boundary,
+                storedValue, createdReturn, createdUnwind));
             if (appliedFields.kind !== "complete") return appliedFields;
             const payload = localFields.completed(appliedFields.value, "carried");
             if (payload.kind !== "complete") return payload;
