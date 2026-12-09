@@ -1,23 +1,38 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
+import type { DefId } from "../../ids/contract.js";
+import { decodeDefId } from "../../ids/index.js";
 import type { LogicalCell, LogicalCellRow, Summary } from "../../ir-facts/contract.js";
 import { staticDeclarationKey, staticInitializationCellOf } from "../../ir-facts/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
-import { valueKind } from "./values.js";
+import { staticValueKind } from "./values.js";
 
 export type StaticCalleeCells = (summary: Summary, source: number) => number | undefined;
+export type StaticEntryContents = "absence" | "string";
+
+export function staticStringHasIncomingValue(deps: BodyRoundDeps, input: BodyRoundInput, definition: DefId): boolean | DataflowStop {
+  if (input.tir.root.kind !== "SourceFile") return true;
+  const owner = input.tir.owner;
+  const work = chargeWork(deps.account, owner.length + definition.length);
+  if (work !== null) return work;
+  const current = decodeDefId(owner);
+  const storage = decodeDefId(definition);
+  if (current.kind !== "decoded" || storage.kind !== "decoded")
+    return bodyFrontier("Static contents retain the actual declaration and executing module owners.");
+  return storage.value.module !== current.value.module;
+}
 
 export interface StaticCallInventory {
   readonly additional: readonly LogicalCellRow[];
-  readonly absent: ReadonlySet<number>;
+  readonly entries: ReadonlyMap<number, StaticEntryContents>;
   readonly include: (summary: Summary) => DataflowStop | null;
   readonly cellOf: StaticCalleeCells;
   readonly slotOf: StaticCalleeCells;
 }
 
 export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, direct: readonly LogicalCellRow[], locationCaptureCount: number,
-  admit: (additional: number, absence: boolean) => DataflowStop | null,
+  admit: (additional: number, storage: "primitive" | "absence" | "string") => DataflowStop | null,
   observe: (role: LogicalCell) => void): DataflowResult<StaticCallInventory> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 7);
@@ -25,7 +40,7 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
   const byIdentity = new Map<string, LogicalCellRow>();
   const selected = new Map<Summary, ReadonlyMap<number, number>>();
   const additional: LogicalCellRow[] = [];
-  const absent = new Set<number>();
+  const entries = new Map<number, StaticEntryContents>();
   for (const row of direct) {
     const read = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (read !== null) return read;
@@ -66,18 +81,21 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
         const stopped = accountFailure(account);
         if (stopped !== null) return stopped;
         if (type === null) return bodyFrontier("An applied static cell needs its actual declared storage type.");
-        const kind = valueKind(deps, type);
+        const kind = staticValueKind(deps, type);
         const classified = accountFailure(account);
         if (classified !== null) return classified;
-        if (kind !== "primitive" && kind !== "absence")
+        if (kind !== "primitive" && kind !== "absence" && kind !== "string")
           return bodyFrontier("An applied static cell needs its actual incoming non-scalar value contents.");
-        const allocation = admit(additional.length + 1, absent.size !== 0 || kind === "absence")
-          ?? chargeResultEntries(account, kind === "absence" ? 6 : 5);
+        const incoming = kind === "string" ? staticStringHasIncomingValue(deps, input, declaration.definition) : false;
+        if (typeof incoming !== "boolean") return incoming;
+        const entry = kind === "absence" ? "absence" : incoming ? "string" : null;
+        const allocation = admit(additional.length + 1, kind)
+          ?? chargeResultEntries(account, entry === null ? 5 : 6);
         if (allocation !== null) return allocation;
         const position = direct.length + additional.length;
         actual = { id: locationCaptureCount + position, role: { kind: "static", declaration },
           occurrence: { kind: "declared", at: { kind: "node", node: source } } };
-        if (kind === "absence") absent.add(input.mir.locals.length + position);
+        if (entry !== null) entries.set(input.mir.locals.length + position, entry);
         byIdentity.set(key, actual);
         additional.push(actual);
       }
@@ -95,5 +113,5 @@ export function staticCallInventory(deps: BodyRoundDeps, input: BodyRoundInput, 
     const cell = cellOf(summary, source);
     return cell === undefined ? undefined : input.mir.locals.length + cell - locationCaptureCount;
   };
-  return { kind: "complete", value: { additional, absent, include, cellOf, slotOf } };
+  return { kind: "complete", value: { additional, entries, include, cellOf, slotOf } };
 }

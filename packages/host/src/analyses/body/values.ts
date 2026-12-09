@@ -280,7 +280,7 @@ function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProdu
   return absentSlots === null ? "scalar-product" : { absentSlots };
 }
 
-export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
+function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
   const read = (current: TyId) => {
     if (chargeWork(deps.account, 1) !== null) return null;
     const term = deps.typeOf(current);
@@ -314,8 +314,18 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
     return term.kind !== "array" && holding.value === "in-place" ? originFreeProduct(deps, selected.type, term, read) : null;
   }
   if (term.kind === "callable") return "callable";
-  return term.kind === "string" ? "reference"
+  return term.kind === "string" ? "string"
     : term.kind === "intrinsic" && term.intrinsic === "absence" ? "absence" : null;
+}
+
+export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
+  const kind = classifyValue(deps, type);
+  return kind === "string" ? "reference" : kind;
+}
+
+export function staticValueKind(deps: BodyRoundDeps, type: TyId): "primitive" | "primitive-optional" | "absence" | "string" | null {
+  const kind = classifyValue(deps, type);
+  return kind === "primitive" || kind === "primitive-optional" || kind === "absence" || kind === "string" ? kind : null;
 }
 
 export function joinOrigins(deps: BodyRoundDeps, values: ValueOrigins, left: OriginsId, right: OriginsId,

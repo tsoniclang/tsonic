@@ -1883,7 +1883,7 @@ test("an omitted reference formal is initialized by its real body, with no ficti
   ] } };
   const state = current.input.mir.locals.map(() => supplied.origins);
   assert.throws(() => callValueEffects(deps, current.input, operation, point, invented, pair.arena,
-    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), state, [], [], null, null, null,
     () => assert.fail("An omitted formal cannot request a projected value."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false),
     /actual provided argument/);
@@ -3672,7 +3672,7 @@ test("a module static destination is written only by a returning placed initiali
       const unrelatedLocal = { ...unchecked, places: unchecked.places.map(entry => entry !== place ? entry
         : { ...entry, base: { kind: "local", local: 0 } }) };
       assert.throws(() => invoke(createAccount(limits), unrelatedLocal), /static-cell association/);
-      const nonScalar = { ...observed.environment, typeOf: type => type === place.storage ? { kind: "string" }
+      const nonScalar = { ...observed.environment, typeOf: type => type === place.storage ? TABLE.terms[T.unknown]
         : observed.environment.typeOf(type) };
       assert.throws(() => analyzeBodyRound({ ...nonScalar, account: createAccount(limits), unit: member.unit, summaryOf: read },
         { ...member, suspensionEdges: [] }), /non-scalar static content and retention producer/);
@@ -3876,6 +3876,40 @@ test("module static reads use one actual cell per declaration and preserve the d
   assert.equal(written.initialization.points.some(point => point.kind === "need"), false);
 });
 
+test("string static writes bind the current cell without changing an earlier returned value", async () => {
+  const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
+  const source = `let value:string = "initial";
+function read():string { return value; }
+function change():void { value = "new"; }
+export function remember():string { const saved = read(); change(); return saved; }`;
+  const run = () => analyzeOptionalSource(source, {}, ["remember"]);
+  const { result, summaries } = await run();
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const body = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";remember]"));
+  const [summary] = bodySummaries(summaries, body.instance);
+  const [original] = summary.arena.origins[summary.result].producers;
+  const incoming = summary.arena.producers[summary.arena.boundProducers[original].producer];
+  assert.equal(incoming.kind, "cell-content");
+  assert.equal(incoming.phase, "entry");
+  const cell = summary.arena.cells[incoming.cell];
+  assert.equal(cell.role.kind, "static");
+  assert.match(cell.role.declaration.definition, /;value\]$/u);
+  const [write] = summary.contentsOnReturn;
+  assert.equal(write.target, cell.id);
+  const [changed] = summary.arena.origins[write.value].producers;
+  const stored = summary.arena.producers[summary.arena.boundProducers[changed].producer];
+  assert.equal(stored.kind, "stored-call-value");
+  assert.equal(body.mir.blocks[stored.block].terminator.kind, "call");
+  const [change] = bodySummaries(summaries, stored.callee.execution.instance);
+  const literal = change.arena.producers[change.arena.boundProducers[stored.source].producer];
+  assert.equal(literal.kind, "immutable-string");
+  assert.equal(literal.text, "new");
+  assert.deepEqual(await checkActualBodyRoundCuts(run, input => input.tir.owner.endsWith(";remember]")), [["Block", 0]]);
+  const { result: imported } = await analyzeOptionalSource("import { state } from './provider.js'; export const copy:string = state;",
+    { "provider.ts": 'export const state:string = "foreign";' });
+  assert.equal(imported.kind, "ok", imported.diagnostics[0]?.message);
+});
+
 test("called static reads bind the complete declaration identity and preserve the first resource stop", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { staticCallInventory } = await import("../../packages/host/dist/analyses/body/static-calls.js");
@@ -3943,7 +3977,7 @@ test("called static reads bind the complete declaration identity and preserve th
     staticTypeOf: () => absentType, typeOf: type => absent.value.index.types.terms[type],
   }).value;
   assert.equal(absentView.include(absentSummary), null);
-  assert.deepEqual([...absentView.absent], [actual.mir.locals.length]);
+  assert.deepEqual([...absentView.entries], [[actual.mir.locals.length, "absence"]]);
   assert.equal(absentView.additional.length, 1);
 
   const refused = { kind: "refused", diagnostics: [] };
@@ -3966,7 +4000,7 @@ test("called static reads bind the complete declaration identity and preserve th
   rejected({ ...borrowed, occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item",
     value: { ...borrowed.occurrence.at.node.value, owner: actual.tir.owner } } } } }, /same qualified declaration/);
   rejected(borrowed, /actual declared storage type/, { staticTypeOf: () => null });
-  rejected(borrowed, /actual incoming non-scalar/, { typeOf: () => ({ kind: "string" }) });
+  rejected(borrowed, /actual incoming non-scalar/, { staticTypeOf: () => T.unknown, typeOf: type => TABLE.terms[type] });
   assert.throws(() => run(createAccount(limits), () => null, [{ ...borrowed, role: { kind: "detached" } }]), /only its actual static cells/);
   const crossedDirect = { ...borrowed, occurrence: { kind: "declared", at: { kind: "node", node: { kind: "item",
     value: { ...borrowed.occurrence.at.node.value, node: borrowed.occurrence.at.node.value.node + 1 } } } } };
@@ -4395,7 +4429,7 @@ test("primitive applied-write admission retains precise value, location and orig
   const write = { target, value: empty };
   const bindings = [{ kind: "cell", index: 0 }];
   const run = (rows = [write], mappedCells = bindings, overrides = {}) => callWrites({ ...caller.deps,
-    account: createAccount(limits), ...overrides }, call, mappedCells, summary.writes, rows);
+    account: createAccount(limits), ...overrides }, call, mappedCells, summary.writes, rows, summary);
   assert.equal(run(), null);
   assert.deepEqual(primitiveExitLocals({ ...caller.deps, account: createAccount(limits) }, caller.input, call, summary, "unwind"),
     { kind: "complete", value: [] });
@@ -4430,7 +4464,7 @@ test("primitive applied-write admission retains precise value, location and orig
       if (result === null) { complete = true; break; }
       assert.equal(result, accountFailure(account));
       const unread = new Proxy([], { get() { assert.fail("No write-vector read after original stop."); } });
-      assert.equal(callWrites({ ...caller.deps, account }, call, unread, unread, unread), result);
+      assert.equal(callWrites({ ...caller.deps, account }, call, unread, unread, unread, unread), result);
     }
     assert.equal(complete, true);
   }
@@ -5595,7 +5629,7 @@ test("a finite applied exit joins aliased writes and keeps the old contents of e
       assert.equal(bound.kind, "complete");
       const state = { origins: initial, contents: new Set() };
       const transfer = (account, kind = exit, values = valuesOf()) =>
-        applyExitContents({ account }, call, bound.value, slots, kind, state, values, () => null, null, noCallBoundary, null);
+        applyExitContents({ account }, call, bound.value, slots, kind, state, values, () => null, null, noCallBoundary, null, null, undefined, null, null);
       const account = createAccount(limits);
       const values = valuesOf();
       const output = transfer(account, exit, values);
@@ -5797,7 +5831,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
   const { current, pair, operation, point, summary, state, initial } = referenceRound("body-round.reference-boundaries");
   const invoke = (changed = operation, answer = summary, overrides = {}) => callValueEffects({ ...current.deps,
     account: createAccount(limits), ...overrides }, current.input, changed, point, answer, pair.arena,
-    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    operand => operandOrigins(current.input, [], state, operand, null, null, null, null), state, [], [], null, null, null,
     () => assert.fail("The selected reference formal has no projected producer."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false);
   assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [] } }),
@@ -6055,7 +6089,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   checkFormalFieldRequirements(effects, 7, 1);
   const { configurationCost } = await import("./fixtures/configuration-cost.mjs");
   const { work: configurationWork, entries: configurationRecords } = configurationCost(input);
-  assert.deepEqual([configurationWork, configurationRecords], [1003, 100]);
+  const iterationSelectionWork = 1 + input.snapshot.nativeFacts.arrayIteration.length;
+  assert.deepEqual([configurationWork, configurationRecords], [1003 + iterationSelectionWork, 100]);
   const maximumWork = 27084 + configurationWork;
   const maximumRecords = 5905 + configurationRecords;
   const result = bounded(maximumWork, maximumRecords);
@@ -6415,7 +6450,7 @@ test("Origins rows are interned by complete payload within their actual arena, n
   const actual = indexedOrigins(current, [...rows]);
   const count = actual.rows.length;
   const repeated = callValueEffects({ ...current.deps, account: createAccount(limits) }, current.input, operation,
-    point, summary, pair.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null, null), [], null, null, null,
+    point, summary, pair.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null, null), state, [], [], null, null, null,
     () => assert.fail("The repeated call has only its direct reference argument."), null, null, () => ({ kind: "complete", value: null }),
     null, () => assert.fail("No factory was selected."), false);
   assert.equal(repeated.kind, "complete");

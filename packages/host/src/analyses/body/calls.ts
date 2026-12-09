@@ -40,10 +40,13 @@ export type ReadAppliedValue<State> = (state: State, call: Call, summary: Summar
 export type ResolveIncoming = (actual: OriginsId | DataflowStop, place: PlaceId | null) => OriginsId | DataflowStop;
 type HeldArgument = { readonly kind: "omitted" } | { readonly kind: "provided"; readonly origins: OriginsId; readonly place: PlaceId | null };
 
-export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state: State, call: Call, summary: Summary, producer: Producer | undefined,
+export function bindIncomingValue<State>(deps: BodyRoundDeps, project: ReadAppliedValue<State>, state: State, call: Call, summary: Summary, producer: Producer | undefined,
   captures: readonly CallCaptureTransport[], readCapture: (place: PlaceId) => OriginsId | DataflowStop,
   readParameter: (index: number, resolve: ResolveIncoming) => OriginsId | DataflowStop,
-  receiver: OriginsId | null, receiverPlace: PlaceId | null): OriginsId | DataflowStop {
+  receiver: OriginsId | null, receiverPlace: PlaceId | null, statics: StaticCalleeCells | null, cells: readonly number[],
+  origins: readonly OriginsId[]): OriginsId | DataflowStop {
+  if (producer?.kind === "cell-content" && producer.phase === "entry" && producer.path === null)
+    return incomingStaticValue(deps, call, summary, producer.cell, statics, cells, origins);
   if (producer?.kind !== "capture" && producer?.kind !== "parameter" && producer?.kind !== "receiver")
     return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
   const resolve: ResolveIncoming = (actual, place) => typeof actual !== "number" || producer.path === null
@@ -59,6 +62,17 @@ export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state
   if (producer.kind === "receiver" && hasPhysicalReceiver(call))
     return resolve(receiver ?? frontier(call, "An incoming receiver requires the actual construction reference."), receiverPlace);
   return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
+}
+
+function incomingStaticValue(deps: BodyRoundDeps, call: Call, summary: Summary, source: number, statics: StaticCalleeCells | null,
+  cells: readonly number[], origins: readonly OriginsId[]): OriginsId | DataflowStop {
+  const work = chargeWork(deps.account, 4);
+  if (work !== null) return work;
+  const declared = summary.arena.cells[source];
+  const mapped = declared?.id === source && declared.role.kind === "static" ? statics?.(summary, source) : undefined;
+  const caller = mapped === undefined ? undefined : cells[mapped];
+  const actual = caller === undefined ? undefined : origins[caller];
+  return actual ?? frontier(call, "An incoming static value requires the actual caller's contents of the qualified cell.");
 }
 
 export interface CallError {
@@ -646,9 +660,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       || completed?.projected?.get(result.source.cell) !== result.cell.same.cell)
       return frontier(operation, "An applied completion cell requires its actual projected binding on that exit.");
   }
-  const written = callWrites(deps, operation, cells, summary.writes, value.writes)
-    ?? callWrites(deps, operation, cells, summary.contentsOnReturn, value.contentsOnReturn, "return")
-    ?? callWrites(deps, operation, cells, summary.contentsOnUnwind, value.contentsOnUnwind, "unwind");
+  const written = callWrites(deps, operation, cells, summary.writes, value.writes, summary)
+    ?? callWrites(deps, operation, cells, summary.contentsOnReturn, value.contentsOnReturn, summary, "return")
+    ?? callWrites(deps, operation, cells, summary.contentsOnUnwind, value.contentsOnUnwind, summary, "unwind");
   if (written !== null) return written;
   for (let index = 0; index < value.subjects.length; index += 1) {
     const work = chargeWork(deps.account, 1);
@@ -657,6 +671,12 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
       message: "Canonical application retains every actual source bound subject." });
     const producer = summary.arena.producers[bound.producer];
     if (calleeValueRole(summary, producer) !== null && value.subjects[index]?.kind === "callee") continue;
+    if (producer?.kind === "cell-content") {
+      const read = chargeWork(deps.account, 1);
+      if (read !== null) return read;
+      if (producer.phase === "entry" && producer.path === null && cells[producer.cell]?.kind === "cell"
+        && value.subjects[index]?.kind === "caller") continue;
+    }
     if (producer === undefined || producer.kind !== "parameter" && producer.kind !== "capture"
       && !(producer.kind === "receiver" && hasPhysicalReceiver(operation)
         && operation.receiver !== null)
@@ -903,7 +923,7 @@ export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirT
 
 export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, summary: Summary,
-  arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
+  arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop, current: readonly OriginsId[], cellSlots: readonly number[],
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
   createdUnwind: CreatedCompletion<"unwind"> | null,
@@ -1020,7 +1040,8 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
       hasFactorySubject ||= role === "handle";
       continue;
     }
-    const actual = bindIncomingValue(project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins, receiver, receiverPlace);
+    const actual = bindIncomingValue(deps, project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins,
+      receiver, receiverPlace, statics, cellSlots, current);
     if (typeof actual !== "number") return actual;
     entries.push({ formal: bound.id, actual });
   }

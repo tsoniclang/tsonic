@@ -35,12 +35,12 @@ import { formedInputs } from "./formed-fields.js";
 import { exposedLocals } from "./held-aliases.js";
 import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
-import { staticCallInventory } from "./static-calls.js";
-import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { staticCallInventory, staticStringHasIncomingValue } from "./static-calls.js";
+import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./values.js";
-import { applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
+import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { awaitedExitAssigned, callExitAssigned, cellMustAtExit, creditAssigned, initializationError, recordHandleCompletions, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { FormedHandle, PlacedInitializationRead, UninitializedRead } from "./initialization.js";
 import { collectCellWrites, recordCellWrite } from "./writes.js";
@@ -417,7 +417,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     localViewSlots = slots.value;
   }
   let statics: StaticCells | null = null;
-  let staticAbsence: Set<number> | null = null;
+  let staticEntries: Map<number, StaticEntryContents> | null = null;
+  let hasStringStatics = false;
   if (staticPlaces !== null) {
     const source = requirePresent(preparedSource ?? undefined, { owner: "analyses/body", query: null, origin: tir.root.origin,
       message: "Selected static places require their actual source occurrences." });
@@ -427,20 +428,29 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const place of staticPlaces) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
-      const kind = valueKind(deps, place.storage);
+      const kind = staticValueKind(deps, place.storage);
       const stop = accountFailure(account);
       if (stop !== null) return stop;
-      if (kind !== "primitive" && kind !== "primitive-optional" && kind !== "absence")
+      if (kind === null)
         return bodyFrontier("BodyAnalysis requires the actual selected non-scalar static content and retention producer.");
       if (kind === "primitive-optional" && statics.external.has(place.id))
         return bodyFrontier("An optional static read requires its actual incoming value contents.");
-      if (kind === "absence") {
-        const retain = chargeResultEntries(account, staticAbsence === null ? 2 : 1);
+      hasStringStatics ||= kind === "string";
+      let incoming = false;
+      if (kind === "string" && statics.external.has(place.id)) {
+        if (place.base.kind !== "static") return bodyFrontier("An incoming string cell retains its actual declaration.");
+        const selected = staticStringHasIncomingValue(deps, input, place.base.definition);
+        if (typeof selected !== "boolean") return selected;
+        incoming = selected;
+      }
+      const entry = kind === "absence" ? "absence" : incoming ? "string" : null;
+      if (entry !== null) {
+        const retain = chargeResultEntries(account, staticEntries === null ? 2 : 1);
         if (retain !== null) return retain;
         const slot = rootSlot(mir, place.id, statics.slots);
-        staticAbsence ??= new Set();
-        staticAbsence.add(slot);
-        hasAbsence = true;
+        staticEntries ??= new Map();
+        staticEntries.set(slot, entry);
+        hasAbsence ||= entry === "absence";
       }
     }
   }
@@ -633,8 +643,15 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (summary.arena.cells.length === 0) return null;
     if (imported.value === null) {
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
-        (additional, absence) => bounded("maximumRelationalRecordsPerBody",
-          baseRecords + directStatics.length + additional + (hasAbsence || absence ? 1 : 0)),
+        (additional, storage) => {
+          const stop = bounded("maximumRelationalRecordsPerBody",
+            baseRecords + directStatics.length + additional + (hasAbsence || storage === "absence" ? 1 : 0));
+          if (stop === null) {
+            hasAbsence ||= storage === "absence";
+            hasStringStatics ||= storage === "string";
+          }
+          return stop;
+        },
         role => { hasHeldCalls ||= role.kind === "projected" && role.anchor.kind === "held"; });
       if (inventory.kind !== "complete") return inventory;
       imported.value = inventory.value;
@@ -647,7 +664,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const calledStatics = imported.value?.additional ?? [];
   const staticCount = directStatics.length + calledStatics.length;
   const staticCallees = imported.value?.cellOf ?? null;
-  hasAbsence ||= (imported.value?.absent.size ?? 0) !== 0;
   const producers: Producer[] = [];
   if (hasReceiver) {
     const receiverWork = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
@@ -666,8 +682,27 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     ?? chargeResultEntries(account, localOrigins.length + staticCount * 5 + staticCaptureCount);
   if (initialWork !== null) return initialWork;
   const boundarySlots: number[] = [];
+  let incomingRecords = 0;
   for (let position = 0; position < staticCount; position += 1) {
-    localOrigins.push(staticAbsence?.has(localOrigins.length) === true || imported.value?.absent.has(localOrigins.length) === true ? absent : empty);
+    const slot = localOrigins.length;
+    const entry = staticEntries?.get(slot) ?? imported.value?.entries.get(slot);
+    if (entry !== "string" || !effectsReady) {
+      localOrigins.push(entry === "absence" ? absent : empty);
+      continue;
+    }
+    const retained = bounded("maximumRelationalRecordsPerBody", 3, baseRecords + staticCount + incomingRecords + (hasAbsence ? 1 : 0))
+      ?? bounded("maximumRelationalReferencesPerBody", 3, contextReferences) ?? bounded("maximumOriginAlternatives", 1)
+      ?? chargeWork(account, 1) ?? chargeResultEntries(account, 5);
+    if (retained !== null) return retained;
+    incomingRecords += 3;
+    contextReferences += 3;
+    const producer = producerId(producers.length);
+    const bound = boundProducerId(boundProducers.length);
+    const origins = originsId(originRows.length);
+    producers.push({ id: producer, path: null, kind: "cell-content", cell: locationCaptureCount + position, phase: "entry" });
+    boundProducers.push({ id: bound, producer, bindings: mir.bindings.bindings, context: valueContextId(0) });
+    originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
+    localOrigins.push(origins);
   }
   const staticCell = (slot: number): number | null => slot < mir.locals.length ? null : locationCaptureCount + slot - mir.locals.length;
   const initialOrigins = [...localOrigins];
@@ -1169,7 +1204,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     else entries.set(source.producer, bound);
     return bound;
   };
-  const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || createdUnwinds !== null
+  const hasPreparedOrigins = arrays !== null || createdReturns !== null || hasHeldCalls || hasStringStatics || createdUnwinds !== null
     || suspensions !== null || immutableOperations !== null || formedHandles !== null || solved.value.nativeAggregateWrites !== null;
   const referenceProof = hasPreparedOrigins ? chargeResultEntries(account, 1) : null;
   if (referenceProof !== null) return referenceProof;
@@ -1177,7 +1212,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const escaped = tracksDrives && localFields === null ? exposedLocals(mir, account) : null;
   if (escaped !== null && escaped.kind !== "complete") return escaped;
   const preparedReferenceOrigins = !hasPreparedOrigins ? null
-    : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath, storedValue } : {}),
+    : { arrayStages: arrays, returns: createdReturns, immutableOperations, formedHandles, ...(hasHeldCalls ? { heldPath } : {}),
+      ...(hasHeldCalls || hasStringStatics ? { storedValue } : {}),
       ...(solved.value.nativeAggregateWrites === null ? {} : { nativeAggregateWrites: solved.value.nativeAggregateWrites }),
       ...(createdUnwinds === null ? {} : { unwinds: createdUnwinds }), ...(suspensions === null ? {} : { suspensions }),
       ...(tracksDrives ? { driveExposures: localFields?.exposed ?? escaped?.value ?? null } : {}) };
@@ -1973,8 +2009,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           hasFactorySubject ||= role === "handle";
           continue;
         }
-        const actual = bindIncomingValue(projectAppliedValue, currentFields, terminator, summary, producer, callCaptures, captureOrigins,
-          parameterOrigins, receiver, receiverPlace);
+        const actual = bindIncomingValue(deps, projectAppliedValue, currentFields, terminator, summary, producer, callCaptures, captureOrigins,
+          parameterOrigins, receiver, receiverPlace, staticCallees, cellLocals, currentOrigins);
         if (typeof actual !== "number") return actual;
         entryBindings.push({ formal: bound.id, actual });
       }
@@ -2191,7 +2227,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         unwindAssigned = initialized.value;
         if (flow !== null && cellLocals.length !== 0) {
           const contents = applyExitContents(deps, terminator, applied.value, cellLocals, "unwind", flow.value.exit[block.id], values.value,
-            admitUnion, null, boundary, thrownProducer, arena);
+            admitUnion, null, boundary, thrownProducer, arena, preparedReferenceOrigins?.storedValue, createdReturn, createdUnwind);
           if (contents.kind !== "complete") return contents;
           const collected = collectExitContents(deps, contents.value.origins, localOrigins, contents.value.contents,
             cellLocals, boundarySlots.length, unwindContents, values.value, admitUnion);
@@ -2204,7 +2240,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const target = write.target.targets[0];
-        const value = appliedOrigins(deps, values.value, write.value, admitUnion, boundary, null);
+        const value = appliedStoredOrigins(deps, terminator, applied.value, write.value, values.value, admitUnion, boundary,
+          preparedReferenceOrigins?.storedValue, createdReturn, createdUnwind);
         if (typeof value !== "number") return value;
         const previous = cellWrites.get(target.cell);
         const joined = previous === undefined ? value : joinOrigins(deps, values.value, previous, value, admitUnion);

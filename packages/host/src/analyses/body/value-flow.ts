@@ -59,6 +59,15 @@ type MapHeldPath = (call: Call, summary: Summary, root: IncomingValue, path: Pro
 export type ReadStoredValue = (call: Call, application: AppliedSummary, value: AppliedProducerValue,
   returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null) => BoundProducerId | DataflowStop;
 
+export function appliedStoredOrigins(deps: BodyRoundDeps, call: Call, application: AppliedSummary, value: AppliedOriginsValue,
+  values: ValueOrigins, admit: AdmitOrigins, boundary: ReadCallBoundary, stored: ReadStoredValue | undefined,
+  returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null): OriginsId | DataflowStop {
+  if (value.callee.length === 0 || stored === undefined) return appliedOrigins(deps, values, value, admit, boundary, null);
+  const keep = chargeResultEntries(deps.account, 1);
+  if (keep !== null) return keep;
+  return appliedOrigins(deps, values, value, admit, boundary, producer => stored(call, application, producer, returned, thrown));
+}
+
 export function applyHeldExit(deps: BodyRoundDeps, operation: Call, application: AppliedSummary, exit: "return" | "unwind",
   state: ProjectedState, projected: ProjectedFields, arena: RelationalArena, locals: readonly OriginsId[],
   captures: readonly CallCaptureTransport[], pathOf: MapHeldPath, values: ValueOrigins, admit: AdmitOrigins, boundary: ReadCallBoundary,
@@ -231,7 +240,8 @@ export function applyExitContents(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, application: AppliedSummary, cellSlots: readonly number[],
   kind: "return" | "unwind", state: ValueState | undefined, values: ValueOrigins, admit: AdmitOrigins,
   destination: { readonly local: number; readonly tracked: boolean } | null, readBoundary: ReadCallBoundary,
-  created: CompletionImage, caller: RelationalArena | null = null): DataflowResult<CurrentValues> {
+  created: CompletionImage, caller: RelationalArena | null, readStored: ReadStoredValue | undefined,
+  returned: CreatedReturn | null, thrown: CreatedCompletion<"unwind"> | null): DataflowResult<CurrentValues> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (setup !== null) return setup;
   const origins = requirePresent(state?.origins, { owner: "analyses/body", query: null, origin: operation.origin,
@@ -287,7 +297,7 @@ export function applyExitContents(deps: BodyRoundDeps,
       const local = requirePresent(callerLocal, { owner: "analyses/body", query: null, origin: operation.origin,
         message: "An applied finite content retains its actual caller slot." });
       if (offered === undefined) {
-        const value = appliedOrigins(deps, values, row.value, admit, readBoundary, null);
+        const value = appliedStoredOrigins(deps, operation, application, row.value, values, admit, readBoundary, readStored, returned, thrown);
         if (typeof value !== "number") return value;
         offered = value;
       }
@@ -1106,7 +1116,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           owner: "analyses/body", query: null, origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." });
         const result = callValueEffects(deps, input, terminator, point, selected,
           arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
-          boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,
+          state.origins, cellSlots, boundCaptures, staticCallees, objectValues, createdReturn, project, state.projected ?? null, createdUnwind, immutable,
           state.drives ?? null, receive, prepared?.driveExposures !== undefined);
         if (result.kind !== "complete") return outgoing;
         const aggregateWrites = prepared?.nativeAggregateWrites;
@@ -1145,7 +1155,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const held = heldAtExit("return");
             if (held.kind !== "complete") return outgoing;
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", beforeResult, values, admit,
-              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, image, arena);
+              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, image, arena, stored, createdReturn, createdUnwind);
             if (applied.kind !== "complete") return outgoing;
             const opened = keepFields(applied.value, held.value);
             if (opened.kind !== "complete") return outgoing;
@@ -1167,7 +1177,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               thrownProducer = held.value?.producer ?? null;
             }
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", beforeResult, values, admit,
-              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, thrownProducer, arena);
+              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, thrownProducer, arena, stored, createdReturn, createdUnwind);
             if (applied.kind !== "complete") return outgoing;
             const updated = heldAtExit("unwind");
             if (updated.kind !== "complete") return outgoing;
