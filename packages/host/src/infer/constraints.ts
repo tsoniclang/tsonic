@@ -820,7 +820,7 @@ function originalRefusal(deps: InferenceInputs, fact: Extract<CapturedFact<unkno
 
 function resolvedValueName(deps: InferenceInputs, resolution: HirResolution): HirResolution {
   if (resolution.kind !== "binding") return resolution;
-  const answer = resolveModuleBinding(deps, resolution.occurrence).target;
+  const answer = resolveModuleBinding(deps, resolution.occurrence, "value").target;
   return answer.kind === "available" ? answer.value : answer;
 }
 
@@ -845,7 +845,7 @@ function authoredExecutableFamily(deps: InferenceInputs, node: CallExpression<Ch
   const callee = unparenthesizedExpression<CheckedPhase>(node.expression);
   if (callee.kind !== "Identifier" || callee.tsonic.role !== "value") return null;
   const checked = callee.tsonic.resolution;
-  const resolved = checked.kind === "binding" ? resolveAdmittedModuleBinding(deps, checked.occurrence, admit) : null;
+  const resolved = checked.kind === "binding" ? resolveAdmittedModuleBinding(deps, checked.occurrence, "value", admit) : null;
   if (resolved?.kind === "resource-stop") return resolved.stop;
   const target = resolved === null ? checked : resolved.value.target.kind === "available" ? resolved.value.target.value : null;
   if (target?.kind !== "declarations") return null;

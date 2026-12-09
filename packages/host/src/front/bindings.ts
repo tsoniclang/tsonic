@@ -3,7 +3,8 @@ import type { CheckerDiagnosticRef } from "../diag/contract.js";
 import type { DefId, RawComponentId, SourceNodeRef } from "../ids/contract.js";
 import { decodeBodyId, decodeDefId, encodeDefId } from "../ids/index.js";
 import type { HirBindingTarget, HirExportTarget, HirModuleBinding, HirModuleExport, CapturedFact } from "../ir-hir/contract.js";
-import type { MemberKey, MemberOrigin } from "../ir-types/contract.js";
+import type { MemberKey, MemberOrigin, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { LowerDeps, ModuleExports, ModuleSourceOccurrence, RawBindingTarget, RawFact, RawMemberKey, RawMemberOrigin, RawModule, RawNodeRef } from "./contract.js";
 import { isModuleBindingKind } from "../ir-hir/index.js";
 import { captureCheckerNumber } from "./literals.js";
@@ -137,7 +138,7 @@ export function lowerBindingFact(context: MemberKeyLowering, raw: RawFact<RawBin
   return target.kind === "complete" ? { kind: "complete", value: { kind: "available", value: target.value } } : target;
 }
 
-export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<ModuleExports> {
+export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<ModuleExports> | TypePublicationStop {
   const context: MemberKeyLowering = { deps, raw, checkerNumberBits: null, query: "lowerModuleExports" };
   const entries: HirModuleExport[] = [];
   const ordered = raw.exports.slice().sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
@@ -164,7 +165,27 @@ export function lowerBindings(deps: LowerDeps, raw: RawModule): LiteralResult<Mo
       return fail("Each binding occurrence must have one owning raw module row.");
     seen.add(binding.binding.node);
     const occurrence = bindingOccurrence(deps, binding.binding) ?? fail("A captured binding must have a genuine ready source owner and syntax occurrence.");
-    const target = lowerBindingFact(context, binding.target);
+    const rawTarget = binding.target;
+    if (rawTarget.kind === "declaration-meanings") {
+      const fields = admitTypePublicationStep(deps.typeWork, 4, 2);
+      if (fields !== null) return fields;
+      const read = (references: readonly RawNodeRef[]) => {
+        const reserve = admitTypePublicationStep(deps.typeWork, 1 + references.length, 2);
+        if (reserve !== null) return reserve;
+        const target = declarations(deps, references);
+        if (target.kind !== "declarations") return fail("Separate declaration meanings cannot replace the actual nearest binding.");
+        return target;
+      };
+      const allTarget = read(rawTarget.declarations);
+      if (allTarget.kind !== "declarations") return allTarget;
+      const typeTarget = read(rawTarget.typeDeclarations);
+      if (typeTarget.kind !== "declarations") return typeTarget;
+      const valueTarget = read(rawTarget.valueDeclarations);
+      if (valueTarget.kind !== "declarations") return valueTarget;
+      bindings.push({ occurrence, target: { kind: "declaration-meanings", all: allTarget, type: typeTarget, value: valueTarget } });
+      continue;
+    }
+    const target = lowerBindingFact(context, rawTarget);
     if (target.kind !== "complete") return target;
     bindings.push({ occurrence, target: target.value });
   }

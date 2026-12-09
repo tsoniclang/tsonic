@@ -706,12 +706,7 @@ test("an unused nearest row is indexed but no unavailable semantic target is for
   assert.equal(reads, 0);
 });
 
-test("genuine multi-module source imports retain all nearest alias edges before grouping inferred producers", () => {
-  const actual = fixture.checkedModulesOf({
-    "producer.ts": "export function right(x:number) {return x;}\n",
-    "barrel.ts": 'export {right as renamed} from "./producer.js";\n',
-    "reader.ts": 'import {renamed as local} from "./barrel.js"; export function left(x:number):number {return local(x);}\n',
-  });
+function groupModules(actual) {
   const items = new Map();
   const bodies = new Map();
   const modules = [];
@@ -722,21 +717,78 @@ test("genuine multi-module source imports retain all nearest alias edges before 
     for (const item of module.items) items.set(item.definition, nodes[item.node]);
     for (const body of module.bodies) bodies.set(body.body, body);
   }
-  const result = infer.groupsOf({ structuralCuts: checkedSourceViews(modules).structuralCuts, bindings: actual.modules.map(module => module.bindings),
+  const source = checkedSourceViews(modules);
+  const bind = graph => infer.groupsOf({ structuralCuts: source.structuralCuts, bindings: actual.modules.map(module => module.bindings),
     hirBody: body => bodies.get(body) ?? assert.fail("actual cross-module body required"),
-    itemOf: definition => items.get(definition) ?? assert.fail("actual cross-module item required"), graph: AMPLE }, [...bodies.keys()]);
+    itemOf: definition => items.get(definition) ?? assert.fail("actual cross-module item required"), graph }, [...bodies.keys()]);
+  const result = bind(AMPLE);
   assert.equal(result.kind, "ok");
+  return { bind, result, ownerGroup: definition => result.value.findIndex(group => group.bodies.some(body => bodies.get(body).owner === definition)) };
+}
+
+test("genuine multi-module source imports retain all nearest alias edges before grouping inferred producers", () => {
+  const actual = fixture.checkedModulesOf({
+    "producer.ts": "export function right(x:number) {return x;}\n",
+    "barrel.ts": 'export {right as renamed} from "./producer.js";\n',
+    "reader.ts": 'import {renamed as local} from "./barrel.js"; export function left(x:number):number {return local(x);}\n',
+  });
+  const { ownerGroup } = groupModules(actual);
   const producer = actual.modules[0].tree.statements.nodes.find(node => node.kind === "FunctionDeclaration").tsonic.definition;
   const readerModule = actual.modules[2];
   const reader = readerModule.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration").tsonic.definition;
-  const ownerGroup = definition => result.value.findIndex(group => group.bodies.some(body => bodies.get(body).owner === definition));
   assert.equal(ownerGroup(producer) < ownerGroup(reader), true);
   const name = fixture.hir.indexSyntaxTree(readerModule.tree).find(node => node.kind === "Identifier" && node.text === "local" && node.tsonic.role === "value");
   assert.equal(name.tsonic.resolution.kind, "binding");
   const projection = fixture.hir.resolveModuleBinding(fixture.hir.createModuleBindingViews(actual.modules.map(module => module.bindings)),
-    name.tsonic.resolution.occurrence);
+    name.tsonic.resolution.occurrence, "value");
   assert.deepEqual(projection.target, { kind: "available", value: { kind: "declarations", definitions: [producer] } });
   assert.equal(projection.aliases.length, 2);
+});
+
+test("a shared imported name groups bare types separately from value reads and typeof", () => {
+  const actual = fixture.checkedModulesOf({
+    "a-reader.ts": `import { Signal } from "./z-producer.js";
+      export function onlyType(flag: boolean): boolean { const value: Signal = flag; return value; }
+      export function queryType(flag: boolean): boolean { const value: typeof Signal = flag; return value; }
+      export function valueRead(): boolean { return Signal; }`,
+    "z-producer.ts": `export type Signal = boolean;
+      function source(value: boolean): boolean { return value; }
+      export const Signal = source(true);`,
+  });
+  const moduleOf = name => actual.modules.find(module => module.module === fixture.moduleOf(fixture.packageOf("/project"), `src/${name}`));
+  const reader = moduleOf("a-reader.ts");
+  const readers = reader.tree.statements.nodes.filter(node => node.kind === "FunctionDeclaration");
+  const [binding] = reader.bindings;
+  const target = binding.target;
+  assert.equal(target.kind, "declaration-meanings");
+  let reads = 0;
+  Object.defineProperty(binding, "target", { get: () => { reads += 1; return target; } });
+  const { ownerGroup, bind, result } = groupModules(actual);
+  assert.equal(reads, 1);
+  const value = fixture.hir.indexSyntaxTree(moduleOf("z-producer.ts").tree)
+    .find(node => node.kind === "VariableDeclaration" && node.name.text === "Signal");
+  const producer = ownerGroup(value.tsonic.declaration.definition);
+  assert.notEqual(producer, -1);
+  assert.equal(ownerGroup(readers[0].tsonic.definition) < producer, true);
+  assert.equal(ownerGroup(readers[1].tsonic.definition) > producer, true);
+  assert.equal(ownerGroup(readers[2].tsonic.definition) > producer, true);
+  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+    let complete = false;
+    for (let maximum = 0; maximum < 8192; maximum += 1) {
+      reads = 0;
+      const outcome = bind({ ...AMPLE, [dimension]: maximum });
+      assert.equal(reads <= 1, true);
+      if (outcome.kind === "ok") {
+        assert.deepEqual(outcome, result);
+        complete = true;
+        break;
+      }
+      assert.equal("value" in outcome, false);
+      assert.equal(outcome.diagnostics.length, 1);
+      assert.equal(outcome.diagnostics[0].arguments.some(argument => argument.kind === "number" && argument.value === maximum), true);
+    }
+    assert.equal(complete, true, dimension);
+  }
 });
 
 test("all binding preparation and expansion growth is charged before work with no partial partition", () => {

@@ -152,7 +152,7 @@ export interface RawComponent {
 export interface RawSymbol {
   readonly id: RawSymbolId;
   readonly name: string;
-  readonly target: RawFact<RawBindingTarget>;
+  readonly target: RawSymbolTarget;
 }
 
 export interface RawParameter {
@@ -504,9 +504,18 @@ export type RawBindingTarget =
       readonly member: RawFact<RawSymbolId>; readonly key: RawFact<RawMemberKey>;
       readonly origins: RawFact<readonly RawMemberOrigin[]> };
 
+export interface RawDeclarationMeanings {
+  readonly kind: "declaration-meanings";
+  readonly declarations: readonly [RawNodeRef, ...RawNodeRef[]];
+  readonly typeDeclarations: readonly [RawNodeRef, ...RawNodeRef[]];
+  readonly valueDeclarations: readonly [RawNodeRef, ...RawNodeRef[]];
+}
+
+export type RawSymbolTarget = RawFact<RawBindingTarget> | RawDeclarationMeanings;
+
 export interface RawBinding {
   readonly binding: RawNodeRef;
-  readonly target: RawFact<RawBindingTarget>;
+  readonly target: RawSymbolTarget;
 }
 
 export interface RawImplementation {

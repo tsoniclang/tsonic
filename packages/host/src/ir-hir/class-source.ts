@@ -54,7 +54,7 @@ function admittedClassName(node: HirNode, admit: ClassNameRead["admit"]): Extrac
 function resolvesClassName(resolution: HirResolution, definition: DefId, read: ClassNameRead): boolean | null {
   if (resolution.kind === "binding") {
     const reference = resolution.occurrence;
-    const resolved = resolveModuleBindingOn(read, reference, (work, records) => read.admit(work, records) ? null : reference);
+    const resolved = resolveModuleBindingOn(read, reference, "value", (work, records) => read.admit(work, records) ? null : reference);
     if (!("target" in resolved)) return null;
     if (resolved.target.kind !== "available" || resolved.target.value.kind !== "declarations") return false;
     resolution = resolved.target.value;

@@ -54,7 +54,7 @@ export function moduleLinkRefusal<State>(deps: ElaborateDeps<State>,
     return diagnostics ?? fail("An unresolved module link needs at least one original cause.");
   }
   for (const occurrence of moduleBindings(node)) {
-    const { target } = resolveModuleBinding(deps, occurrence);
+    const { target } = resolveModuleBinding(deps, occurrence, "all");
     if (target.kind !== "available" || target.value.kind !== "unresolved") continue;
     for (const reference of target.value.diagnostics) retain(reference);
   }

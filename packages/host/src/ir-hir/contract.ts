@@ -1,7 +1,7 @@
 import type { BodyId, CandidateListId, DefId, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { CheckerDiagnosticRef, Diagnostic, ErrorValue, UnitRef } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
-import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
+import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution, HirBindingMeaning } from "./binding-data.js";
 import type { NativeResultLocation, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
@@ -9,8 +9,8 @@ export type { CapturedFact } from "./capture-data.js";
 
 export type IsModuleBindingKind = (kind: string, hasName: boolean) => boolean;
 export type IsTypeOnlyExportStar = (node: HirNode | null | undefined) => boolean;
-export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef) => HirBindingResolution;
-export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef,
+export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef, meaning: HirBindingMeaning) => HirBindingResolution;
+export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef, meaning: HirBindingMeaning,
   admit: (work: number, records: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: HirBindingResolution }
   | { readonly kind: "resource-stop"; readonly stop: Stop };

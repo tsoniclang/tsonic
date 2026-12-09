@@ -7,6 +7,7 @@ import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSynta
   resolveAdmittedModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
+import type { RawSymbolTarget } from "./contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
@@ -682,9 +683,10 @@ function valueOf(lowering: Lowering, node: NodeId): ConversionResult<Hir.Checked
   } };
 }
 
-function matchesStorageDeclaration(target: RawReference["target"] | undefined, reference: RawNodeRef | null): boolean {
-  const declaration = target?.kind === "available" && target.value.kind === "declarations"
-    && target.value.declarations.length === 1 ? target.value.declarations[0] : undefined;
+function matchesStorageDeclaration(target: RawSymbolTarget | RawReference["target"] | undefined, reference: RawNodeRef | null): boolean {
+  const declarations = target?.kind === "declaration-meanings" ? target.valueDeclarations
+    : target?.kind === "available" && target.value.kind === "declarations" ? target.value.declarations : null;
+  const declaration = declarations?.length === 1 ? declarations[0] : undefined;
   return declaration !== undefined && reference !== null && declaration.module === reference.module && declaration.node === reference.node;
 }
 
@@ -810,7 +812,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
     },
     resolution: node => resolutionOf(lowering, node, "type"),
     heritageBindingOf: occurrence => {
-      const resolved = resolveAdmittedModuleBinding(lowering.checkedBindings, occurrence,
+      const resolved = resolveAdmittedModuleBinding(lowering.checkedBindings, occurrence, "type",
         (work, records) => admitTypePublicationStep(lowering.typeWork, work, records));
       return resolved.kind === "resource-stop" ? resolved.stop : { kind: "complete", value: resolved.value.target };
     },

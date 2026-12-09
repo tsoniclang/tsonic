@@ -20,6 +20,7 @@ import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
 import { captureNode, expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import type { SyntaxCaptureContext } from "./syntax-support.js";
+import type { RawSymbolTarget } from "./contract.js";
 import { authoredNumericType, capturePragmas, originOf, writtenCompoundAssignmentKinds } from "./syntax-support.js";
 import { isModuleBindingKind, readLayoutDescriptor, readLayoutSelector } from "../ir-hir/index.js";
 import { captureFileDiagnostics } from "./diagnostics.js";
@@ -700,6 +701,20 @@ function annotationName(ast: OpenedProgramView["ast"], node: Node, parent: Node 
       return qualified?.Left === node || qualified?.Right === node;
     }
     default: return false;
+  }
+}
+
+function annotationMeaning(scope: CaptureScope, parent: Node | undefined): "type" | "value" | null {
+  const { ast } = scope.checked;
+  let owner = parent;
+  while (ast.kindName(owner) === "KindQualifiedName") {
+    if (!admit(scope, "edges")) return null;
+    owner = owner === undefined ? undefined : ast.parent(owner);
+  }
+  switch (ast.kindName(owner)) {
+    case "KindTypeQuery": return "value";
+    case "KindImportType": return ast.as.AsImportTypeNode(owner)?.IsTypeOf ? "value" : "type";
+    default: return "type";
   }
 }
 
@@ -5748,7 +5763,7 @@ function rawSymbol(scope: CaptureScope, symbol: CheckerSymbol): RawSymbolId | nu
   return id;
 }
 
-function bindingTarget(scope: CaptureScope, symbol: CheckerSymbol | undefined): RawFact<RawBindingTarget> | null {
+function bindingTarget(scope: CaptureScope, symbol: CheckerSymbol | undefined): RawSymbolTarget | null {
   if (symbol === undefined) return { kind: "unavailable", reason: "incomplete-association", causes: [] };
   const step = scope.checker.getAliasStep(symbol);
   if (step === undefined) return { kind: "unavailable", reason: "incomplete-association", causes: [] };
@@ -5806,8 +5821,32 @@ function originalTypeFailure(scope: CaptureScope, diagnostics: readonly CheckerD
   return { kind: "unavailable", reason: "checker-error", causes };
 }
 
-function symbolTarget(scope: CaptureScope, targetSymbol: CheckerSymbol, memberTarget: ResolvedAliasTarget | undefined | null): RawFact<RawBindingTarget> | null {
+type DeclarationMeaning = "type" | "value" | "both";
+
+function declarationMeaning(kind: string): DeclarationMeaning {
+  switch (kind) {
+    case "KindInterfaceDeclaration": case "KindTypeAliasDeclaration": case "KindJSTypeAliasDeclaration": case "KindTypeParameter":
+      return "type";
+    case "KindClassDeclaration": case "KindClassExpression": case "KindEnumDeclaration": case "KindModuleDeclaration":
+      return "both";
+    default: return "value";
+  }
+}
+
+function compareDeclaration(left: RawNodeRef, right: RawNodeRef): number {
+  return left.module < right.module ? -1 : left.module > right.module ? 1 : left.node - right.node;
+}
+
+function selectedSymbolTarget(scope: CaptureScope, target: RawSymbolTarget, meaning: "type" | "value"): RawFact<RawBindingTarget> | null {
+  if (target.kind !== "declaration-meanings") return target;
+  if (!admit(scope, "facts", 2)) return null;
+  return available({ kind: "declarations", declarations: meaning === "type" ? target.typeDeclarations : target.valueDeclarations });
+}
+
+function symbolTarget(scope: CaptureScope, targetSymbol: CheckerSymbol, memberTarget: ResolvedAliasTarget | undefined | null): RawSymbolTarget | null {
   const declarations: RawNodeRef[] = [];
+  let firstMeaning: DeclarationMeaning | null = null;
+  let meanings: { readonly type: RawNodeRef[]; readonly value: RawNodeRef[] } | null = null;
   let targetBinding = false;
   let targetModule: ModuleId | null = null;
   for (const declaration of scope.checker.getSymbolDeclarations(targetSymbol)) {
@@ -5823,10 +5862,23 @@ function symbolTarget(scope: CaptureScope, targetSymbol: CheckerSymbol, memberTa
       targetModule = reference.module;
     }
     if (isModuleBindingKind(kind.replace(/^Kind/u, ""), scope.checked.ast.name(declaration) !== undefined)) targetBinding = true;
+    if (memberTarget === null && !targetBinding) {
+      const meaning = declarationMeaning(kind);
+      if (firstMeaning === null) firstMeaning = meaning;
+      if (meanings === null && firstMeaning !== meaning) {
+        if (!admit(scope, "facts", 3) || !admit(scope, "edges", declarations.length)) return null;
+        meanings = { type: firstMeaning === "value" ? [] : declarations.slice(), value: firstMeaning === "type" ? [] : declarations.slice() };
+      }
+      if (meanings !== null) {
+        if (!admit(scope, "edges", meaning === "both" ? 2 : 1)) return null;
+        if (meaning !== "value") meanings.type.push(reference);
+        if (meaning !== "type") meanings.value.push(reference);
+      }
+    }
     declarations.push(reference);
   }
   if (targetModule !== null) return available({ kind: "module", module: targetModule });
-  declarations.sort((left, right) => left.module < right.module ? -1 : left.module > right.module ? 1 : left.node - right.node);
+  declarations.sort(compareDeclaration);
   const first = declarations[0];
   if (first === undefined) return { kind: "unavailable", reason: "incomplete-association", causes: [] };
   if (memberTarget !== null) {
@@ -5841,6 +5893,17 @@ function symbolTarget(scope: CaptureScope, targetSymbol: CheckerSymbol, memberTa
   if (targetBinding) {
     if (declarations.length !== 1) return throwInvariant(invariant("A nearest alias binding must identify its actual single syntax occurrence."));
     return available({ kind: "binding", occurrence: first });
+  }
+  if (meanings !== null) {
+    const type = meanings.type.sort(compareDeclaration);
+    const value = meanings.value.sort(compareDeclaration);
+    const firstType = type[0];
+    const firstValue = value[0];
+    if (firstType === undefined || firstValue === undefined)
+      return throwInvariant(invariant("Separate declarations must retain their actual type and value meanings."));
+    if (!admit(scope, "facts", 4) || !admit(scope, "edges", type.length + value.length)) return null;
+    return { kind: "declaration-meanings", declarations: [first, ...declarations.slice(1)],
+      typeDeclarations: [firstType, ...type.slice(1)], valueDeclarations: [firstValue, ...value.slice(1)] };
   }
   return available({ kind: "declarations", declarations: [first, ...declarations.slice(1)] });
 }
@@ -8322,7 +8385,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (symbolId === null) break;
       const captured = scope.tables.symbols[symbolId];
       if (captured === undefined) return throwInvariant(invariant("An enum qualifier requires its captured symbol."));
-      references.push({ occurrence: reference, meaning: "value", target: captured.target });
+      const target = selectedSymbolTarget(scope, captured.target, "value");
+      if (target === null) break;
+      references.push({ occurrence: reference, meaning: "value", target });
     } else if (heritageName || annotationName(ast, node, parent)) {
       if (!admit(scope, "edges")) break;
       const selected = scope.checker.getSymbolAtLocation(node);
@@ -8332,7 +8397,11 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (id === null) break;
         const proof = scope.tables.symbols[id];
         if (proof === undefined) return throwInvariant(invariant("An annotation name must retain its actual checked symbol."));
-        references.push({ occurrence: reference, meaning: "type", target: proof.target });
+        const meaning = annotationMeaning(scope, parent);
+        if (meaning === null) break;
+        const target = selectedSymbolTarget(scope, proof.target, meaning);
+        if (target === null) break;
+        references.push({ occurrence: reference, meaning, target });
       }
     } else if (expressionKinds.includes(kind.replace(/^Kind/u, "")) && !declarationName && !bindingName && !moduleExpression && !labelName
       && !numericAnnotationLiteral && !heritage) {
@@ -8485,7 +8554,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         const captured = scope.tables.symbols[symbolId];
         if (captured === undefined) return throwInvariant(invariant("A reference has no actual captured symbol target."));
         if (!admit(scope, "edges")) break capture;
-        const target = captured.target;
+        const target = selectedSymbolTarget(scope, captured.target, "value");
+        if (target === null) break capture;
         const intrinsic = target.kind === "unavailable" && target.reason === "incomplete-association"
           ? scope.checker.getResolvedIntrinsicValueInfo(node) : undefined;
         if (intrinsic !== undefined && intrinsic.symbol !== symbol)

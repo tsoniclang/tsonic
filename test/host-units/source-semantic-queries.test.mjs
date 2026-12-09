@@ -12,6 +12,63 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("checked value bindings exclude same-name type declarations without discarding the actual alias or type meaning", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const cases = [
+    [["type Signal = boolean;", "const Signal: boolean = true;"], "run(): Signal", "Signal"],
+    [["const Signal = true;", "type Signal = boolean;"], "run(): Signal", "Signal"],
+    [['const Signal: string = "ready";', "type Signal = boolean;"], "run(flag: Signal): typeof Signal", "flag ? Signal : Signal"],
+    [["interface Signal { enabled: boolean; }", "function Signal(value: boolean): boolean { return value; }"], "run(): boolean", "Signal(true)"],
+  ];
+  for (const [declarations, signature, expression] of cases) {
+    const body = `export function ${signature} { return ${expression}; }`;
+    for (const imported of [false, true]) {
+      const main = imported ? `import { Signal } from "./library.js"; ${body}` : `${declarations.join(" ")} ${body}`;
+      const input = analysisInput(fixture, "sdk-minimal", main, ["run"]);
+      const snapshot = !imported ? input.snapshot : fixture.projectSnapshot({
+        sourceFiles: { "main.ts": main, "library.ts": declarations.map(text => `export ${text}`).join(" ") },
+        externalEntries: input.snapshot.contributions.externalEntries,
+        libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+      });
+      const source = captureSourceBarrier({ ...input, snapshot });
+      assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+      const mainModule = source.value.modules.find(row => row.module.module === snapshot.entryPoint);
+      const declarationModule = imported ? source.value.modules.find(row =>
+        row.module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/library.ts")) : mainModule;
+      const declarationsOfSignal = declarationModule.module.items.filter(item => declarationModule.nodes[item.node]?.name?.text === "Signal");
+      const actualValue = declarationsOfSignal.find(item => ["VariableDeclaration", "FunctionDeclaration"].includes(declarationModule.nodes[item.node].kind));
+      const actualType = declarationsOfSignal.find(item => ["TypeAliasDeclaration", "InterfaceDeclaration"].includes(declarationModule.nodes[item.node].kind));
+      assert.ok(actualValue && actualType);
+      const read = mainModule.nodes.find(node => node.kind === "Identifier" && node.text === "Signal" && node.tsonic.role === "value");
+      const resolution = read?.tsonic.resolution;
+      const relation = fixture.hir.createModuleBindingViews(source.value.modules.map(row => row.module.bindings));
+      if (imported) {
+        assert.equal(resolution?.kind, "binding");
+        const value = fixture.hir.resolveModuleBinding(relation, resolution.occurrence, "value");
+        const type = fixture.hir.resolveModuleBinding(relation, resolution.occurrence, "type");
+        assert.deepEqual(value.target.value.definitions, [actualValue.definition]);
+        assert.deepEqual(type.target.value.definitions, [actualType.definition]);
+        assert.equal(value.aliases.length, 1);
+        assert.equal(value.aliases[0] === type.aliases[0], true);
+      } else {
+        assert.deepEqual(resolution?.definitions, [actualValue.definition]);
+        const annotation = mainModule.nodes.find(node => node.kind === "Identifier" && node.text === "Signal"
+          && node.tsonic.role === "type-name" && mainModule.nodes[node.parent]?.kind === "TypeReference");
+        if (annotation !== undefined) assert.deepEqual(annotation.tsonic.resolution.definitions, [actualType.definition]);
+        const query = mainModule.nodes.find(node => node.kind === "TypeQuery");
+        if (query !== undefined) assert.deepEqual(query.tsonic.referencedDefinitions, [actualValue.definition]);
+      }
+      const result = analyzeHostProgram({ ...input, snapshot });
+      assert.equal(result.kind, "ok", `${signature} (${imported ? "imported" : "local"}): ${result.diagnostics[0]?.message}`);
+      const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+      const row = chapter.bodies.find(value => value.kind === "selected" && value.tir.owner.endsWith(";run]"));
+      assert.ok(row?.mir);
+    }
+  }
+});
+
 function suspensionLibrary() {
   return [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent + `
     interface Step<T> { value:T; done:boolean; }
@@ -3624,7 +3681,8 @@ test("a static member receiver uses the actual class value facet, not a callable
   const group = actual.inputs.groups.find(row => row.bodies.includes(read.tsonic.body));
   const receiver = read.body.statements.nodes[0].expression.expression;
   const crossed = other.body.statements.nodes[0].expression.expression;
-  assert.deepEqual(receiver.tsonic.resolution.definitions, [fragment.tsonic.definition, first.tsonic.definition]);
+  assert.equal(fragment.kind, "InterfaceDeclaration");
+  assert.deepEqual(receiver.tsonic.resolution.definitions, [first.tsonic.definition]);
   const deps = actual.inputs.inference;
   const advanced = wiring.infer.constraintsOf(deps, group);
   assert.equal(advanced.kind, "paused");

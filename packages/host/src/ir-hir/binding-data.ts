@@ -23,9 +23,18 @@ export type HirBindingSemanticTarget =
 export type HirBindingTarget = HirBindingSemanticTarget
   | { readonly kind: "binding"; readonly occurrence: SourceNodeRef };
 
+export type HirBindingMeaning = "all" | "type" | "value";
+
+export interface HirDeclarationMeanings {
+  readonly kind: "declaration-meanings";
+  readonly all: Extract<HirBindingTarget, { readonly kind: "declarations" }>;
+  readonly type: Extract<HirBindingTarget, { readonly kind: "declarations" }>;
+  readonly value: Extract<HirBindingTarget, { readonly kind: "declarations" }>;
+}
+
 export interface HirModuleBinding {
   readonly occurrence: SourceNodeRef;
-  readonly target: CapturedFact<HirBindingTarget>;
+  readonly target: CapturedFact<HirBindingTarget> | HirDeclarationMeanings;
 }
 
 export interface HirBindingResolution {

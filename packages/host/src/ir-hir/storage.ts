@@ -57,7 +57,7 @@ function objectReferenceOwner(annotation: ObjectAliasReference, read: CheckedSou
       ? resolution.definitions[0] : null;
   if (resolution.kind !== "binding" || recorded.length !== 0) return null;
   const occurrence = resolution.occurrence;
-  const reached = resolveModuleBindingOn(read, occurrence, (work, records) => read.admit(work, records) ? null : occurrence);
+  const reached = resolveModuleBindingOn(read, occurrence, "type", (work, records) => read.admit(work, records) ? null : occurrence);
   if (!("target" in reached)) return undefined;
   const target = reached.target;
   return target.kind === "available" && target.value.kind === "declarations" && target.value.definitions.length === 1
@@ -267,7 +267,7 @@ function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed:
   if (resolution.kind === "declarations") definitions = resolution.definitions;
   else if (resolution.kind === "binding") {
     const occurrence = resolution.occurrence;
-    const reached = resolveModuleBindingOn(read, occurrence, (work, records) => admit(work, records) ? null : occurrence);
+    const reached = resolveModuleBindingOn(read, occurrence, "value", (work, records) => admit(work, records) ? null : occurrence);
     if (!("target" in reached) || reached.target.kind !== "available" || reached.target.value.kind !== "declarations") return null;
     definitions = reached.target.value.definitions;
   } else return null;

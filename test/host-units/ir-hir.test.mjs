@@ -2189,7 +2189,7 @@ test("HIR canonical nearest-binding views preserve all targets, qualification, c
         [{ occurrence: next, target: available(target) }]]);
       assert.equal(relation.bindingOf(initial).occurrence === initial, true);
       assert.equal(relation.bindingOf(initial.kind === "item" ? executing(3) : item(3)), null);
-      const resolved = product.resolveModuleBinding(relation, initial);
+      const resolved = product.resolveModuleBinding(relation, initial, "all");
       assert.equal(resolved.target.value === target, true);
       assert.deepEqual(resolved.aliases, [initial, next]);
       assert.equal(resolved.cycle, null);
@@ -2197,30 +2197,30 @@ test("HIR canonical nearest-binding views preserve all targets, qualification, c
     }
     const missing = unavailable("incomplete-association");
     const unavailableViews = product.createModuleBindingViews([[{ occurrence: initial, target: missing }]]);
-    assert.equal(product.resolveModuleBinding(unavailableViews, initial).target === missing, true);
+    assert.equal(product.resolveModuleBinding(unavailableViews, initial, "all").target === missing, true);
     assert.throws(() => product.createModuleBindingViews([[{ occurrence: initial, target: missing }], [{ occurrence: initial, target: missing }]]));
     const cycle = product.createModuleBindingViews([[{ occurrence: initial, target: available({ kind: "binding", occurrence: next }) },
       { occurrence: next, target: available({ kind: "binding", occurrence: initial }) }]]);
-    assert.deepEqual(product.resolveModuleBinding(cycle, initial).cycle, initial);
+    assert.deepEqual(product.resolveModuleBinding(cycle, initial, "all").cycle, initial);
     for (const [view, expected, name] of [
       [unavailableViews, { target: missing, aliases: [initial], cycle: null }, "unavailable"],
       [cycle, { target: missing, aliases: [initial, next], cycle: initial }, "cycle"],
     ]) {
       checkReachedProofCuts(InvocationAccount.stateOf, account => {
-        const value = resolveModuleBindingOn(view, initial, (work, records) =>
+        const value = resolveModuleBindingOn(view, initial, "all", (work, records) =>
           chargeWork(account, work) ?? chargeResultEntries(account, records));
         return accountFailure(account) ?? { kind: "complete", value };
       }, expected, `${initial.kind} binding ${name}`);
     }
-    assert.throws(() => product.resolveModuleBinding({ bindingOf: () => null }, initial));
+    assert.throws(() => product.resolveModuleBinding({ bindingOf: () => null }, initial, "all"));
     for (const wrong of [initial.kind === "item" ? executing(1) : item(1), initial.kind === "item"
       ? item(1, "D[M[P[%002Fproject];other.ts]]") : executing(1, "B[D[M[P[%002Fproject];other.ts]];module;0]"), item(7)]) {
-      assert.throws(() => product.resolveModuleBinding({ bindingOf: () => ({ occurrence: wrong, target: missing }) }, initial));
+      assert.throws(() => product.resolveModuleBinding({ bindingOf: () => ({ occurrence: wrong, target: missing }) }, initial, "all"));
     }
     for (const node of [-0, -1, 0.5, NaN, Infinity]) {
       const invalid = initial.kind === "item" ? item(node) : executing(node);
       assert.throws(() => product.createModuleBindingViews([[{ occurrence: invalid, target: missing }]]));
-      assert.throws(() => product.resolveModuleBinding(unavailableViews, invalid));
+      assert.throws(() => product.resolveModuleBinding(unavailableViews, invalid, "all"));
     }
   }
   const occurrence = item(3);

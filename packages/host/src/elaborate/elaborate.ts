@@ -1414,10 +1414,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     const original = checked.resolution;
     const borrowed = original.kind === "binding" && execution !== undefined
-      ? resolveAdmittedModuleBinding(deps, original.occurrence, execution.admit) : null;
+      ? resolveAdmittedModuleBinding(deps, original.occurrence, "value", execution.admit) : null;
     if (borrowed?.kind === "resource-stop") return borrowed.stop;
     const binding = original.kind !== "binding" ? null : borrowed === null
-      ? resolveModuleBinding(deps, original.occurrence) : borrowed.value;
+      ? resolveModuleBinding(deps, original.occurrence, "value") : borrowed.value;
     const resolution = binding === null ? original : binding.target.kind === "available" ? binding.target.value
       : notElaboratedYet("a binding whose actual nearest target is unavailable (" + binding.target.reason + ")", node.origin);
     if (resolution.kind === "intrinsic-value") {
@@ -2491,7 +2491,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             || selectedName.kind !== "Identifier" || selectedName.tsonic.role !== "property-name" || selectedName.tsonic.key.kind !== "available")
             return callerDefect("a qualified enum read retains its actual selector and declaration qualifier", node.origin);
           const { nominal, resolution } = qualifier.tsonic;
-          const binding = resolution.kind === "binding" ? resolveModuleBinding(deps, resolution.occurrence) : null;
+          const binding = resolution.kind === "binding" ? resolveModuleBinding(deps, resolution.occurrence, "value") : null;
           const target = binding === null ? resolution : binding.target.kind === "available" ? binding.target.value : null;
           const item = deps.itemOf(node.tsonic.selectedMember.owner);
           const part = item.kind !== "EnumMember" || item.tsonic.parent === null ? null : deps.itemOf(item.tsonic.parent);
