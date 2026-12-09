@@ -12,6 +12,7 @@ import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barri
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { layoutInput } from "./fixtures/front/layout-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { conditionRefusal } from "./fixtures/facts-verification.mjs";
@@ -113,6 +114,25 @@ test("a constructed class receiver demands the selected method entry, not its lo
   const selectedCall = selectedRun.root.statements.nodes[1].expression.tsonic.application.decision;
   assert.equal(selectedCall.kind, "virtual");
   assert.equal(selectedCall.callee.receiver, call.tsonic.application.value.receiver);
+});
+
+test("a registered declaration provider does not erase observed ordinary class storage", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  for (const [field, arguments_] of [["readonly flag:boolean = true;", ""], ["constructor(readonly flag:boolean) {}", "flag"]]) {
+    const input = create(`class Box { ${field} read():boolean { return this.flag; } }
+export function run(flag:boolean):boolean { return new Box(${arguments_}).read(); }`);
+    const snapshot = { ...input.snapshot, contributions: { ...input.snapshot.contributions,
+      externalEntries: [{ module: input.snapshot.entryPoint, name: "run" }] } };
+    const result = analyzeHostProgram({ ...input, snapshot });
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";Box/read]"));
+    const [fieldPlace] = selected.mir.places.filter(row => row.base.kind === "place" && row.base.projection.kind === "field");
+    assert.ok(fieldPlace);
+    assert.equal(selected.mir.places[fieldPlace.base.place].base.kind, "local");
+    assert.equal(fieldPlace.base.projection.member.decision.location.kind, "data");
+  }
 });
 
 test("two concrete arguments reach different implementations through one physical interface formal", async () => {

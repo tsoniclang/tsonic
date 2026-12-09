@@ -433,7 +433,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly emptyApplicationProviders: boolean;
   readonly emptyObservationInventory: boolean;
   readonly closedApplicationRoles: boolean;
-  readonly closedOrdinaryPassing: boolean;
+  readonly closedCheckerExtensions: boolean;
   readonly registeredFixedArrayTypes: boolean;
   readonly registeredPointerTypes: boolean;
   readonly sourcePrimitiveFacts: boolean;
@@ -3858,7 +3858,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
           return pointee === null ? null : { kind: "pointer", declaration: source, parameter, pointee, mutability: "readwrite" };
         }
       }
-      const marked = scope.closedOrdinaryPassing && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
+      const marked = scope.closedCheckerExtensions && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
       if (scope.meter.refusal !== null) return null;
       const fixedSyntax = marked && syntax !== undefined ? writtenApplication(scope, unparenthesizedType(scope, syntax)) : null;
       const fixedAnswer = fixedSyntax?.name != null && fixedSyntax.arguments.length === 2 && infos.length === 2
@@ -3932,7 +3932,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (marked && arguments_.length === 2 && arguments_[0]?.scope === "local" && arguments_[1]?.scope === "local") {
         if (!admit(scope, "facts")) return null;
         extent = arguments_[1].argument;
-      } else if (scope.closedOrdinaryPassing && !marked) {
+      } else if (scope.closedCheckerExtensions && !marked) {
         if (snapshotDeclaration(scope.program, source)) extent = available(null);
         else {
           const provider = providerDeclaration(scope, declaration, source);
@@ -4409,22 +4409,21 @@ function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: Che
 }
 
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedApplicationRoles" | "closedOrdinaryPassing" |
+  "emptyCoreInventory" | "emptyApplicationProviders" | "emptyObservationInventory" | "closedApplicationRoles" | "closedCheckerExtensions" |
   "registeredFixedArrayTypes" | "registeredPointerTypes" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
   const closedCheckerExtensions = contributions.compilerExtensions.length === 0 &&
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module" || entry.kind === "declaration-provider");
-  const closedOrdinaryPassing = closedCheckerExtensions;
   const semantics = ExtensionTable.semantics(table);
-  const closedApplicationRoles = noRoles && closedOrdinaryPassing;
+  const closedApplicationRoles = noRoles && closedCheckerExtensions;
   const closedOrdinaryApplication = closedApplicationRoles &&
     semantics.every(module => module.exports.every(entry => entry.kind !== "call-marker"));
   const emptyApplicationProviders = closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
     ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module");
   return {
-    closedOrdinaryPassing,
+    closedCheckerExtensions,
     closedApplicationRoles,
     emptyApplicationProviders,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
@@ -4444,15 +4443,23 @@ function declarationPassing(scope: CaptureScope, node: Node | undefined): Extrac
   return fact;
 }
 
-function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean): RawCoreCapture {
+function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean,
+  provider: RawCoreCapture["provider"], markers: RawCoreCapture["markers"]): RawCoreCapture {
   const proven = <Value>(value: Value): RawFact<Value> => scope.emptyCoreInventory ? available(value) : notProvided();
   return {
-    node, provider: scope.emptyApplicationProviders ? available(null) : notProvided(),
-    markers: scope.emptyApplicationProviders ? available({ struct: null, field: null, defaultValue: null, jsString: false, application: available(null) }) : notProvided(), pointerType: proven(null),
+    node, provider, markers, pointerType: proven(null),
     pointerOperation: proven(null), metadata: proven(null), layout: proven(null), field: proven(null), fieldBinding: proven(null),
     recordBinding: proven(null), layoutQuery: noLayoutQuery ? available(null) : notProvided(), attribute: proven(null), safety: proven(null),
     argumentPassing: proven(null), flowState: proven(null),
   };
+}
+
+function sourceClassRepresentation(scope: CaptureScope, kind: string, node: NodeId): boolean {
+  if (kind === "KindClassDeclaration" || kind === "KindClassExpression" || kind === "KindConstructor"
+    || kind === "KindPropertyDeclaration") return true;
+  if (kind !== "KindParameter" || !admit(scope, "edges")) return false;
+  const parameter = scope.syntaxOf(node);
+  return parameter?.kind === "Parameter" && parameter.parent !== null && scope.syntaxOf(parameter.parent)?.kind === "Constructor";
 }
 
 function capturedPointerType(scope: CaptureScope, node: Node): RawFact<RawPointerType | null> | null {
@@ -6289,7 +6296,7 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
     if (!admit(scope, "facts")) return;
     const passingFact = declarationPassing(scope, parameterNode);
     const passing: RawParameter["passing"] = passingFact === undefined
-      ? parameterSyntax !== undefined && parameterReference !== null && scope.closedOrdinaryPassing &&
+      ? parameterSyntax !== undefined && parameterReference !== null && scope.closedCheckerExtensions &&
         snapshotDeclaration(program, parameterReference) ? available("by-value") : notProvided()
       : available(passingFact.mode);
     parameters.push({ declaration: parameterReference, symbol: parameterSymbol, kind: parameter.parameterKind, component: position, type, acceptsOmission: parameter.acceptsOmission,
@@ -8737,6 +8744,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const core: RawCoreCapture[] = [];
   const providerDeclarations: RawProviderDeclaration[] = [];
   const dataLayouts: RawDataLayout[] = [];
+  let unmarked: RawFact<RawMarkers> | null = null;
   for (const [node, id] of ownNodes) {
     if (own.numbering.excluded?.has(node) === true) continue;
     if (!admit(scope, "facts")) break;
@@ -8754,15 +8762,26 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     const noObservation = kind !== "KindCallExpression" || application !== "ordinary" && application?.role === "layout-construction"
       || scope.closedApplicationRoles && application !== undefined && (application === "ordinary" || application.role !== "layout-query")
       || scope.emptyObservationInventory;
-    const empty = coreFacts(reference, scope, noObservation);
-    const captured = markers === undefined ? empty : { ...empty, markers: available(markers) };
+    const ownRepresentation = !scope.emptyApplicationProviders && scope.closedCheckerExtensions && input.origin.kind === "snapshot"
+      && sourceClassRepresentation(scope, kind, id);
+    if (scope.meter.refusal !== null) break;
+    let markerCapture: RawFact<RawMarkers>;
+    if (markers !== undefined) markerCapture = available(markers);
+    else if (!scope.emptyApplicationProviders && !ownRepresentation) markerCapture = notProvided();
+    else {
+      if (unmarked === null) {
+        if (!scope.emptyApplicationProviders && !admit(scope, "facts", 3)) break;
+        unmarked = available({ struct: null, field: null, defaultValue: null, jsString: false, application: available(null) });
+      }
+      markerCapture = unmarked;
+    }
+    const captured = coreFacts(reference, scope, noObservation, provider !== undefined ? available(provider)
+      : scope.emptyApplicationProviders || ownRepresentation || application === "ordinary" ? available(null) : notProvided(), markerCapture);
     const pointerType = scope.registeredPointerTypes && kind === "KindTypeReference" ? capturedPointerType(scope, node) : undefined;
     if (pointerType === null) break;
     const base = pointerType === undefined ? captured : { ...captured, pointerType };
-    const row = provider !== undefined ? { ...base, provider: available(provider) }
-      : application === "ordinary"
-        ? { ...base, provider: available(null) }
-        : application?.role === "provider" ? { ...base, provider: available(application.receipt),
+    const row = provider !== undefined || application === "ordinary" ? base
+      : application?.role === "provider" ? { ...base, provider: available(application.receipt),
           safety: application.safety === undefined ? base.safety : available(application.safety) }
         : application?.role === "target-default" ? { ...base, provider: available(application.provider) }
           : application?.role === "pointer-operation" ? { ...base, pointerOperation: available(application.capture) } : base;
