@@ -161,8 +161,14 @@ for (const failure of ["abort", "unwind"]) test(`WT-6 bound receiver and opaque 
   const grow = body("grow");
   const caller = body("orderGrow");
   const fixed = body("orderFixed");
+  const ordered = body("order").mir;
+  const [region] = ordered.tryRegions;
+  assert.equal(ordered.tryRegions.length, 1);
+  assert.deepEqual(ordered.blocks[region.entry].tryPart, { kind: "try", region: region.entry });
+  assert.equal(ordered.blocks.filter(block => block.tryPart === null && block.terminator.kind === "goto"
+    && block.terminator.target === region.entry && block.statements.some(row => row.kind === "assign")).length, 1);
   assert.deepEqual(["f", "grow", "orderGrow", "orderFixed", "order"].map(name => body(name).mir.blocks.length),
-    [1, 3, 6, 5, failure === "abort" ? 11 : 15]);
+    [1, 3, 6, 5, failure === "abort" ? 12 : 16]);
   const call = grow.tir.root.statements.nodes[0].expression;
   const applied = call.tsonic.application.decision;
   const carrier = result.value.index.types.terms[applied.receiver.carrier];
@@ -392,7 +398,7 @@ test("WT-6 finite field contents distinguish may-write, actual unwind, rebinding
       assert.deepEqual(producer.at, call.tir);
       assert.equal(producer.callee.kind, "body");
       assert.equal(producer.callee.execution.instance.body.includes(";publish]"), true);
-      assert.equal(producer.created, true);
+      assert.equal(producer.completion, "created-call-result");
       return producer.kind;
     });
     assert.deepEqual(observed, specimen.origins, specimen.body);

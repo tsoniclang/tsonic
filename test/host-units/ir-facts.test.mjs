@@ -83,6 +83,12 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const crossed = { ...summary, arena: { ...summary.arena, producers: summary.arena.producers.map(row =>
       row === stored[0] ? { ...row, source: stored[1].source } : row) } };
     assert.deepEqual(product.summaryEquals(summary, crossed, account()), { kind: "complete", value: false });
+    assert.equal(stored[0].completion, "created-call-result");
+    for (const completion of [null, "immutable-call-result"]) {
+      const different = { ...summary, arena: { ...summary.arena, producers: summary.arena.producers.map(row =>
+        row === stored[0] ? { ...row, completion } : row) } };
+      assert.deepEqual(product.summaryEquals(summary, different, account()), { kind: "complete", value: false });
+    }
   });
 
   async function verifyFreshDeclarations() {

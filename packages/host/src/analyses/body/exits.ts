@@ -7,7 +7,7 @@ import { admitSummaryIdentity, escapeTargetKey, summaryPositionKey } from "../..
 import type { MirSite, MirTerminator } from "../../ir-mir/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { isImmutableAt } from "./created-results.js";
+import { completionOriginAt } from "./created-results.js";
 import type { ReadCallBoundary } from "./open-calls.js";
 import { bodyFrontier, readLocal } from "./places.js";
 import { orderedRows } from "./source.js";
@@ -78,7 +78,7 @@ export function retainCallCaptures(deps: BodyRoundDeps, input: BodyRoundInput,
         const body = key.execution.instance.body;
         const allocated = original?.kind === "allocation" && original.path === null && original.at.kind === "node"
           && original.at.node.kind === "body" && original.at.node.value.body === body;
-        if (!allocated && !isImmutableAt(body, original))
+        if (!allocated && completionOriginAt(body, original) !== "immutable-call-result")
           return bodyFrontier("An externally retained callee value needs its actual allocation or immutable producer.");
       } else if (row.value.value.owner.kind !== "body" || row.value.value.owner.execution !== input.execution)
         return bodyFrontier("An external retain requires the actual caller value it transports.");

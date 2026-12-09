@@ -334,20 +334,17 @@ export function receiveHandleContexts(deps: BodyRoundDeps, received: ReceivedHan
 export type ReadImmutableCompletion = (call: Call, point: MirPoint, summary: Summary, exit: Completion) =>
   DataflowResult<CreatedCompletion<Completion> | null>;
 
-export function isCreatedProducer(summary: Summary, producer: Producer | undefined): boolean {
-  return summary.key.kind === "body" && isCreatedAt(summary.key.execution.instance.body, producer);
-}
-
-export function isCreatedAt(body: BodyId, producer: Producer | undefined): boolean {
-  if (producer?.path !== null) return false;
-  if (producer.kind === "allocation") return producer.at.kind === "node"
-    && producer.at.node.kind === "body" && producer.at.node.value.body === body;
-  return (producer.kind === "created-call-result" || producer.kind === "stored-call-value" && producer.created) && producer.at.body === body;
-}
-
-export function isImmutableAt(body: BodyId, producer: Producer | undefined): boolean {
-  return producer?.path === null && (producer.kind === "immutable-string"
-    || (producer.kind === "immutable-call-result" || producer.kind === "immutable-operation-result") && producer.at.body === body);
+export function completionOriginAt(body: BodyId, producer: Producer | undefined): CreatedCompletionSource<Completion>["origin"] | null {
+  if (producer?.path !== null) return null;
+  switch (producer.kind) {
+    case "allocation": return producer.at.kind === "node" && producer.at.node.kind === "body"
+      && producer.at.node.value.body === body ? "created-call-result" : null;
+    case "created-call-result": case "immutable-call-result": return producer.at.body === body ? producer.kind : null;
+    case "immutable-operation-result": case "code-value": return producer.at.body === body ? "immutable-call-result" : null;
+    case "immutable-string": return "immutable-call-result";
+    case "stored-call-value": return producer.at.body === body ? producer.completion : null;
+    default: return null;
+  }
 }
 
 export function calleeValueRole(summary: Summary, producer: Producer | undefined): "value" | "handle" | null {
@@ -387,8 +384,7 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
     if (identity === undefined || bound === undefined || bound.id !== identity)
       return bodyFrontier("A reference completion retains its actual qualified producer alternatives.");
     const source = summary.arena.producers[bound.producer];
-    const kind = isCreatedProducer(summary, source) ? "created-call-result"
-      : isImmutableAt(summary.key.execution.instance.body, source) ? "immutable-call-result" : null;
+    const kind = completionOriginAt(summary.key.execution.instance.body, source);
     if (kind !== origin) continue;
     const retained = chargeResultEntries(account, created === null ? 2 : 1);
     if (retained !== null) return retained;

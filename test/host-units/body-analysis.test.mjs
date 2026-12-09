@@ -3894,7 +3894,7 @@ export function choose(flag:boolean):()=>boolean { const box=new Box(); if(flag)
   const fields = returned.producers.map(bound => {
     const stored = summary.arena.producers[summary.arena.boundProducers[bound].producer];
     assert.equal(stored.kind, "stored-call-value");
-    assert.equal(stored.created, false);
+    assert.equal(stored.completion, "immutable-call-result");
     const call = body.mir.blocks[stored.block].terminator;
     assert.equal(call.kind, "call");
     assert.deepEqual(stored.at, call.tir);

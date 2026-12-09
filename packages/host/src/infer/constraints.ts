@@ -1501,6 +1501,12 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const result = node.tsonic.value.views.read;
       if (shortCircuitOperatorOf(node.operatorToken.kind, "short-circuit") === null || result.kind !== "available")
         return notInferredYet(PORT, "a short-circuit expression without its authored operator and checked result", node.origin);
+      const right = typeAt(walk, node.right);
+      if (right !== result.value) {
+        const target = readType(walk.generation.deps.types, result.value);
+        if (target.kind === "primitive" && target.primitive === "bool")
+          flow(walk, node.right, right, result.value, "selection", { kind: "body", value: refOf(walk, node) });
+      }
       walk.typeOf.set(node.id, result.value);
       return;
     }

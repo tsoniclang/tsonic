@@ -18,7 +18,7 @@ import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult } from "./contract.js";
 import type { CallCaptureTransport, CallError, IncomingValue, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
 import type { CreatedCompletion, CreatedReturn, ReadImmutableCompletion, ReceivedHandles } from "./created-results.js";
-import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, createdCompletionSource, isCreatedAt, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
+import { admitCreatedCompletion, bindReceivedEffects, calleeValueRole, completionOriginAt, createdCompletionSource, iteratorCompletion, receiveHandleContexts, receiveHandleSubjects, receivedImage, visitSavedFieldInputs } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callArgumentInput, callCaptureBindings, callCellBinding, callReceiverOrigins,
   capturedFieldInput, hasPhysicalReceiver, isCallError, isHandleFormation, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
@@ -1199,7 +1199,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const id = producerId(producers.length);
     const bound = boundProducerId(boundProducers.length);
     producers.push({ id, path: null, kind: "stored-call-value", at: operation.tir, block: site.point.block, callee: summary.key,
-      source: source.producer, created: isCreatedAt(summary.key.execution.instance.body, selected) });
+      source: source.producer, completion: completionOriginAt(summary.key.execution.instance.body, selected) });
     boundProducers.push({ id: bound, producer: id, bindings: tir.lexicalBindings, context: valueContextId(0) });
     if (entries === undefined) (storedCalls ??= new Map()).set(site.point.block, new Map([[source.producer, bound]]));
     else entries.set(source.producer, bound);

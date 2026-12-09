@@ -9,7 +9,7 @@ import { exposedLocals } from "./held-aliases.js";
 import type { HeldProjections } from "./projection-effects.js";
 import { nominalReferenceOperand } from "./projection-effects.js";
 import type { CreatedCompletion, ProjectedBinding } from "./created-results.js";
-import { isCreatedAt } from "./created-results.js";
+import { completionOriginAt } from "./created-results.js";
 import { bodyFrontier } from "./places.js";
 import { orderedRows } from "./source.js";
 import { equalHoldings, joinHoldings, replaceHolding } from "./held-aliases.js";
@@ -162,7 +162,7 @@ export function finishCompletionProjections(account: DataflowAccount, execution:
       if (read !== null) return read;
       const producer = origin.producers[index];
       const bound = producer === undefined ? undefined : arena.boundProducers[producer];
-      if (bound === undefined || !isCreatedAt(execution.instance.body, arena.producers[bound.producer]))
+      if (bound === undefined || completionOriginAt(execution.instance.body, arena.producers[bound.producer]) !== "created-call-result")
         return { kind: "complete", value: [] };
     }
     const setup = chargeResultEntries(account, 1);

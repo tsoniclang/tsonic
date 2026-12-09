@@ -68,8 +68,8 @@ export interface DependencyDeps {
   readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication,
     formalClassOf: (local: LocalRef) => ReachedClass | null) =>
     DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
-  readonly codeAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirIndirectApplication, code: ReachedCode) =>
-    DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
+  readonly codeAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirIndirectApplication, formal: ReachedCode | null) =>
+    DataflowResult<Extract<SummaryKey, { readonly kind: "body" }> | null>;
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;
     readonly callee: ResolvedCallee }) => SummaryKey | null;
   readonly operationEntriesAt: (at: NodeRef, operation: TypedOperation) => readonly SummaryKey[] | null;

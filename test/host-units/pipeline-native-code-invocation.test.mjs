@@ -72,6 +72,31 @@ test("native code delivered to one physical formal invokes only the reached capt
     && edge.target.execution.instance.body === execution.environment.formals[0].reached.instance.body)), true);
 });
 
+test("an indirect call through an initialized local reaches its own closure, not a same-signature peer", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `export function run(flag:boolean):boolean {
+    const first=(value:boolean):boolean=>value;
+    const second=(value:boolean):boolean=>!value;
+    return first(flag) && second(false);
+  }`;
+  for (const creation of ["allocated-reference", "native-value"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["run"]), creation);
+    const { captured, inventory } = stages(input);
+    const module = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [run] = module.tree.statements.nodes;
+    const [first, second, returned] = run.body.statements.nodes;
+    const expected = [first, second].map(statement => statement.declarationList.declarations.nodes[0].initializer.tsonic.body);
+    for (const [index, call] of [returned.expression.left, returned.expression.right].entries()) {
+      const edges = inventory.dependencies.filter(edge => edge.at.body === run.tsonic.body && edge.at.node === call.id && edge.reason === "code");
+      assert.deepEqual(edges.map(edge => [edge.target.execution.instance.body, edge.target.execution.provided]), [[expected[index], 1]]);
+    }
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const selected = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.instance.body === run.tsonic.body);
+    assert.equal(selected.mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "indirect").length, 2);
+  }
+});
+
 test("allocated callable code is required without calling it; only formation takes the selection's allocation exit", async () => {
   const fixture = await loadFrontFixture();
   const source = `

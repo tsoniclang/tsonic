@@ -281,18 +281,27 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
             const ready = deps.virtualAt(at, node, applied, noFormalClass);
             stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
           }
-        } else if (formalReads !== null && "kind" in applied && applied.kind === "indirect" && node.kind === "CallExpression") {
+        } else if ("kind" in applied && applied.kind === "indirect" && node.kind === "CallExpression") {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
           const target = node.expression;
           if (target.kind === "Identifier" && target.id === applied.callee.operand && target.tsonic.role === "value"
             && target.tsonic.resolution.kind === "local") {
             const local = target.tsonic.resolution.local;
-            if (local.body === input.tir.body && formalReads.get(local.local)?.input.kind === "code") {
+            if (local.body === input.tir.body && formalReads?.get(local.local)?.input.kind === "code") {
               const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
               if (retained !== null) return retained;
               (pendingFormals ??= []).push({ kind: "code", at, call: node, application: applied, local });
               (formalOperands ??= new Set()).add(target.id);
+            } else if (local.body === input.tir.body) {
+              const lookup = chargeWork(account, 1);
+              if (lookup !== null) return lookup;
+              const storage = input.tir.locals[local.local];
+              if (storage?.role === "binding" && !storage.mutable) {
+                const ready = deps.codeAt(at, node, applied, null);
+                if (ready.kind !== "complete") return ready;
+                if (ready.value !== null) return add(at, "code", ready.value);
+              }
             }
           }
           stop = null;
@@ -523,6 +532,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         ready = deps.codeAt(at, call, row.application, actual.reached);
       }
       if (ready.kind !== "complete") return ready;
+      if (ready.value === null) throw new TypeError("A contextual call retains its admitted entry.");
       const added = add(at, row.kind === "class" ? "dispatch" : "code", ready.value);
       if (added !== null) return added;
     }

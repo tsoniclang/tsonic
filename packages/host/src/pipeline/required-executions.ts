@@ -2,8 +2,8 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
-import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { CallExpression, CheckedPhase, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
@@ -18,7 +18,7 @@ import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
-import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
+import { entryPlacementReader, constructedFormalClass, dispatchReader, localDispatchValue, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
 import { classInterfaceEntries, inheritedMemberSlot, type AuthoredMemberSlot } from "./class-member-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
@@ -26,6 +26,48 @@ import { readyOperationCut } from "./ready-executions.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
+}
+
+function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  sourceArgument: Expression<CheckedPhase>, actual: Expression<TypedPhase>, from: TyId, to: TyId):
+  DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
+  if (sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression") return { kind: "complete", value: null };
+  if (actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
+    return fail("A supplied native code value requires its actual capture-free Checked formation.");
+  const checked = sourceArgument.tsonic;
+  const chosen = actual.tsonic;
+  const template = chosen.callable.template;
+  const formation = chosen.closure;
+  if (formation.kind === "deferred" || chosen.type !== from || checked.captures.length !== 0 || template?.dependence !== "parametric"
+    || template.body !== checked.body || chosen.callable.definition !== checked.definition)
+    return fail("A supplied native code value retains its actual selected capture-free template.");
+  if (formation.kind === "decided" && (formation.decision.carrier !== from || formation.decision.captures.length !== 0))
+    return fail("A supplied native code value retains its actual selected carrier and captures.");
+  const childRead = chargeWork(account, 2 + template.body.length);
+  if (childRead !== null) return childRead;
+  const child = sources.bodies.get(template.body);
+  const scope = source.descriptions.get(checked.definition)?.generics;
+  const type = readType(source.types, from);
+  const childSignature = type.kind === "callable" ? type.calls[0] : undefined;
+  if (child === undefined || scope === undefined || !checkedLocalFreeClosureTemplateOf(sourceArgument, child, scope)
+    || childSignature === undefined)
+    return fail("A supplied native code value requires its independently owned body and physical signature.");
+  const abi = sameNativeCallableAbi(viewTypes(source.types), from, to, "present",
+    amount => chargeWork(account, amount));
+  if (typeof abi !== "boolean") return abi;
+  if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
+  if (formation.kind === "allocated-reference") {
+    const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
+    if (paid !== null) return paid;
+    const { result, operation } = formation.operation.decision;
+    if (result !== from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
+      return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
+    return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature } } };
+  }
+  const keep = chargeResultEntries(account, 4);
+  return keep ?? { kind: "complete", value: { kind: "code", reached: {
+    instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature,
+  } } };
 }
 
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
@@ -507,43 +549,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const admitted = chargeWork(account, 4);
       if (admitted !== null) return admitted;
       if (conversion.kind !== "callable") return fail("A native callable argument requires its selected callable view.");
-      if (sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression") return { kind: "complete", value: null };
-      if (actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
-        return fail("A supplied native code value requires its actual capture-free Checked formation.");
-      const checked = sourceArgument.tsonic;
-      const chosen = actual.tsonic;
-      const template = chosen.callable.template;
-      const formation = chosen.closure;
-      if (formation.kind === "deferred" || chosen.type !== conversion.from || checked.captures.length !== 0 || template?.dependence !== "parametric"
-        || template.body !== checked.body || chosen.callable.definition !== checked.definition)
-        return fail("A supplied native code value retains its actual selected capture-free template.");
-      if (formation.kind === "decided" && (formation.decision.carrier !== conversion.from || formation.decision.captures.length !== 0))
-        return fail("A supplied native code value retains its actual selected carrier and captures.");
-      const childRead = chargeWork(account, 2 + template.body.length);
-      if (childRead !== null) return childRead;
-      const child = sources.bodies.get(template.body);
-      const scope = source.descriptions.get(checked.definition)?.generics;
-      const type = readType(source.types, conversion.from);
-      const childSignature = type.kind === "callable" ? type.calls[0] : undefined;
-      if (child === undefined || scope === undefined || !checkedLocalFreeClosureTemplateOf(sourceArgument, child, scope)
-        || childSignature === undefined)
-        return fail("A supplied native code value requires its independently owned body and physical signature.");
-      const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, "present",
-        amount => chargeWork(account, amount));
-      if (typeof abi !== "boolean") return abi;
-      if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
-      if (formation.kind === "allocated-reference") {
-        const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
-        if (paid !== null) return paid;
-        const { result, operation } = formation.operation.decision;
-        if (result !== conversion.from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
-          return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
-        return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature } } };
-      }
-      const keep = chargeResultEntries(account, 4);
-      return keep ?? { kind: "complete", value: { kind: "code", reached: {
-        instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature,
-      } } };
+      return codeFormation(source, sources, account, sourceArgument, actual, conversion.from, conversion.to);
     };
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
@@ -878,11 +884,22 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (at.body !== body.body || call.id !== at.node || checked?.kind !== "call" || checked.receiver !== null
           || operand.kind !== "Identifier" || other?.kind !== "Identifier" || operand.id !== application.callee.operand
           || other.id !== operand.id || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
-          return fail("A reached native code call belongs to its actual qualified Checked and Typed formal read.");
+          return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
         const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
         if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
           || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
-          return fail("A reached native code call must read its actual by-value formal.");
+          return fail("A reached native code call must read its actual local or by-value formal.");
+        if (code === null) {
+          const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
+            () => fail("A saved native code value requires its actual immutable local and initializer."), (_owner, root, formed, view) => {
+              if (formed.kind !== "ArrowFunction" && formed.kind !== "FunctionExpression") return { kind: "complete", value: null };
+              const read = chargeWork(account, 4);
+              return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type);
+            });
+          if (selected.kind !== "complete") return selected;
+          if (selected.value === null) return { kind: "complete", value: null };
+          code = selected.value.reached;
+        }
         const decision = application.callee.decision;
         const signatures = chargeWork(account, 2);
         if (signatures !== null) return signatures;

@@ -7,7 +7,7 @@ import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { Signature, TypeTerm } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
-import { isImmutableAt, iteratorCompletion } from "./created-results.js";
+import { completionOriginAt, iteratorCompletion } from "./created-results.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type ReadCallBoundary = (reference: OpenBoundaryRef) => OpenBoundaryId | DataflowStop;
@@ -330,7 +330,16 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const reference = origin.producers[alternative];
           const bound = reference === undefined ? undefined : arena.boundProducers[reference];
           const subject = bound === undefined ? undefined : arena.producers[bound.producer];
-          if (isImmutableAt(input.execution.instance.body, subject)) continue;
+          if (completionOriginAt(input.execution.instance.body, subject) === "immutable-call-result") {
+            if (subject?.kind === "immutable-string" || origin.kind === "open") continue;
+            const immutable = immutableStringFormal(applied.source, slot);
+            if (typeof immutable !== "boolean") return immutable;
+            if (!immutable) {
+              const aliases = affectPossibleAliases(access, boundary, arena);
+              if (aliases !== null) return aliases;
+            }
+            continue;
+          }
           if (subject?.kind === "allocation" && subject.id >= firstScalarArray && subject.id < endScalarArrays) {
             const local = chargeWork(account, 2);
             if (local !== null) return local;

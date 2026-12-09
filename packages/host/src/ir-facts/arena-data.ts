@@ -49,7 +49,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "handle-formation"; readonly at: NodeRef; readonly block: BlockId }
   | { readonly kind: "returned-handle"; readonly at: NodeRef; readonly block: BlockId; readonly source: BoundProducerId }
   | { readonly kind: "stored-call-value"; readonly at: NodeRef; readonly block: BlockId; readonly callee: SummaryKey;
-    readonly source: BoundProducerId; readonly created: boolean }
+    readonly source: BoundProducerId; readonly completion: "created-call-result" | "immutable-call-result" | null }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "receiver" }
   | { readonly kind: "capture"; readonly index: number }

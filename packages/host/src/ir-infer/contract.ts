@@ -55,7 +55,7 @@ export type InferenceVariable = { readonly id: number; readonly occurrence: Node
   | { readonly kind: "literal"; readonly value: LiteralValue }
 );
 
-export type FlowRole = "initialization" | "assignment" | "argument" | "return" | "receiver" | "yield" | "member-write";
+export type FlowRole = "initialization" | "assignment" | "argument" | "return" | "receiver" | "yield" | "member-write" | "selection";
 export type MemberAccessRole = MemberTypeAccess | "call";
 export type ProtocolKind = "iterate" | "await" | "yield" | "delegate" | "dispose" | "spread" | "argument-passing" | "pointer";
 export type RuleIdentity = "embed" | "domain-fit" | "memory-equivalent" | "member" | "index"
