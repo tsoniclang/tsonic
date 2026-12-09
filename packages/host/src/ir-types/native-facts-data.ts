@@ -156,7 +156,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts, Se
   readonly cleanupFailure: "replace-pending" | "preserve-pending";
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly constructionIdentity: "available" | "unavailable";
-  readonly interfaceReferenceView: "preserve-reference" | null;
+  readonly nominalReferenceView: "preserve-reference" | null;
   readonly captureFreeCallableCreation: "native-value" | "allocated-reference" | null;
   readonly nonOptionalSumConstruction: "native-value" | null;
   readonly nonOptionalSumProjection: "known-arm" | null;

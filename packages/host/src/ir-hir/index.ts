@@ -15,8 +15,8 @@ import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
-import type { CheckedOrdinaryInstanceField } from "./contract.js";
-import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedOrdinaryInstanceField as ordinaryInstanceField } from "./class-source.js";
+import type { CheckedOrdinaryInstanceField, CheckedReferenceClass } from "./contract.js";
+import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest, checkedOrdinaryInstanceField as ordinaryInstanceField, checkedReferenceClass as referenceClass } from "./class-source.js";
 import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf } from "./operators.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
@@ -83,6 +83,7 @@ export const checkedCatchClassViewOf: CheckedCatchClassViewOf = catchClassView;
 export const classQualifierTerminalOf: ClassQualifierTerminalOf = qualifierTerminal;
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;
 export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = ordinaryInstanceField;
+export const checkedReferenceClass: CheckedReferenceClass = referenceClass;
 export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classReceiverOwner;
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = classMemberTemplate;
 export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacementOf = parameterProperty;

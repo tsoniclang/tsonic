@@ -158,7 +158,7 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     if (original.kind === "value") {
       if (mapping.component !== null) return null;
       if (formalInput !== null && mapping.kind === "converted-argument"
-        && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable")) {
+        && (mapping.conversion.kind === "nominal-reference-view" || mapping.conversion.kind === "callable")) {
         const selected = formalInput(original.expression, mapping);
         if (selected.kind !== "complete") return selected;
         if (selected.value !== null) {
@@ -458,7 +458,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (sourceArgument === undefined || sourceArgument !== sourceNode)
         return fail("A contextual argument belongs to the actual authored argument slot.");
       const conversion = mapping.conversion;
-      if (conversion.kind === "interface-view") {
+      if (conversion.kind === "nominal-reference-view") {
         const selected = constructedFormalClass(source, sources, account, body, sourceArgument, actual, conversion.from);
         return selected.kind !== "complete" ? selected : { kind: "complete", value: selected.value === null ? null
           : { kind: "class", reached: selected.value } };

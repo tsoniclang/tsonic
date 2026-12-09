@@ -411,7 +411,7 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               return sameNominalInstanceOwner(original, readType(source.types, storage),
                 cost => chargeWork(account, cost)) === true;
             };
-            if (inputs.snapshot.nativeFacts.interfaceReferenceView === "preserve-reference"
+            if (inputs.snapshot.nativeFacts.nominalReferenceView === "preserve-reference"
               && checkedInterfaceFormalOf(body, local, storage, read, admitsAppliedStorage))
               return { kind: "complete", value: "reference" };
             const interfaceStop = accountFailure(account);

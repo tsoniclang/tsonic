@@ -2534,7 +2534,7 @@ test("native method dispatch keeps the actual receiver and its independently pla
     }
   `, true, ["run"]);
   const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
-    interfaceReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
+    nominalReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
   const result = analyzeHostProgram({ ...input, snapshot });
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
@@ -2581,7 +2581,7 @@ test("a native generic call result retains its own field, normal-edge holder and
       return new Tagged(choose(3)).wrap(flag).value + new Tagged(choose(4)).wrap(flag).value;
     }
   `, true, ["run"]);
-  const selectedNativeFacts = { ...input.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference",
+  const selectedNativeFacts = { ...input.snapshot.nativeFacts, nominalReferenceView: "preserve-reference",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       ...input.snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };

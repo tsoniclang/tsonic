@@ -18,8 +18,8 @@ import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
 import { prepareClassBindings as prepareClass, projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
-import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
-import { sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
+import type { IsNominalInstance, LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
+import { isNominalInstance as nominalInstance, sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
 import { nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
@@ -97,6 +97,7 @@ export const verifyBindings: VerifyBindings = verifyBindingVectors;
 export const projectBindingScope: ProjectBindingScope = projectScope;
 export const prepareClassBindings: PrepareClassBindings = prepareClass;
 export const sameNominalInstanceOwner: SameNominalInstanceOwner = compareNominalOwner;
+export const isNominalInstance: IsNominalInstance = nominalInstance;
 export const visitNominalInstanceDeclarations: VisitNominalInstanceDeclarations = visitNominalDeclarations;
 export const literalTypeValuesEqual: LiteralTypeValuesEqual = equalLiterals;
 export const encodeSelectorPath: EncodeSelectorPath = selectorPathKey;

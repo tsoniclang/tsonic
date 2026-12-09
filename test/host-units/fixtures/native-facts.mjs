@@ -5,7 +5,7 @@ export const checkedIntegerLaw = (from, to, failure) => ({ from, to, rounding: "
 export const sameHandleActivation = mode => ({ async: mode, generator: mode, "async-generator": mode });
 
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
-  arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null, captureFreeCallableCreation = null, stringExtent = null } = {}) {
+  arrayExtent = "int64", fixedArrayExtent = "native-uint", nominalReferenceView = null, captureFreeCallableCreation = null, stringExtent = null } = {}) {
   return {
     nonOptionalSumConstruction: null,
     nonOptionalSumProjection: null,
@@ -36,6 +36,6 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
     absentAccessFailure: "unwind", typeTestFailure: "abort", allocationFailure: "observable",
     handleActivation: sameHandleActivation("when-first-driven"), destinationCheck: "before-value", byPlaceArgumentCheck: "after-later-arguments",
     cleanupFailure: "replace-pending", derivedFieldInitialization: "after-base", constructionIdentity: "available",
-    interfaceReferenceView, geometry: { layouts: [] },
+    nominalReferenceView, geometry: { layouts: [] },
   };
 }

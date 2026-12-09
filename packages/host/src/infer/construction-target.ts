@@ -1,8 +1,9 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
-import { nativeConstructorArgumentsOf } from "../ir-hir/index.js";
-import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
+import type { HirNode } from "../ir-hir/contract.js";
+import { checkedReferenceClass, nativeConstructorArgumentsOf } from "../ir-hir/index.js";
+import type { AppliedClassBase, ArgumentSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalArgumentRequest } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteArgumentSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
@@ -21,7 +22,7 @@ interface ClassSelectionWork<Next> {
   readonly refuseForm: (definition: DefId) => Next;
   readonly walk: (instance: TyId, root: { readonly owner: DefId; readonly node: NodeId | null },
     caller: BindingVector, observe: (edge: AppliedClassBase, bindings: BindingVector) => TypePublicationStop | null,
-    visit: (instance: TyId, definition: DefId, node: NodeId, bindings: BindingVector, base: () => Next) => Next,
+    visit: (instance: TyId, definition: DefId, item: Extract<HirNode, { readonly kind: "ClassDeclaration" | "ClassExpression" }>, bindings: BindingVector, base: () => Next) => Next,
     missingBase: () => Next) => Next;
   readonly unavailable: (answer: Extract<ClassSelectionSolveAnswer, { readonly kind: "heritageOf" | "classInterfaceOf" }>["value"]) => Next;
 }
@@ -71,7 +72,7 @@ function classSelection<Next>(deps: ClassSelectionDeps, occurrence: NodeRef, ori
         return callerDefect(PORT, "applied class heritage requires its actual Checked class");
       const bindings = bindingsOf(instance, definition, type.arguments);
       if ("kind" in bindings) return stopped(bindings);
-      return visit(instance, definition, item.id, bindings, () => {
+      return visit(instance, definition, item, bindings, () => {
         const request = { instance, declaration: definition, bindings };
         return pause({ kind: "heritageOf", request }, answer => {
           const read = admit();
@@ -167,9 +168,9 @@ export function selectAppliedClass<State>(deps: InferDeps<State>, occurrence: No
 }
 
 export const completeArgumentSelection: CompleteArgumentSelection = (deps, origin, unit, caller, read, finish, selection) => {
-  if (selection.kind !== "interface-argument") return finish(selection);
+  if (selection.kind !== "nominal-reference-argument") return finish(selection);
   const { occurrence, argument, authored, signature, parameter, source, destination } = selection.request;
-  const complete = (answer: AppliedInterfaceSelection | null) =>
+  const complete = (answer: NominalArgumentRequest | null) =>
     completeArgumentSelection(deps, origin, unit, caller, read, finish, selection.resume(answer));
   return classSelection(deps, occurrence, origin, unit, read, finish, ({ admit, stopped, pause, refuseForm, walk, unavailable }) => {
     const qualify = admit(9 + occurrence.body.length + argument.body.length);
@@ -180,24 +181,28 @@ export const completeArgumentSelection: CompleteArgumentSelection = (deps, origi
     const formal = readSignature(deps.types, signature).parameters[parameter];
     if (occurrence.body !== argument.body || operand?.kind !== "value" || operand.expression !== argument.node
       || formal?.type !== destination || formal.passing !== "by-value")
-      return callerDefect(PORT, "an interface argument must retain its authored occurrence and actual receiving formal");
+      return callerDefect(PORT, "a nominal argument must retain its authored occurrence and actual receiving formal");
     const from = readType(deps.types, source);
     const to = readType(deps.types, destination);
     if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null)
-      return callerDefect(PORT, "an interface argument requires its actual nominal instances");
+      return callerDefect(PORT, "a nominal argument requires its actual source instance");
     const owner = from.definition;
     const definitions = admit(owner.length + 1);
     if (definitions !== null) return stopped(definitions);
     if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
     const sourceItem = deps.itemOf(owner);
     if (sourceItem.kind !== "ClassDeclaration" && sourceItem.kind !== "ClassExpression") return complete(null);
+    let classTarget = false;
     const target = visitNominalInstanceDeclarations<TypePublicationStop | { readonly kind: "form-cut"; readonly definition: DefId }>(to, admit, definition => {
       if (deps.structuralCuts.declaration(definition)) {
         const retained = admit(0, 1);
         return retained ?? { kind: "form-cut", definition };
       }
       const fragment = deps.itemOf(definition);
-      if (fragment.kind !== "InterfaceDeclaration") return false;
+      if (fragment.kind === "ClassDeclaration" || fragment.kind === "ClassExpression") {
+        if (to.kind !== "declared") return false;
+        classTarget = true;
+      } else if (fragment.kind !== "InterfaceDeclaration") return false;
       const actual = fragment.tsonic.definition;
       return admit(actual.length) ?? (actual === definition);
     });
@@ -212,7 +217,15 @@ export const completeArgumentSelection: CompleteArgumentSelection = (deps, origi
       if (paid !== null) return stopped(paid);
       bindings = rigidBindings(environment);
     }
-    return walk(source, { owner, node: sourceItem.id }, bindings, () => null, (instance, declaration, node, bindings, base) => {
+    const admitRepresentation = (work: number, records: number) => admit(work, records) === null;
+    return walk(source, { owner, node: sourceItem.id }, bindings, () => null, (instance, declaration, item, bindings, base) => {
+      const inspect = admit();
+      if (inspect !== null) return stopped(inspect);
+      if (!checkedReferenceClass(item, admitRepresentation)) {
+        const cut = admit(0);
+        return cut === null ? complete(null) : stopped(cut);
+      }
+      if (classTarget) return instance === destination ? complete(selection.request) : base();
       const prepared = admit(1 + declaration.length, 2);
       if (prepared !== null) return stopped(prepared);
       const request = { instance, declaration, bindings, destination };
@@ -220,15 +233,13 @@ export const completeArgumentSelection: CompleteArgumentSelection = (deps, origi
         const read = admit();
         if (read !== null) return stopped(read);
         if (answer.kind !== "classInterfaceOf" || answer.request !== request || answer.value.instance !== instance
-          || answer.value.declaration.owner !== declaration || answer.value.declaration.node !== node)
+          || answer.value.declaration.owner !== declaration || answer.value.declaration.node !== item.id)
           return callerDefect(PORT, "an interface selection requires its own applied class answer");
         if (answer.value.kind === "unavailable") return unavailable(answer.value);
         if (answer.value.kind === "not-declared") return base();
         if (answer.value.destination !== destination)
           return callerDefect(PORT, "an interface selection retains its actual applied destination");
-        const retained = admit(1, 1);
-        if (retained !== null) return stopped(retained);
-        return complete({ source, selection: answer.value });
+        return complete(selection.request);
       });
     }, () => complete(null));
   });

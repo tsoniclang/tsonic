@@ -61,7 +61,7 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
   }
   if (relation.kind === "interface") {
     if (!implementsInterface || !implementationOwner || advertised.endpoint.role !== "api-signature"
-      || advertised.endpoint.body !== null || deps.selectedNativeFacts.interfaceReferenceView !== "preserve-reference") return refuse();
+      || advertised.endpoint.body !== null || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return refuse();
   } else if (!seenAdvertisedReceiver || !seenAdvertisedOwner
     || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance) return refuse();
 

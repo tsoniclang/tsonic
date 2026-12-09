@@ -1,5 +1,5 @@
 import type { DefId, LocalRef, NodeRef } from "../ids/contract.js";
-import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedName, CheckedOrdinaryInstanceField, CheckedPhase, CheckedSourceTypeRead, ClassDeclaration, ClassExpression,
+import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedName, CheckedOrdinaryInstanceField, CheckedPhase, CheckedReferenceClass, CheckedSourceTypeRead, ClassDeclaration, ClassExpression,
   Expression, HirCoreCapture, HirNode, HirResolution, PropertyDeclaration } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 
@@ -9,14 +9,14 @@ export function ordinaryObjectRepresentation(core: HirCoreCapture): boolean {
 }
 
 export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | PropertyDeclaration<CheckedPhase>,
-  read: Pick<CheckedSourceTypeRead, "admit">): boolean | undefined {
-  if (!read.admit(1, 0)) return undefined;
+  admit: CheckedSourceTypeRead["admit"]): boolean | undefined {
+  if (!admit(1, 0)) return undefined;
   if (node.flags.includes("Ambient")) return true;
   const modifiers = node.modifiers;
   const members = modifiers?.nodes;
   if (members === undefined) return false;
   for (let position = 0; position < members.length; position += 1) {
-    if (!read.admit(1, 0)) return undefined;
+    if (!admit(1, 0)) return undefined;
     const modifier = members[position];
     if (modifier === undefined || modifier.parent !== node.id) return true;
     if (modifier.kind === "DeclareKeyword" || node.kind === "PropertyDeclaration"
@@ -24,6 +24,9 @@ export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> 
   }
   return false;
 }
+
+export const checkedReferenceClass: CheckedReferenceClass = (owner, admit) =>
+  ordinaryObjectRepresentation(owner.tsonic.core) && excludesRuntimeDeclaration(owner, admit) === false;
 
 export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = (owner, field, admit) => {
   if (!admit(5)) return false;
@@ -33,8 +36,7 @@ export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = (owner
   const actualModule = field.origin.module;
   if (!admit(expectedModule.length + actualModule.length) || expectedModule !== actualModule || owner.id !== field.parent
     || expected.definition !== actual.parent || !ordinaryObjectRepresentation(expected.core) || !ordinaryObjectRepresentation(actual.core)) return false;
-  const read = { admit };
-  return excludesRuntimeDeclaration(owner, read) === false && excludesRuntimeDeclaration(field, read) === false;
+  return excludesRuntimeDeclaration(owner, admit) === false && excludesRuntimeDeclaration(field, admit) === false;
 };
 
 type ClassNameRead = Pick<CheckedSourceTypeRead, "bindingOf" | "admit">;
@@ -96,7 +98,7 @@ function withClassTest<Value extends object>(occurrence: NodeRef, read: CheckedS
   const owner = read.itemOf(type.definition);
   if (owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== type.definition
     || !ordinaryObjectRepresentation(owner.tsonic.core)) return null;
-  const excluded = excludesRuntimeDeclaration(owner, read);
+  const excluded = excludesRuntimeDeclaration(owner, read.admit);
   if (excluded === undefined) return false;
   if (excluded) return null;
   const matched = resolvesClassName(qualifier.resolution, type.definition, read);

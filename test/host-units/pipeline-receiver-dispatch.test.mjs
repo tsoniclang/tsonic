@@ -26,7 +26,7 @@ test("specialized interface formals keep the reference of their own applied loca
     export function chooseBoolean(box:Box<boolean>, value:boolean):boolean { return pick(box, value); }
     export function chooseDouble(box:Box<number>, value:number):number { return pick(box, value); }
   `, ["chooseBoolean", "chooseDouble"]);
-  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" } } };
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
   const chapter = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -235,7 +235,7 @@ class First implements View { constructor(readonly flag:boolean) {} read():boole
 class Second implements View { constructor(readonly flag:boolean) {} read():boolean { return !this.flag; } }
 function through(value:View):boolean { return value.read(); }
 export function run(flag:boolean):boolean { return through(new First(flag)) !== through(new Second(flag)); }`);
-  const snapshot = { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" },
+  const snapshot = { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" },
     contributions: { ...raw.snapshot.contributions,
       externalEntries: [{ module: raw.snapshot.entryPoint, name: "run" }] } };
   const input = { ...raw, snapshot };
@@ -270,7 +270,7 @@ test("two concrete arguments reach different implementations through one physica
     function through(shape: Shape): number { return shape.area(); }
     export function main(): number { return through(new Square(2)) + through(new Circle(3)); }
   `, ["main"]);
-  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" } } };
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
   const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
@@ -993,7 +993,7 @@ test("a callee's formal field requirement uses the constructed argument at entry
     const base = await nativeInt32Input(fixture, source, true, ["observe"], {}, libraries);
     for (const handleActivation of ["when-first-driven", "at-creation"]) {
       const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts,
-        interfaceReferenceView: "preserve-reference", handleActivation: sameHandleActivation(handleActivation) } } };
+        nominalReferenceView: "preserve-reference", handleActivation: sameHandleActivation(handleActivation) } } };
       const result = analyzeHostProgram(input);
       if (argument === "new Ready(2)" || discard && handleActivation === "when-first-driven") {
         assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));

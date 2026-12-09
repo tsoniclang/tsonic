@@ -1,6 +1,6 @@
-import type { ApplicationDecision, ApplicationSelection, AppliedInterfaceSelection, ArgumentSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
-  InterfaceArgumentRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
+import type { ApplicationDecision, ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
+  NominalArgumentRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
+import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalTypeValuesEqual, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, sameNativeCallableAbi, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
@@ -148,13 +148,13 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   }
 }
 
-type ArgumentSteps<Value> = Generator<InterfaceArgumentRequest, Result<Value>, AppliedInterfaceSelection | null>;
+type ArgumentSteps<Value> = Generator<NominalArgumentRequest, Result<Value>, NominalArgumentRequest | null>;
 
 function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, work: RuleWork): ArgumentSelection<Value> {
-  const take = (step: IteratorResult<InterfaceArgumentRequest, Result<Value>>): ArgumentSelection<Value> => {
+  const take = (step: IteratorResult<NominalArgumentRequest, Result<Value>>): ArgumentSelection<Value> => {
     if (step.done) return step.value;
     let pending = true;
-    return { kind: "interface-argument", request: step.value, resume: path => {
+    return { kind: "nominal-reference-argument", request: step.value, resume: path => {
       if (!pending) return callerDefect("an argument selection may resume only its actual pending correspondence", origin);
       pending = false;
       const cut = admitTypePublicationStep(work.typeWork, 0);
@@ -165,23 +165,22 @@ function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, w
   return take(steps.next());
 }
 
-function possibleInterfaceView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
-  if (source === destination || deps.selectedNativeFacts.interfaceReferenceView !== "preserve-reference") return false;
+function possibleNominalView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
+  if (source === destination || deps.selectedNativeFacts.nominalReferenceView !== "preserve-reference") return false;
   const paid = admitTypePublicationStep(work.typeWork, 2);
   if (paid !== null) return paid;
   const from = readType(deps.types, source);
-  if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null) return false;
-  const to = readType(deps.types, destination);
-  return to.kind === "merged-interface" || to.kind === "declared" && to.facet === "instance" && to.extent === null;
+  return from.kind === "declared" && isNominalInstance(from) && isNominalInstance(readType(deps.types, destination));
 }
 
-function* interfaceArgument(occurrence: NodeRef, argument: NodeRef, authored: number, signature: Signature, parameter: number,
+function* nominalArgument(occurrence: NodeRef, argument: NodeRef, authored: number, signature: Signature, parameter: number,
   source: TyId, destination: TyId, origin: Origin, work: RuleWork): ArgumentSteps<boolean> {
   const paid = admitTypePublicationStep(work.typeWork, 1, 3);
   if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
-  const path = yield { occurrence, argument, authored, signature: signature.id, parameter, source, destination };
-  if (path !== null && (path.source !== source || path.selection.destination !== destination))
-    return callerDefect("an interface argument requires its own applied source and destination", origin);
+  const request = { occurrence, argument, authored, signature: signature.id, parameter, source, destination };
+  const path = yield request;
+  if (path !== null && path !== request)
+    return callerDefect("a nominal argument requires its own applied source and destination", origin);
   return { kind: "ok", diagnostics: [], value: path !== null };
 }
 
@@ -346,10 +345,10 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       if (transport === "inferred") {
         const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
         if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
-        const viewPossible = fit === null && argument.component === null && possibleInterfaceView(deps, argument.value.type, promise.type, work);
+        const viewPossible = fit === null && argument.component === null && possibleNominalView(deps, argument.value.type, promise.type, work);
         if (typeof viewPossible !== "boolean") return refuseTypeConstruction(work.typeWork, viewPossible, origin, work.unit);
         if (viewPossible) {
-          const view = yield* interfaceArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, promise.type, origin, work);
+          const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, promise.type, origin, work);
           if (view.kind === "refused") return view;
           if (!view.value) return notDecidedYet("the native applicability of the selected overload header", origin);
         } else if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
@@ -358,7 +357,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     const referenceShape = argument.component === null && endpoint.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
-    const nominalView = argument.component === null && possibleInterfaceView(deps, argument.value.type, parameter.type, work);
+    const nominalView = argument.component === null && possibleNominalView(deps, argument.value.type, parameter.type, work);
     if (typeof nominalView !== "boolean") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
     let needsReferenceProof = false;
     if (checkedArguments !== null && argument.value.type !== parameter.type) {
@@ -397,13 +396,13 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     const form = embeddingForm(deps, argument.value.type, parameter.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
     if (form === null && nominalView) {
-      const view = yield* interfaceArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
+      const view = yield* nominalArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
       if (view.kind === "refused") return view;
       if (view.value) {
         const retained = admitTypePublicationStep(work.typeWork, 1, 2);
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
         parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
-          conversion: { kind: "interface-view", from: argument.value.type, to: parameter.type } });
+          conversion: { kind: "nominal-reference-view", from: argument.value.type, to: parameter.type } });
         continue;
       }
     }
@@ -556,10 +555,10 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
       if (domains !== null) return refuseTypeConstruction(work.typeWork, domains, origin, work.unit);
       const source = readType(deps.types, actual.value.type);
       const target = readType(deps.types, formal.type);
-      const possible = possibleInterfaceView(deps, actual.value.type, formal.type, work);
+      const possible = possibleNominalView(deps, actual.value.type, formal.type, work);
       if (typeof possible !== "boolean") return refuseTypeConstruction(work.typeWork, possible, origin, work.unit);
       if (possible) {
-        const view = yield* interfaceArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, formal.type, origin, work);
+        const view = yield* nominalArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, formal.type, origin, work);
         if (view.kind === "refused") return view;
         fits = view.value;
         if (!fits) break;

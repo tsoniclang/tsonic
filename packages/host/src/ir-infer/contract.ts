@@ -221,12 +221,7 @@ export type ClassInterface = ClassHeritageOwner & (
       readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
 );
 
-export interface AppliedInterfaceSelection {
-  readonly source: TyId;
-  readonly selection: Extract<ClassInterface, { readonly kind: "interface" }>;
-}
-
-export interface InterfaceArgumentRequest {
+export interface NominalArgumentRequest {
   readonly occurrence: NodeRef;
   readonly argument: NodeRef;
   readonly authored: number;
@@ -237,9 +232,9 @@ export interface InterfaceArgumentRequest {
 }
 
 export type ArgumentSelection<Value> = Result<Value> | {
-  readonly kind: "interface-argument";
-  readonly request: InterfaceArgumentRequest;
-  readonly resume: (answer: AppliedInterfaceSelection | null) => ArgumentSelection<Value>;
+  readonly kind: "nominal-reference-argument";
+  readonly request: NominalArgumentRequest;
+  readonly resume: (answer: NominalArgumentRequest | null) => ArgumentSelection<Value>;
 };
 
 export interface AppliedClassBase extends ClassHeritageOwner {
@@ -690,7 +685,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "interface-view";
+export type ConversionKind = "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -734,7 +729,7 @@ export interface IndexDecision {
 }
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
+export type ArgumentConversionKind = IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;
@@ -1446,7 +1441,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, S
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly allocationFailure: "observable" | "abort";
   readonly constructionIdentity: "available" | "unavailable";
-  readonly interfaceReferenceView: "preserve-reference" | null;
+  readonly nominalReferenceView: "preserve-reference" | null;
   readonly captureFreeCallableCreation: "native-value" | "allocated-reference" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;

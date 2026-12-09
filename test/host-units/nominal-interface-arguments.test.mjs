@@ -22,7 +22,7 @@ const source = `
 
 async function inputFor(text, law = "preserve-reference") {
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", text, ["run"]);
-  return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, interfaceReferenceView: law } } };
+  return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, nominalReferenceView: law } } };
 }
 
 function accepted(result) {
@@ -32,7 +32,7 @@ function accepted(result) {
 
 function viewStatements(body) {
   return body.blocks.flatMap(block => block.statements.filter(statement => statement.kind === "assign"
-    && statement.value.kind === "convert" && statement.value.operation.decision.operation.embedding?.conversion === "interface-view"));
+    && statement.value.kind === "convert" && statement.value.operation.decision.operation.embedding?.conversion === "nominal-reference-view"));
 }
 
 function assertDeliveredAllocations(program, module) {
@@ -74,6 +74,33 @@ test("nominal interface arguments preserve each original allocation through full
   }
 });
 
+test("a class view follows the applied extends chain, not an equal-shaped declaration", async () => {
+  const definitions = `
+    class Root { flag:boolean = true; }
+    class Base extends Root {}
+    class Derived extends Base {}
+    class Peer { flag:boolean = true; }
+    function both(first: Root, second: Base): boolean { return true; }
+  `;
+  const input = await inputFor(definitions + "export function run(): boolean { return both(new Derived(), new Derived()); }");
+  assertDeliveredAllocations(accepted(analyzeHostProgram(input)), input.snapshot.entryPoint);
+  const peer = await inputFor(definitions + "export function run(): boolean { return both(new Peer(), new Derived()); }");
+  assert.throws(() => analyzeHostProgram(peer), /the actual selected argument embedding contribution/u);
+});
+
+test("a base argument uses the applied destination, even when its type parameter has no fields", async () => {
+  const definitions = `
+    class Root<Part> {}
+    class Derived<Value> extends Root<Value> {}
+    function both(first: Root<boolean>, second: Root<string>): boolean { return true; }
+  `;
+  const program = suffix => inputFor(definitions + "export function run(): boolean { return both(new Derived<boolean>(), new Derived<" + suffix + ">()); }");
+  const matched = await program("string");
+  assertDeliveredAllocations(accepted(analyzeHostProgram(matched)), matched.snapshot.entryPoint);
+  const crossed = await program("boolean");
+  assert.throws(() => analyzeHostProgram(crossed), /the actual selected argument embedding contribution/u);
+});
+
 test("distinct actual interface arguments use separate same-carrier operand producers", async () => {
   const input = await inputFor(source.replace("class Square implements Shape {", "class Square implements Shape { other(): boolean { return false; }")
     + "interface Shape { other(): boolean; } export function run(): boolean { return both(new Square(), new Square()); }");
@@ -93,10 +120,10 @@ test("a nominal interface argument requires the selected law and never uses stru
   assert.throws(() => analyzeHostProgram(noLaw), /the actual inferred argument embedding contribution/u);
   const lookalike = await inputFor(source + "export function run(): boolean { return both(new Square(), new Peer()); }");
   assert.throws(() => analyzeHostProgram(lookalike), /the actual selected argument embedding contribution/u);
-  const available = nativeFactsFixture({ interfaceReferenceView: "preserve-reference" });
+  const available = nativeFactsFixture({ nominalReferenceView: "preserve-reference" });
   assert.deepEqual(verifyNativeFacts(available), []);
-  assert.equal(verifyNativeFacts({ ...available, interfaceReferenceView: "box" })
-    .some(row => row.rule === "native-fact-value" && row.site.field === "interfaceReferenceView"), true);
+  assert.equal(verifyNativeFacts({ ...available, nominalReferenceView: "box" })
+    .some(row => row.rule === "native-fact-value" && row.site.field === "nominalReferenceView"), true);
 });
 
 test("the applied interface query reads the exact generic target, retaining the first stop on either account dimension", async () => {

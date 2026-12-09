@@ -325,6 +325,7 @@ export type PrepareClassBindings = <Stop extends object>(caller: BindingVector, 
 export type VisitNominalInstanceDeclarations = <Stop extends object>(term: TypeTerm | undefined,
   admit: (work: number) => Stop | false | null, visit: (definition: DefId) => boolean | Stop) => boolean | Stop;
 
+export type IsNominalInstance = (term: TypeTerm) => boolean;
 export type SameNominalInstanceOwner = <Stop extends object>(left: TypeTerm | undefined, right: TypeTerm,
   admit: (work: number) => Stop | null) => boolean | Stop;
 

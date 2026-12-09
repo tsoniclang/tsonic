@@ -3,8 +3,11 @@ import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, ReachedClass, SelfBinding, TypeBinding } from "./data.js";
 import type { DeclaredExecution, MemberTypeRequestData, ReadBindingVectorKey, RigidBindings, SignatureRequest, TypeTableAdmissionStop } from "./contract.js";
 import type { IndexInventoryEntry, MemberKey, MemberOrigin, MemberStorageSelection } from "./data.js";
-import type { SameNominalInstanceOwner, VisitNominalInstanceDeclarations } from "./contract.js";
+import type { IsNominalInstance, SameNominalInstanceOwner, VisitNominalInstanceDeclarations } from "./contract.js";
 export { tyId as typeIdentifier, sigId as signatureIdentifier } from "../ids/index.js";
+
+export const isNominalInstance: IsNominalInstance = term =>
+  term.kind === "merged-interface" || term.kind === "declared" && term.facet === "instance" && term.extent === null;
 
 export const visitNominalInstanceDeclarations: VisitNominalInstanceDeclarations = (term, admit, visit) => {
   const header = admit(1);

@@ -6,7 +6,7 @@ import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, C
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
-import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
+import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifierOf, checkedResultLiteralOf, checkedMemberKeyOf, checkedUnsafeScopeOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
@@ -1759,11 +1759,13 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         || actual === undefined || formal.type === actual) continue;
       const originalType = readType(walk.generation.deps.types, actual);
       if (originalType.kind === "open" || originalType.kind === "error") continue;
-      if (originalType.kind === "shape" && endpoints.api.body !== null) {
+      const nominal = originalType.kind === "declared" && isNominalInstance(originalType);
+      if (nominal || originalType.kind === "shape" && endpoints.api.body !== null) {
         const { deps, group } = walk.generation;
         const stop = admitTypePublicationStep(deps.typeWork);
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
-        if (readType(deps.types, formal.type).kind === "shape") continue;
+        const destination = readType(deps.types, formal.type);
+        if (nominal ? isNominalInstance(destination) : destination.kind === "shape") continue;
       }
       const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;

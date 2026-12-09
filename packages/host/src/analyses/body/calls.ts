@@ -393,7 +393,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
     }
     contextual ||= callee.kind === "direct" && selected?.kind === "converted-argument"
-      && (selected.conversion.kind === "interface-view" || selected.conversion.kind === "callable");
+      && (selected.conversion.kind === "nominal-reference-view" || selected.conversion.kind === "callable");
     provided += 1;
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)

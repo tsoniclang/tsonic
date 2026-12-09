@@ -144,7 +144,7 @@ interface CopiedInputs {
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | CopiedInputs | null>;
 
 export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
-  to: TyId): "interface-view" | "callable" | null {
+  to: TyId): "nominal-reference-view" | "callable" | null {
   if (value.to !== to) return null;
   const selected = value.operation.decision;
   if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
@@ -152,11 +152,11 @@ export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["val
   if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
     || operation.embedding.check.kind !== "none") return null;
   const { conversion } = operation.embedding;
-  return conversion === "interface-view" || conversion === "callable" ? conversion : null;
+  return conversion === "nominal-reference-view" || conversion === "callable" ? conversion : null;
 }
 
-export function interfaceReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
-  return value.kind === "convert" && referenceViewKind(value, to) === "interface-view" ? value.operand : null;
+export function nominalReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
+  return value.kind === "convert" && referenceViewKind(value, to) === "nominal-reference-view" ? value.operand : null;
 }
 
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
@@ -209,7 +209,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
     }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
       || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
-        || interfaceReferenceOperand(destination.value, local.storage)?.kind === "place"))
+        || nominalReferenceOperand(destination.value, local.storage)?.kind === "place"))
       ? destination : null;
     producers.set(id, producer);
     return null;
@@ -375,14 +375,14 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
       return { kind: "complete", value: null };
     return deps.sourceCallResultOf(account, callee);
   }
-  const converted = interfaceReferenceOperand(statement.value, local.storage);
+  const converted = nominalReferenceOperand(statement.value, local.storage);
   if (converted?.kind === "place") {
     const fields = chargeWork(account, 5);
     if (fields !== null) return fields;
     const place = input.mir.places[statement.place];
     const operand = input.mir.places[converted.place];
     const operation = statement.value.kind === "convert" ? statement.value.operation.decision.operation : null;
-    if (deps.nativeFacts.interfaceReferenceView !== "preserve-reference" || operand === undefined
+    if (deps.nativeFacts.nominalReferenceView !== "preserve-reference" || operand === undefined
       || operation?.kind !== "conversion" || operand.storage !== operation.from
       || place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };

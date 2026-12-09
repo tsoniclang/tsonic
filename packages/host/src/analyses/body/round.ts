@@ -27,7 +27,7 @@ import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, interfaceReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { IncomingFieldExits, InitializedFields, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -290,7 +290,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
         if ((kind === "reference" || kind === "reference-optional") && (offered?.kind === "call" || offered?.kind === "class-allocate"
-          || offered?.kind === "assign" && interfaceReferenceOperand(offered.value, local.storage) !== null)) {
+          || offered?.kind === "assign" && nominalReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           objectValues ??= new Map();

@@ -8,7 +8,7 @@ import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
-import { checkedCatchClassViewOf, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
+import { checkedCatchClassViewOf, checkedReferenceClass, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
 function admittedOperand(node: HirNode, admit: CheckedSourceStorageRead["admit"]): HirNode | null {
   let current = node;
@@ -75,7 +75,7 @@ function qualifiedObjectDeclaration(annotation: ObjectAliasReference, declaratio
   const term = carrier();
   if (term?.kind !== "declared" || term.definition !== definition || term.facet !== "instance" || term.extent !== null) return null;
   if (declaration.kind === "ClassDeclaration") {
-    const excluded = excludesRuntimeDeclaration(declaration, read);
+    const excluded = excludesRuntimeDeclaration(declaration, read.admit);
     if (excluded === undefined) return undefined;
     if (excluded) return null;
   }
@@ -293,7 +293,7 @@ function qualifySourceAllocation<Value>(expression: Extract<HirNode, { readonly 
   if (term?.kind !== "declared" || term.definition !== target.owner || term.facet !== "instance" || term.extent !== null) return null;
   const owner = read.itemOf(target.owner);
   return owner?.kind === "ClassDeclaration" && owner.id === target.node && owner.tsonic.definition === target.owner
-    && ordinaryObjectRepresentation(owner.tsonic.core) && excludesRuntimeDeclaration(owner, read) === false
+    && checkedReferenceClass(owner, read.admit)
     ? accept(target.owner, owner, type) : null;
 }
 
@@ -836,7 +836,7 @@ function applicationResultField<Proof>(body: HirBody, source: Access["expression
   if (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null || !admit(2 + term.definition.length, 0)) return null;
   const pointed = itemOf(term.definition);
   if (pointed?.kind !== "ClassDeclaration" || pointed.tsonic.definition !== term.definition
-    || !ordinaryObjectRepresentation(pointed.tsonic.core) || excludesRuntimeDeclaration(pointed, read) !== false || !admit(1, 1)) return null;
+    || !checkedReferenceClass(pointed, admit) || !admit(1, 1)) return null;
   return select({ kind: "application-result", at, declaration: term.definition, receiver: result.value }, pointed);
 }
 
@@ -938,7 +938,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         if (type?.kind !== "self" || !admit(1 + type.owner.length, 0)) return null;
         const owner = read.itemOf(type.owner);
         if (owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== type.owner
-          || !ordinaryObjectRepresentation(owner.tsonic.core) || excludesRuntimeDeclaration(owner, read) !== false
+          || !checkedReferenceClass(owner, read.admit)
           || !admit(1, 2)) return null;
         const reached = { access: current, declaration };
         return finish(select(reached, { kind: "class-receiver", at, declaration: type.owner, receiver: selected.value }, type.owner, owner, null));
@@ -1061,7 +1061,7 @@ function qualifiedSourceProperty(owner: DefId, container: ObjectContainer, defin
     || field.parent !== container.id
     || field.tsonic.declaration.kind !== "definition" || field.tsonic.declaration.definition !== definition
     || !ordinaryObjectRepresentation(field.tsonic.core)) return null;
-  return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read) !== false ? null : field;
+  return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read.admit) !== false ? null : field;
 }
 
 function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, definition: DefId,
@@ -1203,7 +1203,7 @@ function declaringClass(container: ClassContainer, target: DefId, read: CheckedS
           || !read.admit(1 + type.definition.length, 0)) return noBaseSource;
         const next = read.itemOf(type.definition);
         return next?.kind === "ClassDeclaration" && next.tsonic.definition === type.definition
-          && ordinaryObjectRepresentation(next.tsonic.core) && excludesRuntimeDeclaration(next, read) === false ? next : noBaseSource;
+          && checkedReferenceClass(next, read.admit) ? next : noBaseSource;
       },
     });
     if (base.kind !== "ClassDeclaration") return null;

@@ -4263,6 +4263,9 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type CheckedReferenceClass = (owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  admit: (work: number, records: number) => boolean) => boolean;
+
 export type CheckedOrdinaryInstanceField = (
   owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, field: PropertyDeclaration<CheckedPhase>,
   admit: (work: number) => boolean,

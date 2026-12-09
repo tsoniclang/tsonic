@@ -298,7 +298,7 @@ export function selectionCapture(account: DataflowAccount) {
         cleanupFailure: yield* scalar(() => input.cleanupFailure),
         derivedFieldInitialization: yield* scalar(() => input.derivedFieldInitialization),
         constructionIdentity: yield* scalar(() => input.constructionIdentity),
-        interfaceReferenceView: yield* scalar(() => input.interfaceReferenceView),
+        nominalReferenceView: yield* scalar(() => input.nominalReferenceView),
         captureFreeCallableCreation: yield* scalar(() => input.captureFreeCallableCreation),
         nonOptionalSumConstruction: yield* scalar(() => input.nonOptionalSumConstruction),
         nonOptionalSumProjection: yield* scalar(() => input.nonOptionalSumProjection),

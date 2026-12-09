@@ -136,7 +136,7 @@ export function main(): float64 {
     otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration", "export type int32 = number; export type float64 = number;", true] } }],
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' } });
   const input = nativeCodeInput({ ...prepared, snapshot: { ...snapshot, nativeFacts: { ...snapshot.nativeFacts,
-    interfaceReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm",
+    nominalReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm",
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       ...snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 9007199254740991 },

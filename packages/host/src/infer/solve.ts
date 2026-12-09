@@ -623,10 +623,10 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
           result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
       });
     }
-    if (evaluated.kind === "interface-argument") {
+    if (evaluated.kind === "nominal-reference-argument") {
       const reached = item.reached;
       const owned = item;
-      if (reached.kind !== "call") return ruleDefect("interface argument pressure must belong to its actual call");
+      if (reached.kind !== "call") return ruleDefect("nominal argument pressure must belong to its actual call");
       return completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
         () => reached.scope, earned, evaluated,
         result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
