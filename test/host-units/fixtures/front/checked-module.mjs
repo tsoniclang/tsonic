@@ -110,14 +110,14 @@ export async function loadFrontFixture() {
 
   /** A verifier-valid snapshot: a project package with source modules, a package holding the bundled libraries, and packages of providers. */
   function projectSnapshot({ sourceFiles, libraries, providerPackages = [], declarationProviders = [], compilerExtensions = [], requiredProviderModules = [],
-    otherPackages = [], extraFiles = {}, installedDeclarations = "none", semanticModules = [], externalEntries = [] }) {
+    otherPackages = [], extraFiles = {}, installedDeclarations = "none", semanticModules = [], safetyProviders = [], externalEntries = [] }) {
     const project = packageOf("/project");
     const checker = packageOf("/checker");
     const packages = [
       { id: project, name: null, version: null, packageRoot: "/project", sourceRoot: "/project/src", manifestPath: null, dependencies: [], exports: [], pluginEntry: null, libraryEntry: null },
       { id: checker, name: "checker-libraries", version: "1.0.0", packageRoot: "/checker", sourceRoot: "/checker", manifestPath: "/checker/package.json", dependencies: [], exports: [], pluginEntry: null, libraryEntry: null },
-      ...providerPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
-        manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: `${entry.root}/plugin.js`, libraryEntry: null })),
+      ...providerPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: entry.version ?? "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
+        manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: entry.pluginEntry ?? `${entry.root}/plugin.js`, libraryEntry: null })),
       ...otherPackages.map(entry => ({ id: packageOf(entry.root), name: entry.name, version: "1.0.0", packageRoot: entry.root, sourceRoot: entry.root,
         manifestPath: `${entry.root}/package.json`, dependencies: [], exports: [], pluginEntry: null, libraryEntry: null })),
     ].sort(byId);
@@ -132,6 +132,17 @@ export async function loadFrontFixture() {
       files.push({ kind: "virtual", path: `/checker/${library.name}`, text: library.text, owner: checker });
     }
     const otherRoots = [];
+    const declarationModules = [];
+    for (const entry of providerPackages) {
+      const owner = packageOf(entry.root);
+      for (const { fileName, text } of entry.declarations ?? []) {
+        const id = moduleOf(owner, fileName);
+        const path = `${entry.root}/${fileName}`;
+        modules.push({ id, package: owner, path, role: "declaration" });
+        files.push({ kind: "virtual", owner, path, text });
+        declarationModules.push(id);
+      }
+    }
     for (const entry of otherPackages) {
       for (const [name, [role, text, rooted]] of Object.entries(entry.modules)) {
         modules.push({ id: moduleOf(packageOf(entry.root), name), package: packageOf(entry.root), path: `${entry.root}/${name}`, role });
@@ -147,14 +158,14 @@ export async function loadFrontFixture() {
         components: packages.map(entry => ({ representative: entry.id, packages: [entry.id], dependencies: [] })) },
       roots: [...Object.keys(sourceFiles).map(name => moduleOf(project, `src/${name}`)), ...otherRoots].sort(),
       currentDirectory: "/project", caseSensitive: true,
-      declarationModules: [], declarationPolicy: { bundledLibraries: libraries.map(library => ({ name: library.name, module: moduleOf(checker, library.name) }))
+      declarationModules: declarationModules.sort(), declarationPolicy: { bundledLibraries: libraries.map(library => ({ name: library.name, module: moduleOf(checker, library.name) }))
         .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0), installedDeclarations },
     };
     return {
       source: preparedSource(input),
       entryPoint: moduleOf(project, `src/${Object.keys(sourceFiles)[0]}`),
       selection: { target: { id: "native", surfaces: [], options: { kind: "record", fields: [] } }, providerId: "native-provider", capabilityIds: [], surfaceIds: [] },
-      contributions: { requiredProviderModules, compilerExtensions, declarationProviders, semanticModules, safetyProviders: [], dataLayouts: [], externalEntries },
+      contributions: { requiredProviderModules, compilerExtensions, declarationProviders, semanticModules, safetyProviders, dataLayouts: [], externalEntries },
       nativeFacts: nativeFactsFixture(),
     };
   }
