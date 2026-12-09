@@ -1171,10 +1171,13 @@ export function checkedDirectBase(
 }
 
 export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacementOf = (field, owner, container, definition, read) => {
-  if (!verifyParameterProperty(field, definition, read, (parent, node) => parent === owner && node === container.id)
-    || !read.admit(1, 0)) return null;
-  const base = checkedDirectBase(container, () => read.admit(1, 0));
-  return base === "extends" ? "after-base" : base === "no-base" ? "entry" : null;
+  if (!verifyParameterProperty(field, definition, read, (parent, node) => parent === owner && node === container.id)) return null;
+  let placement: CheckedHeritageOperand | "entry" = "entry";
+  const stop = walkClassHeritage(container, "ExtendsKeyword", () => read.admit(1, 0) ? null : read, (_clause, operand) => {
+    placement = operand;
+    return null;
+  });
+  return stop === null ? placement : null;
 };
 
 const noBaseSource: { readonly kind: "no-base" } = { kind: "no-base" };

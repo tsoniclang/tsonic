@@ -589,6 +589,7 @@ function interfaceInstance<State>(deps: ElaborateDeps<State>, node: Hir.Interfac
 }
 
 export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.ClassDeclaration<Checked>, bindings: BindingVector,
+  onBase: (type: TyId) => void,
   admit: (work: number, records?: number) => Extract<Result<never>, { readonly kind: "refused" }> | null):
   Result<Pick<Hir.ClassDeclaration<TypedPhase>, "typeParameters" | "heritageClauses" | "tsonic">> {
   const checked = node.tsonic;
@@ -635,6 +636,7 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
       }
       types.push(type);
       heritage.push(type);
+      if (clause.token === "ExtendsKeyword") onBase(type);
       items.push(projection => ({ ...operand, expression,
         typeArguments: arguments_ === null ? null : { ...arguments_, nodes: arguments_.nodes.map(projection.typeOf) },
         tsonic: { role: "heritage", type, bindings, declarations: definitions } }));

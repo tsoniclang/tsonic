@@ -23,7 +23,7 @@ const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGro
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
 function ready(source) {
-  const { checked, interner, snapshot } = fixture.checkedModuleOf(source);
+  const { checked, interner, snapshot, classDescriptionOf } = fixture.checkedModuleOf(source);
   const domain = checkedDomain(checked, fixture.hir);
   const { nodes } = domain;
   const items = new Map(checked.items.map(item => [item.definition, nodes[item.node]]));
@@ -43,7 +43,7 @@ function ready(source) {
     bindingScopeOf: deps.bindingScopeOf };
   const partition = wiring.infer.groupsOf(deps, checked.bodies.map(body => body.body));
   assert.equal(partition.kind, "ok");
-  return { checked, interner, domain, descriptions, deps, inputs, items, nativeFacts: snapshot.nativeFacts, groups: partition.value };
+  return { checked, interner, domain, descriptions, deps, inputs, items, classDescriptionOf, nativeFacts: snapshot.nativeFacts, groups: partition.value };
 }
 
 function placementViews(program) {
@@ -887,7 +887,7 @@ test("unary elaboration retains the actual Rules decision and rejects a missing 
   const constraints = record.constraints.find(set => set.constraints.some(constraint => constraint.kind === "op"));
   const body = program.domain.bodyOf.get(constraints.body);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.inputs.typeWork, rules: program.deps.rules, nodeOf: program.domain.nodeOf, bindingOf: program.deps.bindingOf,
-    nativeMethodHoldingOf: null,
+    classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null,
     memberSelectionOf: () => assert.fail("The unary fixture has no selected accessor."),
     typeOf: type => fixture.types.readType(program.interner, type),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature),
@@ -1329,7 +1329,7 @@ test(`Elaborate replays the actual solved placed-body rows for ${operand} withou
   const typing = record.solution.bodies.find(typing => typing.body === body.body);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.inputs.typeWork, rules: { ...program.deps.rules,
     decideCaptureModes: () => assert.fail("Elaborate retains Rules authority; it does not select capture modes.") },
-    nativeMethodHoldingOf: null,
+    classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null,
     memberSelectionOf: () => assert.fail("The placed fixture has no selected accessor."),
     ...fixture.hir.createModuleBindingViews([program.checked.bindings]),
     typeOf: type => fixture.types.readType(program.interner, type),

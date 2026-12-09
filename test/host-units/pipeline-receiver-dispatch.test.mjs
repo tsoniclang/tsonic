@@ -1535,6 +1535,36 @@ for (const inherited of [false, true]) test(`super selects the base body once wh
   assert.deepEqual([answer.returns, answer.unwinds], [true, false]);
 });
 
+test("derived field declarations retain the prior storage declaration from their own applied base", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Peer { constructor(public flag:boolean) {} }
+    class Root { constructor(public flag:boolean) {} }
+    class Middle extends Root { constructor(flag:boolean) { super(flag); } }
+    class Derived extends Middle {
+      extra:boolean;
+      constructor(public override flag:boolean, public readonly other:boolean) { super(!flag); this.extra=flag; }
+    }
+    export function make(flag:boolean):Derived { return new Derived(flag,!flag); }
+    export function peer(flag:boolean):Peer { return new Peer(flag); }
+  `, ["make", "peer"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const [peer, root, middle, derived] = chapter.tree.root.statements.nodes.map(slot => slot.node);
+  const [rootFormal] = root.members.nodes[0].parameters.nodes;
+  const [extra, constructor] = derived.members.nodes;
+  const [shared, other] = constructor.parameters.nodes;
+  assert.notEqual(rootFormal.tsonic.declaration, peer.members.nodes[0].parameters.nodes[0].tsonic.declaration);
+  assert.equal(middle.members.nodes[0].parameters.nodes[0].tsonic.receiverField, undefined);
+  assert.equal(shared.tsonic.inheritedField, rootFormal.tsonic.declaration);
+  assert.equal(shared.tsonic.receiverField, "after-base");
+  assert.equal(other.tsonic.inheritedField, null);
+  assert.equal(extra.tsonic.inheritedField, null);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === constructor.tsonic.definition);
+  assert.equal(selected.tir.params[0].tsonic.inheritedField, rootFormal.tsonic.declaration);
+});
+
 test("an authored receiver parameter is not a constructed implementation proof", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

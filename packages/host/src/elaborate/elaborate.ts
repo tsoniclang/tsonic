@@ -1,6 +1,6 @@
 import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
-import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
@@ -17,7 +17,7 @@ import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, nativeC
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
-import { prepareClassConstruction } from "./class-construction.js";
+import { inheritedFieldOf, prepareClassConstruction } from "./class-construction.js";
 
 const failure = (kind: string, what: string, origin: Origin | null): InvariantFailure =>
   ({ owner: "elaborate", query: null, origin, message: `${kind}: ${what}` });
@@ -377,6 +377,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   if (template !== null && (template.signature !== typing.signature || template.completion !== typing.completion ||
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
+  const executionUnit = { query: "elaborateBody", key: body.body };
   let classReceiver: TirClassReceiver | undefined;
   let constructorClass: Extract<HirNode, { readonly kind: "ClassDeclaration" }> | null = null;
   const lexicalClass = scope.selfOwners.at(-1);
@@ -1079,18 +1080,29 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const slot: ParameterDeclaration<TypedPhase>["initializer"] = initializer === null ? { kind: "none" }
       : { kind: "checked-default", root: authored ?? callerDefect("an unopened default has no checked root", header.origin) };
     let receiverField: ParameterPropertyPlacement | null = null;
+    let inheritedField: DefId | null | undefined;
     if (constructorClass !== null && lexicalClass !== undefined) {
       let stopped: TypePublicationStop | null = null;
-      receiverField = checkedParameterPropertyPlacementOf(header, lexicalClass, constructorClass, row.declaration, {
+      const placement = checkedParameterPropertyPlacementOf(header, lexicalClass, constructorClass, row.declaration, {
         itemOf: deps.itemOf, bodyOf: deps.bodyOf, nodeOf: deps.nodeOf,
         admit: (work, records) => (stopped = admitTypePublicationStep(deps.typeWork, work, records)) === null,
       });
-      const retained = stopped ?? (receiverField === null ? null : admitTypePublicationStep(deps.typeWork, 1));
+      receiverField = placement === null || placement === "entry" ? placement : "after-base";
+      const retained = stopped ?? (receiverField === null ? null : admitTypePublicationStep(deps.typeWork, receiverField === "entry" ? 1 : 3));
       if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, header.origin, { query: "elaborateBody", key: body.body });
+      if (placement !== null && placement !== "entry") {
+        const phase = placement.tsonic;
+        const base = phase.role === "heritage" ? phase.type : null;
+        if (base?.kind === "available") {
+          const slot = inheritedFieldOf(deps, lexicalClass, base.value, row.declaration, header.origin, executionUnit);
+          if (typeof slot === "object" && slot !== null) return slot;
+          inheritedField = slot;
+        }
+      }
     }
     const selected = elaborateParameter(deps, header, body.body, { local: { body: body.body, local: row.local }, declaration: row.declaration,
       role: row.role, passing: row.passing, initializer: row.initializer, storage: parameter.type,
-      ...(receiverField === null ? {} : { receiverField }) }, slot);
+      ...(inheritedField === undefined ? {} : { inheritedField }), ...(receiverField === null ? {} : { receiverField }) }, slot);
     if (selected.kind === "refused") return selected;
     if (initializer !== null && slot.kind === "checked-default") {
       const formal = selected.value;
@@ -1906,7 +1918,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (!("declaration" in declaration.tsonic) && declaration.initializer !== null) visit(declaration.initializer);
     }
   };
-  const executionUnit = { query: "elaborateBody", key: body.body };
   const argumentAt = (node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, at: number): ReturnType<SelectedCallOperands["argumentAt"]> => {
     const syntax = node.arguments?.nodes[at];
     if (syntax === undefined) return undefined;

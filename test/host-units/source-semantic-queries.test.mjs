@@ -3030,7 +3030,7 @@ test("real bodyless call, method, construct and index formals retain definitions
   }
   const bodies = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -3076,7 +3076,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     for (const set of answer.value.constraints.constraints) records.set(set.body, { constraints: set, solution: answer.value.solution });
   }
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -3123,7 +3123,7 @@ function ready(source, scope = "post-forms owner") {
   return readyChecked(captured, domain, scopes, scope);
 }
 
-function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, scopes, scope = "post-forms owner") {
+function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescriptionOf }, domain, scopes, scope = "post-forms owner") {
   const modules = owner?.modules ?? [{ module: checked, nodes: domain.nodes }];
   const items = new Map();
   for (const { module, nodes } of modules) {
@@ -3174,7 +3174,8 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, 
   const endpoint = node.tsonic.signatures.find(endpoint => endpoint.role === "api-body");
   assert.equal(endpoint !== undefined, true);
   const signature = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0, bindings: { kind: "parametric" } };
-  return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, declarationOf, rulesDeps };
+  return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, declarationOf, rulesDeps,
+    classDescriptionOf: owner === undefined ? classDescriptionOf : owner.classDescriptionOf };
 }
 
 test("WT-1 actual add declaration computes once when total requests it cold or warm", async tester => {
@@ -4365,7 +4366,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
     assert.equal(application.result, explicit);
   }
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4444,7 +4445,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
   }
   const typed = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4540,7 +4541,7 @@ test("actual plain local assignment retains the RHS embedding and writable targe
   assert.equal(flow.occurrence.node, checked.right.id);
   assert.equal(constraints.constraints.some(candidate => candidate.kind === "op" && candidate.occurrence.node === checked.id), false);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4628,7 +4629,7 @@ test("throwing an actual string formal retains the value channel without a retur
   assert.deepEqual(constraints.variables, []);
   assert.deepEqual(constraints.constraints, []);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4709,7 +4710,7 @@ for (const [authored, annotation, kind, expected] of [
   assert.deepEqual(embedding.check, { kind: "none" });
   const typed = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4776,7 +4777,7 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
   }
   const typed = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
@@ -4862,7 +4863,7 @@ test("an actual null return completes its inferred declaration and selected body
   }
   const typed = new Map();
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf, bindingOf: program.inputs.inference.bindingOf,
-    nominalOf: program.scopes.nominalOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
+    nominalOf: program.scopes.nominalOf, classDescriptionOf: program.classDescriptionOf, nativeMethodHoldingOf: null, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
     memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),

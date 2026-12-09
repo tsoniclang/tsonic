@@ -428,6 +428,7 @@ export interface TypedParameter {
   readonly initializer: BodyId | null;
   readonly role: "required" | "optional" | "default" | "rest" | "this";
   readonly receiverField?: ParameterPropertyPlacement;
+  readonly inheritedField?: DefId | null;
 }
 
 export type TypedVariableList =
@@ -503,6 +504,7 @@ export interface TypedStorageDeclaration {
 
 export interface TypedClassField extends TypedStorageDeclaration {
   readonly placement: ClassFieldPlacement;
+  readonly inheritedField?: DefId | null;
 }
 
 export interface TypedStaticBlock {

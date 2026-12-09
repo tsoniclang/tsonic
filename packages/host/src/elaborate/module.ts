@@ -11,6 +11,7 @@ import { admitTypePublicationStep, internType, refuseTypeConstruction, typePubli
 import type { AttachDefault, ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "./contract.js";
 import { callableTypeHeader, classBodylessMember, classTypeHeader, declarationAlias, declarationFunction, declarationInterface, declarationModifiers as modifiers, declarationName as name, declarationType as annotation, propertyName } from "./declarations.js";
 import { elaborateExport, elaborateImport, moduleLinkRefusal } from "./imports.js";
+import { inheritedFieldOf } from "./class-construction.js";
 
 function defect(message: string): never {
   return throwInvariant({ owner: "elaborate", query: null, origin: null, message });
@@ -298,7 +299,8 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
     }
     return selected;
   };
-  const header = classTypeHeader(deps, node, bindings, admit);
+  let base: TyId | null = null;
+  const header = classTypeHeader(deps, node, bindings, type => { base = type; }, admit);
   if (header.kind === "refused") return header;
   const members: ClassElement<TypedPhase>[] = [];
   const firstCause = causes.length;
@@ -343,9 +345,13 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
         if (type.kind === "refused") return type;
         const name = placement === "nonexecuting" ? propertyName(member.name) : completeName(member.name);
         if (name === null) continue;
+        const inheritedField = placement === "instance" && base !== null
+          ? inheritedFieldOf(deps, definition, base, owner, member.origin, unit) : undefined;
+        if (typeof inheritedField === "object" && inheritedField !== null) return inheritedField;
         members.push({ ...member, modifiers: modifiers(member.modifiers), name, type: type.value, initializer: root,
           postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
-          tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement } });
+          tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement,
+            ...(inheritedField === undefined ? {} : { inheritedField }) } });
         break;
       }
       case "ClassStaticBlockDeclaration": {

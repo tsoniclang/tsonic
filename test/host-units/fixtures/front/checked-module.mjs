@@ -35,7 +35,7 @@ export function identifySingleModule(front, { module, componentRoots }) {
   return { ...result, value: result.value[0] };
 }
 
-export function lowerSingleCheckedModule(front, deps, raw) {
+function lowerSingleModule(front, deps, raw) {
   const scopes = new Map();
   const checkedBindings = { bindingOf: occurrence => {
     const owner = occurrence.kind === "item" ? occurrence.value.owner : decodeBodyId(occurrence.value.body).value.owner;
@@ -52,7 +52,12 @@ export function lowerSingleCheckedModule(front, deps, raw) {
   const result = front.lowerModule({ ...deps, checkedBindings }, raw);
   if (result.kind !== "ok") return result;
   assert.equal(result.value.module.module, raw.module);
-  return { ...result, value: result.value.module };
+  return result;
+}
+
+export function lowerSingleCheckedModule(front, deps, raw) {
+  const result = lowerSingleModule(front, deps, raw);
+  return result.kind === "ok" ? { ...result, value: result.value.module } : result;
 }
 
 export function rawComponentPath(components, component) {
@@ -260,10 +265,11 @@ export async function loadFrontFixture() {
     const lowerDeps = lowerDepsFor(definitions.value, interner, sourceText);
     const exported = front.lowerModuleExports(lowerDeps, raw.value);
     assert.equal(exported.kind, "ok", "lowerModuleExports");
-    const checked = lowerSingleCheckedModule(front, { ...lowerDeps, exportsOf: actual => actual === module ? exported.value : null }, raw.value);
+    const checked = lowerSingleModule(front, { ...lowerDeps, exportsOf: actual => actual === module ? exported.value : null }, raw.value);
     assert.equal(checked.kind, "ok", "lowerModule");
     return { module, snapshot, raw: raw.value, definitions: definitions.value, interner, typeWork: lowerDeps.typeWork,
-      exports: exported.value, checked: checked.value };
+      exports: exported.value, checked: checked.value.module, classDescriptionOf: (definition, facet) =>
+        checked.value.classDescriptions.find(row => row.definition === definition && row.facet === facet) ?? null };
   }
 
   function captureModulesOf(snapshot, modules = snapshot.source.input.packages.modules) {

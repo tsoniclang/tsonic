@@ -548,8 +548,17 @@ function prepareClassFieldPhase(scan: ProjectionInventory, source: TypedClassFie
   const storage = source.storage;
   const stop = inventoryType(scan, storage);
   if (stop !== null) return { kind: "refused", stop };
+  const inheritedField = retainedInheritedField(scan, source);
+  if (inheritedField !== null && typeof inheritedField === "object") return { kind: "refused", stop: inheritedField };
   const { definition, initializer, attributes, placement } = source;
-  return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, placement, storage: rewrite.type(storage) }) };
+  return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, placement, storage: rewrite.type(storage),
+    ...(inheritedField === undefined ? {} : { inheritedField }) }) };
+}
+
+function retainedInheritedField(scan: ProjectionInventory, source: TypedClassField | TypedParameter) {
+  if (!("inheritedField" in source)) return undefined;
+  const retained = inventoryFields(scan, 1);
+  return retained ?? source.inheritedField;
 }
 
 function prepareOmissionPhase(scan: ProjectionInventory, source: TypedOmission): PreparedPhase<TypedOmission> {
@@ -573,7 +582,10 @@ function prepareTypedParameterPhase(scan: ProjectionInventory, source: TypedPara
     if (retained !== null) return { kind: "refused", stop: retained };
     receiverField = source.receiverField;
   }
+  const inheritedField = retainedInheritedField(scan, source);
+  if (inheritedField !== null && typeof inheritedField === "object") return { kind: "refused", stop: inheritedField };
   return { kind: "copied", value: rewrite => ({ declaration, local, passing, initializer, role, storage: rewrite.type(storage),
+    ...(inheritedField === undefined ? {} : { inheritedField }),
     ...(receiverField === undefined ? {} : { receiverField }) }) };
 }
 

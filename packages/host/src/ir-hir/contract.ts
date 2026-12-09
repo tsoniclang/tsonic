@@ -4281,7 +4281,7 @@ export interface CheckedParameterPropertyRead {
 export type CheckedParameterPropertyPlacementOf = (
   field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassDeclaration<CheckedPhase>, definition: DefId,
   read: CheckedParameterPropertyRead,
-) => ParameterPropertyPlacement | null;
+) => "entry" | ExpressionWithTypeArguments<CheckedPhase> | null;
 export type VisitCheckedClassKeys = <Stop extends object>(
   owner: ClassDeclaration<CheckedPhase>,
   admit: (work: number) => Stop | null,
