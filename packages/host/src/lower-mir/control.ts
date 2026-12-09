@@ -12,7 +12,7 @@ import { booleanControl, logicalCondition } from "./condition.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveRead, temporary } from "./operands.js";
 import { beginLocalScope, bindIterationTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals, unwindToHandler } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
-import { buildDetachedBlock, constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newFieldPlace, newPlace, terminate } from "./state.js";
+import { buildDetachedBlock, constantOperand, emitBeforeTerminator, emitStatement, enterBlock, enterTryPart, markProtectedEntry, markRead, newBlock, newFieldPlace, newPlace, newTryRegion, terminate } from "./state.js";
 
 export function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
   let cleanup = lowering.protection;
@@ -352,7 +352,22 @@ export function enterProtected(lowering: Lowering, node: TryStatement<TypedPhase
     if (variable !== null && exception === null) return false;
     handler = { block: clause.block, locals: lowering.scope, entry: null, payloadScope, exception };
   }
-  const scope: TryProtection = { node, outer: lowering.protection, locals, handler, cleanup, phase: "try", normal: null };
+  const { state } = lowering;
+  const current = state.current;
+  if (current === null) return callerDefect("a protected statement requires its active entrance", node.origin);
+  const split = current.protectedEntry || current.statements.some(row => row.kind !== "storage-live" && row.kind !== "storage-dead");
+  const entry = split ? newBlock(state, siteOf(lowering.body, node.tryBlock)) : current.id;
+  if (entry === null) return false;
+  const region = newTryRegion(state, entry);
+  if (region === null) return false;
+  const part = enterTryPart(state, entry, "try", null);
+  if (part === null) return false;
+  if (split) {
+    terminate(state, { ...siteOf(lowering.body, node), kind: "goto", target: entry });
+    enterBlock(state, entry);
+  } else current.tryPart = part;
+  markProtectedEntry(state);
+  const scope: TryProtection = { node, region, outer: lowering.protection, locals, handler, cleanup, phase: "try", normal: null };
   lowering.work.push({ kind: "protected-end", scope }, { kind: "statement", node: node.tryBlock });
   lowering.protection = scope;
   return true;
@@ -373,14 +388,19 @@ function protectedNormal(lowering: Lowering, scope: TryProtection): boolean {
 }
 
 function afterProtected(lowering: Lowering, scope: TryProtection): boolean {
+  const { state } = lowering;
   const cleanup = scope.cleanup;
   if (cleanup !== null && cleanup.entry !== null) {
+    if (enterTryPart(state, scope.region.entry, "finally", null) === null) return false;
+    scope.region.cleanup = cleanup.entry;
     scope.phase = "cleanup";
-    enterBlock(lowering.state, cleanup.entry);
+    enterBlock(state, cleanup.entry);
+    markProtectedEntry(state);
     lowering.work.push({ kind: "cleanup-end", scope, entry: cleanup.entry }, { kind: "statement", node: cleanup.block });
   } else {
     lowering.protection = scope.outer;
-    if (scope.normal !== null) enterBlock(lowering.state, scope.normal);
+    state.tryPart = scope.region.enclosing;
+    if (scope.normal !== null) enterBlock(state, scope.normal);
   }
   return true;
 }
@@ -395,8 +415,11 @@ export function endProtected(lowering: Lowering, { scope }: Extract<Work, { read
   if (lowering.state.current !== null) {
     if (!leaveLocalScopes(lowering, scope.locals, node) || !protectedNormal(lowering, scope)) return false;
   }
+  if (enterTryPart(lowering.state, scope.region.entry, "catch", handler.exception) === null) return false;
+  scope.region.handler = handler.entry;
   scope.phase = "catch";
   enterBlock(lowering.state, handler.entry);
+  markProtectedEntry(lowering.state);
   lowering.work.push({ kind: "handler-end", scope }, { kind: "statement", node: handler.block });
   return true;
 }
@@ -412,6 +435,7 @@ export function endHandler(lowering: Lowering, { scope }: Extract<Work, { readon
 export function endCleanup(lowering: Lowering, { scope, entry }: Extract<Work, { readonly kind: "cleanup-end" }>): boolean {
   lowering.protection = scope.outer;
   const { state, body } = lowering;
+  state.tryPart = scope.region.enclosing;
   const resumes = state.current !== null;
   if (resumes) terminate(state, { ...siteOf(body, scope.node), kind: "cleanup-resume", entry });
   const normal = scope.normal;

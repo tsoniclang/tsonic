@@ -198,7 +198,7 @@ export type MirStatement = MirSite & (
 // `await`, `yield`, `delegate` and `throw` unwind.
 export type MirUnwind =
   | { readonly kind: "handler"; readonly exception: PlaceId | null; readonly target: BlockId }
-  | { readonly kind: "carry"; readonly target: BlockId }
+  | { readonly kind: "carry"; readonly target: BlockId; readonly route: "lexical" | "iterator" }
   | { readonly kind: "escape" }
   | { readonly kind: "abort" }
   | { readonly kind: "none" };
@@ -350,8 +350,21 @@ export interface MirStorageExposureVisitor<Stop> {
 export type VisitMirStorageExposures = <Stop>(body: MirBody, visitor: MirStorageExposureVisitor<Stop>) => Stop | null;
 export type IsMirCompletionControl = (terminator: MirTerminator) => boolean;
 
+export type MirTryPart = { readonly region: BlockId } & (
+  | { readonly kind: "try" | "finally" }
+  | { readonly kind: "catch"; readonly exception: PlaceId | null }
+);
+
+export interface MirTryRegion {
+  readonly entry: BlockId;
+  readonly enclosing: MirTryPart | null;
+  readonly handler: BlockId | null;
+  readonly cleanup: BlockId | null;
+}
+
 export interface MirBlock extends MirSite {
   readonly id: BlockId;
+  readonly tryPart: MirTryPart | null;
   readonly statements: readonly MirStatement[];
   readonly terminator: MirTerminator;
 }
@@ -369,6 +382,7 @@ export interface MirBody {
   readonly constants: readonly MirConstant[];
   readonly places: readonly MirPlace[];
   readonly blocks: readonly MirBlock[];
+  readonly tryRegions: readonly MirTryRegion[];
   readonly result: TyId;
 }
 

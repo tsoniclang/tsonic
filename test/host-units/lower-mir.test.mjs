@@ -930,7 +930,8 @@ function expectedAdd(program, type, unwind) {
     : [{ ...root, id: 0, statements: [begun], terminator: { ...sum, kind: "invoke", operation: program.decision, operands: [a, b],
       destination: 2, next: 1, unwind: { kind: unwind }, step: null } },
     { ...returned, id: 1, statements: [], terminator: { ...returned, kind: "return", value: result } }];
-  return { body, bindings: SELECTED_BINDINGS, entries: [{ provided: 2, block: 0 }], locals, constants: [], places, blocks, result: type };
+  return { body, bindings: SELECTED_BINDINGS, entries: [{ provided: 2, block: 0 }], locals, constants: [], places,
+    blocks: blocks.map(block => ({ ...block, tryPart: null })), tryRegions: [], result: type };
 }
 
 for (const [typeName, execution, unwind] of [["float64", "pure", null], ["int32", "pure", null],
@@ -5508,7 +5509,8 @@ test("authored MIR: selected exits cross only the enclosing cleanup regions they
   const ready = { defs: { completionSelector: product.internType(interner, { kind: "primitive", primitive: "int32" }),
     exceptionStorage: product.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
     typeOf: type => product.readType(interner, type), signatureOf: id => product.readSignature(interner, id) };
-  const exact = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
+  const parts = new Set(mir.blocks.flatMap(block => block.tryPart === null ? [] : [block.tryPart]));
+  const exact = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length + mir.tryRegions.length + parts.size
     + mir.blocks.reduce((total, block) => total + block.statements.length, 0);
   const lowerAt = maximum => produced({ ...ready, limits: { maximumRecords: maximum }, unit }, tir, []);
   for (let maximum = 0; maximum < exact; maximum += 1) {

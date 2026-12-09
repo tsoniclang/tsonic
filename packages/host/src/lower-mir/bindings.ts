@@ -52,9 +52,11 @@ export function cleanupEntry(lowering: Lowering, scope: CleanupScope, node: Node
 export function leaveProtectedScopes(lowering: Lowering, target: ProtectedScope | null, locals: LocalScope | null,
   node: NodeHeader, transfer: MirCleanupTransfer): boolean {
   let currentLocals = lowering.scope;
+  let part = lowering.state.tryPart;
   const site = siteOf(lowering.body, node);
   for (let scope = lowering.protection; scope !== target; scope = scope.outer) {
     if (scope === null) return callerDefect("a control transfer leaves an unrelated protected scope", node.origin);
+    if ("region" in scope) part = scope.region.enclosing;
     const cleanup = scope.cleanup;
     if (cleanup === null) continue;
     if (!leaveLocalScopesFrom(lowering, currentLocals, scope.locals, node)) return false;
@@ -65,7 +67,7 @@ export function leaveProtectedScopes(lowering: Lowering, target: ProtectedScope 
     if (continuation === null) return false;
     terminate(lowering.state, scope.phase === "cleanup" ? { ...site, kind: "cleanup-discard", entry, target: continuation }
       : { ...site, kind: "cleanup-enter", entry, continuation, transfer });
-    enterBlock(lowering.state, continuation);
+    enterBlock(lowering.state, continuation, part);
   }
   return leaveLocalScopesFrom(lowering, currentLocals, locals, node);
 }
@@ -75,7 +77,8 @@ function handlerEntry(lowering: Lowering, handler: HandlerScope): BlockId | null
   return handler.entry;
 }
 
-function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: ProtectedScope | null, handler: HandlerScope | null): MirUnwind | null {
+function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: ProtectedScope | null, handler: HandlerScope | null,
+  route: Extract<MirUnwind, { readonly kind: "carry" }>["route"]): MirUnwind | null {
   const target = handler === null ? null : handlerEntry(lowering, handler);
   if (handler !== null && target === null) return null;
   const site = siteOf(lowering.body, node);
@@ -86,18 +89,20 @@ function unwindThroughCleanup(lowering: Lowering, node: NodeHeader, chosen: Prot
     terminate(lowering.state, { ...site, kind: "unwind-propagate", unwind });
     return true;
   })) return null;
-  return { kind: "carry", target: landing };
+  return { kind: "carry", target: landing, route };
 }
 
 export function unwindToHandler(lowering: Lowering, node: NodeHeader): MirUnwind | null {
   let chosen = lowering.protection;
   let crossesCleanup = false;
+  let crossesIterator = false;
   while (chosen !== null && (chosen.phase !== "try" || chosen.handler === null)) {
     crossesCleanup ||= chosen.cleanup !== null;
+    crossesIterator ||= chosen.cleanup?.kind === "iterator";
     chosen = chosen.outer;
   }
   const handler = chosen?.handler ?? null;
-  if (crossesCleanup) return unwindThroughCleanup(lowering, node, chosen, handler);
+  if (crossesCleanup) return unwindThroughCleanup(lowering, node, chosen, handler, crossesIterator ? "iterator" : "lexical");
   if (handler === null) return { kind: "escape" };
   const state = lowering.state;
   const target = handlerEntry(lowering, handler);

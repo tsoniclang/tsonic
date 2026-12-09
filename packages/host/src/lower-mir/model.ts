@@ -8,7 +8,7 @@ import type { MirAwaitRoute, MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure, NativeResultLocation } from "../ir-types/contract.js";
 import type { MemberSelection, TirApplication, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
-import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
+import type { LowerState, OpenTryRegion, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
 export interface CheckedWrite {
   readonly target: NodeHeader;
@@ -285,6 +285,7 @@ interface Protection {
 
 export interface TryProtection extends Protection {
   readonly node: TryStatement<TypedPhase>;
+  readonly region: OpenTryRegion;
   readonly handler: HandlerScope | null;
   readonly cleanup: FinallyCleanup | null;
   normal: BlockId | null;

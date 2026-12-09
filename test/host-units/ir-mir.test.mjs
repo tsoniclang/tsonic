@@ -87,7 +87,9 @@ test("MIR native array lowering reserves complete records before producing its g
     const body = lowered.value;
     const ranges = body.blocks.filter(({ terminator }) => terminator.kind === "array-start" && terminator.range !== null);
     assert.equal(ranges.length, tir === ranged ? 1 : 0);
+    const parts = new Set(body.blocks.flatMap(block => block.tryPart === null ? [] : [block.tryPart]));
     const records = body.locals.length + body.constants.length + body.places.length + ranges.length
+      + body.tryRegions.length + parts.size
       + body.blocks.reduce((sum, block) => sum + 1 + block.statements.length, 0);
     const key = instanceKey({ body: tir.body, bindings: tir.bindings });
     const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
@@ -416,8 +418,8 @@ const definition = encodeDefId({ module, segments: [{ name: "run", ordinal: 0 }]
 const identity = encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
 const origin = { module, start: 0, length: 0, derived: [] };
 export const body: MirBody = { body: identity, bindings: { kind: "parametric" }, entries: [{ provided: 0, block: blockId(0) }],
-  locals: [], constants: [], places: [], result: tyId(0),
-  blocks: [{ origin, tir: { body: identity, node: nodeId(0) }, id: blockId(0), statements: [],
+  locals: [], constants: [], places: [], tryRegions: [], result: tyId(0),
+  blocks: [{ origin, tir: { body: identity, node: nodeId(0) }, id: blockId(0), tryPart: null, statements: [],
     terminator: { origin, tir: { body: identity, node: nodeId(1) }, kind: "return", value: null } }] };
 const visit: import("./ir-mir/contract.js").VisitMirControlEdges = Mir.visitMirControlEdges;
 void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; return null; } });
