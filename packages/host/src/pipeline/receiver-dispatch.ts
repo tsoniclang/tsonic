@@ -544,7 +544,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
         ({ kind: "complete", value: receiver === undefined ? { instance, signature, authored, decision }
           : { instance, signature, authored, decision, reachedClass: receiver } }));
   }
-  return withClassDispatchReceiver<VirtualDispatch>(deps, execution, body, carrier, receiver, typedReceiver, crossed, unproved,
+  return withClassDispatchReceiver<VirtualDispatch>(deps, execution, body, carrier, receiver, typedReceiver, formalClassOf, crossed, unproved,
     (instance, klass, contextual) => {
       const owner = klass.tsonic.definition;
       const slotRead = read(2);
@@ -785,7 +785,7 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
     || sources.nodeOf({ kind: "body", value: at }) !== original || node.expression.id !== original.expression.id
     || proof.receiver !== inventory.receiver || inventory.completeness.kind !== "complete")
     return crossed();
-  return withClassDispatchReceiver<ReachedDispatch>(deps, execution, body, proof.receiver, original.expression, node.expression, crossed, unproved,
+  return withClassDispatchReceiver<ReachedDispatch>(deps, execution, body, proof.receiver, original.expression, node.expression, null, crossed, unproved,
     (instance, klass, contextual) => {
       const { qualified, signatureId } = proof;
       const { endpoint, request } = qualified;
@@ -827,8 +827,63 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
     });
 }
 
+function localClassReceiver(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  readyBodyOf: DispatchQueries["readyBodyOf"], body: TirBody, receiver: Extract<Expression<CheckedPhase>, { kind: "Identifier" }>,
+  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, formalClassOf: ((local: LocalRef) => ReachedClass | null) | null,
+  crossed: () => never): DataflowResult<(AllocatedReceiver & { readonly contextual?: ReachedClass }) | null> {
+  const caller = body.body;
+  const read = (work: number) => chargeWork(account, work);
+  const localRead = read(7);
+  if (localRead !== null) return localRead;
+  if (receiver.tsonic.role !== "value" || typedReceiver.tsonic.role !== "value") return { kind: "complete", value: null };
+  const reference = receiver.tsonic.resolution;
+  const actual = typedReceiver.tsonic.resolution;
+  if (reference.kind !== "local" || actual.kind !== "local") return { kind: "complete", value: null };
+  if (reference.local.body !== caller || actual.local.body !== caller || reference.local.local !== actual.local.local) return crossed();
+  const local = body.locals[actual.local.local];
+  const originalLocal = sources.bodies.get(caller)?.locals[reference.local.local];
+  if (local === undefined || originalLocal === undefined || local.id !== actual.local.local || originalLocal.id !== local.id
+    || local.mutable !== originalLocal.mutable || local.role !== originalLocal.role) return crossed();
+  if (originalLocal.role === "parameter" && formalClassOf !== null) {
+    const contextual = formalClassOf(actual.local);
+    if (contextual === null) return { kind: "complete", value: null };
+    const paid = read(2);
+    if (paid !== null) return paid;
+    const instance = typedReceiver.tsonic.type;
+    const term = readType(source.types, instance);
+    if (term.kind !== "declared" || term.facet !== "instance" || term.extent !== null) return crossed();
+    const identity = read(1 + term.definition.length);
+    if (identity !== null) return identity;
+    const item = sources.declarationSourceOf(term.definition);
+    if (item?.kind !== "item" || item.value.owner !== term.definition) return crossed();
+    const retained = chargeResultEntries(account, 1);
+    if (retained !== null) return retained;
+    return { kind: "complete", value: { instance, targetClass: item.value, contextual } };
+  }
+  if (originalLocal.mutable || originalLocal.role !== "binding") return { kind: "complete", value: null };
+  const site = local.declaration;
+  const originalSite = originalLocal.declaration;
+  const paid = read(4 + (site.kind === "item" ? site.value.owner.length : site.value.body.length)
+    + (originalSite.kind === "item" ? originalSite.value.owner.length : originalSite.value.body.length));
+  if (paid !== null) return paid;
+  if (site.kind === "item" ? originalSite.kind !== "item" || site.value.owner !== originalSite.value.owner
+    : originalSite.kind !== "body" || site.value.body !== originalSite.value.body) return crossed();
+  if (site.value.node !== originalSite.value.node) return crossed();
+  const declared = sources.nodeOf(originalSite);
+  if (declared?.kind !== "VariableDeclaration" || !("initializer" in declared.tsonic)) return { kind: "complete", value: null };
+  const initializer = declared.tsonic.initializer;
+  if (initializer === null || declared.initializer?.kind !== "NewExpression") return { kind: "complete", value: null };
+  const rootWork = read(3 + initializer.length) ?? admitArtifactIdentity(body.bindings, account);
+  if (rootWork !== null) return rootWork;
+  const checked = sources.bodies.get(initializer);
+  const typed = readyBodyOf({ body: initializer, bindings: body.bindings });
+  if (checked?.root !== declared.initializer || typed?.root.kind !== "NewExpression" || typed.root.id !== checked.root.id) return { kind: "complete", value: null };
+  return placedAllocation(account, declared.initializer, typed.root);
+}
+
 export function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: Execution, body: TirBody, carrier: TyId,
-  receiver: Expression<CheckedPhase>, typedReceiver: Expression<TypedPhase>, crossed: () => never, unproved: () => DataflowStop,
+  receiver: Expression<CheckedPhase>, typedReceiver: Expression<TypedPhase>, formalClassOf: ((local: LocalRef) => ReachedClass | null) | null,
+  crossed: () => never, unproved: () => DataflowStop,
   complete: (instance: TyId, klass: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, contextual: ReachedClass | undefined) =>
     DataflowResult<Value>): DataflowResult<Value> {
   const { account, sources, source } = deps;
@@ -875,39 +930,10 @@ export function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: 
       if (allocated.value === null) return unproved();
       ({ targetClass, instance } = allocated.value);
     } else if (receiver.kind === "Identifier" && typedReceiver.kind === "Identifier") {
-      const localRead = read(7);
-      if (localRead !== null) return localRead;
-      if (receiver.tsonic.role !== "value" || typedReceiver.tsonic.role !== "value") return unproved();
-      const reference = receiver.tsonic.resolution;
-      const actual = typedReceiver.tsonic.resolution;
-      if (reference.kind !== "local" || actual.kind !== "local") return unproved();
-      if (reference.local.body !== caller || actual.local.body !== caller || reference.local.local !== actual.local.local) return crossed();
-      const local = body.locals[actual.local.local];
-      const originalLocal = sources.bodies.get(caller)?.locals[reference.local.local];
-      if (local === undefined || originalLocal === undefined || local.id !== actual.local.local || originalLocal.id !== local.id
-        || local.mutable !== originalLocal.mutable || local.role !== originalLocal.role) return crossed();
-      if (originalLocal.mutable || originalLocal.role !== "binding") return unproved();
-      const site = local.declaration;
-      const originalSite = originalLocal.declaration;
-      const paid = read(4 + (site.kind === "item" ? site.value.owner.length : site.value.body.length)
-        + (originalSite.kind === "item" ? originalSite.value.owner.length : originalSite.value.body.length));
-      if (paid !== null) return paid;
-      if (site.kind === "item" ? originalSite.kind !== "item" || site.value.owner !== originalSite.value.owner
-        : originalSite.kind !== "body" || site.value.body !== originalSite.value.body) return crossed();
-      if (site.value.node !== originalSite.value.node) return crossed();
-      const declared = sources.nodeOf(originalSite);
-      if (declared?.kind !== "VariableDeclaration" || !("initializer" in declared.tsonic)) return unproved();
-      const initializer = declared.tsonic.initializer;
-      if (initializer === null || declared.initializer?.kind !== "NewExpression") return unproved();
-      const rootWork = read(3 + initializer.length) ?? admitArtifactIdentity(body.bindings, account);
-      if (rootWork !== null) return rootWork;
-      const checked = sources.bodies.get(initializer);
-      const typed = deps.queries.readyBodyOf({ body: initializer, bindings: body.bindings });
-      if (checked?.root !== declared.initializer || typed?.root.kind !== "NewExpression" || typed.root.id !== checked.root.id) return unproved();
-      const allocated = placedAllocation(account, declared.initializer, typed.root);
-      if (allocated.kind !== "complete") return allocated;
-      if (allocated.value === null) return unproved();
-      ({ targetClass, instance } = allocated.value);
+      const local = localClassReceiver(source, sources, account, deps.queries.readyBodyOf, body, receiver, typedReceiver, formalClassOf, crossed);
+      if (local.kind !== "complete") return local;
+      if (local.value === null) return unproved();
+      ({ targetClass, instance, contextual } = local.value);
     } else if (typedReceiver.kind === "CallExpression") {
       const returned = returnedAllocation(deps, { body: caller, node: receiver.id }, typedReceiver);
       if (returned.kind !== "complete") return returned;
@@ -926,7 +952,7 @@ export function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: 
   return complete(instance, klass, contextual);
 }
 
-export function constructedFormalClass(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, body: TirBody,
+export function constructedFormalClass(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, readyBodyOf: DispatchQueries["readyBodyOf"], body: TirBody,
   original: Expression<CheckedPhase>, operand: Expression<TypedPhase>, sourceType: TyId): DataflowResult<ReachedClass | null> {
   const read = (work = 1) => chargeWork(account, work);
   const invalid = () => throwInvariant({ owner: "pipeline", query: null, origin: original.origin,
@@ -939,14 +965,18 @@ export function constructedFormalClass(source: SourceBarrier, sources: CheckedSo
     original = original.expression;
     operand = operand.expression;
   }
-  if (original.kind !== "NewExpression" || operand.kind !== "NewExpression") return { kind: "complete", value: null };
+  if (original.kind !== "NewExpression" && original.kind !== "Identifier") return { kind: "complete", value: null };
   const paid = read(4 + body.body.length);
   if (paid !== null) return paid;
   if (original.id !== operand.id || sources.nodeOf({ kind: "body", value: { body: body.body, node: original.id } }) !== original)
     return invalid();
-  const allocated = placedAllocation(account, original, operand);
+  const allocated = original.kind === "NewExpression" && operand.kind === "NewExpression"
+    ? placedAllocation(account, original, operand)
+    : original.kind === "Identifier" && operand.kind === "Identifier"
+      ? localClassReceiver(source, sources, account, readyBodyOf, body, original, operand, null, invalid) : invalid();
   if (allocated.kind !== "complete") return allocated;
-  if (allocated.value === null || allocated.value.instance !== sourceType) return invalid();
+  if (allocated.value === null || allocated.value.instance !== sourceType)
+    return original.kind === "Identifier" ? { kind: "complete", value: null } : invalid();
   const { targetClass } = allocated.value;
   const term = readType(source.types, sourceType);
   const owner = sources.nodeOf({ kind: "item", value: targetClass });

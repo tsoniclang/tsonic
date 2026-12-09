@@ -267,7 +267,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         if ("kind" in applied && applied.kind === "virtual" && node.kind === "CallExpression") {
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;
-          if (formalReads !== null && applied.callee.decision.api.role === "api-signature") {
+          if (formalReads !== null) {
             const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
             if (retained !== null) return retained;
             (pendingFormals ??= []).push({ kind: "class", at, call: node, application: applied });

@@ -1413,6 +1413,52 @@ test("private virtual demand rejects a crossed argument occurrence before offeri
   assert.equal(reached, true);
 });
 
+test("a base formal dispatches fresh and saved objects to their actual implementation", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    class Base { read():boolean { return false; } }
+    class Derived extends Base { override read():boolean { return true; } }
+    class Inherited extends Base {}
+    function through(value:Base):boolean { return value.read(); }
+    export function run():boolean {
+      const saved = new Derived();
+      return through(saved) && !through(new Inherited());
+    }
+  `, ["run"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [base, derived, inherited, through] = chapter.tree.statements.nodes;
+  const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body);
+  assert.deepEqual(edges.map(edge => [edge.dependent.environment.formals[0].reached.bindings.selfBindings.at(-1).owner,
+    edge.target.execution.instance.body]).sort(), [
+    [derived.tsonic.definition, derived.members.nodes[0].tsonic.body], [inherited.tsonic.definition, base.members.nodes[0].tsonic.body],
+  ].sort());
+  const emitted = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.instance.body === through.tsonic.body);
+  const calls = emitted.mir.blocks.map(block => block.terminator).filter(end => end.kind === "call");
+  assert.deepEqual(calls.map(end => [end.callee.kind, end.callee.slot?.decision.advertised.declaration]),
+    [["virtual", base.members.nodes[0].tsonic.definition]]);
+});
+
+test("a reassigned base formal does not borrow its caller's original implementation", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    class Base { read():boolean { return false; } }
+    class Derived extends Base { override read():boolean { return true; } }
+    function through(value:Base):boolean { value = new Base(); return value.read(); }
+    export function run():boolean { return through(new Derived()); }
+  `, ["run"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "refused");
+  assert.deepEqual(result.diagnostics.map(row => [row.source, row.message]),
+    [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
+});
+
 test("an authored receiver parameter is not a constructed implementation proof", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

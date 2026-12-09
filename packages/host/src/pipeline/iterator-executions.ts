@@ -66,7 +66,7 @@ function resolveIteratorDispatch(deps: DispatchDeps, execution: Execution, body:
     return unproved();
   };
   if (producer === null)
-    return withClassDispatchReceiver(deps, execution, body, carrier, original.expression, loop.expression, crossed, unproved, select);
+    return withClassDispatchReceiver(deps, execution, body, carrier, original.expression, loop.expression, null, crossed, unproved, select);
   if (producer.kind !== "body") return unproved();
   const read = chargeWork(account, 4 + producer.execution.instance.body.length) ?? admitArtifactIdentity(producer.execution.instance.bindings, account);
   if (read !== null) return read;

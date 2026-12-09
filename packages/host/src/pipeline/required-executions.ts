@@ -459,7 +459,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         return fail("A contextual argument belongs to the actual authored argument slot.");
       const conversion = mapping.conversion;
       if (conversion.kind === "nominal-reference-view") {
-        const selected = constructedFormalClass(source, sources, account, body, sourceArgument, actual, conversion.from);
+        const selected = constructedFormalClass(source, sources, account, dispatchQueries.readyBodyOf, body, sourceArgument, actual, conversion.from);
         return selected.kind !== "complete" ? selected : { kind: "complete", value: selected.value === null ? null
           : { kind: "class", reached: selected.value } };
       }
