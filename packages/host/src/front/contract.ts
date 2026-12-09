@@ -308,6 +308,7 @@ export interface RawTypeTable {
   readonly interfaceGroups: readonly RawInterfaceGroup[];
   readonly interfaceDescriptions: readonly RawInterfaceDescription[];
   readonly classDescriptions: readonly RawClassDescription[];
+  readonly lexicalTypeSources: readonly RawNodeRef[];
 }
 
 export interface RawInterfaceDescription {
@@ -1028,15 +1029,16 @@ export interface ModuleSourceOccurrence {
   readonly origin: Origin;
   readonly occurrence: SourceNodeRef;
   readonly explicitReceiver?: true;
+  readonly parameterAnnotation?: NodeId;
   readonly typeSyntax?: { readonly kind: "keyof"; readonly target: NodeId }
     | { readonly kind: "conditional"; readonly check: NodeId; readonly extends: NodeId; readonly whenTrue: NodeId; readonly whenFalse: NodeId }
     | { readonly kind: "property-annotation"; readonly type: NodeId }
-    | { readonly kind: "indexed"; readonly index: NodeId }
+    | { readonly kind: "indexed"; readonly index: NodeId; readonly object: NodeId }
     | { readonly kind: "alias"; readonly result: NodeId; readonly parameters: readonly NodeId[] }
     | { readonly kind: "mapped"; readonly parameter: NodeId; readonly domain: NodeId | null; readonly remap: NodeId | null;
         readonly value: NodeId | null; readonly readonly: "preserve" | "add" | "remove"; readonly optional: "preserve" | "add" | "remove" }
     | { readonly kind: "type-reference"; readonly arguments: readonly NodeId[] }
-    | { readonly kind: "tuple"; readonly spreadOperands: readonly (NodeId | null)[] }
+    | { readonly kind: "tuple"; readonly soleElement: NodeId | null; readonly spreadOperands: readonly (NodeId | null)[] }
     | { readonly kind: "tuple-wrapper"; readonly target: NodeId }
     | { readonly kind: "union" | "intersection"; readonly members: readonly NodeId[] };
 }

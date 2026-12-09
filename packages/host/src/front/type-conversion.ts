@@ -208,7 +208,7 @@ function indexedAliasDependency(graph: TypeGraph, component: RawComponent, alias
 }
 
 function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawComponent,
-  operator: RawNodeRef | null, kind: "IndexedAccessType" | "ConditionalType" | "TypeOperator" | "MappedType",
+  operator: RawNodeRef | null, kind: "IndexedAccessType" | "ConditionalType" | "TypeOperator" | "MappedType" | "TypeReference",
   root: ModuleSourceOccurrence): ModuleSourceOccurrence | TypePublicationStop | null {
   if (operator === null || !sameSource(row.authoredTypeNode, operator)) return null;
   const { deps, raw, typeWork } = graph.conversion;
@@ -257,7 +257,7 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
   let endpoint: RawCheckedType | undefined;
   if (step.kind === "parameter") {
     const parameter = signature.parameters[step.index];
-    if (parameter?.component !== cursor.id || parameter.kind !== "required") return null;
+    if (parameter?.component !== cursor.id) return null;
     endpoint = raw.types.types[parameter.type];
     declaration = parameter.declaration;
   } else {
@@ -266,12 +266,16 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
     declaration = signature.declaration;
   }
   if (declaration === null || declaration.module !== operator.module || endpoint?.component !== cursor.id ||
-    !sameSource(endpoint.authoredTypeNode, { module: operator.module, node: syntax.node })) return null;
-  return syntax.parent === declaration.node ? original : null;
+    syntax.parent !== declaration.node) return null;
+  if (endpoint.authoredTypeNode !== null)
+    return sameSource(endpoint.authoredTypeNode, { module: operator.module, node: syntax.node }) ? original : null;
+  if (step.kind !== "parameter") return null;
+  const read = admitTypePublicationStep(typeWork);
+  if (read !== null) return read;
+  return sourceOccurrence(deps, declaration)?.parameterAnnotation === syntax.node ? original : null;
 }
 
-function authoredOperandAt(raw: RawModule, id: RawTypeId, expected: RawNodeRef): RawCheckedType | null {
-  const operand = raw.types.types[id];
+function authoredOperandAt(raw: RawModule, id: RawTypeId, expected: RawNodeRef, operand = raw.types.types[id]): RawCheckedType | null {
   if (operand?.id !== id || !sameSource(operand.authoredTypeNode, expected)) return null;
   const component = raw.types.components[operand.component];
   return component?.path === null && sameSource(component.root, expected) ? operand : null;
@@ -647,29 +651,50 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
       }
     } else {
       const conditional = sourceOccurrence(deps, form.operator)?.typeSyntax;
-      if (conditional?.kind !== "conditional" || module !== component.root.module || component.path !== null
-        || source.kind !== "TypeReference" || !sameSource(row.authoredTypeNode, component.root))
+      const use = authoredOperator(graph, row, component, row.authoredTypeNode, "TypeReference", source);
+      if (use?.kind === "resource-limit") { graph.failure = use; return use; }
+      if (conditional?.kind !== "conditional" || module !== component.root.module || use === null)
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
-      const direct = source.node === conditional.whenTrue;
-      if (source.parent !== (direct ? form.operator.node : conditional.whenTrue))
+      let child = use;
+      while (child.node !== conditional.whenTrue) {
+        const read = admitTypePublicationStep(work);
+        if (read !== null) { graph.failure = read; return read; }
+        const parent = child.parent === null ? null : sourceOccurrence(deps, { module, node: child.parent });
+        if (parent === null || parent.node >= child.node || parent.node === form.operator.node)
+          throw new TypeError("front: a lexical substitution requires its actual conditional branch occurrence");
+        if (parent.typeSyntax?.kind === "indexed" && parent.typeSyntax.index !== child.node && parent.typeSyntax.object !== child.node)
+          throw new TypeError("front: a lexical substitution requires its actual checked index occurrence");
+        child = parent;
+      }
+      if (child.parent !== form.operator.node)
         throw new TypeError("front: a lexical substitution requires its actual conditional branch occurrence");
+      let check = conditional.check;
+      let extended = conditional.extends;
       const baseStop = admitTypePublicationStep(work);
       if (baseStop !== null) { graph.failure = baseStop; return baseStop; }
-      const base = authoredOperandAt(raw, form.base, { module, node: conditional.check })?.form;
+      const baseRow = raw.types.types[form.base];
+      const written = baseRow?.authoredTypeNode;
+      if (written == null || written.module !== module)
+        throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
+      while (written.node !== check) {
+        const read = admitTypePublicationStep(work, 2);
+        if (read !== null) { graph.failure = read; return read; }
+        const left = sourceOccurrence(deps, { module, node: check })?.typeSyntax;
+        const right = sourceOccurrence(deps, { module, node: extended })?.typeSyntax;
+        if (left?.kind !== "tuple" || right?.kind !== "tuple" || left.soleElement === null || right.soleElement === null ||
+          left.soleElement <= check || right.soleElement <= extended)
+          throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
+        check = left.soleElement;
+        extended = right.soleElement;
+      }
+      const base = authoredOperandAt(raw, form.base, { module, node: check }, baseRow)?.form;
       if (base?.kind !== "available" || base.value.kind !== "parameter")
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
       const constraintStop = admitTypePublicationStep(work);
       if (constraintStop !== null) { graph.failure = constraintStop; return constraintStop; }
-      const constraint = authoredOperandAt(raw, form.constraint, { module, node: conditional.extends })?.form;
+      const constraint = authoredOperandAt(raw, form.constraint, { module, node: extended })?.form;
       if (constraint?.kind !== "available")
         throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
-      if (!direct) {
-        const indexedStop = admitTypePublicationStep(work);
-        if (indexedStop !== null) { graph.failure = indexedStop; return indexedStop; }
-        const indexed = sourceOccurrence(deps, { module, node: conditional.whenTrue })?.typeSyntax;
-        if (indexed?.kind !== "indexed" || indexed.index !== source.node)
-          throw new TypeError("front: a lexical substitution requires its actual checked index occurrence");
-      }
     }
     term = { kind: "projection", source: reference(form.base), projection: { kind: "substitution", constraint: reference(form.constraint) } };
   } else if (form.kind === "mapped-projection") {

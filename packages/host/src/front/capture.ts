@@ -53,6 +53,7 @@ interface CaptureTables {
   readonly memoryDescriptors: RawLayoutConstruction[];
   readonly symbols: RawSymbol[];
   readonly completedSourceReferences: Map<Node, RawNodeRef>;
+  lexicalTypeSources: Set<RawNodeRef> | null;
   authoredSourceTypes: Map<Node, ResolvedSourceTypeInfo> | null;
   callReads: Map<Node, CallRead> | null;
   iterations: Map<Node, CheckedSynchronousIteration> | null;
@@ -3279,54 +3280,77 @@ function authoredOperatorComponent(scope: CaptureScope, component: RawComponent 
   return current !== undefined && ast.typeNode(declaration) === current;
 }
 
+function lexicalTypeSource(scope: CaptureScope, node: Node): RawNodeRef | null {
+  const source = referenceTo(scope, scope.program, node);
+  if (scope.meter.refusal !== null) return null;
+  if (source === null) return throwInvariant(invariant("A narrowed type needs its actual lexical source occurrence."));
+  if (!scope.tables.lexicalTypeSources?.has(source)) {
+    if (!admit(scope, "facts", scope.tables.lexicalTypeSources === null ? 2 : 1)) return null;
+    (scope.tables.lexicalTypeSources ??= new Set()).add(source);
+  }
+  return source;
+}
+
 function lexicalSubstitution(scope: CaptureScope, type: Type, syntax: Node, position: RawComponentId): RawTypeForm | undefined | null {
   const ast = scope.checked.ast;
   if (ast.kindName(syntax) !== "KindTypeReference") return undefined;
-  const parent = ast.parent(syntax);
-  const indexed = ast.kindName(parent) === "KindIndexedAccessType" && ast.as.AsIndexedAccessTypeNode(parent)?.IndexType === syntax;
-  const branch = indexed ? parent : syntax;
-  const conditionalNode = indexed ? ast.parent(parent) : parent;
-  const conditional = ast.kindName(conditionalNode) === "KindConditionalType" ? ast.as.AsConditionalTypeNode(conditionalNode) : undefined;
-  if (conditionalNode === undefined || conditional === undefined || conditional.TrueType !== branch)
-    return indexed ? mappedSubstitution(scope, type, syntax, position) : undefined;
-  if (!admit(scope, "edges")) return null;
   const substitution = scope.shape.getSubstitutionComponents(type);
   if (substitution === undefined) return undefined;
+  if (!admit(scope, "edges")) return null;
   const reference = ast.as.AsTypeReferenceNode(syntax);
   const symbol = scope.checker.getTypeSymbol(substitution.base);
   if (reference === undefined || symbol === undefined || scope.checker.getSymbolAtLocation(reference.TypeName) !== symbol)
     return throwInvariant(invariant("A lexical substitution must retain the actual referenced type parameter."));
-  const operator = referenceTo(scope, scope.program, conditionalNode);
-  if (scope.meter.refusal !== null) return null;
-  if (operator === null) return throwInvariant(invariant("A lexical substitution requires its actual admitted conditional."));
-  const base = authoredOperatorOperand(scope, conditional.CheckType, substitution.base);
-  if (base === null) return null;
-  const constraint = authoredOperatorOperand(scope, conditional.ExtendsType, substitution.constraint);
-  if (constraint === null) return null;
-  return { kind: "substitution", operator, base, constraint, scope: { kind: "conditional" } };
+  for (let child = syntax; ; ) {
+    if (!admit(scope, "edges")) return null;
+    if (lexicalTypeSource(scope, child) === null) return null;
+    const parent = ast.parent(child);
+    if (parent === undefined) return undefined;
+    const mapped = ast.as.AsMappedTypeNode(parent);
+    if (mapped?.Type === child) {
+      const captured = mappedSubstitution(scope, substitution, syntax, position, parent);
+      if (captured !== undefined) return captured;
+    }
+    const conditional = ast.as.AsConditionalTypeNode(parent);
+    if (conditional?.TrueType === child) {
+      let check = conditional.CheckType;
+      let extended = conditional.ExtendsType;
+      while (check !== undefined && extended !== undefined) {
+        if (!admit(scope, "edges", 2)) return null;
+        const left = ast.as.AsTupleTypeNode(check)?.Elements?.Nodes;
+        const right = ast.as.AsTupleTypeNode(extended)?.Elements?.Nodes;
+        if (left?.length !== 1 || right?.length !== 1) break;
+        check = left[0];
+        extended = right[0];
+      }
+      const name = ast.as.AsTypeReferenceNode(check)?.TypeName;
+      if (name !== undefined && extended !== undefined && scope.checker.getSymbolAtLocation(name) === symbol) {
+        const operator = lexicalTypeSource(scope, parent);
+        if (operator === null) return null;
+        const base = authoredOperatorOperand(scope, check, substitution.base);
+        if (base === null) return null;
+        const constraint = authoredOperatorOperand(scope, extended, substitution.constraint);
+        if (constraint === null) return null;
+        return { kind: "substitution", operator, base, constraint, scope: { kind: "conditional" } };
+      }
+    }
+    child = parent;
+  }
 }
 
-function mappedSubstitution(scope: CaptureScope, type: Type, syntax: Node, position: RawComponentId): RawTypeForm | undefined | null {
-  const substitution = scope.shape.getSubstitutionComponents(type);
-  if (substitution === undefined) return undefined;
+function mappedSubstitution(scope: CaptureScope, substitution: { readonly base: Type; readonly constraint: Type },
+  syntax: Node, position: RawComponentId, owner: Node): RawTypeForm | undefined | null {
   if (!admit(scope, "edges")) return null;
   const ast = scope.checked.ast;
   const baseSymbol = scope.checker.getTypeSymbol(substitution.base);
   const declarations = scope.checker.getSymbolDeclarations(baseSymbol);
   const declaration = declarations.length === 1 ? declarations[0] : undefined;
-  const owner = ast.parent(declaration);
-  if (declaration === undefined || owner === undefined || ast.kindName(owner) !== "KindMappedType") return undefined;
+  if (declaration === undefined || ast.parent(declaration) !== owner) return undefined;
   const mapped = ast.as.AsMappedTypeNode(owner);
   const source = ast.as.AsTypeReferenceNode(syntax);
   if (baseSymbol === undefined || mapped?.TypeParameter !== declaration || mapped.Type === undefined || mapped.NameType !== undefined ||
     source === undefined || scope.checker.getSymbolAtLocation(source.TypeName) !== baseSymbol ||
     scope.checker.getDeclaredTypeOfSymbol(baseSymbol) !== substitution.base) return undefined;
-  let child: Node | undefined = syntax;
-  while (child !== mapped.Type) {
-    if (!admit(scope, "edges")) return null;
-    if (child === undefined || child === owner) return undefined;
-    child = ast.parent(child);
-  }
   const component = scope.tables.components[position];
   if (component === undefined || component.id !== position)
     return throwInvariant(invariant("A lexical mapped substitution requires its actual operand component."));
@@ -5457,8 +5481,11 @@ function storeRawType(scope: CaptureScope, row: TypeCapture, form: RawFact<RawTy
     ? row.selectedPrimitive ?? sourcePrimitiveAt(scope, row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse),
       row.answer.type, row.answer.indexedRead === undefined ? undefined : row.answer) : undefined;
   if (scope.meter.refusal !== null) return;
+  const authoredTypeNode = row.originalUse === null ? null : "module" in row.originalUse ? row.originalUse
+    : form.kind === "available" && form.value.kind === "substitution" ? referenceTo(scope, scope.program, row.originalUse) : null;
+  if (scope.meter.refusal !== null) return;
   scope.tables.types[row.id] = {
-    id: row.id, component: row.position, authoredTypeNode: row.originalUse !== null && "module" in row.originalUse ? row.originalUse : null,
+    id: row.id, component: row.position, authoredTypeNode,
     declaration: null, definitionOwner: null, definitionFacet: null,
     definitionParameters: available([]), alias, instantiatedBases: available([]), literal: available(literal),
     primitive: primitive ?? notProvided(), form,
@@ -6159,7 +6186,8 @@ function authoredArgumentSources(scope: CaptureScope, annotation: Node, target: 
     if (operand === undefined) return null;
     const kind = ast.kindName(operand);
     const dependent = direct && ((input.argument.flags & TypeFlagsConditional) !== 0 && kind === "KindConditionalType" ||
-      (input.argument.flags & TypeFlagsIndexedAccess) !== 0 && kind === "KindIndexedAccessType");
+      (input.argument.flags & TypeFlagsIndexedAccess) !== 0 && kind === "KindIndexedAccessType" ||
+      kind === "KindTypeReference" && scope.shape.getSubstitutionComponents(input.argument) !== undefined);
     const marker = direct && scope.sourcePrimitiveFacts ? primitiveMarkerAt(scope, operand) : undefined;
     if (scope.meter.refusal !== null) return null;
     const nested = direct && (kind === "KindArrayType" || kind === "KindTypeReference"
@@ -8018,7 +8046,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       symbolIds: new Map(), signatureIds: new Map(),
       qualifiedSignatures: new Map(), activeTypes: new Map(), activeQualifiedTypes: new Map(),
       activeIndexedAliases: new Set(),
-      activeMergedInventories: new Map(), activeMergedArguments: new Set(),
+      activeMergedInventories: new Map(), activeMergedArguments: new Set(), lexicalTypeSources: null,
       mergedParameterOwners: undefined,
       nextType: 0, nextSignature: 0, nextMember: 0, pending: [], globalEnvironment: null } };
   const checkerDiagnostics = captureFileDiagnostics(program, module, input, ownNodes, scope.diagnosticRoots, () => admit(scope, "facts"));
@@ -8593,12 +8621,16 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     for (const target of scope.tables.interfaceDescriptions.keys()) descriptions.add(target);
     for (const target of scope.tables.classDescriptions?.keys() ?? []) descriptions.add(target);
   }
+  const lexical = scope.tables.lexicalTypeSources;
+  if (lexical !== null && !admit(scope, "facts", 1 + lexical.size))
+    return { kind: "refused", diagnostics: captureRefusal(scope.meter.refusal
+      ?? throwInvariant(invariant("Lexical source retention must keep the original navigation refusal.")), checkerDiagnostics) };
   const raw: RawModule = {
     module, tree,
     types: { types: scope.tables.types, components: scope.tables.components, signatures: scope.tables.signatures, members: scope.tables.members,
       symbols: scope.tables.symbols, candidates: scope.tables.candidates, dataLayouts, memoryDescriptors: scope.tables.memoryDescriptors,
       interfaceGroups: scope.tables.interfaceGroups.rows, interfaceDescriptions: [...scope.tables.interfaceDescriptions.values()],
-      classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])] },
+      classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])], lexicalTypeSources: lexical === null ? [] : [...lexical] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
     providerDeclarations, providerDeclarationModel, references, links, exports, bindings,
     implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage: scope.storage, core,

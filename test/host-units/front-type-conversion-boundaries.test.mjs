@@ -284,6 +284,36 @@ test("an authored conditional keeps its native substitution under the exact true
   });
 });
 
+test("a conditional callback keeps its narrowed parameter in both the optional union and its generic argument", async () => {
+  const actual = await captured(`
+    interface Box<V> { value: V }
+    export type Select<T> = [T] extends [void] ? (value?: T | Box<T>) => void : T;
+    export type Peer<T> = [T] extends [void] ? (value?: T | Box<T>) => void : T;
+  `);
+  const [, declaration, peer] = actual.raw.tree.statements.nodes;
+  const rows = actual.raw.types.types.filter(row => row.form.kind === "available"
+    && row.form.value.kind === "substitution" && row.form.value.operator.node === declaration.type.id);
+  const types = actual.fixture.types.createTypeInterner();
+  const deps = actual.fixture.lowerDepsFor(actual.definitions, types, actual.source);
+  const conversion = actual.conversion.createTypeConversion(deps, actual.raw);
+  const syntax = declaration.type.trueType.parameters.nodes[0].type.types.nodes;
+  for (const [site, role] of [[syntax[0].id, "union-member"], [syntax[1].typeArguments.nodes[0].id, "argument-place"]]) {
+    const row = rows.find(candidate => candidate.authoredTypeNode?.node === site &&
+      actual.raw.types.components[candidate.component].path?.step.kind === role);
+    assert.ok(row, role);
+    const result = actual.conversion.convertRawType(conversion, row.id);
+    assert.equal(result.kind, "complete");
+    const term = actual.fixture.types.readType(types, result.value.type);
+    assert.equal(term.projection.kind, "substitution");
+    assert.equal(actual.fixture.types.readType(types, term.source).kind, "param");
+    assert.deepEqual(actual.fixture.types.readType(types, term.projection.constraint), { kind: "intrinsic", intrinsic: "void" });
+    const crossed = structuredClone(actual.raw);
+    crossed.types.types[row.id].form.value.operator = { module: actual.raw.module, node: peer.type.id };
+    rejects(actual, crossed, { kind: "type", id: row.id }, /actual conditional branch occurrence/u);
+  }
+  assert.equal(rows.some(row => row.authoredTypeNode?.node === declaration.type.falseType.id), false);
+});
+
 test("actual graph result projections require their selected type and signature mappings", async () => {
   const actual = await captured("export function value(input:boolean):boolean{return input;}");
   const types = actual.fixture.types.createTypeInterner();
