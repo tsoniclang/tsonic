@@ -1097,7 +1097,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (inputFields !== null && inputFields.kind !== "complete") return inputFields;
   const boundarySetup = hasOpenCalls ? chargeResultEntries(account, 3) : null;
   if (boundarySetup !== null) return boundarySetup;
-  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, contexts, admitRelations, firstScalarArray, endScalarArrays) : null;
+  const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, contexts, admitRelations, firstScalarArray, endScalarArrays,
+    signature, capturedEntries) : null;
   const values = valueOrigins(deps, originRows);
   if (values.kind !== "complete") return values;
   const firstLocalProducer = producers.length;

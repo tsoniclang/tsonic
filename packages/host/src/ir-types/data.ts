@@ -176,14 +176,21 @@ export type PassingMode = "by-value" | NativeResultLocation
 export type PlacePassingMode = "byref-readonly" | "byref-readwrite"
   | "byref-writeonly-must-init" | "borrow-shared" | "borrow-mut";
 
-export interface SignatureParameter {
+export type SignatureParameter = {
+  readonly type: TyId;
+} & ({
   readonly declaration: DefId;
   readonly kind: "required" | "optional" | "default" | "rest";
-  readonly type: TyId;
   readonly passing: PassingMode;
   readonly initializer: BodyId | null;
   readonly acceptsOmission: boolean;
-}
+} | {
+  readonly declaration: null;
+  readonly kind: "required";
+  readonly passing: "by-value";
+  readonly initializer: null;
+  readonly acceptsOmission: false;
+});
 
 export interface Signature {
   readonly id: SigId;

@@ -6,7 +6,7 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
-  Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+  ReceiverAccess, Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import { checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
@@ -298,16 +298,30 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     || typeof original !== "string" && declarationRef.value.node !== original.node)
     throw new TypeError("decls: an accessor needs its actual qualified declaration");
   const declaration = input.nodeOf(declarationRef);
-  if (declaration === null || declaration.id !== declarationRef.value.node
-    || declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor"))
+  if (declaration === null || declaration.id !== declarationRef.value.node)
     throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
   const row = admit();
   if (row !== null) return stopped(row);
-  const checkedDeclaration = declaration.tsonic;
-  const endpoints = checkedDeclaration.signatures;
-  const endpoint = endpoints.length === 1 ? endpoints[0] : undefined;
+  let endpoint: HirCallableEndpoint | undefined;
+  let ordinal = 0;
+  let holding: ReceiverAccess = "by-reference";
+  if (declaration.kind === "PropertyDeclaration") {
+    const native = deps.nativePropertyOf?.(definition);
+    if (native?.node !== declaration || role === "setter" && !native.writable)
+      throw new TypeError("decls: a native accessor needs its actual qualified property and selected role");
+    const opened = native.endpoint(role, unit);
+    if (opened.kind === "refused") return opened;
+    endpoint = opened.value;
+    ordinal = role === "getter" ? 0 : 1;
+    holding = native.holding;
+  } else {
+    if (declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || declaration.tsonic.definition !== definition)
+      throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
+    const endpoints = declaration.tsonic.signatures;
+    endpoint = endpoints.length === 1 ? endpoints[0] : undefined;
+  }
   const endpointRole = endpoint?.role;
-  if (checkedDeclaration.definition !== definition || endpoint === undefined || endpoint.declaration !== definition
+  if (endpoint === undefined || endpoint.declaration !== definition
     || endpointRole === undefined || endpointRole === "advertised" || (endpointRole === "api-body") !== (endpoint.body !== null))
     throw new TypeError("decls: an accessor needs its actual single API endpoint");
   const bindingWork = admit(2);
@@ -318,16 +332,16 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     throw new TypeError("decls: an accessor needs its actual nominal receiver application");
   const bound = descriptionBindings(deps, receiverType, carrier, unit);
   if (bound.kind === "refused") return bound;
-  return bindNominalEndpoint(input, endpoint, declaration.parent, checkedDeclaration.parent, receiverType, bound.value, "accessor",
+  return bindNominalEndpoint(input, endpoint, declaration.parent, declaration.tsonic.parent, receiverType, bound.value, "accessor",
     admit, stopped, (request, qualifiedUnit) =>
-      ready({ kind: "qualified", arm: { selection, endpoint, request, unit: qualifiedUnit } }));
+      ready({ kind: "qualified", arm: { selection, endpoint, request, holding, unit: qualifiedUnit } }), ordinal);
 };
 
 function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marker>, endpoint: HirCallableEndpoint,
   parent: NodeId | null, declaringOwner: DefId | null, receiverType: TyId, bound: BoundDescription,
   role: "accessor" | "iterator method",
   admit: (work?: number, retained?: number) => TypePublicationStop | null, stopped: (stop: TypePublicationStop) => Result<never>,
-  finish: (request: SignatureRequest, qualifiedUnit: UnitRequest) => Result<Value>): Result<Value> {
+  finish: (request: SignatureRequest, qualifiedUnit: UnitRequest) => Result<Value>, ordinal = 0): Result<Value> {
   const deps = input.declarations;
   const { declaration: definition, role: endpointRole } = endpoint;
   const scopeWork = admit(2 + definition.length);
@@ -377,7 +391,7 @@ function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marke
   const verified = verifyBindings([{ vector: bindings, scope }], viewTypes(deps.types).terms.length, admit);
   if (verified.kind === "resource-stop") return stopped(verified.stop);
   if (verified.violations.length !== 0) throw new TypeError(`decls: an ${role} request needs its complete actual binding identity`);
-  const request: SignatureRequest = { definition, endpoint: endpointRole, ordinal: 0, bindings: { kind: "instantiated", bindings } };
+  const request: SignatureRequest = { definition, endpoint: endpointRole, ordinal, bindings: { kind: "instantiated", bindings } };
   const qualifiedUnit: UnitRequest = { query: "declaredSignatureOf", key: signatureRequestData(request) };
   return finish(request, qualifiedUnit);
 }
@@ -535,9 +549,28 @@ function constructorOf(deps: DeclsDeps, signature: Signature, authored: SigId | 
 }
 
 function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInventory, "members" | "indexes" | "calls" | "constructs">,
-  unit: UnitRequest, constructors: readonly ConstructorCorrespondence[]): MemberInventory {
+  unit: UnitRequest, constructors: readonly ConstructorCorrespondence[], nominalOrigin?: HirNode["origin"]): Result<MemberInventory> {
   const accessors: AccessorCorrespondence[] = [];
-  for (const member of term.members) {
+  let promoted: MemberInventoryEntry[] | null = null;
+  for (let index = 0; index < term.members.length; ++index) {
+    const member = term.members[index];
+    if (member === undefined) throw new TypeError("decls: a member inventory must be dense");
+    if (nominalOrigin !== undefined && deps.nativePropertyOf != null && member.kind === "property") {
+      const original = member.origins.length === 1 ? member.origins[0] : undefined;
+      if (original?.kind === "declared") {
+        const read = admitTypePublicationStep(deps.typeWork, 1 + original.declaration.length);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, nominalOrigin, unit);
+        const property = deps.nativePropertyOf(original.declaration);
+        if (property !== null) {
+          const retain = admitTypePublicationStep(deps.typeWork, 3 + (promoted === null ? term.members.length : 0), promoted === null ? 3 : 2);
+          if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, nominalOrigin, unit);
+          promoted ??= term.members.slice();
+          promoted[index] = { ...member, kind: "accessor" };
+          accessors.push({ origin: original, getter: original.declaration, setter: property.writable ? original.declaration : null });
+          continue;
+        }
+      }
+    }
     if (member.kind !== "accessor") continue;
     for (const origin of member.origins) {
       if (origin.kind !== "declared")
@@ -549,7 +582,7 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInv
         setter: node.kind === "SetAccessor" ? origin.declaration : null });
     }
   }
-  return { ...term, receiver, accessors, constructors, completeness: { kind: "complete" } };
+  return ready({ ...term, members: promoted ?? term.members, receiver, accessors, constructors, completeness: { kind: "complete" } });
 }
 
 function appliedInventory(deps: DeclsDeps, receiver: TyId, selected: BoundDescription, unit: UnitRequest): Result<MemberInventory> {
@@ -578,7 +611,7 @@ function appliedInventory(deps: DeclsDeps, receiver: TyId, selected: BoundDescri
   const constructors = row.constructs.map((offer, position) => ({ ...constructorOf(deps, readSignature(deps.types, offer.signature), offer.authored, unit),
     signature: boundAt(row.calls.length + position) })).sort((first, second) => first.signature - second.signature);
   const constructs = [...new Set(constructors.map(row => row.signature))];
-  return ready(describeInventory(deps, receiver, { members: row.members, indexes, calls, constructs }, unit, constructors));
+  return describeInventory(deps, receiver, { members: row.members, indexes, calls, constructs }, unit, constructors, recipe.origin);
 }
 
 export const membersOf: MembersOf = (deps, request) => {
@@ -609,11 +642,11 @@ export const membersOf: MembersOf = (deps, request) => {
       optional: member.optional, readonly: member.readonly })) : [];
     const indexes = term.kind === "shape" ? term.indexes.map(index => ({ origin: index.origin, key: index.key,
       readonly: index.readonly })) : [];
-    inventory = describeInventory(deps, receiver, { members, indexes, calls: term.calls, constructs: term.constructs }, unit,
+    return settle(describeInventory(deps, receiver, { members, indexes, calls: term.calls, constructs: term.constructs }, unit,
       term.constructs.map(identity => {
         const signature = readSignature(deps.types, identity);
         return constructorOf(deps, signature, signature.declaration === null ? null : identity, unit);
-      }));
+      })));
   } else throw new TypeError(`decls: membersOf requires the actual retained checker inventory for ${term.kind}`);
   return { kind: "done", value: { kind: "ok", value: inventory, positions: [{ position: { kind: "result" }, error: null }],
     diagnostics: [], emissions: [] } };

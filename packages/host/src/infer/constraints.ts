@@ -1718,7 +1718,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (layoutQuotation(source) !== null) continue;
       declaredSignature ??= readSignature(walk.generation.deps.types, endpoints.api.signature);
       const declared = declaredSignature.parameters[index];
-      if (declaredSignature.kind !== "call" || declaredSignature.declaration !== endpoints.api.declaration
+      if (formal.declaration === null || declaredSignature.kind !== "call" || declaredSignature.declaration !== endpoints.api.declaration
         || declared?.declaration !== formal.declaration || declared.kind !== formal.kind || declared.passing !== formal.passing
         || declared.initializer !== formal.initializer || declared.acceptsOmission !== formal.acceptsOmission)
         return callerDefect(PORT, "an argument conversion must retain the actual original and applied formal");

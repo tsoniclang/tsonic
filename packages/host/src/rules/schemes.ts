@@ -497,9 +497,10 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
   const retained = admitTypePublicationStep(work.typeWork, 4, variable === null ? 10 : 16);
   if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, request.origin, work.unit) };
   const member: MemberDecision = { key: phase.inventory.key, origins: phase.inventory.origins,
-    selectedDeclarations: getter !== null && setter !== null ? [primary.declaration, setter.qualified.endpoint.declaration] : [primary.declaration],
+    selectedDeclarations: getter !== null && setter !== null && primary.declaration !== setter.qualified.endpoint.declaration
+      ? [primary.declaration, setter.qualified.endpoint.declaration] : [primary.declaration],
     primary: primary.declaration, bindings: bindings.bindings, read, write, getter: getter?.qualified.endpoint ?? null,
-    setter: setter?.qualified.endpoint ?? null, location: { kind: "accessor" } };
+    setter: setter?.qualified.endpoint ?? null, location: { kind: "accessor", receiver: arm.qualified.holding } };
   return { kind: "done", value: ok({ kind: "accessor", accessors: { getter, setter }, value: {
     bounds: variable === null ? [] : [bound(destination.key, variable, "producer",
       { value: resultEvidence(deps, valueType, destination.occurrence, []), error: null })],

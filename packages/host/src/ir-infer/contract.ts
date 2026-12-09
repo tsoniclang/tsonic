@@ -633,7 +633,7 @@ export type AccessLocation =
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
   | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
   | { readonly kind: "method"; readonly call: NodeRef }
-  | { readonly kind: "accessor" };
+  | { readonly kind: "accessor"; readonly receiver: ReceiverAccess };
 
 // The logical capture of one captured local. A captured location preserves its source location identity: the closure and
 // the creating body denote the same storage. A captured value is the value the binding holds at creation; when that value
@@ -1077,6 +1077,7 @@ export type AccessorArmRequest = AccessorRequestSite & (
 
 export interface QualifiedAccessorArm {
   readonly selection: AccessorArmRequest;
+  readonly holding: ReceiverAccess;
   readonly endpoint: HirCallableEndpoint;
   readonly request: SignatureRequest;
   readonly unit: UnitRequest;

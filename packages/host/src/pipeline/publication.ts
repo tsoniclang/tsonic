@@ -26,9 +26,15 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
   const { source } = typed;
   const nativeSignatureOf = source.nativeSignatureOf;
   function providerOf(definition: DefId): DataflowResult<LibraryExportIdentity | null> {
-    if (nativeSignatureOf === null) return { kind: "complete", value: null };
-    const paid = chargeWork(account, 1 + definition.length);
-    return paid ?? { kind: "complete", value: nativeSignatureOf(definition) };
+    if (nativeSignatureOf !== null) {
+      const paid = chargeWork(account, 1 + definition.length);
+      if (paid !== null) return paid;
+      const signature = nativeSignatureOf(definition);
+      if (signature !== null) return { kind: "complete", value: signature };
+    }
+    if (source.nativePropertyOf === null) return { kind: "complete", value: null };
+    const lookup = chargeWork(account, 1 + definition.length);
+    return lookup ?? { kind: "complete", value: source.nativePropertyOf(definition)?.provider ?? null };
   }
   const modules: ModuleBodies[] = [];
   const signatures = new Map<string, SignatureRecord>();

@@ -105,7 +105,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     ?? fail("A binding environment needs its actual checked declaration scope.");
   const base: SourceSemanticInputs = { declarations: { modules: source.modules, types: source.types, typeWork: source.typeWork, bindingScopeOf: scopeOf,
     typeExpansion: inputs.limits.instantiation.typeExpansion, interfaceDescriptionOf: source.interfaceDescriptionOf, classDescriptionOf: source.classDescriptionOf,
-    checkedArrayMemberOf: source.checkedArrayMemberOf, checkedArrayIteratorOf: source.checkedArrayIteratorOf },
+    checkedArrayMemberOf: source.checkedArrayMemberOf, checkedArrayIteratorOf: source.checkedArrayIteratorOf, nativePropertyOf: source.nativePropertyOf },
     instantiation: inputs.limits.instantiation };
   const { database, bind } = createSourceSemanticDatabase(base, inputs.limits.query);
   const checkedModules = new Map<ModuleId, SourceModule>();

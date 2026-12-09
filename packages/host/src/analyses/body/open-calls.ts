@@ -1,9 +1,10 @@
 import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, SigId, ValueContextId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, LocalId, OpenBoundaryId, OriginsId, ProducerId, SigId, TyId, ValueContextId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
 import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, ParameterSlot, Producer, RelationalArena, RelationalOwner, Summary, ValueContext } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
+import type { Signature, TypeTerm } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 import { isImmutableAt, iteratorCompletion } from "./created-results.js";
@@ -51,7 +52,8 @@ interface ReachedValueCall {
 }
 
 export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, producers: Producer[], boundaries: OpenBoundary[], contexts: ValueContext[],
-  admit: (records: number, references: number) => DataflowStop | null, firstScalarArray: number, endScalarArrays: number) {
+  admit: (records: number, references: number) => DataflowStop | null, firstScalarArray: number, endScalarArrays: number,
+  signature: Signature, capturedEntries: readonly { readonly local: LocalId }[]) {
   const { account } = deps;
   let calls: Map<Call, CallBoundaryRows | ValueBoundaryRows> | null = null;
   let effects: Map<string, Set<OpenBoundaryId>> | null = null;
@@ -150,7 +152,10 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     return ready;
   }
   function affected(access: Access, subject: IncomingEffect, boundary: OpenBoundaryId): DataflowStop | null {
-    const key = effectKey(access, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
+    return affectedSlot(access, subject.kind, subject.kind === "receiver" ? 0 : subject.index, boundary);
+  }
+  function affectedSlot(access: Access, kind: Formal, index: number, boundary: OpenBoundaryId): DataflowStop | null {
+    const key = effectKey(access, kind, index);
     const current = effects?.get(key);
     if (current?.has(boundary) === true) return null;
     const room = admit(0, 1) ?? chargeResultEntries(account, 1 + (current === undefined ? 2 : 0) + (effects === null ? 1 : 0));
@@ -226,13 +231,70 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     if (admitted !== null) return admitted;
     const parameter = deps.signatureOf(summary.signature).parameters[slot.index];
     if (parameter?.passing !== "by-value") return false;
+    return immutableString(parameter.type);
+  }
+  function immutableString(storage: TyId): boolean | DataflowStop {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    const type = deps.typeOf(parameter.type);
+    const type = deps.typeOf(storage);
     if (type.kind === "string") return true;
     if (type.kind !== "optional") return false;
     const payload = chargeWork(account, 1);
     return payload ?? (deps.typeOf(type.value).kind === "string");
+  }
+  function copiedScalar(term: TypeTerm): boolean {
+    return term.kind === "primitive" || term.kind === "enum" || term.kind === "string" || term.kind === "literal";
+  }
+  function possibleValue(access: Access, kind: Formal, index: number, boundary: OpenBoundaryId, storage: TyId): DataflowStop | null {
+    const paid = chargeWork(account, 1);
+    if (paid !== null) return paid;
+    const term = deps.typeOf(storage);
+    if (copiedScalar(term)) return null;
+    if (term.kind === "optional") {
+      const payload = chargeWork(account, 1);
+      if (payload !== null) return payload;
+      if (copiedScalar(deps.typeOf(term.value))) return null;
+    }
+    return affectedSlot(access, kind, index, boundary);
+  }
+  function affectPossibleAliases(access: Access, boundary: OpenBoundaryId, arena: RelationalArena): DataflowStop | null {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const entry = arena.contexts[0];
+    if (entry === undefined) return bodyFrontier("An open caller effect needs its actual entry context.");
+    if (entry.receiver !== null) {
+      const retained = affectedSlot(access, "receiver", 0, boundary);
+      if (retained !== null) return retained;
+    }
+    for (let index = 0; index < entry.arguments.length; ++index) {
+      const step = chargeWork(account, 2);
+      if (step !== null) return step;
+      if (entry.arguments[index]?.kind !== "provided") continue;
+      const formal = signature.parameters[index];
+      if (formal === undefined) return bodyFrontier("A supplied argument needs its actual entry formal.");
+      const retained = formal.passing === "by-value" ? possibleValue(access, "parameter", index, boundary, formal.type)
+        : affectedSlot(access, "parameter", index, boundary);
+      if (retained !== null) return retained;
+    }
+    for (let position = 0; position < entry.captures.length; ++position) {
+      const step = chargeWork(account, 1);
+      if (step !== null) return step;
+      const capture = entry.captures[position];
+      if (capture === undefined) return bodyFrontier("An entry capture needs its actual binding.");
+      if ("location" in capture) {
+        const retained = affectedSlot(access, "capture", capture.index, boundary);
+        if (retained !== null) return retained;
+        continue;
+      }
+      const paid = chargeWork(account, 2);
+      if (paid !== null) return paid;
+      const captured = capturedEntries[capture.index];
+      const local = captured === undefined ? undefined : input.mir.locals[captured.local];
+      if (local === undefined) return bodyFrontier("A copied capture needs its actual entry storage.");
+      const retained = possibleValue(access, "capture", capture.index, boundary, local.storage);
+      if (retained !== null) return retained;
+    }
+    return null;
   }
   function retainEffect(access: Access, paths: EffectPaths, values: readonly AppliedSubject[], applied: AppliedSummary,
     slot: ParameterSlot | null,
@@ -258,8 +320,10 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const immutable = immutableStringFormal(applied.source, slot);
           if (typeof immutable !== "boolean") return immutable;
           if (immutable) continue;
+          const aliases = affectPossibleAliases(access, boundary, arena);
+          if (aliases !== null) return aliases;
         }
-        if (origin?.kind !== "complete") return bodyFrontier("An open effect requires the actual qualified caller subjects it could affect.");
+        if (origin === undefined) return bodyFrontier("An open effect requires the actual qualified caller subjects it could affect.");
         for (let alternative = 0; alternative < origin.producers.length; alternative += 1) {
           const read = chargeWork(account, 3);
           if (read !== null) return read;

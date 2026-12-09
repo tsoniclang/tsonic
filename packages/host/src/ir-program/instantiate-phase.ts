@@ -859,7 +859,7 @@ function prepareAccessorProof(scan: ProjectionInventory, value: AppliedAccessorA
     const { qualified, origin, signature, signatureId, receiver } = value;
     const ids = inventorySignature(scan, signatureId) ?? inventoryType(scan, receiver);
     if (ids !== null) return { kind: "refused", stop: ids };
-    const header = inventoryRecord(scan, 4);
+    const header = inventoryRecord(scan, 5);
     if (header !== null) return { kind: "refused", stop: header };
     const endpoint = prepareEndpoint(scan, () => qualified.endpoint, "image");
     if (endpoint.kind === "refused") return endpoint;
@@ -868,10 +868,10 @@ function prepareAccessorProof(scan: ProjectionInventory, value: AppliedAccessorA
     const { definition, endpoint: role, ordinal, bindings } = qualified.request;
     const actual = prepareArtifactBindings(scan, bindings);
     if (actual.kind === "refused") return actual;
-    const { selection, unit } = qualified;
+    const { selection, unit, holding } = qualified;
     return { kind: "copied", value: rewrite => ({
       signature, signatureId: rewrite.signature(signatureId), receiver: rewrite.type(receiver), origin,
-      qualified: { selection, unit, endpoint: endpoint.value(rewrite),
+      qualified: { selection, unit, holding, endpoint: endpoint.value(rewrite),
         request: { definition, endpoint: role, ordinal, bindings: actual.value(rewrite) } },
     }) };
   });

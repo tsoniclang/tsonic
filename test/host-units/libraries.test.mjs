@@ -2041,7 +2041,7 @@ test("canonical member paths compare complete actual values rather than authored
     { selectedDeclarations: [owner] }, { primary: owner }, { read: tyId(0) }, { write: tyId(0) },
     { getter: endpoint }, { setter: { ...endpoint, role: "api-body" } },
     { bindings: emptyBindings({ selfBindings: [{ kind: "bound", owner, type: tyId(0) }] }) },
-    { location: { kind: "accessor" } },
+    { location: { kind: "accessor", receiver: "by-reference" } },
     { location: { kind: "data", check: { kind: "none" }, receiver: "by-reference" } },
     { location: { kind: "data", check: { kind: "required", failure: "unwind" }, receiver: "in-place" } },
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },

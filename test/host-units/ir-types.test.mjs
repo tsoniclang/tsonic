@@ -1121,7 +1121,7 @@ test("physical member storage projects only the canonical qualified selection an
     { bindings: { ...bindings, classBindings: [{ kind: "bound", parameter: parameterDeclaration(owner, 0), type: 1 }] } }]) {
     assert.notEqual(encodeKey(memberStorageData({ ...selection, ...change })), original);
   }
-  const late = { ...selection, read: 1, write: 2, getter: null, setter: null, location: { kind: "accessor" } };
+  const late = { ...selection, read: 1, write: 2, getter: null, setter: null, location: { kind: "accessor", receiver: "by-reference" } };
   assert.equal(encodeKey(memberStorageData(late)), original, "runtime access decisions never select a physical field identity");
   assert.notEqual(encodeKey(memberStorageData({ ...selection, origins: new Array(1) })), original);
   assert.notEqual(encodeKey(memberStorageData({ ...selection, selectedDeclarations: new Array(1) })), original);
@@ -3584,13 +3584,13 @@ test("fresh public declarations admit real strict readers and reject the entire 
   assert.equal(invalidReference.status, 1, invalidReference.diagnostics.slice(-8000));
   assert.deepEqual([...invalidReference.diagnostics.matchAll(/error TS(\d+):/gu)].map(match => Number(match[1])),
     [2322, 2322, 2353, 2322, 2540], invalidReference.diagnostics.slice(-8000));
-  write("view-reader.ts", 'import type { SignatureParameter } from "./declarations/ir-types/contract.js";\nexport function selected(parameter: SignatureParameter, acceptsOmission: boolean): SignatureParameter { return { ...parameter, kind: "required", initializer: null, acceptsOmission }; }\n');
+  write("view-reader.ts", 'import type { SignatureParameter } from "./declarations/ir-types/contract.js";\nexport function selected(parameter: SignatureParameter, acceptsOmission: boolean): SignatureParameter { return parameter.declaration === null ? { ...parameter, acceptsOmission: false } : { ...parameter, kind: "required", initializer: null, acceptsOmission }; }\n');
   assert.deepEqual(run(resolve(stage, "view-consumer.json")), { status: 0, diagnostics: "" });
-  write("view-reader.ts", 'import type { SignatureParameter } from "./declarations/ir-types/contract.js";\nexport function forbidden(parameter: SignatureParameter): void {\nconst { acceptsOmission, ...incomplete } = parameter;\nconst old: SignatureParameter = incomplete;\nparameter.acceptsOmission = false;\nconst wrong: SignatureParameter = { ...parameter, acceptsOmission: "true" };\nvoid old; void wrong; void acceptsOmission;\n}\n');
+  write("view-reader.ts", 'import type { SignatureParameter } from "./declarations/ir-types/contract.js";\nexport function forbidden(parameter: SignatureParameter): void {\nconst { acceptsOmission, ...incomplete } = parameter;\nconst old: SignatureParameter = incomplete;\nparameter.acceptsOmission = false;\nconst wrong: SignatureParameter = { ...parameter, acceptsOmission: "true" };\nconst optionalImplicit: SignatureParameter = { ...parameter, declaration: null, acceptsOmission: true };\nvoid old; void wrong; void acceptsOmission; void optionalImplicit;\n}\n');
   const invalidOmission = run(resolve(stage, "view-consumer.json"));
   assert.equal(invalidOmission.status, 1, invalidOmission.diagnostics.slice(-8000));
   assert.deepEqual([...invalidOmission.diagnostics.matchAll(/error TS(\d+):/gu)].map(match => Number(match[1])),
-    [2741, 2540, 2322], invalidOmission.diagnostics.slice(-8000));
+    [2322, 2540, 2322, 2322], invalidOmission.diagnostics.slice(-8000));
 });
 
 after(async () => {

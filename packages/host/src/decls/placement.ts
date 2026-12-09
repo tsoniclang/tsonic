@@ -108,6 +108,7 @@ function omissionInventory(inputs: DeclsDeps, checked: DeclsModule, owner: DefId
     const formals = admitTypePublicationStep(inputs.typeWork, signature.parameters.length);
     if (formals !== null) return refuseTypeConstruction(inputs.typeWork, formals, callable.origin, unit);
     for (const formal of signature.parameters) {
+      if (formal.declaration === null) return fail(unit, "An authored callable formal needs its actual parameter declaration.");
       const entry = findAscending(checked.module.items, formal.declaration, item => item.definition);
       const node = entry === undefined ? undefined : checked.nodes[entry.node];
       if (node?.kind !== "Parameter" || node.tsonic.parent !== owner)

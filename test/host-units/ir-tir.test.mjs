@@ -165,7 +165,8 @@ test("the member selection key separates two selections that differ in any one f
     { selectedDeclarations: [] }, { selectedDeclarations: [other] }, { primary: null }, { read: null }, { read: 1 }, { write: null }, { write: 1 },
     { getter: endpoint }, { setter: endpoint }, { bindings: vector({ classBindings: [rigid] }) }, { bindings: vector({ methodBindings: [rigid] }) },
     { bindings: vector({ capturedBindings: [rigid] }) }, { bindings: vector({ selfBindings: [{ kind: "rigid", owner }] }) },
-    { location: { kind: "accessor" } }, { location: { kind: "data", check: { kind: "none" }, receiver: "by-reference" } },
+    { location: { kind: "accessor", receiver: "by-reference" } }, { location: { kind: "accessor", receiver: "in-place" } },
+    { location: { kind: "data", check: { kind: "none" }, receiver: "by-reference" } },
     { location: { kind: "data", check: { kind: "required", failure: "unwind" }, receiver: "in-place" } },
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },
   ];

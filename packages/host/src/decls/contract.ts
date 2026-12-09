@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, ReceiverAccess, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyDeclaration, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -148,6 +148,15 @@ export type HeritageOf = (deps: HeritageOfDeps, request: ClassHeritageRequest, u
 export type ClassInterfaceOf = (deps: HeritageOfDeps, request: ClassInterfaceRequest, unit: UnitRequest, origin: Origin) =>
   Extract<Step<UnitResult<ClassInterface>, never, never, Diagnostic>, { readonly kind: "done" }>;
 
+export interface NativePropertySource {
+  readonly node: PropertyDeclaration<CheckedPhase>;
+  readonly writable: boolean;
+  readonly holding: ReceiverAccess;
+  readonly getter: HirCallableEndpoint | null;
+  readonly setter: HirCallableEndpoint | null;
+  readonly endpoint: (role: "getter" | "setter", unit: UnitRequest) => Result<HirCallableEndpoint>;
+}
+
 /** What Decls reads: data, and the type interner. */
 export interface DeclsDeps {
   /**
@@ -165,6 +174,7 @@ export interface DeclsDeps {
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
+  readonly nativePropertyOf: ((definition: DefId) => NativePropertySource | null) | null;
 }
 
 /** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */

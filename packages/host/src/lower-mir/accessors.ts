@@ -33,7 +33,8 @@ export function finishAccessorReceiver(lowering: Lowering, pending: Extract<Work
   const { node, member, write } = pending;
   const subject = popOperand(lowering, failure("an accessor completed without its evaluated receiver", node.origin));
   const original = unparenthesizedExpression<TypedPhase>(node.expression);
-  const receiver = original.kind === "ThisKeyword" && subject.operand.kind === "place"
+  const inPlace = member.decision.location.kind === "accessor" && member.decision.location.receiver === "in-place";
+  const receiver = (inPlace || original.kind === "ThisKeyword") && subject.operand.kind === "place"
     ? subject.operand.place : holdReceiver(lowering, subject);
   if (receiver === null) return false;
   if (node.kind === "ElementAccessExpression") {

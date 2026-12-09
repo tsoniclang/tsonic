@@ -6,16 +6,16 @@ import { decodeBodyId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef, RawProviderDeclaration } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
-import type { AdmittedNativeGuarantee, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
+import type { AdmittedNativeGuarantee, LibraryMember, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
 import type { NativeNominalRecord } from "../ir-program/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NativeResultLocation, NominalDefinition, ReceiverAccess, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NativeResultLocation, NominalDefinition, ReceiverAccess, TypeGraphDeps, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import { checkedSourceViews } from "./checked-inputs.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
-import { providerInstanceFields } from "./provider-fields.js";
+import { nativePropertySource, providerInstanceMembers } from "./provider-members.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -49,6 +49,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeFieldOf: ((field: DefId) => LibraryExportIdentity | null) | null;
+  readonly nativePropertyOf: ((definition: DefId) => ReturnType<typeof nativePropertySource> | null) | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
@@ -517,6 +518,8 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   let hasNativeResultLocation = false;
   let nativeNominals: Map<DefId, NativeNominalRecord> | null = null;
   let nativeFields: Map<DefId, LibraryExportIdentity> | null = null;
+  let nativeProperties: Map<DefId, ReturnType<typeof nativePropertySource>> | null = null;
+  let propertyTypes: TypeGraphDeps | null = null;
   for (const entry of set.modules) {
     if (entry.kind !== "session-document") continue;
     const { document } = entry;
@@ -531,7 +534,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (model?.identity !== document.provider || model.scope !== document.module)
       return fail("A canonical provider document requires its own captured declaration model.");
     const origins: ProviderLibraryOrigin[] = [];
-    let fields: ReadonlyMap<string, ReadonlySet<string>> | null = null;
+    let members: ReadonlyMap<string, ReadonlyMap<string, LibraryMember>> | null = null;
     for (const row of captured.providerDeclarations) {
       const definition = definitionOf(row.node);
       const source = sources.nodeOf({ kind: "item", value: { owner: definition, node: row.node.node } });
@@ -563,16 +566,33 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         hasNativeResultLocation ||= row.resultLocation !== undefined;
       }
       if (source.kind === "PropertyDeclaration" && row.identity.signatureId === null && row.identity.memberId !== null) {
-        const unit = { query: "checkedNativeFields", key: document.module };
-        if (fields === null) {
-          const inventory = providerInstanceFields(model, typeWork);
+        const unit = { query: "checkedNativeMembers", key: document.module };
+        if (members === null) {
+          const inventory = providerInstanceMembers(model, typeWork);
           if ("kind" in inventory) return refuseTypeConstruction(typeWork, inventory, source.origin, unit);
-          fields = inventory;
+          members = inventory;
         }
         const { exportId, memberId } = row.identity;
         const identify = admitTypePublicationStep(typeWork, 2 + exportId.length + memberId.length);
         if (identify !== null) return refuseTypeConstruction(typeWork, identify, source.origin, unit);
-        if (!fields.get(exportId)?.has(memberId)) continue;
+        const member = members.get(exportId)?.get(memberId);
+        if (member === undefined) continue;
+        if (member.kind === "property") {
+          const parent = source.tsonic.parent;
+          const check = admitTypePublicationStep(typeWork, 2 + (parent?.length ?? 0));
+          if (check !== null) return refuseTypeConstruction(typeWork, check, source.origin, unit);
+          const nominal = parent === null ? undefined : nativeNominals?.get(parent);
+          if (nominal === undefined) continue;
+          if (nominal.provider.module !== row.identity.module || nominal.provider.exportId !== exportId)
+            return fail("A native property must belong to its actual declaring export.");
+          const keep = admitTypePublicationStep(typeWork, 2 + definition.length, nativeProperties === null ? 5 : 3);
+          if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin, unit);
+          nativeProperties ??= new Map();
+          if (nativeProperties.has(definition)) return fail("An admitted native property has one actual qualified provider declaration.");
+          propertyTypes ??= { types, work: typeWork };
+          nativeProperties.set(definition, nativePropertySource(propertyTypes, definition, source, row.identity, !member.readonly, nominal.holding));
+          continue;
+        }
         const keep = admitTypePublicationStep(typeWork, 1 + definition.length, nativeFields === null ? 2 : 1);
         if (keep !== null) return refuseTypeConstruction(typeWork, keep, source.origin, unit);
         nativeFields ??= new Map();
@@ -594,6 +614,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
+      nativePropertyOf: nativeProperties === null ? null : definition => nativeProperties.get(definition) ?? null,
       nativeFieldOf: nativeFields === null ? null : field => nativeFields.get(field) ?? null,
       nativeFieldHoldingOf: nativeNominals === null || nativeFields === null ? null : (field, receiver) => {
         const carrier = nativeNominals.get(receiver);

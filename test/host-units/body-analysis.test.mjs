@@ -6127,18 +6127,23 @@ test("opaque native reference calls retain ordered referent effects and the actu
       { id: "WriteText", name: "writeText", exportName: "write", kind: "function", signatures: [{ id: "WriteText.optionalString",
         parameters: [{ name: "value", type: { kind: "union", types: [{ kind: "string" }, { kind: "undefined" }] } }],
         returnType: { kind: "void" } }] },
+      { id: "GetItems", name: "getItems", kind: "function", signatures: [{ id: "GetItems.result", parameters: [],
+        returnType: { kind: "array", elementType: { kind: "boolean" } } }] },
+      { id: "UseItems", name: "useItems", kind: "function", signatures: [{ id: "UseItems.items",
+        parameters: [{ name: "items", type: { kind: "array", elementType: { kind: "boolean" } } }], returnType: { kind: "void" } }] },
     ] }) };
   const snapshot = projectSnapshot({
-    sourceFiles: { "main.ts": 'import { resolve, write } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
+    sourceFiles: { "main.ts": 'import { resolve, write, getItems, useItems } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
       + 'export function call(value:string):string{return forward(value);}'
       + 'function choose(value:string,flag:boolean):string {if(flag) return resolve(value); return resolve(value);}'
       + 'export function branch(value:string,flag:boolean):string {return choose(value,flag);}'
       + 'export function writeValues():void {write("literal"); write(undefined);}'
       + 'export function runWriter():void {writeValues();}'
       + 'export function passText(value:string, direct:boolean, through:boolean):void {'
-      + 'if(direct) resolve(resolve(value)); if(through) forward(resolve(value));}' },
+      + 'if(direct) resolve(resolve(value)); if(through) forward(resolve(value));}'
+      + 'export function openItems(items:boolean[], label:string, flag:boolean, size:number):void {useItems(getItems());}' },
     libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
-    externalEntries: ["call", "branch", "writeValues", "runWriter", "passText"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
+    externalEntries: ["call", "branch", "writeValues", "runWriter", "passText", "openItems"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
     providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
   });
   const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
@@ -6230,6 +6235,20 @@ test("opaque native reference calls retain ordered referent effects and the actu
       && row.at.node.value.body === passBody.instance.body && row.at.node.value.node === use.tir.node);
     assert.ok(boundary);
   }
+  const open = result.value.index.initialization.external.find(row => row.name === "openItems");
+  const openBody = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === open.definitions[0]);
+  const [effects] = bodySummaries(resultSummaries, openBody.instance);
+  const consume = openBody.mir.blocks.map(block => block.terminator).find(call => call.kind === "call" && call.arguments.length === 1);
+  const { reads, writes } = effects.parameters[0];
+  assert.equal(reads.kind, "open");
+  assert.deepEqual(reads, writes);
+  assert.deepEqual(reads.boundaries.map(id => effects.arena.boundaries[id].at.node.value), [consume.tir]);
+  for (const parameter of effects.parameters.slice(1)) {
+    assert.deepEqual(parameter.reads, { kind: "complete", paths: [] });
+    assert.deepEqual(parameter.writes, { kind: "complete", paths: [] });
+  }
+  assert.deepEqual(effects.writes, [], "possible aliasing is not an observed store");
+  assert.equal(effects.returns && effects.unwinds, true);
 });
 
 test("native outputs initialize all selected locals after their call without making them earlier inputs", async () => {

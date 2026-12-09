@@ -696,14 +696,22 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const site = sources.declarationSourceOf(request.definition);
       const item = site === null ? null : sources.nodeOf(site);
       const scope = source.descriptions.get(request.definition)?.generics;
-      if (site === null || item === null || item.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || scope === undefined
-        || item.tsonic.definition !== endpoint.declaration)
-        return absent();
+      if (site === null || item === null || scope === undefined) return absent();
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
-      const actual = item.tsonic.signatures.length === 1 ? item.tsonic.signatures[0] : undefined;
+      let actual: typeof endpoint | null | undefined;
+      if (item.kind === "PropertyDeclaration") {
+        const native = source.nativePropertyOf?.(request.definition);
+        if (native?.node !== item || request.ordinal !== (role === "getter" ? 0 : 1) || endpoint.declaration !== request.definition)
+          return absent();
+        actual = native[role];
+      } else {
+        if (item.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || item.tsonic.definition !== endpoint.declaration
+          || request.ordinal !== 0) return absent();
+        actual = item.tsonic.signatures.length === 1 ? item.tsonic.signatures[0] : undefined;
+      }
       if (actual?.declaration !== endpoint.declaration || actual.role !== endpoint.role
-        || actual.signature !== endpoint.signature || actual.body !== endpoint.body || request.ordinal !== 0) return absent();
+        || actual.signature !== endpoint.signature || actual.body !== endpoint.body) return absent();
       const signature = readSignature(source.types, application.signature);
       const provided = role === "getter" ? 0 : 1;
       if (signature.declaration !== request.definition || signature.parameters.length !== provided) return absent();

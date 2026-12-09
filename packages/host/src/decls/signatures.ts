@@ -49,19 +49,39 @@ export function moduleOf(inputs: DeclsDeps, definition: DefId, unit: UnitRequest
   return checked;
 }
 
-export function endpointOf(inputs: DeclsDeps, request: SignatureRequest): Endpoint {
+function declarationNode(inputs: DeclsDeps, request: SignatureRequest): HirNode {
   const checked = moduleOf(inputs, request.definition, { query: "declaredSignatureOf", key: signatureRequestData(request) });
   const item = findAscending(checked.module.items, request.definition, entry => entry.definition);
   if (item === undefined) return throwInvariant(defect(request, null, "the definition is not a declaration entry of its module"));
   const node = checked.nodes[item.node];
   if (node === undefined || !Object.is(node.id, item.node))
     return throwInvariant(defect(request, null, "the definition's declaration entry names a node the module does not have"));
+  return node;
+}
+
+function propertyRole(node: HirNode, request: SignatureRequest): "getter" | "setter" | null {
+  return node.kind !== "PropertyDeclaration" || request.endpoint !== "api-signature" ? null
+    : request.ordinal === 0 ? "getter" : request.ordinal === 1 ? "setter" : null;
+}
+
+function authoredEndpoint(node: HirNode, request: SignatureRequest): Endpoint {
   const payload = node.tsonic;
   if (payload === null || !("signatures" in payload)) return throwInvariant(defect(request, node.origin, `a ${node.kind} has no endpoints`));
   const selected = payload.signatures.filter(endpoint => endpoint.role === request.endpoint)[request.ordinal];
   if (selected === undefined)
     return throwInvariant(defect(request, node.origin, `the definition has no ${request.endpoint} endpoint at ordinal ${request.ordinal}`));
   return { endpoint: selected, node, origin: node.origin };
+}
+
+export function endpointOf(inputs: DeclsDeps, request: SignatureRequest): Endpoint {
+  const node = declarationNode(inputs, request);
+  const role = propertyRole(node, request);
+  if (role !== null) {
+    const property = inputs.nativePropertyOf?.(request.definition);
+    const endpoint = property?.node === node ? property[role] : null;
+    if (endpoint != null) return { endpoint, node, origin: node.origin };
+  }
+  return authoredEndpoint(node, request);
 }
 
 export function inferredParts(request: SignatureRequest, endpoint: Endpoint, signature: Signature): readonly InferredPartRequest[] {
@@ -208,7 +228,20 @@ export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: Ar
 export function declaredSignatureOf(inputs: DeclsDeps, request: SignatureRequest, cuts: CheckedTypingCuts): SignatureStep {
   const cut = cuts.declaration(request.definition);
   if (cut !== null) return { kind: "done", value: { kind: "refused", diagnostics: cut.diagnostics } };
-  const selected = endpointOf(inputs, request);
+  const node = declarationNode(inputs, request);
+  const role = propertyRole(node, request);
+  let selected: Endpoint;
+  if (role === null) selected = authoredEndpoint(node, request);
+  else {
+    const unit = { query: "declaredSignatureOf", key: signatureRequestData(request) };
+    const read = admitTypePublicationStep(inputs.typeWork, 1 + request.definition.length);
+    if (read !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, read, node.origin, unit) };
+    const property = inputs.nativePropertyOf?.(request.definition);
+    if (property?.node !== node) return throwInvariant(defect(request, node.origin, "a native accessor requires its actual checked property"));
+    const opened = property.endpoint(role, unit);
+    if (opened.kind === "refused") return { kind: "done", value: opened };
+    selected = { node, endpoint: opened.value, origin: node.origin };
+  }
   const { endpoint, origin } = selected;
   const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, endpoint.signature), origin,
     { query: "declaredSignatureOf", key: signatureRequestData(request) });

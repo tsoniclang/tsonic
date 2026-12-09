@@ -1345,7 +1345,9 @@ export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = (s
   }
   if (!endpoint || !read.admit(1, 0)) return null;
   const header = callable.parameters.nodes[site.ordinal];
-  const parameter = read.itemOf(site.formal.declaration);
+  const declaration = site.formal.declaration;
+  if (declaration === null) return null;
+  const parameter = read.itemOf(declaration);
   if (header === undefined || parameter !== header || parameter.parent !== callable.id || parameter.tsonic.parent !== site.endpoint.declaration
     || parameter.tsonic.declaration.kind !== "local" || parameter.tsonic.declaration.local.body !== site.endpoint.body
     || parameter.dotDotDotToken !== null || parameter.tsonic.declaredType.kind !== "available"
@@ -1354,7 +1356,7 @@ export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = (s
   if (passing.kind !== "available" || passing.value !== null && (passing.value.role !== "declaration" || passing.value.mode !== "by-value")
     || !read.admit(1, 0)) return null;
   const formal = objectAnnotation(parameter.type, site.formal.type, read, "storage", () => read.typeOf(site.formal.type), (syntax, alias) =>
-    syntax.kind === "TypeLiteral" ? referenceSurface(alias?.tsonic.definition ?? site.formal.declaration, syntax, site.formal.type, read) : null);
+    syntax.kind === "TypeLiteral" ? referenceSurface(alias?.tsonic.definition ?? declaration, syntax, site.formal.type, read) : null);
   if (formal == null || !read.admit(1, 4)) return null;
   const fields: ReferenceArgumentField[] = [];
   const result: ReferenceArgumentView = { caller: site.caller, formal: site.formal.type, fields };

@@ -134,10 +134,12 @@ function signature(value: Signature | SignatureInput): IdentityRecord {
       ["signatures", value.composition.signatures.map(selected => reference("sig", selected))])],
     ["kind", value.kind], ["typeParameters", value.typeParameters.map(selected => parameter(selected))],
     ["receiver", value.receiver === null ? null : reference("t", value.receiver)],
-    ["parameters", value.parameters.map(selected => record("SignatureParameter", selected,
-      ["declaration", reference("def", selected.declaration)], ["kind", selected.kind], ["type", reference("t", selected.type)],
-      ["passing", selected.passing], ["initializer", selected.initializer === null ? null : reference("body", selected.initializer)],
-      ["acceptsOmission", selected.acceptsOmission]))],
+    ["parameters", value.parameters.map(selected => {
+      const declaration = selected.declaration;
+      return record("SignatureParameter", selected, ["declaration", declaration === null ? null : reference("def", declaration)],
+        ["kind", selected.kind], ["type", reference("t", selected.type)], ["passing", selected.passing],
+        ["initializer", selected.initializer === null ? null : reference("body", selected.initializer)], ["acceptsOmission", selected.acceptsOmission]);
+    })],
     ["result", reference("t", value.result)]);
   return record("id" in value ? "Signature" : "SignatureInput", value, ...fields);
 }
