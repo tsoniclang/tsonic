@@ -41,7 +41,7 @@ function selectedInput(fixture) {
     { carrier: "int32", operation: "subtract", result: "int32", law: "wrap" },
     ...snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "subtract"),
   ] };
-  const extensions = fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]);
+  const extensions = fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }]);
   return { ...prepared, snapshot: { ...snapshot, nativeFacts }, extensions };
 }
 

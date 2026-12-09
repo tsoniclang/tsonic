@@ -329,7 +329,7 @@ for (const fixed of [false, true]) test(`declared extent retains the actual ${fi
     otherPackages: [{ root, name: "extent-markers", modules: {
       "index.d.ts": ["declaration", "export interface Buffer<T> { readonly item: T; } export declare function struct<T>(value: T): T;", true],
     } }] });
-  const opened = fixture.openAndCapture(snapshot, [{ reference: registration, value: { kind: "semantics-module", value: manifest } }]);
+  const opened = fixture.openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "semantics-module", value: manifest }] }]);
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const captured = captureSingleModule(fixture.front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");
@@ -375,7 +375,7 @@ export const Constructed: { direct: boolean; renamed: boolean; qualified: boolea
   otherPackages: [{ root: markerRoot, name: "binding-markers", modules: {
     "index.d.ts": ["declaration", "export declare function struct<T>(value:T):T; export declare function field<T>():T;", true],
   } }] });
-  const open = () => fixture.openAndCapture(snapshot, [{ reference: registration, value: { kind: "semantics-module", value: manifest } }]);
+  const open = () => fixture.openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "semantics-module", value: manifest }] }]);
   const opened = open();
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
   const modelModule = fixture.moduleOf(fixture.packageOf("/project"), "src/model.ts");

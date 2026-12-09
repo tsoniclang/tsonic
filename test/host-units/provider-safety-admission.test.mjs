@@ -61,7 +61,7 @@ function installedProviders(fixture, claimedEffects, { claim = "boolean" } = {})
   const packages = { ...captured.packages, libraryData: [library],
     packages: captured.packages.packages.map(row => row.id === author.packageId ? { ...row, libraryEntry: library.path } : row) };
   const extensions = fixture.front.createCheckerExtensions(registrations.map(({ reference, provider }) =>
-    ({ reference, value: { kind: "declaration-provider", value: provider } })));
+    ({ reference, outputs: [{ kind: "declaration-provider", value: provider }] })));
   const input = { ...options, snapshot: { ...snapshot, source: fixture.preparedSource({ ...captured, packages }) }, extensions };
   assert.deepEqual(fixture.snapshots.verifySnapshot(input.snapshot, fixture.front.extensionReferencesOf(extensions)), []);
   return { input, statement };

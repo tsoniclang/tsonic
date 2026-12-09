@@ -22,12 +22,14 @@ export type CheckerExtensionValue =
 
 export type ExtensionOf = (table: CheckerExtensions, reference: ExtensionReference) => CheckerExtensionValue;
 
-/** One loaded registration: the value an extension reference of the snapshot was loaded to. */
-export interface CheckerRegistration {
-  readonly reference: ExtensionReference;
-  readonly value: CheckerExtensionValue;
+export type CheckerOutput = CheckerExtensionValue & {
   readonly nominalHoldingOf?: NativeNominalHoldingOf;
   readonly resultLocationOf?: NativeResultLocationOf;
+};
+
+export interface CheckerRegistration {
+  readonly reference: ExtensionReference;
+  readonly outputs: readonly CheckerOutput[];
 }
 
 /** The ordered loaded registrations of one analysis as one opaque table. A registration given twice is a caller defect. */

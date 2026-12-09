@@ -23,8 +23,8 @@ export function installedMemoryInput(fixture, source, entries, permission = null
       { kind: "call-marker", exportName: "load", marker: "load" }, { kind: "call-marker", exportName: "store", marker: "store" }] };
   return { ...base, snapshot: permission === null ? snapshot : { ...snapshot,
     contributions: { ...snapshot.contributions, safetyProviders: [permission.role] } }, extensions: fixture.front.createCheckerExtensions([
-    { reference: registration, value: { kind: "semantics-module", value: manifest } },
-    ...(permission === null ? [] : [{ reference: permission.registration, value: { kind: "declaration-provider", value: permission.provider } }]),
+    { reference: registration, outputs: [{ kind: "semantics-module", value: manifest }] },
+    ...(permission === null ? [] : [{ reference: permission.registration, outputs: [{ kind: "declaration-provider", value: permission.provider }] }]),
   ]) };
 }
 

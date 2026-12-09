@@ -550,7 +550,7 @@ function declarationProvider(id, specifier, providerModuleId, rangeStart = 9_900
     getDeclarationModel: () => ({ moduleSpecifier: specifier, providerModuleId, exports: [{ id: "Value", name: "Value", kind: "value", type: { kind: "number" } }] }) };
 }
 const reference = (root, exportId = "provider") => ({ package: packageOf(root), moduleSpecifier: "./plugin.js", exportId, version: "1" });
-const providerRegistration = (root, provider) => ({ reference: reference(root), value: { kind: "declaration-provider", value: provider } });
+const providerRegistration = (root, provider) => ({ reference: reference(root), outputs: [{ kind: "declaration-provider", value: provider }] });
 
 test("layout capture retains the same selected application and authored operands without computing geometry", async () => {
   const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
@@ -1026,6 +1026,30 @@ test("a session document is captured once, with the package of the one loaded re
   assert.equal(new Set(documents.map(document => document.module)).size, documents.length, "each document once");
 });
 
+test("one qualified factory can issue distinct providers without losing either document's provenance", () => {
+  const registration = reference("/pair", "createTsonicPlugin");
+  const outputs = [declarationProvider("test.first", "native:first", "first"),
+    declarationProvider("test.second", "native:second", "second", 9_900_200)].map(value => ({ kind: "declaration-provider", value }));
+  const reads = [];
+  const group = { reference: registration, outputs: outputs.map((row, position) => ({
+    get kind() { reads.push(position); return row.kind; }, value: row.value,
+  })) };
+  const snapshot = projectSnapshot({ sourceFiles: { "main.mts": 'import { Value } from "native:first"; import { Value as Other } from "native:second"; export const values = Value + Other;' },
+    libraries: bundled(), providerPackages: [{ root: "/pair", name: "the-pair" }], declarationProviders: [registration] });
+  const opened = openAndCapture(snapshot, [group]);
+  assert.deepEqual(reads, [0, 1]);
+  assert.deepEqual(front.extensionReferencesOf(opened.deps.extensions), [{ kind: "declaration-provider", reference: registration }]);
+  const documents = opened.set.modules.filter(row => row.kind === "session-document").map(row => row.document);
+  assert.deepEqual(new Set(documents.map(row => row.provider.providerId)), new Set(["test.first", "test.second"]));
+  for (const row of documents) {
+    assert.equal(row.package, registration.package);
+    assert.equal(row.provider.providerModuleId, row.provider.providerId === "test.first" ? "first" : "second");
+  }
+  assert.throws(() => front.createCheckerExtensions([group, group]), /a registration was given twice/u);
+  assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [] }]), /actual outputs/u);
+  assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [outputs[0], { kind: "semantics-module" }] }]), /declared kind/u);
+});
+
 test("provenance that is not a loaded declaration-provider registration is an invariant failure, never a guess: a provider that only a compiler extension registered, and a registering package the snapshot does not hold", () => {
   const libraries = bundled();
   const sourceFiles = { "main.mts": "import { Value } from \"native:thing\";\nexport const v: number = Value;\n" };
@@ -1037,8 +1061,8 @@ test("provenance that is not a loaded declaration-provider registration is an in
       return front.captureProgramModules(deps, opened.value);
     };
   };
-  const viaExtension = { reference: reference("/provider-one", "extension"), value: { kind: "compiler-extension",
-    value: { identity: { id: "test.registers.a.provider", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(provider); } } } };
+  const viaExtension = { reference: reference("/provider-one", "extension"), outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.registers.a.provider", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(provider); } } }] };
   const packagesOne = [{ root: "/provider-one", name: "one" }];
   assert.throws(capture(projectSnapshot({ sourceFiles, libraries, providerPackages: packagesOne, compilerExtensions: [viaExtension.reference] }), [viaExtension]),
     error => { assert.deepEqual(error.cause, failure("A session document names a provider that no loaded registration supplied.")); return true; });
@@ -1102,8 +1126,8 @@ test("provider session files share the actual opened source domain and retain re
   assert.deepEqual(caller.value.core[call.invocation.node].layoutQuery, { kind: "available", value: null });
   assert.deepEqual(caller.value.core[call.invocation.node].metadata, { kind: "unavailable", reason: "not-provided", causes: [] });
   const arbitraryReference = reference("/provider-one", "extension");
-  const arbitrary = { reference: arbitraryReference, value: { kind: "compiler-extension",
-    value: { identity: { id: "test.unclassified-observer", version: "1.0.0" }, initialize() {} } } };
+  const arbitrary = { reference: arbitraryReference, outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.unclassified-observer", version: "1.0.0" }, initialize() {} } }] };
   const openInventory = openAndCapture({ ...snapshot, contributions: { ...snapshot.contributions, compilerExtensions: [arbitraryReference] } },
     [registration, arbitrary]);
   const openCaller = captureSingleModule(front, openInventory.deps, openInventory.program, snapshot.entryPoint);
@@ -1695,7 +1719,7 @@ test("caller defects of the extension table and of opening are refused as defect
   assert.throws(() => front.createCheckerExtensions([providerRegistration("/provider-one", provider), providerRegistration("/provider-one", provider)]),
     { name: "TypeError", message: "front: a registration was given twice" });
   const semantics = moduleSpecifier => ({ reference: { package: packageOf("/semantics"), moduleSpecifier, exportId: "semantics", version: "1" },
-    value: { kind: "semantics-module", value: { moduleSpecifier, exports: [] } } });
+    outputs: [{ kind: "semantics-module", value: { moduleSpecifier, exports: [] } }] });
   const mixed = front.createCheckerExtensions([semantics("@test/one"), providerRegistration("/provider-one", provider), semantics("@test/two")]);
   assert.deepEqual(front.extensionReferencesOf(mixed).map(entry => entry.kind), ["semantics-module", "declaration-provider", "semantics-module"],
     "the reference view is the registrations in their order");
@@ -1747,7 +1771,7 @@ test("session-level checker and extension roots refuse opening with their actual
 
 test("a real extension's session receipt preserves its public code, category, owner and evidence without a fabricated file", () => {
   const extensionId = "test.session.diagnostics";
-  const registration = { reference: reference("/project", "diagnostics"), value: { kind: "compiler-extension", value: {
+  const registration = { reference: reference("/project", "diagnostics"), outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9910000, end: 9910009 } },
     initialize: context => {
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "FIRST", numericCode: 9910000,
@@ -1755,7 +1779,7 @@ test("a real extension's session receipt preserves its public code, category, ow
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "SECOND", numericCode: 9910001,
         category: "suggestion", message: "second session root" }), true);
     },
-  } } };
+  } }] };
   const snapshot = projectSnapshot({ sourceFiles: plainSources, libraries: bundled(), compilerExtensions: [registration.reference] });
   const result = front.openCheckedProgram({ extensions: front.createCheckerExtensions([registration]), navigationCapture }, snapshot);
   assert.equal(result.kind, "refused");
@@ -1766,7 +1790,7 @@ test("a real extension's session receipt preserves its public code, category, ow
     { code: { kind: "extension", number: 9910001, extensionCode: "SECOND", rendered: "TSEXT9910001" }, severity: "suggestion",
       site: { kind: "none" }, source: extensionId, evidence: [], message: "second session root" },
   ]);
-  const fileExtension = { reference: reference("/project", "file-diagnostics"), value: { kind: "compiler-extension", value: {
+  const fileExtension = { reference: reference("/project", "file-diagnostics"), outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9910000, end: 9910009 } },
     analyzeSource: context => {
       const file = context.source.getSourceFiles().find(candidate => context.source.ast.getFileName(candidate) === "/project/src/main.mts");
@@ -1774,7 +1798,7 @@ test("a real extension's session receipt preserves its public code, category, ow
       assert.equal(context.diagnostics.append({ extensionId, extensionCode: "AT_FILE", numericCode: 9910000,
         category: "error", message: "a file diagnostic is not a session diagnostic", nodeOrSpan: file }), true);
     },
-  } } };
+  } }] };
   const atFile = projectSnapshot({ sourceFiles: plainSources, libraries: bundled(), compilerExtensions: [fileExtension.reference] });
   assert.equal(front.openCheckedProgram({ extensions: front.createCheckerExtensions([fileExtension]), navigationCapture }, atFile).kind, "ok");
 });
@@ -1788,7 +1812,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
   const reference = { package: project, moduleSpecifier: "./diagnostics.js", exportId: "extension", version: "1" };
   const leafText = "\uFEFF// λ🌱\nexport declare function make<T extends Missing=Missing>(value:T):T;";
   const other = "export function other(): boolean { return true; }";
-  const registry = [{ reference, value: { kind: "compiler-extension", value: {
+  const registry = [{ reference, outputs: [{ kind: "compiler-extension", value: {
     identity: { id: extensionId, version: "1", diagnosticRange: { start: 9_910_100, end: 9_910_109 } },
     analyzeSource: ({ source, diagnostics }) => {
       const file = source.getSourceFiles().find(candidate => source.ast.getFileName(candidate) === "/project/src/leaf.ts");
@@ -1805,7 +1829,7 @@ test("file-scoped extension diagnostics retain actual sites and reindex the exac
       ];
       for (const diagnostic of cases) assert.equal(diagnostics.append({ extensionId, ...diagnostic }), true);
     },
-  } } }];
+  } }] }];
   const mainText = "import {make} from './leaf.js'; export type Value=typeof make;";
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": mainText, "leaf.ts": leafText, "other.ts": other },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }], compilerExtensions: [reference] });
@@ -2240,8 +2264,8 @@ test("two providers of one identity never open a program: a provider registered 
   const sourceFiles = { "main.mts": "import { Value } from \"native:thing\";\nimport { Value as Other } from \"native:elsewhere\";\nexport const v: number = Value + Other;\n" };
   const direct = providerRegistration("/provider-one", declarationProvider("test.provider", "native:thing", "native.thing"));
   const inner = declarationProvider("test.provider", "native:elsewhere", "native.elsewhere", 9_900_200);
-  const viaInitializer = { reference: reference("/provider-two", "extension"), value: { kind: "compiler-extension",
-    value: { identity: { id: "test.registers.under.a.loaded.identity", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(inner); } } } };
+  const viaInitializer = { reference: reference("/provider-two", "extension"), outputs: [{ kind: "compiler-extension",
+    value: { identity: { id: "test.registers.under.a.loaded.identity", version: "1.0.0" }, initialize: context => { context.registerSourceDeclarationProvider(inner); } } }] };
   const snapshot = projectSnapshot({ sourceFiles, libraries, providerPackages: [{ root: "/provider-one", name: "one" }, { root: "/provider-two", name: "two" }],
     declarationProviders: [direct.reference], compilerExtensions: [viaInitializer.reference] });
   const deps = { extensions: front.createCheckerExtensions([direct, viaInitializer]), navigationCapture };
@@ -3998,7 +4022,7 @@ test("K-3313.2 an argument-only marker module does not remove the actual signatu
   const semantics = { moduleSpecifier: "@tsonic/core/lang.js", capabilities: ["call-marker"], exports: [{ kind: "call-marker", exportName: "readwriteref", marker: "read-write-reference" }] };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(), providerPackages: [{ root: "/semantics", name: "semantics" }],
     semanticModules: [reference("/semantics")] });
-  const { deps, program } = openAndCapture(snapshot, [{ reference: reference("/semantics"), value: { kind: "semantics-module", value: semantics } }]);
+  const { deps, program } = openAndCapture(snapshot, [{ reference: reference("/semantics"), outputs: [{ kind: "semantics-module", value: semantics }] }]);
   const module = moduleOf(packageOf("/project"), "src/main.ts");
   const raw = captureSingleModule(front, deps, program, module);
   assert.equal(raw.kind, "ok");
@@ -4063,7 +4087,7 @@ test("real source analysis cannot manufacture declaration-passing evidence by wr
   } };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(),
     providerPackages: [{ root: "/facts", name: "facts" }], compilerExtensions: [registration] });
-  assert.throws(() => openAndCapture(snapshot, [{ reference: registration, value: { kind: "compiler-extension", value: extension } }]),
+  assert.throws(() => openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "compiler-extension", value: extension }] }]),
     { name: "Error", message: "Cannot commit an extension fact transaction after a fact write failed." });
   assert.equal(writes, 2);
 });
@@ -4090,7 +4114,7 @@ test("a real source analyzer's own facts cannot turn unavailable declaration mod
   } };
   const snapshot = projectSnapshot({ sourceFiles: { "main.ts": addSource }, libraries: bundled(),
     providerPackages: [{ root: "/facts", name: "facts" }], compilerExtensions: [registration] });
-  const opened = openAndCapture(snapshot, [{ reference: registration, value: { kind: "compiler-extension", value: extension } }]);
+  const opened = openAndCapture(snapshot, [{ reference: registration, outputs: [{ kind: "compiler-extension", value: extension }] }]);
   const module = moduleOf(packageOf("/project"), "src/main.ts");
   const captured = captureSingleModule(front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");

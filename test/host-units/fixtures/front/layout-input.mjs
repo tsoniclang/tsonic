@@ -69,8 +69,8 @@ export function layoutInput(fixture, { nativeFields = false, nativeDefaults = fa
         parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: observationResult }] },
     ] }),
   };
-  const registration = { reference: reference("provider"), value: { kind: "declaration-provider", value: provider } };
-  const roles = { reference: reference("roles"), value: { kind: "semantics-module", value: { moduleSpecifier: specifier,
+  const registration = { reference: reference("provider"), outputs: [{ kind: "declaration-provider", value: provider }] };
+  const roles = { reference: reference("roles"), outputs: [{ kind: "semantics-module", value: { moduleSpecifier: specifier,
     exports: [...primitives.map(entry => ({ signed: false, ...entry, kind: "source-primitive", runtimeBase: "number" })),
       ...(nativeDefaults ? [{ kind: "type-marker", exportName: "FixedArray", marker: "fixed-array" },
         { kind: "call-marker", exportName: "defaultvalue", marker: "default-value" }] : []),
@@ -79,7 +79,7 @@ export function layoutInput(fixture, { nativeFields = false, nativeDefaults = fa
       { kind: "call-marker", exportName: "field", marker: "memory-field-layout" },
       { kind: "call-marker", exportName: "offset", marker: "memory-field-offset" },
       { kind: "call-marker", exportName: "size", marker: "memory-size" },
-      { kind: "call-marker", exportName: "stride", marker: "memory-stride" }] } } };
+      { kind: "call-marker", exportName: "stride", marker: "memory-stride" }] } }] };
   const declaration = { providerId: provider.identity.id, providerVersion: provider.identity.version,
     providerModuleId, moduleSpecifier: specifier, exportId: "Abi" };
   const native = { fingerprint: "selected-layout", byteOrder: "big", addressWidth: 64 };

@@ -38,7 +38,7 @@ function fixedInput(fixture, text, entries, library = fixture.sdk.barebonesLibCo
     semanticModules: [reference], otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration",
       "export type int32=number; export interface FixedArray<T,N extends number|bigint> {readonly length:N; [index:number]:T;}", true] } }],
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' } });
-  return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) };
+  return { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }]) };
 }
 
 test("a placed generic fixed array preserves its native binding, full extent and runtime base", async () => {

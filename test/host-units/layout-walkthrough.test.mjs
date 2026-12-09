@@ -120,7 +120,7 @@ test("the exact source-package target default publishes without a virtual declar
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' }, semanticModules: [reference] });
   const semantics = { moduleSpecifier: "native-fixture", packageName: "native-fixture", packageVersion: "1.0.0", capabilities: ["primitive", "call-marker"],
     exports: [fixture.sdk.sourcePrimitive("uint32", "uint32", "number", false, 32), { kind: "call-marker", exportName: "defaultvalue", marker: "default-value" }] };
-  const input = { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) };
+  const input = { ...base, snapshot, extensions: fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }]) };
   const capture = captureSourceBarrier(input);
   assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
   const tree = capture.value.modules.find(row => row.module.module === snapshot.entryPoint).module.tree;

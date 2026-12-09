@@ -501,7 +501,7 @@ function providerEndpointInput(fixture, calling) {
   }) };
   const input = { ...prepared, snapshot: { ...snapshot, source: fixture.preparedSource({ ...captured, packages }) },
     extensions: fixture.front.createCheckerExtensions(registrations.map(({ reference, provider }) =>
-      ({ reference, value: { kind: "declaration-provider", value: provider } }))) };
+      ({ reference, outputs: [{ kind: "declaration-provider", value: provider }] }))) };
   assert.deepEqual(fixture.snapshots.verifySnapshot(input.snapshot, fixture.front.extensionReferencesOf(input.extensions)), []);
   return { input, registrations };
 }

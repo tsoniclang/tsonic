@@ -44,29 +44,36 @@ export function createExtensionTable(registrations: readonly CheckerRegistration
   const semantics: SourceSemanticsModule[] = [];
   let semanticsPosition: number | null = null;
   registrations.forEach(registration => {
-    const key = referenceKey(registration.value.kind, registration.reference);
-    if (seen.has(key)) throw new TypeError("front: a registration was given twice");
-    const { nominalHoldingOf, resultLocationOf } = registration;
-    if ((nominalHoldingOf !== undefined || resultLocationOf !== undefined) && registration.value.kind !== "declaration-provider")
-      throw new TypeError("front: only a declaration provider owns native declaration storage");
-    seen.add(key);
-    entries.push({ kind: registration.value.kind, reference: registration.reference });
-    switch (registration.value.kind) {
-      case "compiler-extension": extensions.push(registration.value.value); break;
-      case "declaration-provider":
-        // A second registration of one provider identity is not recorded here. The table refuses nothing: it is the
-        // session that reports two extensions of one identity, and then no program is opened on this table.
-        if (!providers.has(providerKey(registration.value.value.identity))) {
-          providers.set(providerKey(registration.value.value.identity), { reference: registration.reference, provider: registration.value.value,
-            nominalHoldingOf, resultLocationOf });
+    const { reference, outputs } = registration;
+    let registeredKind: ExtensionReferenceEntry["kind"] | null = null;
+    for (const output of outputs) {
+      const { kind } = output;
+      if (registeredKind === null) {
+        const key = referenceKey(kind, reference);
+        if (seen.has(key)) throw new TypeError("front: a registration was given twice");
+        seen.add(key);
+        entries.push({ kind, reference });
+        registeredKind = kind;
+      } else if (kind !== registeredKind) throw new TypeError("front: a registration must supply outputs of its declared kind");
+      const { nominalHoldingOf, resultLocationOf } = output;
+      if ((nominalHoldingOf !== undefined || resultLocationOf !== undefined) && kind !== "declaration-provider")
+        throw new TypeError("front: only a declaration provider owns native declaration storage");
+      switch (kind) {
+        case "compiler-extension": extensions.push(output.value); break;
+        case "declaration-provider": {
+          const provider = output.value;
+          const key = providerKey(provider.identity);
+          if (!providers.has(key)) providers.set(key, { reference, provider, nominalHoldingOf, resultLocationOf });
+          extensions.push(providerExtension(provider));
+          break;
         }
-        extensions.push(providerExtension(registration.value.value));
-        break;
-      case "semantics-module":
-        if (semanticsPosition === null) semanticsPosition = extensions.length;
-        semantics.push(registration.value.value);
-        break;
+        case "semantics-module":
+          if (semanticsPosition === null) semanticsPosition = extensions.length;
+          semantics.push(output.value);
+          break;
+      }
     }
+    if (registeredKind === null) throw new TypeError("front: a registration must supply its actual outputs");
   });
   if (semanticsPosition !== null) extensions.splice(semanticsPosition, 0, createSourceSemanticsExtension({ modules: semantics }));
   return ExtensionTable.create(entries, extensions, providers, semantics);

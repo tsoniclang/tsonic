@@ -6143,7 +6143,7 @@ test("opaque native reference calls retain ordered referent effects and the actu
     externalEntries: ["call", "branch", "writeValues", "runWriter", "passText", "openItems"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
     providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
   });
-  const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
+  const opened = openAndCapture(snapshot, [{ reference, outputs: [{ kind: "declaration-provider", value: provider }] }]);
   const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions }));
   assert.equal(result.kind, "ok");
   const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
@@ -6283,7 +6283,7 @@ export function use(flag: boolean): string {
       externalEntries: [{ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name: "use" }],
       providerPackages: [{ root: "/output-provider", name: "output-provider" }], declarationProviders: [reference],
     });
-    const opened = openAndCapture(snapshot, [{ reference, value: { kind: "declaration-provider", value: provider } }]);
+    const opened = openAndCapture(snapshot, [{ reference, outputs: [{ kind: "declaration-provider", value: provider }] }]);
     return observeAnalysis(() => analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions }));
   };
   const { result, summaries } = analyze(source);

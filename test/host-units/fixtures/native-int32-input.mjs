@@ -23,7 +23,7 @@ async function integerInput(fixture, sourceText, selected, entries, otherSources
     otherPackages: [{ root, name: "native-fixture", modules: { "index.d.ts": ["declaration",
       integers.map(([name]) => `export type ${name} = number;`).join("\n"), true] } }],
     extraFiles: { [root + "/package.json"]: '{"name":"native-fixture","version":"1.0.0","types":"index.d.ts"}' } });
-  const extensions = fixture.front.createCheckerExtensions(selected ? [{ reference, value: { kind: "semantics-module", value: semantics } }] : []);
+  const extensions = fixture.front.createCheckerExtensions(selected ? [{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }] : []);
   const carrierHolding = [...snapshot.nativeFacts.carrierHolding, { carrier: "int32", holding: "in-place" },
     { carrier: "tuple", holding: "in-place" }].sort((left, right) => left.carrier < right.carrier ? -1 : 1);
   return { ...prepared, extensions,

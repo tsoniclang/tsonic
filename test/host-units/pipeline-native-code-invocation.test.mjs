@@ -140,7 +140,7 @@ export function main(): float64 {
     integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       ...snapshot.nativeFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
     stringExtent: { unit: "utf16-code-unit", result: "float64", maximumCodeUnits: 9007199254740991 },
-  } }, extensions: fixture.front.createCheckerExtensions([{ reference, value: { kind: "semantics-module", value: semantics } }]) });
+  } }, extensions: fixture.front.createCheckerExtensions([{ reference, outputs: [{ kind: "semantics-module", value: semantics }] }]) });
   const { captured, analyzed, inventory } = stages(input);
   const checked = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [, , square, tagged, , , pick, run] = checked.tree.statements.nodes;
