@@ -9,8 +9,9 @@ import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDi
 import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeBinding, TypeExpansionLimits } from "../ir-types/contract.js";
-import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingScope, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
+import type { BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
+import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
+import { memberImplementation, methodBindings } from "./class-method-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
@@ -281,47 +282,9 @@ function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: Clas
   }
   const member = inventory.members[slotIndex];
   if (member?.kind !== (role === "method" ? "method" : "accessor") || member.optional) return missing;
-  const origins = role === "setter" ? member.writeOrigins : member.readOrigins;
-  const declarationKind = role === "method" ? "MethodDeclaration" : role === "getter" ? "GetAccessor" : "SetAccessor";
-  let implementation: { readonly owner: DefId; readonly endpoint: HirCallableEndpoint; readonly ordinal: number } | null = null;
-  for (let index = 0; index < origins.length; index += 1) {
-    const read = admit();
-    if (read !== null) return read;
-    const origin = origins[index];
-    if (origin?.kind !== "declared") return missing;
-    const name = admit(origin.declaration.length);
-    if (name !== null) return name;
-    const reference = sources.declarationSourceOf(origin.declaration);
-    const method = reference === null ? null : sources.nodeOf(reference);
-    if (method?.kind !== declarationKind || method.tsonic.definition !== origin.declaration) return missing;
-    const owner = method.tsonic.parent;
-    if (owner === null || method.body === null) continue;
-    const methodScope = admit(1 + owner.length);
-    if (methodScope !== null) return methodScope;
-    const parent = sources.declarationSourceOf(owner);
-    const klass = parent === null ? null : sources.nodeOf(parent);
-    if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression" || klass.id !== method.parent
-      || klass.origin.module !== method.origin.module || klass.tsonic.definition !== owner) return missing;
-    let ordinal = 0;
-    for (let position = 0; position < method.tsonic.signatures.length; position += 1) {
-      const read = admit();
-      if (read !== null) return read;
-      const endpoint = method.tsonic.signatures[position];
-      if (endpoint === undefined) return invalid("A reached method endpoint inventory must be dense.");
-      if (endpoint.role !== "api-body") continue;
-      const body = endpoint.body;
-      if (body === null) { ++ordinal; continue; }
-      const qualified = admit(1 + body.length + endpoint.declaration.length);
-      if (qualified !== null) return qualified;
-      const actual = sources.bodies.get(body);
-      if (endpoint.declaration !== origin.declaration || actual?.owner !== endpoint.declaration || actual.root !== method.body
-        || implementation !== null) return missing;
-      const retained = admit(0, 1);
-      if (retained !== null) return retained;
-      implementation = { owner, endpoint, ordinal };
-      ++ordinal;
-    }
-  }
+  const actual = memberImplementation(sources, member, role, admit, invalid);
+  if (actual.kind !== "complete") return actual;
+  const implementation = actual.value;
   if (implementation === null) return missing;
   const setup = admit(1, 3);
   if (setup !== null) return setup;
@@ -376,29 +339,8 @@ function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: Clas
   const request = advertised.placement.request;
   if (request?.bindings.kind !== "instantiated") return missing;
   const scope = scopeOf(implementation.endpoint.declaration);
-  const classBindings = applied.bindings;
-  const sourceMethods = request.bindings.bindings.methodBindings;
-  if (scope.methodParameters.length !== sourceMethods.length) return missing;
-  let complete: BindingVector = classBindings;
-  if (sourceMethods.length !== 0) {
-    const room = admit(1, 2);
-    if (room !== null) return room;
-    const methods: TypeBinding[] = [];
-    for (let index = 0; index < sourceMethods.length; index += 1) {
-      const row = admit(2, 1);
-      if (row !== null) return row;
-      const source = sourceMethods[index];
-      const parameter = scope.methodParameters[index];
-      if (source?.kind !== "bound" || parameter === undefined) return missing;
-      const identity = admit(parameter.length);
-      if (identity !== null) return identity;
-      methods.push({ kind: "bound", parameter, type: source.type });
-    }
-    complete = { classBindings: classBindings.classBindings, methodBindings: methods, capturedBindings: classBindings.capturedBindings,
-      selfBindings: classBindings.selfBindings };
-  }
-  const exact = projectBindingScope(complete, scope, admit);
-  if (exact.kind !== "complete") return exact.stop;
+  const exact = methodBindings(applied.bindings, request.bindings.bindings.methodBindings, scope, admit);
+  if (exact.kind !== "complete") return exact;
   if (exact.value === null) return missing;
   const reserve = admit(1 + implementation.endpoint.declaration.length, 6) ?? admitBindingIdentity(exact.value, account);
   if (reserve !== null) return reserve;

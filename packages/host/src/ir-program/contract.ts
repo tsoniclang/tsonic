@@ -1,4 +1,4 @@
-import type { ConstId, ModuleId, NodeId, TyId } from "../ids/contract.js";
+import type { ConstId, DefId, ModuleId, NodeId, TyId } from "../ids/contract.js";
 import type { BodyInstance, TypeInterner } from "../ir-types/contract.js";
 import type { CheckedPhase, DefaultInitializerOwner, Expression } from "../ir-hir/contract.js";
 import type { DeferredInvocation, EmbedInput, PlacedSignature, ReadyMemberSelection } from "../ir-infer/contract.js";
@@ -26,7 +26,7 @@ export type PublishedBody = {
   readonly tir: TirBody;
 } & (
   | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mir: MirBody; readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null }
+  | { readonly kind: "selected"; readonly mir: MirBody; readonly inheritedMethod?: DefId | null; readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null }
 );
 
 export interface ModuleBodies {

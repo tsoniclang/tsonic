@@ -19,6 +19,7 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
+import { inheritedMethodSlot, type AuthoredMethodSlot } from "./class-method-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
 import { readyOperationCut } from "./ready-executions.js";
@@ -39,6 +40,7 @@ export type ReadyDeclaredExecution = DeclaredParameterTransport & {
 };
 
 interface RequiredInstanceEntries {
+  readonly inheritedMethod?: DefId | null;
   readonly provided: readonly number[];
   readonly operationOrdinals: ReadonlyMap<number, number | readonly number[]>;
 }
@@ -200,7 +202,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   let dispatch: DispatchIndex | null = null;
   let entryPlacements: EntryPlacementIndex | null = null;
   const moduleExecutions = new Map<ModuleId, Execution>();
-  let counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
+  let counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number; slot?: AuthoredMethodSlot | null }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
   let declaredPlacements: Map<string, DeclaredPlacement> | null = null;
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
@@ -367,6 +369,29 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       continue;
     }
     const body = required.value;
+    if (body.classReceiver !== undefined) {
+      const receiver = body.classReceiver;
+      const lookup = chargeWork(account, 2 + receiver.declaration.owner.length);
+      if (lookup !== null) return analysisStop(lookup, unit);
+      const klass = sources.nodeOf({ kind: "item", value: receiver.declaration });
+      if ((klass?.kind === "ClassDeclaration" || klass?.kind === "ClassExpression") && klass.heritageClauses !== null) {
+        const paid = chargeWork(account, 1 + body.body.length) ?? admitArtifactIdentity(body.bindings, account);
+        if (paid !== null) return analysisStop(paid, unit);
+        const group = counts.get(instanceKey(operation.execution.instance));
+        if (group === undefined) return fail("A selected method belongs to its admitted callable entry group.");
+        if (group.slot === undefined) {
+          const slot = inheritedMethodSlot(source, sources, account, body, klass.tsonic.definition, unit, dispatchQueries.heritageOf, fail);
+          if (slot.kind !== "complete") return analysisStop(slot, unit);
+          group.slot = slot.value;
+        }
+        if (group.slot?.kind === "override") {
+          const reserve = chargeResultEntries(account, 2);
+          if (reserve !== null) return analysisStop(reserve, unit);
+          const stop = add({ kind: "body", execution: { instance: group.slot.body, provided: operation.execution.provided } });
+          if (stop !== null) return analysisStop(stop, unit);
+        }
+      }
+    }
     if (body.root.kind === "SourceFile") {
       const admit = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
       if (admit !== null) return analysisStop(admit, unit);
@@ -933,7 +958,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (stop !== null) return analysisStop(stop, unit);
       if (group.operations.has(count)) ordered.push(count);
     }
-    entriesByInstance.set(key, { provided: ordered, operationOrdinals: group.operations });
+    entriesByInstance.set(key, { provided: ordered, operationOrdinals: group.operations,
+      ...(group.slot == null ? {} : { inheritedMethod: group.slot.kind === "new" ? null : group.slot.definition }) });
   }
   return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
     operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,

@@ -1444,6 +1444,39 @@ test("a base formal dispatches fresh and saved objects to their actual implement
     [["virtual", base.members.nodes[0].tsonic.definition]]);
 });
 
+for (const route of ["base formal", "direct override"]) test(`a concrete virtual slot keeps its callable body without adding a second dispatch: ${route}`, async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      read():boolean { throw false; }
+      unused():boolean { return true; }
+    }
+    class Derived extends Base { read():boolean { return true; } }
+    ${route === "base formal" ? "function through(value:Base):boolean { return value.read(); }" : ""}
+    export function run():boolean { return ${route === "base formal" ? "through(new Derived())" : "new Derived().read()"}; }
+  `, ["run"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const [base, derived, caller] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const selected = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies.filter(row => row.kind === "selected");
+  const [slot, unused] = base.members.nodes;
+  const override = derived.members.nodes[0].tsonic.body;
+  assert.equal(selected.find(row => row.instance.body === override)?.inheritedMethod, slot.tsonic.definition);
+  assert.deepEqual(selected.find(row => row.instance.body === slot.tsonic.body)?.mir.entries.map(row => row.provided), [0]);
+  assert.equal(selected.some(row => row.instance.body === unused.tsonic.body), false);
+  const calls = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.tsonic.body);
+  assert.equal(calls.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === slot.tsonic.body), false);
+  assert.deepEqual(calls.filter(edge => edge.reason === "dispatch").map(edge => edge.target.execution.instance.body), [override]);
+  const answer = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.tsonic.body);
+  const allocations = selected.find(row => row.instance.body === caller.tsonic.body).mir.blocks
+    .map(block => block.terminator).filter(end => end.kind === "class-allocate").map(end => end.unwind.kind);
+  assert.deepEqual(allocations, route === "direct override" ? ["escape"] : []);
+  assert.deepEqual([answer.returns, answer.unwinds], [true, route === "direct override"]);
+});
+
 test("a reassigned base formal does not borrow its caller's original implementation", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `

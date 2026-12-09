@@ -363,6 +363,7 @@ export interface MemberDescriptionInventory {
 export interface MemberDescriptionRecipe {
   readonly origin: Origin;
   readonly inventory: (unit: UnitRequest) => Result<MemberDescriptionInventory>;
+  readonly header: (unit: UnitRequest, selector: DeclaredMemberArms | MemberKey) => Result<MemberInventoryEntry | null>;
   readonly member: (unit: UnitRequest, selector: number | DeclaredMemberArms, access: MemberTypeAccess) => Result<MemberTypes>;
   readonly declaresMethod: (unit: UnitRequest, declaration: ItemNodeRef, optional: boolean) => Result<boolean>;
 }

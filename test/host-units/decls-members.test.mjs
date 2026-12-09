@@ -341,6 +341,15 @@ test("native class facet inventories bind their own instance arguments and leave
   };
   const first = prepare();
   const { box, peer, deps } = first;
+  const recipe = deps.classDescriptionOf(box.tsonic.definition, "value").recipe;
+  const headerUnit = { query: "membersOf", key: first.value };
+  const named = recipe.header(headerUnit, { access: "read", read: box.members.nodes[1].tsonic.declaration.definition });
+  assert.equal(named.kind, "ok");
+  assert.deepEqual(named.value.key, { kind: "text", value: "later" });
+  assert.equal(recipe.header(headerUnit, named.value.key).value === named.value, true);
+  assert.equal(recipe.header(headerUnit, { kind: "text", value: "absent" }).value, null);
+  assert.equal(recipe.header(headerUnit, { access: "read", read: peer.members.nodes[0].tsonic.declaration.definition }).value, null);
+  assert.deepEqual(phase.observed, []);
   const valueInventory = answer(deps, first.value);
   assert.deepEqual(valueInventory.members.map(row => row.key.value), ["chosen", "later"]);
   assert.deepEqual(valueInventory.members[0].origins, [{ kind: "declared", declaration: box.members.nodes[0].tsonic.declaration.definition }]);
@@ -371,6 +380,10 @@ test("native class facet inventories bind their own instance arguments and leave
     const stopped = declarations.memberTypeOf(cut.deps, { ...request, receiver: cut.booleanBox }).value;
     assert.equal(stopped.kind, "refused");
     assert.strictEqual(declarations.membersOf(cut.deps, cut.booleanBox).value, stopped);
+    const stoppedRecipe = cut.deps.classDescriptionOf(cut.box.tsonic.definition, "instance").recipe;
+    const unread = { get access() { assert.fail("a stopped lookup cannot open the selector"); } };
+    assert.equal(stoppedRecipe.header(headerUnit, unread) === stopped, true);
+    assert.equal(stoppedRecipe.member(headerUnit, unread, "read") === stopped, true);
     assert.deepEqual(phase.observed.map(row => row.slice(0, 2)), prefix);
   }
 });
