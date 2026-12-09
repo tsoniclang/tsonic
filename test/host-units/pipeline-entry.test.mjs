@@ -38,6 +38,26 @@ test("analysis validates the captured native selection before opening a source b
   assert.deepEqual([snapshots, selections], [1, 1]);
 });
 
+test("analysis stops before acquiring the snapshot when target selection has no admission", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { limits } = analysisInput(fixture, "sdk-minimal");
+  for (const [dimension, maximum] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
+    const result = analyzeHostProgram({
+      limits: { ...limits, dataflow: { ...limits.dataflow, [dimension]: 0 } },
+      get snapshot() { assert.fail("An unopened selection has no snapshot to read."); },
+      get extensions() { assert.fail("An unopened selection has no checker extensions to read."); },
+    });
+    assert.equal(result.kind, "refused");
+    const [stop] = result.diagnostics;
+    assert.equal(stop.code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    assert.equal(stop.source, "pipeline");
+    assert.equal(stop.evidence[1], "AnalyzeHostProgram");
+    assert.deepEqual(stop.arguments, [{ kind: "text", value: maximum }, { kind: "number", value: 0 }]);
+    assert.equal("value" in result, false);
+  }
+});
+
 test("publication borrows the checked declaration list and charges the actual chapter before pulling it", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

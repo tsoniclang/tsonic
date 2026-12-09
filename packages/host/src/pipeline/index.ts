@@ -52,7 +52,14 @@ export const withSelectedHost: WithSelectedHost = (request, selectionUnit, use) 
   });
 };
 
-export const analyzeHostProgram: AnalyzeHostProgram = request => withSelectedHost({
-  get selection() { return request.snapshot.selection; },
-  limits: request.limits,
-}, () => ({ query: "AnalyzeHostProgram", key: request.snapshot.source.input.packages.fingerprint }), (_, analyze) => analyze(request));
+export const analyzeHostProgram: AnalyzeHostProgram = request => {
+  let snapshot: HostAnalysisInputs["snapshot"] | undefined;
+  const source = () => snapshot ??= request.snapshot;
+  return withSelectedHost({
+    get selection() { return source().selection; },
+    limits: request.limits,
+  }, () => ({ query: "AnalyzeHostProgram", key: "target-selection" }), (_, analyze) => analyze({
+    snapshot: source(),
+    get extensions() { return request.extensions; },
+  }));
+};
