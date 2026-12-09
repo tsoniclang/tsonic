@@ -352,7 +352,8 @@ export type IsMirCompletionControl = (terminator: MirTerminator) => boolean;
 
 export type MirTryPart = { readonly region: BlockId } & (
   | { readonly kind: "try" | "finally" }
-  | { readonly kind: "catch"; readonly exception: PlaceId | null }
+  | { readonly kind: "catch"; readonly exception: null }
+  | { readonly kind: "catch"; readonly exception: PlaceId; readonly original: boolean }
 );
 
 export interface MirTryRegion {

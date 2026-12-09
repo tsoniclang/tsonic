@@ -34,6 +34,13 @@ export interface OpenTryRegion {
   cleanup: BlockId | null;
 }
 
+interface OpenCatchBinding {
+  readonly kind: "catch";
+  readonly region: BlockId;
+  readonly exception: PlaceId;
+  original: boolean;
+}
+
 /** The output of one lowering while it grows. It lives for one call and is dropped when the body is assembled. */
 export interface LowerState {
   readonly body: BodyId;
@@ -49,6 +56,7 @@ export interface LowerState {
   readonly tryRegions: OpenTryRegion[];
   readonly entries: MirEntry[];
   tryPart: MirTryPart | null;
+  catchBindings: Map<LocalId, OpenCatchBinding> | null;
   detached: boolean;
   placeChecks: { epoch: number; readonly exposed: ReadonlySet<LocalId>; readonly writes: Map<LocalId, number> } | null;
   records: number;
@@ -62,7 +70,8 @@ export interface LowerState {
 
 export function createState(body: BodyId, bindings: ArtifactBindings, result: TyId, limits: LowerMirLimits): LowerState {
   return { body, bindings, result, limits, locals: [], places: [], localPlaces: new Map(), staticPlaces: new Map(), constants: new Map(), blocks: [],
-    tryRegions: [], entries: [], tryPart: null, detached: false, placeChecks: null, records: 0, refused: false, current: null };
+    tryRegions: [], entries: [], tryPart: null, catchBindings: null, detached: false,
+    placeChecks: null, records: 0, refused: false, current: null };
 }
 
 export interface PlaceCheckStamp {
@@ -93,7 +102,23 @@ function checkedCellWrite(state: LowerState, local: LocalId): void {
   if (version !== undefined) checks.writes.set(local, version + 1);
 }
 
+export function markCatchBindingChanged(state: LowerState, local: LocalId): void {
+  const binding = state.catchBindings?.get(local);
+  if (binding !== undefined) binding.original = false;
+}
+
+function changeCatchAtPlace(state: LowerState, place: PlaceId | null): void {
+  if (state.catchBindings === null || place === null) return;
+  let base = state.places[place]?.base;
+  while (base?.kind === "checked" && base.projection.kind === "refined" && base.place < place) {
+    place = base.place;
+    base = state.places[place]?.base;
+  }
+  if (base?.kind === "local") markCatchBindingChanged(state, base.local);
+}
+
 function checkedPlaceWrite(state: LowerState, place: PlaceId | null): void {
+  changeCatchAtPlace(state, place);
   const checks = state.placeChecks;
   if (checks === null || place === null) return;
   const base = state.places[place]?.base;
@@ -229,7 +254,16 @@ export function newTryRegion(state: LowerState, entry: BlockId): OpenTryRegion |
 
 export function enterTryPart(state: LowerState, region: BlockId, kind: MirTryPart["kind"], exception: PlaceId | null): MirTryPart | null {
   if (!charge(state)) return null;
-  const part: MirTryPart = kind === "catch" ? { region, kind, exception } : { region, kind };
+  if (kind === "catch" && exception !== null) {
+    const cell = state.places[exception]?.base;
+    if (cell?.kind !== "local" || state.locals[cell.local]?.role.kind !== "exception")
+      return throwInvariant(invariant("a bound catch part requires its actual exception cell"));
+    const binding: OpenCatchBinding = { region, kind, exception, original: true };
+    (state.catchBindings ??= new Map()).set(cell.local, binding);
+    state.tryPart = binding;
+    return binding;
+  }
+  const part: MirTryPart = kind === "catch" ? { region, kind, exception: null } : { region, kind };
   state.tryPart = part;
   return part;
 }
@@ -249,10 +283,8 @@ export function emitStatement(state: LowerState, statement: MirStatement): boole
   if (state.current === null) return throwInvariant(invariant("a statement was emitted with no open block"));
   if (!charge(state)) return false;
   state.current.statements.push(statement);
-  if (state.placeChecks !== null) {
-    if (statement.kind === "assign") checkedPlaceWrite(state, statement.place);
-    else if (statement.kind === "storage-live" || statement.kind === "storage-dead") checkedCellWrite(state, statement.local);
-  }
+  if (statement.kind === "assign") checkedPlaceWrite(state, statement.place);
+  else if (statement.kind === "storage-live" || statement.kind === "storage-dead") checkedCellWrite(state, statement.local);
   return true;
 }
 
@@ -266,6 +298,7 @@ export function markRead(state: LowerState): ReadAnchor {
 export function emitAtRead(state: LowerState, anchor: ReadAnchor, statement: MirStatement): boolean {
   if (!charge(state)) return false;
   (anchor.statements ??= []).push(statement);
+  if (statement.kind === "assign") changeCatchAtPlace(state, statement.place);
   return true;
 }
 
@@ -275,6 +308,7 @@ export function emitBeforeTerminator(state: LowerState, block: BlockId, statemen
   if (target === undefined || target.terminator === null) return throwInvariant(invariant("a dominating read needs its actual terminated split block"));
   if (!charge(state)) return false;
   target.statements.push(statement);
+  if (statement.kind === "assign") changeCatchAtPlace(state, statement.place);
   return true;
 }
 
@@ -284,19 +318,21 @@ export function terminate(state: LowerState, terminator: MirTerminator): void {
   if (state.current === null) return throwInvariant(invariant("a terminator was emitted with no open block"));
   state.current.terminator = terminator;
   const checks = state.placeChecks;
-  if (checks !== null) {
-    switch (terminator.kind) {
-      case "call": case "await": case "yield": case "delegate":
-        checks.epoch += 1;
-        checkedPlaceWrite(state, terminator.destination);
-        break;
-      case "switch": checks.epoch += 1; break;
-      case "invoke":
-        if (terminator.operation.decision.execution.kind === "invocation" && terminator.operation.decision.execution.writesStorage) checks.epoch += 1;
-        checkedPlaceWrite(state, terminator.destination);
-        break;
-      default: break;
-    }
+  switch (terminator.kind) {
+    case "call": case "await": case "yield": case "delegate":
+      if (checks !== null) checks.epoch += 1;
+      checkedPlaceWrite(state, terminator.destination);
+      if (terminator.kind === "yield" || terminator.kind === "delegate") changeCatchAtPlace(state, terminator.return.destination);
+      break;
+    case "switch": if (checks !== null) checks.epoch += 1; break;
+    case "invoke":
+      if (checks !== null && terminator.operation.decision.execution.kind === "invocation" &&
+        terminator.operation.decision.execution.writesStorage) checks.epoch += 1;
+      checkedPlaceWrite(state, terminator.destination);
+      break;
+    case "class-allocate": changeCatchAtPlace(state, terminator.destination); break;
+    case "array-start": changeCatchAtPlace(state, terminator.place); break;
+    default: break;
   }
   state.current = null;
 }

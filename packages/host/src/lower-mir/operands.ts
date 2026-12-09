@@ -7,7 +7,7 @@ import type { NativeResultLocation } from "../ir-types/contract.js";
 import type { DiscardRead, Evaluated, Lowering } from "./model.js";
 import { failure } from "./model.js";
 import type { ReadAnchor } from "./state.js";
-import { emitAtRead, emitBeforeTerminator, emitStatement, markRead, newLocal, newPlace, placeOfLocal } from "./state.js";
+import { emitAtRead, emitBeforeTerminator, emitStatement, markCatchBindingChanged, markRead, newLocal, newPlace, placeOfLocal } from "./state.js";
 
 /** Pushes an evaluated operand; one read in place from a handed-out local is also exposed. */
 export function pushOperand(lowering: Lowering, evaluated: Evaluated): void {
@@ -137,6 +137,7 @@ export function saveBeforeStore(lowering: Lowering, place: PlaceId, local: Local
 }
 
 export function exposeLocal(lowering: Lowering, local: LocalId): void {
+  markCatchBindingChanged(lowering.state, local);
   lowering.preservedLocals.add(local);
   const root = requirePresent(lowering.state.localPlaces.get(local), failure("an exposed local has no place", null));
   const reads = lowering.reads.get(root);
