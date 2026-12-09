@@ -501,6 +501,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
   const { findings: inspection, graph } = await deps.inspect(repository, inventory, ["packages/host/tsconfig.json"]);
   assert.equal(JSON.stringify(inspection), "[]", `actual contract findings: ${JSON.stringify(inspection).slice(0, 6000)}`);
   const expectedInventory = [...modules.map(module => module.contract),
+    ...["effects.ts", "index.ts"].map(name => `${host}/plugins/${name}`),
     ...["index.ts", "invariant.ts", "order.ts"].map(name => `${host}/diag/${name}`),
     ...["index.ts", "identity.ts", "key.ts"].map(name => `${host}/ids/${name}`),
     ...["index.ts", "arena.ts", "data.ts", "publication-fields.ts", "publication-read.ts", "work.ts", "value.ts", "interner.ts", "canonical.ts", "copy.ts", "identity.ts",

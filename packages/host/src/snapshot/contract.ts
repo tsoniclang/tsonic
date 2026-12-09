@@ -231,8 +231,10 @@ export interface ExtensionReference {
   readonly version: string;
 }
 
+export type ExtensionKind = "compiler-extension" | "declaration-provider" | "semantics-module";
+
 export interface ExtensionReferenceEntry {
-  readonly kind: "compiler-extension" | "declaration-provider" | "semantics-module";
+  readonly kind: ExtensionKind;
   readonly reference: ExtensionReference;
 }
 

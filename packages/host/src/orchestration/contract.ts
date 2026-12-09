@@ -82,9 +82,12 @@ export interface PreparedTargetRequest extends SelectedHostRequest {
   readonly targetModule: PackageId;
 }
 
-export type CompilePreparedTarget = (request: PreparedTargetRequest,
-  withSession: <Value>(selection: SelectedTarget, compile: (session: PreparedTargetSession) => Result<Value>) => Result<Value>,
-) => Result<TargetArtifacts>;
+export interface PreparedTargetPack {
+  readonly package: PackageId;
+  readonly withSession: <Value>(selection: SelectedTarget, compile: (session: PreparedTargetSession) => Result<Value>) => Result<Value>;
+}
+
+export type CompilePreparedTarget = (request: PreparedTargetRequest, pack: PreparedTargetPack) => Result<TargetArtifacts>;
 
 export interface TargetFailure {
   readonly targetId: string;
