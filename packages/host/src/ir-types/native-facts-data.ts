@@ -99,11 +99,12 @@ export type NativeIntegerDivisionLaw = {
   | { readonly operator: "%"; readonly sign: "dividend" | "divisor" | "nonnegative"; readonly signedOverflow: CheckFailure | "zero" | null }
 );
 
+export type NativeShiftCountLaw = { readonly kind: "mask"; readonly mask: bigint }
+  | { readonly kind: "fail"; readonly failure: CheckFailure };
+
 export interface NativeShiftCount {
   readonly carrier: NativeIntegerPrimitive;
-  readonly law:
-    | { readonly kind: "mask"; readonly mask: bigint }
-    | { readonly kind: "fail"; readonly failure: CheckFailure };
+  readonly law: NativeShiftCountLaw;
 }
 
 export interface NativeConversion {

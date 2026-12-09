@@ -232,19 +232,29 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
         operands: [left.type, right.type], result: left.type, execution: { kind: "pure" } };
     if (shift) {
-      const count = deps.selectedNativeFacts.invalidShiftCount.find(row => row.carrier === carrier.primitive);
-      if (count === undefined)
-        return notDecidedYet(`the actual selected native shift-count law for ${named} at ${at(occurrence)}`, origin);
-      const overflow = operator === "<<" ? requireOverflowLaw(deps, carrier.primitive, "left-shift", named, occurrence, origin) : null;
-      const countLaw = count.law;
-      const countFailure = countLaw.kind === "fail" ? countLaw.failure : null;
-      const overflowLaw = overflow === null ? null : overflow.law;
-      const overflowFailure = overflowLaw === "wrap" ? null : overflowLaw;
-      if (countFailure !== null && overflowFailure !== null && overflowFailure !== countFailure)
-        return notDecidedYet("distinct native shift-count and left-shift overflow continuations", origin);
-      const result = overflow === null ? carrier.primitive : overflow.result;
-      return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
-        operands: [left.type, right.type], ...arithmeticSelection(deps, carrier.primitive, left.type, result, countFailure ?? overflowFailure) };
+      const table = admitTypePublicationStep(work.typeWork);
+      if (table !== null) return table;
+      const rows = deps.selectedNativeFacts.invalidShiftCount;
+      for (let position = 0; position < rows.length; position += 1) {
+        const read = admitTypePublicationStep(work.typeWork, 2);
+        if (read !== null) return read;
+        const row = rows[position];
+        if (row === undefined) return callerDefect("the selected native shift-count laws must be dense", origin);
+        if (row.carrier !== carrier.primitive) continue;
+        const retained = admitTypePublicationStep(work.typeWork, 3, 4);
+        if (retained !== null) return retained;
+        const count = row.law;
+        const countFailure = count.kind === "fail" ? count.failure : null;
+        if (operator !== "<<") return { kind: "selected", operation: { kind: "integer-shift", operator, carrier: carrier.primitive, count },
+          operands: [left.type, right.type], ...arithmeticSelection(deps, carrier.primitive, left.type, carrier.primitive, countFailure) };
+        const overflow = requireOverflowLaw(deps, carrier.primitive, "left-shift", named, occurrence, origin);
+        const overflowFailure = overflow.law === "wrap" ? null : overflow.law;
+        if (countFailure !== null && overflowFailure !== null && overflowFailure !== countFailure)
+          return notDecidedYet("distinct native shift-count and left-shift overflow continuations", origin);
+        return { kind: "selected", operation: { kind: "integer-shift", operator, carrier: carrier.primitive, count, overflow: overflow.law },
+          operands: [left.type, right.type], ...arithmeticSelection(deps, carrier.primitive, left.type, overflow.result, countFailure ?? overflowFailure) };
+      }
+      return notDecidedYet(`the actual selected native shift-count law for ${named} at ${at(occurrence)}`, origin);
     }
     const tableAdmission = admitTypePublicationStep(work.typeWork);
     if (tableAdmission !== null) return tableAdmission;

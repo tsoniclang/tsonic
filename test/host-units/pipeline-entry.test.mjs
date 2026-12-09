@@ -8100,7 +8100,7 @@ test(`authored integer ${label} preserves width and its independent count behavi
       assert.equal(invokes.length, law.kind === "mask" ? 0 : 1);
       const operation = law.kind === "mask" ? body.mir.blocks.flatMap(row => row.statements)
         .find(row => row.kind === "assign" && row.value.kind === "binary").value.operation : invokes[0].operation;
-      assert.deepEqual(operation.decision.operation, { kind: "native-operator", operator, carrier: "int64" });
+      assert.deepEqual(operation.decision.operation, { kind: "integer-shift", operator, carrier: "int64", count: law });
       const args = numbers.map(numerator => ({ kind: "number", type, value: { numerator, denominator: 1n, negativeZero: false } }));
       const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
         selectedNativeFacts: nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir, args,
@@ -10930,7 +10930,8 @@ test(`native local compound ${family} preserves its own faults and stores only o
     assert.equal(entry.terminator.tir.node, assignment.id);
     assert.deepEqual(entry.terminator.unwind, { kind: "abort" });
     assert.deepEqual(entry.terminator.operation.decision, { kind: "selected",
-      operation: family === "shift" ? { kind: "native-operator", operator, carrier } : { kind: "integer-division", law: nativeFacts.integerDivision[0] },
+      operation: family === "shift" ? { kind: "integer-shift", operator, carrier, count: nativeFacts.invalidShiftCount[0].law,
+        ...(operator === "<<" ? { overflow: "abort" } : {}) } : { kind: "integer-division", law: nativeFacts.integerDivision[0] },
       operands: [type, type], result: type,
       execution: { kind: "invocation", writesStorage: false, failure: "abort" } });
     const stores = body.mir.blocks.flatMap(block => block.statements.flatMap(row =>
@@ -10984,7 +10985,7 @@ test("authored integer left shift keeps count and result overflow as separate se
     assert.equal(invokes.length, fails ? 1 : 0);
     const operation = fails ? invokes[0].operation : body.mir.blocks.flatMap(row => row.statements)
       .find(row => row.kind === "assign" && row.value.kind === "binary").value.operation;
-    assert.deepEqual(operation.decision.operation, { kind: "native-operator", operator: "<<", carrier: "int64" });
+    assert.deepEqual(operation.decision.operation, { kind: "integer-shift", operator: "<<", carrier: "int64", count, overflow });
     assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int64" });
     const normal = 18_014_398_509_481_986n;
     for (const [operands, expected, fault] of [

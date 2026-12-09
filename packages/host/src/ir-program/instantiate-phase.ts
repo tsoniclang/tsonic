@@ -385,6 +385,18 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
         return { kind: "copied", value: () => ({ kind: "integer-division", law: { operator, carrier, zero, sign, signedOverflow } }) };
       });
     });
+    case "integer-shift": return paidPhase(scan, 4, () => {
+      const { count: selected, carrier, operator } = value;
+      return paidPhase<OperationIdentity>(scan, 2, () => {
+        const kind = selected.kind;
+        const count = kind === "mask" ? { kind, mask: selected.mask } : { kind, failure: selected.failure };
+        if (operator !== "<<") return { kind: "copied", value: () => ({ kind: "integer-shift", operator, carrier, count }) };
+        const read = inventoryFields(scan, 1);
+        if (read !== null) return { kind: "refused", stop: read };
+        const overflow = value.overflow;
+        return { kind: "copied", value: () => ({ kind: "integer-shift", operator, carrier, count, overflow }) };
+      });
+    });
     case "object-construction": case "array-construction": return paidPhase(scan, 2, () => {
       const kind = value.kind;
       const parts = prepareProjectionRows(scan, value.parts, (read, index) =>

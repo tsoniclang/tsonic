@@ -272,7 +272,7 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
       return { kind: "complete", value: null };
     }
   }
-  const primitive = (operation.kind === "native-operator" || operation.kind === "integer-division")
+  const primitive = (operation.kind === "native-operator" || operation.kind === "integer-division" || operation.kind === "integer-shift")
     && execution.kind === "invocation" && !execution.writesStorage
     || operation.kind === "conversion" && execution.kind === "pure";
   const text = (operation.kind === "string-operator" && operation.operator === "+"

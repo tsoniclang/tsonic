@@ -1259,25 +1259,22 @@ function bitwiseFixture(name, carrier, type, operator, left, right = null, resul
 
 function shiftFixture(name, carrier, type, left, count, law, nativeFacts = nativeFactsFixture(), operator = ">>") {
   const execution = law.kind === "mask" ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure: law.failure };
-  const decision = selected({ kind: "native-operator", operator, carrier }, [type, type], type, execution);
+  const decision = selected({ kind: "integer-shift", operator, carrier, count: law }, [type, type], type, execution);
   const token = operator === ">>" ? "GreaterThanGreaterThanToken" : "GreaterThanGreaterThanGreaterThanToken";
-  const selectedNativeFacts = { ...nativeFacts, invalidShiftCount: [{ carrier, law }] };
   const value = fixture(name, type, builder => builder.block(builder.returns(builder.arithmetic(
-    builder.num(String(left), type), token, builder.num(String(count), type), type, decision))), [], selectedNativeFacts);
-  const deps = { ...value.deps, selectedNativeFacts, limits: { ...limits, maximumArithmeticWork: 100000 } };
+    builder.num(String(left), type), token, builder.num(String(count), type), type, decision))), [], nativeFacts);
+  const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, run: (given = deps, body = value.body) => product.evaluate(given, value.entry, body, [], "compile-time", value.unit) };
 }
 
 function leftShiftFixture(name, source, destination, left, count, overflow, countLaw, nativeFacts = nativeFactsFixture()) {
   const [carrier, type] = source;
-  const [resultCarrier, result] = destination;
+  const [, result] = destination;
   const failure = countLaw.kind === "fail" ? countLaw.failure : overflow === "wrap" ? null : overflow;
   const execution = failure === null ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure };
-  const decision = selected({ kind: "native-operator", operator: "<<", carrier }, [type, type], result, execution);
-  const selectedNativeFacts = { ...nativeFacts, invalidShiftCount: [{ carrier, law: countLaw }],
-    integerOverflow: [{ carrier, operation: "left-shift", result: resultCarrier, law: overflow }] };
+  const decision = selected({ kind: "integer-shift", operator: "<<", carrier, count: countLaw, overflow }, [type, type], result, execution);
   const value = fixture(name, result, builder => builder.block(builder.returns(builder.arithmetic(
-    builder.num(String(left), type), "LessThanLessThanToken", builder.num(String(count), type), result, decision))), [], selectedNativeFacts);
+    builder.num(String(left), type), "LessThanLessThanToken", builder.num(String(count), type), result, decision))), [], nativeFacts);
   const deps = { ...value.deps, limits: { ...limits, maximumArithmeticWork: 100000 } };
   return { ...value, deps, result, run: (given = deps) => product.evaluate(given, value.entry, value.body, [], "compile-time", value.unit) };
 }
@@ -1387,8 +1384,9 @@ test("zero-fill right shift keeps the selected carrier width and preserves a zer
   const supplied = { ...facts, nativeIntegerWidths: [{ carrier: native[0], bits: 137 }] };
   const wide = shiftFixture("evaluate-zero-fill.native-width", native[0], native[1], -(1n << 136n), 136n, mask, supplied, ">>>");
   assert.equal(wide.run().value.value.value.value.numerator, 1n);
-  assert.throws(() => wide.run({ ...wide.deps, selectedNativeFacts: { ...wide.deps.selectedNativeFacts, invalidShiftCount: [] } }),
-    /actual selected integer shift count law/u);
+  const selectedNativeFacts = { ...wide.deps.selectedNativeFacts,
+    get invalidShiftCount() { assert.fail("A selected shift never rereads the target count-law table."); } };
+  assert.equal(wide.run({ ...wide.deps, selectedNativeFacts }).value.value.value.value.numerator, 1n);
 });
 
 test("right shift preserves both failure arms and every smaller work allowance", () => {
@@ -1422,14 +1420,20 @@ test("right shift preserves both failure arms and every smaller work allowance",
 test("right shift requires the actual ready count law and never silently repairs an invalid mask", () => {
   const [carrier, type] = comparisonTypes[0];
   const value = shiftFixture("evaluate-shift-right.invalid-law", carrier, type, -56n, 8n, { kind: "mask", mask: 3n });
-  const rows = invalidShiftCount => ({ ...value.deps, selectedNativeFacts: { ...value.deps.selectedNativeFacts, invalidShiftCount } });
-  assert.throws(() => value.run(rows([])), /actual selected integer shift count law/u);
+  const decisionOf = body => body.blocks.flatMap(block => block.statements).find(row => row.value?.kind === "binary").value.operation.decision.operation;
+  const selected = count => {
+    const body = structuredClone(value.body);
+    decisionOf(body).count = count;
+    return body;
+  };
+  assert.throws(() => value.run(value.deps, selected({ kind: "invalid" })), /actual selected integer shift count law/u);
   for (const mask of [-1n, 256n])
-    assert.throws(() => value.run(rows([{ carrier, law: { kind: "mask", mask } }])), /supplied mask to fit/u);
-  assert.throws(() => value.run(rows([{ carrier, law: { kind: "mask", mask: 8n } }])), /mask does not produce a valid count/u);
-  assert.throws(() => value.run(rows([{ carrier, law: { kind: "fail", failure: "abort" } }])), /operation marked unable to fail/u);
-  const unread = new Proxy([], { get() { assert.fail("No native shift count is read after the original stop."); } });
-  const stopped = value.run({ ...rows(unread), limits: { ...value.deps.limits, maximumArithmeticWork: 1 } });
+    assert.throws(() => value.run(value.deps, selected({ kind: "mask", mask })), /supplied mask to fit/u);
+  assert.throws(() => value.run(value.deps, selected({ kind: "mask", mask: 8n })), /mask does not produce a valid count/u);
+  assert.throws(() => value.run(value.deps, selected({ kind: "fail", failure: "abort" })), /operation marked unable to fail/u);
+  const unread = structuredClone(value.body);
+  Object.defineProperty(decisionOf(unread), "count", { get() { assert.fail("No native shift count is read after the original stop."); } });
+  const stopped = value.run({ ...value.deps, limits: { ...value.deps.limits, maximumArithmeticWork: 1 } }, unread);
   assert.equal(stopped.value.kind, "refused");
 });
 
