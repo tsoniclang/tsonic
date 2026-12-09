@@ -32,7 +32,7 @@ before(async () => {
 
 const EXPANSION = { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 };
 
-test("an authored overload family survives Program publication without an activation", async () => {
+test("an unactivated overload family publishes its declared headers and implementation template", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
@@ -45,15 +45,12 @@ test("an authored overload family survives Program publication without an activa
   const input = analysisInput(fixture, "sdk-minimal", source);
   const { result, inventory: resultInventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
-  const { index, modules } = result.value;
+  const { modules } = result.value;
   const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
   assert.equal(chapter.tree.kind, "ready-root");
   const [first, second, implementation] = chapter.tree.root.statements.nodes;
   assert.equal(implementation.kind, "ready-callable");
-  assert.deepEqual(chapter.callableFamilies, [{
-    implementation: implementation.node.tsonic.definition,
-    headers: [first.node.tsonic.definition, second.node.tsonic.definition],
-  }]);
+  assert.equal(Object.hasOwn(chapter, "callableFamilies"), false);
   for (const header of [first, second]) {
     assert.equal(header.node.tsonic.signatures[0].role, "advertised");
     assert.equal(header.node.tsonic.signatures[0].body, null);
@@ -68,7 +65,10 @@ test("an authored overload family survives Program publication without an activa
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
   const checkedChapter = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  assert.deepEqual(chapter.callableFamilies, checkedChapter.callableFamilies);
+  assert.deepEqual(checkedChapter.callableFamilies, [{
+    implementation: implementation.node.tsonic.definition,
+    headers: [first.node.tsonic.definition, second.node.tsonic.definition],
+  }]);
 });
 
 test("an exported alias retains each actual overload endpoint across the Program signature domain", async () => {
@@ -100,7 +100,8 @@ test("an exported alias retains each actual overload endpoint across the Program
   const chapter = modules.find(row => row.module === original);
   const facade = index.modules.find(row => row.module === snapshot.entryPoint);
   assert.ok(chapter && facade);
-  const [family, peer] = chapter.callableFamilies;
+  const checkedChapter = captured.value.modules.find(row => row.module.module === original).module;
+  const [family, peer] = checkedChapter.callableFamilies;
   const exported = facade.exports.find(row => row.name === "exposed");
   assert.ok(family && peer && exported);
   const definitions = [...family.headers, family.implementation];
@@ -115,8 +116,7 @@ test("an exported alias retains each actual overload endpoint across the Program
   for (const endpoint of finalEndpoints) assert.equal(index.types.signatures[endpoint.signature].declaration, endpoint.declaration);
   assert.deepEqual(chapter.bodies.filter(row => definitions.includes(row.tir.owner)).map(row => [row.kind, row.tir.owner]),
     [["template", family.implementation]]);
-  const checkedChapter = captured.value.modules.find(row => row.module.module === original).module;
-  assert.deepEqual(chapter.callableFamilies, checkedChapter.callableFamilies);
+  assert.equal(definitions.some(definition => peer.headers.includes(definition) || peer.implementation === definition), false);
 });
 
 test("ordered native overloads reject a different string singleton before selecting the next offer", async () => {
@@ -225,8 +225,11 @@ test("a selected overload keeps its own header and separate actual implementatio
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
   const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
-  const family = chapter.callableFamilies.find(row => row.implementation.includes(";pick"));
-  const foreign = chapter.callableFamilies.find(row => row !== family);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const families = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.callableFamilies;
+  const family = families.find(row => row.implementation.includes(";pick"));
+  const foreign = families.find(row => row !== family);
   assert.ok(family);
   assert.ok(foreign);
   const implementation = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === family.implementation);
@@ -290,8 +293,6 @@ test("a selected overload keeps its own header and separate actual implementatio
   assert.equal(pending.deferred.invocation.input.implementation, family.implementation);
   assert.equal("candidates" in pending.deferred.invocation.input, false);
   assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.owner === foreign.implementation), false);
-  const checked = captureSourceBarrier(input);
-  assert.equal(checked.kind, "ok");
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
   const typedChapter = typed.value.modules.get(input.snapshot.entryPoint);

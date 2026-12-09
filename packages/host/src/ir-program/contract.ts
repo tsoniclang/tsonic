@@ -1,6 +1,6 @@
 import type { ConstId, ModuleId, NodeId, TyId } from "../ids/contract.js";
 import type { BodyInstance, TypeInterner } from "../ir-types/contract.js";
-import type { CheckedPhase, DefaultInitializerOwner, Expression, HirCallableFamily } from "../ir-hir/contract.js";
+import type { CheckedPhase, DefaultInitializerOwner, Expression } from "../ir-hir/contract.js";
 import type { DeferredInvocation, EmbedInput, PlacedSignature, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { CompletedConversionDecision, TirApplication, TirBody, TirChapterTree, TirReadyReadAdmission, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -32,7 +32,6 @@ export type PublishedBody = {
 export interface ModuleBodies {
   readonly module: ModuleId;
   readonly tree: TirChapterTree;
-  readonly callableFamilies: readonly HirCallableFamily[];
   readonly bodies: readonly PublishedBody[];
 }
 

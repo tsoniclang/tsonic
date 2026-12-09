@@ -409,7 +409,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
     const mapping = invocation.tsonic.application.decision.callee.decision.parameters;
     assert.deepEqual(mapping.map(row => [row.parameter, row.argument, row.component]), [[0, 0, 0], [1, 0, 1], [2, 1, null]]);
   }
-  assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
+  assert.equal(result.value.modules.every(row => !Object.hasOwn(row, "callableFamilies")), true);
   checkFormalFieldRequirements(summaries, 3, 0);
   const capture = configurationCost(input);
   const exactWork = 25561 + capture.work;

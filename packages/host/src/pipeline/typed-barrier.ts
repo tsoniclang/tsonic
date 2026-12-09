@@ -4,7 +4,7 @@ import type { BodyId, DefId, GroupId, ItemNodeRef, ModuleId, NodeRef, SourceNode
 import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirCallableFamily, HirNode, SourceFile } from "../ir-hir/contract.js";
+import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, PlacedSignature } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
@@ -69,7 +69,7 @@ export interface ReadyTypedSource {
   readonly constantEntriesOf: (body: TirBody) => readonly number[] | null;
   readonly layoutOnly: (body: TirBody) => boolean;
   readonly signatureIdOf: (request: SignatureRequest) => PlacedSignature["signature"]["id"] | null;
-  readonly modules: ReadonlyMap<ModuleId, TirModule & { readonly callableFamilies: readonly HirCallableFamily[] }>;
+  readonly modules: ReadonlyMap<ModuleId, TirModule>;
   readonly checkedBodyOf: (body: BodyId) => HirBody | null;
   readonly sourceNodeOf: (node: SourceNodeRef) => HirNode | null;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
@@ -908,7 +908,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const attached = slot.complete(ready.body);
     if (attached.kind === "refused") return refusal(attached);
   }
-  const modules = new Map<ModuleId, TirModule & { readonly callableFamilies: readonly HirCallableFamily[]; readonly bodies: TirBody[] }>();
+  const modules = new Map<ModuleId, TirModule & { readonly bodies: TirBody[] }>();
   for (const module of roots) {
     const own: TirBody[] = [];
     for (const checked of module.module.bodies) {
@@ -917,7 +917,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     const root = bodies.get(instanceKey({ body: module.module.tree.tsonic.body, bindings: parametric }))?.body.root;
     if (root !== undefined && root.kind !== "SourceFile") return fail("The module initializer requires its actual SourceFile.");
-    modules.set(module.module.module, { module: module.module.module, callableFamilies: module.module.callableFamilies, tree: root === undefined
+    modules.set(module.module.module, { module: module.module.module, tree: root === undefined
       ? { kind: "checked-root", root: module.module.tree } : { kind: "ready-root", root }, bodies: own });
   }
   for (const { body } of bodies.values()) {

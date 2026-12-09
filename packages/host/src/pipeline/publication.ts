@@ -130,7 +130,7 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         signatures.set(signatureRequestKey(request), record);
       }
     }
-    modules.push({ module: module.module, tree: module.tree, callableFamilies: module.callableFamilies, bodies: published });
+    modules.push({ module: module.module, tree: module.tree, bodies: published });
   }
   const declared = typed.required.declaredPlacements;
   if (declared !== null) {
