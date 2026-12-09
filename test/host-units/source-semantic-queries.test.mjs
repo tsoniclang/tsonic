@@ -1172,6 +1172,29 @@ test("a concrete incompatible native return reports one completed detector and l
   }
 });
 
+test("known native integer domains refuse a narrowing with no selected checked transfer", async () => {
+  const { nativeIntegerPairInput } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const imports = 'import type { int64 } from "native-fixture";\n';
+  const input = await nativeIntegerPairInput(fixture, imports + "export function read(source:int64):Native { return source; }", ["read"]);
+  const lower = wiring.lowerMir.lowerToMir;
+  let refused;
+  wiring.lowerMir.lowerToMir = () => assert.fail("An incompatible integer transfer must refuse before MIR.");
+  try { refused = analyzeHostProgram(input); }
+  finally { wiring.lowerMir.lowerToMir = lower; }
+  assert.equal(refused.kind, "refused");
+  assert.equal("value" in refused, false);
+  assert.equal(refused.diagnostics.length, 1);
+  const [diagnostic] = refused.diagnostics;
+  assert.equal(diagnostic.code.rendered, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+  assert.deepEqual(diagnostic.arguments.map(argument => argument.value), ["int64", "int32", "return", "lossy-numeric"]);
+  assert.equal(diagnostic.site.origin.length, "source".length);
+  const file = input.snapshot.source.input.packages.files.find(row => row.path === "/project/src/main.ts");
+  assert.equal(diagnostic.site.origin.start, file.text.lastIndexOf("source"));
+  const wider = await nativeIntegerPairInput(fixture, imports + "export function read(source:Native):int64 { return source; }", ["read"]);
+  assert.equal(analyzeHostProgram(wider).kind, "ok");
+});
+
 test("native returns preserve exact integer storage and diagnose a nonliteral Float64 transfer", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

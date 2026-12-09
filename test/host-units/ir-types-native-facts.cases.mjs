@@ -47,7 +47,11 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.nativeIntegerFlowOf(term("native-int"), term("int64"), noConversion, () => null), { kind: "unavailable" });
     for (const [source, target] of [["int64", "int32"], ["uint64", "int64"], ["int8", "uint128"]]) {
       const profile = { nativeIntegerWidths: [], conversions: [] };
-      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), profile, () => null), { kind: "unavailable" });
+      assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target), profile, () => null), { kind: "lossy" });
+      let missingLawWork = 0;
+      const missingLawCut = product.nativeIntegerFlowOf(term(source), term(target), noConversion,
+        count => (missingLawWork += count) > 2 ? stop : null);
+      assert.equal(missingLawCut.kind === "resource-stop" && missingLawCut.stop === stop, true);
       for (const kind of ["wrap", "saturate", "constant", "not-applicable"])
         assert.deepEqual(product.nativeIntegerFlowOf(term(source), term(target),
           { ...profile, conversions: [{ from: source, to: target, outOfRange: { kind } }] }, () => null), { kind: "lossy" });

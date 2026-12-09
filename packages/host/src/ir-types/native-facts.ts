@@ -115,7 +115,7 @@ export const nativeIntegerFlowOf: NativeIntegerFlowOf = (from, to, facts, admit)
     const range = row.outOfRange;
     return range.kind === "fail" ? { kind: "checked", failure: range.failure } : { kind: "lossy" };
   }
-  return { kind: "unavailable" };
+  return { kind: "lossy" };
 };
 
 export const nativeMixedIntegerComparisonOf: NativeMixedIntegerComparisonOf = (left, right, facts, admit) => {
