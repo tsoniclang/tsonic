@@ -331,7 +331,7 @@ export type IsNominalInstance = (term: TypeTerm) => boolean;
 export type SameNominalInstanceOwner = <Stop extends object>(left: TypeTerm | undefined, right: TypeTerm,
   admit: (work: number) => Stop | null) => boolean | Stop;
 
-export type ProjectBindingScope = <Stop extends object>(vector: BindingVector, scope: BindingScope,
+export type ProjectBindingScope = <Stop extends object>(source: BindingVector | { readonly capturedClass: BindingVector }, scope: BindingScope,
   admit: (work: number, entries: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: BindingVector | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };

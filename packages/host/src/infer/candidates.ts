@@ -33,11 +33,16 @@ interface CandidateEndpoints {
   readonly api: HirCallableEndpoint;
 }
 
-export function candidateEndpoints(deps: InferenceInputs, candidate: HirCandidate): CandidateEndpoints {
+export function candidateEndpoint(deps: InferenceInputs, candidate: HirCandidate): HirCallableEndpoint {
   const endpoints = callableEndpoints(deps, candidate.declaration);
   const endpoint = endpoints[0];
   if (endpoints.length !== 1 || endpoint === undefined)
     return notInferredYet("ConstraintsOf", "the authoritative overloaded candidate correspondence", null);
+  return endpoint;
+}
+
+export function candidateEndpoints(deps: InferenceInputs, candidate: HirCandidate): CandidateEndpoints {
+  const endpoint = candidateEndpoint(deps, candidate);
   if (candidate.appliedSignature.kind !== "available" || candidate.bindings.kind !== "available")
     return notInferredYet("ConstraintsOf", "the original candidate signature and complete binding association", null);
   if (candidate.appliedSignature.value !== endpoint.signature) {

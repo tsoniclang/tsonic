@@ -104,6 +104,42 @@ test("invoking a saved factory result uses the operand ABI rather than rebinding
   }
 });
 
+test("a returned arrow reads the selected generic receiver field in each actual instantiation", async () => {
+  const fixture = await loadFrontFixture();
+  for (const annotation of ["", ": () => Right"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+      class Pair<Left, Right> {
+        constructor(readonly left: Left, readonly right: Right) {}
+        readRight()${annotation} { return () => this.right; }
+      }
+      export function text(flag: boolean, value: string): string {
+        const pair = new Pair<boolean, string>(flag, value);
+        const read = pair.readRight();
+        return read();
+      }
+      export function truth(flag: boolean, value: string): boolean {
+        const pair = new Pair<string, boolean>(value, flag);
+        const read = pair.readRight();
+        return read();
+      }
+    `, ["text", "truth"]), "allocated-reference");
+    const program = analyzeHostProgram(input);
+    assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+    const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const closures = chapter.bodies.filter(row => row.kind === "selected" && row.tir.classReceiver?.role === "bound-closure");
+    assert.equal(closures.length, 2);
+    assert.equal(closures[0].instance.body, closures[1].instance.body);
+    assert.notEqual(closures[0].mir.result, closures[1].mir.result);
+    for (const row of closures) {
+      const bindings = row.instance.bindings.bindings.capturedBindings;
+      assert.equal(bindings.length, 2);
+      assert.equal(bindings[1].kind, "bound");
+      assert.equal(row.mir.result, bindings[1].type);
+      assert.notEqual(row.mir.result, bindings[0].type);
+    }
+  }
+});
+
 test("an indirect call through an initialized local reaches its own closure, not a same-signature peer", async () => {
   const fixture = await loadFrontFixture();
   const source = `export function run(flag:boolean):boolean {

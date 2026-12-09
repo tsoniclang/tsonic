@@ -1,7 +1,7 @@
 import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
@@ -13,7 +13,7 @@ import { checkedApiBodyOrdinalOf, checkedCallableBodyOf, checkedClassCallQualifi
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { authoredInitializerOf, bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
-import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
+import { candidateEndpoint, candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 import { visitBodyCaptureEvidence } from "./captures.js";
@@ -572,7 +572,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           || initializer.type.tsonic.type.kind !== "available" || initializer.type.tsonic.type.value !== initializer.tsonic.declaredType.value)
           return notInferredYet(PORT, "an expression execution without its actual inferred part or checked declaration annotation", body.root.origin);
         flow(walk, body.root, typeAt(walk, body.root), initializer.tsonic.declaredType.value, "initialization",
-          { kind: "item", value: { owner: body.owner, node: initializer.type.id } });
+          annotationComponent(body.owner, initializer.type));
       } else flow(walk, body.root, typeAt(walk, body.root), { part }, "initialization", { kind: "body", value: refOf(walk, body.root) });
     }
   }
@@ -1809,7 +1809,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (declaration.kind !== "Parameter" || declaration.type === null || declaration.type.tsonic.type.kind !== "available"
         || declaration.type.tsonic.type.value !== declared.type)
         return notInferredYet(PORT, "the actual selected argument's formal type component", source.origin);
-      flow(walk, source, argument.type, formal.type, "argument", { kind: "item", value: { owner: formal.declaration, node: declaration.type.id } });
+      flow(walk, source, argument.type, formal.type, "argument", annotationComponent(formal.declaration, declaration.type));
     }
     walk.typeOf.set(node.id, result);
   } else if (node.kind === "ReturnStatement") {
@@ -1974,7 +1974,7 @@ function closureConstraint(walk: Walk, node: Extract<HirNode, { readonly kind: "
   walk.draft.evidence.push({ type: read.value, node, component: { kind: "body", value: occurrence } },
     { type: completion, node: annotation ?? created.root, component: annotation === null
       ? { kind: "body", value: { body: created.body, node: created.root.id } }
-      : { kind: "item", value: { owner: created.owner, node: annotation.id } } });
+      : annotationComponent(created.owner, annotation) });
   const progress: { stop: TypePublicationStop | null; refusal?: Refusal } = { stop: null };
   const take = (work: number) => (progress.stop ??= admitTypePublicationStep(deps.typeWork, work)) === null;
   const complete = visitBodyCaptureEvidence(deps, created, take, (evidence, owner, local, formal) => {
@@ -2461,6 +2461,11 @@ function contextualParameterType(state: Generation, owner: HirBody, selected: Pa
   return formal.type;
 }
 
+function annotationComponent(declaration: DefId, annotation: TypeNode<CheckedPhase>): SourceNodeRef {
+  const owner = annotation.kind === "FunctionType" || annotation.kind === "ConstructorType" ? annotation.tsonic.definition : declaration;
+  return { kind: "item", value: { owner, node: annotation.id } };
+}
+
 function returnComponent(walk: Walk, type: Slot): SourceNodeRef | Refusal {
   const owner = walk.generation.deps.itemOf(walk.draft.body.owner);
   switch (owner.kind) {
@@ -2470,7 +2475,7 @@ function returnComponent(walk: Walk, type: Slot): SourceNodeRef | Refusal {
       if (checked?.kind === "unavailable" && checked.reason === "checker-error") return originalRefusal(walk.generation.deps, checked);
       if (annotation === null || checked?.kind !== "available" || checked.value !== type)
         return callerDefect(PORT, "the ready return type requires its actual checked annotation component");
-      return { kind: "item", value: { owner: walk.draft.body.owner, node: annotation.id } };
+      return annotationComponent(walk.draft.body.owner, annotation);
     }
     default: return notInferredYet(PORT, `the actual return type component of ${owner.kind}`, owner.origin);
   }
@@ -2601,19 +2606,21 @@ function readyCandidates(state: Generation, { lists, selectedApplication }: Disc
         candidates.push({ ...candidate, endpoints: unavailable });
         continue;
       }
-      const { advertised, api } = candidateEndpoints(state.deps, candidate);
       if (candidate.bindings.kind !== "available" || candidate.appliedSignature.kind !== "available")
         return callerDefect(PORT, "a candidate must retain its complete bindings and checked signature");
       if (selected !== undefined) {
         const retain = admitTypePublicationStep(typeWork, 3, 3);
         if (retain !== null) return retain;
         const signature = candidate.appliedSignature.value;
-        if (advertised !== api || selected.resolvedSignature.kind !== "available" || selected.resolvedSignature.value !== signature
-          || readSignature(types, signature).declaration !== advertised.declaration)
+        const endpoint = candidateEndpoint(state.deps, candidate);
+        const applied = readSignature(types, signature);
+        if (endpoint.role === "advertised" || selected.resolvedSignature.kind !== "available" || selected.resolvedSignature.value !== signature
+          || applied.kind !== "call" || applied.declaration !== endpoint.declaration)
           return callerDefect(PORT, "an indirect invocation must retain its actual selected operand signature");
-        candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised, advertisedSignature: signature, api, apiSignature: signature } } });
+        candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised: endpoint, advertisedSignature: signature, api: endpoint, apiSignature: signature } } });
         continue;
       }
+      const { advertised, api } = candidateEndpoints(state.deps, candidate);
       const environment = { kind: "instantiated", bindings: candidate.bindings.value } satisfies SignatureRequest["bindings"];
       const request = endpointRequest(state.deps, advertised, environment);
       const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");

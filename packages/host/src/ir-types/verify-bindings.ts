@@ -43,10 +43,12 @@ function selectScopeBindings<Value, Stop extends object>(source: readonly Value[
   return { kind: "complete", value: result ?? source };
 }
 
-export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) => {
+export const projectBindingScope: ProjectBindingScope = (source, scope, admit) => {
   const prior = admit(0, 0);
   if (prior !== null) return { kind: "resource-stop", stop: prior };
-  const classBindings = vector.classBindings;
+  const capturedClass = "capturedClass" in source;
+  const vector = capturedClass ? source.capturedClass : source;
+  const classBindings = capturedClass ? vector.capturedBindings : vector.classBindings;
   const classes = selectScopeBindings(classBindings, scope.classParameters, binding => binding.parameter, admit);
   if (classes.kind !== "complete") return classes;
   if (classes.value === null) return { kind: "complete", value: null };
@@ -54,7 +56,7 @@ export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) =
   const methods = selectScopeBindings(methodBindings, scope.methodParameters, binding => binding.parameter, admit);
   if (methods.kind !== "complete") return methods;
   if (methods.value === null) return { kind: "complete", value: null };
-  const capturedBindings = vector.capturedBindings;
+  const capturedBindings = capturedClass ? classBindings : vector.capturedBindings;
   const captured = selectScopeBindings(capturedBindings, scope.capturedParameters, binding => binding.parameter, admit);
   if (captured.kind !== "complete") return captured;
   if (captured.value === null) return { kind: "complete", value: null };
@@ -62,7 +64,7 @@ export const projectBindingScope: ProjectBindingScope = (vector, scope, admit) =
   const self = selectScopeBindings(selfBindings, scope.selfOwners, binding => binding.owner, admit);
   if (self.kind !== "complete") return self;
   if (self.value === null) return { kind: "complete", value: null };
-  if (classes.value === classBindings && methods.value === methodBindings && captured.value === capturedBindings
+  if (!capturedClass && classes.value === classBindings && methods.value === methodBindings && captured.value === capturedBindings
     && self.value === selfBindings) return { kind: "complete", value: vector };
   const retained = admit(0, 1);
   return retained !== null ? { kind: "resource-stop", stop: retained }

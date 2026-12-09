@@ -206,9 +206,9 @@ export function finishTypeTransform<Value>(inputs: Pick<DeclsDeps, "typeWork">, 
   return { kind: "ok", value: transformed.value, diagnostics: [] };
 }
 
-export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: ArtifactBindings, signature: Signature,
-  origin: Origin, unit: UnitRequest): Result<Signature> {
-  if (bindings.kind === "parametric") return { kind: "ok", value: signature, diagnostics: [] };
+export function admitSignatureBindings(inputs: DeclsDeps, definition: DefId, bindings: ArtifactBindings,
+  origin: Origin, unit: UnitRequest): Extract<Result<never>, { kind: "refused" }> | null {
+  if (bindings.kind === "parametric") return null;
   const reserve = admitTypePublicationStep(inputs.typeWork, 1, 2);
   if (reserve !== null) return refuseTypeConstruction(inputs.typeWork, reserve, origin, unit);
   const scope = inputs.bindingScopeOf(definition);
@@ -217,6 +217,12 @@ export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: Ar
   if (verified.kind === "resource-stop") return refuseTypeConstruction(inputs.typeWork, verified.stop, origin, unit);
   if (verified.violations.length !== 0)
     return throwInvariant({ owner: "decls", query: null, origin, message: "Signature bindings must match the actual declaring scope." });
+  return null;
+}
+
+export function applySignatureBindings(inputs: DeclsDeps, bindings: ArtifactBindings, signature: Signature,
+  origin: Origin, unit: UnitRequest): Result<Signature> {
+  if (bindings.kind === "parametric") return { kind: "ok", value: signature, diagnostics: [] };
   const transformed = finishTypeTransform(inputs,
     substituteSignature(inputs.types, [signature.id], bindings.bindings, inputs.typeExpansion, "selected", inputs.typeWork), origin, unit);
   if (transformed.kind === "refused") return transformed;
@@ -243,13 +249,16 @@ export function declaredSignatureOf(inputs: DeclsDeps, request: SignatureRequest
     selected = { node, endpoint: opened.value, origin: node.origin };
   }
   const { endpoint, origin } = selected;
-  const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, endpoint.signature), origin,
-    { query: "declaredSignatureOf", key: signatureRequestData(request) });
-  if (bound.kind === "refused") return { kind: "done", value: bound };
-  const signature = bound.value;
+  const unit = { query: "declaredSignatureOf", key: signatureRequestData(request) };
+  const failure = admitSignatureBindings(inputs, request.definition, request.bindings, origin, unit);
+  if (failure !== null) return { kind: "done", value: failure };
+  const signature = readSignature(inputs.types, endpoint.signature);
   const [first, ...rest] = inferredParts(request, selected, signature);
-  if (first === undefined) return { kind: "done", value: { kind: "ok", ...signatureValue(inputs,
-    { query: "declaredSignatureOf", key: signatureRequestData(request) }, signature, new Map()), diagnostics: [], emissions: [] } };
+  if (first === undefined) {
+    const bound = applySignatureBindings(inputs, request.bindings, signature, origin, unit);
+    return { kind: "done", value: bound.kind === "refused" ? bound
+      : { kind: "ok", ...signatureValue(inputs, unit, bound.value, new Map()), diagnostics: [], emissions: [] } };
+  }
   const parts: readonly [InferredPartRequest, ...InferredPartRequest[]] = [first, ...rest];
   return { kind: "paused", requests: parts, paused: { request, signature, parts }, earned: [] };
 }
@@ -308,8 +317,9 @@ function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDe
     const type = parameterTypes.get(index) ?? contextual?.get(index);
     return type === undefined ? parameter : { ...parameter, type };
   });
-  return constructSignature(inputs, { declaration: signature.declaration, owner: signature.owner, composition: signature.composition,
+  const assembled = constructSignature(inputs, { declaration: signature.declaration, owner: signature.owner, composition: signature.composition,
     kind: signature.kind, typeParameters: signature.typeParameters, receiver: signature.receiver, parameters, result }, unit, origin);
+  return assembled.kind === "refused" ? assembled : applySignatureBindings(inputs, request.bindings, assembled.value, origin, unit);
 }
 
 export function assembleSignature(inputs: DeclsDeps, paused: SignatureAssembly, answers: readonly SignaturePartValue[],

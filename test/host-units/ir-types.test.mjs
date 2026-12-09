@@ -530,6 +530,15 @@ test("field scopes borrow the selected binding rows in their own families at exa
   assert.equal(product.projectBindingScope(vector, exact, () => null).value, vector);
   const withCapture = { ...scope, capturedParameters: [captured.parameter] };
   assert.equal(run(Infinity, Infinity, withCapture).value.capturedBindings, vector.capturedBindings);
+  const lexical = { ...vector, classBindings: [], capturedBindings: [captured, first] };
+  const member = { ...scope, methodParameters: [], capturedParameters: [captured.parameter] };
+  const scoped = product.projectBindingScope({ capturedClass: lexical }, member, () => null);
+  assert.equal(scoped.value.classBindings[0], first);
+  assert.equal(scoped.value.capturedBindings[0], captured);
+  assert.equal(scoped.value.selfBindings[0], self);
+  assert.equal(product.projectBindingScope({ capturedClass: lexical }, { ...member, classParameters: [outer] }, () => null).value, null);
+  assert.equal(product.projectBindingScope({ get capturedClass() { assert.fail("stopped before opening the lexical frame"); } },
+    member, () => stop).stop, stop);
   for (const selected of [scope, withCapture]) {
     let work = 0;
     let entries = 0;

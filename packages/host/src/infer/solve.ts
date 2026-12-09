@@ -1193,13 +1193,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
                 return resume(complete({ field: storage, bindings: scoped.value }), scoped.value);
               }) };
         }
-        let supplied: BindingVector = constraint.bindings;
+        let supplied: BindingVector | { readonly capturedClass: BindingVector } = constraint.bindings;
         if (storage.parent === null) {
           const receiver = readType(deps.types, receiverType);
           if (receiver.kind === "declared" && storage.declaration === receiver.definition) {
             const bindings = nominalFieldBindings(deps, receiverType, receiver, supplied);
             if ("kind" in bindings) return refuseTypeConstruction(deps.typeWork, bindings, origin, unit);
             supplied = bindings;
+          } else if (receiver.kind === "self" && receiver.owner === storage.declaration
+            && scope.classParameters.length !== 0 && supplied.classBindings.length === 0) {
+            const held = admitTypePublicationStep(deps.typeWork, 1, 1);
+            if (held !== null) return refuseTypeConstruction(deps.typeWork, held, origin, unit);
+            supplied = { capturedClass: supplied };
           }
         }
         const scoped = projectBindingScope(supplied, scope,
