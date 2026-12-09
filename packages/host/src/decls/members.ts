@@ -6,8 +6,8 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignat
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
-  ReceiverAccess, Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+  Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { CheckedClassQualifier, CheckedPhase, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import { checkedClassQualifierOf, checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
@@ -94,17 +94,23 @@ function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType,
   if (selected.definition !== term.definition || selected.facet !== term.facet || selected.parameters.length !== term.arguments.length
     || term.facet === "value" && selected.parameters.length !== 0)
     throw new TypeError("decls: a class description must match its actual receiver and facet");
+  const bindings = classReceiverBindings(deps, receiver, term, position => selected.parameters[position], selected.recipe.origin, unit);
+  return bindings.kind === "refused" ? bindings : ready({ description: selected, bindings: bindings.value });
+}
+
+function classReceiverBindings(deps: DeclsDeps, receiver: TyId, term: Extract<DeclaredType, { readonly kind: "declared" }>,
+  parameterAt: (position: number) => DefId | undefined, origin: HirNode["origin"], unit: UnitRequest): Result<BindingVector> {
   const classBindings: TypeBinding[] = [];
   for (let position = 0; position < term.arguments.length; ++position) {
     const next = admitTypePublicationStep(deps.typeWork, 2, 1);
-    if (next !== null) return refuseTypeConstruction(deps.typeWork, next, selected.recipe.origin, unit);
-    const parameter = selected.parameters[position];
+    if (next !== null) return refuseTypeConstruction(deps.typeWork, next, origin, unit);
+    const parameter = parameterAt(position);
     const type = term.arguments[position];
     if (parameter === undefined || type === undefined) throw new TypeError("decls: a class description must retain every actual argument");
     classBindings.push({ kind: "bound", parameter, type });
   }
-  return ready({ description: selected, bindings: { classBindings, capturedBindings: [], methodBindings: [],
-    selfBindings: term.facet === "instance" ? [{ kind: "bound", owner: term.definition, type: receiver }] : [] } });
+  return ready({ classBindings, capturedBindings: [], methodBindings: [],
+    selfBindings: term.facet === "instance" ? [{ kind: "bound", owner: term.definition, type: receiver }] : [] });
 }
 
 function selectMemberTypes(access: MemberTypeAccess, type: (role: "read" | "write") => TyId | null): MemberTypes {
@@ -315,25 +321,16 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
     throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
   const row = admit();
   if (row !== null) return stopped(row);
-  let endpoint: HirCallableEndpoint | undefined;
-  let ordinal = 0;
-  let holding: ReceiverAccess = "by-reference";
   if (declaration.kind === "PropertyDeclaration") {
     const native = deps.nativePropertyOf?.(definition);
     if (native?.node !== declaration || role === "setter" && !native.writable)
       throw new TypeError("decls: a native accessor needs its actual qualified property and selected role");
-    if (native.receiver === "static") return bindStaticPropertyArm(input, selection, unit, definition, native, operand, admit, stopped);
-    const opened = native.endpoint(role, unit);
-    if (opened.kind === "refused") return opened;
-    endpoint = opened.value;
-    ordinal = role === "getter" ? 0 : 1;
-    holding = native.receiver;
-  } else {
-    if (declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || declaration.tsonic.definition !== definition)
-      throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
-    const endpoints = declaration.tsonic.signatures;
-    endpoint = endpoints.length === 1 ? endpoints[0] : undefined;
+    return bindNativePropertyArm(input, selection, unit, definition, native, operand, admit, stopped);
   }
+  if (declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || declaration.tsonic.definition !== definition)
+    throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
+  const endpoints = declaration.tsonic.signatures;
+  const endpoint = endpoints.length === 1 ? endpoints[0] : undefined;
   const endpointRole = endpoint?.role;
   if (endpoint === undefined || endpoint.declaration !== definition
     || endpointRole === undefined || endpointRole === "advertised" || (endpointRole === "api-body") !== (endpoint.body !== null))
@@ -344,39 +341,69 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
   const carrier = readType(deps.types, receiverType);
   if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self")
     throw new TypeError("decls: an accessor needs its actual nominal receiver application");
-  const receiver = holding;
   const bound = descriptionBindings(deps, receiverType, carrier, unit);
   if (bound.kind === "refused") return bound;
   return bindNominalEndpoint(input, endpoint, declaration.parent, declaration.tsonic.parent, receiverType, bound.value, "accessor",
     admit, stopped, (request, qualifiedUnit) =>
-      ready({ kind: "qualified", arm: { selection, endpoint, request, receiver, unit: qualifiedUnit } }), ordinal);
+      ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
-function bindStaticPropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
+function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
   unit: UnitRequest, definition: DefId, property: NativePropertySource, operand: Expression<CheckedPhase> | null,
   admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>): Result<AccessorQualification<Marker>> {
   const deps = input.declarations;
   const bindingWork = admit(2);
   if (bindingWork !== null) return stopped(bindingWork);
   const carrier = readType(deps.types, selection.receiver);
-  if (operand === null || !("operand" in selection) || carrier.kind !== "declared" || carrier.facet !== "value"
-    || carrier.arguments.length !== 0 || carrier.extent !== null)
-    throw new TypeError("decls: a static accessor requires its actual checked class qualifier");
-  let stop: TypePublicationStop | null = null;
-  const qualifier = checkedClassQualifierOf(operand, selection.operand.node, carrier.definition,
-    { bindingOf: input.bindingOf, admit: (work, records) => (stop ??= admit(work, records)) === null });
-  if (stop !== null) return stopped(stop);
-  if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
+  if (carrier.kind !== "declared" || carrier.extent !== null)
+    throw new TypeError("decls: a native accessor requires its actual nominal carrier");
+  const placement = property.receiver;
+  let qualifier: CheckedClassQualifier | null = null;
+  let bindings = staticPropertyBindings;
+  if (placement === "static") {
+    if (operand === null || !("operand" in selection) || carrier.facet !== "value" || carrier.arguments.length !== 0)
+      throw new TypeError("decls: a static accessor requires its actual checked class qualifier");
+    let stop: TypePublicationStop | null = null;
+    qualifier = checkedClassQualifierOf(operand, selection.operand.node, carrier.definition,
+      { bindingOf: input.bindingOf, admit: (work, records) => (stop ??= admit(work, records)) === null });
+    if (stop !== null) return stopped(stop);
+    if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
+  } else {
+    const ownerRead = admit(2 + carrier.definition.length);
+    if (ownerRead !== null) return stopped(ownerRead);
+    const { node } = property;
+    const reference = input.declarationSourceOf(carrier.definition);
+    const owner = reference === null ? null : input.nodeOf(reference);
+    if (carrier.facet !== "instance" || node.tsonic.parent !== carrier.definition
+      || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression") || owner.id !== node.parent
+      || owner.tsonic.definition !== carrier.definition)
+      throw new TypeError("decls: a native instance property requires its actual declaring class application");
+    const reserve = admit(1, 5);
+    if (reserve !== null) return stopped(reserve);
+    const parameters = owner.tsonic.parameters;
+    if (parameters.length !== carrier.arguments.length)
+      throw new TypeError("decls: a native instance property must retain its ordered declaring parameters");
+    const supplied = classReceiverBindings(deps, selection.receiver, carrier, position => parameters[position]?.declaration, node.origin, unit);
+    if (supplied.kind === "refused") return supplied;
+    bindings = supplied.value;
+  }
   const opened = property.endpoint(selection.role, unit);
   if (opened.kind === "refused") return opened;
   const endpoint = opened.value;
   if (endpoint.declaration !== definition || endpoint.role !== "api-signature" || endpoint.body !== null)
-    throw new TypeError("decls: a static native accessor must retain its declared endpoint");
+    throw new TypeError("decls: a native accessor must retain its declared endpoint");
   const scopeWork = admit(2 + endpoint.declaration.length);
   if (scopeWork !== null) return stopped(scopeWork);
-  return finishEndpointScope(deps, endpoint, deps.bindingScopeOf(endpoint.declaration), staticPropertyBindings, "accessor", admit, stopped,
-    (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "static", qualifier, unit: qualifiedUnit } }),
-    selection.role === "getter" ? 0 : 1);
+  const scope = deps.bindingScopeOf(endpoint.declaration);
+  const ordinal = selection.role === "getter" ? 0 : 1;
+  if (qualifier !== null) {
+    const applied = qualifier;
+    return finishEndpointScope(deps, endpoint, scope, bindings, "accessor", admit, stopped,
+      (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "static", qualifier: applied, unit: qualifiedUnit } }), ordinal);
+  }
+  if (placement === "static") throw new TypeError("decls: an admitted static accessor must retain its qualifier");
+  return finishEndpointScope(deps, endpoint, scope, bindings, "accessor", admit, stopped,
+    (request, qualifiedUnit) => ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: placement, unit: qualifiedUnit } }), ordinal);
 }
 
 function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marker>, endpoint: HirCallableEndpoint,

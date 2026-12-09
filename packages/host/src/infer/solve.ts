@@ -345,14 +345,16 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
       }
     }
     if (outcome.decision.kind === "member") {
-      if (inventory === null || item.reached.kind !== "member")
-        return ruleDefect("a selected member must retain its completed receiver inventory");
+    if (item.reached.kind !== "member") return ruleDefect("a selected member must retain its actual contribution");
       if (!take(frame, 1)) return exhausted(frame);
       const occurrence = item.reached.constraint.occurrence;
       if (inheritedField !== null && (accessors !== null || outcome.decision.member.location.kind !== "data"))
         return ruleDefect("an inherited field must retain its actual physical storage role");
-      const ready: ReadyMemberSelection = inheritedField !== null ? { occurrence, inventory, inheritedField }
-        : accessors === null ? { occurrence, inventory } : { occurrence, inventory, accessors };
+    if (inventory === null && (accessors?.getter?.qualified.endpoint.body != null || accessors?.setter?.qualified.endpoint.body != null))
+      return ruleDefect("a selected member without a completed receiver inventory must retain its actual bodyless property");
+    const ready: ReadyMemberSelection = accessors !== null ? { occurrence, inventory, accessors }
+      : inventory === null ? ruleDefect("a selected member must retain its completed receiver inventory")
+        : inheritedField === null ? { occurrence, inventory } : { occurrence, inventory, inheritedField };
       memberInventories.push(ready);
       const method = item.reached.method;
       const member = outcome.decision.member;
@@ -1039,7 +1041,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const term = readType(deps.types, constraint.receiver);
         const receiver = term.kind === "open" ? settledType(term) : constraint.receiver;
         if (receiver === undefined || reads.some(value => value.error !== null))
-          return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
+          return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method, nativeProperty: false },
             { typeWork: deps.typeWork, unit });
         const lexical = reachedMethodScope(deps, method, receiver, constraint.bindings,
           (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
@@ -1049,12 +1051,20 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
         }
         const actual = lexical.kind === "checked" ? method : { ...method, bindings: lexical.bindings };
-        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual },
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual, nativeProperty: false },
           { typeWork: deps.typeWork, unit });
       }
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
+      const isNativeProperty = deps.isNativeProperty;
+      if (isNativeProperty !== null && original?.kind === "declared" && constraint.access !== "call"
+        && (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && !reads.some(value => value.error !== null)) {
+        const paid = admitTypePublicationStep(deps.typeWork, 1 + original.declaration.length);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        if (isNativeProperty(original.declaration)) return deps.rules.constraints.member.evaluate({ ...common, constraint, origin,
+          storage: null, checkedRead: null, method: null, nativeProperty: true }, { typeWork: deps.typeWork, unit });
+      }
       const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"
         ? resolved(constraint.receiver) : null;
       const staticField = receiver?.kind === "declared" && receiver.facet === "value" ? deps.staticField(constraint.occurrence) : null;
@@ -1076,7 +1086,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           const read = node.tsonic.value.views.read;
           if (read.kind === "available") checkedRead = read.value;
         }
-        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: bound, checkedRead, method: null },
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: bound, checkedRead, method: null, nativeProperty: false },
           { typeWork: deps.typeWork, unit });
       };
       let boundStorage: BoundMemberStorage | null = null;

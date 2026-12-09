@@ -8,7 +8,7 @@ import type {
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
   StringIterationDecision,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
+import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
@@ -18,7 +18,7 @@ import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator, refuseOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { MemberSuspension } from "./member-pause.js";
-import type { MemberDestination, MemberOwner, MemberPhase, MemberStep, ReachedAccessorGetter } from "./member-pause.js";
+import type { MemberAccessOrigins, MemberDestination, MemberOwner, MemberPhase, MemberStep, ReachedAccessorGetter } from "./member-pause.js";
 
 export function variableOf(deps: RulesDeps, type: TyId, occurrence: NodeRef, group: GroupId | null): number | null {
   const term = readType(deps.types, type);
@@ -464,15 +464,15 @@ function hasDeclaredOrigin(origins: readonly MemberOrigin[], declaration: DefId,
   return false;
 }
 
-function pauseAccessor(owner: MemberOwner, inventory: MemberInventoryEntry,
+function pauseAccessor(owner: MemberOwner, member: MemberAccessOrigins,
   occurrence: NodeRef, operand: NodeRef, receiver: TyId, access: AccessorArmRequest["access"], role: AccessorArmRequest["role"],
   origin: Origin, getter: ReachedAccessorGetter | null,
   destination: Extract<MemberDestination, { readonly kind: "contribution" }>, work: RuleWork): MemberStep {
   const paid = admitTypePublicationStep(work.typeWork, 2, 8);
   if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
-  const origins = role === "getter" ? inventory.readOrigins : inventory.writeOrigins;
-  return MemberSuspension.pause(owner, { kind: "accessor", inventory, getter,
-    request: { occurrence, operand, receiver, access, role, key: inventory.key, origins, origin } }, destination, origin);
+  const origins = role === "getter" ? member.readOrigins : member.writeOrigins;
+  return MemberSuspension.pause(owner, { kind: "accessor", member, getter,
+    request: { occurrence, operand, receiver, access, role, key: member.key, origins, origin } }, destination, origin);
 }
 
 function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<MemberPhase, { readonly kind: "accessor" }>,
@@ -518,7 +518,7 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
     const result = signature.result;
     if (request.access === "read-write") {
       const { occurrence, operand, receiver, access, origin } = request;
-      return pauseAccessor(owner, phase.inventory, occurrence, operand, receiver, access, "setter", origin,
+      return pauseAccessor(owner, phase.member, occurrence, operand, receiver, access, "setter", origin,
         { arm, read: result }, destination, work);
     }
     read = result;
@@ -541,7 +541,7 @@ function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<Memb
     return notDecidedYet("an accessor whose selected value type differs from the actual closed access", request.origin);
   const retained = admitTypePublicationStep(work.typeWork, 4, variable === null ? 10 : 16);
   if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, request.origin, work.unit) };
-  const member: MemberDecision = { key: phase.inventory.key, origins: phase.inventory.origins,
+  const member: MemberDecision = { key: phase.member.key, origins: phase.member.origins,
     selectedDeclarations: getter !== null && setter !== null && primary.declaration !== setter.qualified.endpoint.declaration
       ? [primary.declaration, setter.qualified.endpoint.declaration] : [primary.declaration],
     primary: primary.declaration, bindings: bindings.bindings, read, write, getter: getter?.qualified.endpoint ?? null,
@@ -614,7 +614,7 @@ function answerMember(deps: RulesDeps, owner: MemberOwner, phase: MemberPhase | 
             return callerDefect("an iterator result needs the actual readable declaration of its selected member", origin);
           const retain = admit(4, 8);
           if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
-          if (kind === "accessor") return MemberSuspension.pause(owner, { kind: "accessor", inventory: member, getter: null,
+          if (kind === "accessor") return MemberSuspension.pause(owner, { kind: "accessor", member, getter: null,
             request: { occurrence: input.occurrence, result: input.subject, ordinal: middle, receiver, access: "read", role: "getter",
               key, origins, origin } }, destination, origin);
           return MemberSuspension.pause(owner, { kind: "type", request: { receiver, member: middle, access: "read" },
@@ -763,7 +763,7 @@ function checkedMemberRequest<Access extends MemberTypeAccess>(receiver: TyId, s
 }
 
 function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
-  destination: MemberDestination, work: RuleWork): MemberStep {
+  destination: MemberDestination, nativeProperty: boolean, work: RuleWork): MemberStep {
   const { access, receiver, key, origins, context } = input;
   if (access === "call") return notDecidedYet("a member call decision", context.origin);
   const origin = origins[0];
@@ -772,6 +772,16 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
   const term = readType(deps.types, receiver.type);
   if (term.kind === "open" || term.kind === "error")
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
+  if (nativeProperty) {
+    const operand = receiverEvidence.component;
+    if (term.kind !== "declared" || operand.kind !== "body" || operand.value.body !== context.occurrence.body
+      || destination.kind !== "contribution" || storage !== null)
+      return callerDefect("a selected native property needs its actual checked receiver and contribution", context.origin);
+    const retained = admitTypePublicationStep(work.typeWork, 0, 1);
+    if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, context.origin, work.unit) };
+    return pauseAccessor(owner, { key, origins, readOrigins: origins, writeOrigins: origins }, context.occurrence, operand.value,
+      receiver.type, access, access === "write" ? "setter" : "getter", context.origin, null, destination, work);
+  }
   const field = storage !== null && "field" in storage ? storage.field : undefined;
   const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration
     || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
@@ -833,7 +843,7 @@ export function memberRules(deps: RulesDeps): Pick<RuleTable<MemberSuspension>, 
   readonly scheme: MemberContributionScheme<MemberSuspension>;
 } {
   const owner: MemberOwner = { kind: "member-rules" };
-  return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver, storage, { kind: "member" }, work),
+  return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver, storage, { kind: "member" }, false, work),
     iteratorMember: (input, answer, work) => {
       const paid = admitTypePublicationStep(work.typeWork, 4, 4);
       if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, input.origin, work.unit) };
@@ -891,7 +901,7 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin }, receiver: selected.value,
         key: constraint.key, origins: constraint.origins, access: constraint.access }, receiver.value, input.storage,
       { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
-        checkedRead: input.checkedRead }, work);
+        checkedRead: input.checkedRead }, input.nativeProperty, work);
     },
   };
 }

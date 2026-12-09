@@ -47,6 +47,7 @@ export interface InferDeps<State> extends InferenceInputs {
   readonly rules: RuleTable<State>;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
+  readonly isNativeProperty: ((declaration: DefId) => boolean) | null;
   readonly sourceFields: (body: BodyId) => CheckedSourceObjectFields | null;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly staticField: (occurrence: NodeRef) => CheckedClassStaticField | null;

@@ -33,6 +33,7 @@ function ready(source) {
     .map(item => [item.definition, item]));
   const typeWork = fixtureTypeWork(fixture.types);
   const deps = pipeline.inferDepsOf({ structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf, typeWork,
+    isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => scopes.bindingScopeOf(definition) ?? assert.fail("actual checked scope required"),
     rules: {

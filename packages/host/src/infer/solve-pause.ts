@@ -2,7 +2,7 @@ import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRe
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
-  AppliedIteratorCall, ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, ReadyIteratorCalls, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
+  AppliedIteratorCall, ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberDecision, MemberRuleNeed, PlacedSignature, ProtocolConstraint, ReadyIteratorCalls, ReadyMemberSelection, RecordedCheck, SignaturePlacement, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, NativeResultLocation, SignatureRequest } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 
@@ -51,11 +51,6 @@ export interface Enumerated {
   readonly set: ConstraintSet;
 }
 
-export interface ReadyMemberInventory {
-  readonly occurrence: NodeRef;
-  readonly inventory: MemberInventory;
-}
-
 export interface StorageDependencies {
   readonly conditional: Map<number, number>;
   readonly targets: Set<number>;
@@ -89,7 +84,7 @@ export interface SolveFrame<Deps, Generated> {
   readonly ready: { readonly kind: "contribution" | "variable" | "storage-default"; readonly index: number }[];
   readonly variables: (FinalVariable | undefined)[];
   readonly checks: RecordedCheck[];
-  readonly memberInventories: ReadyMemberInventory[];
+  readonly memberInventories: ReadyMemberSelection[];
   constructionEvidence: Map<BodyId, Map<NodeId, ConstructionEvidence>> | null;
   iteratorEvidence: Map<BodyId, Map<NodeId, ReadyIteratorCalls>> | null;
   nativeMethods: Map<BodyId, Map<NodeId, { readonly member: MemberDecision; placement: PlacedSignature | null }>> | null;

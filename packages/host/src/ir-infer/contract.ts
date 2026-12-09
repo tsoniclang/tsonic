@@ -1176,12 +1176,10 @@ export interface AppliedAccessorSelection {
   readonly setter: AppliedAccessorArm | null;
 }
 
-export type ReadyMemberSelection = {
-  readonly occurrence: NodeRef;
-  readonly inventory: MemberInventory;
-} & ({ readonly accessors?: never; readonly inheritedField?: never }
-  | { readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
-  | { readonly accessors?: never; readonly inheritedField: BindingVector });
+export type ReadyMemberSelection = { readonly occurrence: NodeRef } & (
+  | { readonly inventory: MemberInventory; readonly accessors?: never; readonly inheritedField?: never }
+  | { readonly inventory: MemberInventory | null; readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
+  | { readonly inventory: MemberInventory; readonly accessors?: never; readonly inheritedField: BindingVector });
 
 export type MemberRuleNeed = MemberTypeNeed | { readonly kind: "accessorArm"; readonly request: AccessorArmRequest };
 
@@ -1219,7 +1217,7 @@ export interface MemberContributionScheme<State> {
   readonly enumerate: (input: EnumerationInput<MemberConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
     readonly origin: Origin; readonly storage: BoundMemberStorage | null; readonly checkedRead: TyId | null;
-    readonly method: BoundMethodCallee | null;
+    readonly method: BoundMethodCallee | null; readonly nativeProperty: boolean;
   }, work: RuleWork) =>
     MemberRuleStep<MemberRuleCompletion, State>;
 }

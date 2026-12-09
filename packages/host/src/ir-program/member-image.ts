@@ -105,18 +105,14 @@ export function projectMemberInventory(scan: ProjectionInventory, image: TypeRef
   return copyMemberInventory(scan, value, { kind: "remap", image });
 }
 
-type PreparedMember = {
-  readonly occurrence: NodeRef;
-  readonly inventory: OwnedMemberInventory;
-} & ({ readonly kind: "accessors"; readonly accessors: PhaseProject<AppliedAccessorSelection> }
-  | { readonly kind: "inherited-field"; readonly inheritedField: PhaseProject<BindingVector> });
+type PreparedMember = { readonly occurrence: NodeRef } & (
+  | { readonly kind: "accessors"; readonly inventory: OwnedMemberInventory | null; readonly accessors: PhaseProject<AppliedAccessorSelection> }
+  | { readonly kind: "inherited-field"; readonly inventory: OwnedMemberInventory; readonly inheritedField: PhaseProject<BindingVector> });
 
-type OwnedReadyMember = {
-  readonly occurrence: NodeRef;
-  readonly inventory: OwnedMemberInventory;
-} & ({ readonly accessors?: never; readonly inheritedField?: never }
-  | { readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
-  | { readonly accessors?: never; readonly inheritedField: BindingVector });
+type OwnedReadyMember = { readonly occurrence: NodeRef } & (
+  | { readonly inventory: OwnedMemberInventory; readonly accessors?: never; readonly inheritedField?: never }
+  | { readonly inventory: OwnedMemberInventory | null; readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
+  | { readonly inventory: OwnedMemberInventory; readonly accessors?: never; readonly inheritedField: BindingVector });
 type Inventories = Map<NodeId, PreparedMember | OwnedReadyMember>;
 
 export function prepareSpecializedMembers(scan: ProjectionInventory, values: TirSpecializationMembers): ProjectionResult<Inventories> {
@@ -130,7 +126,8 @@ export function prepareSpecializedMembers(scan: ProjectionInventory, values: Tir
         if (entry.done) throw new TypeError("Specialization needs its actual member evidence rows.");
         const [node, row] = entry.value;
         if (owned.has(node)) throw new TypeError("Specialization needs distinct member evidence rows.");
-        const inventory = copyMemberInventory(scan, row.inventory, { kind: "collect" });
+        const received = row.inventory;
+        const inventory = received === null ? copiedProjection(null) : copyMemberInventory(scan, received, { kind: "collect" });
         if (inventory.kind === "refused") return inventory;
         const original = row.accessors;
         const inherited = row.inheritedField;
@@ -138,6 +135,8 @@ export function prepareSpecializedMembers(scan: ProjectionInventory, values: Tir
           const accessors = prepareAccessorEvidence(scan, original);
           if (accessors.kind === "refused") return accessors;
           owned.set(node, { kind: "accessors", occurrence: row.occurrence, inventory: inventory.value, accessors: accessors.value });
+        } else if (inventory.value === null) {
+          throw new TypeError("A specialized member without a receiver inventory must retain its accessor evidence.");
         } else if (inherited !== undefined) {
           const field = prepareBindingsProjection(scan, inherited);
           if (field.kind === "refused") return field;
@@ -155,20 +154,22 @@ export function finishSpecializedMembers(scan: ProjectionInventory, values: Inve
   ProjectionResult<TirSpecializationMembers> {
   for (const [node, row] of values) {
     const value = row.inventory;
-    const work = inventoryFields(scan, 1 + value.indexes.length + value.calls.length + value.constructs.length + value.constructors.length);
-    if (work !== null) return { kind: "refused", stop: work };
-    value.receiver = image.type(value.receiver);
-    for (const row of value.indexes) row.key = image.type(row.key);
-    for (const [position, signature] of value.calls.entries()) value.calls[position] = image.signature(signature);
-    for (const [position, signature] of value.constructs.entries()) value.constructs[position] = image.signature(signature);
-    for (const row of value.constructors) row.signature = image.signature(row.signature);
-    const stop = orderInventory(scan, value);
-    if (stop !== null) return { kind: "refused", stop };
+    if (value !== null) {
+      const work = inventoryFields(scan, 1 + value.indexes.length + value.calls.length + value.constructs.length + value.constructors.length);
+      if (work !== null) return { kind: "refused", stop: work };
+      value.receiver = image.type(value.receiver);
+      for (const row of value.indexes) row.key = image.type(row.key);
+      for (const [position, signature] of value.calls.entries()) value.calls[position] = image.signature(signature);
+      for (const [position, signature] of value.constructs.entries()) value.constructs[position] = image.signature(signature);
+      for (const row of value.constructors) row.signature = image.signature(row.signature);
+      const stop = orderInventory(scan, value);
+      if (stop !== null) return { kind: "refused", stop };
+    }
     if ("kind" in row) {
       const retain = inventoryRecord(scan, 1);
       if (retain !== null) return { kind: "refused", stop: retain };
       values.set(node, row.kind === "accessors" ? { occurrence: row.occurrence, inventory: value, accessors: row.accessors(image) }
-        : { occurrence: row.occurrence, inventory: value, inheritedField: row.inheritedField(image) });
+        : { occurrence: row.occurrence, inventory: row.inventory, inheritedField: row.inheritedField(image) });
     }
   }
   const ready = (row: PreparedMember | ReadyMemberSelection): ReadyMemberSelection => {

@@ -197,12 +197,14 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       && "nodes" in item.parameters ? item.parameters.nodes.length : null,
       endpoints: item.tsonic !== null && "signatures" in item.tsonic ? item.tsonic.signatures : [], family: source.callableFamilyOf(definition) };
   };
+  const nativePropertyOf = source.nativePropertyOf;
   const inference = inferDepsOf({ rules: { types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
     checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts, nativeResultLocationOf: source.nativeResultLocationOf,
-    nativeFieldHoldingOf: source.nativeFieldHoldingOf });
+    nativeFieldHoldingOf: source.nativeFieldHoldingOf,
+    isNativeProperty: nativePropertyOf === null ? null : declaration => nativePropertyOf(declaration) !== null });
   const grouped = pipelineWiring.infer.groupsOf(inference, [...sources.bodies.keys()].filter(body => !sources.structuralCuts.body(body)));
   if (grouped.kind === "refused") return refusal(grouped);
   type Detected = Extract<ElaborationCause, { readonly kind: "inference" }>;

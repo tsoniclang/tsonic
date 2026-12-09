@@ -16,6 +16,7 @@ export interface InferenceRun extends HirBindingViews {
   readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly nativeResultLocationOf?: InferDeps<never>["nativeResultLocationOf"];
   readonly nativeFieldHoldingOf?: InferDeps<never>["nativeFieldHoldingOf"];
+  readonly isNativeProperty: InferDeps<never>["isNativeProperty"];
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
   readonly rules: RulesDeps;
   readonly hirBody: (body: BodyId) => HirBody;
@@ -60,6 +61,7 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     staticField, readyStaticField: occurrence => statics?.get(occurrence.body)?.get(occurrence.node) ?? null,
     bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,
     nativeFieldHoldingOf: run.nativeFieldHoldingOf ?? null,
+    isNativeProperty: run.isNativeProperty,
     types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
     limits: run.limits, graph: run.graph };
 }

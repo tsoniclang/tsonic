@@ -538,7 +538,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           const ready = memberSelection(instance, body, access.id);
           const carrier = readType(source.types, applied.carrier);
           const self = decision.implementationBindings.selfBindings[0];
-          if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory.receiver !== applied.carrier
+          if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory?.receiver !== applied.carrier
             || self?.kind !== "bound" || self.type !== applied.carrier) return null;
           if (carrier.kind === "array") {
             const element = decision.implementationBindings.classBindings[0];
@@ -676,13 +676,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (proofRead !== null) return proofRead;
       const ready = memberSelection(current, body, at.node);
       const proof = ready?.accessors?.[role];
-      if (ready === null || proof == null || ready.inventory === null || ready.occurrence.body !== at.body || ready.occurrence.node !== at.node) return absent();
+      if (ready === null || proof == null || ready.occurrence.body !== at.body || ready.occurrence.node !== at.node) return absent();
       const arm = chargeWork(account, 7);
       if (arm !== null) return arm;
       const { qualified, origin } = proof;
       const { request, selection, endpoint } = qualified;
       if (selection.role !== role || selection.access !== access || selection.occurrence.body !== at.body || selection.occurrence.node !== at.node
-        || !("operand" in selection) || selection.operand.body !== at.body || selection.operand.node !== original.expression.id || proof.receiver !== ready.inventory.receiver
+        || !("operand" in selection) || selection.operand.body !== at.body || selection.operand.node !== original.expression.id
+        || (ready.inventory === null ? endpoint.body !== null : proof.receiver !== ready.inventory.receiver)
         || (endpoint.role === "api-body" ? endpoint.body === null : endpoint.role !== "api-signature" || endpoint.body !== null)
         || origin.request !== qualified.unit || origin.position.kind !== "result"
         || request.bindings.kind !== "instantiated" || proof.signatureId !== application.signature)
@@ -709,7 +710,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           return absent();
         actual = native[role];
       } else {
-        if (item.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || item.tsonic.definition !== endpoint.declaration
+        if (ready.inventory === null || item.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || item.tsonic.definition !== endpoint.declaration
           || request.ordinal !== 0) return absent();
         actual = item.tsonic.signatures.length === 1 ? item.tsonic.signatures[0] : undefined;
       }
@@ -732,7 +733,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         return { kind: "complete", value: target };
       }
       const typed = node.tsonic;
-      if (!("selection" in typed) || (typed.role !== "assignment-target" && typed.role !== "value") || typed.selection.kind !== "decided"
+      if (ready.inventory === null || !("selection" in typed) || (typed.role !== "assignment-target" && typed.role !== "value") || typed.selection.kind !== "decided"
         || typed.selection.decision[role] !== application || typed.selection.decision.decision.location.kind !== "accessor")
         return absent();
       const result = resolveAccessorDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,

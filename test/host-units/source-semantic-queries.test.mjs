@@ -3083,6 +3083,7 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, 
   const rulesDeps = { types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
+    isNativeProperty: null,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf,
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual checked body"),
@@ -5913,7 +5914,7 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
     return selected;
   });
   assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "lower-mir"
-    && error.cause?.message === "caller defect: a static method qualifier must retain its selected class name and evaluated prefix");
+    && error.cause?.message === "caller defect: a static qualifier must retain its selected class name and evaluated prefix");
   assert.ok(crossed.mock.callCount() > 0);
 });
 
