@@ -219,8 +219,13 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  if ("carrier" in target && (activation !== null || application.api.role !== "api-signature"))
-    return callerDefect("a bound native method retains its actual declared endpoint", origin);
+  if ("carrier" in target) {
+    if (target.kind === "lexical-base") {
+      if (activation === null || application.api.role !== "api-body")
+        return notElaboratedYet("a lexical base call without an implemented base method", origin);
+    } else if (activation !== null || application.api.role !== "api-signature")
+      return callerDefect("a bound native method retains its actual declared endpoint", origin);
+  }
   const forwarding = "qualifier" in target ? target.forwarding : undefined;
   if (forwarding !== undefined && activation === null)
     return callerDefect("a forwarding result requires its selected implementation activation", origin);
@@ -833,16 +838,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const operand = nodes[nodePosition(receiver.occurrence.node)];
           if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
             return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
-          if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
           let holding: ReceiverAccess | null = term.kind === "array" ? "by-reference" : null;
           const native = deps.nativeMethodHoldingOf;
-          if (term.kind === "declared" && decision.kind === "call" && decision.application.api.role === "api-signature" && native !== null) {
+          const lexical = operand.kind === "SuperKeyword";
+          if (lexical && (classReceiver === undefined || term.kind !== "declared"))
+            return notElaboratedYet("a base call without its lexical class receiver", origin);
+          if (!lexical && term.kind === "declared" && decision.kind === "call" && decision.application.api.role === "api-signature" && native !== null) {
             const endpoint = decision.application.api.declaration;
             const authority = admitTypePublicationStep(deps.typeWork, 2 + endpoint.length + term.definition.length);
             if (authority !== null) return refuseTypeConstruction(deps.typeWork, authority, origin, unit);
             holding = native(endpoint, term.definition);
           }
-          (receiverCalls ??= new Map()).set(position, { kind: holding === null ? "virtual" : holding === "in-place" ? "bound-place" : "bound-reference",
+          (receiverCalls ??= new Map()).set(position, { kind: lexical ? "lexical-base" : holding === null ? "virtual" : holding === "in-place" ? "bound-place" : "bound-reference",
             node: operand.id, carrier });
           calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
           continue;
@@ -2768,6 +2775,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           elements: { loc: node.elements.loc, nodes: elements },
           tsonic: { role: "value", construction: { kind: "decided", decision: construction },
             ...valueOf(position, construction.decision.result, node.origin) } };
+        return;
+      }
+      case "SuperKeyword": {
+        if (!building) return;
+        const paid = admitTypePublicationStep(deps.typeWork, 3, 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+        const location = node.parent === null ? null : members[nodePosition(node.parent)]?.member.location;
+        const target = location?.kind === "method" ? receiverCalls?.get(nodePosition(location.call.node)) : null;
+        if (target?.kind !== "lexical-base" || target.node !== node.id || classReceiver === undefined)
+          return notElaboratedYet("super outside its selected base call", node.origin);
+        expressions[position] = { ...header(node), kind: "SuperKeyword", tsonic: { role: "super",
+          ...valueOf(position, classReceiver.storage, node.origin), owner: classReceiver.declaration.owner, base: target.carrier } };
         return;
       }
       case "ThisKeyword": {

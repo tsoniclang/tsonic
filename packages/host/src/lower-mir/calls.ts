@@ -113,6 +113,19 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       || member.primary !== application.callee.decision.api.declaration)
       return callerDefect("a method call must retain its selected member and actual receiver occurrence", node.origin);
     if ("kind" in qualifier) {
+      if (qualifier.kind === "lexical-base") {
+        const subject = callee.expression;
+        const lexical = lowering.body.classReceiver;
+        if (subject.kind !== "SuperKeyword" || subject.tsonic.role !== "super" || lexical === undefined || lowering.receiver === null
+          || subject.tsonic.owner !== lexical.declaration.owner || subject.tsonic.base !== qualifier.carrier
+          || subject.tsonic.type !== lexical.storage || application.callee.activation === null)
+          return callerDefect("a base method call must use the lexical receiver and the selected implementation", node.origin);
+        const place = placeOfLocal(lowering.state, lowering.receiver);
+        if (place === null) return false;
+        pushOperand(lowering, held(place, lexical.storage, siteOf(lowering.body, subject)));
+        lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, boundReceiver: lexical.storage });
+        return scheduleCallArguments(lowering, node, transport, signature, list?.nodes);
+      }
       const holding = lowering.typeOf(qualifier.carrier);
       if (application.callee.activation !== null || application.callee.decision.api.role !== "api-signature"
         || (holding.kind === "array" ? qualifier.kind !== "bound-reference"

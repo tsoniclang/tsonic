@@ -8,7 +8,7 @@ import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
 import { checkedSourceObjectFieldsOf } from "../../packages/host/dist/ir-hir/index.js";
-import { admitTypePublicationStep, instanceKey, readType, sameInstance } from "../../packages/host/dist/ir-types/index.js";
+import { admitTypePublicationStep, executionKey, instanceKey, readType, sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -1490,6 +1490,49 @@ test("a reassigned base formal does not borrow its caller's original implementat
   assert.equal(result.kind, "refused");
   assert.deepEqual(result.diagnostics.map(row => [row.source, row.message]),
     [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
+});
+
+for (const inherited of [false, true]) test(`super selects the base body once while a virtual call inside it retains the derived receiver (inherited: ${inherited})`, async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      read():boolean { return this.value(); }
+      value():boolean { throw false; }
+    }
+    class ${inherited ? "Middle" : "Derived"} extends Base {
+      override read():boolean { return super.read(); }
+      ${inherited ? "} class Derived extends Middle {" : ""}
+      override value():boolean { return true; }
+    }
+    export function run():boolean { return new Derived().read(); }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const declarations = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const [base, readOwner] = declarations;
+  const [baseRead] = base.members.nodes;
+  const [override] = readOwner.members.nodes;
+  const reachedValue = declarations.at(-2).members.nodes.at(-1);
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const selected = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.instance.body === override.tsonic.body);
+  const [call] = selected.mir.blocks.map(block => block.terminator).filter(end => end.kind === "call");
+  assert.equal(call.callee.kind, "direct");
+  assert.equal(call.callee.resolution.activation.body, baseRead.tsonic.body);
+  const receiver = selected.mir.places[call.receiver.place];
+  assert.equal(receiver.base.kind, "local");
+  assert.equal(selected.mir.locals[receiver.base.local].role.kind, "receiver");
+  const dispatch = inventory.dependencies.find(edge => edge.reason === "dispatch" && edge.target.execution?.instance.body === override.tsonic.body);
+  assert.ok(dispatch);
+  const [edge] = inventory.dependencies.filter(row => executionKey(row.dependent) === executionKey(dispatch.target.execution));
+  assert.equal(edge.reason, "call");
+  assert.equal(edge.target.execution.instance.body, baseRead.tsonic.body);
+  assert.ok(edge.target.execution.environment?.receiver);
+  const nested = inventory.dependencies.filter(row => executionKey(row.dependent) === executionKey(edge.target.execution) && row.reason === "dispatch");
+  assert.deepEqual(nested.map(row => row.target.execution.instance.body), [reachedValue.tsonic.body]);
+  const answer = summaries.find(row => row.key.kind === "body" && executionKey(row.key.execution) === executionKey(dispatch.target.execution));
+  assert.deepEqual([answer.returns, answer.unwinds], [true, false]);
 });
 
 test("an authored receiver parameter is not a constructed implementation proof", async () => {

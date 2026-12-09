@@ -755,7 +755,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
     case "Identifier": case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
-    case "NoSubstitutionTemplateLiteral": case "NullKeyword": case "ThisKeyword": return;
+    case "NoSubstitutionTemplateLiteral": case "NullKeyword": case "ThisKeyword": case "SuperKeyword": return;
     default: return notInferredYet(PORT, `a ${node.kind}`, node.origin);
   }
 }
@@ -1276,7 +1276,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (typeof result === "object" && "kind" in result) return result;
     walk.typeOf.set(node.id, result);
   }
-  else if (node.kind === "ThisKeyword") {
+  else if (node.kind === "ThisKeyword" || node.kind === "SuperKeyword") {
     const { deps, group } = walk.generation;
     const paid = admitTypePublicationStep(deps.typeWork);
     if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });

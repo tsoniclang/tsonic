@@ -10,7 +10,7 @@ import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, Placed
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, sameNativeCallableAbi, sameNativeSignatureAbi, signatureRequestKey, viewTypes } from "../ir-types/index.js";
+import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, prepareClassBindings, readSignature, readType, sameNativeCallableAbi, sameNativeSignatureAbi, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { DeclaredParameterTransport } from "../summaries/contract.js";
@@ -544,6 +544,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         : captured.kind !== "call") return null;
       if (activation === null ? decision.api.body !== null : activation.body !== decision.api.body) return null;
       let callKind: "ordinary" | "bound-method" = "ordinary";
+      let baseReceiver: ReachedClass | null = null;
       if (captured.receiver !== null && typedCall !== null && "application" in typedCall.tsonic && typedCall.tsonic.application.kind === "decided") {
         const selected = typedCall.tsonic.application.decision;
         if (!("kind" in selected) && selected.receiver !== null && "kind" in selected.receiver) {
@@ -555,29 +556,47 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
             if (chargeWork(account, 1) !== null) return null;
             access = access.expression;
           }
-          if (typedCall.id !== at.node || selected.callee !== callee || selected.callee.activation !== null
-            || access.kind !== "PropertyAccessExpression" || access.expression.id !== captured.receiver || applied.node !== captured.receiver
-            || decision.api.role !== "api-signature" || decision.api.body !== null) return null;
+          if (typedCall.id !== at.node || selected.callee !== callee || (applied.kind === "lexical-base"
+            ? activation === null || decision.api.role !== "api-body"
+            : activation !== null || decision.api.role !== "api-signature" || decision.api.body !== null)
+            || access.kind !== "PropertyAccessExpression" || access.expression.id !== captured.receiver || applied.node !== captured.receiver) return null;
           const instance = operation.execution.instance;
           if (admitArtifactIdentity(instance.bindings, account) !== null) return null;
           const ready = memberSelection(instance, body, access.id);
           const carrier = readType(source.types, applied.carrier);
-          const self = decision.implementationBindings.selfBindings[0];
-          if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory?.receiver !== applied.carrier
-            || self?.kind !== "bound" || self.type !== applied.carrier) return null;
-          if (carrier.kind === "array") {
-            const element = decision.implementationBindings.classBindings[0];
-            if (applied.kind !== "bound-reference" || element?.kind !== "bound" || element.type !== carrier.element) return null;
+          if (ready?.occurrence.body !== at.body || ready.occurrence.node !== access.id || ready.inventory?.receiver !== applied.carrier) return null;
+          if (applied.kind === "lexical-base") {
+            const lexical = body.classReceiver;
+            if (access.expression.kind !== "SuperKeyword" || lexical === undefined || carrier.kind !== "declared" || carrier.facet !== "instance") return null;
+            baseReceiver = operation.execution.environment?.receiver ?? null;
+            if (baseReceiver === null) {
+              const paid = chargeWork(account, 3 + lexical.declaration.owner.length);
+              if (paid !== null) return null;
+              const term = readType(source.types, lexical.storage);
+              if (term.kind !== "declared" || term.definition !== lexical.declaration.owner || term.facet !== "instance" || term.extent !== null) return null;
+              const bindings = prepareClassBindings(body.lexicalBindings, definition => source.descriptions.get(definition)?.generics
+                ?? fail("A lexical base invocation requires its enclosing class."), (work = 1, records = 0) =>
+                chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records)), fail)(lexical.storage, term.definition, term.arguments);
+              if ("kind" in bindings || chargeResultEntries(account, 1) !== null) return null;
+              baseReceiver = { type: lexical.storage, bindings };
+            }
           } else {
-            const native = source.nativeMethodHoldingOf;
-            if (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null || native === null
-              || self.owner !== carrier.definition || chargeWork(account, 2 + decision.api.declaration.length + carrier.definition.length) !== null
-              || native(decision.api.declaration, carrier.definition) !== (applied.kind === "bound-place" ? "in-place" : "by-reference")) return null;
+            const self = decision.implementationBindings.selfBindings[0];
+            if (self?.kind !== "bound" || self.type !== applied.carrier) return null;
+            if (carrier.kind === "array") {
+              const element = decision.implementationBindings.classBindings[0];
+              if (applied.kind !== "bound-reference" || element?.kind !== "bound" || element.type !== carrier.element) return null;
+            } else {
+              const native = source.nativeMethodHoldingOf;
+              if (carrier.kind !== "declared" || carrier.facet !== "instance" || carrier.extent !== null || native === null
+                || self.owner !== carrier.definition || chargeWork(account, 2 + decision.api.declaration.length + carrier.definition.length) !== null
+                || native(decision.api.declaration, carrier.definition) !== (applied.kind === "bound-place" ? "in-place" : "by-reference")) return null;
+            }
+            callKind = "bound-method";
           }
-          callKind = "bound-method";
         }
       }
-      if (captured.receiver !== null && callKind === "ordinary" && checkedClassCallQualifierOf(at, decision.api.declaration, {
+      if (captured.receiver !== null && baseReceiver === null && callKind === "ordinary" && checkedClassCallQualifierOf(at, decision.api.declaration, {
         nodeOf: sources.nodeOf, bindingOf: source.bindingOf, typeOf: type => readType(source.types, type),
         itemOf: definition => {
           const item = sources.declarationSourceOf(definition);
@@ -652,12 +671,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         }
         return null;
       }
-      if (selection.formals !== null) {
-        const keep = chargeResultEntries(account, 1);
+      if (selection.formals !== null || baseReceiver !== null) {
+        const keep = chargeResultEntries(account, selection.formals === null ? 2 : 1);
         if (keep !== null) return null;
       }
-      const execution: Execution = selection.formals === null ? { instance: activation, provided }
-        : { instance: activation, provided, environment: { receiver: null, formals: selection.formals } };
+      const execution: Execution = selection.formals === null && baseReceiver === null ? { instance: activation, provided }
+        : { instance: activation, provided, environment: { receiver: baseReceiver, formals: selection.formals ?? [] } };
       const stop = admitSummaryIdentity({ kind: "body", execution }, account);
       if (stop !== null) return null;
       return { kind: "body", execution };

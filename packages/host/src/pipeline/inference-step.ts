@@ -166,14 +166,14 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         target = { kind: "ordinary", qualifier };
       } else if (term.kind === "array" || term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
         const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
-        if (operand === null || operand.kind === "SuperKeyword")
-          return fail("A replayed virtual call requires the actual non-super receiver.");
-        if (term.kind === "declared" && api.role === "api-signature" && deps.nativeMethodHoldingOf !== null) {
+        if (operand === null) return fail("A replayed method call requires its checked receiver.");
+        const lexical = operand.kind === "SuperKeyword";
+        if (!lexical && term.kind === "declared" && api.role === "api-signature" && deps.nativeMethodHoldingOf !== null) {
           const authority = chargeWork(account, 2 + api.declaration.length + term.definition.length);
           if (authority !== null) return authority;
           nativeHolding = deps.nativeMethodHoldingOf(api.declaration, term.definition);
         }
-        target = { kind: term.kind === "array" || nativeHolding === "by-reference" ? "bound-reference"
+        target = { kind: lexical ? "lexical-base" : term.kind === "array" || nativeHolding === "by-reference" ? "bound-reference"
           : nativeHolding === "in-place" ? "bound-place" : "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
     } else {

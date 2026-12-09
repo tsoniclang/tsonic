@@ -180,8 +180,7 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 
 export function hasPhysicalReceiver(operation: Call): boolean {
   return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "iterator"
-    || operation.callee.kind === "direct" && operation.callee.resolution.activation === null && operation.receiver !== null
-    || (operation.callee.kind === "body" || operation.callee.kind === "accessor") && operation.receiver !== null;
+    || (operation.callee.kind === "direct" || operation.callee.kind === "body" || operation.callee.kind === "accessor") && operation.receiver !== null;
 }
 
 function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary: TirIndirectCallee["decision"],
@@ -305,7 +304,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
-  let contextual = false;
+  let contextual = callee.kind === "direct" && instance !== null && receiver !== null;
   let signature: Signature | null = null;
   if (callee.kind === "iterator") {
     const read = chargeWork(deps.account, 1);

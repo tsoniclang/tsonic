@@ -100,7 +100,7 @@ export type TirRestPart =
   | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: readonly TyId[] | null };
 
 export interface TirBoundReceiver {
-  readonly kind: "bound-reference" | "bound-place";
+  readonly kind: "bound-reference" | "bound-place" | "lexical-base";
   readonly node: NodeId;
   readonly carrier: TyId;
 }
