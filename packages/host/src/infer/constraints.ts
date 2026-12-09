@@ -2,7 +2,7 @@ import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -401,7 +401,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       const unit = { query: "constraintsOf", key: group.id };
       const setup = admitTypePublicationStep(deps.typeWork, 1 + reference.length, generation.callbackInputs === null ? 4 : 3);
       if (setup !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, setup, body.root.origin, unit) };
-      const formals: ContextualFormalSlot[] = [];
+      const formals: ApplicationClosure["formals"][number][] = [];
       for (const input of context.formals) {
         const paid = admitTypePublicationStep(deps.typeWork, 2, 3);
         if (paid !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, paid, body.root.origin, unit) };
@@ -409,7 +409,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const diagnostic = allocate(walk, { kind: "local", local: input.local, occurrence: refOf(walk, body.root) });
         if (diagnostic !== null) return refused(diagnostic);
         formals.push({ position: input.position, declaration: input.declaration, local: input.local,
-          type: internType(deps.types, { kind: "open", group: group.id, variable }) });
+          type: internType(deps.types, { kind: "open", group: group.id, variable }), binding: input.binding });
       }
       (generation.callbackInputs ??= new Map()).set(reference, { body: reference, captureFree: body.captures.length === 0, formals });
     }

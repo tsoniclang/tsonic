@@ -149,7 +149,13 @@ export interface ContextualFormalSlot {
 export interface ApplicationClosure {
   readonly body: BodyId;
   readonly captureFree: boolean;
-  readonly formals: readonly ContextualFormalSlot[];
+  readonly formals: readonly (ContextualFormalSlot & { readonly binding: CallbackInputBinding | null })[];
+}
+
+export interface CallbackInputBinding {
+  readonly parameter: DefId;
+  readonly type: TyId;
+  readonly arguments: readonly number[];
 }
 
 export interface ApplicationReceiver {

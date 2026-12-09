@@ -1,4 +1,4 @@
-import type { ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
+import type { ApplicationClosure, ApplicationDecision, ApplicationSelection, NominalSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
   NominalViewRequest, ParameterMapping, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes } from "../ir-types/index.js";
@@ -44,6 +44,11 @@ interface PreparedCandidate {
 }
 
 type CallOperands = Omit<CandidateInput, "context" | "candidates">;
+
+function matchesTypeArgument(candidate: CallOfferSelection, signature: Signature, index: number, type: TyId): boolean {
+  const binding = candidate.bindings.methodBindings[index];
+  return binding?.kind === "bound" && binding.parameter === signature.typeParameters[index]?.declaration && binding.type === type;
+}
 
 function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, occurrence: NodeRef,
   origin: Origin, source: CandidateSource, work: RuleWork):
@@ -93,10 +98,9 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
       || candidate.api.role !== "api-body" || candidate.api.body === null || candidate.advertised.signature !== advertised.id
       : candidate.advertised.signature !== original.id || candidate.advertisedSignature !== signature.id))
     return callerDefect("a candidate must retain its actual authoritative declaration and endpoints", origin);
-  if (input.typeArguments.length > original.typeParameters.length || input.typeArguments.some((argument, index) => {
-    const binding = candidate.bindings.methodBindings[index];
-    return binding?.kind !== "bound" || binding.parameter !== original.typeParameters[index]?.declaration || binding.type !== argument.type;
-  })) return callerDefect("an authored type argument must match the original binder's actual selected binding", origin);
+  if (input.typeArguments.length > original.typeParameters.length
+    || input.typeArguments.some((argument, index) => !matchesTypeArgument(candidate, original, index, argument.type)))
+    return callerDefect("an authored type argument must match the original binder's actual selected binding", origin);
   const callee = readType(deps.types, input.callee.type);
   if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
   if (input.kind === "value-call") {
@@ -671,8 +675,26 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
         if (variable === null || target?.kind !== "local" || target.local?.body !== formal.local.body || target.local.local !== formal.local.local
           || variable === callee) return callerDefect("a contextual input contribution must write its own callback formal variable", origin);
         const rows = contextual ??= [];
+        const sources = formal.binding?.arguments;
+        let dependencies: Set<number> | null = null;
+        if (sources !== undefined && sources.length !== 0) {
+          for (let index = 0; index < sources.length; ++index) {
+            const read = admitTypePublicationStep(context.typeWork, 2);
+            if (read !== null) return refuseTypeConstruction(context.typeWork, read, origin, context.unit);
+            const source = sources[index];
+            const operand = source === undefined ? undefined : application.arguments[source];
+            if (source === position || operand?.kind !== "value") return callerDefect("a contextual binder needs its independent source operand", origin);
+            const dependency = variableOf(deps, operand.type, occurrence, input.group);
+            if (dependency === null || dependency === callee || dependencies?.has(dependency)) continue;
+            const reserve = admitTypePublicationStep(context.typeWork, 1, dependencies === null ? 3 : 2);
+            if (reserve !== null) return refuseTypeConstruction(context.typeWork, reserve, origin, context.unit);
+            (dependencies ??= new Set()).add(dependency);
+          }
+        }
+        if (dependencies !== null && callee !== null) dependencies.add(callee);
         rows.push({ key: { node: occurrence, candidate: ordinal, role: { kind: "context-flow", argument: position, parameter: formal.position } },
-          reads: callee === null ? [] : [callee], bounds: [variable], constraint: input.reference });
+          reads: dependencies === null ? callee === null ? [] : [callee] : [...dependencies].sort((left, right) => left - right),
+          bounds: [variable], constraint: input.reference });
         if (rows.length > input.remainingContributions) return { kind: "ok", diagnostics: [], value: rows };
       }
     }
@@ -692,6 +714,17 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
   return { kind: "ok", diagnostics: [], value: contextual };
 }
 
+function callbackParameter(deps: RulesDeps, lexical: Signature, argumentIndex: number, parameterIndex: number, origin: Origin) {
+  const argument = lexical.parameters[argumentIndex];
+  if (argument?.kind !== "required" || argument.passing !== "by-value") return callerDefect("a contextual callback must use its actual native formal", origin);
+  const callback = readType(deps.types, argument.type);
+  const signature = callback.kind === "callable" && callback.calls.length === 1 ? callback.calls[0] : undefined;
+  if (signature === undefined) return callerDefect("a contextual callback must retain its actual nested signature", origin);
+  const parameter = readSignature(deps.types, signature).parameters[parameterIndex];
+  if (parameter?.kind !== "required" || parameter.passing !== "by-value") return callerDefect("the projected callback formal is not applicable", origin);
+  return parameter;
+}
+
 function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin },
   role: Extract<AtomicContribution["key"]["role"], { readonly kind: "context-flow" }>): Result<ContributionOutcome> {
   const { constraint, contribution, origin, typeWork, unit } = input;
@@ -702,7 +735,7 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
   const option = application.arguments[role.argument];
   if (option?.kind !== "value" || option.closure === null)
     return callerDefect("a contextual formal may open only its actual selected callback", origin);
-  let offered: ContextualFormalSlot | undefined;
+  let offered: ApplicationClosure["formals"][number] | undefined;
   for (const formal of option.closure.formals) {
     const paid = pay(1);
     if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
@@ -710,12 +743,12 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
   }
   const ready = input.evidence[0];
   const callee = variableOf(deps, application.callee, occurrence, null);
-  const resolved = callee === null ? ready : input.reads[0];
+  const resolved = callee === null ? ready : input.reads.find(row => row.variable === callee);
   const target = offered === undefined ? null : variableOf(deps, offered.type, occurrence, null);
   if (ready?.value.type !== application.callee || resolved === undefined || offered === undefined || target === null
-    || contribution.bounds.length !== 1 || contribution.bounds[0] !== target || contribution.reads.length !== (callee === null ? 0 : 1)
-    || callee !== null && (contribution.reads[0] !== callee || input.reads[0]?.variable !== callee))
-    return callerDefect("a contextual input needs only its actual callee and own formal slot", origin);
+    || contribution.bounds.length !== 1 || contribution.bounds[0] !== target || contribution.reads.length !== input.reads.length
+    || (offered.binding?.arguments.length ?? 0) === 0 && contribution.reads.length !== (callee === null ? 0 : 1))
+    return callerDefect("a contextual input needs its actual callee, independent inputs and own formal slot", origin);
   const declaration = offered.declaration;
   const retain = pay(3, 7);
   if (retain !== null) return refuseTypeConstruction(typeWork, retain, origin, unit);
@@ -731,21 +764,54 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
   const signatureId = carrier.kind === "callable" && carrier.calls.length === 1 ? carrier.calls[0] : undefined;
   if (signatureId === undefined) return callerDefect("a contextual callback requires its actual callable member", origin);
   const lexical = readSignature(deps.types, signatureId);
-  const argument = lexical.parameters[role.argument];
-  if (argument?.kind !== "required" || argument.passing !== "by-value") return callerDefect("a contextual callback must use its actual native formal", origin);
-  const callback = readType(deps.types, argument.type);
-  const signature = callback.kind === "callable" && callback.calls.length === 1 ? callback.calls[0] : undefined;
-  if (signature === undefined) return callerDefect("a contextual callback must retain its actual nested signature", origin);
-  const parameter = readSignature(deps.types, signature).parameters[role.parameter];
-  if (parameter?.kind !== "required" || parameter.passing !== "by-value") return callerDefect("the projected callback formal is not applicable", origin);
+  const parameter = callbackParameter(deps, lexical, role.argument, role.parameter, origin);
   const scope = pay(1 + lexical.typeParameters.length, 3);
   if (scope !== null) return refuseTypeConstruction(typeWork, scope, origin, unit);
   const support = readLexicalTypeSupport(viewTypes(deps.types), [parameter.type],
     { classParameters: [], methodParameters: lexical.typeParameters.map(row => row.declaration), capturedParameters: [], selfOwners: [] },
     { work: count => pay(count), retain: count => pay(0, count) });
   if (support.kind !== "complete") return refuseTypeConstruction(typeWork, support, origin, unit);
-  if (support.value !== "independent") return notDecidedYet("a contextual callback input without an independently settled native carrier", origin);
-  return complete(parameter.type, null);
+  if (support.value === "independent") return complete(parameter.type, null);
+  if (support.value === "dependent" && application.receiver === null && (offered.binding !== null || application.typeArguments.length === lexical.typeParameters.length)) {
+    const selected = actualCandidate(input.candidates, constraint);
+    if (selected.ordinal !== contribution.key.candidate || selected.api.signature !== lexical.id
+      || selected.declaration !== lexical.declaration || selected.bindings.methodBindings.length !== lexical.typeParameters.length)
+      return callerDefect("a callback context belongs to its selected generic declaration", origin);
+    for (let position = 0; position < application.typeArguments.length; ++position) {
+      const read = pay(3);
+      if (read !== null) return refuseTypeConstruction(typeWork, read, origin, unit);
+      const type = application.typeArguments[position];
+      if (type === undefined || !matchesTypeArgument(selected, lexical, position, type))
+        return callerDefect("a callback context must retain its author's exact type argument", origin);
+    }
+    const placedRead = pay(4);
+    if (placedRead !== null) return refuseTypeConstruction(typeWork, placedRead, origin, unit);
+    const placed = readSignature(deps.types, selected.apiSignature);
+    if (placed.declaration !== lexical.declaration || placed.kind !== "call" || placed.typeParameters.length !== 0)
+      return callerDefect("a callback context must use the placed signature of its own declaration", origin);
+    const contextual = callbackParameter(deps, placed, role.argument, role.parameter, origin).type;
+    const binding = offered.binding;
+    if (binding !== null) {
+      const binder = readType(deps.types, parameter.type);
+      if (binder.kind !== "param" || binder.parameter !== binding.parameter || contextual !== binding.type)
+        return callerDefect("an independently bound callback input belongs to its actual native formal", origin);
+      for (let index = 0; index < binding.arguments.length; ++index) {
+        const read = pay(3 + input.reads.length);
+        if (read !== null) return refuseTypeConstruction(typeWork, read, origin, unit);
+        const position = binding.arguments[index];
+        const operand = position === undefined ? undefined : application.arguments[position];
+        if (operand?.kind !== "value" || position === role.argument) return callerDefect("a contextual binder needs its own independent argument", origin);
+        const dependency = variableOf(deps, operand.type, occurrence, null);
+        const value = dependency === null ? null : input.reads.find(row => row.variable === dependency);
+        if (value === undefined) return callerDefect("a contextual binder needs the final value of its declared read", origin);
+        if (value !== null && value.error !== null) return complete(value.value.type, value.error);
+        if ((value === null ? operand.type : value.value.type) !== contextual)
+          return notDecidedYet("a contextual callback input whose independent operand needs native generic binding", origin);
+      }
+    }
+    return complete(contextual, null);
+  }
+  return notDecidedYet("a contextual callback input without an independently settled native carrier", origin);
 }
 
 type ApplicationEvaluation = ContributionEvaluation<CallConstraint | ConstructConstraint> & { readonly origin: Origin };

@@ -41,6 +41,25 @@ test("an inferred singleton-returning callable can be invoked through a boolean-
   }
 });
 
+test("a generic call settles its callback input from the supplied operand, not the callback's own result", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    function select<T>(callback: (value: T) => T, value: T): T { return callback(value); }
+    export function truth(flag: boolean): boolean { const next = !flag; return select(input => !input, next); }
+    export function text(value: string): string { return select(input => input, value); }
+  `;
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", source, ["truth", "text"]));
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const calls = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block =>
+    block.terminator.kind === "call" && block.terminator.callee.kind === "indirect"));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].instance.body, calls[1].instance.body);
+  assert.notEqual(calls[0].mir.result, calls[1].mir.result);
+  for (const row of calls) assert.equal(row.instance.bindings.bindings.methodBindings[0].type, row.mir.result);
+});
+
 test("native code delivered to one physical formal invokes only the reached capture-free child", async () => {
   const fixture = await loadFrontFixture();
   const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `

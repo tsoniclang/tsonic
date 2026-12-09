@@ -696,7 +696,7 @@ function placeClosure<State>(frame: Frame<State>, reached: Extract<Reached, { re
     const binding = term.kind === "open" && term.group === group.id ? frame.variables[term.variable] : undefined;
     if (variable?.kind !== "local" || variable.local !== input.local || binding === undefined || binding.error !== null)
       return callerDefect(PORT, "a callback placement needs its actual settled formal input");
-    contextual.push({ ...input, type: binding.value.type });
+    contextual.push({ position: input.position, declaration: input.declaration, local: input.local, type: binding.value.type });
   }
   const ordinal = checkedApiBodyOrdinalOf(callable, child.body);
   if (typeof ordinal !== "number") return callerDefect(PORT, "closure placement requires its actual executing endpoint");

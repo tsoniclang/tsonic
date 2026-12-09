@@ -1,7 +1,8 @@
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeRef, TyId } from "../ids/contract.js";
-import type { HirBody } from "../ir-hir/contract.js";
+import type { HirApplication, HirBody, HirCandidate } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf } from "../ir-hir/index.js";
-import type { TypePublicationStop } from "../ir-types/contract.js";
+import type { CallbackInputBinding } from "../ir-infer/contract.js";
+import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { InferenceInputs } from "./contract.js";
 
@@ -10,6 +11,7 @@ export interface ContextualFormal {
   readonly declaration: ItemNodeRef;
   readonly local: LocalRef;
   readonly original: TyId;
+  readonly binding: CallbackInputBinding | null;
 }
 
 export interface CallCallbackContext {
@@ -19,6 +21,51 @@ export interface CallCallbackContext {
   readonly child: BodyId;
   readonly declaration: DefId;
   readonly formals: readonly ContextualFormal[];
+}
+
+function callbackBinding(deps: InferenceInputs, at: NodeRef, call: HirApplication, candidate: HirCandidate,
+  original: Signature, argument: number, formal: TyId): CallbackInputBinding | TypePublicationStop | null {
+  if (call.receiver !== null || original.typeParameters.length === 0 || call.typeArguments.length === original.typeParameters.length) return null;
+  const admit = (work: number, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
+  const entered = admit(3);
+  if (entered !== null) return entered;
+  const term = readType(deps.types, formal);
+  if (term.kind !== "param" || candidate.bindings.kind !== "available") return null;
+  for (let ordinal = 0; ordinal < original.typeParameters.length; ++ordinal) {
+    const read = admit(2 + term.parameter.length);
+    if (read !== null) return read;
+    if (original.typeParameters[ordinal]?.declaration !== term.parameter) continue;
+    const selected = candidate.bindings.value.methodBindings[ordinal];
+    if (selected?.kind !== "bound" || selected.parameter !== term.parameter) return null;
+    if (ordinal < call.typeArguments.length) {
+      if (selected.type !== call.typeArguments[ordinal]) return null;
+      return admit(1, 2) ?? { parameter: term.parameter, type: selected.type, arguments: [] };
+    }
+    let sources: Set<number> | null = null;
+    for (let index = 0; index < candidate.contributions.length; ++index) {
+      const step = admit(2 + term.parameter.length);
+      if (step !== null) return step;
+      const row = candidate.contributions[index];
+      if (row?.parameter !== term.parameter || row.role !== "argument") continue;
+      const fields = admit(7);
+      if (fields !== null) return fields;
+      const root = row.component.root, selector = row.component.path[0];
+      if (row.component.path.length !== 1 || selector?.kind !== "parameter" || selector.signature !== original.id
+        || root.kind !== "item" || original.owner?.kind !== "item" || root.value.owner !== original.owner.value.owner
+        || root.value.node !== original.owner.value.node || selector.index === argument) continue;
+      const source = call.arguments[selector.index];
+      if (source?.kind !== "value" || row.source.kind !== "body" || row.source.value.body !== at.body
+        || row.source.value.node !== source.expression || original.parameters[selector.index]?.type !== formal
+        || row.type.kind !== "available") return null;
+      if (sources?.has(selector.index)) continue;
+      const retain = admit(1, sources === null ? 2 : 1);
+      if (retain !== null) return retain;
+      (sources ??= new Set()).add(selector.index);
+    }
+    if (sources === null) return null;
+    return admit(sources.size, 2 + sources.size) ?? { parameter: term.parameter, type: selected.type, arguments: [...sources] };
+  }
+  return null;
 }
 
 export function callCallbackContext(deps: InferenceInputs, parent: HirBody, child: HirBody):
@@ -121,9 +168,11 @@ export function callCallbackContext(deps: InferenceInputs, parent: HirBody, chil
       || parameterNode.tsonic.declaration.local.body !== child.body || parameterNode.tsonic.declaration.local.local !== parameter.local
       || local === undefined || name?.kind !== "item" || name.value.owner !== parameter.declaration || name.value.node !== parameterNode.id
       || local.checkerSlot.kind !== "available" || local.checkerSlot.value !== checked.type) continue;
+    const binding = callbackBinding(deps, at, selected, candidate, original, argument, required.type);
+    if (binding !== null && "kind" in binding) return binding;
     const retain = admit(2, formals === null ? 3 : 2);
     if (retain !== null) return retain;
-    (formals ??= []).push({ position, declaration: name.value, local: parameterNode.tsonic.declaration.local, original: checked.type });
+    (formals ??= []).push({ position, declaration: name.value, local: parameterNode.tsonic.declaration.local, original: checked.type, binding });
   }
   const end = admit(1, formals === null ? 2 : 1);
   return end ?? { at, source, argument, child: child.body, declaration: definition, formals: formals ?? [] };
