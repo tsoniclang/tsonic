@@ -18,7 +18,7 @@ const readyStatement = node => ({ kind: "ready-statement", node });
 const root = statements => node("SourceFile", 0, { statements: { nodes: statements }, endOfFileToken: node("EndOfFile", 1, { tsonic: null }),
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
-const dependencyDeps = current => ({ account: current, signatureOf: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
+const dependencyDeps = current => ({ account: current, signatureOf: unexpected, allocatedClass: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
   virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, iteratorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };
@@ -32,7 +32,8 @@ test("dependency discovery distinguishes actual callable use from closure format
   const closure = node("FunctionExpression", 2, { modifiers: null, asteriskToken: null, name: null, typeParameters: null,
     parameters: { nodes: [] }, type: null, fullSignature: null,
     body: nested,
-    tsonic: { callable: { definition, template: { body: selected.execution.instance.body } } } });
+    tsonic: { callable: { definition, template: { body: selected.execution.instance.body } },
+      closure: { kind: "decided", decision: { carrier: 0, captures: [], execution: { kind: "pure" } } } } });
   const statement = node("ExpressionStatement", 4, { expression: closure, tsonic: null });
   const formed = dependenciesOf(dependencyDeps(account()), { execution, tir: tir(root([readyStatement(statement)])) });
   assert.deepEqual(formed, { kind: "complete", value: { operations: [key], dependencies: [] } });

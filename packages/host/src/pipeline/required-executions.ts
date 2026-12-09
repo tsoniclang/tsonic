@@ -19,7 +19,7 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
-import { inheritedMethodSlot, type AuthoredMethodSlot } from "./class-method-slot.js";
+import { allocatedInterfaceEntries, inheritedMethodSlot, type AuthoredMethodSlot } from "./class-method-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
 import { readyOperationCut } from "./ready-executions.js";
@@ -299,24 +299,31 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     return known.has(identity) ? null : retainOperation(key, identity);
   };
 
+  const offerEntries = (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null): DataflowStop | null => {
+    const formals = signature.parameters;
+    for (let provided = fixedFormalCount(signature); ; provided -= 1) {
+      const retained = receiver === null ? null : chargeResultEntries(account, 2);
+      if (retained !== null) return retained;
+      const execution: Execution = receiver === null ? { instance, provided } : { instance, provided, environment: { receiver, formals: [] } };
+      const stopped = add({ kind: "body", execution });
+      if (stopped !== null) return stopped;
+      if (provided === 0) break;
+      const formalWork = chargeWork(account, 1);
+      if (formalWork !== null) return formalWork;
+      const formal = formals[provided - 1];
+      if (formal === undefined) return fail("The selected signature has a dense ordinary formal inventory.");
+      if (!formal.acceptsOmission) break;
+    }
+    return null;
+  };
+  const allocatedClass = allocatedInterfaceEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
   for (const body of roots) {
     if (body.bindings.kind !== "instantiated") continue;
     const instance = { body: body.body, bindings: body.bindings };
     const signatureWork = chargeWork(account, 1);
     if (signatureWork !== null) return analysisStop(signatureWork, unit);
-    const signature = readSignature(source.types, body.signature);
-    const formals = signature.parameters;
-    for (let provided = fixedFormalCount(signature); ; provided -= 1) {
-      const execution: Execution = { instance, provided };
-      const stopped = add({ kind: "body", execution });
-      if (stopped !== null) return analysisStop(stopped, unit);
-      if (provided === 0) break;
-      const formalWork = chargeWork(account, 1);
-      if (formalWork !== null) return analysisStop(formalWork, unit);
-      const formal = formals[provided - 1];
-      if (formal === undefined) return fail("The selected signature has a dense ordinary formal inventory.");
-      if (!formal.acceptsOmission) break;
-    }
+    const stopped = offerEntries(instance, readSignature(source.types, body.signature), null);
+    if (stopped !== null) return analysisStop(stopped, unit);
   }
 
   const callableEntriesAt = (at: NodeRef, definition: DefId): readonly SummaryKey[] | null => {
@@ -808,7 +815,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       (receiverCalls ??= new Map()).set(at.node, { callee, target: ready });
       return ready;
     };
-    const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
+    const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt, allocatedClass,
       signatureOf: signature => readSignature(source.types, signature),
       capturesOf: bodyId => sources.bodies.get(bodyId)?.captures ?? null,
       calleeAt: (at, callee, call) => selectCallee(at, callee, "occurrence", call), accessorAt, initializerAt,

@@ -2632,12 +2632,13 @@ function selectMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, decla
 }
 
 function captureAuthoredAnnotation(scope: CaptureScope, node: Node, source: RawNodeRef,
-  selected?: Type, literal: LiteralTupleUse | null = null): RawTypeId | null {
+  selected?: Type, literal: LiteralTupleUse | null = null, implemented = false): RawTypeId | null {
   return rawType(scope, () => {
     const authored = sourceType(scope, { kind: "annotation", node });
     if (scope.meter.refusal !== null) return undefined;
     if (authored === undefined || selected !== undefined && authored.type !== selected || literal !== null && authored.type !== literal.original)
       return throwInvariant(invariant("An authored annotation must agree with its actual checked answer."));
+    if (implemented && (!admit(scope, "edges") || authored.causes.length === 0 && !retainInterfaceReceiver(scope, authored.type))) return undefined;
     return authored;
   }, component(scope, source, null), source, literal, scope.numericLiterals.has(node) ? node : null);
 }
@@ -8003,7 +8004,7 @@ function captureDirectYield(scope: CaptureScope, node: Node, occurrence: RawNode
     form: "value", operand: operand === null ? null : { module: scope.module, node: operand }, mechanism: available(null) }) };
 }
 
-function retainIteratorReceiver(scope: CaptureScope, receiver: Type): boolean {
+function retainInterfaceReceiver(scope: CaptureScope, receiver: Type): boolean {
   const application = readInterfaceApplication(scope, receiver);
   return application === undefined || application !== null && retainInterfaceDescription(scope, application) !== null;
 }
@@ -8014,12 +8015,12 @@ function captureIteratorCall(scope: CaptureScope, root: RawNodeRef, call: Checke
   if (member === null) return null;
   const declaration = iteratorDeclaration(scope, call.declaration);
   if (declaration === null) return null;
-  if (!retainIteratorReceiver(scope, receiver)) return null;
+  if (!retainInterfaceReceiver(scope, receiver)) return null;
   const signature = rawSignature(scope, call.signature, root, "call");
   if (signature === null) return null;
   const lexical = call.declaringApplication;
   if (lexical === null || lexical === receiver) return { member, declaration, signature, declaringApplication: null };
-  if (!retainIteratorReceiver(scope, lexical)) return null;
+  if (!retainInterfaceReceiver(scope, lexical)) return null;
   const position = component(scope, root, { kind: "receiver", signature });
   if (position === null) return null;
   const declaringApplication = rawType(scope, () => withoutTypeCause(lexical), position, null);
@@ -8073,14 +8074,14 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
     if (done.kind === "absent") test = { kind: "absent" };
     else {
       if (!admit(scope, "edges", 2)) return null;
-      if (!retainIteratorReceiver(scope, receiver)) return null;
+      if (!retainInterfaceReceiver(scope, receiver)) return null;
       const member = captureIteratorRead(scope, root, path, done.member);
       if (member === null) return null;
       test = { kind: "read", member, optional: done.optional };
     }
     if (!admit(scope, "edges", 2)) return null;
     const element = arm.value;
-    if (element !== null && done.kind === "absent" && !retainIteratorReceiver(scope, receiver)) return null;
+    if (element !== null && done.kind === "absent" && !retainInterfaceReceiver(scope, receiver)) return null;
     const value = element === null ? null : captureIteratorRead(scope, root, path, element);
     if (element !== null && value === null) return null;
     const row: RawIteratorResultArm = { type, done: test, mayComplete: arm.mayComplete, value };
@@ -8669,7 +8670,14 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         if (!admit(scope, "edges")) break;
         literal = scope.tables.tupleLiteralReads?.get(parent) ?? null;
       }
-      annotation = captureAuthoredAnnotation(scope, node, reference, undefined, literal);
+      let implemented = false;
+      if (heritage) {
+        if (!admit(scope, "edges")) break;
+        const clause = ast.as.AsHeritageClause(parent);
+        if (clause === undefined) return throwInvariant(invariant("An authored heritage operand requires its actual clause."));
+        implemented = ast.syntaxKindName(clause.Token) === "KindImplementsKeyword";
+      }
+      annotation = captureAuthoredAnnotation(scope, node, reference, undefined, literal, implemented);
       if (annotation === null || !admit(scope, "facts")) break;
       annotations.push({ node: reference.node, type: annotation });
     }

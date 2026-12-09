@@ -1,11 +1,11 @@
 import type { ErrorValue, Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { AnalyzeBodyRound, BodyRoundEnvironment } from "../analyses/body/contract.js";
 import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
-import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
+import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { BodyId, DefId, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, ReachedClass, ReachedCode, Signature, SignatureOf } from "../ir-types/contract.js";
 import type { CallExpression, ElementAccessExpression, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
-import type { ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectApplication, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirAccessorApplication, TirBody, TirClassConstruction, TirIndirectApplication, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { AdmittedNativeGuarantee, NativeExportAssociation } from "../libraries/contract.js";
 import type { AppliedIteratorCall, IteratorCallDecision, IteratorReadDecision, ParameterMapping } from "../ir-infer/contract.js";
@@ -55,6 +55,7 @@ export interface DependencyDeps {
   readonly account: DataflowAccount;
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
+  readonly allocatedClass: (construction: TirClassConstruction) => DataflowStop | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee, call: CallExpression<TypedPhase> | null) => SummaryKey | null;
   readonly capturesOf: (body: BodyId) => readonly LocalRef[] | null;
   readonly iteratorAt: (at: NodeRef, loop: ForOfStatement<TypedPhase>, acquire: IteratorCallDecision) => DataflowResult<{

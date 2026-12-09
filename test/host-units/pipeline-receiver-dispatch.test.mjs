@@ -260,6 +260,29 @@ export function run(flag:boolean):boolean { return through(new First(flag)) !== 
   assert.equal(dispatch.terminator.callee.slot.decision.advertised.declaration, view.members.nodes[0].tsonic.definition);
 });
 
+test("an allocated interface implementation retains declaration entries but no artificial invocation", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Reader { read():boolean; spare():boolean; }
+    class Base { spare():boolean {throw false;} }
+    class Chosen extends Base implements Reader { read():boolean {return true;} unrelated():boolean {return false;} }
+    class Peer implements Reader {read():boolean {return false;} spare():boolean {return true;}}
+    export function run():boolean {return new Chosen().read();}
+  `, ["run"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const [,base,chosen,peer] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const selected = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies.filter(row => row.kind === "selected");
+  const spare = base.members.nodes[0].tsonic.body;
+  assert.deepEqual(selected.find(row => row.instance.body === spare)?.mir.entries.map(row => row.provided), [0]);
+  assert.equal(selected.some(row => row.instance.body === chosen.members.nodes[1].tsonic.body), false);
+  assert.equal(selected.some(row => peer.members.nodes.some(member => member.tsonic.body === row.instance.body)), false);
+  assert.equal(inventory.dependencies.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === spare), false);
+});
+
 test("two concrete arguments reach different implementations through one physical interface formal", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `

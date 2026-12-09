@@ -4,10 +4,11 @@ import type { UnitRequest } from "../diag/contract.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { admitBindingIdentity } from "../ir-facts/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import { checkedClassInterfaceSourcesOf } from "../ir-hir/index.js";
 import type { ClassHeritage, ClassHeritageRequest } from "../ir-infer/contract.js";
-import type { TirBody } from "../ir-tir/contract.js";
-import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, MemberInventoryEntry, TypeBinding } from "../ir-types/contract.js";
-import { prepareClassBindings, projectBindingScope, readType } from "../ir-types/index.js";
+import type { TirBody, TirClassConstruction } from "../ir-tir/contract.js";
+import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, MemberInventoryEntry, ReachedClass, Signature, TypeBinding } from "../ir-types/contract.js";
+import { prepareClassBindings, projectBindingScope, readSignature, readType } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
@@ -94,6 +95,117 @@ export function methodBindings(classBindings: BindingVector, sourceMethods: read
 
 export type AuthoredMethodSlot = { readonly kind: "new" }
   | { readonly kind: "override"; readonly definition: DefId; readonly body: BodyInstance };
+
+export function allocatedInterfaceEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
+  heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
+  offer: (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null) => DataflowStop | null,
+  invalid: (message: string) => never): (construction: TirClassConstruction) => DataflowStop | null {
+  const admit: Admit = (work = 1, records = 0) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records));
+  const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
+    ?? invalid("An implemented interface member requires its actual source declaration scope.");
+  return construction => {
+    const fields = admit(2);
+    if (fields !== null) return fields;
+    const receiver = construction.receiver;
+    const declaration = receiver.declaration;
+    const lookup = admit(declaration.owner.length);
+    if (lookup !== null) return lookup;
+    const type = receiver.storage;
+    const node = sources.nodeOf({ kind: "item", value: declaration });
+    if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
+      return invalid("An authored allocation requires its own class declaration.");
+    if (node.heritageClauses === null) return null;
+    const storage = admit(3, 3);
+    if (storage !== null) return storage;
+    const target = construction.decision.target;
+    const bindingsOf = prepareClassBindings(target.inherited[0]?.bindings ?? target.bindings, scopeOf, admit, invalid);
+    const lineage = new Map<DefId, ReachedClass>();
+    let current = type;
+    for (;;) {
+      const header = admit();
+      if (header !== null) return header;
+      const term = readType(source.types, current);
+      if (term.kind !== "declared" || term.facet !== "instance" || term.extent !== null)
+        return invalid("An allocated class hierarchy has concrete instance carriers.");
+      const paid = admit(2 + term.definition.length, 2);
+      if (paid !== null) return paid;
+      if (lineage.has(term.definition)) return invalid("An allocated class hierarchy cannot repeat a declaring class.");
+      const bindings = bindingsOf(current, term.definition, term.arguments);
+      if ("kind" in bindings) return bindings;
+      lineage.set(term.definition, { type: current, bindings });
+      const base = heritageOf({ declaration: term.definition, instance: current, bindings });
+      if (base.kind !== "complete") return base;
+      if (base.value.kind !== "base") break;
+      current = base.value.base;
+    }
+    const reached = lineage.get(node.tsonic.definition);
+    if (reached === undefined || reached.type !== type)
+      return invalid("The allocated class must own its instantiated declaration and member inventory.");
+    for (const definition of lineage.keys()) {
+      const read = admit(2 + definition.length);
+      if (read !== null) return read;
+      const at = sources.declarationSourceOf(definition);
+      const klass = at === null ? null : sources.nodeOf(at);
+      if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression")
+        return invalid("The implemented interface clause belongs to its original declaring class.");
+      const scan = checkedClassInterfaceSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
+        visit(_clause, operand) {
+          const field = admit(2);
+          if (field !== null) return field;
+          const phase = operand.tsonic;
+          if (phase.role !== "heritage" || phase.type.kind !== "available") return null;
+          const term = readType(source.types, phase.type.value);
+          const declaration = term.kind === "declared" ? term.definition : term.kind === "merged-interface" ? term.definitions[0] : undefined;
+          if (declaration === undefined) return null;
+          const key = admit(1 + declaration.length);
+          if (key !== null) return key;
+          const inventory = source.interfaceDescriptionOf(declaration)?.recipe.inventory(unit);
+          if (inventory === undefined) return null;
+          if (inventory.kind === "refused") return inventory;
+          for (let index = 0; index < inventory.value.members.length; index += 1) {
+            const read = admit();
+            if (read !== null) return read;
+            const slot = inventory.value.members[index];
+            if (slot === undefined) return invalid("An implemented interface has dense member headers.");
+            const paid = admit(1 + node.tsonic.definition.length);
+            if (paid !== null) return paid;
+            const concrete = source.classDescriptionOf(node.tsonic.definition, "instance");
+            if (concrete === null) return invalid("An implemented member requires its class declaration recipe.");
+            const actual = concrete.recipe.header(unit, slot.key);
+            if (actual.kind === "refused") return actual;
+            const member = actual.value;
+            if (member === null) continue;
+            const retain = (header: MemberInventoryEntry, role: ClassDispatchRole): DataflowStop | null => {
+              const selected = memberImplementation(sources, header, role, admit, invalid);
+              if (selected.kind !== "complete") return selected;
+              if (selected.value === null || selected.value.endpoint.body === null) return null;
+              const { owner, endpoint } = selected.value;
+              const read = admit(3 + owner.length + endpoint.declaration.length);
+              if (read !== null) return read;
+              const applied = lineage.get(owner);
+              if (applied === undefined) return invalid("An implemented member belongs to the actual allocated class hierarchy.");
+              const scope = scopeOf(endpoint.declaration);
+              if (scope.methodParameters.length !== 0) return null;
+              const exact = methodBindings(applied.bindings, [], scope, admit);
+              if (exact.kind !== "complete") return exact;
+              if (exact.value === null) return invalid("An implemented interface member needs its own declaring bindings.");
+              const bounds = admit(1, 2);
+              if (bounds !== null) return bounds;
+              return offer({ body: selected.value.endpoint.body, bindings: { kind: "instantiated", bindings: exact.value } },
+                readSignature(source.types, endpoint.signature), applied.type === type ? null : reached);
+            };
+            const stop = member.kind === "method" && slot.kind === "method" ? retain(member, "method")
+              : member.kind === "accessor" && slot.kind !== "method"
+                ? (slot.readOrigins.length !== 0 ? retain(member, "getter") : null) ?? (slot.writeOrigins.length !== 0 ? retain(member, "setter") : null) : null;
+            if (stop !== null) return stop;
+          }
+          return null;
+        } });
+      if (scan !== null) return scan;
+    }
+    return null;
+  };
+}
 
 export function inheritedMethodSlot(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, body: TirBody, classOwner: DefId,
   unit: UnitRequest, heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,

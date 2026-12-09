@@ -2060,7 +2060,7 @@ test("a callable inventory does not fetch the next native signature before its e
       navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   };
   primeCaptureReader(run, deps.navigationCapture.maximumCapturedEdgesPerModule, stop);
-  const secondRowEdge = 162;
+  const secondRowEdge = 166;
   for (let cap = 0; cap < secondRowEdge; cap += 1) {
     const result = run(cap);
     assert.equal(result.kind, "refused", String(cap));
@@ -2115,7 +2115,7 @@ test("type-form classification does not fetch the next native declaration before
       navigationCapture: { ...deps.navigationCapture, maximumCapturedEdgesPerModule } }, observed, module);
   };
   primeCaptureReader(run, deps.navigationCapture.maximumCapturedEdgesPerModule, stop);
-  const secondRowEdge = 158;
+  const secondRowEdge = 162;
   for (let cap = 0; cap < secondRowEdge; cap += 1) {
     const result = run(cap);
     assert.equal(result.kind, "refused", String(cap));

@@ -165,6 +165,10 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     const receiver = chargeWork(account, 1);
     if (receiver !== null) return receiver;
     const allocation = value.decision.execution.kind === "allocation";
+    if (allocation) {
+      const stop = deps.allocatedClass(value);
+      if (stop !== null) return stop;
+    }
     let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.environment?.receiver ?? undefined;
     const reachedType = reachedClass?.type ?? value.receiver.storage;
     for (let position = 0; position < value.steps.length; position += 1) {
