@@ -6089,8 +6089,14 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   checkFormalFieldRequirements(effects, 7, 1);
   const { configurationCost } = await import("./fixtures/configuration-cost.mjs");
   const { work: configurationWork, entries: configurationRecords } = configurationCost(input);
-  const iterationSelectionWork = 2 + input.snapshot.nativeFacts.arrayIteration.length + input.snapshot.nativeFacts.stringIteration.length;
-  assert.deepEqual([configurationWork, configurationRecords], [1003 + iterationSelectionWork, 100]);
+  const { arrayIteration, stringIteration, integerDivision } = input.snapshot.nativeFacts;
+  const iterationSelectionWork = 2 + arrayIteration.length + stringIteration.length;
+  const divisionSelectionWork = 2 + integerDivision.reduce((work, row) => work + 6
+    + row.carrier.length + row.zero.length + row.signedOverflow.length
+    + (row.operator === "/" ? row.rounding.length : row.sign.length), 0);
+  const divisionSelectionRecords = 1 + 2 * integerDivision.length;
+  assert.deepEqual([configurationWork, configurationRecords],
+    [884 + iterationSelectionWork + divisionSelectionWork, 81 + divisionSelectionRecords]);
   const maximumWork = 27084 + configurationWork;
   const maximumRecords = 5905 + configurationRecords;
   const result = bounded(maximumWork, maximumRecords);
