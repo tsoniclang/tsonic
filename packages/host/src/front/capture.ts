@@ -4473,7 +4473,11 @@ function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: No
   const source = scope.syntaxOf(node);
   if (source === undefined || source.parent === null) return false;
   const parent = scope.syntaxOf(source.parent);
-  return source.kind === "Parameter" ? parent?.kind === "Constructor" : parent?.kind === "Parameter" && parent.type === source;
+  if (source.kind === "Parameter") return parent?.kind === "Constructor";
+  return (parent?.kind === "Parameter" || parent?.kind === "VariableDeclaration" || parent?.kind === "PropertyDeclaration"
+    || parent?.kind === "PropertySignature" || parent?.kind === "FunctionDeclaration" || parent?.kind === "MethodDeclaration"
+    || parent?.kind === "MethodSignature" || parent?.kind === "GetAccessor" || parent?.kind === "TypeAliasDeclaration")
+    && parent.type === source;
 }
 
 function capturedPointerType(scope: CaptureScope, node: Node): RawFact<RawPointerType | null> | null {

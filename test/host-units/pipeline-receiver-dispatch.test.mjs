@@ -1455,7 +1455,7 @@ test("private virtual demand rejects a crossed argument occurrence before offeri
   assert.equal(reached, true);
 });
 
-test("a base formal dispatches fresh and saved objects to their actual implementation", async () => {
+for (const localView of [false, true]) test(`a base formal dispatches fresh and saved objects to their actual implementation (stored base view: ${localView})`, async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `
     class Base { read():boolean { return false; } }
@@ -1464,7 +1464,8 @@ test("a base formal dispatches fresh and saved objects to their actual implement
     function through(value:Base):boolean { return value.read(); }
     export function run():boolean {
       const saved = new Derived();
-      return through(saved) && !through(new Inherited());
+      ${localView ? "const view:Base=saved; const same=view; const observed=same.read();" : ""}
+      return ${localView ? "observed && through(same)" : "through(saved)"} && !through(new Inherited());
     }
   `, ["run"]);
   const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
@@ -1475,6 +1476,13 @@ test("a base formal dispatches fresh and saved objects to their actual implement
   const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
   assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
   const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body);
+  if (localView) {
+    const run = chapter.tree.statements.nodes[4];
+    const observed = run.body.statements.nodes[3].declarationList.declarations.nodes[0];
+    const calls = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === observed.tsonic.initializer);
+    assert.deepEqual(calls.map(edge => [edge.at.node, edge.target.execution.instance.body]),
+      [[observed.initializer.id, derived.members.nodes[0].tsonic.body]]);
+  }
   assert.deepEqual(edges.map(edge => [edge.dependent.environment.formals[0].reached.bindings.selfBindings.at(-1).owner,
     edge.target.execution.instance.body]).sort(), [
     [derived.tsonic.definition, derived.members.nodes[0].tsonic.body], [inherited.tsonic.definition, base.members.nodes[0].tsonic.body],

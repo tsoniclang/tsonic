@@ -61,14 +61,14 @@ export interface RequiredExecutions {
 
 export type RequiredBody = Result<TirBody> | ElaborationNoResult;
 
-type ConvertedArgument = Extract<ParameterMapping, { readonly kind: "converted-argument" }>;
-type FormalInputRead = (at: NodeId, mapping: ConvertedArgument) => DataflowResult<ReachedInput | null>;
+type FormalArgument = Extract<ParameterMapping, { readonly kind: "argument" | "converted-argument" }>;
+type FormalInputRead = (at: NodeId, mapping: FormalArgument) => DataflowResult<ReachedInput | null>;
 interface RequiredProvided {
   readonly count: number;
   readonly formals: readonly ReachedFormal[] | null;
 }
 
-function providedAt(account: DataflowAccount, captured: HirApplication, decision: ApplicationDecision,
+function providedAt(account: DataflowAccount, types: SourceBarrier["types"], captured: HirApplication, decision: ApplicationDecision,
   signature: Signature, formalInput: FormalInputRead | null,
   virtual?: { readonly arguments: readonly TirArgument[]; readonly bindings: ArtifactBindings }): RequiredProvided | DataflowStop | null {
   let provided = 0;
@@ -159,8 +159,15 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;
-      if (formalInput !== null && mapping.kind === "converted-argument"
-        && (mapping.conversion.kind === "nominal-reference-view" || mapping.conversion.kind === "callable")) {
+      let classInput = false;
+      if (formalInput !== null && mapping.kind === "argument" && mapping.passing === "by-value" && formal !== undefined) {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        const term = readType(types, formal.type);
+        classInput = term.kind === "declared" && term.facet === "instance" && term.extent === null;
+      }
+      if (formalInput !== null && (mapping.kind === "argument" && classInput || mapping.kind === "converted-argument"
+        && (mapping.conversion.kind === "nominal-reference-view" || mapping.conversion.kind === "callable"))) {
         const selected = formalInput(original.expression, mapping);
         if (selected.kind !== "complete") return selected;
         if (selected.value !== null) {
@@ -482,19 +489,21 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const actual = arguments_.nodes[mapping.argument];
       const sourceNode = sources.nodeOf({ kind: "body", value: { body: at.body, node } });
       const transported = application.arguments[mapping.parameter];
+      const formal = signature.parameters[mapping.parameter];
       if (actual?.id !== node || sourceNode?.id !== node || transported?.kind !== "provided"
         || transported.parameter !== mapping.parameter || transported.expression !== node
-        || signature.parameters[mapping.parameter]?.type !== mapping.conversion.to)
+        || formal === undefined || mapping.kind === "converted-argument" && formal.type !== mapping.conversion.to)
         return fail("A contextual argument retains its actual checked, typed and formal positions.");
       const sourceArgument = original.arguments?.nodes[mapping.argument];
       if (sourceArgument === undefined || sourceArgument !== sourceNode)
         return fail("A contextual argument belongs to the actual authored argument slot.");
-      const conversion = mapping.conversion;
-      if (conversion.kind === "nominal-reference-view") {
-        const selected = constructedFormalClass(source, sources, account, dispatchQueries.readyBodyOf, body, sourceArgument, actual, conversion.from);
+      if (mapping.kind === "argument" || mapping.conversion.kind === "nominal-reference-view") {
+        const selected = constructedFormalClass(source, sources, account, dispatchQueries.readyBodyOf, body, sourceArgument, actual,
+          mapping.kind === "argument" ? formal.type : mapping.conversion.from);
         return selected.kind !== "complete" ? selected : { kind: "complete", value: selected.value === null ? null
           : { kind: "class", reached: selected.value } };
       }
+      const conversion = mapping.conversion;
       const admitted = chargeWork(account, 4);
       if (admitted !== null) return admitted;
       if (conversion.kind !== "callable") return fail("A native callable argument requires its selected callable view.");
@@ -633,7 +642,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
       const select = original.kind !== "CallExpression" || typedCall === null || activation === null ? null
         : formalInputAt(at, original, typedCall, callee, signature);
-      const selection = providedAt(account, captured, decision, signature, select);
+      const selection = providedAt(account, source.types, captured, decision, signature, select);
       if (selection === null || "kind" in selection) return null;
       const provided = selection.count;
       if (activation === null) {
@@ -846,7 +855,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const arguments_ = application.arguments;
         if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
           return fail("A virtual entry requires its actual placed fixed-argument transport.");
-        const provided = providedAt(account, authored, decision, signature, (node, mapping) => {
+        const provided = providedAt(account, source.types, authored, decision, signature, (node, mapping) => {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
           const original = sources.nodeOf({ kind: "body", value: at });
@@ -882,7 +891,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const abi = sameNativeSignatureAbi(child, selected, amount => chargeWork(account, amount));
         if (typeof abi !== "boolean") return abi;
         if (!abi) return fail("A reached native code call retains the actual closure ABI.");
-        const provided = providedAt(account, checked, decision, selected, null, { arguments: application.arguments, bindings: code.instance.bindings });
+        const provided = providedAt(account, source.types, checked, decision, selected, null, { arguments: application.arguments, bindings: code.instance.bindings });
         if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
           return fail("A reached native code call supplies its actual fixed argument list.");
         if ("kind" in provided) return provided;

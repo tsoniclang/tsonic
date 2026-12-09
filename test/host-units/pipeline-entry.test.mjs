@@ -412,7 +412,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   assert.equal(result.value.modules.every(row => !Object.hasOwn(row, "callableFamilies")), true);
   checkFormalFieldRequirements(summaries, 3, 0);
   const capture = configurationCost(input);
-  const exactWork = 25561 + capture.work;
+  const scalarFormalReads = 2 * externalEntries.length;
+  const exactWork = 25561 + scalarFormalReads + capture.work;
   const exactRecords = 6421 + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [

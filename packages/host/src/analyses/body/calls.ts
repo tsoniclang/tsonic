@@ -304,7 +304,6 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
-  let contextual = callee.kind === "direct" && instance !== null && receiver !== null;
   let signature: Signature | null = null;
   if (callee.kind === "iterator") {
     const read = chargeWork(deps.account, 1);
@@ -391,8 +390,6 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     } else if (argument.passing !== "by-value") {
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
     }
-    contextual ||= callee.kind === "direct" && selected?.kind === "converted-argument"
-      && (selected.conversion.kind === "nominal-reference-view" || selected.conversion.kind === "callable");
     provided += 1;
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
@@ -445,7 +442,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   else if (instance !== null) {
     const entry = { instance, provided };
-    const placement = contextual ? deps.entryPlacementAt(operation.tir, entry) : null;
+    const placement = callee.kind === "direct" ? deps.entryPlacementAt(operation.tir, entry) : null;
     if (placement !== null && placement.kind !== "complete") return placement;
     key = { kind: "body", execution: placement?.value ?? entry };
   }
