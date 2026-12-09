@@ -11,7 +11,7 @@ import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } fro
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
 import type { BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
-import { memberImplementation, methodBindings } from "./class-method-slot.js";
+import { memberImplementation, methodBindings } from "./class-member-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 

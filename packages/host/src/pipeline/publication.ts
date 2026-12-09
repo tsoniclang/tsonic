@@ -110,8 +110,8 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
             layoutValues = projected.value;
           }
         }
-        const inheritedMethod = tir.classReceiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMethod;
-        published.push({ kind: "selected", instance, tir, mir, layoutValues, ...(inheritedMethod === undefined ? {} : { inheritedMethod }) });
+        const inheritedMember = tir.classReceiver === undefined ? undefined : typed.required.entriesByInstance.get(identity)?.inheritedMember;
+        published.push({ kind: "selected", instance, tir, mir, layoutValues, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
       }
       const placed = typed.placedSignatureByKey(identity);
       if (placed === null) return fail("Each published TIR body needs its actual placed signature answer.");

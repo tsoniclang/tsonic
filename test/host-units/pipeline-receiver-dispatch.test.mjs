@@ -1506,7 +1506,7 @@ for (const route of ["base formal", "direct override"]) test(`a concrete virtual
   const selected = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies.filter(row => row.kind === "selected");
   const [slot, unused] = base.members.nodes;
   const override = derived.members.nodes[0].tsonic.body;
-  assert.equal(selected.find(row => row.instance.body === override)?.inheritedMethod, slot.tsonic.definition);
+  assert.equal(selected.find(row => row.instance.body === override)?.inheritedMember, slot.tsonic.definition);
   assert.deepEqual(selected.find(row => row.instance.body === slot.tsonic.body)?.mir.entries.map(row => row.provided), [0]);
   assert.equal(selected.some(row => row.instance.body === unused.tsonic.body), false);
   const calls = inventory.dependencies.filter(edge => edge.dependent.instance.body === caller.tsonic.body);

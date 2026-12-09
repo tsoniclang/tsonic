@@ -567,6 +567,11 @@ test("a base lexical call selects the overriding accessor for its actually const
   assert.equal(reached?.target.kind, "body");
   assert.equal(types.sameInstance(reached.target.execution.instance, override.instance), true);
   assert.equal(reached.target.execution.provided, 0);
+  const advertised = selected.find(row => row.tir.owner === transfer.callee.endpoint.declaration);
+  assert.equal(advertised?.instance.body, transfer.callee.endpoint.body);
+  assert.equal(override.inheritedMember, advertised.tir.owner);
+  assert.equal(dependencies.some(row => row.reason === "getter" && row.target.kind === "body" &&
+    types.sameInstance(row.target.execution.instance, advertised.instance)), false);
 });
 
 test("a directly inherited method uses the reached subclass for its lexical accessor", () => {

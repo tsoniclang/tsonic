@@ -93,7 +93,7 @@ export function methodBindings(classBindings: BindingVector, sourceMethods: read
   return exact;
 }
 
-export type AuthoredMethodSlot = { readonly kind: "new" }
+export type AuthoredMemberSlot = { readonly kind: "new" }
   | { readonly kind: "override"; readonly definition: DefId; readonly body: BodyInstance };
 
 export function classInterfaceEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
@@ -225,9 +225,9 @@ export function classInterfaceEntries(source: SourceBarrier, sources: CheckedSou
   };
 }
 
-export function inheritedMethodSlot(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, body: TirBody, classOwner: DefId,
+export function inheritedMemberSlot(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, body: TirBody, classOwner: DefId,
   unit: UnitRequest, heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
-  invalid: (message: string) => never): DataflowResult<AuthoredMethodSlot | null> {
+  invalid: (message: string) => never): DataflowResult<AuthoredMemberSlot | null> {
   const missing: DataflowResult<null> = { kind: "complete", value: null };
   const receiver = body.classReceiver;
   if (receiver === undefined) return missing;
@@ -235,9 +235,12 @@ export function inheritedMethodSlot(source: SourceBarrier, sources: CheckedSourc
   const start = admit(2 + body.owner.length + classOwner.length);
   if (start !== null) return start;
   const site = sources.declarationSourceOf(body.owner);
-  const method = site === null ? null : sources.nodeOf(site);
-  if (method?.kind !== "MethodDeclaration" || method.tsonic.body !== body.body || method.tsonic.parent !== classOwner)
+  const member = site === null ? null : sources.nodeOf(site);
+  if (member?.kind !== "MethodDeclaration" && member?.kind !== "GetAccessor" && member?.kind !== "SetAccessor"
+    || member.tsonic.body !== body.body || member.tsonic.parent !== classOwner)
     return missing;
+  const role = member.kind === "MethodDeclaration" ? "method" : member.kind === "GetAccessor" ? "getter" : "setter";
+  const family = role === "method" ? "method" : "accessor";
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An inherited method slot belongs to an admitted class or method declaration.");
   const classBindings = prepareClassBindings(body.lexicalBindings, scopeOf, admit, invalid);
@@ -282,17 +285,17 @@ export function inheritedMethodSlot(source: SourceBarrier, sources: CheckedSourc
     const own = source.classDescriptionOf(term.definition, "instance");
     const base = source.classDescriptionOf(next.definition, "instance");
     if (own === null || base === null) return missing;
-    const header = own.recipe.header(unit, { access: "read", read: body.owner });
+    const header = own.recipe.header(unit, role === "setter" ? { access: "write", write: body.owner } : { access: "read", read: body.owner });
     if (header.kind === "refused") return header;
-    if (header.value?.kind !== "method") return missing;
+    if (header.value?.kind !== family) return missing;
     const previous = base.recipe.header(unit, header.value.key);
     if (previous.kind === "refused") return previous;
     if (previous.value === null) {
       const retained = admit(0, 1);
       return retained ?? { kind: "complete", value: { kind: "new" } };
     }
-    if (previous.value.kind !== "method" || previous.value.optional) return missing;
-    const implementation = memberImplementation(sources, previous.value, "method", admit, invalid);
+    if (previous.value.kind !== family || previous.value.optional) return missing;
+    const implementation = memberImplementation(sources, previous.value, role, admit, invalid);
     if (implementation.kind !== "complete") return implementation;
     selected = implementation.value;
     if (selected === null) return missing;
