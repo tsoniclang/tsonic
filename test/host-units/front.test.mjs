@@ -1048,6 +1048,12 @@ test("one qualified factory can issue distinct providers without losing either d
   assert.throws(() => front.createCheckerExtensions([group, group]), /a registration was given twice/u);
   assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [] }]), /actual outputs/u);
   assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [outputs[0], { kind: "semantics-module" }] }]), /declared kind/u);
+  const extension = { kind: "compiler-extension", value: { identity: { id: "test.writer", version: "1.0.0" },
+    initialize() { assert.fail("An extension with a foreign declaration reader ran."); } } };
+  for (const reader of ["nominalHoldingOf", "resultLocationOf"]) {
+    const output = { ...extension, get [reader]() { assert.fail("A declaration reader was opened on an ordinary extension."); } };
+    assert.throws(() => front.createCheckerExtensions([{ reference: registration, outputs: [output] }]), /only a declaration provider/u);
+  }
 });
 
 test("provenance that is not a loaded declaration-provider registration is an invariant failure, never a guess: a provider that only a compiler extension registered, and a registering package the snapshot does not hold", () => {

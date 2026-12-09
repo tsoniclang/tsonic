@@ -375,14 +375,23 @@ test("HIR named headers require the matching same-Phase syntax owner", async () 
   }
 });
 
-const sdkContract = 'import type { CompilerExtension, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts";\nexport type CheckerExtensions = object & { readonly identityKind: "checker-extensions" };\nexport type CheckerExtensionValue = { readonly kind: "compiler-extension"; readonly value: CompilerExtension } | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider } | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };\nexport type ExtensionOf = (table: CheckerExtensions, reference: number) => CheckerExtensionValue;';
+const checkerBrand = 'export type CheckerExtensions = object & { readonly identityKind: "checker-extensions" };';
+const sdkContract = `import type { CompilerExtension, SourceDeclarationProvider, SourceSemanticsModule } from "@tsonic/tsts";
+import type { NativeNominalHoldingOf, NativeResultLocationOf } from "../snapshot/contract.js";
+export type CheckerOutput = { readonly kind: "compiler-extension"; readonly value: CompilerExtension }
+  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider;
+      readonly nominalHoldingOf?: NativeNominalHoldingOf; readonly resultLocationOf?: NativeResultLocationOf }
+  | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };
+export interface CheckerRegistration { readonly reference: number; readonly outputs: readonly CheckerOutput[]; }`;
 
-test("front uses actual pinned SDK declarations and the sole closed ExtensionOf contract value port", async () => {
+test("front uses actual pinned SDK declarations and the closed checker registration input", async () => {
   const contract = path("front");
   const entry = path("front", "capture.ts");
+  const snapshot = path("snapshot");
   await fixture([[contract, sdkContract],
+    [snapshot, "export type NativeNominalHoldingOf = (value: number) => number; export type NativeResultLocationOf = (value: number) => number;"],
     [entry, 'import type { Type } from "@tsonic/tsts"; export function flags(deps: { readonly type: Type }, input: number): number { return deps.type.flags + input; }']], async ({ root, deps }) => {
-    const report = await compileIsolated(deps, module("front"), { root, sourceFiles: [contract, entry], interfaceSources: [], declarationSources: [], outputDirectory: ".temp/isolation" });
+    const report = await compileIsolated(deps, module("front"), { root, sourceFiles: [contract, entry], interfaceSources: [snapshot], declarationSources: [snapshot], outputDirectory: ".temp/isolation" });
     assert.equal(report.status, "passed", label(report));
     assert.equal(report.loadedInventory.some(file => file.includes("/packages/tsts/dist/")), true);
   });
@@ -391,7 +400,7 @@ test("front uses actual pinned SDK declarations and the sole closed ExtensionOf 
 test("real pipeline isolation emits only permitted component query types and the identical front brand", async () => {
   const contract = path("pipeline");
   const entry = path("pipeline", "index.ts");
-  await fixture([[path("front"), sdkContract], [path("infer"), 'export type Infer = (deps: { readonly bias: number }, input: number) => number;'],
+  await fixture([[path("front"), checkerBrand], [path("infer"), 'export type Infer = (deps: { readonly bias: number }, input: number) => number;'],
     [contract, 'import type { CheckerExtensions } from "../front/contract.js";\nexport type { CheckerExtensions } from "../front/contract.js";\nimport type { Infer } from "../infer/contract.js";\nexport interface Input { readonly extensions: CheckerExtensions; readonly infer: Infer; readonly value: number; }\nexport type Run = (input: Input) => number;'],
     [entry, 'import type { Run } from "./contract.js"; export const run: Run = input => input.infer({ bias: 1 }, input.value);']], async ({ root, deps }) => {
     const report = await compileIsolated(deps, module("pipeline"), { root, sourceFiles: [contract, entry], interfaceSources: [path("front"), path("infer")], declarationSources: [path("front"), path("infer")], outputDirectory: ".temp/isolation" });

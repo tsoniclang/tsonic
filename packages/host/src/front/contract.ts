@@ -15,17 +15,11 @@ export type CheckerExtensions = ExtensionTable;
 export type CheckedProgram = OpenedProgram;
 export type SourcePreparationReceipt = CompilerPreparation;
 
-export type CheckerExtensionValue =
+export type CheckerOutput =
   | { readonly kind: "compiler-extension"; readonly value: CompilerExtension }
-  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider }
+  | { readonly kind: "declaration-provider"; readonly value: SourceDeclarationProvider;
+      readonly nominalHoldingOf?: NativeNominalHoldingOf; readonly resultLocationOf?: NativeResultLocationOf }
   | { readonly kind: "semantics-module"; readonly value: SourceSemanticsModule };
-
-export type ExtensionOf = (table: CheckerExtensions, reference: ExtensionReference) => CheckerExtensionValue;
-
-export type CheckerOutput = CheckerExtensionValue & {
-  readonly nominalHoldingOf?: NativeNominalHoldingOf;
-  readonly resultLocationOf?: NativeResultLocationOf;
-};
 
 export interface CheckerRegistration {
   readonly reference: ExtensionReference;

@@ -55,13 +55,12 @@ export function createExtensionTable(registrations: readonly CheckerRegistration
         entries.push({ kind, reference });
         registeredKind = kind;
       } else if (kind !== registeredKind) throw new TypeError("front: a registration must supply outputs of its declared kind");
-      const { nominalHoldingOf, resultLocationOf } = output;
-      if ((nominalHoldingOf !== undefined || resultLocationOf !== undefined) && kind !== "declaration-provider")
+      if (kind !== "declaration-provider" && ("nominalHoldingOf" in output || "resultLocationOf" in output))
         throw new TypeError("front: only a declaration provider owns native declaration storage");
       switch (kind) {
         case "compiler-extension": extensions.push(output.value); break;
         case "declaration-provider": {
-          const provider = output.value;
+          const { value: provider, nominalHoldingOf, resultLocationOf } = output;
           const key = providerKey(provider.identity);
           if (!providers.has(key)) providers.set(key, { reference, provider, nominalHoldingOf, resultLocationOf });
           extensions.push(providerExtension(provider));
