@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerAr
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, sameNativeCallableAbi, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -101,7 +101,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     && source.kind !== "merged-parameter" && source.kind !== "self" && source.kind !== "projection"
     && source.kind !== "alias-application") return "incompatible-domain";
   if (source.kind === "callable" && (target.kind === "optional" || target.kind === "callable")) {
-    const equivalent = sameNativeCallableAbi(viewTypes(deps.types), from, target.kind === "optional" ? target.value : to,
+    const equivalent = nativeCallableAbiFlow(viewTypes(deps.types), from, target.kind === "optional" ? target.value : to,
       "exact", count => admitTypePublicationStep(work.typeWork, count));
     return typeof equivalent !== "boolean" ? equivalent : equivalent ? "callable" : null;
   }

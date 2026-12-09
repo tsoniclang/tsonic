@@ -129,7 +129,7 @@ test("native callable transfer compares its actual ordered ABI without merging s
   for (let cap = 0; cap <= 10; cap += 1) {
     events.length = 0;
     const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
-    const compare = () => product.sameNativeCallableAbi(table, 2, 3, "exact", amount => chargeWork(account, amount));
+    const compare = () => product.nativeCallableAbiFlow(table, 2, 3, "exact", amount => chargeWork(account, amount));
     const value = compare();
     assert.equal(value, cap === 10 ? true : accountFailure(account));
     assert.deepEqual(events, ["carrier", "first", "second"].slice(0, cap === 10 ? 3 : cap >= 8 ? 2 : cap >= 2 ? 1 : 0));
@@ -142,12 +142,12 @@ test("native callable transfer compares its actual ordered ABI without merging s
   for (const crossed of [{ ...target, result: 1 }, { ...target, parameters: [...target.parameters].reverse() },
     { ...target, receiver: 0 }, { ...target, parameters: [{ ...target.parameters[0], passing: "borrow-shared" }, target.parameters[1]] },
     { ...target, parameters: [{ ...target.parameters[0], acceptsOmission: true }, target.parameters[1]] }])
-    assert.equal(product.sameNativeCallableAbi({ terms, signatures: [source, crossed] }, 2, 3, "exact", () => null), false);
-  assert.equal(product.sameNativeCallableAbi(table, 2, 4, "exact", () => null), false);
+    assert.equal(product.nativeCallableAbiFlow({ terms, signatures: [source, crossed] }, 2, 3, "exact", () => null), false);
+  assert.equal(product.nativeCallableAbiFlow(table, 2, 4, "exact", () => null), false);
   for (let cap = 0; cap <= 11; cap += 1) {
     events.length = 0;
     const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
-    const compare = () => product.sameNativeCallableAbi(table, 2, 4, "present", amount => chargeWork(account, amount));
+    const compare = () => product.nativeCallableAbiFlow(table, 2, 4, "present", amount => chargeWork(account, amount));
     const selected = compare();
     assert.equal(selected, cap === 11 ? true : accountFailure(account));
     assert.deepEqual(events, ["carrier", "first", "second"].slice(0, cap === 11 ? 3 : cap >= 9 ? 2 : cap >= 3 ? 1 : 0));
@@ -157,6 +157,35 @@ test("native callable transfer compares its actual ordered ABI without merging s
       assert.deepEqual(events, []);
     }
   }
+});
+
+test("fixed callable slots transfer singleton results outward and promised arguments inward without conversion", () => {
+  const terms = [{ kind: "primitive", primitive: "bool" }, { kind: "literal", base: 0, value: { kind: "boolean", value: true } },
+    { kind: "literal", base: 0, value: { kind: "boolean", value: false } }, { kind: "primitive", primitive: "float64" }];
+  const signature = (parameter, result) => ({ kind: "call", typeParameters: [], receiver: null, composition: null, result,
+    parameters: [{ kind: "required", passing: "by-value", acceptsOmission: false, initializer: null, type: parameter }] });
+  const reads = [];
+  const table = { terms: terms.map(term => term), signatures: [] };
+  terms.forEach((term, index) => Object.defineProperty(table.terms, index, { get() { reads.push(index); return term; } }));
+  const actual = signature(0, 1), promised = signature(1, 0);
+  const flow = (from, to, admit = () => null) => product.nativeSignatureAbiFlow(table, from, to, admit);
+  for (let cap = 0; cap <= 6; ++cap) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
+    const compare = () => flow(actual, promised, amount => chargeWork(account, amount));
+    const answer = compare();
+    assert.equal(answer, cap === 6 ? true : accountFailure(account));
+    assert.deepEqual(reads, [1, 0, 1, 0].slice(0, cap < 3 ? cap : Math.max(2, cap - 2)));
+    if (cap < 6) {
+      reads.length = 0;
+      assert.equal(compare(), answer);
+      assert.deepEqual(reads, []);
+    }
+  }
+  assert.equal(flow(signature(0, 0), signature(0, 1)), false);
+  assert.equal(flow(signature(1, 0), signature(0, 0)), false);
+  assert.equal(flow(signature(0, 1), signature(0, 2)), false);
+  assert.equal(flow(actual, signature(1, 3)), false);
 });
 
 test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {

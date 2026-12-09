@@ -385,10 +385,10 @@ export interface CheckedClassDescription {
 export type ClassDescriptionOf = (definition: DefId, facet: DeclaredFacet) => CheckedClassDescription | null;
 
 
-export type SameNativeCallableAbi = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
+export type NativeCallableAbiFlow = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
   relation: "exact" | "present", admit: (work: number) => Stop | null) => boolean | Stop;
 
-export type SameNativeSignatureAbi = <Stop extends object>(left: Signature | undefined, right: Signature | undefined,
+export type NativeSignatureAbiFlow = <Stop extends object>(table: TypeTable, left: Signature | undefined, right: Signature | undefined,
   admit: (work: number) => Stop | null) => boolean | Stop;
 
 export type VerifyDirectNativeSignature = <Stop extends object>(

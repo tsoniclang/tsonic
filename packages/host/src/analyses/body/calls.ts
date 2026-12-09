@@ -11,7 +11,7 @@ import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, HandleActivation, Signature } from "../../ir-types/contract.js";
 import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
-import { bindingVectorKey, sameNativeSignatureAbi } from "../../ir-types/index.js";
+import { bindingVectorKey, nativeSignatureAbiFlow } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from "./contract.js";
 import { hasValueOrigins, valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
@@ -454,7 +454,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const target = deps.signatureOf(virtual.signature);
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
-    const compatible = sameNativeSignatureAbi(target, signature, amount => chargeWork(deps.account, amount));
+    const compatible = nativeSignatureAbiFlow(deps.types, target, signature, amount => chargeWork(deps.account, amount));
     if (typeof compatible !== "boolean") return compatible;
     if (!compatible)
       return frontier(operation, "A reached native code call requires its actual fixed physical signature.");
@@ -574,7 +574,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return retained ?? { kind: "complete", value: { kind: "handle-formation", activation, computation: selected, execution: key.execution, call: operation } };
   }
   if (least) return { kind: "complete", value: selected };
-  if (operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)
+  if (callee.kind !== "indirect" && operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)
     return frontier(operation, "A placed initializer retains its actual selected destination storage and result type.");
   if (selected.suspends)
     return frontier(operation, "BodyAnalysis requires the actual suspension transport of this selected callee.");

@@ -1,6 +1,6 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, NativeCoalescingResultOf, NativeStringConcatenationOf, OptionalValueDomainOf,
-  SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
+  NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
 
@@ -10,7 +10,7 @@ function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]):
   return right.kind === "body" && left.value.body === right.value.body;
 }
 
-export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, relation, admit) => {
+export const nativeCallableAbiFlow: NativeCallableAbiFlow = (table, from, to, relation, admit) => {
   const pick = admit(2);
   if (pick !== null) return pick;
   const source = table.terms[from];
@@ -27,19 +27,34 @@ export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, re
   const original = source.calls[0];
   const selected = target.calls[0];
   if (original === undefined || selected === undefined) return false;
-  return sameNativeSignatureAbi(table.signatures[original], table.signatures[selected], admit);
+  return nativeSignatureAbiFlow(table, table.signatures[original], table.signatures[selected], admit);
 };
 
-export const sameNativeSignatureAbi: SameNativeSignatureAbi = (left, right, admit) => {
+function nativeSlotFlow<Stop extends object>(table: TypeTable, offered: TyId, accepted: TyId,
+  admit: (work: number) => Stop | null): boolean | Stop {
+  if (offered === accepted) return true;
+  let stop: Stop | null = null;
+  const base = readLiteralBase(table, offered, type => {
+    stop = admit(1);
+    return stop === null ? table.terms[type] : null;
+  }, null);
+  return stop ?? (base.kind === "type" && base.type === accepted && (base.term.kind === "primitive" || base.term.kind === "string"));
+}
+
+export const nativeSignatureAbiFlow: NativeSignatureAbiFlow = (table, left, right, admit) => {
   if (left?.kind !== "call" || right?.kind !== "call" || left.receiver !== null || right.receiver !== null
     || left.typeParameters.length !== 0 || right.typeParameters.length !== 0 || left.composition !== null || right.composition !== null
-    || left.result !== right.result || left.parameters.length !== right.parameters.length) return false;
+    || left.parameters.length !== right.parameters.length) return false;
+  const result = nativeSlotFlow(table, left.result, right.result, admit);
+  if (result !== true) return result;
   for (let position = 0; position < left.parameters.length; ++position) {
     const row = admit(2);
     if (row !== null) return row;
     const from = left.parameters[position], to = right.parameters[position];
     if (from?.kind !== "required" || to?.kind !== "required" || from.passing !== "by-value" || to.passing !== "by-value"
-      || from.initializer !== null || to.initializer !== null || from.acceptsOmission || to.acceptsOmission || from.type !== to.type) return false;
+      || from.initializer !== null || to.initializer !== null || from.acceptsOmission || to.acceptsOmission) return false;
+    const accepted = nativeSlotFlow(table, to.type, from.type, admit);
+    if (accepted !== true) return accepted;
   }
   return true;
 };

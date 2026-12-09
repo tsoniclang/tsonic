@@ -29,6 +29,18 @@ function stages(input) {
   return { captured: captured.value, typed: typed.value, analyzed: analyzed.value, inventory };
 }
 
+test("an inferred singleton-returning callable can be invoked through a boolean-result formal", async () => {
+  const fixture = await loadFrontFixture();
+  for (const creation of ["native-value", "allocated-reference"]) {
+    const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+      function through(code: () => boolean): boolean { return code(); }
+      export function main(): boolean { return through(() => true) && !through(() => false); }
+    `, ["main"]), creation);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  }
+});
+
 test("native code delivered to one physical formal invokes only the reached capture-free child", async () => {
   const fixture = await loadFrontFixture();
   const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `

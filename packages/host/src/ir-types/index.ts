@@ -22,11 +22,11 @@ import { prepareClassBindings as prepareClass, projectBindingScope as projectSco
 import type { IsNominalInstance, LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
 import { isNominalInstance as nominalInstance, sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
 import { nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
-import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
+import type { NativeAbsenceComparisonOf, NativeCoalescingResultOf, NativeStringConcatenationOf, NativeOptionalIntegerLiteralFitOf, NativeCallableAbiFlow, NativeSignatureAbiFlow, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier,
   nativeCoalescingResultOf as coalescingResult, nativeStringConcatenationOf as stringConcatenation, optionalValueDomainOf as optionalValueDomain,
-  sameNativeCallableAbi as callableAbi, sameNativeSignatureAbi as signatureAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
+  nativeCallableAbiFlow as callableAbi, nativeSignatureAbiFlow as signatureAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility,
   nativeOptionalIntegerLiteralFitOf as optionalIntegerLiteralFit } from "./literal-compatibility.js";
 import { selectorPathKey, typeProductionRequestData as projectTypeProductionRequest } from "./selector-path.js";
@@ -86,8 +86,8 @@ export const projectSelectedSignature: ProjectSelectedSignature = projectSignatu
 export const hasLexicalTypeDependency: HasLexicalTypeDependency = dependsOnLexicalType;
 export const readLexicalTypeSupport: ReadLexicalTypeSupport = readLexicalSupport;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
-export const sameNativeCallableAbi: SameNativeCallableAbi = callableAbi;
-export const sameNativeSignatureAbi: SameNativeSignatureAbi = signatureAbi;
+export const nativeCallableAbiFlow: NativeCallableAbiFlow = callableAbi;
+export const nativeSignatureAbiFlow: NativeSignatureAbiFlow = signatureAbi;
 export const fixedFormalCount: FixedFormalCount = ({ parameters }) =>
   parameters.length - (parameters.at(-1)?.kind === "rest" ? 1 : 0);
 export const compareIndexSignatures: CompareIndexSignatures = compareIndexes;

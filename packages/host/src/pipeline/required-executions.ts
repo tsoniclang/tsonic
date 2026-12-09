@@ -10,7 +10,7 @@ import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, Placed
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedCode, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, prepareClassBindings, readSignature, readType, sameNativeCallableAbi, sameNativeSignatureAbi, signatureRequestKey, viewTypes } from "../ir-types/index.js";
+import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, prepareClassBindings, readSignature, readType, nativeCallableAbiFlow, nativeSignatureAbiFlow, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { DeclaredParameterTransport } from "../summaries/contract.js";
@@ -52,7 +52,7 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   if (child === undefined || scope === undefined || !checkedLocalFreeClosureTemplateOf(sourceArgument, child, scope)
     || childSignature === undefined)
     return fail("A supplied native code value requires its independently owned body and physical signature.");
-  const abi = sameNativeCallableAbi(viewTypes(source.types), from, to, "present",
+  const abi = nativeCallableAbiFlow(viewTypes(source.types), from, to, "present",
     amount => chargeWork(account, amount));
   if (typeof abi !== "boolean") return abi;
   if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
@@ -906,7 +906,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (signatures !== null) return signatures;
           const selected = readSignature(source.types, decision.completion.signature);
           const child = readSignature(source.types, reached.signature);
-          const abi = sameNativeSignatureAbi(child, selected, amount => chargeWork(account, amount));
+          const abi = nativeSignatureAbiFlow(viewTypes(source.types), child, selected, amount => chargeWork(account, amount));
           if (typeof abi !== "boolean") return abi;
           if (!abi) return fail("A reached native code call retains the actual closure ABI.");
           const provided = providedAt(account, source.types, checked, decision, selected, null, { arguments: application.arguments, bindings: reached.instance.bindings });

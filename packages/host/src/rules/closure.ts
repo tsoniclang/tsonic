@@ -1,4 +1,4 @@
-import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction, sameNativeSignatureAbi } from "../ir-types/index.js";
+import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction, nativeSignatureAbiFlow, viewTypes } from "../ir-types/index.js";
 import type { DecideClosure } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 
@@ -23,7 +23,7 @@ export const decideClosure: DecideClosure = (deps, input, work) => {
   const signature = readSignature(deps.types, endpoint);
   if (signature.kind !== "call") return callerDefect("capture-free formation requires its actual call signature", origin);
   if (formation === "allocated-reference") {
-    const exact = sameNativeSignatureAbi(signature, signature, workCount => admitTypePublicationStep(work.typeWork, workCount));
+    const exact = nativeSignatureAbiFlow(viewTypes(deps.types), signature, signature, workCount => admitTypePublicationStep(work.typeWork, workCount));
     if (typeof exact !== "boolean") return refuseTypeConstruction(work.typeWork, exact, origin, work.unit);
     if (!exact) return notDecidedYet("a managed callable with this native signature", origin);
     const retained = admitTypePublicationStep(work.typeWork, 1, 3);
