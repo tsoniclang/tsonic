@@ -3242,7 +3242,7 @@ function authoredOperatorComponent(scope: CaptureScope, component: RawComponent 
   const ast = scope.checked.ast;
   let current = admittedTypeUse(scope, operator);
   let cursor = component;
-  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "union-member" ||
+  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "tuple-element" || cursor.path?.step.kind === "union-member" ||
     cursor.path?.step.kind === "intersection-member") {
     if (!admit(scope, "edges")) return false;
     const parent = ast.parent(current);
@@ -3250,6 +3250,9 @@ function authoredOperatorComponent(scope: CaptureScope, component: RawComponent 
     if (step.kind === "argument-place") {
       const argument = writtenApplication(scope, parent)?.arguments[step.index];
       if (argument === undefined || argument !== current) return false;
+    } else if (step.kind === "tuple-element") {
+      const element = ast.as.AsTupleTypeNode(parent)?.Elements?.Nodes?.[step.index];
+      if (element === undefined || element !== current) return false;
     } else {
       const members = (step.kind === "union-member" ? ast.as.AsUnionTypeNode(parent) : ast.as.AsIntersectionTypeNode(parent))?.Types?.Nodes;
       if (members === undefined) return false;

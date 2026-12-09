@@ -217,7 +217,8 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
   if (original?.kind !== kind) return null;
   let syntax = original;
   let cursor = component;
-  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "union-member" || cursor.path?.step.kind === "intersection-member") {
+  while (cursor.path?.step.kind === "argument-place" || cursor.path?.step.kind === "tuple-element" ||
+    cursor.path?.step.kind === "union-member" || cursor.path?.step.kind === "intersection-member") {
     const stop = admitTypePublicationStep(typeWork);
     if (stop !== null) return stop;
     if (syntax.parent === null) return null;
@@ -226,6 +227,8 @@ function authoredOperator(graph: TypeGraph, row: RawCheckedType, component: RawC
     const role = cursor.path.step;
     if (role.kind === "argument-place") {
       if (parent?.typeSyntax?.kind !== "type-reference" || parent.typeSyntax.arguments[role.index] !== syntax.node) return null;
+    } else if (role.kind === "tuple-element") {
+      if (parent?.typeSyntax?.kind !== "tuple" || parent.typeSyntax.elements[role.index] !== syntax.node) return null;
     } else {
       const compound = role.kind === "union-member" ? "union" : "intersection";
       if (parent?.typeSyntax?.kind !== compound) return null;
@@ -543,7 +546,8 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
           const child = sourceOccurrence(deps, { module: authored.module, node: tuple.typeSyntax.target });
           tuple = child?.parent === tuple.node && child.node > tuple.node ? child : null;
         }
-        if (tuple?.typeSyntax?.kind !== "tuple" || tuple.typeSyntax.spreadOperands[index] !== operand.node)
+        const element = tuple?.typeSyntax?.kind === "tuple" ? tuple.typeSyntax.elements[index] : undefined;
+        if (typeof element !== "object" || element.spread !== operand.node)
           throw new TypeError("front: a variadic tuple slot requires the actual authored spread at its ordinal");
       }
       elements.push({ kind: element.kind, declaration: element.declaration, type: reference(type) });
@@ -681,11 +685,13 @@ function prepareType(graph: TypeGraph, handle: TypeHandle): PreparedType | Graph
         if (read !== null) { graph.failure = read; return read; }
         const left = sourceOccurrence(deps, { module, node: check })?.typeSyntax;
         const right = sourceOccurrence(deps, { module, node: extended })?.typeSyntax;
-        if (left?.kind !== "tuple" || right?.kind !== "tuple" || left.soleElement === null || right.soleElement === null ||
-          left.soleElement <= check || right.soleElement <= extended)
+        const leftElement = left?.kind === "tuple" && left.elements.length === 1 ? left.elements[0] : undefined;
+        const rightElement = right?.kind === "tuple" && right.elements.length === 1 ? right.elements[0] : undefined;
+        if (typeof leftElement !== "number" || typeof rightElement !== "number" ||
+          leftElement <= check || rightElement <= extended)
           throw new TypeError("front: a lexical substitution requires its actual conditional and ordered checked operands");
-        check = left.soleElement;
-        extended = right.soleElement;
+        check = leftElement;
+        extended = rightElement;
       }
       const base = authoredOperandAt(raw, form.base, { module, node: check }, baseRow)?.form;
       if (base?.kind !== "available" || base.value.kind !== "parameter")

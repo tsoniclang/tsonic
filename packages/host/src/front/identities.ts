@@ -95,8 +95,7 @@ function sourceShape(node: Hir.SyntaxNode<Hir.SyntaxPhase>):
   if (node.kind === "Parameter") return { ...(node.name.kind === "Identifier" && node.name.text === "this" ? { explicitReceiver: true } : {}),
     ...(node.type === null ? {} : { parameterAnnotation: node.type.id }) };
   if (node.kind === "TupleType") return { typeSyntax: { kind: "tuple",
-    soleElement: node.elements.nodes.length === 1 ? node.elements.nodes[0]?.id ?? null : null,
-    spreadOperands: node.elements.nodes.map(element => element.kind === "RestType" ? element.type.id : null) } };
+    elements: node.elements.nodes.map(element => element.kind === "RestType" ? { spread: element.type.id } : element.id) } };
   if (node.kind === "ParenthesizedType" || node.kind === "TypeOperator" && node.operator === "ReadonlyKeyword")
     return { typeSyntax: { kind: "tuple-wrapper", target: node.type.id } };
   if (node.kind === "TypeOperator" && node.operator === "KeyOfKeyword") return { typeSyntax: { kind: "keyof", target: node.type.id } };

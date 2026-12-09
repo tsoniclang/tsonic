@@ -314,6 +314,28 @@ test("a conditional callback keeps its narrowed parameter in both the optional u
   assert.equal(rows.some(row => row.authoredTypeNode?.node === declaration.type.falseType.id), false);
 });
 
+test("narrowed tuple elements keep their own ordinal even when their checker types coincide", async () => {
+  const actual = await captured("export type Pair<T> = [T] extends [void] ? [T,T] : T;");
+  const declaration = actual.raw.tree.statements.nodes[0];
+  const tuple = declaration.type.trueType;
+  const types = actual.fixture.types.createTypeInterner();
+  const deps = actual.fixture.lowerDepsFor(actual.definitions, types, actual.source);
+  const conversion = actual.conversion.createTypeConversion(deps, actual.raw);
+  for (const [index, element] of tuple.elements.nodes.entries()) {
+    const row = actual.raw.types.types.find(candidate => candidate.authoredTypeNode?.node === element.id &&
+      candidate.form.kind === "available" && candidate.form.value.kind === "substitution" &&
+      actual.raw.types.components[candidate.component].path?.step.kind === "tuple-element");
+    assert.ok(row);
+    assert.equal(actual.raw.types.components[row.component].path.step.index, index);
+    const result = actual.conversion.convertRawType(conversion, row.id);
+    assert.equal(result.kind, "complete");
+    assert.equal(actual.fixture.types.readType(types, result.value.type).projection.kind, "substitution");
+    const crossed = structuredClone(actual.raw);
+    crossed.types.components[row.component].path.step.index = 1 - index;
+    rejects(actual, crossed, { kind: "type", id: row.id }, /actual conditional and ordered checked operands/u);
+  }
+});
+
 test("actual graph result projections require their selected type and signature mappings", async () => {
   const actual = await captured("export function value(input:boolean):boolean{return input;}");
   const types = actual.fixture.types.createTypeInterner();
