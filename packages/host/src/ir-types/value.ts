@@ -153,7 +153,7 @@ export const executionKeyOf = (execution: Execution): string => {
     : ["class-execution", instanceData(instance), provided,
       environment.receiver === null ? null : reachedClassData(environment.receiver),
       environment.formals.map(row => [row.formal, row.kind, row.kind === "class" ? reachedClassData(row.reached)
-        : [instanceData(row.reached.instance), row.reached.signature]])]);
+        : [instanceData(row.reached.instance), row.reached.signature, row.reached.receiver === null ? null : reachedClassData(row.reached.receiver)]])]);
 };
 
 export const declaredExecutionKeyOf = (execution: DeclaredExecution): string => {

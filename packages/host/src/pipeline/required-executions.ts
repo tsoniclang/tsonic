@@ -29,7 +29,7 @@ function fail(message: string): never {
 }
 
 function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
-  sourceArgument: Expression<CheckedPhase>, actual: Expression<TypedPhase>, from: TyId, to: TyId):
+  sourceArgument: Expression<CheckedPhase>, actual: Expression<TypedPhase>, from: TyId, to: TyId, environment: Execution["environment"]):
   DataflowResult<Extract<ReachedInput, { readonly kind: "code" }> | null> {
   if (sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression") return { kind: "complete", value: null };
   if (actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
@@ -57,16 +57,17 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
   if (typeof abi !== "boolean") return abi;
   if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
   if (formation.kind === "allocated-reference") {
-    const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
+    const paid = chargeWork(account, 5) ?? chargeResultEntries(account, 2);
     if (paid !== null) return paid;
     const { result, operation } = formation.operation.decision;
     if (result !== from || operation.instance.body !== template.body || operation.instance.bindings.kind !== "instantiated")
       return fail("A supplied managed delegate retains its actual selected allocation and code entry.");
-    return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature } } };
+    const receiver = operation.binding === "receiver" ? environment?.receiver ?? null : null;
+    return { kind: "complete", value: { kind: "code", reached: { instance: operation.instance, signature: childSignature, receiver } } };
   }
   const keep = chargeResultEntries(account, 4);
   return keep ?? { kind: "complete", value: { kind: "code", reached: {
-    instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature,
+    instance: { body: template.body, bindings: { kind: "instantiated", bindings: template.lexicalBindings } }, signature: childSignature, receiver: null,
   } } };
 }
 
@@ -559,7 +560,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const admitted = chargeWork(account, 4);
       if (admitted !== null) return admitted;
       if (conversion.kind !== "callable") return fail("A native callable argument requires its selected callable view.");
-      return codeFormation(source, sources, account, sourceArgument, actual, conversion.from, conversion.to);
+      return codeFormation(source, sources, account, sourceArgument, actual, conversion.from, conversion.to, operation.execution.environment);
     };
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
@@ -899,7 +900,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
           || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
           return fail("A reached native code call must read its actual local or by-value formal.");
-        const invoke = (reached: ReachedCode, receiver?: ReachedClass): DataflowResult<BodyOperation> => {
+        const invoke = (reached: ReachedCode): DataflowResult<BodyOperation> => {
           const decision = application.callee.decision;
           const signatures = chargeWork(account, 2);
           if (signatures !== null) return signatures;
@@ -912,7 +913,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
             return fail("A reached native code call supplies its actual fixed argument list.");
           if ("kind" in provided) return provided;
-          return reachedDispatch(at, "code", reached.instance, provided.count, child, receiver, null);
+          return reachedDispatch(at, "code", reached.instance, provided.count, child, reached.receiver ?? undefined, null);
         };
         if (code === null) {
           const selected = localDispatchValue(sources, account, dispatchQueries.readyBodyOf, body, other, operand, "code", null,
@@ -953,11 +954,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
                       }
                       if (value?.kind !== "ArrowFunction" && value?.kind !== "FunctionExpression" || value.id !== original.id
                         || value.tsonic.convertedType !== typed.completion) return { kind: "complete", value: null };
-                      const code = codeFormation(source, sources, account, original, value, value.tsonic.type, storage);
+                      const code = codeFormation(source, sources, account, original, value, value.tsonic.type, storage, factory.execution.environment);
                       if (code.kind !== "complete" || code.value === null) return code.kind === "complete" ? { kind: "complete", value: null } : code;
-                      const closure = value.tsonic.closure;
-                      return invoke(code.value.reached, closure.kind === "allocated-reference" && closure.operation.decision.operation.binding === "receiver"
-                        ? factory.execution.environment?.receiver ?? undefined : undefined);
+                      return invoke(code.value.reached);
                     });
                     if (result.kind !== "complete") return result;
                     if (result.value === null) return null;
@@ -970,7 +969,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
               }
               if (formed.kind !== "ArrowFunction" && formed.kind !== "FunctionExpression") return { kind: "complete", value: null };
               const read = chargeWork(account, 4);
-              return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type);
+              return read ?? codeFormation(source, sources, account, root, formed, formed.tsonic.type, view ?? formed.tsonic.type,
+                owner === body ? operation.execution.environment : undefined);
             });
           if (selected.kind !== "complete") return selected;
           if (selected.value === null) return { kind: "complete", value: null };

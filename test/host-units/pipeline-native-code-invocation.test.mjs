@@ -97,6 +97,53 @@ test("an indirect call through an initialized local reaches its own closure, not
   }
 });
 
+test("a receiver-bound callable supplied to one formal dispatches on each actual receiver class", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    function invoke(code:()=>boolean):boolean {return code();}
+    class Base {
+      read():boolean{return false;}
+      test():boolean{return invoke(()=>this.read());}
+      plain():boolean{return invoke(():boolean=>true);}
+    }
+    class Left extends Base {override read():boolean{return true;}}
+    class Right extends Base {override read():boolean{return false;}}
+    export function left():boolean {const value:Base=new Left();return value.test() && value.plain();}
+    export function right():boolean {const value:Base=new Right();return value.test() && value.plain();}`, ["left", "right"]);
+  const input = nativeCodeInput({ ...raw, snapshot: { ...raw.snapshot, nativeFacts: {
+    ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference",
+  } } }, "allocated-reference");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const tree = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree;
+  const [invoke, base, leftClass, rightClass, left, right] = tree.statements.nodes;
+  const method = base.members.nodes[1];
+  const child = method.body.statements.nodes[0].expression.arguments.nodes[0];
+  const edges = typed.value.required.dependencies;
+  for (const [caller, klass] of [[left, leftClass], [right, rightClass]]) {
+    const entry = edges.find(row => row.reason === "dispatch" && row.at.body === caller.tsonic.body
+      && row.target.execution.instance.body === method.tsonic.body).target.execution;
+    const receiver = entry.environment.receiver;
+    const formation = edges.find(row => row.reason === "formation" && row.dependent === entry);
+    assert.equal(formation.target.execution.environment.receiver, receiver);
+    const call = edges.find(row => row.reason === "code" && row.at.body === invoke.tsonic.body
+      && row.dependent.environment.formals[0].reached.receiver === receiver);
+    assert.equal(call.target.execution.instance.body, child.tsonic.body);
+    assert.equal(call.target.execution.environment.receiver, receiver);
+    const targets = edges.filter(row => row.reason === "dispatch" && row.at.body === child.tsonic.body
+      && row.dependent.environment.receiver === receiver);
+    assert.deepEqual(targets.map(row => row.target.execution.instance.body), [klass.members.nodes[0].tsonic.body]);
+  }
+  assert.equal(edges.some(row => row.at.body === child.tsonic.body && row.target.execution.instance.body === base.members.nodes[0].tsonic.body), false);
+  const plain = base.members.nodes[2].body.statements.nodes[0].expression.arguments.nodes[0].tsonic.body;
+  const unbound = edges.filter(row => row.reason === "code" && row.target.execution.instance.body === plain);
+  assert.equal(unbound.length, 1);
+  assert.equal(unbound[0].dependent.environment.formals[0].reached.receiver, null);
+  assert.equal(unbound[0].target.execution.environment, undefined);
+});
+
 test("a saved factory result invokes the closure it returned, not another return of the same ABI", async () => {
   const fixture = await loadFrontFixture();
   const source = `

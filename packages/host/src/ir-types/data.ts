@@ -58,6 +58,7 @@ export interface ReachedClass {
 export interface ReachedCode {
   readonly instance: BodyInstance;
   readonly signature: SigId;
+  readonly receiver: ReachedClass | null;
 }
 
 export type ReachedInput =

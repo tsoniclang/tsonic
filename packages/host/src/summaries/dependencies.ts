@@ -316,8 +316,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         if (closure.kind === "allocated-reference") {
           const paid = chargeWork(account, 4) ?? chargeResultEntries(account, 2);
           if (paid !== null) return paid;
-          const { instance, provided } = closure.operation.decision.operation;
-          return add(at, "formation", { kind: "body", execution: { instance, provided } });
+          const { instance, provided, binding } = closure.operation.decision.operation;
+          const receiver = binding === "receiver" ? input.execution.environment?.receiver : null;
+          if (receiver == null) return add(at, "formation", { kind: "body", execution: { instance, provided } });
+          const retained = chargeResultEntries(account, 2);
+          return retained ?? add(at, "formation", { kind: "body", execution: { instance, provided, environment: { receiver, formals: [] } } });
         }
         if (formalReads === null) return null;
         const captures = selected(closure).captures;

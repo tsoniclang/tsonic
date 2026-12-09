@@ -1,6 +1,6 @@
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, TypeBinding } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, ReachedClass, TypeBinding } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding } from "../ir-types/index.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import type { EscapeTarget, RelationalOwner } from "./contract.js";
@@ -58,6 +58,10 @@ export function admitArtifactIdentity(bindings: ArtifactBindings, account: Dataf
   return bindings.kind === "parametric" ? null : admitBindingIdentity(bindings.bindings, account);
 }
 
+function admitReachedReceiver(receiver: ReachedClass | null, account: DataflowAccount): DataflowStop | null {
+  return receiver === null ? null : chargeWork(account, 2) ?? chargeResultEntries(account, 2) ?? admitBindingIdentity(receiver.bindings, account);
+}
+
 export function admitExecutionIdentity(execution: Execution, account: DataflowAccount): DataflowStop | null {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
   if (initial !== null) return initial;
@@ -67,11 +71,8 @@ export function admitExecutionIdentity(execution: Execution, account: DataflowAc
   if (context !== null) return context;
   const environment = execution.environment;
   if (environment === undefined) throw new TypeError("A qualified execution retains its actual entry environment.");
-  const receiver = environment.receiver;
-  if (receiver !== null) {
-    const reached = chargeWork(account, 2) ?? chargeResultEntries(account, 2) ?? admitBindingIdentity(receiver.bindings, account);
-    if (reached !== null) return reached;
-  }
+  const receiver = admitReachedReceiver(environment.receiver, account);
+  if (receiver !== null) return receiver;
   const formals = environment.formals;
   for (let index = 0; index < formals.length; index += 1) {
     const step = chargeWork(account, 3) ?? chargeResultEntries(account, 2);
@@ -79,8 +80,8 @@ export function admitExecutionIdentity(execution: Execution, account: DataflowAc
     const row = formals[index];
     if (row === undefined) throw new TypeError("A qualified execution has a dense formal input inventory.");
     const stop = row.kind === "class" ? admitBindingIdentity(row.reached.bindings, account)
-      : chargeWork(account, 3 + row.reached.instance.body.length) ?? chargeResultEntries(account, 2)
-        ?? admitArtifactIdentity(row.reached.instance.bindings, account);
+      : chargeWork(account, 4 + row.reached.instance.body.length) ?? chargeResultEntries(account, 2)
+        ?? admitArtifactIdentity(row.reached.instance.bindings, account) ?? admitReachedReceiver(row.reached.receiver, account);
     if (stop !== null) return stop;
   }
   return null;

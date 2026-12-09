@@ -81,7 +81,8 @@ const reachedFormalValue: Equal<NonNullable<Execution["environment"]>["formals"]
     : right.kind === "code" && field(account, left, right, "reached", reachedCode));
 const reachedFormals: Equal<readonly NonNullable<Execution["environment"]>["formals"][number][]> = (account, left, right) => compareRows(account, left, right, reachedFormalValue);
 const reachedCode: Equal<Extract<NonNullable<Execution["environment"]>["formals"][number], { readonly kind: "code" }>["reached"]> =
-  (account, left, right) => field(account, left, right, "instance", instance) && fields(account, left, right, "signature");
+  (account, left, right) => field(account, left, right, "instance", instance) && fields(account, left, right, "signature")
+    && field(account, left, right, "receiver", reachedClassOrNull);
 const execution: Equal<Execution> = (account, left, right) => field(account, left, right, "instance", instance)
   && fields(account, left, right, "provided") && field(account, left, right, "environment", environment);
 const request: Equal<DeclaredExecution["request"]> = (account, left, right) =>
