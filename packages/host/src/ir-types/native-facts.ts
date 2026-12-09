@@ -249,6 +249,7 @@ function conversion(value: NativeConversionResult): boolean {
 }
 
 const MAX_CARRIER_HOLDINGS = 21;
+const MAX_FLOATING_ARITHMETIC_LAWS = 15;
 
 export const nativeCarrierHoldingOf: NativeCarrierHoldingOf = (facts, carrier) => {
   if (!Array.isArray(facts) || facts.length > MAX_CARRIER_HOLDINGS) return null;
@@ -278,11 +279,17 @@ function missingFloatingArithmetic(): { readonly kind: "complete"; readonly form
   return { kind: "complete", format: null, law: null };
 }
 
+function acceptsFloatingLaw(operation: string, law: NativeFloatingArithmeticLaw): boolean {
+  if (operation === "+" || operation === "-" || operation === "*")
+    return law === "nearest-even-gradual-first-quiet" || law === "target-runtime";
+  return (operation === "/" || operation === "%") && law === "target-runtime";
+}
+
 export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, operation, facts, admit) => {
   const started = admit(1);
   if (started !== null) return { kind: "resource-stop", stop: started };
   const laws = facts.floatingArithmetic;
-  if (!Array.isArray(laws) || laws.length > 9) return missingFloatingArithmetic();
+  if (!Array.isArray(laws) || laws.length > MAX_FLOATING_ARITHMETIC_LAWS) return missingFloatingArithmetic();
   let selected: NativeFloatingArithmeticLaw | null = null;
   for (let index = 0; index < laws.length; index += 1) {
     const read = admit(1);
@@ -291,7 +298,7 @@ export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = (carrier, 
     if (law === undefined) return missingFloatingArithmetic();
     if (law.carrier !== carrier || law.operation !== operation) continue;
     const actual = law.law;
-    if (selected !== null || actual !== "nearest-even-gradual-first-quiet" && actual !== "target-runtime") return missingFloatingArithmetic();
+    if (selected !== null || !acceptsFloatingLaw(operation, actual)) return missingFloatingArithmetic();
     selected = actual;
   }
   if (selected === null) return missingFloatingArithmetic();
@@ -370,9 +377,8 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
     && stringExtent.maximumCodeUnits >= 0 && !Object.is(stringExtent.maximumCodeUnits, -0)
     && Array.isArray(value.floatingFormats) && value.floatingFormats.some(row =>
       row?.carrier === "float64" && row.interchange === "ieee754-binary64"), "stringExtent");
-  rows(value.floatingArithmetic, "floatingArithmetic", 9, row => encodeKey([row.carrier, row.operation]),
-    row => isNativeBinaryFloatPrimitive(row.carrier) && (row.operation === "*" || row.operation === "+" || row.operation === "-")
-      && (row.law === "nearest-even-gradual-first-quiet" || row.law === "target-runtime"));
+  rows(value.floatingArithmetic, "floatingArithmetic", MAX_FLOATING_ARITHMETIC_LAWS, row => encodeKey([row.carrier, row.operation]),
+    row => isNativeBinaryFloatPrimitive(row.carrier) && acceptsFloatingLaw(row.operation, row.law));
   rows(value.integerOverflow, "integerOverflow", 84, row => encodeKey([row.carrier, row.operation]), row => {
     const operation = row.operation;
     return isNativeIntegerPrimitive(row.carrier) && isNativeIntegerPrimitive(row.result) && (row.law === "wrap" || failure(row.law))

@@ -76,7 +76,7 @@ export interface NativeFloatingFormat {
   readonly signalingNaNObservable: boolean;
 }
 
-export type NativeFloatingOperation = "+" | "-" | "*";
+export type NativeFloatingOperation = "+" | "-" | "*" | "/" | "%";
 export type NativeFloatingArithmeticLaw = "nearest-even-gradual-first-quiet" | "target-runtime";
 
 export interface NativeFloatingArithmetic {

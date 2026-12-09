@@ -191,7 +191,8 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
         execution: { kind: "invocation", writesStorage: false, failure: deps.selectedNativeFacts.allocationFailure === "abort" ? "abort" : "unwind" } };
     }
   }
-  if ((operator === "+" || operator === "-" || operator === "*") && (floatingCandidate(carrier) || floatingCandidate(neighbor))) {
+  if ((operator === "+" || operator === "-" || operator === "*" || operator === "/" || operator === "%")
+    && (floatingCandidate(carrier) || floatingCandidate(neighbor))) {
     const table = viewTypes(deps.types);
     let stopped: TypePublicationStop | null = null;
     const read = (type: TyId) => {

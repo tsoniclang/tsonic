@@ -561,6 +561,16 @@ export async function nativeFactsCases(suite, product) {
       { kind: "complete", format: exact, law: "target-runtime" });
     assert.deepEqual(product.nativeFloatingArithmeticOf("float64", "+", runtime, () => null),
       { kind: "complete", format: null, law: null });
+    for (const operation of ["/", "%"]) {
+      const selected = { ...facts, floatingArithmetic: [{ carrier: "float64", operation, law: "target-runtime" }] };
+      assert.deepEqual(product.verifyNativeFacts(selected), []);
+      assert.deepEqual(product.nativeFloatingArithmeticOf("float64", operation, selected, () => null),
+        { kind: "complete", format: exact, law: "target-runtime" });
+      const crossed = { ...facts, floatingArithmetic: [{ carrier: "float64", operation, law: "nearest-even-gradual-first-quiet" }] };
+      assert.deepEqual(product.verifyNativeFacts(crossed), [issue("native-fact-value", "floatingArithmetic", 0)]);
+      assert.deepEqual(product.nativeFloatingArithmeticOf("float64", operation, crossed, () => null),
+        { kind: "complete", format: null, law: null });
+    }
     const duplicate = { ...facts, floatingArithmetic: [facts.floatingArithmetic[0], ...facts.floatingArithmetic] };
     assert.equal(product.verifyNativeFacts(duplicate).some(row => row.rule === "native-fact-unique" && row.site.field === "floatingArithmetic"), true);
   });
