@@ -1,6 +1,6 @@
 import { analysisInput } from "./analysis-input.mjs";
 
-export function layoutInput(fixture, { nativeFields = false, nativeDefaults = false, additionalPrimitives = [] } = {}) {
+export function layoutInput(fixture, { nativeFields = false, nativeDefaults = false, additionalPrimitives = [], library = fixture.sdk.barebonesLibContent } = {}) {
   const root = "/layout-provider";
   const specifier = "native:layout";
   const providerModuleId = "native.layout";
@@ -86,7 +86,7 @@ export function layoutInput(fixture, { nativeFields = false, nativeDefaults = fa
   const baseline = analysisInput(fixture, "sdk-minimal");
   const create = (text, input = baseline) => {
     const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": 'import { Abi, layout as make, array as makeArray, size as measure, field, offset } from "native:layout"; ' + text },
-      libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }], providerPackages: [{ root, name: "layout-provider" }],
+      libraries: [{ name: "lib.es5.d.ts", text: library }], providerPackages: [{ root, name: "layout-provider" }],
       declarationProviders: [registration.reference], semanticModules: [roles.reference] });
     return { ...input, extensions: fixture.front.createCheckerExtensions([registration, roles]), snapshot: { ...snapshot,
       contributions: { ...snapshot.contributions, dataLayouts: [declaration] },

@@ -4849,7 +4849,7 @@ function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: No
   if (!admit(scope, "edges")) return false;
   if (annotation !== null) {
     const form = scope.tables.types[annotation]?.form;
-    if (form?.kind !== "available" || !(form.value.kind === "structure" ||
+    if (form?.kind !== "available" || !(form.value.kind === "structure" || form.value.kind === "mapped-projection" || form.value.kind === "union" ||
       (form.value.kind === "declared" && form.value.facet === "instance" || form.value.kind === "merged-interface-dependency")
       && form.value.nativeArrayReadonly === null)) return false;
   }
@@ -4857,9 +4857,10 @@ function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: No
   if (source === undefined || source.parent === null) return false;
   const parent = scope.syntaxOf(source.parent);
   if (source.kind === "Parameter") return parent?.kind === "Constructor";
+  if (parent?.kind === "UnionType") return true;
   return (parent?.kind === "Parameter" || parent?.kind === "VariableDeclaration" || parent?.kind === "PropertyDeclaration"
     || parent?.kind === "PropertySignature" || parent?.kind === "FunctionDeclaration" || parent?.kind === "MethodDeclaration"
-    || parent?.kind === "MethodSignature" || parent?.kind === "GetAccessor" || parent?.kind === "TypeAliasDeclaration")
+    || parent?.kind === "MethodSignature" || parent?.kind === "GetAccessor" || parent?.kind === "TypeAliasDeclaration" || parent?.kind === "ParenthesizedType")
     && parent.type === source;
 }
 

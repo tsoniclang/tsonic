@@ -7,7 +7,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { staticInitializationOf, summaryKey } from "../../packages/host/dist/ir-facts/index.js";
-import { checkedSourceObjectFieldsOf } from "../../packages/host/dist/ir-hir/index.js";
+import { checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf } from "../../packages/host/dist/ir-hir/index.js";
 import { admitTypePublicationStep, executionKey, instanceKey, readType, sameInstance } from "../../packages/host/dist/ir-types/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
@@ -17,6 +17,20 @@ import { layoutInput } from "./fixtures/front/layout-input.mjs";
 import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { sameHandleActivation } from "./fixtures/native-facts.mjs";
 import { conditionRefusal } from "./fixtures/facts-verification.mjs";
+
+function checkedObjectReader(checked) {
+  return {
+    bodyOf: identity => checked.checked.bodies.get(identity) ?? null,
+    itemOf(definition) {
+      const reference = checked.checked.declarationSourceOf(definition);
+      return reference === null ? null : checked.checked.nodeOf(reference);
+    },
+    nodeOf: checked.checked.nodeOf,
+    bindingOf: checked.bindingOf,
+    typeOf: type => readType(checked.types, type),
+    admit: (work, records) => admitTypePublicationStep(checked.typeWork, work, records) === null,
+  };
+}
 
 test("specialized interface formals keep the reference of their own applied local", async () => {
   const fixture = await loadFrontFixture();
@@ -341,9 +355,11 @@ test("a constructed class receiver demands the selected method entry, not its lo
 
 test("ordinary structural parameters return the original reference with an unrelated provider registered", async () => {
   const fixture = await loadFrontFixture();
-  const { create } = layoutInput(fixture);
-  for (const annotation of ["Box", "{ readonly enabled: boolean }"]) {
+  const { create } = layoutInput(fixture, { library: fixture.sdk.barebonesLibContent +
+    "\ntype View<T> = { readonly [Key in keyof T]: T[Key] };" });
+  for (const annotation of ["Box", "{ readonly enabled: boolean }", "View<Box>", "Alias", "(View<Box> | undefined)"]) {
     const raw = create(`type Box = { readonly enabled: boolean };
+      type Alias = View<Box>;
       export function keep(first: ${annotation}, second: ${annotation}) { return second; }`);
     const input = { ...raw, snapshot: { ...raw.snapshot, contributions: { ...raw.snapshot.contributions,
       externalEntries: [{ module: raw.snapshot.entryPoint, name: "keep" }] } } };
@@ -355,6 +371,20 @@ test("ordinary structural parameters return the original reference with an unrel
     const producers = summary.arena.origins[summary.result].producers.map(bound =>
       summary.arena.producers[summary.arena.boundProducers[bound].producer]);
     assert.deepEqual(producers.map(row => [row.kind, row.index, row.path]), [["parameter", 1, null]]);
+  }
+  const input = create("export function keep(flag: View<boolean>, pair: readonly [boolean, boolean]): boolean { return flag; }");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value;
+  const module = checked.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const keep = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name.text === "keep");
+  const body = checked.checked.bodies.get(keep.tsonic.body);
+  const reader = checkedObjectReader(checked);
+  for (const [index, kind] of ["primitive", "tuple"].entries()) {
+    const parameter = keep.parameters.nodes[index];
+    const storage = parameter.tsonic.declaredType.value;
+    assert.equal(readType(checked.types, storage).kind, kind);
+    assert.equal(checkedSourceObjectHoldingOf(body, parameter.tsonic.declaration.local, storage, reader), null);
   }
 });
 
@@ -401,17 +431,7 @@ export function run(flag:boolean):boolean { return new Box(flag).read(); }`);
   const access = writtenConstructor.body.statements.nodes[0].expression.left;
   const checked = captured.value;
   const sourceBody = checked.checked.bodies.get(writtenConstructor.tsonic.body);
-  const reader = {
-    bodyOf: identity => checked.checked.bodies.get(identity) ?? null,
-    itemOf(definition) {
-      const reference = checked.checked.declarationSourceOf(definition);
-      return reference === null ? null : checked.checked.nodeOf(reference);
-    },
-    nodeOf: checked.checked.nodeOf,
-    bindingOf: checked.bindingOf,
-    typeOf: type => readType(checked.types, type),
-    admit: (work, records) => admitTypePublicationStep(checked.typeWork, work, records) === null,
-  };
+  const reader = checkedObjectReader(checked);
   const selected = checkedSourceObjectFieldsOf(sourceBody, reader).field(access);
   assert.equal(selected.kind, "class-receiver");
   assert.notEqual(selected.initialization.write, null);
