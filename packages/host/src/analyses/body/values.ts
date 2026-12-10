@@ -299,7 +299,13 @@ function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
     if (holding.value === "in-place") return "native-aggregate";
   }
   if (term.kind === "optional") {
-    const domain = optionalValueDomainOf(term, read);
+    const payload = read(term.value);
+    if (payload === null) return null;
+    if (payload.kind === "array" || payload.kind === "fixed-array") {
+      const holding = deps.carrierHoldingOf(deps.account, payload.kind);
+      return holding.kind === "complete" && holding.value === "by-reference" ? "reference-optional" : null;
+    }
+    const domain = optionalValueDomainOf(term, current => current === term.value ? payload : read(current));
     if (domain.kind === "optional-value") return domain.payload === "string" || domain.payload === "callable" ? "reference-optional" : "primitive-optional";
   }
   if (term.kind === "union" && deps.nativeFacts.nonOptionalSumConstruction === "native-value") {

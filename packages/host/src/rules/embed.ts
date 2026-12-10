@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerAr
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeCarrierHoldingOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -98,6 +98,15 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (from === to) return source.kind === "error" ? null : "identity";
   const target = readType(deps.types, to);
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
+  if ((absent || source.kind === "optional" && source.value === to) && (target.kind === "array" || target.kind === "fixed-array")) {
+    const header = admitTypePublicationStep(work.typeWork);
+    if (header !== null) return header;
+    const holdings = deps.selectedNativeFacts.carrierHolding;
+    const paid = admitTypePublicationStep(work.typeWork, holdings.length);
+    if (paid !== null) return paid;
+    const holding = nativeCarrierHoldingOf(holdings, target.kind);
+    return holding === "by-reference" ? "optional-reference-view" : holding === "in-place" ? "incompatible-domain" : null;
+  }
   if (absent && (target.kind === "string" || target.kind === "pointer" || target.kind === "callable")) return "optional-reference-view";
   if ((absent || source.kind === "optional") && target.kind === "primitive") return "incompatible-domain";
   if (source.kind === "optional" && target.kind !== "optional") {

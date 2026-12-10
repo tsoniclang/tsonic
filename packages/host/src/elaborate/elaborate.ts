@@ -103,6 +103,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
   const optionalView = embedding.conversion === "optional-reference-view"
     && (source.kind === "optional" && source.value === to || source.kind === "intrinsic" && source.intrinsic === "absence")
     && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
+      || destination.kind === "array" || destination.kind === "fixed-array"
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
   if (!absence && !injection && !optionalLiteral && !callableView && !nominalView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
