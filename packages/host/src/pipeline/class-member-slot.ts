@@ -125,10 +125,15 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
   let openClasses: Set<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null = null;
   const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, inherited: boolean): DataflowStop | boolean => {
-    if (!source.hasGenericClass) return false;
+    if (source.classesWithOpenCode === null) return false;
     const read = admit(2);
     if (read !== null) return read;
-    if (!inherited && node.tsonic.parameters.length === 0) return false;
+    if (!inherited) {
+      const key = node.tsonic.definition;
+      const lookup = admit(key.length);
+      if (lookup !== null) return lookup;
+      if (!source.classesWithOpenCode.has(key)) return false;
+    }
     if (openClasses?.has(node)) return true;
     const grow = admit(1, openClasses === null ? 2 : 1);
     if (grow !== null) return grow;
@@ -252,7 +257,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       });
     },
     exposed(body: TirBody): DataflowStop | null {
-      if (!source.hasClassInterfaceRecipes && !source.hasGenericClass || body.root.kind === "SourceFile") return null;
+      if (!source.hasClassInterfaceRecipes && source.classesWithOpenCode === null || body.root.kind === "SourceFile") return null;
       return visitSignatureInstances<DataflowStop>(source.types, body.signature,
         { work: admit, retain: count => admit(0, count) }, (type, definition) => {
           if (source.nativeNominals?.has(definition) || source.classDescriptionOf(definition, "instance") === null) return null;

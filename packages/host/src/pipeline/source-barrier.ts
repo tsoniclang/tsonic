@@ -45,7 +45,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly hasClassInterfaceRecipes: boolean;
-  readonly hasGenericClass: boolean;
+  readonly classesWithOpenCode: ReadonlySet<DefId> | null;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
@@ -318,7 +318,15 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
   };
   let classDescriptions: Map<DefId, Map<CheckedClassDescription["facet"], CheckedClassDescription>> | null = null;
-  let hasGenericClass = false;
+  let classesWithOpenCode: Set<DefId> | null = null;
+  const registerOpenClass = (definition: DefId) => {
+    const lookup = admitTypePublicationStep(typeWork, 1 + definition.length);
+    if (lookup !== null || classesWithOpenCode?.has(definition)) return lookup;
+    const retain = admitTypePublicationStep(typeWork, 1 + definition.length, classesWithOpenCode === null ? 2 : 1);
+    if (retain !== null) return retain;
+    (classesWithOpenCode ??= new Set()).add(definition);
+    return null;
+  };
   for (const lowered of checked.values()) for (let index = 0; index < lowered.classDescriptions.length; ++index) {
     const unit = { query: "checkedClassDescriptions", key: [lowered.module.module, index] };
     const stop = admitTypePublicationStep(typeWork);
@@ -333,7 +341,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       return fail("A checked class description must name its actual class definition.");
     const parameters = owner.tsonic.parameters;
     const arity = row.facet === "instance" ? parameters.length : 0;
-    if (arity !== 0) hasGenericClass = true;
     if (row.parameters.length !== arity)
       return fail("A class facet must retain its exact checked parameter inventory.");
     for (let position = 0; position < row.parameters.length; ++position) {
@@ -341,6 +348,10 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       if (next !== null) return refuseTypeConstruction(typeWork, next, owner.origin, unit);
       if (row.parameters[position] !== parameters[position]?.declaration)
         return fail("A class description must retain its own ordered checked binders.");
+    }
+    if (arity !== 0) {
+      const retained = registerOpenClass(row.definition);
+      if (retained !== null) return refuseTypeConstruction(typeWork, retained, owner.origin, unit);
     }
     const previous = classDescriptions?.get(row.definition);
     if (previous?.has(row.facet) === true) return fail("One checked class facet has one native description.");
@@ -504,6 +515,14 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     const described = pipelineWiring.decls.describeDefinitions(module, declarationScopes, names);
     for (const row of described.definitions) {
       descriptions.set(row.definition, row);
+      if (row.kind === "MethodDeclaration" && row.visibility !== null && row.bodies.length !== 0 && row.generics.methodParameters.length !== 0) {
+        const owner = row.parent;
+        if (owner !== null && row.generics.selfOwners.at(-1) === owner) {
+          const retained = registerOpenClass(owner);
+          if (retained !== null) return refuseTypeConstruction(typeWork, retained, module.module.tree.origin,
+            { query: "checkedClassDescriptions", key: [module.module.module, row.definition] });
+        }
+      }
       if (row.kind === "PropertySignature" && module.role === "source" && inputs.snapshot.nativeFacts.nominalReferenceView === "preserve-reference")
         hasInterfaceProperties = true;
       if (row.kind !== "EnumDeclaration") continue;
@@ -651,7 +670,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   };
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
-      hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0, hasGenericClass,
+      hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0, classesWithOpenCode,
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,

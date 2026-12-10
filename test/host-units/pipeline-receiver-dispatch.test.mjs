@@ -201,6 +201,30 @@ test("an open override uses the declaring ancestor rather than a same-named peer
   assert.equal(declared.has(peer.members.nodes[0].tsonic.definition), false);
 });
 
+test("a method's own rigid binder requires declaration code even without a class type parameter", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box{choose<U>(first:U,second:U):U{return second;}}
+    class Peer{choose<U>(first:U,second:U):U{return first;}}
+    export function expose(value:Box):Box{return value;}
+  `, ["expose"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [box] = checked.tree.statements.nodes;
+  const [method] = box.members.nodes;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const declarations = [...typed.value.bodies.values()].filter(body => typed.value.declarationCodeOf(body) !== null);
+  assert.equal(declarations.length, 1);
+  const [body] = declarations;
+  assert.equal(body.owner, method.tsonic.definition);
+  assert.deepEqual(body.lexicalBindings.classBindings, []);
+  assert.deepEqual(body.lexicalBindings.methodBindings, [{ kind: "rigid", parameter: method.tsonic.parameters[0].declaration }]);
+  assert.deepEqual(typed.value.declarationCodeOf(body).provided, [2]);
+  assert.equal(typed.value.required.operationsByBody.has(method.tsonic.body), false);
+});
+
 test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
   const { input, captured, box, run, unselected, read, peerRead, call } = await captureDispatch();
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
