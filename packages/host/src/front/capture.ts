@@ -1133,9 +1133,9 @@ function tupleBindingSource(scope: CaptureScope, leaf: Node, enclosing: Node, de
           && scope.shape.isTuple(receiver.type)) literal = retainTupleLiteral(scope, initializer, initializer, receiver.type);
       }
       for (let depth = path.length - 1; depth >= 0; depth -= 1) {
-        const source = literal === null && !projected ? tupleAnnotationOf(scope, type, annotation) : undefined;
+        const syntax = literal === null && !projected ? tupleLayoutOf(scope, type, annotation) : undefined;
+        const source = syntax?.source;
         if (source === undefined && literal === null && !projected || !admit(scope, "edges")) return null;
-        const syntax = source === undefined ? undefined : tupleSyntax(scope, source);
         const tuple = scope.shape.getTupleInfo(type);
         const selected = path[depth];
         if (tuple === undefined || selected === undefined) return null;
@@ -1143,7 +1143,7 @@ function tupleBindingSource(scope: CaptureScope, leaf: Node, enclosing: Node, de
         if (slot?.elementKind !== "required" || slot.declaration !== undefined) return null;
         if (source !== undefined) {
           if (syntax === undefined || syntax.readonly !== tuple.readonly || syntax.elements.length !== tuple.elements.length) return null;
-          annotation = syntax.elements[selected];
+          annotation = tupleSlotAnnotation(scope, syntax, syntax.elements[selected]);
           if (annotation === undefined) return null;
         } else if (literal !== null) {
           if (!admit(scope, "edges")) return null;
@@ -1690,7 +1690,14 @@ function authoredComposedUnion(scope: CaptureScope, type: Type, use: OriginalTyp
   return syntax?.kind === "composed" && ast.as.AsArrayTypeNode(syntax.array)?.ElementType === parent
     && (syntax.union === source || parent === source) ? composedUnionUse(scope, syntax, type, type, null) : null;
 }
-function tupleSyntax(scope: CaptureScope, source: Node): { readonly elements: readonly (Node | undefined)[]; readonly readonly: boolean } | undefined {
+interface WrittenTuple {
+  readonly source: Node;
+  readonly elements: readonly (Node | undefined)[];
+  readonly readonly: boolean;
+  readonly aliasDeclaration?: Node;
+}
+
+function tupleSyntax(scope: CaptureScope, source: Node): WrittenTuple | undefined {
   const ast = scope.checked.ast;
   const written = unparenthesizedType(scope, source);
   const readonlyOperator = (node: Node | undefined): boolean =>
@@ -1698,7 +1705,7 @@ function tupleSyntax(scope: CaptureScope, source: Node): { readonly elements: re
   const tuple = readonlyOperator(written) ? ast.as.AsTypeOperatorNode(written)?.Type : written;
   if (tuple === undefined || ast.kindName(tuple) !== "KindTupleType") return undefined;
   const elements = ast.as.AsTupleTypeNode(tuple)?.Elements?.Nodes;
-  return elements === undefined ? undefined : { elements, readonly: readonlyOperator(ast.parent(tuple)) };
+  return elements === undefined ? undefined : { source, elements, readonly: readonlyOperator(ast.parent(tuple)) };
 }
 
 function tupleReference(scope: CaptureScope, source: Node): { readonly name: Node; readonly argument: Node } | undefined {
@@ -1994,16 +2001,21 @@ function authoredTupleArgument(scope: CaptureScope, type: Type, originalUse: Ori
 }
 
 function tupleAnnotationOf(scope: CaptureScope, type: Type, annotation: Node | undefined): Node | undefined {
-  if (annotation === undefined || !admit(scope, "edges")) return undefined;
-  return resolveTupleAnnotation(scope, type, annotation);
+  return tupleLayoutOf(scope, type, annotation)?.source;
 }
 
-function resolveTupleAnnotation(scope: CaptureScope, type: Type, annotation: Node): Node | undefined {
+function tupleLayoutOf(scope: CaptureScope, type: Type, annotation: Node | undefined): WrittenTuple | undefined {
+  if (annotation === undefined || !admit(scope, "edges")) return undefined;
+  return resolveTupleLayout(scope, type, annotation);
+}
+
+function resolveTupleLayout(scope: CaptureScope, type: Type, annotation: Node): WrittenTuple | undefined {
   const ast = scope.checked.ast;
   const checked = sourceType(scope, { kind: "annotation", node: annotation });
   if (checked?.type !== type || checked.causes.length !== 0) return undefined;
-  if (tupleSyntax(scope, annotation) !== undefined) return annotation;
-  const name = parameterReferenceName(scope, annotation);
+  const direct = tupleSyntax(scope, annotation);
+  if (direct !== undefined) return direct;
+  const name = ast.kindName(annotation) === "KindTypeReference" ? ast.as.AsTypeReferenceNode(annotation)?.TypeName : undefined;
   const alias = type.alias?.symbol;
   if (name === undefined || alias === undefined || !admit(scope, "edges")) return undefined;
   const selected = scope.checker.getSymbolAtLocation(name);
@@ -2020,11 +2032,50 @@ function resolveTupleAnnotation(scope: CaptureScope, type: Type, annotation: Nod
     if (declaration !== undefined) return undefined;
     declaration = candidate;
   }
-  if (declaration === undefined || ast.typeParameters(declaration).length !== 0) return undefined;
+  if (declaration === undefined) return undefined;
   const result = ast.typeNode(declaration);
-  if (result === undefined || tupleSyntax(scope, result) === undefined || !admit(scope, "edges")) return undefined;
+  const layout = result === undefined ? undefined : tupleSyntax(scope, result);
+  if (layout === undefined || !admit(scope, "edges")) return undefined;
   const definition = sourceType(scope, { kind: "annotation", node: result });
-  return definition?.type === type && definition.causes.length === 0 ? result : undefined;
+  if (definition === undefined || definition.causes.length !== 0) return undefined;
+  if (ast.typeParameters(declaration).length === 0) return definition.type === type ? layout : undefined;
+  if (!admit(scope, "edges")) return undefined;
+  const target = scope.shape.getTypeReferenceTarget(type);
+  if (target === undefined || scope.shape.getTypeReferenceTarget(definition.type) !== target || !admit(scope, "facts")) return undefined;
+  return { ...layout, source: annotation, aliasDeclaration: declaration };
+}
+
+function tupleSlotAnnotation(scope: CaptureScope, layout: WrittenTuple | undefined, operand: Node | undefined): Node | undefined {
+  if (layout?.aliasDeclaration === undefined || operand === undefined) return operand;
+  const ast = scope.checked.ast;
+  const parameters = ast.typeParameters(layout.aliasDeclaration);
+  let bound = parameters.length;
+  while (operand !== undefined) {
+    const name = parameterReferenceName(scope, operand);
+    if (name === undefined) return operand;
+    if (!admit(scope, "edges")) return undefined;
+    const symbol = scope.checker.getSymbolAtLocation(name);
+    if (symbol === undefined) return operand;
+    if (!admit(scope, "edges")) return undefined;
+    const formal = scope.checker.getSymbolDeclarations(symbol)[0];
+    if (formal === undefined || ast.kindName(formal) !== "KindTypeParameter" || ast.parent(formal) !== layout.aliasDeclaration) return operand;
+    let index = 0;
+    for (; index < bound; index++) {
+      if (!admit(scope, "edges")) return undefined;
+      if (parameters[index] === formal) break;
+    }
+    if (index === bound) return throwInvariant(invariant("A tuple alias default can refer only to an earlier parameter."));
+    if (!admit(scope, "edges")) return undefined;
+    const arguments_ = ast.as.AsTypeReferenceNode(layout.source)?.TypeArguments?.Nodes;
+    if (arguments_ !== undefined && index < arguments_.length) {
+      const argument = arguments_[index];
+      if (argument === undefined) return throwInvariant(invariant("A tuple alias requires its actual written type argument."));
+      return argument;
+    }
+    operand = ast.as.AsTypeParameterDeclaration(formal)?.DefaultType;
+    bound = index;
+  }
+  return throwInvariant(invariant("An omitted tuple alias argument requires its checked default."));
 }
 
 function inferredTupleBindingRoot(scope: CaptureScope, occurrence: Node | undefined): "initializer" | "nested" | null {
@@ -2255,7 +2306,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     : binding?.syntax ?? (originalUse === null ? undefined : admittedTypeUse(scope, originalUse));
   let syntax = source === undefined ? undefined : tupleSyntax(scope, source);
   if (scope.meter.refusal !== null) return null;
-  if (!nativeProjection && syntax === undefined && binding === null) {
+  if (!nativeProjection && syntax === undefined && (binding === null || binding.kind === "contextual-tuple")) {
     if (source === undefined && parent.path === null) {
       const occurrence = admittedTypeUse(scope, parent.root);
       if (occurrence !== undefined && scope.checked.ast.kindName(occurrence) === "KindVariableDeclaration")
@@ -2263,9 +2314,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     }
     if (source === undefined && originalUse === null) source = inheritedTupleSource(scope, parent, type);
     if (scope.meter.refusal !== null) return null;
-    source = tupleAnnotationOf(scope, type, source);
-    if (scope.meter.refusal !== null) return null;
-    syntax = source === undefined ? undefined : tupleSyntax(scope, source);
+    syntax = tupleLayoutOf(scope, type, source);
     if (scope.meter.refusal !== null) return null;
   }
   const inferredPattern = !nativeProjection && syntax === undefined && literalSlots === undefined && patternSlots === undefined;
@@ -2341,6 +2390,8 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     if (slot.elementKind === "variadic" && operand === undefined)
       throw new TypeError("front: a generic tuple spread requires its actual authored sequence operand");
     let nestedUse: LiteralTupleUse | ProjectedOperandUse | BindingPatternTuple | UnionArmUse | AuthoredFormalArms | null = null;
+    operand = tupleSlotAnnotation(scope, syntax, operand);
+    if (scope.meter.refusal !== null) return null;
     if (operand !== undefined) {
       const authored = sourceType(scope, { kind: "annotation", node: operand });
       if (scope.meter.refusal !== null) return null;
@@ -5058,7 +5109,7 @@ function tupleLiteralElementAnnotation(scope: CaptureScope, parent: Node, operan
   if (context?.kind !== "contextual-tuple") return undefined;
   const ast = scope.checked.ast;
   const elements = ast.as.AsArrayLiteralExpression(parent)?.Elements?.Nodes;
-  const written = tupleSyntax(scope, context.syntax);
+  const written = tupleSyntax(scope, context.syntax) ?? tupleLayoutOf(scope, context.original, context.syntax);
   if (scope.meter.refusal !== null || !admit(scope, "edges")) return undefined;
   const native = scope.shape.getTupleInfo(context.original);
   if (elements === undefined || written === undefined || native === undefined
@@ -5072,7 +5123,7 @@ function tupleLiteralElementAnnotation(scope: CaptureScope, parent: Node, operan
     if (element === undefined || kind === "KindSpreadElement" || kind === "KindOmittedExpression") return undefined;
     context.nextElement += 1;
     if (element !== operand) continue;
-    const annotation = written.elements[ordinal];
+    const annotation = tupleSlotAnnotation(scope, written, written.elements[ordinal]);
     const slot = native.elements[ordinal];
     if (annotation === undefined || slot?.elementKind !== "required") return undefined;
     const original = sourceType(scope, { kind: "annotation", node: annotation });
@@ -5274,7 +5325,7 @@ function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Nod
   const annotation = noInferSource(scope, writtenType, type) ?? writtenType;
   if (scope.meter.refusal !== null) return null;
   let tuple = tupleSyntax(scope, annotation) !== undefined;
-  if (!tuple && scope.shape.isTuple(type) && parameterReferenceName(scope, annotation) !== undefined)
+  if (!tuple && scope.shape.isTuple(type) && ast.kindName(annotation) === "KindTypeReference")
     return tupleAnnotationOf(scope, type, annotation) ?? null;
   let arrayCandidate = false;
   let fixedCandidate = false;
@@ -7654,7 +7705,7 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
     || original.rest || original.optional || declaration === undefined || original.declaration !== declaration
     || ast.kindName(declaration) !== "KindParameter" || ast.parent(declaration) !== application.signatureShape.declaration
     || annotation === undefined || ast.typeNode(declaration) !== annotation) return null;
-  return resolveTupleAnnotation(scope, type, annotation) ?? null;
+  return resolveTupleLayout(scope, type, annotation)?.source ?? null;
 }
 
 function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
