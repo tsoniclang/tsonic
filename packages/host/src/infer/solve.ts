@@ -3,7 +3,7 @@ import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contrac
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
-  AppliedAccessorSelection, NominalSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  AppliedAccessorSelection, NominalSelection, AtomicContribution, BoundMemberStorage, BoundMethodCallee, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, ContextualFormalSlot, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeCallOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
@@ -20,7 +20,7 @@ import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
 import { selectNativeCall } from "./call-application.js";
-import { completeGroupSelection, reachedMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
+import { completeGroupSelection, reachedMethodScope, selectAppliedClass, selectCompositeMethod, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { IteratorCallsOf } from "../ir-infer/contract.js";
 import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
@@ -151,7 +151,7 @@ type MemberEvaluation<State> = MemberStep<State> | Result<never>;
 interface InheritedMemberPressure<State> {
   readonly kind: "inherited-member-pressure";
   readonly start: (earned: () => readonly Diagnostic[],
-    resume: (value: MemberEvaluation<State>, inheritedField: BindingVector | null) => Step<State>) => Step<State>;
+    resume: (value: MemberEvaluation<State>, inheritedField: BindingVector | null, directMethod?: BoundMethodCallee) => Step<State>) => Step<State>;
 }
 
 function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: GroupConstraints, unit: UnitRequest): Step<State> {
@@ -296,7 +296,7 @@ function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, d
 
 function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
   inventory: MemberInventory | null, target: ConstructionTarget | null = null, accessors: AppliedAccessorSelection | null = null,
-  inheritedField: BindingVector | null = null): Step<State> | null {
+  inheritedField: BindingVector | null = null, directMethod?: BoundMethodCallee): Step<State> | null {
   const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
   if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
   diagnostics.push(...evaluated.diagnostics);
@@ -355,9 +355,10 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
       if (inventory === null && (accessors?.getter?.qualified.endpoint.body != null || accessors?.setter?.qualified.endpoint.body != null))
         return ruleDefect("a selected member without a completed receiver inventory must retain its actual bodyless property");
       if (inventory === null && accessors === null) {
-        if (method === null || method.staticRead === null || member.location.kind !== "method" || member.location.call !== method.call
-          || member.read !== method.staticRead || member.primary !== method.declaration || member.bindings !== method.bindings)
-          return ruleDefect("a selected member without a receiver inventory must retain its actual selected static method");
+        const selected = directMethod ?? method;
+        if (method === null || selected === null || selected.designatorRead === null || member.location.kind !== "method" || member.location.call !== method.call
+          || member.read !== selected.designatorRead || member.primary !== method.declaration || member.bindings !== selected.bindings)
+          return ruleDefect("a selected member without a receiver inventory must retain its actual selected method");
       } else {
         const selected: ReadyMemberSelection = accessors !== null ? { occurrence, inventory, accessors }
           : inventory === null ? ruleDefect("an ordinary member must retain its completed receiver inventory")
@@ -579,9 +580,9 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
         const earned = frame.diagnostics;
         frame.diagnostics = [];
         return earned;
-      }, (answer, inheritedField) => answer.kind === "paused" ? pauseMember(frame, answer, position, task.index, owned, null, inheritedField)
+      }, (answer, inheritedField, directMethod) => answer.kind === "paused" ? pauseMember(frame, answer, position, task.index, owned, null, inheritedField)
         : finishContribution(frame, task.index, owned, answer.kind === "done" ? contributionOf(answer.value) : answer,
-          null, null, null, inheritedField)
+          null, null, null, inheritedField, directMethod)
           ?? continueSolve(frame, position + 1));
     }
     if (evaluated.kind === "construction-target-pressure") {
@@ -1061,11 +1062,18 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const lexical = reachedMethodScope(deps, method, receiver, constraint.bindings,
           (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
         if (lexical.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, lexical.stop, origin, unit);
+        if (lexical.kind === "composite") return { kind: "inherited-member-pressure", start: (earned, resume) =>
+          selectCompositeMethod(deps, method, receiver, constraint.occurrence, origin, unit, earned, selected => {
+            if ("kind" in selected) return resume(selected, null);
+            return resume(deps.rules.constraints.member.evaluate({
+              ...common, constraint, origin, storage: null, checkedRead: null, method: selected, nativeProperty: false,
+            }, { typeWork: deps.typeWork, unit }), null, selected);
+          }) };
         if (lexical.kind === "native") {
           const retained = admitTypePublicationStep(deps.typeWork, 2, 1);
           if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
         }
-        const actual = lexical.kind === "checked" ? method : { ...method, bindings: lexical.bindings };
+        const actual = lexical.kind === "native" ? { ...method, bindings: lexical.bindings } : method;
         return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual, nativeProperty: false },
           { typeWork: deps.typeWork, unit });
       }

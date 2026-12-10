@@ -3891,6 +3891,60 @@ test("object construction initializes inherited readonly fields from their appli
   }
 });
 
+test("a method on a composite receiver uses the chosen declaration's applied signature, not the intersection's members", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await buildNativeInt32Input(fixture, `
+    interface Data { value:boolean; }
+    interface Reader<T> { read():T; }
+    interface Via<T> extends Reader<T> {}
+    interface Peer { read():number; }
+    export function small(cell:Data & Via<Native>):Native { return cell.read(); }
+    export function wide(cell:Reader<number> & Data):number { return cell.read(); }
+    export function other(cell:Data & Peer):number { return cell.read(); }
+    interface Generic<T> { select<U>(left:T, right:U):U; }
+    export function pick(cell:Data & Generic<Native>, left:Native):boolean { return cell.select<boolean>(left,true); }
+  `, true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const domain = checkedDomain(module, fixture.hir);
+  const program = readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+    owner: captured.value }, domain, fixture.hir.deriveDeclarationScopes(module, domain.nodes));
+  const [, , reader, , peer, small, wide, other, generic, pick] = module.tree.statements.nodes;
+  tester.mock.method(wiring.decls, "membersOf", () => assert.fail("a direct method designator must not reopen a whole member inventory"));
+  for (const [fn, declaring, primitive] of [[small, reader, "int32"], [wide, reader, "float64"], [other, peer, "float64"]]) {
+    const group = program.inputs.groups.find(row => row.bodies.includes(fn.tsonic.body));
+    const solved = program.database.run(program.queries.solutionOf, group.id);
+    assert.equal(solved.kind, "completed", solved.diagnostics?.[0]?.message);
+    const decisions = solved.value.solution.constraints.map(row => row.decision);
+    const { member } = decisions.find(row => row.kind === "member");
+    const { application } = decisions.find(row => row.kind === "call");
+    const call = fn.body.statements.nodes[0].expression;
+    assert.deepEqual(member.location, {kind:"method", call:{body:fn.tsonic.body, node:call.id}});
+    assert.equal(member.primary, declaring.members.nodes[0].tsonic.definition);
+    assert.equal(application.api.declaration, member.primary);
+    const callable = fixture.types.readType(captured.value.types, member.read);
+    assert.deepEqual(callable.calls, [application.completion.signature]);
+    const signature = fixture.types.readSignature(captured.value.types, callable.calls[0]);
+    assert.equal(fixture.types.readType(captured.value.types, signature.result).primitive, primitive);
+    assert.deepEqual(member.bindings, application.implementationBindings);
+  }
+  const group = program.inputs.groups.find(row => row.bodies.includes(pick.tsonic.body));
+  const solved = program.database.run(program.queries.solutionOf, group.id);
+  assert.equal(solved.kind, "completed", solved.diagnostics?.[0]?.message);
+  const decisions = solved.value.solution.constraints.map(row => row.decision);
+  const { member } = decisions.find(row => row.kind === "member");
+  const { application } = decisions.find(row => row.kind === "call");
+  const callable = fixture.types.readType(captured.value.types, member.read);
+  const lexical = fixture.types.readSignature(captured.value.types, callable.calls[0]);
+  const applied = fixture.types.readSignature(captured.value.types, application.completion.signature);
+  assert.equal(lexical.declaration, generic.members.nodes[0].tsonic.definition);
+  assert.equal(applied.declaration, lexical.declaration);
+  assert.equal(lexical.typeParameters.length, 1);
+  assert.equal(applied.typeParameters.length, 0);
+  assert.equal(fixture.types.readType(captured.value.types, applied.result).primitive, "bool");
+});
+
 test("new expressions contribute the solved inputs and independent checked construction to Rules", async () => {
   const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
   const program = ready(`

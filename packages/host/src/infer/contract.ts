@@ -45,6 +45,8 @@ export interface InferenceInputs extends GroupDeps, HirBindingViews {
 }
 
 export interface InferDeps<State> extends InferenceInputs {
+  readonly declaringMemberInstance: (receiver: TyId, declaring: DefId, origin: Origin, unit: UnitRequest) =>
+    Result<TyId | { readonly kind: "protected"; readonly marker: DefId }>;
   readonly rules: RuleTable<State>;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;

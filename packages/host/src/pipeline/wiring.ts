@@ -2,9 +2,9 @@ import type { CaptureModules, CaptureProgramModules, CreateCheckerExtensions, Ex
   LowerModuleExports, OpenCheckedProgram } from "../front/contract.js";
 import { captureModules, captureProgramModules, createCheckerExtensions, extensionReferencesOf, lowerModule, lowerModuleDefinitions,
   lowerModuleExports, openCheckedProgram } from "../front/index.js";
-import type { ClassInterfaceOf, ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, ProjectIteratorResult, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall,
+import type { ClassInterfaceOf, ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, DeclaringMemberInstance, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, ProjectIteratorResult, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall,
   ResumeDeclaredSignatureOf, ResumeEnumOf, ResumeProduceType } from "../decls/contract.js";
-import { classInterfaceOf, classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, projectIteratorResult, projectObjectFieldStorage, qualifyAccessorArm, qualifyIteratorCall,
+import { classInterfaceOf, classifyCycle, declaringMemberInstance, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, projectIteratorResult, projectObjectFieldStorage, qualifyAccessorArm, qualifyIteratorCall,
   resumeDeclaredSignatureOf, resumeEnumOf, resumeProduceType } from "../decls/index.js";
 import type { CreateRuleTable, DecideCaptureModes, TypePatternMatch } from "../rules/contract.js";
 import { createRuleTable, decideCaptureModes, matchTypePattern } from "../rules/index.js";
@@ -64,6 +64,7 @@ export interface DeclsWiring {
   readonly placeSignature: PlaceSignature;
   readonly membersOf: MembersOf;
   readonly memberTypeOf: MemberTypeOf;
+  readonly declaringMemberInstance: DeclaringMemberInstance;
   readonly projectObjectFieldStorage: ProjectObjectFieldStorage;
   readonly qualifyAccessorArm: QualifyAccessorArm;
   readonly qualifyIteratorCall: QualifyIteratorCall;
@@ -92,7 +93,7 @@ export const pipelineWiring: PipelineWiring = {
   front: { createCheckerExtensions, extensionReferencesOf, openCheckedProgram, captureProgramModules, captureModules, lowerModuleDefinitions,
     lowerModuleExports, lowerModule },
   decls: { classifyCycle, describeDefinitions, declaredSignatureOf, resumeDeclaredSignatureOf, errorSignature, placeSignature, membersOf, memberTypeOf,
-    qualifyAccessorArm, qualifyIteratorCall, projectIteratorResult, projectObjectFieldStorage, heritageOf, classInterfaceOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
+    qualifyAccessorArm, qualifyIteratorCall, projectIteratorResult, declaringMemberInstance, projectObjectFieldStorage, heritageOf, classInterfaceOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
   rules: { createRuleTable, decideCaptureModes, matchTypePattern },
   infer: { completeNominalSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
   elaborate: { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion },

@@ -257,6 +257,9 @@ export type AccessorQualification<Marker> = { readonly kind: "qualified"; readon
 
 export interface AccessorQualificationDeps<Marker> extends MemberQualificationDeps<Marker>, HirBindingViews {}
 
+export type DeclaringMemberInstance = <Marker>(deps: MemberQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
+  origin: Origin, unit: UnitRequest) => Result<TyId | { readonly kind: "protected"; readonly marker: Marker }>;
+
 export type QualifyAccessorArm = <Marker>(deps: AccessorQualificationDeps<Marker>, request: AccessorArmRequest, unit: UnitRequest) =>
   Result<AccessorQualification<Marker>>;
 

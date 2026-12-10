@@ -32,7 +32,7 @@ export interface InferenceRun extends HirBindingViews {
 }
 
 export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation> {
-  const objectFields: MemberQualificationDeps<DefId> = { declarations: run.declarations, declarationSourceOf: run.declarationSourceOf,
+  const memberSources: MemberQualificationDeps<DefId> = { declarations: run.declarations, declarationSourceOf: run.declarationSourceOf,
     nodeOf: run.checkedNodeOf, protectionOf: definition => run.structuralCuts.declaration(definition) ? definition : null };
   let readers: Map<BodyId, CheckedSourceObjectFields> | null = null;
   let statics: Map<BodyId, Map<NodeId, CheckedClassStaticField>> | null = null;
@@ -67,7 +67,8 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     bindingScopeOf: run.bindingScopeOf, nativeResultLocationOf: run.nativeResultLocationOf ?? null,
     nativeFieldHoldingOf: run.nativeFieldHoldingOf ?? null,
     isNativeProperty: run.isNativeProperty,
-    objectFieldStorage: (receiver, field, unit) => pipelineWiring.decls.projectObjectFieldStorage(objectFields, receiver, field, unit),
+    objectFieldStorage: (receiver, field, unit) => pipelineWiring.decls.projectObjectFieldStorage(memberSources, receiver, field, unit),
+    declaringMemberInstance: (receiver, declaring, origin, unit) => pipelineWiring.decls.declaringMemberInstance(memberSources, receiver, declaring, origin, unit),
     types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
     limits: run.limits, graph: run.graph };
 }

@@ -1245,7 +1245,8 @@ export interface BoundMethodCallee {
   readonly call: NodeRef;
   readonly declaration: DefId;
   readonly bindings: BindingVector;
-  readonly staticRead: TyId | null;
+  readonly offer: CapturedFact<CandidateEndpoints>;
+  readonly designatorRead: TyId | null;
 }
 
 export interface MemberContributionScheme<State> {

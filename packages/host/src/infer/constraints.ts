@@ -1276,7 +1276,7 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
   if (item.kind !== "MethodDeclaration" && item.kind !== "MethodSignature") return undefined;
   if (item.tsonic.definition !== candidate.declaration)
     return callerDefect(PORT, "a method callee must retain its own checked method declaration");
-  let staticRead: TyId | null = null;
+  let designatorRead: TyId | null = null;
   if (item.kind === "MethodDeclaration" && item.body === null && item.tsonic.core.provider.kind === "available"
     && item.tsonic.core.provider.value !== null) {
     let stop: TypePublicationStop | null = null;
@@ -1291,11 +1291,11 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
       const supplied = callee.tsonic.value.views.read;
       if (supplied.kind !== "available" || readType(deps.types, supplied.value).kind !== "callable")
         return callerDefect(PORT, "a selected native static method must retain its actual checked callable value");
-      staticRead = supplied.value;
+      designatorRead = supplied.value;
     }
   }
-  const retain = admitTypePublicationStep(deps.typeWork, 3, 2);
-  return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, bindings: candidate.bindings.value, staticRead };
+  const retain = admitTypePublicationStep(deps.typeWork, 4, 2);
+  return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, offer: candidate.endpoints, bindings: candidate.bindings.value, designatorRead };
 }
 
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,

@@ -853,6 +853,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const carrier = finalType(receiver.type, origin);
         const term = deps.typeOf(carrier);
         if (term.kind === "array" || term.kind === "self" || term.kind === "merged-interface"
+          || term.kind === "intersection" && decision.kind === "call" && decision.application.implementationBindings.selfBindings.at(-1)?.kind === "bound"
           || term.kind === "declared" && term.facet === "instance" && term.extent === null) {
           const read = admitTypePublicationStep(deps.typeWork, 1, receiverCalls === null ? 3 : 2);
           if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);

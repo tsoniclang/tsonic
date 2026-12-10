@@ -70,10 +70,19 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
       const qualified = source.staticQualifier(occurrence, candidate.api.declaration, receiver.type,
         (count, records) => (stop ??= admitTypePublicationStep(work.typeWork, count, records)) === null);
       if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
-      if (!qualified) return notDecidedYet("the actual qualified static member of a checked class family", origin);
-      if (candidate.api.role !== "api-signature" || candidate.api.body !== null
-        || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
-        return callerDefect("a native static family call supplies no instance argument or Self binding", origin);
+      if (qualified) {
+        if (candidate.api.role !== "api-signature" || candidate.api.body !== null
+          || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
+          return callerDefect("a native static family call supplies no instance argument or Self binding", origin);
+      } else {
+        const paid = admitTypePublicationStep(work.typeWork, 3);
+        if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+        const self = candidate.bindings.selfBindings.at(-1);
+        const declaring = self?.kind === "bound" ? readType(deps.types, self.type) : null;
+        if (declaring?.kind !== "declared" || declaring.facet !== "instance" || declaring.extent !== null || declaring.definition !== self?.owner)
+          return notDecidedYet("the selected declaring instance or static qualifier of a composite receiver", origin);
+        instance = true;
+      }
     } else if (carrier.kind === "array") {
       const paid = admitTypePublicationStep(work.typeWork, 5);
       if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);

@@ -1,10 +1,11 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
+import { resourceLimitDiagnostic } from "../diag/index.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import { checkedReferenceClass, nativeConstructorArgumentsOf } from "../ir-hir/index.js";
 import type { AppliedClassBase, NominalSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep, NominalViewRequest } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteNominalSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
 import { collectOriginalFact } from "./constraints.js";
@@ -110,12 +111,78 @@ function missingDeclaringClass(): never {
   return callerDefect(PORT, "the selected declaring class was not reached by its checked heritage");
 }
 
+export function selectCompositeMethod<State>(deps: InferDeps<State>, method: BoundMethodCallee, receiver: TyId,
+  at: NodeRef, origin: Origin, unit: UnitRequest, earned: () => readonly Diagnostic[],
+  finish: (selection: BoundMethodCallee | Refusal) => Step<State>): Step<State> {
+  return groupClassSelection(deps, at, origin, unit, earned, ({ admit, stopped, refuseForm }) => {
+    const start = admit(3 + method.declaration.length);
+    if (start !== null) return stopped(start);
+    if (deps.structuralCuts.declaration(method.declaration)) return refuseForm(method.declaration);
+    const declaration = deps.itemOf(method.declaration);
+    if ((declaration.kind !== "MethodSignature" && declaration.kind !== "MethodDeclaration")
+      || declaration.tsonic.definition !== method.declaration || declaration.tsonic.parent === null)
+      return callerDefect(PORT, "a selected method requires its actual declaring owner");
+    const owner = declaration.tsonic.parent;
+    const lookup = admit(2 + owner.length);
+    if (lookup !== null) return stopped(lookup);
+    if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
+    const projected = deps.declaringMemberInstance(receiver, owner, origin, unit);
+    if (projected.kind === "refused") return finish(projected);
+    const applied = projected.value;
+    if (typeof applied !== "number") return refuseForm(applied.marker);
+    const retain = admit(3, 1);
+    if (retain !== null) return stopped(retain);
+    const bindings = method.bindings;
+    const self = bindings.selfBindings.at(-1);
+    if (self?.kind !== "bound" || self.owner !== owner)
+      return callerDefect(PORT, "a selected instance method must retain its declaring receiver binding");
+    if (method.offer.kind !== "available") return callerDefect(PORT, "a selected method requires its admitted call offer");
+    const offer = method.offer.value;
+    let scope = bindings;
+    if (self.type !== applied) {
+      const term = readType(deps.types, applied);
+      if (term.kind !== "declared" || term.definition !== owner || term.facet !== "instance")
+        return callerDefect(PORT, "an applied method needs its declaring instance's actual native arguments");
+      const lexical = prepareClassBindings(bindings, deps.bindingScopeOf, admit, message => callerDefect(PORT, message))(applied, owner, term.arguments);
+      if ("kind" in lexical) return stopped(lexical);
+      const retained = admit(2, 1);
+      if (retained !== null) return stopped(retained);
+      scope = { ...lexical, methodBindings: bindings.methodBindings };
+    }
+    const original = readSignature(deps.types, offer.advertised.signature);
+    if (original.kind !== "call" || original.declaration !== method.declaration)
+      return callerDefect(PORT, "a selected method designator needs its own declared signature");
+    let valueSignature = offer.advertisedSignature;
+    if (scope !== bindings || original.typeParameters.length !== 0) {
+      const roots = admit(1, 1);
+      if (roots !== null) return stopped(roots);
+      const result = substituteSignature(deps.types, [original.id], scope, deps.typeExpansion, "lexical", deps.typeWork);
+      if (result.kind === "resource-limit") {
+        if (result.dimension === "work" || result.dimension === "created-records") return stopped(result);
+        return finish({ kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "infer", limit: `type expansion ${result.dimension}`,
+          maximum: result.maximum, site: { kind: "source", origin }, unit: { request: unit, position: { kind: "result" } } })] });
+      }
+      const signature = result.value[0];
+      if (signature === undefined) return callerDefect(PORT, "a receiver-bound method needs its actual lexical signature");
+      valueSignature = signature;
+    }
+    const table = viewTypes(deps.types);
+    const result = internTypeGraph({ types: deps.types, work: deps.typeWork }, { typeBase: table.terms.length,
+      signatureBase: table.signatures.length, terms: [{ kind: "callable", calls: [valueSignature], constructs: [] }], signatures: [] });
+    if (result.kind !== "complete") return stopped(result);
+    const designatorRead = result.value.types[0];
+    if (designatorRead === undefined) return callerDefect(PORT, "a selected method requires its admitted callable type");
+    return finish({ ...method, designatorRead, bindings: scope });
+  });
+}
+
 export function reachedMethodScope<State>(deps: InferDeps<State>, method: BoundMethodCallee, receiver: TyId, caller: BindingVector,
   admit: (work: number, records: number) => TypePublicationStop | null):
-  { readonly kind: "checked" } | { readonly kind: "native"; readonly bindings: BindingVector } | { readonly kind: "resource-stop"; readonly stop: TypePublicationStop } {
+  { readonly kind: "checked" | "composite" } | { readonly kind: "native"; readonly bindings: BindingVector } | { readonly kind: "resource-stop"; readonly stop: TypePublicationStop } {
   const reached = admit(2 + method.declaration.length, 0);
   if (reached !== null) return { kind: "resource-stop", stop: reached };
   const actual = readType(deps.types, receiver);
+  if (actual.kind === "intersection" && method.designatorRead === null && method.bindings.selfBindings.length !== 0) return { kind: "composite" };
   if (actual.kind === "array" && !deps.structuralCuts.declaration(method.declaration)) {
     const read = admit(6, 0);
     if (read !== null) return { kind: "resource-stop", stop: read };

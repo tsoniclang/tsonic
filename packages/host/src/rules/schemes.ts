@@ -1017,11 +1017,11 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         const selection = hasDeclaredOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
         if (typeof selection !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, selection, input.origin, work.unit) };
         if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
-        if (method.staticRead !== null) {
+        if (method.designatorRead !== null) {
           const retain = admitTypePublicationStep(work.typeWork, 1, 1);
           if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
           return finishMethodDesignator(deps, { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key,
-            result: constraint.result, checkedRead: null }, method, constraint, method.staticRead, readType(deps.types, method.staticRead), input.origin, work);
+            result: constraint.result, checkedRead: null }, method, constraint, method.designatorRead, readType(deps.types, method.designatorRead), input.origin, work);
         }
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);
         if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };

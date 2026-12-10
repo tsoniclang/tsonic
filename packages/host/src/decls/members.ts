@@ -10,7 +10,7 @@ import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, Ch
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, ExpressionWithTypeArguments, HirCallableEndpoint, HirNode, PropertyAssignment } from "../ir-hir/contract.js";
 import { checkedClassBaseSourceOf, checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedInterfacePropertyAccess, checkedMemberKeyOf } from "../ir-hir/index.js";
-import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
+import type { AccessorQualification, AccessorQualificationDeps, DeclaringMemberInstance, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, ProjectObjectFieldStorage, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
 type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
@@ -346,7 +346,7 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
   const declaring = declaration.tsonic.parent;
   if (declaring !== null && (carrier.kind === "declared" && carrier.definition !== declaring
     || carrier.kind === "self" && carrier.owner !== declaring)) {
-    const applied = inheritedPropertyInstance(input, selection, declaring, unit, admit, stopped, (instance, term) => {
+    const applied = withDeclaringMemberInstance(input, selection, declaring, unit, admit, stopped, (instance, term) => {
       carrier = term;
       return instance;
     });
@@ -363,7 +363,7 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
       ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
-function inheritedPropertyInstance<Marker, Value>(input: MemberQualificationDeps<Marker>, selection: Pick<AccessorArmRequest, "receiver" | "origin">, declaring: DefId,
+function withDeclaringMemberInstance<Marker, Value>(input: MemberQualificationDeps<Marker>, selection: Pick<AccessorArmRequest, "receiver" | "origin">, declaring: DefId,
   unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>,
   select: (instance: TyId, term: Extract<DeclaredType, { kind: "declared" }>) => Value):
   Result<Value | { kind: "protected"; marker: Marker }> {
@@ -411,7 +411,7 @@ function inheritedPropertyInstance<Marker, Value>(input: MemberQualificationDeps
         const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
         return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
           site: { kind: "source", origin: selection.origin }, source: "decls", evidence: [], arguments: [], related: [], fix: null,
-          message: "The selected property belongs to different native applications of its declaring type." }] };
+          message: "The selected member belongs to different native applications of its declaring type." }] };
       }
       matched = type;
       matchedId = applied;
@@ -467,8 +467,14 @@ function inheritedPropertyInstance<Marker, Value>(input: MemberQualificationDeps
   }
   if (denied !== null) return ready(denied);
   if (matched !== null) return ready(select(matchedId, matched));
-  throw new TypeError("decls: the selected property is not declared by the receiver or its applied bases");
+  throw new TypeError("decls: the selected member is not declared by the receiver or its applied bases");
 }
+
+export const declaringMemberInstance: DeclaringMemberInstance = (input, receiver, declaring, origin, unit) => {
+  const work = input.declarations.typeWork;
+  return withDeclaringMemberInstance(input, { receiver, origin }, declaring, unit,
+    (steps, records) => admitTypePublicationStep(work, steps, records), stop => refuseTypeConstruction(work, stop, origin, unit), instance => instance);
+};
 
 function withInstancePropertyBindings<Marker, Value>(input: MemberQualificationDeps<Marker>,
   selection: Pick<AccessorArmRequest, "receiver" | "origin">, carrier: Extract<TypeTerm, { kind: "declared" | "intersection" }>,
@@ -479,7 +485,7 @@ function withInstancePropertyBindings<Marker, Value>(input: MemberQualificationD
   let declaring: Extract<DeclaredType, { kind: "declared" }>;
   if (carrier.kind === "intersection" || node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
     if (node.tsonic.parent === null) throw new TypeError("decls: a native instance property requires its declaring owner");
-    const found = inheritedPropertyInstance(input, selection, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
+    const found = withDeclaringMemberInstance(input, selection, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
     if (found.kind === "refused") return found;
     if (found.value.kind === "protected") return ready(found.value);
     declaring = found.value;
