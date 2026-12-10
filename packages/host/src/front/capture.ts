@@ -2590,12 +2590,21 @@ function classifyMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, dec
   if (!admit(scope, "edges")) return undefined;
   const ast = scope.checked.ast;
   let indexed: Map<Node, Node> | undefined;
+  let valueFormal: Node | undefined;
   let nonParameter = false;
   for (let index = 0; index < declarations.length; index += 1) {
     if (!admit(scope, "edges")) return undefined;
     const declaration = declarations[index];
     if (declaration === undefined) return throwInvariant(invariant("A native declaration group cannot contain an absent row."));
-    const isParameter = ast.kindName(declaration) === "KindTypeParameter";
+    const kind = ast.kindName(declaration);
+    if (kind === "KindParameter") {
+      if (!admit(scope, "edges")) return undefined;
+      if (scope.checker.getSymbolValueDeclaration(symbol) === declaration) {
+        valueFormal = declaration;
+        continue;
+      }
+    }
+    const isParameter = kind === "KindTypeParameter";
     if (isParameter ? nonParameter : indexed !== undefined)
       throw new TypeError("front: a merged type parameter requires its actual selected declaration association");
     if (!isParameter) {
@@ -2608,6 +2617,17 @@ function classifyMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, dec
     (indexed ??= new Map()).set(owner, declaration);
   }
   if (indexed === undefined) return undefined;
+  if (valueFormal !== undefined) {
+    if (!admit(scope, "edges")) return undefined;
+    const owner = ast.parent(valueFormal);
+    const binder = owner === undefined ? undefined : indexed.get(owner);
+    if (binder === undefined || indexed.size !== 1)
+      return throwInvariant(invariant("The value formal and its type-space binder must belong to the same callable."));
+    if (!admit(scope, "edges")) return undefined;
+    const name = ast.name(binder);
+    if (name === undefined || scope.checker.getSymbolAtLocation(name) !== symbol)
+      return throwInvariant(invariant("The selected type-space binder must declare the original checker symbol."));
+  }
   (scope.tables.mergedParameterOwners ??= new Map()).set(symbol, indexed);
   return indexed;
 }
@@ -3689,6 +3709,11 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (symbol !== undefined && originalUse === null && bindingUse === null && scope.tables.activeMergedArguments.size !== 0) {
         const slot = activeMergedSlot(scope, type, symbol);
         if (slot !== null || scope.meter.refusal !== null) return slot;
+      }
+      if (symbol !== undefined) {
+        const byOwner = classifyMergedParameter(scope, symbol, declarations);
+        if (scope.meter.refusal !== null) return null;
+        if (byOwner?.size === 1 && byOwner.values().next().value === candidate) return captureParameter(scope, candidate);
       }
       throw new TypeError("front: a merged type parameter requires its actual selected declaration association");
     }
@@ -6446,8 +6471,11 @@ function captureSignatureTail(scope: CaptureScope, draft: SignatureDraft): void 
     const parameter = signature.typeParameters[index];
     const symbol = parameter === undefined ? undefined : scope.checker.getTypeSymbol(parameter);
     const declarations = symbol === undefined ? [] : scope.checker.getSymbolDeclarations(symbol);
-    const selected = declarations[0];
-    if (parameter === undefined || declarations.length !== 1 || selected === undefined || scope.checked.ast.kindName(selected) !== "KindTypeParameter")
+    const ownerNode = declarations.length > 1 && declaration !== null ? admittedTypeUse(scope, declaration) : undefined;
+    const selected = declarations.length === 1 ? declarations[0] : symbol !== undefined && ownerNode !== undefined
+      ? classifyMergedParameter(scope, symbol, declarations)?.get(ownerNode) : undefined;
+    if (scope.meter.refusal !== null) return;
+    if (parameter === undefined || selected === undefined || scope.checked.ast.kindName(selected) !== "KindTypeParameter")
       throw new TypeError("front: a signature type parameter requires its actual source declaration");
     const reference = requiredCallReference(scope, selected);
     if (reference === null) return;

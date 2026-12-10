@@ -2394,6 +2394,55 @@ test("the exact union result limits preserve the original signature reader stop"
   assertSelectedResultStop(probe, original, selected, [syntax, parameter, absent], 109, 124);
 });
 
+test("a method's type parameter and same-named value formal remain different declarations", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export class Box<T> {
+      value<U,V>(U:U):U{return U;}
+      other<U>(U:boolean, item:U):U{return item;}
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { deps, program, set } = fixture.openAndCapture(snapshot);
+  const captured = captureSingleModule(fixture.front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [value, other] = raw.tree.statements.nodes[0].members.nodes;
+  const form = node => raw.types.types[raw.annotations.find(row => row.node === node.id).type].form.value;
+  for (const method of [value, other]) {
+    const typeParameter = method.typeParameters.nodes[0];
+    for (const type of [method.type, method.parameters.nodes.at(-1).type]) {
+      assert.equal(form(type).kind, "parameter");
+      assert.deepEqual(form(type).parameter, { module: raw.module, node: typeParameter.id });
+    }
+  }
+  assert.deepEqual(form(other.parameters.nodes[0].type), { kind: "scalar", scalar: "boolean" });
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const checked = OpenedProgram.checked(program);
+  const file = OpenedProgram.file(program, snapshot.entryPoint).file;
+  const { ast } = checked;
+  const { checker } = checked.getSourceFileQueries(file);
+  const klass = ast.children(file).find(node => ast.kindName(node) === "KindClassDeclaration");
+  const [first, second] = ast.children(klass).filter(node => ast.kindName(node) === "KindMethodDeclaration");
+  const [firstBinder, peerBinder] = ast.typeParameters(first);
+  const symbol = checker.getSymbolAtLocation(ast.name(firstBinder));
+  const valueFormal = checker.getSymbolValueDeclaration(symbol);
+  assert.equal(ast.kindName(valueFormal), "KindParameter");
+  assert.equal(ast.parent(valueFormal) === first, true);
+  for (const [crossedBinder, diagnostic] of [[peerBinder, /original checker symbol/u],
+    [ast.typeParameters(second)[0], /same callable/u]]) {
+    const crossed = OpenedProgram.create({ ...checked, getSourceFileQueries(sourceFile) {
+      const views = checked.getSourceFileQueries(sourceFile);
+      if (sourceFile !== file) return views;
+      return { ...views, checker: { ...views.checker, getSymbolDeclarations(requested) {
+        return requested === symbol ? [crossedBinder, valueFormal] : views.checker.getSymbolDeclarations(requested);
+      } } };
+    } }, OpenedProgram.table(program), set.modules.map(entry =>
+      OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
+    OpenedProgram.libraryData(program), OpenedProgram.contributions(program), OpenedProgram.arrayIteration(program), OpenedProgram.stringIteration(program));
+    assert.throws(() => captureSingleModule(fixture.front, deps, crossed, snapshot.entryPoint), diagnostic);
+  }
+});
+
 test("a union arm cannot classify a mixed declaration inventory from its first native row", async () => {
   const fixture = await loadFrontFixture();
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
