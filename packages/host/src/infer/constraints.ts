@@ -1351,11 +1351,28 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const operand = typeAt(walk, node.expression);
       if (typeof operand === "number" && operand !== selected) {
         const { deps, group } = walk.generation;
-        const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
-          () => admitTypePublicationStep(deps.typeWork));
-        if (contextual.kind === "resource-stop")
-          return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, { query: "constraintsOf", key: group.id });
-        if (contextual.value?.product === operand) selected = operand;
+        const unit = { query: "constraintsOf", key: group.id };
+        const destinationRead = admitTypePublicationStep(deps.typeWork);
+        if (destinationRead !== null) return refuseTypeConstruction(deps.typeWork, destinationRead, node.origin, unit);
+        const destination = readType(deps.types, selected);
+        if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
+          const reached = checkedResultLiteralOf(node.expression, "value-result", () => admitTypePublicationStep(deps.typeWork));
+          if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin, unit);
+          const literal = reached.value;
+          if (literal !== null) flow(walk, literal, typeAt(walk, literal), selected, "initialization", { kind: "body", value: refOf(walk, node.type) });
+          else {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+            const source = readType(deps.types, operand);
+            if (source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
+              selected = operand;
+          }
+        } else if (destination.kind === "tuple") {
+          const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
+            () => admitTypePublicationStep(deps.typeWork));
+          if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
+          if (contextual.value?.product === operand) selected = operand;
+        }
       }
     }
     walk.typeOf.set(node.id, selected);
@@ -1557,7 +1574,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const storage = typeAt(walk, node.left);
       const targetComponent: SourceNodeRef = { kind: "body", value: refOf(walk, leaf) };
       const { deps, group } = walk.generation;
-      const reached = checkedResultLiteralOf(node.right, "assignment-result", () => admitTypePublicationStep(deps.typeWork));
+      const reached = checkedResultLiteralOf(node.right, "value-result", () => admitTypePublicationStep(deps.typeWork));
       if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin,
         { query: "constraintsOf", key: group.id });
       const literal = reached.value;

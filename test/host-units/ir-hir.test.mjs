@@ -1569,7 +1569,7 @@ test("HIR assignment literal selection follows only the result of each authored 
   for (let maximumWork = 0; maximumWork <= 5; maximumWork++) {
     reads.length = 0;
     const account = createAccount({ maximumWork, maximumResultEntries: 0 });
-    const select = () => product.checkedResultLiteralOf(observed, "assignment-result", () => chargeWork(account, 1));
+    const select = () => product.checkedResultLiteralOf(observed, "value-result", () => chargeWork(account, 1));
     const answer = select();
     if (maximumWork === 5) assert.equal(answer.kind === "complete" && answer.value === result, true);
     else {
@@ -1578,7 +1578,7 @@ test("HIR assignment literal selection follows only the result of each authored 
     }
     assert.deepEqual(reads, expected.slice(0, maximumWork));
   }
-  const selected = expression => product.checkedResultLiteralOf(expression, "assignment-result", () => null).value;
+  const selected = expression => product.checkedResultLiteralOf(expression, "value-result", () => null).value;
   assert.equal(selected({ ...comma, right: result }), null);
   assert.equal(selected({ ...comma, operatorToken: { ...comma.operatorToken, kind: "PlusToken" } }), null);
   assert.equal(product.checkedResultLiteralOf(comma, "coalescing-fallback", () => null).value, null);

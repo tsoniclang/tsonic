@@ -54,7 +54,7 @@ export const checkedResultLiteralOf: CheckedResultLiteralOf = (expression, role,
     if (parent !== null && operand.parent !== parent) return { kind: "complete", value: null };
     parent = operand.id;
     if (operand.kind === "ParenthesizedExpression") operand = operand.expression;
-    else if (role === "assignment-result" && operand.kind === "BinaryExpression" && operand.tsonic.role === "sequence"
+    else if (role === "value-result" && operand.kind === "BinaryExpression" && operand.tsonic.role === "sequence"
       && operand.operatorToken.kind === "CommaToken") operand = operand.right;
     else if (role === "coalescing-fallback" && !sign && operand.kind === "PrefixUnaryExpression" && operand.tsonic.role === "value"
       && (operand.operator === "PlusToken" || operand.operator === "MinusToken")) {

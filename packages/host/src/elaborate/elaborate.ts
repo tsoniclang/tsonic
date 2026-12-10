@@ -13,7 +13,7 @@ import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplicat
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirBoundReceiver, TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, ReceiverAccess, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNominalInstance, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, nativeCoalescingResultOf, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
@@ -1631,7 +1631,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (node.operatorToken.kind !== "EqualsToken" && !reads || selected === null)
         return notElaboratedYet(reads ? "an assignment without its checked read-write root target" : "a plain assignment without its checked writable root target", node.origin);
       if (logical !== null) demandRight(node, logical);
-      const reached = checkedResultLiteralOf(node.right, "assignment-result", () => admitTypePublicationStep(deps.typeWork));
+      const reached = checkedResultLiteralOf(node.right, "value-result", () => admitTypePublicationStep(deps.typeWork));
       if (reached.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, reached.stop, node.origin,
         { query: "elaborateBody", key: body.body });
       const literal = reached.value;
@@ -2761,11 +2761,22 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);
         let selected = result.value;
         if (operand.convertedType !== selected && node.kind !== "SatisfiesExpression") {
-          const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
-            () => admitTypePublicationStep(deps.typeWork));
-          if (contextual.kind === "resource-stop")
-            return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, { query: "elaborateBody", key: body.body });
-          if (contextual.value?.product === operand.convertedType) selected = operand.convertedType;
+          const unit = { query: "elaborateBody", key: body.body };
+          const reached = admitTypePublicationStep(deps.typeWork);
+          if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, node.origin, unit);
+          const destination = readType(deps.types, selected);
+          if (destination.kind === "primitive" && (isNativeIntegerPrimitive(destination.primitive) || isNativeBinaryFloatPrimitive(destination.primitive))) {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+            const source = readType(deps.types, operand.convertedType);
+            if (source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive)))
+              selected = operand.convertedType;
+          } else if (destination.kind === "tuple") {
+            const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
+              () => admitTypePublicationStep(deps.typeWork));
+            if (contextual.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, unit);
+            if (contextual.value?.product === operand.convertedType) selected = operand.convertedType;
+          }
         }
         if (operand.convertedType !== selected)
           return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);

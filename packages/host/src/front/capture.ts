@@ -2159,7 +2159,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       const assertion = ast.parent(annotation);
       if (annotation === undefined || assertion === undefined || !ast.isConstAssertion(assertion))
         return throwInvariant(invariant("A tuple annotation may retain literal evidence only from its actual const assertion."));
-      const view = tupleAssertion(scope, assertion);
+      const view = writtenAssertion(scope, assertion);
       if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
       if (view?.Type !== annotation || scope.tables.tupleLiteralReads?.get(assertion) !== binding)
         return throwInvariant(invariant("A const tuple annotation must retain its actual checked operand proof."));
@@ -4941,7 +4941,7 @@ function tupleLiteralElementAnnotation(scope: CaptureScope, parent: Node, operan
   return undefined;
 }
 
-function tupleAssertion(scope: CaptureScope, node: Node) {
+function writtenAssertion(scope: CaptureScope, node: Node) {
   const ast = scope.checked.ast;
   const kind = ast.kindName(node);
   if ((kind !== "KindAsExpression" && kind !== "KindTypeAssertionExpression") || !admit(scope, "edges")) return undefined;
@@ -4959,7 +4959,7 @@ function tupleContextOperand(scope: CaptureScope, wrapper: Node): Node | undefin
   const ast = scope.checked.ast;
   return ast.kindName(wrapper) === "KindParenthesizedExpression"
     ? admit(scope, "edges") ? ast.as.AsParenthesizedExpression(wrapper)?.Expression : undefined
-    : tupleAssertion(scope, wrapper)?.Expression;
+    : writtenAssertion(scope, wrapper)?.Expression;
 }
 
 function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: Node, role: "tuple" | "native-array"): Node | undefined {
@@ -4976,7 +4976,7 @@ function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: No
   if (owner === undefined) return undefined;
   if (role === "tuple") {
     if (ast.kindName(owner) === "KindArrayLiteralExpression") return tupleLiteralElementAnnotation(scope, owner, operand);
-    const assertion = tupleAssertion(scope, owner);
+    const assertion = writtenAssertion(scope, owner);
     if (assertion !== undefined) return assertion.Expression === operand ? assertion.Type : undefined;
   }
   if (ast.kindName(owner) === "KindVariableDeclaration" && ast.as.AsVariableDeclaration(owner)?.Initializer === operand)
@@ -5203,7 +5203,7 @@ function valueTupleRead(scope: CaptureScope, node: Node | undefined, answer: Res
       if (node === undefined) return null;
     }
     if (ast.kindName(node) === "KindCallExpression") return callTupleRead(scope, node, answer.type);
-    const assertion = tupleAssertion(scope, node);
+    const assertion = writtenAssertion(scope, node);
     if (assertion !== undefined) {
       if (!ast.isConstAssertion(node)) return tupleAnnotationOf(scope, answer.type, assertion.Type) ?? null;
       const known = tupleLiteralRead(scope, node, answer.type);
@@ -8759,7 +8759,11 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const methodResult = preparedMethodResult(methodRead, answer.type);
       if (scope.meter.refusal !== null) break;
       let selectedPrimitive: SelectedPrimitive | undefined;
-      if (scope.sourcePrimitiveFacts && kind === "KindCallExpression" && declarationNameRoot === null && answer.causes.length === 0
+      if (scope.sourcePrimitiveFacts && (kind === "KindAsExpression" || kind === "KindTypeAssertionExpression")
+        && answer.causes.length === 0 && (scope.shape.isNumberLike(answer.type) || scope.shape.isBigIntLike(answer.type))) {
+        selectedPrimitive = sourcePrimitiveAt(scope, writtenAssertion(scope, node)?.Type, answer.type, undefined);
+        if (scope.meter.refusal !== null) break;
+      } else if (scope.sourcePrimitiveFacts && kind === "KindCallExpression" && declarationNameRoot === null && answer.causes.length === 0
         && !scope.shape.isTuple(answer.type) && methodResult === null) {
         preparedCall = methodRead?.call ?? acquireCallEvidence(scope, node);
         if (preparedCall === null) break;
@@ -8782,7 +8786,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, readSource,
         methodResult ?? indexedCallee ?? tupleValue ?? shapedRead ?? spreadView,
         kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null, false, selectedPrimitive);
-      if (selectedPrimitive !== undefined || methodResult !== null) sharedCallResult = read;
+      if (kind === "KindCallExpression" && (selectedPrimitive !== undefined || methodResult !== null)) sharedCallResult = read;
       let contextualSource = tupleEvidence !== null && "Kind" in tupleEvidence ? tupleEvidence : null;
       if (tupleEvidence === null && scope.sourcePrimitiveFacts && kind === "KindArrayLiteralExpression" && parent !== undefined
         && contextual !== undefined && contextual.causes.length === 0 && !scope.shape.isTuple(contextual.type))
@@ -8833,7 +8837,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     let annotation: RawTypeId | null = null;
     if (heritage || kind !== "KindTemplateLiteralTypeSpan" && typeNodeKinds.includes(kind.replace(/^Kind/u, ""))) {
       let literal: LiteralTupleUse | null = null;
-      if (kind === "KindTypeReference" && parent !== undefined && ast.isConstAssertion(parent) && tupleAssertion(scope, parent)?.Type === node) {
+      if (kind === "KindTypeReference" && parent !== undefined && ast.isConstAssertion(parent) && writtenAssertion(scope, parent)?.Type === node) {
         if (!admit(scope, "edges")) break;
         literal = scope.tables.tupleLiteralReads?.get(parent) ?? null;
       }
