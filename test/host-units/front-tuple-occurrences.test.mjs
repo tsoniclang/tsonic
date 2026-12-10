@@ -437,14 +437,15 @@ test("a first-class selected method consumes one occurrence and only its proved 
   }
 });
 
-async function openedMethodCalls(inherited, other = "", bracketedCall = false, genericMethod = false, result = "array") {
+async function openedMethodCalls(inherited, other = "", bracketedCall = false, genericMethod = false, result = "array",
+  firstBaseArgument = "T") {
   const fixture = await loadFrontFixture();
   const base = inherited ? fixture.sdk.barebonesLibContent + " interface Array<T> { take(value: T): boolean; } "
     : fixture.sdk.barebonesLibContent.replace("interface Array<T> {", "interface Array<T> { take(value: T): boolean; ");
   const formals = genericMethod ? "<Ignored>(unused: Ignored)" : "()";
   const written = result === "array" ? "T[]" : "T";
   const library = base +
-    (inherited ? `interface Maker<First, Result> { produce${formals}: Result[]; } interface ReadonlyArray<T> extends Maker<T, readonly [T, T]> {}`
+    (inherited ? `interface Maker<First, Result> { produce${formals}: ${result === "array" ? "Result[]" : "Result"}; } interface ReadonlyArray<T> extends Maker<${firstBaseArgument}, readonly [T, T]> {}`
       : `interface ReadonlyArray<T> { produce${formals}: ${written}; } interface ReadonlyArray<T> { marker: boolean; }`);
   const parameter = inherited ? "readonly K[]" : "readonly (readonly [K, V])[]";
   const call = (bracketedCall ? '["produce"]' : ".produce") + (genericMethod ? "(true)" : "()");
@@ -460,7 +461,7 @@ async function openedMethodCalls(inherited, other = "", bracketedCall = false, g
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const checked = OpenedProgram.checked(program);
   const file = OpenedProgram.file(program, module).file;
-  const { ast, checker } = checked.getSourceFileQueries(file);
+  const { ast, checker, typeShape } = checked.getSourceFileQueries(file);
   const [fn] = ast.statements(file);
   const [direct, chained] = ast.statements(ast.body(fn)).map(statement => ast.as.AsExpressionStatement(statement)?.Expression);
   const calls = [direct, result === "array" ? ast.as.AsPropertyAccessExpression(chained).Expression : chained];
@@ -475,8 +476,30 @@ async function openedMethodCalls(inherited, other = "", bracketedCall = false, g
   }
   const captureAll = () => fixture.front.captureModules(deps, program,
     set.modules.map(entry => entry.kind === "snapshot" ? entry.module : entry.document.module));
-  return { checker, calls, capture, captureAll, limits: deps.navigationCapture, nativeDiagnostics: checked.diagnostics };
+  return { ast, checker, typeShape, calls, capture, captureAll, limits: deps.navigationCapture, nativeDiagnostics: checked.diagnostics };
 }
+
+test("an inherited method uses its own heritage argument even when both tuple types are identical", async () => {
+  for (const result of ["array", "direct-tuple"]) {
+    const { ast, checker, typeShape, calls, capture } = await openedMethodCalls(true, "", false, false, result, "readonly [T, T]");
+    const invocation = checker.acquireResolvedCall(calls[0], () => null).value.selection.application;
+    const target = typeShape.getTypeReferenceTarget(invocation.receiver.type);
+    const declarations = checker.getSymbolDeclarations(checker.getTypeSymbol(target));
+    const header = declarations.map(node => ast.as.AsInterfaceDeclaration(node)).find(node => node.HeritageClauses !== undefined);
+    const base = ast.as.AsHeritageClause(header.HeritageClauses.Nodes[0]).Types.Nodes[0];
+    const [peer, selected] = ast.as.AsExpressionWithTypeArguments(base).TypeArguments.Nodes;
+    assert.equal(peer !== selected && checker.getTypeFromTypeNode(peer).type === checker.getTypeFromTypeNode(selected).type, true);
+    const reads = [];
+    const captured = capture({ acquireSourceType(request, admit) {
+      if (request.kind === "annotation" && (request.node === base || request.node === peer || request.node === selected)) reads.push(request.node);
+      return checker.acquireSourceType(request, admit);
+    } });
+    assert.equal(captured.kind, "ok");
+    assert.equal(reads.some((node, index) => node === base && reads[index + 1] === selected), true, result);
+    assert.equal(reads.some((node, index) => node === base && reads[index + 1] === peer), false, result);
+    assert.equal(captured.value.calls.length, 2);
+  }
+});
 
 test("selected method invocations carry their own tuple result through a chained member", async () => {
   for (const [inherited, bracketedCall, genericMethod] of [[false, false, false], [true, false, false], [true, true, true]]) {

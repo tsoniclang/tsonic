@@ -2103,6 +2103,80 @@ function actualIndexedTupleBinding(scope: CaptureScope, occurrence: Node | undef
   return indexedTupleBindingSource(scope, declaration) === type;
 }
 
+function inheritedTupleSource(scope: CaptureScope, component: RawComponent, type: Type): Node | undefined {
+  const path = component.path;
+  if (path === null) return undefined;
+  const arraySlot = path.step.kind === "argument-place" && path.step.index === 0 && path.prefix !== null;
+  const result = arraySlot && path.prefix !== null ? scope.tables.components[path.prefix]?.path : path;
+  if (result?.step.kind !== "result" || result.prefix !== null) return undefined;
+  const signature = scope.tables.signatures[result.step.signature];
+  if (signature?.target == null || signature.declaration === null || signature.owner === null ||
+    !sameSource(signature.owner, component.root)) return undefined;
+  const ast = scope.checked.ast;
+  const anchor = admittedTypeUse(scope, signature.owner);
+  const method = admittedTypeUse(scope, signature.declaration);
+  if (ast.kindName(anchor) !== "KindInterfaceDeclaration" || ast.kindName(method) !== "KindMethodSignature" ||
+    !admit(scope, "edges")) return undefined;
+  const declaring = ast.parent(method);
+  const written = ast.typeNode(method);
+  if (declaring === anchor || written === undefined || ast.kindName(declaring) !== "KindInterfaceDeclaration") return undefined;
+  let operand = unparenthesizedType(scope, written);
+  if (operand === undefined) return undefined;
+  if (arraySlot) {
+    const form = signature.result.kind === "available" ? scope.tables.types[signature.result.value]?.form : undefined;
+    if (form?.kind !== "available" || (form.value.kind !== "declared" && form.value.kind !== "merged-interface-dependency") ||
+      form.value.nativeArrayReadonly === null || !admit(scope, "edges")) return undefined;
+    const expected = sourceType(scope, { kind: "annotation", node: written });
+    const array = expected === undefined || expected.causes.length !== 0 ? null : readInterfaceApplication(scope, expected.type);
+    if (array == null || array.nativeArrayReadonly !== form.value.nativeArrayReadonly) return undefined;
+    operand = unaryTypeReference(scope, operand)?.argument ?? writtenBracketedElement(scope, operand);
+  }
+  const name = operand === undefined ? undefined : parameterReferenceName(scope, operand);
+  if (name === undefined || !admit(scope, "edges")) return undefined;
+  const binder = scope.checker.getSymbolAtLocation(name);
+  const target = scope.checker.getSymbolAtLocation(ast.name(declaring));
+  const receiver = scope.checker.getSymbolAtLocation(ast.name(anchor));
+  if (binder === undefined || target === undefined || receiver === undefined || receiver === target || !admit(scope, "edges")) return undefined;
+  const neutral = scope.checker.getDeclaredTypeOfSymbol(receiver);
+  if (neutral === undefined || !scope.tables.interfaceDescriptions.has(neutral)) return undefined;
+  const fragments = nativeInterfaceDeclarations(scope, neutral);
+  if (fragments == null) return undefined;
+  let selected: Node | undefined;
+  for (let fragment = 0; fragment < fragments.length; fragment += 1) {
+    if (!admit(scope, "edges")) return undefined;
+    const clauses = ast.as.AsInterfaceDeclaration(fragments[fragment])?.HeritageClauses?.Nodes;
+    for (let clause = 0; clauses !== undefined && clause < clauses.length; clause += 1) {
+      if (!admit(scope, "edges")) return undefined;
+      const bases = ast.as.AsHeritageClause(clauses[clause])?.Types?.Nodes;
+      for (let index = 0; bases !== undefined && index < bases.length; index += 1) {
+        if (!admit(scope, "edges")) return undefined;
+        const base = bases[index];
+        const application = ast.as.AsExpressionWithTypeArguments(base);
+        if (application?.Expression === undefined || !bindsWrittenTypeTarget(scope, application.Expression, target)) {
+          if (scope.meter.refusal !== null) return undefined;
+          continue;
+        }
+        const checked = sourceType(scope, { kind: "annotation", node: base });
+        if (checked === undefined || checked.causes.length !== 0) return undefined;
+        const bound = readInterfaceApplication(scope, checked.type);
+        if (bound == null || scope.checker.getTypeSymbol(bound.target) !== target) return undefined;
+        let ordinal = 0;
+        for (let slot = 0; slot < bound.arguments.length; slot += 1) {
+          if (!admit(scope, "edges")) return undefined;
+          const entry = bound.arguments[slot];
+          if (entry?.scope !== "local") continue;
+          const position = ordinal++;
+          if (scope.checker.getTypeSymbol(entry.parameter) !== binder || entry.argument !== type) continue;
+          const input = application.TypeArguments?.Nodes[position];
+          if (input === undefined || selected !== undefined) return undefined;
+          selected = input;
+        }
+      }
+    }
+  }
+  return selected;
+}
+
 function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
   originalUse: OriginalTypeUse | null, binding: TupleProjectionUse | ContextualTupleUse | LiteralTupleUse | BindingPatternTuple | null,
   projection: ProjectedOperandUse | null, contextual: boolean): RawTypeForm | null {
@@ -2181,6 +2255,8 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       if (occurrence !== undefined && scope.checked.ast.kindName(occurrence) === "KindVariableDeclaration")
         source = scope.checked.ast.typeNode(occurrence);
     }
+    if (source === undefined && originalUse === null) source = inheritedTupleSource(scope, parent, type);
+    if (scope.meter.refusal !== null) return null;
     source = tupleAnnotationOf(scope, type, source);
     if (scope.meter.refusal !== null) return null;
     syntax = source === undefined ? undefined : tupleSyntax(scope, source);
