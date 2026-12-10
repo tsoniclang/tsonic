@@ -13,7 +13,7 @@ import type {
   CaptureDeps, CheckedProgram, RawArgumentBinding, RawAuthoredArgument, RawBinding, RawBindingTarget, RawCallSelection, RawCallableAssociation, RawCandidateList, RawCoreCapture, RawCheckedType, RawCheckerViews, RawComponent, RawComponentStep, RawDiagnosticCoverage, RawFact, RawIndexSignature, RawInferenceContribution, RawLiteral, RawMember, RawMemberOrigin, RawMemberKey, RawMemberTable, RawMemberUse, RawModule, RawModuleExport, RawModuleLink, RawNodeRef, RawParameter, RawPropertyName, RawProviderDeclaration, RawReference, RawSignature, RawStorageCapture, RawSymbol, RawTypeArgument, RawTypeForm,
 } from "./contract.js";
 import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
-  RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
+  RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector, RawObjectMemberSlot,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader, RawPointerOperation, RawPointerType, RawSafety,
   RawAwaitRoute, RawGeneratorChannelBinding, RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
@@ -8066,8 +8066,8 @@ interface OverloadBody {
   readonly family: RawModule["callableFamilies"][number];
 }
 
-function objectMethodContract(scope: CaptureScope, method: Node, object: Node): RawFact<readonly RawMemberOrigin[]> | null {
-  const read = scope.checker.acquireResolvedObjectLiteralElement(method, nativeCaptureAdmission(scope));
+function objectMemberContract(scope: CaptureScope, element: Node, object: Node, kind: "method" | "property"): RawFact<readonly RawMemberOrigin[]> | null {
+  const read = scope.checker.acquireResolvedObjectLiteralElement(element, nativeCaptureAdmission(scope));
   if (read.kind === "refused") {
     if (read.stop !== scope.meter.refusal) return throwInvariant(invariant("Object member acquisition must retain its first refusal."));
     return null;
@@ -8075,8 +8075,8 @@ function objectMethodContract(scope: CaptureScope, method: Node, object: Node): 
   if (!admit(scope, "facts")) return null;
   if (read.kind === "unavailable") return notProvided();
   const selected = read.value;
-  if (selected.element !== method || selected.objectLiteral !== object || selected.elementKind !== "method")
-    return throwInvariant(invariant("An object method must retain the contract of its own checked occurrence."));
+  if (selected.element !== element || selected.objectLiteral !== object || selected.elementKind !== kind)
+    return throwInvariant(invariant("An object member must retain the contract of its own checked occurrence."));
   if (!admit(scope, "facts")) return null;
   const declarations: RawMemberOrigin[] = [];
   if (selected.sourceSelectedSymbol !== selected.sourceElementSymbol) {
@@ -8093,6 +8093,31 @@ function objectMethodContract(scope: CaptureScope, method: Node, object: Node): 
     }
   }
   return available(declarations);
+}
+
+function captureObjectMembers(scope: CaptureScope, object: Node, reference: RawNodeRef, parent: NodeId | null | undefined):
+  readonly RawObjectMemberSlot[] | undefined | null {
+  if (!admit(scope, "edges")) return null;
+  const call = parent === null || parent === undefined ? undefined : scope.callCore.get(parent);
+  if (typeof call === "object" && call.role === "layout-construction" && call.capture.descriptor.node === reference.node)
+    return undefined;
+  if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
+  const literal = scope.syntaxOf(reference.node);
+  if (literal?.kind !== "ObjectLiteralExpression")
+    return throwInvariant(invariant("An object member contract requires its actual literal."));
+  const slots: RawObjectMemberSlot[] = [];
+  for (let index = 0; index < literal.properties.nodes.length; ++index) {
+    if (!admit(scope, "edges", 2)) return null;
+    const member = literal.properties.nodes[index];
+    if (member === undefined) return throwInvariant(invariant("An object member occurrence cannot be absent."));
+    const element = scope.sourceNodes[member.id];
+    if (element === undefined) return throwInvariant(invariant("An object member requires its own checker element."));
+    const declarations = member.kind === "PropertyAssignment" || member.kind === "MethodDeclaration"
+      ? objectMemberContract(scope, element, object, member.kind === "PropertyAssignment" ? "property" : "method") : notProvided<readonly RawMemberOrigin[]>();
+    if (declarations === null || !admit(scope, "facts")) return null;
+    slots.push({ element: member.id, declarations });
+  }
+  return slots;
 }
 
 function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): OverloadBody | null {
@@ -9080,7 +9105,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         ? reachingPresenceTest(scope, node, symbol) : undefined;
       if (scope.meter.refusal !== null) break;
       if (kind === "KindBinaryExpression" && !retainPresenceTest(scope, node, reference)) break;
-      views.push({ node: reference, ...(presenceGuard === undefined ? {} : { presenceGuard }), read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
+      const objectMembers = kind === "KindObjectLiteralExpression" && contextualType !== null ? captureObjectMembers(scope, node, reference, parentId) : undefined;
+      if (objectMembers === null) break;
+      views.push({ node: reference, ...(objectMembers === undefined ? {} : { objectMembers }), ...(presenceGuard === undefined ? {} : { presenceGuard }), read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
       if (kind === "KindAwaitExpression") {
         const captured = captureAwait(scope, node, reference, read, answer);
@@ -9180,12 +9207,9 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         }
         if (end.kind === "complete") reachesEnd = end.value;
       }
-      const objectMember = kind === "KindMethodDeclaration" && parent !== undefined && ast.kindName(parent) === "KindObjectLiteralExpression"
-        ? objectMethodContract(scope, node, parent) : undefined;
-      if (objectMember === null || !admit(scope, "facts")) break;
+      if (!admit(scope, "facts")) break;
       associations.push({
         declaration: reference, advertised: [advertised],
-        ...(objectMember === undefined ? {} : { objectMember }),
         reachesEnd,
         body: bodyReference === undefined ? implementation?.body ?? notProvided() : available({ module, node: bodyReference }),
         classParameters: available([]), advertisedParameters: [{ signature: advertised, parameters: available(parameters) }],

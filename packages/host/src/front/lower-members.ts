@@ -72,8 +72,9 @@ export function lowerMemberHeader(context: MemberKeyLowering, member: RawMemberH
 
 export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.SyntaxPhase>, body: BodyId, members: readonly Member[],
   coreOf: (node: NodeId) => Hir.HirCoreCapture, valueOf: (node: Hir.Expression<Hir.SyntaxPhase>) => Hir.Expression<Hir.CheckedPhase>,
-  work: TypePublicationWork, definitionOf: (node: NodeId) => DefId,
-  methodOf: (node: Hir.MethodDeclaration<Hir.SyntaxPhase>, definition: DefId) =>
+  work: TypePublicationWork, contractOf: (index: number, node: NodeId) => Hir.CapturedFact<readonly MemberOrigin[]> | TypePublicationStop | null,
+  definitionOf: (node: NodeId) => DefId,
+  methodOf: (node: Hir.MethodDeclaration<Hir.SyntaxPhase>, definition: DefId, contract: Hir.CapturedFact<readonly MemberOrigin[]> | null) =>
     Hir.MethodDeclaration<Hir.CheckedPhase> | TypePublicationStop | LiteralStop):
   Hir.NodeList<Hir.ObjectLiteralElementLike<Hir.CheckedPhase>> | TypePublicationStop | LiteralStop {
   const stopped = admitTypePublicationStep(work, 1, 3);
@@ -122,7 +123,9 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
       if (key !== null) return key;
       if (selections.get(definition)?.kind !== "method")
         throw new TypeError("front: an object method requires its own declared member, not its contextual signature");
-      const method = methodOf(property, definition);
+      const contract = contractOf(index, property.id);
+      if (contract?.kind === "resource-limit") return contract;
+      const method = methodOf(property, definition, contract);
       if (method.kind !== "MethodDeclaration") return method;
       nodes.push(method);
       continue;
@@ -133,11 +136,13 @@ export function lowerObjectProperties(node: Hir.ObjectLiteralExpression<Hir.Synt
     const selected = selections.get(property.id);
     if (selected === undefined || selected.kind !== "property")
       throw new TypeError("front: object data-property requires its actual checked member occurrence");
+    const objectMember = contractOf(index, property.id);
+    if (objectMember?.kind === "resource-limit") return objectMember;
     const key: Hir.CapturedFact<Member["key"]> = { kind: "available", value: selected.key };
     const origins: Hir.CapturedFact<Member["origins"]> = { kind: "available", value: selected.origins };
     nodes.push({ ...property, modifiers: null, postfixToken: null, type: null, initializer: valueOf(property.initializer),
       name: { ...property.name, tsonic: { core: coreOf(property.name.id), role: "property-name", key, origins } },
-      tsonic: { core: coreOf(property.id), key, origins } });
+      tsonic: { core: coreOf(property.id), key, origins, ...(objectMember === null ? {} : { objectMember }) } });
   }
   return { loc: list.loc, nodes };
 }

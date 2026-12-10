@@ -1659,32 +1659,40 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const shape = own.kind === "available" ? readType(lowering.deps.types, own.value) : null;
       if (body === undefined || shape?.kind !== "shape")
         throw new TypeError("front: an object literal requires its actual checked member shape and source body");
+      const slots = lowering.views.get(node.id)?.objectMembers ?? null;
+      if (quote === undefined && value.value.views.contextual.kind === "available" && value.value.views.contextual.value !== null && slots === null)
+        return throwInvariant(invariant("A contextual object literal requires its actual member associations."));
+      if (slots !== null && (quote !== undefined || slots.length !== node.properties.nodes.length))
+        return throwInvariant(invariant("A contextual object literal must retain the slots of its actual runtime elements."));
       const properties = lowerObjectProperties(node, body, shape.members, property => coreOf(lowering, property),
-        child => expression(lowering, child), lowering.typeWork, id => definitionOf(lowering, id), (method, identity) => {
+        child => expression(lowering, child), lowering.typeWork, (index, element) => {
+          if (slots === null) return null;
+          const admitted = admitTypePublicationStep(lowering.typeWork, 3);
+          if (admitted !== null) return admitted;
+          const slot = slots[index];
+          if (slot?.element !== element) return throwInvariant(invariant("A contextual object slot must belong to its actual element."));
+          const declarations = slot.declarations;
+          if (declarations.kind === "unavailable") return declarations;
+          const retained = admitTypePublicationStep(lowering.typeWork, 1, 2);
+          if (retained !== null) return retained;
+          const origins: MemberOrigin[] = [];
+          for (let position = 0; position < declarations.value.length; ++position) {
+            const reached = admitTypePublicationStep(lowering.typeWork, 1, 2);
+            if (reached !== null) return reached;
+            const origin = declarations.value[position];
+            if (origin === undefined) return throwInvariant(invariant("A selected object member declaration cannot be absent."));
+            origins.push(lowerMemberOrigin(lowering.deps, origin));
+          }
+          return { kind: "available", value: origins };
+        }, id => definitionOf(lowering, id), (method, identity, contract) => {
           const parent = nestedCallableParent(lowering, identity);
           if (typeof parent !== "string") return parent;
           const prepared = namedCallableFields(lowering, declarationLowering(lowering), method, identity, parent);
           if (prepared.kind !== "complete") return prepared;
-          const field = admitTypePublicationStep(lowering.typeWork, 2, 1);
+          const field = admitTypePublicationStep(lowering.typeWork, 2, contract === null ? 3 : 1);
           if (field !== null) return field;
-          const raw = lowering.associations.get(method.id)?.objectMember;
-          if (raw === undefined) return throwInvariant(invariant("An object method requires its captured contextual member association."));
-          let objectMember: Hir.CapturedFact<readonly MemberOrigin[]>;
-          if (raw.kind === "unavailable") objectMember = raw;
-          else {
-            const keep = admitTypePublicationStep(lowering.typeWork, 1, 1);
-            if (keep !== null) return keep;
-            const slots: MemberOrigin[] = [];
-            for (let index = 0; index < raw.value.length; ++index) {
-              const read = admitTypePublicationStep(lowering.typeWork, 1, 2);
-              if (read !== null) return read;
-              const slot = raw.value[index];
-              if (slot === undefined) return throwInvariant(invariant("A selected object member requires its qualified declaration."));
-              slots.push(lowerMemberOrigin(lowering.deps, slot));
-            }
-            objectMember = { kind: "available", value: slots };
-          }
-          return { ...headerOf(method), kind: method.kind, ...prepared.value, tsonic: { ...prepared.value.tsonic, objectMember } };
+          return { ...headerOf(method), kind: method.kind, ...prepared.value,
+            tsonic: { ...prepared.value.tsonic, objectMember: contract ?? { kind: "available", value: [] } } };
         });
       if ("kind" in properties) return properties;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine, properties, tsonic: aggregate } };

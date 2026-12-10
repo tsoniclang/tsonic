@@ -2,6 +2,7 @@ import { bodySummaries, observeAnalysis } from "./fixtures/analysis-observations
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 import { captureSingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
 test("object methods retain their own body and the checked contextual declaration, not a same-signature peer", async () => {
@@ -10,10 +11,10 @@ test("object methods retain their own body and the checked contextual declaratio
   const input = analysisInput(fixture, "sdk-minimal", `
     interface Data { value:boolean; }
     interface Left { read():boolean; }
-    interface Right { read():boolean; }
+    interface Right { read():boolean; value:boolean; }
     export function choose(flag:boolean):boolean {
       const left:Data & Left = { value:true, read():boolean {return this.value;} };
-      const right:Right = { read():boolean {return false;} };
+      const right:Right = { read():boolean {return this.value;}, value:false };
       const own = { read():boolean {return true;} };
       return flag ? left.read() : right.read();
     }
@@ -21,12 +22,19 @@ test("object methods retain their own body and the checked contextual declaratio
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
   const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
-  const [, left, right, choose] = module.tree.statements.nodes;
+  const [data, left, right, choose] = module.tree.statements.nodes;
   const [leftSlot, rightSlot] = [left, right].map(row => row.members.nodes[0].tsonic.definition);
   assert.notEqual(leftSlot, rightSlot);
   const literals = choose.body.statements.nodes.slice(0, 3).map(row => row.declarationList.declarations.nodes[0].initializer);
   const bodies = new Set();
   for (const [index, literal] of literals.entries()) {
+    const field = literal.properties.nodes.find(member => member.kind === "PropertyAssignment");
+    if (index < 2) {
+      const slot = index === 0 ? data.members.nodes[0] : right.members.nodes[1];
+      assert.deepEqual(field.tsonic.objectMember, { kind: "available",
+        value: [{ kind: "declared", declaration: slot.tsonic.declaration.definition }] });
+      assert.deepEqual(field.tsonic.origins.value.map(origin => [origin.kind, origin.occurrence.node]), [["source-member", field.id]]);
+    }
     const method = literal.properties.nodes.find(member => member.kind === "MethodDeclaration");
     const selected = [leftSlot, rightSlot][index];
     assert.deepEqual(method.tsonic.objectMember, { kind: "available",
@@ -36,6 +44,40 @@ test("object methods retain their own body and the checked contextual declaratio
     bodies.add(method.tsonic.body);
   }
   assert.equal(bodies.size, 3);
+});
+
+test("a contextual field selects its actual declared storage independently of equal-number source properties", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const source = `
+    interface Data { wide:number; exact:Native; }
+    export function run():Native {
+      const item:Data = { exact:(9 as Native), wide:9 as number };
+      return item.exact;
+    }`;
+  for (const registered of [true, false]) {
+    const input = await nativeInt32Input(fixture, source, registered, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [, data, run] = module.tree.statements.nodes;
+    const object = run.body.statements.nodes[0].declarationList.declarations.nodes[0].initializer;
+    const read = type => fixture.types.readType(captured.value.types, type);
+    const shape = read(object.tsonic.value.views.read.value);
+    for (const [index, field] of object.properties.nodes.entries()) {
+      const contract = data.members.nodes[1 - index];
+      const own = shape.members.find(member => member.origins.some(origin =>
+        origin.kind === "source-member" && origin.occurrence.node === field.id));
+      const retained = field.tsonic.objectMember.value;
+      assert.deepEqual(retained, [{ kind: "declared", declaration: contract.tsonic.declaration.definition }]);
+      const expected = registered && index === 0 ? "int32" : "float64";
+      const operand = field.initializer.kind === "ParenthesizedExpression" ? field.initializer.expression : field.initializer;
+      assert.equal(operand.kind, "AsExpression");
+      assert.equal(own.key.value, field.name.text);
+      for (const [role, actual] of Object.entries({ declared: contract.type.tsonic.type.value, initializer: operand.tsonic.views.read.value }))
+        assert.deepEqual(read(actual), { kind: "primitive", primitive: expected }, field.name.text + ":" + role);
+    }
+  }
 });
 
 test("authored allocation and both super branches retain exact construction placements and receiver", async () => {

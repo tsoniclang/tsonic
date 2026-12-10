@@ -512,13 +512,14 @@ test("object property lowering selects by the full checked occurrence, not shape
   ]));
   const read = node => [...bodies.values()].find(property => property.initializer.id === node.id).initializer;
   const noMethod = () => assert.fail("a data property has no method declaration");
-  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, deps.typeWork, noMethod, noMethod);
+  const lower = (members, node = literal) => lowerObjectProperties(node, body.body, members, id => checkedCore.get(id), read, deps.typeWork,
+    (_index, id) => bodies.get(id).tsonic.objectMember, noMethod, noMethod);
   assert.deepEqual(lower(sourceShape.members), body.root.properties);
   const limited = types.createTypePublicationWork({ maximumWork: 10000, maximumCreatedRecords: 3 });
   const first = sourceShape.members[0];
   const beforeIdentity = { ...first.origins[0], occurrence: { body: body.body, get node() { assert.fail("the first retained data-property entry was not admitted"); } } };
   const stopped = lowerObjectProperties(literal, body.body, [{ ...first, origins: [beforeIdentity] }],
-    noMethod, noMethod, limited, noMethod, noMethod);
+    noMethod, noMethod, limited, noMethod, noMethod, noMethod);
   assert.equal(stopped.kind, "resource-limit");
   assert.throws(() => lower([...sourceShape.members, sourceShape.members[0]]), /cannot select two checked members/u);
   const expected = sourceShape.members[0];
@@ -537,6 +538,51 @@ test("object property lowering selects by the full checked occurrence, not shape
   ];
   for (const first of malformed) assert.throws(() => lower(sourceShape.members, { ...literal,
     properties: { loc: literal.properties.loc, nodes: [first, literal.properties.nodes[1]] } }), /plain data-property assignment/u);
+});
+
+test("lowering reads only admitted contextual object slots, in source order", async () => {
+  const fixture = await loadFrontFixture();
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const source = `
+    interface Data { read():boolean; value:boolean; }
+    export const own = { value:false };
+    export const item:Data = { value:true, read():boolean { return this.value; } };
+  `;
+  const built = fixture.checkedModuleOf(source);
+  const initializer = declaration => declaration.declarationList.declarations.nodes[0].initializer;
+  const own = initializer(built.checked.tree.statements.nodes[1]);
+  assert.equal(own.properties.nodes[0].tsonic.objectMember, undefined);
+  const literal = initializer(built.raw.tree.statements.nodes[2]);
+  const lower = limits => {
+    const deps = fixture.lowerDepsFor(built.definitions, types.createTypeInterner(), source, limits);
+    const reads = [];
+    const raw = { ...built.raw, checkerViews: built.raw.checkerViews.map(view => view.node.node !== literal.id ? view : {
+      ...view, objectMembers: view.objectMembers.map(slot => ({ element: slot.element, get declarations() {
+        reads.push({ element: slot.element, work: usedPublicationWork(deps.typeWork), records: usedPublicationRecords(deps.typeWork) });
+        return slot.declarations;
+      } })),
+    }) };
+    const result = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => built.exports }, raw);
+    return { result, reads, work: deps.typeWork };
+  };
+  const complete = lower({});
+  assert.equal(complete.result.kind, "ok", complete.result.diagnostics[0]?.message);
+  const ids = literal.properties.nodes.map(property => property.id);
+  assert.deepEqual(complete.reads.map(row => row.element), ids);
+  for (const [index, row] of complete.reads.entries()) {
+    for (const [limits, reached, dimension] of [
+      [{ maximumWork: row.work - 1 }, index, "work"],
+      [{ maximumCreatedRecords: row.records }, index + 1, "created-records"],
+    ]) {
+      const cut = lower(limits);
+      assert.equal(cut.result.kind, "refused");
+      assert.equal(cut.result.diagnostics.length, 1);
+      const stop = types.typePublicationRefusalOf(cut.work);
+      assert.equal(stop.dimension, dimension);
+      assert.equal(types.admitTypePublicationStep(cut.work) === stop, true);
+      assert.deepEqual(cut.reads.map(entry => entry.element), ids.slice(0, reached));
+    }
+  }
 });
 
 test("factory method bodies retain their shared captured slot and their own implementation origins", async () => {
@@ -561,7 +607,8 @@ test("factory method bodies retain their shared captured slot and their own impl
   }
   const project = (work, members = own.members, complete = node => bodies.find(method => method.id === node.id), steps = [], syntax = original) => {
     const notData = () => assert.fail("a method is not an initialized data property");
-    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, work, id => {
+    return lowerObjectProperties(syntax, owner.tsonic.body, members, notData, notData, work,
+      (_index, id) => bodies.find(method => method.id === id).tsonic.objectMember, id => {
       steps.push(id);
       return bodies.find(method => method.id === id).tsonic.definition;
     }, complete);

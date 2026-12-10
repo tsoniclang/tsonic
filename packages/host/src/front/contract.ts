@@ -330,12 +330,18 @@ export interface RawInterfaceGroupEvidence {
 
 export interface RawCheckerViews {
   readonly node: RawNodeRef;
+  readonly objectMembers?: readonly RawObjectMemberSlot[];
   readonly presenceGuard?: NodeId;
   readonly read: RawFact<RawTypeId>;
   readonly declared: RawFact<RawTypeId | null>;
   readonly contextual: RawFact<RawTypeId | null>;
   readonly symbol: RawFact<RawSymbolId | null>;
   readonly inferredStorageAlias: RawNodeRef | null;
+}
+
+export interface RawObjectMemberSlot {
+  readonly element: NodeId;
+  readonly declarations: RawFact<readonly RawMemberOrigin[]>;
 }
 
 export interface RawAuthoredArgument {
@@ -448,7 +454,6 @@ export type RawConstraint =
 
 export interface RawCallableAssociation {
   readonly declaration: RawNodeRef;
-  readonly objectMember?: RawFact<readonly RawMemberOrigin[]>;
   readonly advertised: readonly RawSignatureId[];
   readonly body: RawFact<RawNodeRef>;
   readonly reachesEnd: boolean | null;
