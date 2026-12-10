@@ -784,18 +784,25 @@ function capturedPropertyKey(scope: CaptureScope, node: Node | undefined, mapped
     if (!admit(scope, "edges")) return null;
     const value = scope.shape.getNumericLiteralTypeValue(selected.type);
     if (typeof value !== "number") return throwInvariant(invariant("A selected numeric property key requires its actual checker number evidence."));
-    const ast = scope.checked.ast;
-    const source = ast.as.AsComputedPropertyName(node)?.Expression ?? node;
-    const file = ast.getSourceFile(source);
-    const module = file === undefined ? undefined : moduleOfFile(scope.program, file, ast);
-    const input = module === undefined ? undefined : OpenedProgram.file(scope.program, module);
-    if (module === undefined || input === undefined || input.file !== file)
-      return throwInvariant(invariant("A numeric property key requires its actual admitted source file."));
-    return { kind: "numeric", value, origin: originOf({ ast, module, displacement: input.displacement }, source) };
+    return capturedNumericKey(scope, value, scope.checked.ast.as.AsComputedPropertyName(node)?.Expression ?? node);
   }
   if (selected?.kind !== "unique-symbol") return null;
   if (mappedKey !== undefined && mappedKey !== selected.type) return null;
-  const symbol = scope.checker.getTypeSymbol(selected.type);
+  return capturedSymbolKey(scope, selected.type, node);
+}
+
+function capturedNumericKey(scope: CaptureScope, value: number, source: Node): RawComputedMemberKey {
+  const ast = scope.checked.ast;
+  const file = ast.getSourceFile(source);
+  const module = file === undefined ? undefined : moduleOfFile(scope.program, file, ast);
+  const input = module === undefined ? undefined : OpenedProgram.file(scope.program, module);
+  if (module === undefined || input === undefined || input.file !== file)
+    return throwInvariant(invariant("A numeric property key requires its actual admitted source file."));
+  return { kind: "numeric", value, origin: originOf({ ast, module, displacement: input.displacement }, source) };
+}
+
+function capturedSymbolKey(scope: CaptureScope, type: Type, use: Node | null): RawComputedMemberKey | null {
+  const symbol = scope.checker.getTypeSymbol(type);
   const declarations = symbol === undefined ? [] : scope.checker.getSymbolDeclarations(symbol);
   if (!admit(scope, "edges")) return null;
   const declaration = declarations[0];
@@ -804,7 +811,7 @@ function capturedPropertyKey(scope: CaptureScope, node: Node | undefined, mapped
   const source = referenceTo(scope, scope.program, declaration);
   if (scope.meter.refusal !== null) return null;
   if (source === null) return throwInvariant(invariant("A selected unique-symbol key requires its admitted original source declaration."));
-  const wellKnown = scope.checker.getResolvedWellKnownSymbolInfo(node);
+  const wellKnown = use === null ? undefined : scope.checker.getResolvedWellKnownSymbolInfo(use);
   let directGlobalSymbol = false;
   if (wellKnown?.directGlobalReference === true && wellKnown.wellKnownDeclaration === declaration) {
     if (!admit(scope, "edges")) return null;
@@ -844,6 +851,16 @@ function missingMappedOrigin(): never {
   throw new TypeError("front: mapped property origin transport requires its actual selected mapped component");
 }
 
+function generatedMappedKey(scope: CaptureScope, type: Type, name: string, mapping: Node): RawComputedMemberKey | null {
+  if (!admit(scope, "edges")) return null;
+  const text = scope.shape.getStringLiteralTypeValue(type);
+  if (text !== undefined) return text === name ? { kind: "text", value: text } : missingMappedOrigin();
+  const number = scope.shape.getNumericLiteralTypeValue(type);
+  if (typeof number === "number") return capturedNumericKey(scope, number, mapping);
+  if ((type.flags & TypeFlagsUniqueESSymbol) !== 0) return capturedSymbolKey(scope, type, null);
+  return missingMappedOrigin();
+}
+
 function mappedOwner(scope: CaptureScope, type: Type, node: Node | undefined): MappedOwner | null {
   if (!admit(scope, "edges")) return null;
   const ast = scope.checked.ast;
@@ -874,10 +891,9 @@ function capturedMappedMember(scope: CaptureScope, property: TypePropertyInfo,
   owner: MappedOwner, position: RawComponentId, readType: (type: Type, step: RawComponentStep) => RawTypeId | null): RawMember | null {
   if (!admit(scope, "edges")) return null;
   const mapped = property.mapped;
-  if (mapped === undefined || mapped.declaration !== owner.node || mapped.keyType === undefined || mapped.syntheticOrigin === undefined)
+  if (mapped === undefined || mapped.declaration !== owner.node || mapped.keyType === undefined)
     return missingMappedOrigin();
   const primary = scope.checker.getSymbolValueDeclaration(mapped.syntheticOrigin);
-  if (primary === undefined) return missingMappedOrigin();
   const declarations: RawNodeRef[] = [];
   const found = new Set<Node>();
   for (let index = 0; index < property.rootSymbols.length; index += 1) {
@@ -898,8 +914,9 @@ function capturedMappedMember(scope: CaptureScope, property: TypePropertyInfo,
       declarations.push(reference);
     }
   }
-  if (!found.has(primary)) return missingMappedOrigin();
-  const key = capturedPropertyKey(scope, scope.checked.ast.name(primary), mapped.keyType);
+  if (primary !== undefined && !found.has(primary)) return missingMappedOrigin();
+  const key = primary === undefined ? generatedMappedKey(scope, mapped.keyType, property.name, owner.node)
+    : capturedPropertyKey(scope, scope.checked.ast.name(primary), mapped.keyType);
   if (scope.meter.refusal !== null) return null;
   if (key === null) return missingMappedOrigin();
   const origins: RawMemberOrigin[] = [];

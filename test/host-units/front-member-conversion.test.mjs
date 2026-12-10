@@ -376,6 +376,51 @@ test("mapped properties retain the native key and the actual foreign mapping own
   }
 });
 
+test("generated and nested mapped keys do not need a source value declaration for each output member", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: {
+    "origin.ts": "export declare const token: unique symbol; export type Made = { [K in 'left' | 0x20 | typeof token]: boolean };"
+      + " interface Input { readonly id: boolean; } type First = { [K in keyof Input]?: Input[K] };"
+      + " export type Second = { [K in keyof First]-?: First[K] };",
+    "main.ts": 'import type { Made, Second } from "./origin.js"; export type Generated = Made; export type Layered = Second;',
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { captured, interner, deps } = fixture.captureModulesOf(snapshot);
+  const module = path => fixture.moduleOf(fixture.packageOf("/project"), "src/" + path);
+  const origin = captured.find(row => row.module === module("origin.ts"));
+  const { raw } = captured.find(row => row.module === module("main.ts"));
+  const [token, made, input, , second] = origin.raw.tree.statements.nodes;
+  const { createTypeConversion, convertRawType } = await import("../../packages/host/dist/front/type-conversion.js");
+  const conversion = createTypeConversion(deps, raw);
+  function selection(use, mapping) {
+    const row = raw.types.types.find(type => type.authoredTypeNode?.node === use.type.id);
+    const inventory = raw.types.members[row.form.value.inventory];
+    const occurrence = origin.definitions.sourceOccurrences.find(entry => entry.node === mapping.type.id).occurrence;
+    const converted = convertRawType(conversion, row.id);
+    assert.equal(converted.kind, "complete");
+    const shape = fixture.types.readType(interner, converted.value.type);
+    assert.equal(shape.kind, "shape");
+    for (const member of shape.members) assert.deepEqual(member.origins, [{ kind: "mapped", owner: occurrence, key: member.key }]);
+    return { inventory, shape };
+  }
+  const [, generated, layered] = raw.tree.statements.nodes;
+  const output = selection(generated, made);
+  for (const member of output.inventory.members) assert.deepEqual(member.declarations, []);
+  const number = output.inventory.members.find(member => member.key.kind === "numeric");
+  assert.equal(number.key.value, 32);
+  assert.deepEqual(number.key.origin, made.type.origin);
+  const tokenDef = origin.definitions.rows.find(row => row.node === token.declarationList.declarations.nodes[0].id).definition;
+  assert.deepEqual(output.shape.members.map(member => member.key), [
+    { kind: "number", value: { numerator: 32n, denominator: 1n, negativeZero: false } },
+    { kind: "text", value: "left" }, { kind: "symbol", declaration: tokenDef },
+  ].sort(fixture.types.compareMemberKeys));
+  const nested = selection(layered, second);
+  assert.equal(nested.shape.members.length, 1);
+  assert.deepEqual(nested.shape.members[0].key, { kind: "text", value: "id" });
+  assert.equal(nested.shape.members[0].optional, false);
+  assert.equal(nested.shape.members[0].readonly, true);
+  assert.deepEqual(nested.inventory.members[0].declarations, [{ module: origin.module, node: input.members.nodes[0].id }]);
+});
+
 test("a remapped property cannot use its input key as the selected output key", async () => {
   const fixture = await loadFrontFixture();
   const snapshot = fixture.projectSnapshot({ sourceFiles: {
