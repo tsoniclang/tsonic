@@ -4463,7 +4463,9 @@ function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean
 
 function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: NodeId, annotation: RawTypeId | null): boolean {
   if (kind === "KindClassDeclaration" || kind === "KindClassExpression" || kind === "KindConstructor"
-    || kind === "KindPropertyDeclaration" || kind === "KindInterfaceDeclaration") return true;
+    || kind === "KindPropertyDeclaration" || kind === "KindInterfaceDeclaration"
+    || kind === "KindFunctionDeclaration" || kind === "KindMethodDeclaration"
+    || kind === "KindMethodSignature" || kind === "KindGetAccessor") return true;
   if (kind !== "KindParameter" && annotation === null) return false;
   if (!admit(scope, "edges")) return false;
   if (annotation !== null) {

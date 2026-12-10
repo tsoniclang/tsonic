@@ -302,6 +302,40 @@ test("an externally exposed class needs its implemented slot without an allocati
   }
 });
 
+test("an incoming interface invokes only its declared method with open receiver and parameter effects", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  const raw = create(`
+    interface Reader { echo(value:Reader):Reader; spare():boolean; }
+    class Peer implements Reader { echo(value:Reader):Reader {return this;} spare():boolean {return true;} }
+    export function invoke(reader:Reader, value:Reader):Reader {return reader.echo(value);}
+  `);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" },
+    contributions: { ...raw.snapshot.contributions, externalEntries: [{ module: raw.snapshot.entryPoint, name: "invoke" }] } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const statements = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const reader = statements.find(row => row.kind === "InterfaceDeclaration" && row.name.text === "Reader");
+  const peer = statements.find(row => row.kind === "ClassDeclaration" && row.name.text === "Peer");
+  const invoke = statements.find(row => row.kind === "FunctionDeclaration" && row.name.text === "invoke");
+  const [method] = reader.members.nodes;
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === invoke.tsonic.body);
+  assert.equal(edges.length, 1);
+  const [{ at, target }] = edges;
+  assert.equal(at.node, invoke.body.statements.nodes[0].expression.id);
+  assert.equal(target.kind, "declared");
+  assert.equal(target.execution.provided, 1);
+  assert.equal(target.execution.request.definition, method.tsonic.definition);
+  assert.equal(target.execution.request.bindings.bindings.selfBindings.at(-1).owner, reader.tsonic.definition);
+  const summary = summaries.find(row => summaryKey(row.key) === summaryKey(target));
+  assert.deepEqual(summary.parameters.map(row => [row.slot, row.reads.kind, row.writes.kind]),
+    [[{ kind: "receiver" }, "open", "open"], [{ kind: "parameter", index: 0 }, "open", "open"]]);
+  assert.deepEqual([summary.returns, summary.unwinds, summary.arena.origins[summary.result].kind], [true, true, "open"]);
+  assert.equal(inventory.dependencies.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === peer.members.nodes[0].tsonic.body), false);
+});
+
 test("two concrete arguments reach different implementations through one physical interface formal", async () => {
   const fixture = await loadFrontFixture();
   const raw = analysisInput(fixture, "sdk-minimal", `

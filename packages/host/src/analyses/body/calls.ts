@@ -265,18 +265,19 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
   const reached = virtual?.target;
-  if (receiverRole !== null && virtual === null || reached?.kind === "declared" && callee.kind !== "iterator")
+  if (receiverRole !== null && virtual === null || reached?.kind === "declared" && callee.kind !== "iterator" && callee.kind !== "virtual")
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
-    : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint : null;
+    : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint
+    : callee.kind === "virtual" && reached?.kind === "declared" ? callee.slot.decision.api : null;
   const instance = declaredEndpoint === null && callee.kind !== "indirect" && reached?.kind !== "declared"
     ? reached?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    declared = deps.declaredAt(operation.tir, callee.kind === "accessor" ? callee.role : "call");
+    declared = callee.kind === "virtual" && reached?.kind === "declared" ? reached : deps.declaredAt(operation.tir, callee.kind === "accessor" ? callee.role : "call");
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
     if (declared === null || declaredEndpoint.role !== "api-signature"
@@ -484,7 +485,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     if (key.execution.provided !== provided || request.bindings.kind !== "instantiated")
       return frontier(operation, "A declared call retains its actual selected binding environment and provided entry.");
     const bindings = callee.kind === "accessor" ? callee.application.bindings
-      : callee.kind === "direct" ? callee.resolution.decision.implementationBindings : null;
+      : callee.kind === "direct" ? callee.resolution.decision.implementationBindings
+      : callee.kind === "virtual" ? callee.slot.decision.implementationBindings : null;
     if (bindings === null) return frontier(operation, "A declared call retains an actual direct or accessor application.");
     if (bindings !== request.bindings.bindings) {
       const read = admitArtifactIdentity({ kind: "instantiated", bindings }, deps.account);

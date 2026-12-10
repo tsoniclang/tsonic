@@ -866,23 +866,29 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
         operation.execution, body, at, call, application, formalClassOf);
         if (resolved.kind !== "complete") return resolved;
-        const { instance, signature, authored, decision, reachedClass } = resolved.value;
+        const selected = resolved.value;
+        const { signature, authored, decision } = selected;
         const transportRead = chargeWork(account, 1);
         if (transportRead !== null) return transportRead;
         const arguments_ = application.arguments;
         if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
           return fail("A virtual entry requires its actual placed fixed-argument transport.");
-        const provided = providedAt(account, source.types, authored, decision, signature, (node, mapping) => {
+        const provided = providedAt(account, source.types, authored, decision, signature, "request" in selected ? null : (node, mapping) => {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
           const original = sources.nodeOf({ kind: "body", value: at });
           if (original?.kind !== "CallExpression")
             return fail("A virtual argument belongs to its actual Checked call.");
           return formalInputAt(at, original, call, application, signature)(node, mapping);
-        }, { arguments: arguments_, bindings: instance.bindings });
+        }, { arguments: arguments_, bindings: "request" in selected ? selected.request.bindings : selected.instance.bindings });
         if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
         if ("kind" in provided) return provided;
-        return reachedDispatch(at, "method", instance, provided.count, signature, reachedClass, provided.formals);
+        if ("request" in selected) {
+          const target = retainDeclared(selected.request, provided.count, signature, selected.site, selected.scope, selected.checked, "bound-method", decision.parameters);
+          return target === null ? accountFailure(account) ?? fail("An incoming interface receiver requires its actual declared method.")
+            : recordDispatch(at, "method", target, signature);
+        }
+        return reachedDispatch(at, "method", selected.instance, provided.count, signature, selected.reachedClass, provided.formals);
       },
       codeAt: (at, call, application, code) => {
         const read = chargeWork(account, 5 + at.body.length);

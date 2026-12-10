@@ -2,14 +2,14 @@ import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } fro
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { UnitRequest } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, TyId } from "../ids/contract.js";
+import type { DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, ElementAccessExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, ElementAccessExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, HirCoreCarrier, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDispatchRelation, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, IteratorCallsOf, NativeMethodOf, RuleContext, RuleTable } from "../ir-infer/contract.js";
 import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
+import type { BindingScope, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
 import { memberImplementation, methodBindings } from "./class-member-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
@@ -64,7 +64,7 @@ export function retainDispatch(account: DataflowAccount, index: DispatchIndex | 
   if (stop !== null) return stop;
   const site = chargeWork(account, at.body.length);
   if (site !== null) return site;
-  if (dependent.instance.body !== at.body || target.kind !== "body" && typeof role === "string" && role !== "acquire" && role !== "next" && role !== "close")
+  if (dependent.instance.body !== at.body || target.kind !== "body" && (role === "getter" || role === "setter" || role === "code"))
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch retains its actual caller occurrence." });
   const key = executionKey(dependent);
   const prior = index?.get(key);
@@ -159,10 +159,16 @@ export interface ReachedDispatch {
   readonly reachedClass?: ReachedClass;
 }
 
-interface VirtualDispatch extends ReachedDispatch {
+type VirtualDispatch = (ReachedDispatch | {
+  readonly request: SignatureRequest;
+  readonly signature: Signature;
+  readonly scope: BindingScope;
+  readonly site: SourceNodeRef;
+  readonly checked: HirCoreCarrier;
+}) & {
   readonly authored: HirApplication;
   readonly decision: ApplicationDecision;
-}
+};
 
 const sameEndpoint = (left: HirCallableEndpoint, right: HirCallableEndpoint): boolean =>
   left.role === right.role && left.signature === right.signature && left.declaration === right.declaration && left.body === right.body;
@@ -425,7 +431,6 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       || checkedLocal.local.body !== typedLocal.local.body || checkedLocal.local.local !== typedLocal.local.local
       || typedReceiver.tsonic.type !== carrier) return crossed();
     const reached = formalClassOf(typedLocal.local);
-    if (reached === null) return unproved();
     const endpoint = decision.api;
     const typedMember = typedAccess.tsonic;
     const checkedMember = access.tsonic;
@@ -486,6 +491,36 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       if (order === 0) break;
     }
     if (memberIndex === inventory.members.length) return crossed();
+    if (reached === null) {
+      const lookup = read(5);
+      if (lookup !== null) return lookup;
+      const incoming = body.locals[typedLocal.local.local];
+      const slot = inventory.members[memberIndex];
+      if (incoming?.role !== "parameter" || incoming.storage !== carrier || self.type !== carrier || methodSource === null
+        || slot?.kind !== "method" || slot.optional) return unproved();
+      let selectedOrigin = false;
+      for (let position = 0; position < slot.readOrigins.length; position += 1) {
+        const paid = read();
+        if (paid !== null) return paid;
+        const origin = slot.readOrigins[position];
+        if (origin?.kind !== "declared") continue;
+        const names = read(origin.declaration.length + endpoint.declaration.length);
+        if (names !== null) return names;
+        if (origin.declaration === endpoint.declaration) { selectedOrigin = true; break; }
+      }
+      if (!selectedOrigin) return crossed();
+      const formals = execution.environment?.formals;
+      if (formals !== undefined) for (let position = 0; position < formals.length; position += 1) {
+        const paid = read(2);
+        if (paid !== null) return paid;
+        const formal = formals[position];
+        if (formal === undefined) return crossed();
+        const local = body.params[formal.formal]?.tsonic.local;
+        if (local?.body === caller && local.local === incoming.id) return unproved();
+      }
+      const keep = chargeResultEntries(account, 1);
+      return keep ?? { kind: "complete", value: { request, signature, scope, site: methodSource, checked: method.tsonic, authored, decision } };
+    }
     const slotCost = chargeResultEntries(account, 3);
     if (slotCost !== null) return slotCost;
     return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
