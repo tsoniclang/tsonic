@@ -517,6 +517,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
           pending.push({ kind: "enter", node: child, nativeDefault: node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : coalesce && node.kind === "BinaryExpression" && child === node.right ? "fallback"
+            : node.kind === "ConditionalExpression" && (child === node.whenTrue || child === node.whenFalse) ? frame.nativeDefault
             : sequence && index === 1 && (frame.nativeDefault === "owned" || frame.nativeDefault === "operand") ? frame.nativeDefault : nativeDefault,
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
@@ -1365,13 +1366,21 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const admitted = admitTypePublicationStep(deps.typeWork, 4, 6);
     if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, node.origin, { query: "constraintsOf", key: group.id });
     const result = present(walk.operators.get(node.id), "the actual conditional result position");
-    const operands = [node.condition, node.whenTrue, node.whenFalse].map(child => {
+    const operand = (child: Expression<CheckedPhase>): Slot => {
       const type = typeAt(walk, child);
       walk.draft.evidence.push({ type, node: child, component: { kind: "body", value: refOf(walk, child) } });
       return type;
-    });
-    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", operands, result, permissionScope: null });
+    };
+    const condition = operand(node.condition), whenTrue = operand(node.whenTrue), whenFalse = operand(node.whenFalse);
+    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
     walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
+    if (whenTrue !== whenFalse) {
+      const fit = admitTypePublicationStep(deps.typeWork, 4, 8);
+      if (fit !== null) return refuseTypeConstruction(deps.typeWork, fit, node.origin, { query: "constraintsOf", key: group.id });
+      const target = { kind: "body", value: occurrence } satisfies SourceNodeRef;
+      flow(walk, node.whenTrue, whenTrue, result, "selection", target);
+      flow(walk, node.whenFalse, whenFalse, result, "selection", target);
+    }
     walk.typeOf.set(node.id, result);
   }
   else if (quotation !== null) {

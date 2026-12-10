@@ -402,10 +402,24 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
           if (evidence.length !== 3 || third === undefined)
             return callerDefect("a conditional requires its actual three operand roles", input.origin());
           const control = readType(deps.types, first.type);
-          if (!(control.kind === "primitive" && control.primitive === "bool" || control.kind === "literal" && control.value.kind === "boolean")
-            || second.type !== third.type)
-            return notDecidedYet("a conditional expression without its Boolean control and same-carrier arms", input.origin());
+          if (!(control.kind === "primitive" && control.primitive === "bool" || control.kind === "literal" && control.value.kind === "boolean"))
+            return notDecidedYet("a conditional expression without its Boolean control", input.origin());
           result = second.type;
+          if (second.type !== third.type) {
+            let stop: TypePublicationStop | null = null;
+            const table = viewTypes(deps.types);
+            const typeOf = (type: TyId) => (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null;
+            const left = nativeCarrierOf(table, second.type, typeOf);
+            if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+            const right = nativeCarrierOf(table, third.type, typeOf);
+            if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+            if (left.kind === "resource-stop" || right.kind === "resource-stop" || left.type !== right.type
+              || left.kind !== "primitive" && typeOf(left.type)?.kind !== "string") {
+              if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+              return notDecidedYet("a conditional expression without a common native result carrier", input.origin());
+            }
+            result = left.type;
+          }
           category = resultCategory([second, third]);
         } else {
           if (evidence.length !== 2) return callerDefect("a coalescence requires its actual two operand roles", input.origin());
@@ -959,7 +973,7 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       const value = input.constraint;
       const from = variableOf(deps, value.from, value.occurrence, input.group);
       const to = variableOf(deps, value.to, value.occurrence, input.group);
-      if (value.role === "assignment" || value.role === "member-write") {
+      if (value.role === "assignment" || value.role === "member-write" || value.role === "selection" && to !== null) {
         const reads = [from, to].filter((variable): variable is number => variable !== null);
         return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },
           [...new Set(reads)].sort((left, right) => left - right), [], input.reference);
@@ -985,14 +999,14 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       const source = from === null ? fromEvidence : input.reads.find(variable => variable.variable === from);
       if (source === undefined || fromEvidence === undefined || toEvidence === undefined)
         return callerDefect("a flow requires its actual finalized source and destination evidence", null);
-      const write = value.role === "assignment" || value.role === "member-write";
-      if (to !== null && !write) {
+      const fixedDestination = value.role === "assignment" || value.role === "member-write" || value.role === "selection";
+      if (to !== null && !fixedDestination) {
         if (from === to) return ok({ bounds: [], decision: source.error === null
           ? { kind: "flow", embedding: { kind: "identity" } } : { kind: "error", error: source.error }, selectedCandidate: null });
         return ok({ bounds: [bound(key, to, "producer", source)], decision: null, selectedCandidate: null });
       }
       const destination = to === null ? toEvidence : input.reads.find(variable => variable.variable === to);
-      if (destination === undefined) return callerDefect("a write fit requires its actual finalized destination", null);
+      if (destination === undefined) return callerDefect("a value fit requires its actual finalized destination", null);
       validateValue(deps, destination);
       const error = mergeErrors([source, destination]);
       if (error !== null) return ok({ bounds: [], decision: { kind: "error", error }, selectedCandidate: null });
