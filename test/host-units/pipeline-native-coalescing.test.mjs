@@ -7,6 +7,7 @@ import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { nativeCoalescingInput as inputOf, wt4Input } from "./fixtures/native-coalescing.mjs";
+import { configurationCost } from "./fixtures/configuration-cost.mjs";
 
 function readyBody(fixture, program, entry, name) {
   const chapter = program.modules.find(row => row.module === entry);
@@ -140,7 +141,8 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   const counts = (owner, target, kind) => edges.filter(row => row.dependent.instance.body === owner
     && row.target.kind === "body" && row.target.execution.instance.body === target)
     .map(row => kind === "caller" ? row.dependent.provided : row.target.execution.provided).sort();
-  assert.deepEqual(counts(calls.tir.body, body.tir.body, "callee"), [0, 1, 1, 1, 2]);
+  const providedCounts = counts(calls.tir.body, body.tir.body, "callee");
+  assert.deepEqual(providedCounts, [0, 1, 1, 1, 2]);
   assert.deepEqual(counts(body.tir.body, first, "caller"), [0]);
   assert.deepEqual(counts(body.tir.body, second, "caller"), [0, 1]);
   assert.deepEqual(counts(first, next.tir.body, "callee"), [0]);
@@ -184,8 +186,10 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
       .map(point => summary.arena.cells[point.cell].role).filter(role => role.kind === "static").map(role => role.declaration.definition);
     assert.deepEqual(needed, written ? [seed] : []);
   }
-  const work = 37628;
-  const entries = 10466;
+  const capture = configurationCost(input);
+  const suppliedFormalReads = providedCounts.reduce((sum, provided) => sum + provided, 0);
+  const work = 37630 + suppliedFormalReads + capture.work;
+  const entries = 10469 + capture.entries;
   const limits = { maximumWork: work, maximumResultEntries: entries };
   const run = dataflow => analyzeHostProgram({ ...input, limits: { ...input.limits, dataflow } });
   const exact = run(limits);
