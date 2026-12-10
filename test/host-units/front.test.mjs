@@ -4034,9 +4034,15 @@ test("K-3313.2 an argument-only marker module does not remove the actual signatu
   assert.equal(raw.kind, "ok");
   assert.equal(raw.value.core.length, 18);
   assert.equal(raw.value.calls.length, 0);
-  for (const { node, layoutQuery, ...facts } of raw.value.core) {
+  const declaration = raw.value.tree.statements.nodes[0];
+  assert.equal(declaration.kind, "FunctionDeclaration");
+  const absent = { kind: "available", value: null };
+  const ordinary = { kind: "available", value: { struct: null, field: null, defaultValue: null, jsString: false, application: absent } };
+  for (const { node, provider, markers, layoutQuery, ...facts } of raw.value.core) {
     assert.equal(node.module, module);
-    assert.deepEqual(layoutQuery, { kind: "available", value: null });
+    assert.deepEqual(provider, node.node === declaration.id ? absent : notProvided);
+    assert.deepEqual(markers, node.node === declaration.id ? ordinary : notProvided);
+    assert.deepEqual(layoutQuery, absent);
     assert.equal(Object.values(facts).every(fact => isDeepStrictEqual(fact, notProvided)), true);
   }
   const definitions = identifySingleModule(front, { module: raw.value, componentRoots: raw.value.types.components.map(component => component.root).filter(root => root.module === raw.value.module) });
