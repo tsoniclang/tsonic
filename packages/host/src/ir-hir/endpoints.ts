@@ -1,7 +1,7 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { isNativeIntegerPrimitive } from "../ir-types/index.js";
-import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedParameterHeadersOf, CheckedPhase, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, IsCalleeWrapper, NativeConstructorArgumentsOf, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
@@ -105,11 +105,13 @@ export const nativeConstructorArgumentsOf: NativeConstructorArgumentsOf = (input
   return { kind: "refined", arguments: refined };
 };
 
+export const isCalleeWrapper: IsCalleeWrapper = node => node.kind === "ParenthesizedExpression" || node.kind === "NonNullExpression";
+
 export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit) => {
   let expression = root;
   for (;;) {
     if (!admit(1)) return null;
-    if (expression.kind !== "ParenthesizedExpression" && expression.kind !== "NonNullExpression") break;
+    if (!isCalleeWrapper<CheckedPhase>(expression)) break;
     expression = expression.expression;
   }
   switch (expression.kind) {

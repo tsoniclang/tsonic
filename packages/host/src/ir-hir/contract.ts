@@ -5253,6 +5253,8 @@ export type ReadCallableTypeSignature = <Stop extends object>(
 export type CheckedValueCallOperandOf = (root: Expression<CheckedPhase>,
   admit: (work: number) => boolean) => NodeId | null;
 
+export type IsCalleeWrapper = <P extends Phase>(node: SyntaxNode<P>) => node is ParenthesizedExpression<P> | NonNullExpression<P>;
+
 export interface SyntaxBindingPath<P extends Phase> {
   readonly length: number;
   readonly nodeAt: (position: number) => SyntaxNode<P> | undefined;

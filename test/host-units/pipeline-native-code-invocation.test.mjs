@@ -213,6 +213,42 @@ test("a returned arrow reads the selected generic receiver field in each actual 
   }
 });
 
+test("callee grouping and postfix assertion preserve selected declarations, local closures and supplied code", async () => {
+  const fixture = await loadFrontFixture();
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+    function named(flag:boolean, flip:boolean=false):boolean { return flip ? !flag : flag; }
+    function through(code:(flag:boolean)=>boolean, flag:boolean):boolean { return ((code!)!)(flag); }
+    export function run(flag:boolean):boolean {
+      const saved=(value:boolean):boolean=>!value;
+      return (named!)((saved!)(flag)) && (through!)(value=>value, flag);
+    }
+  `, ["run"]));
+  const { captured, inventory } = stages(input);
+  const module = captured.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [named, through, run] = module.tree.statements.nodes;
+  const [local, returned] = run.body.statements.nodes;
+  const { left, right } = returned.expression;
+  const calls = [
+    [run, left, "call", named.tsonic.body, 1],
+    [run, left.arguments.nodes[0], "code", local.declarationList.declarations.nodes[0].initializer.tsonic.body, 1],
+    [run, right, "call", through.tsonic.body, 2],
+    [through, through.body.statements.nodes[0].expression, "code", right.arguments.nodes[0].tsonic.body, 1],
+  ];
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [caller, call, reason, target, provided] of calls) {
+    const reached = inventory.dependencies.filter(edge => edge.at.body === caller.tsonic.body && edge.at.node === call.id && edge.reason === reason);
+    assert.deepEqual(reached.map(edge => [edge.target.execution.instance.body, edge.target.execution.provided]), [[target, provided]]);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === caller.tsonic.body);
+    const end = body.mir.blocks.map(block => block.terminator).find(end => end.tir.node === call.id && end.kind === "call");
+    assert.equal(end.callee.kind, reason === "code" ? "indirect" : "direct");
+    if (reason === "code") assert.equal(end.callee.resolution.operand, call.expression.id);
+  }
+  assert.equal(inventory.dependencies.some(edge => edge.reason === "activation"
+    && (edge.target.execution.instance?.body === named.tsonic.body || edge.target.execution.instance?.body === through.tsonic.body)), false);
+});
+
 test("an indirect call through an initialized local reaches its own closure, not a same-signature peer", async () => {
   const fixture = await loadFrontFixture();
   const source = `export function run(flag:boolean):boolean {

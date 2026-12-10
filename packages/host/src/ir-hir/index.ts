@@ -23,10 +23,10 @@ import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyOrdinal,
   checkedCallableBodyOf as callableBody, checkedLocalFreeClosureTemplateOf as closedClosureTemplate, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
-import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
+import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedLocalFreeClosureTemplateOf, CheckedValueCallOperandOf, IsCallableFamilyPair, IsCalleeWrapper, ReadCallableTypeSignature } from "./contract.js";
 import type { NativeConstructorArgumentsOf, NativeCallArgumentsOf } from "./contract.js";
 import { nativeCallArgumentsOf as callArguments } from "./call-bindings.js";
-import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
+import { checkedValueCallOperandOf as valueCallOperand, isCallableFamilyPair as familyPair, isCalleeWrapper as calleeWrapper, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
 import { nativeConstructorArgumentsOf as constructorArguments } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
@@ -142,6 +142,7 @@ export const orderPragmaArguments: OrderPragmaArguments = orderPragmas;
 export const callableEndpointKey: CallableEndpointKey = endpointKey;
 export const readCallableTypeSignature: ReadCallableTypeSignature = callableTypeSignature;
 export const checkedValueCallOperandOf: CheckedValueCallOperandOf = valueCallOperand;
+export const isCalleeWrapper: IsCalleeWrapper = calleeWrapper;
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;
 export const isCallableFamilyPair: IsCallableFamilyPair = familyPair;

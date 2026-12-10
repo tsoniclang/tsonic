@@ -4,7 +4,7 @@ import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { CallExpression, CheckedPhase, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf, isCalleeWrapper } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -888,13 +888,23 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const read = chargeWork(account, 5 + at.body.length);
         if (read !== null) return read;
         const original = sources.nodeOf({ kind: "body", value: at });
-        const operand = call.expression;
-        const other = original?.kind === "CallExpression" ? original.expression : null;
+        let operand = call.expression;
+        let other = original?.kind === "CallExpression" ? original.expression : null;
         const checked = original?.kind === "CallExpression" && original.tsonic.application.kind === "available"
           ? original.tsonic.application.value : null;
         if (at.body !== body.body || call.id !== at.node || checked?.kind !== "call" || checked.receiver !== null
-          || operand.kind !== "Identifier" || other?.kind !== "Identifier" || operand.id !== application.callee.operand
-          || other.id !== operand.id || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
+          || other === null || checked.valueOperand !== other.id || other.id !== operand.id || operand.id !== application.callee.operand)
+          return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
+        while (isCalleeWrapper<TypedPhase>(operand)) {
+          if (!isCalleeWrapper<CheckedPhase>(other) || other.kind !== operand.kind)
+            return fail("A reached native code call retains the same callee wrappers in both phases.");
+          const child = chargeWork(account, 2);
+          if (child !== null) return child;
+          operand = operand.expression;
+          other = other.expression;
+          if (operand.id !== other.id) return fail("A reached native code call retains the same wrapped operand.");
+        }
+        if (operand.kind !== "Identifier" || other.kind !== "Identifier" || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
           return fail("A reached native code call belongs to its actual qualified Checked and Typed operand.");
         const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
         if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body

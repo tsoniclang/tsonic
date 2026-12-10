@@ -1,7 +1,7 @@
 import { requirePresent } from "../diag/index.js";
 import type { LocalId } from "../ids/contract.js";
 import type { CallExpression, Expression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
-import { unparenthesizedExpression } from "../ir-hir/index.js";
+import { isCalleeWrapper, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
@@ -41,7 +41,6 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   const signature = lowering.signatureOf(application.callee.decision.completion.signature);
   if (signature.kind !== "call")
     return callerDefect("an application has another selected invocation kind", node.origin);
-  const callee = unparenthesizedExpression<TypedPhase>(node.expression);
   const list = node.arguments;
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
@@ -88,6 +87,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     lowering.work.push({ kind: "hold-call-operand", node: node.expression }, { kind: "expression", node: node.expression });
     return true;
   }
+  let callee = node.expression;
+  while (isCalleeWrapper<TypedPhase>(callee)) callee = callee.expression;
   if ("kind" in application) {
     const slot = application.callee;
     if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== slot.receiver || callee.expression.kind === "SuperKeyword"
@@ -102,7 +103,6 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     lowering.work.push({ kind: "expression", node: callee.expression });
     return true;
   }
-  const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
   const qualifier = application.receiver;
   let effects: readonly Expression<TypedPhase>[] | null = null;
   if (qualifier !== null) {
@@ -140,15 +140,18 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     }
     if (qualifier.sequenceTerminal !== null) effects = classQualifierEffects(callee.expression, qualifier.sequenceTerminal);
   }
-  if (directName && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
+  if (qualifier === null) {
+    if (callee.kind !== "Identifier" || callee.tsonic.role !== "value" || callee.tsonic.resolution.kind !== "definition")
+      return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
     const { advertised, api } = application.callee.decision;
-    const carrier = lowering.typeOf(callee.tsonic.type);
-    if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
-      || carrier.kind !== "callable" || !carrier.calls.includes(advertised.signature)
-      || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
-      return callerDefect("a direct call target differs from its selected declaration", node.origin);
+    if (callee.tsonic.resolution.definition !== api.declaration) {
+      const carrier = lowering.typeOf(callee.tsonic.type);
+      if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
+        || carrier.kind !== "callable" || !carrier.calls.includes(advertised.signature)
+        || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
+        return callerDefect("a direct call target differs from its selected declaration", node.origin);
+    }
   }
-  if (!directName && qualifier === null) return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
   lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee,
     ...(location === undefined ? {} : { location }) });
   if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;

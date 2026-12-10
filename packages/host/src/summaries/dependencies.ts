@@ -3,6 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { BodyId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression } from "../ir-hir/contract.js";
+import { isCalleeWrapper } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, dependencyReasonData, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
@@ -284,8 +285,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         } else if ("kind" in applied && applied.kind === "indirect" && node.kind === "CallExpression") {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
-          const target = node.expression;
-          if (target.kind === "Identifier" && target.id === applied.callee.operand && target.tsonic.role === "value"
+          let target = node.expression;
+          if (target.id !== applied.callee.operand) throw new TypeError("An indirect call retains its evaluated callee operand.");
+          while (isCalleeWrapper<TypedPhase>(target)) {
+            const child = chargeWork(account, 1);
+            if (child !== null) return child;
+            target = target.expression;
+          }
+          if (target.kind === "Identifier" && target.tsonic.role === "value"
             && target.tsonic.resolution.kind === "local") {
             const local = target.tsonic.resolution.local;
             if (local.body === input.tir.body && formalReads?.get(local.local)?.input.kind === "code") {
@@ -493,7 +500,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         && "initializer" in node.tsonic && node.tsonic.initializer !== null;
       stack.push({ children: chapterSyntaxSlots(subject)[Symbol.iterator](),
         callable: node !== null && (node.kind === "ClassStaticBlockDeclaration" || callableSyntax(node)),
-        placed, target: node?.kind === "ParenthesizedExpression" ? accountedTarget : selectedTarget,
+        placed, target: node !== null && isCalleeWrapper<TypedPhase>(node) ? accountedTarget : selectedTarget,
         targetField: node?.kind === "TaggedTemplateExpression" ? "tag" : "expression" });
       subject = null;
     }
