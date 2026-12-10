@@ -6303,6 +6303,34 @@ export function outer(fail:boolean):void { change(fail); }`, ["outer"]);
   assert.deepEqual(failed.boundaries.map(id => summary.arena.boundaries[id].at), [{ kind: "node", node: { kind: "body", value: call.tir } }]);
 });
 
+test("an opaque call inside a parameter default does not export the enclosing invocation's private parameter cell", async () => {
+  const { result, summaries } = await analyzeNativeTextSource(
+    'import { write } from "native:text";'
+    + 'function first(value:boolean):boolean {if (value) write("default"); return value;}'
+    + 'function selected(input:boolean, answer:boolean=first(input)):boolean {return answer;}'
+    + 'export function omitted(value:boolean):boolean {return selected(value);}'
+    + 'export function supplied(value:boolean):boolean {return selected(value,value);}', ["omitted", "supplied"]);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const exported = name => result.value.index.initialization.external.find(row => row.name === name).definitions[0];
+  const selected = result.value.modules.flatMap(chapter => chapter.bodies).filter(row => row.kind === "selected");
+  const exit = name => {
+    const owner = selected.find(row => row.tir.owner === exported(name));
+    return bodySummaries(summaries, owner.instance)[0];
+  };
+  const withDefault = selected.find(row => row.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"));
+  const place = withDefault.mir.blocks.map(block => block.terminator).find(end => end.kind === "call" && end.callee.kind === "body");
+  const [placed] = bodySummaries(summaries, place.callee.instance);
+  const [capture] = placed.arena.contexts[0].captures;
+  assert.deepEqual(placed.arena.cells[capture.cell].role, { kind: "capture", index: 0 });
+  const owner = bodySummaries(summaries, withDefault.instance).find(row => row.key.execution.provided === 1);
+  const site = owner.arena.boundaries.find(row => row.at.node.value.node === place.tir.node);
+  assert.deepEqual(owner.arena.contexts[site.context].captures, []);
+  const omitted = exit("omitted");
+  const supplied = exit("supplied");
+  assert.equal(omitted.arena.boundaries.some(row => row.kind === "opaque-invocation"), true);
+  assert.deepEqual(supplied.arena.boundaries, []);
+});
+
 test("opaque native reference calls retain ordered referent effects and the actual returned value through their caller", async () => {
   const { result, summaries: resultSummaries, entryPoint } = await analyzeNativeTextSource(
       'import { resolve, write, getItems, useItems } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'

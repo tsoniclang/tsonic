@@ -2627,7 +2627,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const summaryBindings = summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount));
   const summaryBoundaries = summarySubjects?.boundaries ?? boundaries;
   const callbackImage = callbacks.length === 0 && formedHandles === null && receivedHandles === null && summaryBoundaries.length === 0 ? null
-    : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects, summaryBoundaries);
+    : projectSummaryContexts(deps, contexts, formedHandles?.size ?? 0, callbacks, receivedHandles, summaryBindings, localSubjects, summaryBoundaries, cells);
   if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
   const summaryArena = contexts.length === 1 && projectedCells === null ? arena : { ...arena,
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),

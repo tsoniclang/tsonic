@@ -3,7 +3,7 @@ import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, ProducerId, ValueContextId } from "../../ids/contract.js";
 import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
-import type { BoundProducer, CallbackExchange, OpenBoundary, Origins, Producer, RelationalArena, SummaryRetention, ValueContext } from "../../ir-facts/contract.js";
+import type { BoundProducer, CallbackExchange, CaptureBinding, LogicalCellRow, OpenBoundary, Origins, Producer, RelationalArena, SummaryRetention, ValueContext } from "../../ir-facts/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 import type { ReceivedHandles } from "./created-results.js";
@@ -12,7 +12,8 @@ type Subjects = Pick<RelationalArena, "producers" | "boundProducers" | "origins"
 type SelectedCallback = Extract<CallbackExchange, { readonly kind: "known" }>;
 
 export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly ValueContext[], handles: number, callbacks: readonly SelectedCallback[],
-  received: ReadonlyMap<BlockId, ReceivedHandles> | null, bindings: BoundProducer[], removedLocals: number, boundaries: readonly OpenBoundary[]):
+  received: ReadonlyMap<BlockId, ReceivedHandles> | null, bindings: BoundProducer[], removedLocals: number, boundaries: readonly OpenBoundary[],
+  cells: readonly LogicalCellRow[]):
   DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[]; readonly boundaries: readonly OpenBoundary[] }> {
   const { account } = deps;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
@@ -82,10 +83,28 @@ export function projectSummaryContexts(deps: BodyRoundDeps, source: readonly Val
     if (id === undefined) {
       const value = source[original];
       if (value?.id !== original) return bodyFrontier("An opaque boundary retains its actual settled call context.");
+      let visible: CaptureBinding[] | null = null;
+      if (removedLocals !== 0) for (let index = 0; index < value.captures.length; index += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const capture = requirePresent(value.captures[index], { owner: "analyses/body", query: null, origin: null,
+          message: "A projected boundary retains the ordered capture slots from its executing context." });
+        if ("cell" in capture && cells[capture.cell]?.role.kind === "local") {
+          if (visible === null) {
+            const prefix = chargeWork(account, index) ?? chargeResultEntries(account, index + 1);
+            if (prefix !== null) return prefix;
+            visible = value.captures.slice(0, index);
+          }
+        } else if (visible !== null) {
+          const keep = chargeResultEntries(account, 1);
+          if (keep !== null) return keep;
+          visible.push(capture);
+        }
+      }
       id = valueContextId(contexts.length);
-      const keep = chargeResultEntries(account, id === original ? 2 : 3);
+      const keep = chargeResultEntries(account, id === original && visible === null ? 2 : 3);
       if (keep !== null) return keep;
-      contexts.push(id === original ? value : { ...value, id });
+      contexts.push(id === original && visible === null ? value : { ...value, id, captures: visible ?? value.captures });
       image.set(original, id);
     }
     if (id !== original) {
