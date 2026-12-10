@@ -143,7 +143,7 @@ test("a guarded optional native pointer keeps the original location and neither 
   `;
   const inputOf = text => installedMemoryInput(fixture, text, ["update"], permission);
   const input = inputOf(source);
-  for (const [failure, route] of [["unwind", "escape"], ["abort", "abort"]]) {
+  for (const failure of ["unwind", "abort"]) {
     const target = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, absentAccessFailure: failure } } };
     const actual = analyzeHostProgram(target);
     assert.equal(actual.kind, "ok", actual.diagnostics[0]?.message);
@@ -159,12 +159,12 @@ test("a guarded optional native pointer keeps the original location and neither 
     const terminators = mir.blocks.map(block => block.terminator);
     const checks = terminators.filter(row => row.kind === "check");
     const operations = terminators.filter(row => row.kind === "invoke");
-    assert.deepEqual(checks.map(row => row.unwind.kind), [route, route]);
+    assert.equal(checks.length, 0);
     assert.deepEqual(operations.map(row => row.operation.decision.operation.kind), ["pointer-write", "pointer-read"]);
-    for (const [index, operation] of operations.entries()) {
+    for (const operation of operations) {
       const place = mir.places[operation.operands[0].place];
-      assert.equal(place.id, checks[index].place);
       assert.equal(place.storage, optional.value);
+      assert.equal(place.base.kind, "checked");
       assert.equal(place.base.projection.kind, "refined");
       assert.deepEqual(mir.places[place.base.place].base, { kind: "local", local: parameter.id });
       assert.equal(operation.unwind.kind, "none");
@@ -172,7 +172,7 @@ test("a guarded optional native pointer keeps the original location and neither 
     }
     const path = absent => effectsOn(walk(mir, { decide: row => row.kind === "switch" ? absent : "normal" }));
     assert.deepEqual(path(true).map(row => row.kind), []);
-    assert.deepEqual(path(false).map(row => row.kind), ["check", "invoke", "check", "invoke"]);
+    assert.deepEqual(path(false).map(row => row.kind), ["invoke", "invoke"]);
   }
   const unguarded = inputOf(source.replace("if (pointer === undefined) return false;", ""));
   const deps = { extensions: unguarded.extensions, navigationCapture: unguarded.limits.navigationCapture,

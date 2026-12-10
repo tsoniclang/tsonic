@@ -441,8 +441,8 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if (form !== "identity" && (form === "callable" || argument.component !== null || transport !== "inferred")) {
-      const retained = admitTypePublicationStep(work.typeWork, 1, form === "callable" ? 2 : 1);
+    if (form !== "identity" && (form === "callable" || form === "optional-reference-view" || argument.component !== null || transport !== "inferred")) {
+      const retained = admitTypePublicationStep(work.typeWork, 1, form === "callable" || form === "optional-reference-view" ? 2 : 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,
         component: argument.component, passing: "by-value", conversion: { from: argument.value.type, to: parameter.type, kind: form } });
@@ -1141,9 +1141,9 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
             const paid = admitTypePublicationStep(typeWork, 1 + count, 5 + count);
             if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
             const actual = operands.arguments[0];
-            const evidence = address ? readType(deps.types, type) : actual === undefined ? null : readType(deps.types, actual.value.type);
+            const storage = address ? readType(deps.types, type) : actual === undefined ? null : readType(deps.types, actual.value.type);
             if (outcome.kind !== "call" || operands.arguments.length !== count || pointer.arguments.length !== count
-              || actual === undefined || evidence?.kind !== "pointer"
+              || actual === undefined
               || !operands.arguments.every((argument, position) => {
                 const root = pointer.arguments[position];
                 return argument.kind === "value" && root?.kind === "body" && root.value.body === constraint.occurrence.body
@@ -1151,16 +1151,29 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
               }))
               return callerDefect("a native memory operation must retain each actual operand and its selected access mode", origin);
             const applied = readSignature(deps.types, outcome.application.completion.signature);
+            const nullable = !address && (storage?.kind === "optional" || storage?.kind === "intrinsic" && storage.intrinsic === "absence");
+            let addressOperand = actual.value.type;
+            let evidence = storage;
+            if (nullable) {
+              const view = admitTypePublicationStep(typeWork, 8);
+              if (view !== null) return refuseTypeConstruction(typeWork, view, origin, unit);
+              const mapping = outcome.application.parameters[0];
+              if (mapping?.kind !== "converted-argument" || mapping.conversion.kind !== "optional-reference-view"
+                || mapping.conversion.from !== addressOperand || storage.kind === "optional" && storage.value !== mapping.conversion.to)
+                return callerDefect("a checked memory address requires its selected pointer view", origin);
+              addressOperand = mapping.conversion.to;
+              evidence = readType(deps.types, addressOperand);
+            }
             const valueType = applied.parameters[1]?.type;
             const result = address ? null : readType(deps.types, type);
-            if (applied.kind !== "call" || applied.parameters.length !== count || applied.parameters[0]?.type !== actual.value.type
+            if (evidence?.kind !== "pointer" || applied.kind !== "call" || applied.parameters.length !== count || applied.parameters[0]?.type !== addressOperand
               || (address ? evidence.pointee !== actual.value.type : read ? evidence.pointee !== type
                 : evidence.pointee !== valueType || result?.kind !== "intrinsic" || result.intrinsic !== "void"))
               return callerDefect("a native memory operation must use its selected pointee", origin);
             outcome = { ...outcome, operation: { kind: "decided", decision: {
               kind: "selected", operation: { kind: address ? "pointer-address" : read ? "pointer-read" : "pointer-write" },
-              operands: count === 1 ? [actual.value.type] : [actual.value.type, evidence.pointee], result: type,
-              execution: address ? { kind: "pure" } : { kind: "invocation", failure: "none", writesStorage: !read },
+              operands: count === 1 ? [addressOperand] : [addressOperand, evidence.pointee], result: type,
+              execution: address ? { kind: "pure" } : { kind: "invocation", failure: nullable ? deps.selectedNativeFacts.absentAccessFailure : "none", writesStorage: !read },
             } } };
           }
         }

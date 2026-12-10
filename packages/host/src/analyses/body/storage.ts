@@ -264,8 +264,11 @@ function nativeValueDestination(deps: BodyRoundDeps, body: MirBody,
   const memory = operation.kind === "pointer-read" || operation.kind === "pointer-write";
   if (memory) {
     const write = operation.kind === "pointer-write";
-    if (execution.kind !== "invocation" || execution.writesStorage !== write || failure !== "none"
-      || invoke.unwind.kind !== "none" || selected.permissionScope === null || invoke.step !== null)
+    const unwind = invoke.unwind.kind;
+    if (execution.kind !== "invocation" || execution.writesStorage !== write || failure === null
+      || failure !== "none" && failure !== deps.nativeFacts.absentAccessFailure
+      || (failure === "none" ? unwind !== "none" : failure === "abort" ? unwind !== "abort"
+        : unwind !== "handler" && unwind !== "carry" && unwind !== "escape") || selected.permissionScope === null || invoke.step !== null)
       return bodyFrontier("An authored native memory access needs its selected permission and failure law.");
     if (write) {
       if (destination !== null) return bodyFrontier("A native memory store does not produce a result place.");
