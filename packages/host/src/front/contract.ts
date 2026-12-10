@@ -591,6 +591,7 @@ export type RawIndexSelection =
   | { readonly kind: "string-character"; readonly receiver: RawComponentId; readonly read: RawComponentId };
 
 export type RawMemberArm =
+  | { readonly kind: "mapped"; readonly receiver: RawComponentId; readonly member: number; readonly name: string }
   | { readonly kind: "member"; readonly receiver: RawComponentId; readonly member: RawMemberHeader;
       readonly readDeclarations: readonly RawNodeRef[]; readonly writeDeclarations: readonly RawNodeRef[] }
   | { readonly kind: "index"; readonly receiver: RawComponentId; readonly selection: RawIndexSelection;
@@ -614,7 +615,6 @@ export interface RawPropertyUse {
   readonly access: "read" | "write" | "read-write" | "delete";
   readonly callCallee: boolean;
   readonly optionalChain: boolean;
-  readonly chainContinuation: boolean;
   readonly selectedDeclaration: RawNodeRef | null;
   readonly selectedDeclarations: readonly RawNodeRef[];
   readonly readDeclarations: readonly RawNodeRef[];

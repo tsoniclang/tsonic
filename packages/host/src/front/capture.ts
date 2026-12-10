@@ -1214,7 +1214,8 @@ function primitiveBindingSource(scope: CaptureScope, element: Node, pattern: Nod
 }
 
 function capturedMembers(scope: CaptureScope, type: Type, properties: TypePropertyInventory<Diagnostic>,
-  task: TypeCapture, receiver: ReceiverUse | null, classSlots: ReadonlyMap<Type, ClassSlotUse> | null): readonly RawMember[] | null {
+  task: TypeCapture, receiver: ReceiverUse | null, classSlots: ReadonlyMap<Type, ClassSlotUse> | null,
+  selection: PendingMappedMember | undefined): readonly RawMember[] | null {
   const { position } = task;
   const parent = scope.tables.components[position];
   if (parent === undefined) return throwInvariant(invariant("A member inventory requires its actual captured source component."));
@@ -1239,6 +1240,10 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
       if (mapped === null) return null;
       const member = capturedMappedMember(scope, property, mapped, position, readType);
       if (member === null) return null;
+      if (selection !== undefined && selection.member === null) {
+        if (!admit(scope, "edges")) return null;
+        if (property.symbol === selection.symbol) selection.member = members.length;
+      }
       members.push(member);
       continue;
     }
@@ -3737,7 +3742,7 @@ function captureParameter(scope: CaptureScope, declaration: Node): RawTypeForm |
 }
 
 function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUse: OriginalTypeUse | null,
-  bindingUse: BindingUse | null, projection: ProjectedOperandUse | null): RawTypeForm | null {
+  bindingUse: BindingUse | null, projection: ProjectedOperandUse | null, selection: PendingMappedMember | undefined): RawTypeForm | null {
   const { position } = task;
   const shape = scope.shape;
   const syntax = originalUse === null ? undefined : admittedTypeUse(scope, originalUse);
@@ -4239,7 +4244,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (value === null) return null;
       indexes.push({ origin, key, value, readonly: selected.readonly });
     }
-    const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null, classSlots);
+    const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null, classSlots, selection);
     if (members === null) return null;
     if (!hasInventory && !authoredObject && members.length === 0 && !preparing && nominalClass === null)
       throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
@@ -4334,7 +4339,7 @@ function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: Res
 
   const declarations = selected === null ? [] : [selected];
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode,
-    callCallee: info.callCallee, optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
+    callCallee: info.callCallee, optionalChain: info.optionalChain, selectedDeclaration: selected,
     selectedDeclarations: declarations, nativeExtent: null, staticFamilyQualifier: null, readDeclarations: read === null ? [] : declarations,
     writeDeclarations: write === null ? [] : declarations, read, write,
     arms: [{ kind: "index", receiver: receiverComponent,
@@ -4364,7 +4369,14 @@ function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node,
     return null;
   if (!admit(scope, "edges")) return null;
   const { ast } = scope.checked;
-  if (ast.kindName(primary) !== "KindPropertySignature" || !scope.shape.isNumberLike(info.sourceReadType)) return null;
+  if (ast.kindName(primary) !== "KindPropertySignature") return null;
+  if (!scope.shape.isNumberLike(info.sourceReadType)) {
+    if (!info.optionalChain || !admit(scope, "edges")) return null;
+    const annotation = ast.typeNode(primary);
+    if (annotation === undefined || info.property?.optional !== false) return null;
+    const field = sourceType(scope, { kind: "annotation", node: annotation });
+    if (field === undefined || field.causes.length !== 0 || !scope.shape.isNumberLike(field.type)) return null;
+  }
   const parent = ast.parent(primary);
   if (parent === undefined || ast.kindName(parent) !== "KindInterfaceDeclaration") return null;
   const receiver = info.receiver.type;
@@ -4378,9 +4390,16 @@ function nativeExtentOf(scope: CaptureScope, info: CheckedMember, primary: Node,
   if (native.kind === "complete")
     return actualOwner === scope.checker.getTypeSymbol(scope.shape.getTypeReferenceTarget(receiver)) ? "array-extent" : null;
   const authored = sourceType(scope, { kind: "expression", node: info.receiver.expression });
-  if (authored === undefined || authored.causes.length !== 0 || !scope.shape.isStringLike(authored.type) || !admit(scope, "edges")) return null;
+  if (authored === undefined || authored.causes.length !== 0) return null;
+  let primitive: Type | undefined = authored.type;
+  if (!scope.shape.isStringLike(primitive)) {
+    if (!info.optionalChain || !admit(scope, "edges")) return null;
+    primitive = scope.shape.getNonNullableType(primitive);
+    if (primitive === undefined || !scope.shape.isStringLike(primitive)) return null;
+  }
+  if (!admit(scope, "edges")) return null;
   return actualOwner === scope.checker.getTypeSymbol(receiver)
-    && actualOwner === scope.checker.getTypeSymbol(scope.shape.getApparentType(authored.type)) ? "string-extent" : null;
+    && actualOwner === scope.checker.getTypeSymbol(scope.shape.getApparentType(primitive)) ? "string-extent" : null;
 }
 
 function capturedStaticFamilyQualifier(scope: CaptureScope, receiver: RawNodeRef, type: Type,
@@ -4428,8 +4447,17 @@ function capturedStaticFamilyQualifier(scope: CaptureScope, receiver: RawNodeRef
   return null;
 }
 
+interface PendingMappedMember {
+  readonly kind: "pending-mapped";
+  readonly symbol: CheckerSymbol;
+  readonly receiverType: RawTypeId;
+  readonly read: RawTypeId | null;
+  member: number | null;
+  readonly finish: (member: number) => Extract<RawMemberUse, { readonly kind: "property" }>;
+}
+
 function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMemberAccess,
-  viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null): RawMemberUse | null {
+  viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null): RawMemberUse | PendingMappedMember | null {
   const selector = scope.fieldSelectors?.get(occurrence.node);
   if (selector !== undefined) {
     if (!admit(scope, "edges")) return null;
@@ -4442,8 +4470,8 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
       return layoutSyntaxFault(scope, actual, "A physical field selector must read its own authored formal.");
     }
   }
-  if (info.optionalChain || "selectedIndex" in info && info.selectedIndex !== undefined)
-    throw new TypeError("front: selected optional or index-backed property transport is not implemented");
+  if ("selectedIndex" in info && info.selectedIndex !== undefined)
+    throw new TypeError("front: selected index-backed property transport is not implemented");
   const receiver = referenceTo(scope, scope.program, info.receiver.expression);
   if (scope.meter.refusal !== null) return null;
   if (receiver === null) return throwInvariant(invariant("A selected member receiver requires its actual source occurrence."));
@@ -4494,12 +4522,30 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
     return throwInvariant(invariant("A selected property must show its actual native source member."));
   if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
   const primary = scope.checker.getSymbolValueDeclaration(property.symbol);
-  if (primary === undefined) throw new TypeError("front: selected property transport requires its original member declaration");
+  if (primary === undefined) {
+    if (selector !== undefined || info.selectedSymbol !== property.symbol || info.selectedDeclaration !== undefined
+      || info.selectedReadDeclaration !== undefined || info.selectedWriteDeclaration !== undefined)
+      throw new TypeError("front: a synthetic member use must select its actual receiver property");
+    const read = info.sourceReadType === undefined ? null : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType),
+      viewRead?.position ?? component(scope, occurrence, null), null);
+    if (info.sourceReadType !== undefined && read === null) return null;
+    const write = info.sourceWriteType === undefined ? null : rawType(scope, () => withoutTypeCause(info.sourceWriteType),
+      component(scope, occurrence, null), null);
+    if (info.sourceWriteType !== undefined && write === null || !admit(scope, "facts", 2)) return null;
+    const { name, symbol } = property;
+    const { accessMode: access, callCallee, optionalChain } = info;
+    return { kind: "pending-mapped", receiverType, symbol, member: null, read, finish: member => {
+      const declarations: readonly RawNodeRef[] = [];
+      return { kind: "property", occurrence, receiver, receiverType, receiverComponent, access, callCallee, optionalChain, key,
+        nativeExtent: null, staticFamilyQualifier: null, selectedDeclaration: null, selectedDeclarations: declarations,
+        readDeclarations: declarations, writeDeclarations: declarations, read, write, arms: [{ kind: "mapped", receiver: receiverComponent, member, name }] };
+    } };
+  }
   const captured = capturedDeclaredMember(scope, property, primary);
   if (captured === null) return null;
   const member = captured.header;
   if (selector !== undefined) {
-    if (member.optional || member.readKind !== "property" || info.accessMode !== "read" || info.callCallee) {
+    if (info.optionalChain || member.optional || member.readKind !== "property" || info.accessMode !== "read" || info.callCallee) {
       const actual = scope.syntaxOf(occurrence.node);
       if (actual === undefined) return throwInvariant(invariant("A field selector retains its actual authored property access."));
       return layoutSyntaxFault(scope, actual, "A physical field selector must read one non-optional stored property.");
@@ -4580,7 +4626,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   const nativeExtent = !("argument" in info) && selector === undefined ? nativeExtentOf(scope, info, primary, member.key) : null;
   if (scope.meter.refusal !== null) return null;
   return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode, callCallee: info.callCallee,
-    optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
+    optionalChain: info.optionalChain, selectedDeclaration: selected,
     selectedDeclarations: member.declarations, readDeclarations, writeDeclarations, read, write, nativeExtent, staticFamilyQualifier,
     arms: [{ kind: "member", receiver: receiverComponent, member,
       readDeclarations, writeDeclarations }] };
@@ -5820,7 +5866,7 @@ function storeRawType(scope: CaptureScope, row: TypeCapture, form: RawFact<RawTy
   };
 }
 
-function captureFacts(scope: CaptureScope): void {
+function captureFacts(scope: CaptureScope, selection?: PendingMappedMember): void {
   while (scope.meter.refusal === null) {
     const next = scope.tables.pending.pop();
     if (next === undefined) return;
@@ -5948,7 +5994,7 @@ function captureFacts(scope: CaptureScope): void {
               alias = available(selected.alias);
               captured = selected.form;
             }
-          } else captured = typeForm(scope, base, next, source, use, projection);
+          } else captured = typeForm(scope, base, next, source, use, projection, selection?.receiverType === next.id ? selection : undefined);
           if (captured === null) return;
           if (exit.key === null) scope.tables.activeTypes.set(type, next.id);
           else {
@@ -8567,6 +8613,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   capture: for (const [index, node] of nodes.entries()) {
     if (own.numbering.excluded?.has(node) === true) continue;
     const reference: RawNodeRef = { module, node: nodeId(index) };
+    let mappedMember: PendingMappedMember | undefined;
     const kind = ast.kindName(node);
     const parent = ast.parent(node);
     const parentId = own.numbering.parents.get(node);
@@ -8812,7 +8859,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           if (enumQualifiers === null && !admit(scope, "facts")) break;
           (enumQualifiers ??= new Set()).add(use.receiver.node);
         } else if (sameRead) sharedRead = use.read;
-        memberUses.push(use);
+        if (use.kind === "pending-mapped") mappedMember = use;
+        else memberUses.push(use);
       } else if (kind === "KindElementAccessExpression" && declarationNameRoot === null && !failedSelection) {
         const acquired = scope.checker.acquireResolvedElementAccess(node, nativeCaptureAdmission(scope));
         if (acquired.kind === "refused") {
@@ -8826,8 +8874,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
             return throwInvariant(invariant("An indexed access acquisition must retain its actual expression."));
           const declaration = selected.selectedDeclaration;
           const ordinal = selected.selectedElementIndex;
-          const index: SelectedIndexTarget | null = selected.accessMode !== "read" && !selected.optionalChain
-            && ordinal !== undefined && scope.shape.isTuple(selected.receiver.type)
+          const tupleSlot = ordinal !== undefined && scope.shape.isTuple(selected.receiver.type);
+          const index: SelectedIndexTarget | null = selected.accessMode !== "read" && !selected.optionalChain && tupleSlot
             ? { kind: "tuple", index: ordinal }
             : selected.sourceSymbol === undefined && !selected.optionalChain && declaration !== undefined
               && scope.checked.ast.kindName(declaration) === "KindIndexSignature" ? { kind: "declaration", declaration } : null;
@@ -8837,14 +8885,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
             if (use === null) break;
             if (sameRead) sharedRead = use.read;
             memberUses.push(use);
-          } else if (selected.property !== null && !selected.optionalChain && declaration !== undefined
-            && scope.checked.ast.kindName(declaration) !== "KindEnumMember") {
+          } else if (!tupleSlot && selected.property !== null && (declaration === undefined
+            || scope.checked.ast.kindName(declaration) !== "KindEnumMember")) {
             const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
             const use = capturedMemberUse(scope, reference, selected, sameRead ? { position: readPosition, answer } : null);
             if (use === null) break;
-            if (use.kind !== "property") return throwInvariant(invariant("A named bracket selection retains its member result."));
+            if (use.kind === "enum") return throwInvariant(invariant("A named bracket selection retains its member result."));
             if (sameRead) sharedRead = use.read;
-            memberUses.push(use);
+            if (use.kind === "pending-mapped") mappedMember = use;
+            else memberUses.push(use);
           } else if (selected.callCallee && selected.sourceReadType === answer.type && answer.causes.length === 0)
             indexedCallee = methodCalleeUse(scope, selected);
         }
@@ -9008,8 +9057,13 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         bodyParameters: bodyReference === undefined ? implementation?.parameters ?? notProvided() : available(parameters), captures: available([]),
       });
     }
-    captureFacts(scope);
+    captureFacts(scope, mappedMember);
     if (scope.meter.refusal !== null) break;
+    if (mappedMember !== undefined) {
+      if (mappedMember.member === null) throw new TypeError("front: the selected synthetic property is not a mapped member of its actual receiver");
+      if (!admit(scope, "facts", 4)) break;
+      memberUses.push(mappedMember.finish(mappedMember.member));
+    }
     if (kind === "KindTypeOperator" && annotation !== null) {
       if (!admit(scope, "edges")) break;
       const operator = scope.syntaxOf(reference.node);

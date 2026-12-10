@@ -34,6 +34,27 @@ test("the checked native extent retains the exact mutable or readonly receiver d
   assert.notEqual(observations[0], observations[1]);
 });
 
+test("a guarded length read retains only the selected native array or string extent on its present arm", async () => {
+  const fixture = await loadFrontFixture();
+  const text = `
+    interface Box { length:number; }
+    export function array(values:readonly boolean[]|undefined) { return values?.length; }
+    export function string(value:string|undefined) { return value?.length; }
+    export function box(value:Box|undefined) { return value?.length; }
+  `;
+  const inputs = analysisInput(fixture, "es5", text, ["array", "string", "box"]);
+  const captured = captureSourceBarrier(inputs);
+  assert.equal(captured.kind, "ok");
+  const { module } = captured.value.modules.find(row => row.module.module === inputs.snapshot.entryPoint);
+  const properties = indexSyntaxTree(module.tree).filter(node => node.kind === "PropertyAccessExpression");
+  assert.deepEqual(properties.map(node => node.tsonic.role), ["array-extent", "string-extent", "value"]);
+  for (const node of properties) {
+    assert.equal(node.questionDotToken?.kind, "QuestionDotToken");
+    assert.equal(node.tsonic.value.views.read.kind, "available");
+    assert.equal(fixture.types.readType(captured.value.types, node.tsonic.value.views.read.value).kind, "optional");
+  }
+});
+
 test("an authored write to array length does not claim the native read selector", async () => {
   assert.equal(typeof process.env.TSONIC_TEST_ADMISSION, "string");
   const fixture = await loadFrontFixture();

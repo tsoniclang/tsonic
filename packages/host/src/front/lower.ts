@@ -5,11 +5,11 @@ import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, 
 import type * as Hir from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedValueCallOperandOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
   resolveAdmittedModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
-import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, MemberInventoryEntry, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import type { RawSymbolTarget } from "./contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
+import type { LowerDeps, LoweredModule, LowerModuleDefinitions, LowerModuleDeps, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberHeader, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
 import { lowerExportDeclaration } from "./lower-exports.js";
@@ -23,7 +23,7 @@ import { lowerAwaitRoute, lowerDirectYield, lowerSuspension } from "./lower-susp
 import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
-import { lowerObjectProperties } from "./lower-members.js";
+import { lowerMemberHeader, lowerObjectProperties } from "./lower-members.js";
 import { convertRawType, createTypeConversion, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, ConversionStop } from "./type-conversion.js";
 import { memberDescriptionRecipe } from "./member-description.js";
@@ -77,10 +77,9 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ArrayType", "TupleType", "NamedTupleMember", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
   "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateExpression", "TemplateSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
-  "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
+  "QuestionDotToken", "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
 
-function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
-  if (node.kind === "QuestionDotToken" && declarationName) return null;
+function unwrittenForm(node: Hir.SyntaxNode<Syntax>, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
   switch (node.kind) {
     case "YieldExpression": return node.asteriskToken === null ? null : "delegated YieldExpression";
@@ -164,18 +163,14 @@ function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.Sy
 
 /** The one check of lowering's development frontier; it names the first unwritten form in preorder. */
 function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): void {
-  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly restFormal: boolean;
+  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly restFormal: boolean;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined> }[] = [];
   let next: Hir.SyntaxNode<Syntax> | undefined = tree;
   while (next !== undefined) {
     const enclosing = pending[pending.length - 1];
     const parent = enclosing?.node;
     const loop = pending.at(-2)?.node;
-    const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
-      && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature"
-        || parent?.kind === "PropertyDeclaration" || parent?.kind === "MethodDeclaration"
-        || parent?.kind === "GetAccessor" || parent?.kind === "SetAccessor") && parent.name === next;
-    const form = unwrittenForm(next, declarationName, advertised);
+    const form = unwrittenForm(next, advertised);
     const indexedPattern = next.kind === "VariableDeclaration" && next.name.kind === "ArrayBindingPattern"
       && next.initializer === null && next.exclamationToken === null && parent?.kind === "VariableDeclarationList"
       && loop?.kind === "ForOfStatement" && loop.awaitModifier === null && loop.initializer === parent
@@ -198,7 +193,7 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
       throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
     if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !varianceModifier && !assertion && !intrinsicAlias && !indexedPattern)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
-    if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
+    if (next.kind !== "LiteralType") pending.push({ node: next, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
     while (pending.length !== 0) {
       const cursor = pending[pending.length - 1];
@@ -1092,7 +1087,8 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   }
   if (selected.kind !== "property") return throwInvariant(invariant("An enum member is not a structural property use."));
   if (selected.receiver.module !== lowering.raw.module || selected.receiver.node !== node.expression.id
-    || selected.access !== access || selected.optionalChain || selected.chainContinuation || selected.arms.length !== 1)
+    || selected.access !== access || selected.optionalChain !== node.flags.includes("OptionalChain")
+    || node.questionDotToken !== null && !selected.optionalChain || selected.arms.length !== 1)
     throw new TypeError("front: a member use requires its actual receiver, access and selected arm");
   if (node.kind === "ElementAccessExpression") {
     const paid = admitTypePublicationStep(lowering.typeWork, 2);
@@ -1101,9 +1097,8 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
       return throwInvariant(invariant("A named bracket access requires its actual executable key."));
   } else if (selected.key !== null) return throwInvariant(invariant("A dot selection does not have an executable key."));
   const arm = selected.arms[0];
-  if (arm?.kind !== "member" || arm.receiver !== selected.receiverComponent)
+  if (arm === undefined || arm.kind === "index" || arm.receiver !== selected.receiverComponent)
     throw new TypeError("front: a property use requires its actual selected member arm");
-  const member = arm.member;
   const receiverRow = lowering.raw.types.types[selected.receiverType];
   if (receiverRow?.component !== arm.receiver)
     throw new TypeError("front: a selected member use must name its genuine receiver type");
@@ -1111,14 +1106,42 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   if (component?.root.module !== selected.receiver.module || component.root.node !== selected.receiver.node || component.path !== null)
     throw new TypeError("front: a selected member must retain its actual receiver component");
   const primary = selected.selectedDeclaration;
-  if (primary === null || !member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node)
-    || selected.selectedDeclarations.length !== member.declarations.length || selected.selectedDeclarations.some((declaration, index) => {
-      const actual = member.declarations[index];
-      return actual?.module !== declaration.module || actual.node !== declaration.node;
-    }))
-    throw new TypeError("front: a selected member must retain its exact original declaration inventory");
-  const actualOrigins = (mode: "read" | "write", type: RawTypeId | null, declarations: readonly RawNodeRef[],
-    originals: readonly RawNodeRef[]): readonly MemberOrigin[] => {
+  let member: RawMemberHeader;
+  let mappedHeader: MemberInventoryEntry | null = null;
+  if (arm.kind === "mapped") {
+    const admitted = admitTypePublicationStep(lowering.typeWork, 4);
+    if (admitted !== null) return admitted;
+    const form = receiverRow.form;
+    const table = form.kind === "available" && form.value.kind === "structure" ? lowering.raw.types.members[form.value.inventory] : undefined;
+    if (table?.component !== arm.receiver || primary !== null || selected.selectedDeclarations.length !== 0
+      || selected.readDeclarations.length !== 0 || selected.writeDeclarations.length !== 0
+      || selected.nativeExtent !== null || selected.staticFamilyQualifier !== null)
+      throw new TypeError("front: a mapped member requires its actual structural receiver inventory");
+    const ordinal = arm.member;
+    const mapped = Number.isSafeInteger(ordinal) && ordinal >= 0 ? table.members[ordinal] : undefined;
+    if (mapped?.readKind !== "mapped") throw new TypeError("front: a mapped member must select a mapped receiver slot");
+    const spelling = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.text : null;
+    const selectedName = arm.name;
+    const slotName = mapped.name;
+    const names = admitTypePublicationStep(lowering.typeWork, 1 + selectedName.length + slotName.length + (spelling?.length ?? 0));
+    if (names !== null) return names;
+    if (selectedName !== slotName || spelling !== null && spelling !== slotName)
+      throw new TypeError("front: a mapped member ordinal must name the selected key");
+    member = mapped;
+    const header = lowerMemberHeader(lowering, member, arm.receiver, lowering.typeWork);
+    if (!("key" in header)) return header;
+    mappedHeader = header;
+  } else {
+    member = arm.member;
+    if (primary === null || !member.declarations.some(declaration => declaration.module === primary.module && declaration.node === primary.node)
+      || selected.selectedDeclarations.length !== member.declarations.length || selected.selectedDeclarations.some((declaration, index) => {
+        const actual = member.declarations[index];
+        return actual?.module !== declaration.module || actual.node !== declaration.node;
+      }))
+      throw new TypeError("front: a selected member must retain its exact original declaration inventory");
+  }
+  const actualOrigins = (mode: "read" | "write", type: RawTypeId | null, declarations: readonly RawNodeRef[]): readonly MemberOrigin[] => {
+    const originals = arm.kind === "member" ? mode === "read" ? arm.readDeclarations : arm.writeDeclarations : declarations;
     if (access !== mode && access !== "read-write") {
       if (type !== null || declarations.length !== 0 || originals.length !== 0)
         throw new TypeError("front: a member use cannot include an unselected access arm");
@@ -1127,8 +1150,13 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
     const row = type === null ? undefined : lowering.raw.types.types[type];
     const found = row?.component === null || row?.component === undefined ? undefined : lowering.raw.types.components[row.component];
     if (found?.root.module !== selected.occurrence.module || found.root.node !== selected.occurrence.node || found.path !== null
-      || declarations.length === 0 || declarations.length !== originals.length)
+      || arm.kind === "member" && (declarations.length === 0 || declarations.length !== originals.length))
       throw new TypeError("front: a selected member arm requires its actual type component and declarations");
+    if (mappedHeader !== null) {
+      const origins = mode === "read" ? mappedHeader.readOrigins : mappedHeader.writeOrigins;
+      if (origins.length === 0) throw new TypeError("front: a mapped member requires the selected access origin");
+      return origins;
+    }
     return declarations.map((declaration, index): MemberOrigin => {
       const original = originals[index];
       const captured = member.origins.find(origin => {
@@ -1144,16 +1172,17 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
       return lowerMemberOrigin(lowering.deps, captured);
     });
   };
-  const readOrigins = actualOrigins("read", selected.read, selected.readDeclarations, arm.readDeclarations);
-  const writeOrigins = actualOrigins("write", selected.write, selected.writeDeclarations, arm.writeDeclarations);
-  const key = lowerMemberKey(lowering, member.key);
+  const readOrigins = actualOrigins("read", selected.read, selected.readDeclarations);
+  const writeOrigins = actualOrigins("write", selected.write, selected.writeDeclarations);
+  const key: ConversionResult<MemberKey> = mappedHeader === null ? lowerMemberKey(lowering, member.key)
+    : { kind: "complete", value: mappedHeader.key };
   if (key.kind !== "complete") return key;
   let extent: Extract<Hir.CheckedMember, { readonly role: "array-extent" | "string-extent" }> | null = null;
   if (selected.nativeExtent !== null) {
     if (access !== "read" || selected.callCallee
       || readFact.kind !== "available" && (readFact.reason !== "checker-error" || readFact.causes.length === 0)
       || key.value.kind !== "text" || key.value.value !== "length"
-      || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
+      || primary === null || selected.readDeclarations.length !== 1 || !sameSource(selected.readDeclarations[0], primary))
       return throwInvariant(invariant("A native extent retains its actual selected read declaration."));
     if (selected.nativeExtent === "array-extent") {
       const representation = typeFactOf(lowering, { kind: "available", value: selected.receiverType });
@@ -1210,7 +1239,7 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
     const common = { core, key: key.value, origins, accessor: application, staticFamilyQualifier };
     const tsonic: Hir.CheckedElement = access === "read" ? { ...common, role: "value", value }
       : { ...common, role: "assignment-target", views: value.views, access, place };
-    actual = { ...headerOf(node), kind: node.kind, questionDotToken: null, expression: expression(lowering, node.expression),
+    actual = { ...headerOf(node), kind: node.kind, questionDotToken: node.questionDotToken === null ? null : token(node.questionDotToken), expression: expression(lowering, node.expression),
       argumentExpression: expression(lowering, node.argumentExpression), tsonic };
   }
   const captured = receiverRow.form;
@@ -1232,7 +1261,7 @@ function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax
     const expected = (node: NodeId): RawNodeRef => ({ module: lowering.raw.module, node });
     const components = lowering.raw.types.components;
     const types = lowering.raw.types.types;
-    if (selected.kind !== "property" || selected.nativeExtent !== null || selected.access !== access || selected.optionalChain || selected.chainContinuation
+    if (selected.kind !== "property" || selected.nativeExtent !== null || selected.access !== access || selected.optionalChain
       || !sameSource(selected.occurrence, expected(node.id)) || !sameSource(selected.receiver, expected(node.expression.id))
       || !sameSource(selected.key, expected(node.argumentExpression.id)) || selected.arms.length !== 1)
       return throwInvariant(invariant("An indexed access requires its actual checked role and operand occurrences."));
@@ -1642,7 +1671,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     }
     case "ElementAccessExpression": {
       const use = lowering.memberUses.get(node.id);
-      if (use?.kind === "property" && use.arms[0]?.kind === "member")
+      if (use?.kind === "property" && (use.arms[0]?.kind === "member" || use.arms[0]?.kind === "mapped"))
         return memberUse(lowering, node, value.value, lowering.assignmentTargets.get(node.id) ?? "read");
       const selected = indexedUse(lowering, node, value.value);
       if (selected.kind !== "complete") return selected;
@@ -1651,8 +1680,8 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         argumentExpression: expression(lowering, node.argumentExpression), tsonic: selected.value } };
     }
     case "PropertyAccessExpression": {
-      if (node.name.kind !== "Identifier" || context === "execution" && node.questionDotToken !== null)
-        throw new TypeError("front: checked optional or private property access is not implemented");
+      if (node.name.kind !== "Identifier")
+        throw new TypeError("front: checked private property access is not implemented");
       if (context === "declaration-name" && lowering.memberUses.has(node.id))
         return throwInvariant(invariant("A nonexecuting declaration name cannot retain a captured runtime member use."));
       const access = lowering.assignmentTargets.get(node.id) ?? "read";

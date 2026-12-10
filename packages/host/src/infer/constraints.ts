@@ -1451,6 +1451,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     walk.typeOf.set(node.id, result);
   }
   else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
+    if (node.flags.includes("OptionalChain"))
+      return notInferredYet(PORT, "the present member read and the absent outcome of its optional chain", node.origin);
     if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "array-extent" || node.tsonic.role === "string-extent")) {
       const occurrence = refOf(walk, node);
       const receiver = typeAt(walk, node.expression);
@@ -1476,7 +1478,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const access = selected.role === "value" ? methodCallee === undefined ? "read" : "call" : selected.access;
     const storage = access === "read" || access === "call" ? null : checkedMemberStorageOf(node);
     const key = checkedMemberKeyOf(node);
-    if (node.questionDotToken !== null || selected.origins.kind !== "available"
+    if (selected.origins.kind !== "available"
       || access !== "read" && access !== "call" && storage === null || key === null)
       return notInferredYet(PORT, "the actual checked member key and declaration origins", node.origin);
     const result = storage === null ? present(walk.operators.get(node.id), "the actual member result position")
