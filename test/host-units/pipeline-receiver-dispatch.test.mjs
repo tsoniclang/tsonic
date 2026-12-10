@@ -94,6 +94,38 @@ async function captureDispatch() {
   return { input, captured, box, run, unselected, read, peerRead, other, call: returned.expression };
 }
 
+test("open class member MIR uses its own declaration slots without scheduling phantom executions", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Pair<A,B>{constructor(public left:A,public right:B){} first():A{return this.left;} second():B{return this.right;}}
+    class Unused<T>{read(value:T):T{return value;}}
+    export function expose(value:Pair<boolean,boolean>):Pair<boolean,boolean>{return value;}
+  `, ["expose"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [pair, unused] = chapter.tree.statements.nodes;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const members = pair.members.nodes;
+  const open = [...typed.value.bodies.values()].filter(body => typed.value.declarationEntriesOf(body) !== null);
+  assert.deepEqual(open.map(body => body.owner), members.map(member => member.tsonic.definition));
+  assert.deepEqual(open.map(body => typed.value.declarationEntriesOf(body)), [[2], [0], [0]]);
+  assert.equal(typed.value.required.operationsByBody.has(unused.members.nodes[0].tsonic.body), false);
+  const analyzed = analyzeTypedSource(input, typed.value, createAccount(input.limits.dataflow));
+  assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
+  for (const body of open) {
+    const identity = instanceKey({ body: body.body, bindings: body.bindings });
+    assert.equal(typed.value.required.entriesByInstance.has(identity), false);
+    assert.equal(typed.value.required.operationsByBody.has(body.body), false);
+    const mir = analyzed.value.mir.get(identity);
+    assert.equal(mir.body, body.body);
+    assert.deepEqual(mir.entries.map(entry => entry.provided), typed.value.declarationEntriesOf(body));
+  }
+  const [left, right] = open[0].params.map(formal => readType(captured.value.types, formal.tsonic.storage));
+  assert.deepEqual([left, right], pair.tsonic.parameters.map(parameter => ({kind:"param", parameter:parameter.declaration})));
+});
+
 test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
   const { input, captured, box, run, unselected, read, peerRead, call } = await captureDispatch();
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));

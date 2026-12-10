@@ -45,6 +45,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly hasClassInterfaceRecipes: boolean;
+  readonly hasGenericClass: boolean;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
@@ -317,6 +318,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
   };
   let classDescriptions: Map<DefId, Map<CheckedClassDescription["facet"], CheckedClassDescription>> | null = null;
+  let hasGenericClass = false;
   for (const lowered of checked.values()) for (let index = 0; index < lowered.classDescriptions.length; ++index) {
     const unit = { query: "checkedClassDescriptions", key: [lowered.module.module, index] };
     const stop = admitTypePublicationStep(typeWork);
@@ -330,7 +332,9 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== row.definition)
       return fail("A checked class description must name its actual class definition.");
     const parameters = owner.tsonic.parameters;
-    if (row.parameters.length !== (row.facet === "instance" ? parameters.length : 0))
+    const arity = row.facet === "instance" ? parameters.length : 0;
+    if (arity !== 0) hasGenericClass = true;
+    if (row.parameters.length !== arity)
       return fail("A class facet must retain its exact checked parameter inventory.");
     for (let position = 0; position < row.parameters.length; ++position) {
       const next = admitTypePublicationStep(typeWork);
@@ -647,7 +651,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   };
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
-      hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0,
+      hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0, hasGenericClass,
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,

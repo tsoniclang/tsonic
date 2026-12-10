@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { CallExpression, CheckedPhase, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
+import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedLocalFreeClosureTemplateOf, isCalleeWrapper } from "../ir-hir/index.js";
 import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, AppliedIteratorCall, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
@@ -19,7 +19,7 @@ import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, localDispatchValue, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch, withReturnedExpression } from "./receiver-dispatch.js";
-import { classInterfaceEntries, inheritedMemberSlot, type AuthoredMemberSlot } from "./class-member-slot.js";
+import { classDeclarationEntries, inheritedMemberSlot, type AuthoredMemberSlot } from "./class-member-slot.js";
 import { prepareIteratorEntries } from "./iterator-executions.js";
 import { pipelineWiring } from "./wiring.js";
 import { readyOperationCut, settleReturnedCode, type ReturnedCodeUse } from "./ready-executions.js";
@@ -98,11 +98,25 @@ export interface RequiredExecutions {
   readonly entryPlacementAt: ExecutionEntryPlacementAt | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
+  readonly openClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
   readonly declaredPlacements: ReadonlyMap<string, DeclaredPlacement> | null;
 }
 
 export type RequiredBody = Result<TirBody> | ElaborationNoResult;
+
+export function visitCallableEntries(signature: Signature, account: DataflowAccount,
+  visit: (provided: number) => DataflowStop | null): DataflowStop | null {
+  for (let provided = fixedFormalCount(signature); ; provided -= 1) {
+    const stopped = visit(provided);
+    if (stopped !== null || provided === 0) return stopped;
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const formal = signature.parameters[provided - 1];
+    if (formal === undefined) return fail("The selected signature has a dense ordinary formal inventory.");
+    if (!formal.acceptsOmission) return null;
+  }
+}
 
 type FormalArgument = Extract<ParameterMapping, { readonly kind: "argument" | "converted-argument" }>;
 type FormalInputRead = (at: NodeId, mapping: FormalArgument) => DataflowResult<ReachedInput | null>;
@@ -350,23 +364,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   };
 
   const offerEntries = (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null): DataflowStop | null => {
-    const formals = signature.parameters;
-    for (let provided = fixedFormalCount(signature); ; provided -= 1) {
+    return visitCallableEntries(signature, account, provided => {
       const retained = receiver === null ? null : chargeResultEntries(account, 2);
       if (retained !== null) return retained;
       const execution: Execution = receiver === null ? { instance, provided } : { instance, provided, environment: { receiver, formals: [] } };
-      const stopped = add({ kind: "body", execution });
-      if (stopped !== null) return stopped;
-      if (provided === 0) break;
-      const formalWork = chargeWork(account, 1);
-      if (formalWork !== null) return formalWork;
-      const formal = formals[provided - 1];
-      if (formal === undefined) return fail("The selected signature has a dense ordinary formal inventory.");
-      if (!formal.acceptsOmission) break;
-    }
-    return null;
+      return add({ kind: "body", execution });
+    });
   };
-  const classEntries = classInterfaceEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
+  const classEntries = classDeclarationEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
   for (const body of roots) {
     if (body.bindings.kind !== "instantiated") continue;
     const instance = { body: body.body, bindings: body.bindings };
@@ -1092,7 +1097,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       ...(group.slot == null ? {} : { inheritedMember: group.slot.kind === "new" ? null : group.slot.definition }) });
   }
   return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
-    operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
+    operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance, openClasses: classEntries.declarations(),
     dispatchAt: dispatch === null ? null : dispatchReader(dispatch),
     entryPlacementAt: entryPlacements === null ? null : entryPlacementReader(entryPlacements),
     declared, declaredPlacements } };

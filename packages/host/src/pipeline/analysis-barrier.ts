@@ -168,7 +168,8 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
     const entries = typed.required.entriesByInstance.get(identity)?.provided;
     if (entries === undefined)
       return fail("A runtime MIR demand needs the actual independently required execution entries.");
-    const lowered = lower(readyBodyByKey(identity), identity, entries);
+    const body = readyBodyByKey(identity);
+    const lowered = lower(body, identity, typed.declarationEntriesOf(body) ?? entries);
     if (lowered.kind === "refused") return lowered;
     const growth = chargeResultEntries(account, 1);
     if (growth !== null) return analysisStop(growth, unit);
@@ -187,6 +188,15 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
       return { kind: "refused", diagnostics: [first, ...safe.diagnostics.slice(1)] };
     }
     if (typed.constantEntriesOf(body) !== null) continue;
+    const declaration = typed.declarationEntriesOf(body);
+    if (declaration !== null && !typed.required.entriesByInstance.has(identity)) {
+      const lowered = lower(body, identity, declaration);
+      if (lowered.kind === "refused") return lowered;
+      const retain = chargeResultEntries(account, 1);
+      if (retain !== null) return analysisStop(retain, unit);
+      mir.set(identity, lowered.value);
+      continue;
+    }
     const growth = chargeResultEntries(account, 2);
     if (growth !== null) return analysisStop(growth, unit);
     if (sources.bodies.get(body.body)?.owner !== body.owner)

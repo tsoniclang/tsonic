@@ -26,7 +26,11 @@ export type PublishedBody = {
   readonly tir: TirBody;
 } & (
   | { readonly kind: "template" }
-  | { readonly kind: "selected"; readonly mir: MirBody; readonly inheritedMember?: DefId | null; readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null }
+  | (({ readonly kind: "selected" } | { readonly kind: "declaration" }) & {
+    readonly mir: MirBody;
+    readonly inheritedMember?: DefId | null;
+    readonly layoutValues: readonly [PublishedLayoutValue, ...PublishedLayoutValue[]] | null;
+  })
 );
 
 export interface ModuleBodies {
