@@ -46,9 +46,9 @@ export function callWrites(deps: BodyRoundDeps,
     actual += 1;
     if (binding?.kind === "held-projection" && write.target === binding) continue;
     if (binding?.kind !== "cell" || write.target.kind !== "located" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
-      || write.target.targets[0].cell !== binding.index || write.value.boundaries.length !== 0)
+      || write.target.targets[0].cell !== binding.index)
       return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
-    if (write.value.callee.length !== 0) {
+    if (write.value.callee.length !== 0 || write.value.boundaries.length !== 0) {
       const read = chargeWork(deps.account, 1);
       if (read !== null) return read;
       const role = summary.arena.cells[selected.target]?.role;

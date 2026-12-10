@@ -6225,7 +6225,7 @@ test("canonical Origins unions retain strict supersets and deduplicate genuine o
   assert.deepEqual(rows[all].producers, [0, 1, 2]);
 });
 
-test("opaque native reference calls retain ordered referent effects and the actual returned value through their caller", async () => {
+async function analyzeNativeTextSource(source, names) {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -6248,7 +6248,39 @@ test("opaque native reference calls retain ordered referent effects and the actu
         parameters: [{ name: "items", type: { kind: "array", elementType: { kind: "boolean" } } }], returnType: { kind: "void" } }] },
     ] }) };
   const snapshot = projectSnapshot({
-    sourceFiles: { "main.ts": 'import { resolve, write, getItems, useItems } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
+    sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
+    externalEntries: names.map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
+    providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
+  });
+  const opened = openAndCapture(snapshot, [{ reference, outputs: [{ kind: "declaration-provider", value: provider }] }]);
+  return { entryPoint: snapshot.entryPoint, ...observeAnalysis(() => analyzeHostProgram({
+    ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions })) };
+}
+
+test("a caller retains an open static content on unwind and its independently replaced normal content", async () => {
+  const { result, summaries } = await analyzeNativeTextSource(`import { resolve } from "native:text";
+let state:string="entry";
+function change(fail:boolean):void { state=state+"before"; if (fail) throw resolve("failure"); state="after"; }
+export function outer(fail:boolean):void { change(fail); }`, ["outer"]);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const outer = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";outer]"));
+  const [summary] = bodySummaries(summaries, outer.instance);
+  const [returned] = summary.contentsOnReturn;
+  const [unwound] = summary.contentsOnUnwind;
+  assert.equal(returned.target, unwound.target);
+  assert.equal(summary.arena.cells[returned.target].role.kind, "static");
+  assert.match(summary.arena.cells[returned.target].role.declaration.definition, /;state\]$/u);
+  assert.equal(summary.arena.origins[returned.value].kind, "complete");
+  const failed = summary.arena.origins[unwound.value];
+  assert.equal(failed.kind, "open");
+  const [call] = outer.mir.blocks.map(block => block.terminator).filter(end => end.kind === "call");
+  assert.deepEqual(failed.boundaries.map(id => summary.arena.boundaries[id].at), [{ kind: "node", node: { kind: "body", value: call.tir } }]);
+});
+
+test("opaque native reference calls retain ordered referent effects and the actual returned value through their caller", async () => {
+  const { result, summaries: resultSummaries, entryPoint } = await analyzeNativeTextSource(
+      'import { resolve, write, getItems, useItems } from "native:text"; function forward(value:string):string {resolve(value); return resolve(value);}'
       + 'export function call(value:string):string{return forward(value);}'
       + 'function choose(value:string,flag:boolean):string {if(flag) return resolve(value); return resolve(value);}'
       + 'export function branch(value:string,flag:boolean):string {return choose(value,flag);}'
@@ -6256,15 +6288,10 @@ test("opaque native reference calls retain ordered referent effects and the actu
       + 'export function runWriter():void {writeValues();}'
       + 'export function passText(value:string, direct:boolean, through:boolean):void {'
       + 'if(direct) resolve(resolve(value)); if(through) forward(resolve(value));}'
-      + 'export function openItems(items:boolean[], label:string, flag:boolean, size:number):void {useItems(getItems());}' },
-    libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }],
-    externalEntries: ["call", "branch", "writeValues", "runWriter", "passText", "openItems"].map(name => ({ module: fixture.moduleOf(packageOf("/project"), "src/main.ts"), name })),
-    providerPackages: [{ root: "/text-provider", name: "text-provider" }], declarationProviders: [reference],
-  });
-  const opened = openAndCapture(snapshot, [{ reference, outputs: [{ kind: "declaration-provider", value: provider }] }]);
-  const { result, summaries: resultSummaries } = observeAnalysis(() => analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions }));
+      + 'export function openItems(items:boolean[], label:string, flag:boolean, size:number):void {useItems(getItems());}',
+    ["call", "branch", "writeValues", "runWriter", "passText", "openItems"]);
   assert.equal(result.kind, "ok");
-  const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+  const chapter = result.value.modules.find(row => row.module === entryPoint);
   const executing = resultSummaries.filter(summary => summary.key.kind === "body" && summary.parameters.length === 1);
   assert.equal(executing.length, 2);
   let discardedCalls = 0;
