@@ -815,6 +815,13 @@ test("coalescence selects only the actual native domain and stops before the nex
   }
   assert.deepEqual(choose(optional, string), { kind: "unavailable" });
   assert.deepEqual(choose(object, integer), { kind: "unavailable" });
+  const optionalText = put({ kind: "optional", value: string });
+  const fallback = put({ kind: "literal", base: string, value: { kind: "string", value: "none" } });
+  const wrong = put({ kind: "literal", base: integer, value: { kind: "bigint", value: 1n } });
+  assert.deepEqual(choose(optionalText, fallback), { kind: "literal-fit", result: string, disposition: "dynamic" });
+  assert.deepEqual(choose(optionalText, wrong), { kind: "unavailable" });
+  assert.deepEqual(choose(absence, fallback), { kind: "selected", result: fallback, disposition: "right" });
+  assert.deepEqual(choose(optionalText, fallback, type => type === fallback ? null : readType(arena, type)), { kind: "resource-stop" });
   assert.deepEqual(choose(optional, integer, type => type === optional ? readType(arena, type) : undefined), { kind: "unavailable" });
   for (const maximumWork of [0, 1, 2]) {
     const work = product.createTypePublicationWork({ maximumWork, maximumCreatedRecords: 0 });

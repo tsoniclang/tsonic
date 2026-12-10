@@ -7,7 +7,7 @@ import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, BoundMethodCallee, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayIndexDecision, ExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   ProtocolContributionScheme, ReachedProtocolInput, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleOutcome, RuleTable, RuleWork, VariableBound,
-  NominalViewRequest, StringIterationDecision,
+  ConstraintDecision, NominalViewRequest, StringIterationDecision,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -436,6 +436,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
           return callerDefect("a selection requires its actual guard, arms and result position", input.origin());
         let result: TyId;
         let category: CategoryEvidence;
+        let decision: ConstraintDecision;
         if (value.operator === "conditional") {
           if (evidence.length !== 3 || third === undefined)
             return callerDefect("a conditional requires its actual three operand roles", input.origin());
@@ -459,21 +460,23 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
             result = left.type;
           }
           category = resultCategory([second, third]);
+          decision = { kind: "selection", result };
         } else {
           if (evidence.length !== 2) return callerDefect("a coalescence requires its actual two operand roles", input.origin());
           let stop: TypePublicationStop | null = null;
           const selected = nativeCoalescingResultOf(first.type, second.type, type =>
             (stop ??= admitTypePublicationStep(work.typeWork)) === null ? readType(deps.types, type) : null);
           if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
-          if (selected.kind !== "selected")
+          if (selected.kind !== "selected" && selected.kind !== "literal-fit")
             return notDecidedYet("a coalescence without its native optional carrier and selected compatible fallback", input.origin());
           result = selected.result;
+          decision = { kind: "coalesce", result, disposition: selected.disposition, fallback: selected.kind === "literal-fit" ? "literal-fit" : "identity" };
           category = selected.disposition === "left" ? first.category : selected.disposition === "right" ? second.category : resultCategory([first, second]);
         }
         return ok({ bounds: [bound(input.contribution.key, variable, "producer", { error: null, value: {
           type: result, component: { kind: "body", value: value.occurrence }, category,
           numeric: null, sum: null, nominal: null, pointer: null,
-        } })], decision: { kind: "selection", result }, selectedCandidate: null });
+        } })], decision, selectedCandidate: null });
       }
       const operation = value.operator === "array-extent" || value.operator === "string-extent" ? selectExtent(deps, value, evidence, work, input.origin)
         : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.qualification, work);

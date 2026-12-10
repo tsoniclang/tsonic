@@ -407,8 +407,13 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
     return term ?? null;
   });
   if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
-  return domain.kind === "optional-value" && (right === left || right === domain.present)
-    ? { kind: "selected", result: right, disposition: "dynamic" } : { kind: "unavailable" };
+  if (domain.kind !== "optional-value") return { kind: "unavailable" };
+  if (right === left || right === domain.present) return { kind: "selected", result: right, disposition: "dynamic" };
+  if (domain.payload !== "string" && domain.payload !== "boolean") return { kind: "unavailable" };
+  const fallback = typeOf(right);
+  if (fallback === null) return { kind: "resource-stop" };
+  return fallback?.kind === "literal" && fallback.base === domain.present && fallback.value.kind === domain.payload
+    ? { kind: "literal-fit", result: domain.present, disposition: "dynamic" } : { kind: "unavailable" };
 };
 
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent) => {

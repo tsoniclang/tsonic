@@ -1,7 +1,7 @@
 import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import { intrinsicAwaitRouteOf } from "../ir-infer/index.js";
+import { intrinsicAwaitRouteOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedOptionalGuardOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
@@ -546,24 +546,27 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const conditional = constraint.operator === "conditional";
         const matches = conditional ? node?.kind === "ConditionalExpression"
           : node?.kind === "BinaryExpression" && node.tsonic.role === "short-circuit" && node.operatorToken.kind === "QuestionQuestionToken";
-        if (!matches || selections?.has(position) || decision.kind !== "selection"
+        if (!matches || selections?.has(position) || decision.kind !== (conditional ? "selection" : "coalesce")
           || constraint.operands.length !== (conditional ? 3 : 2) || finalType(constraint.result, origin) !== decision.result)
           return callerDefect("a selection must retain its actual authored roles and solved result", origin);
         const unit = { query: "elaborateBody", key: body.body };
         const paid = admitTypePublicationStep(deps.typeWork, conditional ? 1 : 4, (selections === null ? 2 : 1) + (conditional ? 0 : 1));
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
-        if (constraint.operator === "coalesce") {
+        if (decision.kind === "coalesce") {
           const [first, second] = constraint.operands;
           if (first === undefined || second === undefined) return callerDefect("a coalescence needs both solved operands", origin);
           const left = finalType(first, origin);
           const right = finalType(second, origin);
-          let stop: TypePublicationStop | null = null;
-          const selected = nativeCoalescingResultOf(left, right, type =>
-            (stop ??= admitTypePublicationStep(deps.typeWork)) === null ? deps.typeOf(type) : null);
-          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
-          if (selected.kind !== "selected" || selected.result !== decision.result)
-            return callerDefect("a coalescence must preserve the solved native operand carriers", origin);
-          (selections ??= new Map()).set(position, { left, right, result: selected.result, disposition: selected.disposition });
+          if (decision.fallback === "literal-fit") {
+            const retained = admitTypePublicationStep(deps.typeWork, 1, 3);
+            if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
+            if (node?.kind !== "BinaryExpression") return callerDefect("a coalescing fallback requires its binary expression", origin);
+            const slot = nodePosition(node.right.id);
+            if (flows[slot] !== undefined) return callerDefect("two conversions on the same coalescing fallback", origin);
+            flows[slot] = { embedding: scalarEmbeddingOf(decision.fallback, "value"), source: right, destination: decision.result, role: "selection" };
+          }
+          (selections ??= new Map()).set(position, { left, right: decision.fallback === "literal-fit" ? decision.result : right,
+            result: decision.result, disposition: decision.disposition });
         } else (selections ??= new Map()).set(position, decision.result);
         continue;
       }
