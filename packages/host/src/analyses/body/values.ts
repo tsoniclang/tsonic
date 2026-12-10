@@ -201,7 +201,8 @@ function mergeReferences<Reference extends number>(left: readonly Reference[], r
 
 type InlineProduct = Extract<TypeTerm, { readonly kind: "tuple" | "fixed-array" }>;
 
-type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
+type StaticProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
+type OriginFreeProduct = StaticProduct | "optional-scalar-product";
 
 type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
   | "primitive-sum" | "reference-sum" | "native-aggregate" | "opaque-input" | "handle" | OriginFreeProduct | null;
@@ -211,11 +212,15 @@ export function hasValueOrigins(kind: ValueKind): boolean {
     || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum" || kind === "native-aggregate" || kind === "opaque-input" || kind === "handle";
 }
 
-export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
+export function hasStaticProductSlots(kind: ValueKind): kind is StaticProduct {
   return kind === "scalar-product" || kind !== null && typeof kind === "object";
 }
 
-function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProduct, read: (type: TyId) => TypeTerm | null): OriginFreeProduct | null {
+export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
+  return kind === "optional-scalar-product" || hasStaticProductSlots(kind);
+}
+
+function inlineProductKind(deps: BodyRoundDeps, type: TyId, product: InlineProduct, read: (type: TyId) => TypeTerm | null): OriginFreeProduct | "native-aggregate" | null {
   const { account } = deps;
   const firstElement = product.kind === "fixed-array" ? product.element : null;
   let firstCarrier: NativeCarrierResult | null = null;
@@ -228,6 +233,7 @@ function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProdu
   const seen = new Map<TyId, "open" | "closed">([[type, "open"]]);
   const stack = [{ type, product, slot: 0 }];
   let bothInPlace = false;
+  let hasOptionalScalar = false;
   let absentSlots: Set<TyId> | null = null;
   for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
     if (chargeWork(account, 1) !== null) return null;
@@ -240,7 +246,7 @@ function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProdu
     let element: TyId;
     if (frame.product.kind === "tuple") {
       const slot = frame.product.elements[position];
-      if (slot?.kind !== "required") return null;
+      if (slot?.kind !== "required" && slot?.kind !== "optional") return null;
       element = slot.type;
     } else {
       element = firstCarrier !== null && firstElement !== null ? firstElement : frame.product.element;
@@ -267,30 +273,30 @@ function originFreeProduct(deps: BodyRoundDeps, type: TyId, product: InlineProdu
       }
       continue;
     }
-    if (child?.kind !== "tuple" && child?.kind !== "fixed-array") return null;
+    if (child === null) return null;
+    if (child.kind !== "tuple" && child.kind !== "fixed-array") {
+      const leaf = nonProductKind(deps, child, read);
+      if (leaf === null) return null;
+      if (leaf === "primitive" || leaf === "primitive-optional" || leaf === "primitive-sum") {
+        hasOptionalScalar ||= leaf === "primitive-optional";
+        continue;
+      }
+      return "native-aggregate";
+    }
     if (child.kind !== product.kind && !bothInPlace) {
       const holding = deps.carrierHoldingOf(account, child.kind);
-      if (holding.kind !== "complete" || holding.value !== "in-place") return null;
+      if (holding.kind !== "complete") return null;
+      if (holding.value !== "in-place") return holding.value === "by-reference" ? "native-aggregate" : null;
       bothInPlace = true;
     }
     if (chargeResultEntries(account, 2) !== null) return null;
     seen.set(selected.type, "open");
     stack.push({ type: selected.type, product: child, slot: 0 });
   }
-  return absentSlots === null ? "scalar-product" : { absentSlots };
+  return hasOptionalScalar ? "optional-scalar-product" : absentSlots === null ? "scalar-product" : { absentSlots };
 }
 
-function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
-  const read = (current: TyId) => {
-    if (chargeWork(deps.account, 1) !== null) return null;
-    const term = deps.typeOf(current);
-    return accountFailure(deps.account) === null ? term : null;
-  };
-  const selected = nativeCarrierOf(deps.types, type, read);
-  if (selected.kind === "resource-stop") return null;
-  if (selected.kind === "primitive") return "primitive";
-  const term = read(selected.type);
-  if (term === null) return null;
+function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProduct>, read: (type: TyId) => TypeTerm | null): ValueKind | "string" {
   if (term.kind === "pointer") return "primitive";
   if (term.kind === "declared" && term.facet === "instance" && deps.nativeNominalHoldingOf !== null) {
     const holding = deps.nativeNominalHoldingOf(deps.account, term.definition);
@@ -313,15 +319,31 @@ function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
       (chargeWork(deps.account, work) ?? chargeResultEntries(deps.account, records)) === null);
     return carrier === "primitive-sum" || carrier === "reference-sum" ? carrier : null;
   }
-  if (term.kind === "array" || term.kind === "fixed-array" || term.kind === "tuple") {
+  if (term.kind === "array") {
     const holding = deps.carrierHoldingOf(deps.account, term.kind);
-    if (holding.kind !== "complete") return null;
-    if (holding.value === "by-reference" && term.kind !== "tuple") return "array-reference";
-    return term.kind !== "array" && holding.value === "in-place" ? originFreeProduct(deps, selected.type, term, read) : null;
+    return holding.kind === "complete" && holding.value === "by-reference" ? "array-reference" : null;
   }
   if (term.kind === "callable") return "callable";
   return term.kind === "string" ? "string"
     : term.kind === "intrinsic" && term.intrinsic === "absence" ? "absence" : null;
+}
+
+function classifyValue(deps: BodyRoundDeps, type: TyId): ValueKind | "string" {
+  const read = (current: TyId) => {
+    if (chargeWork(deps.account, 1) !== null) return null;
+    const term = deps.typeOf(current);
+    return accountFailure(deps.account) === null ? term : null;
+  };
+  const selected = nativeCarrierOf(deps.types, type, read);
+  if (selected.kind === "resource-stop") return null;
+  if (selected.kind === "primitive") return "primitive";
+  const term = read(selected.type);
+  if (term === null) return null;
+  if (term.kind !== "tuple" && term.kind !== "fixed-array") return nonProductKind(deps, term, read);
+  const holding = deps.carrierHoldingOf(deps.account, term.kind);
+  if (holding.kind !== "complete") return null;
+  if (term.kind === "fixed-array" && holding.value === "by-reference") return "array-reference";
+  return holding.value === "in-place" ? inlineProductKind(deps, selected.type, term, read) : null;
 }
 
 export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {

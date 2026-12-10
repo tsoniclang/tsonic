@@ -37,7 +37,7 @@ import { heldAt } from "./drive-holdings.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory, staticStringHasIncomingValue } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory, StaticEntryContents } from "./static-calls.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, exactValueOrigins, hasStaticProductSlots, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, staticValueKind, valueKind, valueOrigins, visitValueSubjects } from "./values.js";
 import type { ReadCodeValue, ReadStoredValue, ReferenceRead } from "./value-flow.js";
 import type { CompletionImage } from "./created-results.js";
 import { appliedStoredOrigins, applyExitContents, applyHeldExit, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
@@ -373,7 +373,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (awaitedStorages?.has(local.storage) === true) kind = "handle";
     }
     if (kind === null) return bodyFrontier("BodyAnalysis requires the actual Origins reference/cell producer for this selected local.");
-    if (isOriginFreeProduct(kind) && inlinePlaces !== null) {
+    if (hasStaticProductSlots(kind) && inlinePlaces !== null) {
       const retained = chargeResultEntries(account, inlineRoots === null ? 2 : 1);
       if (retained !== null) return retained;
       inlineRoots ??= new Map();

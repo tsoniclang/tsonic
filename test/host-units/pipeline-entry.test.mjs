@@ -178,7 +178,35 @@ test("an explicitly selected inline tuple initializes the authored binding desti
   assert.throws(() => analyzeHostProgram(withHolding("by-reference")), /actual Origins reference\/cell producer/);
   const containsReference = analysisInput(fixture, "sdk-minimal",
     "export function start(pair: [boolean, string]): boolean { const [first, second] = pair; return first; }", ["start"]);
-  assert.throws(() => analyzeHostProgram(withHolding("in-place", containsReference)), /actual Origins reference\/cell producer/);
+  assert.throws(() => analyzeHostProgram(withHolding("in-place", containsReference)), /A tuple projection requires its actual proven inline parent and local root/);
+});
+
+test("an inline product forwards its incoming value without inventing origins for unopened elements", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Pair = [flag:boolean, items?:boolean[]];
+    export function ignore(pair:Pair):boolean { return true; }
+    export function forward(pair:Pair):Pair { return pair; }
+    type Flags = [first:boolean, second?:boolean];
+    export function flags(pair:Flags):Flags { return pair; }
+  `, ["ignore", "forward", "flags"]);
+  const native = input.snapshot.nativeFacts;
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } } }));
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
+  for (const name of ["ignore", "forward", "flags"]) {
+    const declaration = declarations.find(node => node.kind === "FunctionDeclaration" && node.name.text === name);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === declaration.tsonic.definition);
+    const summary = bodySummaries(summaries, body.instance).find(row => row.key.execution.provided === 1);
+    const origins = summary.arena.origins[summary.result];
+    assert.equal(origins.includesAbsence, false, name);
+    assert.deepEqual(summary.arena.projections, [], name);
+    const sources = origins.producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(sources.map(source => [source.kind, source.index, source.path]), name === "forward" ? [["parameter", 0, null]] : [], name);
+  }
 });
 
 test("nested tuple bindings retain exact slots without reading the hole or skipping its producer", async () => {

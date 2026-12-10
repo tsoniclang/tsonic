@@ -15,7 +15,7 @@ import { admitTupleProjection, bodyFrontier } from "./places.js";
 import { selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
-import { isOriginFreeProduct, projectOrigins, valueKind } from "./values.js";
+import { hasStaticProductSlots, projectOrigins, valueKind } from "./values.js";
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
@@ -591,7 +591,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const kind = member === null ? storageKind : fieldHolding(storageKind);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
-    const originFree = kind === "primitive" || index !== null && isOriginFreeProduct(kind);
+    const originFree = kind === "primitive" || index !== null && hasStaticProductSlots(kind);
     const optional = member !== null && kind === "primitive-optional";
     const writeOnly = !originFree && !optional && member !== null && member.decision.read === null
       && node.kind === "PropertyAccessExpression" && node.tsonic.role === "assignment-target" && node.tsonic.access.kind === "write";
@@ -708,7 +708,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (member !== null) places.set(place.id, { holder: holder.id, kind: "field", member, value, sourceReference });
     else {
       const product = tupleSlots !== null && kind !== null && typeof kind === "object" ? kind : null;
-      heldTuple ||= tupleSlots !== null && isOriginFreeProduct(kind);
+      heldTuple ||= tupleSlots !== null && hasStaticProductSlots(kind);
       const extra = product === null ? null : chargeWork(account, 1);
       if (extra !== null) return extra;
       const id = holder.id;
