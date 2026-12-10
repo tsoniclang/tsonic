@@ -863,6 +863,33 @@ test("a bound const tuple return forwards its selected type under the actual gen
     [[bodies[1].tir.root.statements.nodes[0].expression.expression.id, "tuple"]]);
 });
 
+test("a selected call reads an unlabelled tuple from its actual alias or inline formal", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  for (const formal of ["Pair", "[string, boolean]"]) {
+    const source = analysisInput(fixture, "sdk-minimal", `
+      type Pair = [string, boolean];
+      function last(values:${formal}):boolean { return values[1]; }
+      export function start(text:string, flag:boolean):boolean { return last([text, flag]); }
+    `, ["start"]);
+    const native = source.snapshot.nativeFacts;
+    const input = { ...source, snapshot: { ...source.snapshot, nativeFacts: { ...native,
+      carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const typed = typeSourceBarrier(input, captured.value, createTypedAccount(input));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const call = [...typed.value.bodies.values()].filter(row => row.bindings.kind === "instantiated" && row.root.kind === "Block")
+      .map(row => row.root.statements.nodes[0].expression).find(expression => expression.kind === "CallExpression");
+    const literal = call.arguments.nodes[0];
+    const tuple = fixture.types.readType(typed.value.source.types, literal.tsonic.type);
+    assert.equal(tuple.kind, "tuple");
+    assert.deepEqual(tuple.elements.map(slot => slot.type), literal.elements.nodes.map(element => element.tsonic.type));
+    assert.notEqual(tuple.elements[0].type, tuple.elements[1].type);
+  }
+});
+
 test("a nested tuple product keeps the actual held operand and the selected call result in slot order", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

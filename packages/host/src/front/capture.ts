@@ -1988,8 +1988,12 @@ function authoredTupleArgument(scope: CaptureScope, type: Type, originalUse: Ori
 }
 
 function tupleAnnotationOf(scope: CaptureScope, type: Type, annotation: Node | undefined): Node | undefined {
-  const ast = scope.checked.ast;
   if (annotation === undefined || !admit(scope, "edges")) return undefined;
+  return resolveTupleAnnotation(scope, type, annotation);
+}
+
+function resolveTupleAnnotation(scope: CaptureScope, type: Type, annotation: Node): Node | undefined {
+  const ast = scope.checked.ast;
   const checked = sourceType(scope, { kind: "annotation", node: annotation });
   if (checked?.type !== type || checked.causes.length !== 0) return undefined;
   if (tupleSyntax(scope, annotation) !== undefined) return annotation;
@@ -7490,9 +7494,8 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
     || formal.parameterSymbol !== application.instantiatedSignature.parameters[index] || original?.index !== index
     || original.rest || original.optional || declaration === undefined || original.declaration !== declaration
     || ast.kindName(declaration) !== "KindParameter" || ast.parent(declaration) !== application.signatureShape.declaration
-    || annotation === undefined || ast.typeNode(declaration) !== annotation || tupleSyntax(scope, annotation) === undefined) return null;
-  const written = sourceType(scope, { kind: "annotation", node: annotation });
-  return written?.type === type && written.causes.length === 0 ? annotation : null;
+    || annotation === undefined || ast.typeNode(declaration) !== annotation) return null;
+  return resolveTupleAnnotation(scope, type, annotation) ?? null;
 }
 
 function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
