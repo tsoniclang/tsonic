@@ -109,7 +109,7 @@ export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (root, admit
   let expression = root;
   for (;;) {
     if (!admit(1)) return null;
-    if (expression.kind !== "ParenthesizedExpression") break;
+    if (expression.kind !== "ParenthesizedExpression" && expression.kind !== "NonNullExpression") break;
     expression = expression.expression;
   }
   switch (expression.kind) {

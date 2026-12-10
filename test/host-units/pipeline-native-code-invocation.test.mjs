@@ -29,6 +29,24 @@ function stages(input) {
   return { captured: captured.value, typed: typed.value, analyzed: analyzed.value, inventory };
 }
 
+test("calling an asserted present callback retains the actual evaluated callee operand", async () => {
+  const fixture = await loadFrontFixture();
+  for (const [parameter, statements] of [
+    ["(flag:boolean)=>boolean", "return (fn!)(true);"],
+    ["((flag:boolean)=>boolean)|undefined", "if(fn===undefined)return false; return fn!(true);"],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", `export function run(fn:${parameter}):boolean { ${statements} }`, ["run"]);
+    const output = analyzeHostProgram(input);
+    assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
+    const body = output.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const expression = body.tir.root.statements.nodes.at(-1).expression;
+    const calls = body.mir.blocks.map(block => block.terminator).filter(end => end.kind === "call");
+    assert.deepEqual(calls.map(call => call.callee.kind), ["indirect"]);
+    assert.equal(calls[0].callee.resolution.operand, expression.expression.id);
+    assert.equal(body.mir.blocks.some(block => block.terminator.kind === "check"), false);
+  }
+});
+
 test("an inferred singleton-returning callable can be invoked through a boolean-result formal", async () => {
   const fixture = await loadFrontFixture();
   for (const creation of ["native-value", "allocated-reference"]) {
