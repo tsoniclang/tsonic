@@ -189,7 +189,7 @@ export interface SignatureRequest {
 }
 
 /**
- * One execution of a bodyless declaration (COMMON-DATA section 1 line 21; K-3367 D): the complete signature request and
+ * One call known by its declaration rather than a reached implementation: the complete signature request and
  * the number of arguments provided. Declared here beside SignatureRequest rather than in data.ts beside Execution,
  * because data.ts does not import this file (this file re-exports data.ts; the module's import graph is acyclic).
  */

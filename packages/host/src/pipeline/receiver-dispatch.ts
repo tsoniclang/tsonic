@@ -367,6 +367,21 @@ function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: Clas
     endpoint: implementation.endpoint, placement: { request: placed, signature: signature.value }, scope } } };
 }
 
+function openMethodSlot(account: DataflowAccount, slot: MemberInventory["members"][number],
+  endpoint: HirCallableEndpoint, crossed: () => never, unproved: () => DataflowStop): DataflowStop | null {
+  if (slot.kind !== "method" || slot.optional) return unproved();
+  for (let position = 0; position < slot.readOrigins.length; position += 1) {
+    const paid = chargeWork(account, 1);
+    if (paid !== null) return paid;
+    const origin = slot.readOrigins[position];
+    if (origin?.kind !== "declared") continue;
+    const names = chargeWork(account, origin.declaration.length + endpoint.declaration.length);
+    if (names !== null) return names;
+    if (origin.declaration === endpoint.declaration) return null;
+  }
+  return crossed();
+}
+
 export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution, body: TirBody, at: NodeRef, call: CallExpression<TypedPhase>,
   application: TirVirtualApplication, formalClassOf: (local: LocalRef) => ReachedClass | null): DataflowResult<VirtualDispatch> {
   const { account, sources, source } = deps;
@@ -524,26 +539,8 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
         selectedSelf = applied.value.selfBindings.at(-1);
         if (selectedSelf?.kind !== "bound" || selectedSelf.owner !== owner || selectedSelf.type !== self.type) return unproved();
       }
-      let selectedOrigin = false;
-      for (let position = 0; position < slot.readOrigins.length; position += 1) {
-        const paid = read();
-        if (paid !== null) return paid;
-        const origin = slot.readOrigins[position];
-        if (origin?.kind !== "declared") continue;
-        const names = read(origin.declaration.length + endpoint.declaration.length);
-        if (names !== null) return names;
-        if (origin.declaration === endpoint.declaration) { selectedOrigin = true; break; }
-      }
-      if (!selectedOrigin) return crossed();
-      const formals = execution.environment?.formals;
-      if (formals !== undefined) for (let position = 0; position < formals.length; position += 1) {
-        const paid = read(2);
-        if (paid !== null) return paid;
-        const formal = formals[position];
-        if (formal === undefined) return crossed();
-        const local = body.params[formal.formal]?.tsonic.local;
-        if (local?.body === caller && local.local === incoming.id) return unproved();
-      }
+      const open = openMethodSlot(account, slot, endpoint, crossed, unproved);
+      if (open !== null) return open;
       const keep = chargeResultEntries(account, 1);
       return keep ?? { kind: "complete", value: { request, signature, scope, site: methodSource, checked: method.tsonic, authored, decision } };
     }
@@ -555,7 +552,8 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
         ({ kind: "complete", value: receiver === undefined ? { instance, signature, authored, decision }
           : { instance, signature, authored, decision, reachedClass: receiver } }));
   }
-  return withClassDispatchReceiver<VirtualDispatch>(deps, execution, body, carrier, receiver, typedReceiver, formalClassOf, crossed, unproved,
+  return withClassDispatchReceiver<VirtualDispatch, LocalRef>(deps, execution, body, carrier, receiver, typedReceiver,
+    local => formalClassOf(local) ?? local, crossed, unproved,
     (instance, klass, contextual) => {
       const owner = klass.tsonic.definition;
       const slotRead = read(2);
@@ -720,6 +718,16 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
         return fail("A virtual call requires its actual completed placed method signature.");
       if (nativePlacement !== null && (nativePlacement.request?.ordinal !== ordinal || nativePlacement.signature !== signature)) return unproved();
+      if (reachedClass !== undefined && "local" in reachedClass) {
+        const incoming = reachedClass;
+        const incomingRead = read(3 + incoming.body.length);
+        if (incomingRead !== null) return incomingRead;
+        if (incoming.body !== body.body || body.locals[incoming.local]?.role !== "parameter" || methodRef === null) return unproved();
+        const offered = members[memberIndex];
+        if (offered === undefined) return crossed();
+        const open = openMethodSlot(account, offered, endpoint, crossed, unproved);
+        return open ?? { kind: "complete", value: { request, signature, scope, site: methodRef, checked: checkedMethod, authored, decision } };
+      }
       const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance, endpoint,
         placement: { request, signature }, scope };
       return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
@@ -829,10 +837,10 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
     });
 }
 
-type LocalReceiver = AllocatedReceiver & { readonly contextual?: ReachedClass };
+type LocalReceiver<Open extends LocalRef = never> = AllocatedReceiver & { readonly contextual?: ReachedClass | Open };
 
-function reachedView(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
-  instance: TyId, contextual: ReachedClass, crossed: () => never): DataflowResult<LocalReceiver> {
+function reachedView<Open extends LocalRef = never>(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+  instance: TyId, contextual: ReachedClass | Open, crossed: () => never): DataflowResult<LocalReceiver<Open>> {
   const read = chargeWork(account, 2);
   if (read !== null) return read;
   const term = readType(source.types, instance);
@@ -941,11 +949,11 @@ export function localDispatchValue<Value>(sources: CheckedSourceViews, account: 
   }
 }
 
-function localClassReceiver(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
+function localClassReceiver<Open extends LocalRef = never>(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount,
   readyBodyOf: DispatchQueries["readyBodyOf"], body: TirBody, receiver: Extract<Expression<CheckedPhase>, { kind: "Identifier" }>,
-  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, formalClassOf: ((local: LocalRef) => ReachedClass | null) | null,
-  crossed: () => never): DataflowResult<LocalReceiver | null> {
-  return localDispatchValue(sources, account, readyBodyOf, body, receiver, typedReceiver, "class", formalClassOf === null ? null
+  typedReceiver: Extract<Expression<TypedPhase>, { kind: "Identifier" }>, formalClassOf: ((local: LocalRef) => ReachedClass | Open | null) | null,
+  crossed: () => never): DataflowResult<LocalReceiver<Open> | null> {
+  return localDispatchValue<LocalReceiver<Open>>(sources, account, readyBodyOf, body, receiver, typedReceiver, "class", formalClassOf === null ? null
     : (local, type) => {
       const contextual = formalClassOf(local);
       return contextual === null ? { kind: "complete", value: null } : reachedView(source, sources, account, type, contextual, crossed);
@@ -959,10 +967,10 @@ function localClassReceiver(source: SourceBarrier, sources: CheckedSourceViews, 
   });
 }
 
-export function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: Execution, body: TirBody, carrier: TyId,
-  receiver: Expression<CheckedPhase>, typedReceiver: Expression<TypedPhase>, formalClassOf: ((local: LocalRef) => ReachedClass | null) | null,
+export function withClassDispatchReceiver<Value, Open extends LocalRef = never>(deps: DispatchDeps, execution: Execution, body: TirBody, carrier: TyId,
+  receiver: Expression<CheckedPhase>, typedReceiver: Expression<TypedPhase>, formalClassOf: ((local: LocalRef) => ReachedClass | Open | null) | null,
   crossed: () => never, unproved: () => DataflowStop,
-  complete: (instance: TyId, klass: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, contextual: ReachedClass | undefined) =>
+  complete: (instance: TyId, klass: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, contextual: ReachedClass | Open | undefined) =>
     DataflowResult<Value>): DataflowResult<Value> {
   const { account, sources, source } = deps;
   const caller = body.body;
@@ -983,7 +991,7 @@ export function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: 
     return crossed();
   let instance: TyId;
   let targetClass: ItemNodeRef;
-  let contextual: ReachedClass | undefined;
+  let contextual: ReachedClass | Open | undefined;
   if (receiver.kind === "ThisKeyword" && typedReceiver.kind === "ThisKeyword") {
     const receiverRead = read(3);
     if (receiverRead !== null) return receiverRead;

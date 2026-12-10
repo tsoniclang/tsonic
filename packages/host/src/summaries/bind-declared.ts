@@ -62,11 +62,13 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
       throw new TypeError("A declared iterator method uses its applied zero-operand entry.");
     return null;
   }
-  if (transport.kind === "bound-method") {
+  if (transport.kind === "bound-method" || transport.kind === "open-method") {
     const read = chargeWork(account, 3);
     if (read !== null) return read;
     const bindings = input.execution.request.bindings;
-    if (signature.kind !== "call" || signature.receiver !== null || input.execution.request.endpoint !== "api-signature"
+    if (signature.kind !== "call" || signature.receiver !== null
+      || (transport.kind === "open-method" ? input.execution.request.endpoint !== "api-body" || input.kind !== "unknown"
+        : input.execution.request.endpoint !== "api-signature")
       || bindings.kind !== "instantiated" || bindings.bindings.selfBindings.length !== 1 || bindings.bindings.selfBindings[0]?.kind !== "bound")
       throw new TypeError("A bound method requires its actual declared endpoint and lexical receiver.");
   }

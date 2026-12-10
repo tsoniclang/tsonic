@@ -523,7 +523,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const reference = origin.producers[alternative];
           const bound = reference === undefined ? undefined : arena.boundProducers[reference];
           const subject = bound === undefined ? undefined : arena.producers[bound.producer];
-          if (completionOriginAt(input.execution.instance.body, subject) === "immutable-call-result") {
+          const completion = completionOriginAt(input.execution.instance.body, subject);
+          if (completion === "immutable-call-result") {
             if (subject?.kind === "immutable-string" || origin.kind === "open") continue;
             const immutable = immutableStringFormal(applied.source, slot);
             if (typeof immutable !== "boolean") return immutable;
@@ -537,6 +538,13 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
             const local = chargeWork(account, 2);
             if (local !== null) return local;
             if (subject === producers[subject.id] && subject.path === null && bound?.context === 0) continue;
+          }
+          if (completion === "created-call-result") {
+            if (origin.kind !== "open") {
+              const aliases = affectPossibleAliases(access, boundary, arena);
+              if (aliases !== null) return aliases;
+            }
+            continue;
           }
           if (subject?.kind !== "receiver" && subject?.kind !== "parameter" && subject?.kind !== "capture")
             return bodyFrontier("An open call effect requires the actual caller-owned formal or captured object.");

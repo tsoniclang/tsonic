@@ -281,7 +281,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
     if (declared === null || declaredEndpoint.role !== "api-signature"
-      || declared.execution.request.endpoint !== "api-signature"
+      && !(callee.kind === "virtual" && declaredEndpoint.role === "api-body" && declaredEndpoint.body !== null)
+      || declared.execution.request.endpoint !== declaredEndpoint.role
       || declared.execution.request.definition !== declaredEndpoint.declaration)
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
     if (callee.kind === "direct" && operation.receiver !== null) {

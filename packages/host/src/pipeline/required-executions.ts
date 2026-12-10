@@ -72,7 +72,7 @@ function codeFormation(source: SourceBarrier, sources: CheckedSourceViews, accou
 }
 
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
-type DeclaredPlacement = PlacedSignature & { readonly request: SignatureRequest };
+type DeclaredPlacement = PlacedSignature & { readonly request: SignatureRequest; readonly body: BodyId | null };
 
 export type ReadyDeclaredExecution = DeclaredParameterTransport & {
   readonly execution: DeclaredExecution;
@@ -274,7 +274,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const discardDeclared = (identity: string): void => { declared?.delete(identity); };
   const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
     scope: BindingScope, checked: HirCoreCarrier | null, kind: DeclaredParameterTransport["kind"],
-    transport: readonly ParameterMapping[] | AppliedIteratorCall | "static" | "physical"): SummaryKey | null => {
+    transport: readonly ParameterMapping[] | AppliedIteratorCall | "static" | "physical", body: BodyId | null = null): SummaryKey | null => {
     const execution: DeclaredExecution = { request, provided };
     const key: SummaryKey = { kind: "declared", execution };
     const stop = admitSummaryIdentity(key, account);
@@ -299,9 +299,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (claim !== null) return null;
     const placementKey = signatureRequestKey(request);
     const previousPlacement = declaredPlacements?.get(placementKey);
-    if (previousPlacement !== undefined && previousPlacement.signature !== actual)
+    if (previousPlacement !== undefined && (previousPlacement.signature !== actual || previousPlacement.body !== body))
       return fail("A declared request retains one actual completed signature.");
-    const guarantee = source.nativeGuaranteeOf(request.definition);
+    const guarantee = kind === "open-method" ? null : source.nativeGuaranteeOf(request.definition);
     if (guarantee !== null && (checked === null || checked.core.provider.kind !== "available"
       || checked.core.provider.value !== guarantee.declaration))
       return fail("A selected native guarantee borrows its actual checked canonical declaration.");
@@ -310,7 +310,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     if (retain !== null) return null;
     declared ??= new Map();
     declaredPlacements ??= new Map();
-    const placement = previousPlacement ?? { request, signature: actual };
+    const placement = previousPlacement ?? { request, signature: actual, body };
     if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
     const ready: DeclaredExecution = { request: placement.request, provided };
     declared.set(identity, kind === "getter" || kind === "setter"
@@ -890,8 +890,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
         if ("kind" in provided) return provided;
         if ("request" in selected) {
-          const target = retainDeclared(selected.request, provided.count, signature, selected.site, selected.scope, selected.checked, "bound-method", decision.parameters);
-          return target === null ? accountFailure(account) ?? fail("An incoming interface receiver requires its actual declared method.")
+          const target = retainDeclared(selected.request, provided.count, signature, selected.site, selected.scope, selected.checked,
+            decision.api.body === null ? "bound-method" : "open-method", decision.parameters, decision.api.body);
+          return target === null ? accountFailure(account) ?? fail("An incoming receiver requires its actual declared method.")
             : recordDispatch(at, "method", target, signature);
         }
         return reachedDispatch(at, "method", selected.instance, provided.count, signature, selected.reachedClass, provided.formals);

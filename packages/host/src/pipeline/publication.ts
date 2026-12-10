@@ -144,19 +144,26 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       if (read !== null) return analysisStop(read, unit);
       const row = placements.next();
       if (row.done) return fail("The retained declared signature inventory is dense.");
-      const [key, { request, signature }] = row.value;
-      if (request.endpoint !== "api-signature") return fail("A declared execution retains its bodyless API signature.");
+      const [key, { request, signature, body }] = row.value;
+      if (body === null ? request.endpoint !== "api-signature" : request.endpoint !== "api-body")
+        return fail("A declared execution retains its actual API signature or authored virtual slot.");
       const previous = signatures.get(key);
       if (previous !== undefined) {
-        if (previous.signature !== signature.id) return fail("One selected declared signature request retains one actual answer.");
+        if (previous.signature !== signature.id || body !== null && (previous.kind !== "api-body" || previous.body !== body))
+          return fail("One selected declared signature request retains one actual answer.");
         continue;
       }
       const keep = chargeResultEntries(account, 2);
       if (keep !== null) return analysisStop(keep, unit);
+      if (body !== null) {
+        signatures.set(key, { definition: request.definition, bindings: request.bindings, ordinal: request.ordinal,
+          signature: signature.id, kind: "api-body", body });
+        continue;
+      }
       const provider = providerOf(request.definition);
       if (provider.kind !== "complete") return analysisStop(provider, unit);
       signatures.set(key, { definition: request.definition, bindings: request.bindings, ordinal: request.ordinal,
-        signature: signature.id, kind: request.endpoint, provider: provider.value });
+        signature: signature.id, kind: "api-signature", provider: provider.value });
     }
   }
   const orderText = (left: string, right: string) =>

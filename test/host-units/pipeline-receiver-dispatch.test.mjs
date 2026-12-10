@@ -1766,10 +1766,17 @@ test("a reassigned base formal does not borrow its caller's original implementat
     export function run():boolean { return through(new Derived()); }
   `, ["run"]);
   const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
-  const result = analyzeHostProgram(input);
-  assert.equal(result.kind, "refused");
-  assert.deepEqual(result.diagnostics.map(row => [row.source, row.message]),
-    [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const [base, derived, through] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body);
+  assert.deepEqual(edges.map(edge => [edge.target.kind, edge.target.execution.request?.definition,
+    edge.dependent.environment.formals[0].reached.bindings.selfBindings.at(-1).owner]),
+    [["declared", base.members.nodes[0].tsonic.definition, derived.tsonic.definition]]);
+  const caller = summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === through.tsonic.body);
+  assert.deepEqual(caller.writes, [], "a possible effect through the new object is not a definite store through the caller's argument");
 });
 
 for (const inherited of [false, true]) test(`super selects the base body once while a virtual call inside it retains the derived receiver (inherited: ${inherited})`, async () => {
@@ -1845,21 +1852,36 @@ test("derived field declarations retain the prior storage declaration from their
   assert.equal(selected.tir.params[0].tsonic.inheritedField, rootFormal.tsonic.declaration);
 });
 
-test("an authored receiver parameter is not a constructed implementation proof", async () => {
+for (const inherited of [false, true]) test(`an incoming class method retains its open slot without a constructed implementation (inherited: ${inherited})`, async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box { read(value:boolean):boolean { return value; } }
-    export function run(box:Box, flag:boolean):boolean { return (box.read)(flag); }
+    ${inherited ? "class Child extends Box {}" : ""}
+    export function run(box:${inherited ? "Child" : "Box"}, flag:boolean):boolean { return (box.read)(flag); }
   `, ["run"]);
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const run = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes[1];
+  const statements = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const method = statements[0].members.nodes[0];
+  const run = statements.at(-1);
   const call = run.body.statements.nodes[0].expression;
-  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-  assert.equal(typed.kind, "refused");
-  assert.deepEqual(typed.diagnostics.map(diagnostic => [diagnostic.source, diagnostic.message]),
-    [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
-  assert.equal(typed.diagnostics[0].site.origin.start, call.origin.start);
+  const { result, inventory, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.dependent.instance.body === run.tsonic.body);
+  const dispatch = edges.filter(edge => edge.reason === "dispatch");
+  assert.equal(dispatch.length, 1);
+  const [{ at, target }] = dispatch;
+  assert.equal(at.node, call.id);
+  assert.equal(target.kind, "declared");
+  assert.deepEqual([target.execution.request.endpoint, target.execution.request.definition, target.execution.provided],
+    ["api-body", method.tsonic.definition, 1]);
+  assert.equal(edges.some(edge => edge.target.kind === "body" && edge.target.execution.instance.body === method.tsonic.body), false);
+  const answer = summaries.find(row => summaryKey(row.key) === summaryKey(target));
+  assert.deepEqual([answer.returns, answer.unwinds, answer.parameters[0].reads.kind], [true, true, "open"]);
+  const emitted = result.value.modules.find(row => row.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.instance.body === run.tsonic.body);
+  assert.deepEqual(emitted.mir.blocks.map(row => row.terminator).filter(end => end.kind === "call")
+    .map(end => [end.callee.kind, end.callee.slot.decision.api.body]), [["virtual", method.tsonic.body]]);
 });
 
 test("discarding a factory return does not spend its escaping handle's first drive", async () => {
