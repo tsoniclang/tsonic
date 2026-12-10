@@ -2,7 +2,7 @@ import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, SelectionConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -72,6 +72,7 @@ type DraftConstraint =
 
 interface Draft {
   readonly body: HirBody;
+  readonly typeOf: Map<NodeId, Slot>;
   readonly scope: BindingScope;
   readonly bindings: BindingVector;
   readonly candidates: ReadonlyMap<CandidateListId, InferenceCandidateList>;
@@ -352,7 +353,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const scope = deps.bindingScopeOf(body.owner);
     drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
       authored: discovered.authored,
-      variables: [], constraints: [], evidence: [] });
+      typeOf: new Map(), variables: [], constraints: [], evidence: [] });
   }
   if (drafts.length > 1) {
     const before = admitTypePublicationStep(deps.typeWork, 1 + drafts.length, 1 + drafts.length);
@@ -387,7 +388,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     const owned = generation.parts.get(reference) ?? [];
     const returnPart = owned.find(part => part.part.kind === "return");
     const walk: Walk = { generation, draft, signature: own === null ? undefined : signatures.get(signatureRequestKey(own.request)),
-      typeOf: new Map(), operators: new Map(), returnPart, bindingProducts: null, returnedOperand: false, bareReturn: null };
+      typeOf: draft.typeOf, operators: new Map(), returnPart, bindingProducts: null, returnedOperand: false, bareReturn: null };
     const inferReturn = returnPart !== undefined;
     const concise = body.root.kind !== "Block" && body.root.kind !== "SourceFile" && (inferReturn || own !== null);
     const inferInitializer = owned.some(part => part.part.kind === "variable" || part.part.kind === "parameter-initializer"
@@ -597,10 +598,10 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   }
   const typeOf = (slot: Slot): TyId => present(readySlotType(generation, slot), "the actual owned or ready outside type slot");
   const callbackInputs = generation.callbackInputs;
-  return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts,
-    callbackInputsOf: callbackInputs === null ? null : body => callbackInputs.get(body), constraints: drafts.map(draft => ({
-    group: group.id, body: draft.body.body, variables: draft.variables, candidates: [...draft.candidates.values()],
-    constraints: draft.constraints.map(constraint => constraint.kind === "flow"
+  const sets: ConstraintSet[] = [];
+  for (const draft of drafts) {
+    const candidates = [...draft.candidates.values()];
+    const constraints = draft.constraints.map((constraint): Constraint => constraint.kind === "flow"
       ? { ...constraint, from: typeOf(constraint.from), to: typeOf(constraint.to) }
       : constraint.kind === "eq" ? { ...constraint, left: typeOf(constraint.left) }
       : constraint.kind === "op" ? { ...constraint, operands: constraint.operands.map(typeOf), result: typeOf(constraint.result) }
@@ -618,14 +619,21 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       : constraint.kind === "construct-literal" ? { ...constraint, parts: constraint.parts.map(part => ({ ...part, type: typeOf(part.type) })) }
       : constraint.kind === "closure" ? { ...constraint, completion: typeOf(constraint.completion),
         captures: constraint.captures.map(capture => ({ ...capture, type: typeOf(capture.type) })) }
-      : constraint),
-    evidence: draft.evidence.map(entry => {
+      : constraint);
+    const evidence: InferenceValue[] = [];
+    for (const entry of draft.evidence) {
       const part = typeof entry.type === "number" ? undefined : generation.outsideParts.get(inferredPartKey(entry.type.part));
       const error: InferenceValue["error"] = part === undefined || part.error === null
         ? null : { kind: "error", causes: [{ kind: "unit", unit: part.origin }] };
-      return evidenceOf(deps, group, typeOf(entry.type), entry.node, entry.component, error);
-    }),
-  })) }, diagnostics: [] } };
+      const value = evidenceOf(deps, group, typeOf(entry.type), entry, draft, error);
+      if ("kind" in value) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, value, entry.node.origin,
+        { query: "constraintsOf", key: group.id }) };
+      evidence.push(value);
+    }
+    sets.push({ group: group.id, body: draft.body.body, variables: draft.variables, candidates, constraints, evidence });
+  }
+  return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts,
+    callbackInputsOf: callbackInputs === null ? null : body => callbackInputs.get(body), constraints: sets }, diagnostics: [] } };
 }
 
 function allocate(walk: Walk, variable: Omit<Extract<InferenceVariable, { readonly kind: "signature" }>, "id">
@@ -2548,7 +2556,9 @@ function readySlotType(generation: Generation, slot: Slot): TyId | undefined {
 
 function refOf(walk: Walk, node: HirNode): NodeRef { return { body: walk.draft.body.body, node: node.id }; }
 
-function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, node: HirNode, component: SourceNodeRef, error: InferenceValue["error"]): InferenceValue {
+function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, entry: Draft["evidence"][number], draft: Draft,
+  error: InferenceValue["error"]): InferenceValue | TypePublicationStop {
+  const { node, component } = entry;
   const term = readType(deps.types, type);
   if ((term.kind === "error") !== (error !== null))
     return notInferredYet(PORT, "the actual checked error association of a constraint type position", node.origin);
@@ -2579,8 +2589,25 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
     const category: CategoryEvidence = { kind: "known", category: "number" };
     const authored = node.kind === "NumericLiteral" && node.tsonic.role === "value" && node.tsonic.literal.kind === "number"
       ? node.tsonic.literal : null;
-    return { value: { type, component, category, numeric: component.kind === "body" && component.value.node === node.id && authored !== null
-      ? { producer: component.value, kind: "literal", category, authored } : null,
+    const source = component.kind === "body" && component.value.body === draft.body.body && component.value.node === node.id ? component.value : null;
+    let stored = false;
+    if (source !== null && (node.kind === "Identifier" || node.kind === "ParenthesizedExpression")) {
+      let operand: HirNode = node;
+      while (operand.kind === "ParenthesizedExpression") {
+        const step = admitTypePublicationStep(deps.typeWork);
+        if (step !== null) return step;
+        operand = operand.expression;
+      }
+      if (operand.kind === "Identifier") {
+        const read = admitTypePublicationStep(deps.typeWork, 2);
+        if (read !== null) return read;
+        stored = operand.tsonic.role === "value" && draft.typeOf.get(operand.id) === entry.type;
+        const keep = stored ? admitTypePublicationStep(deps.typeWork, 1, 1) : null;
+        if (keep !== null) return keep;
+      }
+    }
+    return { value: { type, component, category, numeric: source !== null && (authored !== null || stored)
+      ? { producer: source, kind: authored !== null ? "literal" : "declared", category, authored } : null,
     sum: null, nominal: null, pointer: null }, error: null };
   }
   if (term.kind === "intrinsic" && term.intrinsic === "bigint" || term.kind === "literal" && term.value.kind === "bigint")

@@ -4,7 +4,7 @@ import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativ
   readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
-import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
+import type { CategoryEvidence, Signature, TypePublicationStop } from "../ir-types/contract.js";
 import type { CandidateEndpoint, CandidateSource, CompletionEndpoint } from "../ir-infer/contract.js";
 import { checkedExecutionChannelsOf } from "../ir-hir/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
@@ -1024,15 +1024,21 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         if (destination === null && constraint.application.result !== type)
           return callerDefect("a closed application result must agree with the authoritative completion", null);
         const term = readType(deps.types, type);
+        const applicationNumber = outcome.kind === "call" && term.kind === "literal" && term.value.kind === "number";
+        const retained = applicationNumber ? admitTypePublicationStep(typeWork, 1, 1) : null;
+        if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
         const optional = term.kind === "optional" ? optionalValueDomainOf(term, value => readType(deps.types, value)) : null;
-        const evidence: InferenceValue = { value: { type, component: { kind: "body", value: constraint.occurrence },
-          category: optional?.kind === "optional-value" ? optional.category
+        const category: CategoryEvidence = applicationNumber ? { kind: "known", category: "number" }
+          : optional?.kind === "optional-value" ? optional.category
             : term.kind === "primitive" && term.primitive === "bool" ? { kind: "known", category: "boolean" }
             : term.kind === "primitive" && (isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive))
               ? { kind: "known", category: "number" }
             : term.kind === "string" ? { kind: "known", category: "string" }
             : term.kind === "intrinsic" && term.intrinsic === "absence" ? { kind: "known", category: "absence" }
-            : { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error: null };
+            : { kind: "dynamic" };
+        const evidence: InferenceValue = { value: { type, component: { kind: "body", value: constraint.occurrence }, category,
+          numeric: applicationNumber ? { kind: "application", producer: constraint.occurrence, category, authored: null } : null,
+          sum: null, nominal: null, pointer: null }, error: null };
         return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
           variable: destination, kind: "producer", ...evidence }],
           decision: outcome, selectedCandidate: outcome.kind === "call" ? outcome.application.candidate

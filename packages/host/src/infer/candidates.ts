@@ -10,7 +10,7 @@ import { callerDefect, notInferredYet } from "./frontier.js";
 export function inferredNumberInputs(deps: InferenceInputs, body: BodyId, node: NodeId, call: HirApplication, list: InferenceCandidateList | undefined):
   ReadonlyMap<NodeId, TyId> | TypePublicationStop | undefined {
   const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
-  if (call.kind !== "call" || call.receiver !== null || call.valueOperand !== null || candidate?.bindings.kind !== "available"
+  if (call.kind !== "call" || call.receiver !== null || candidate?.bindings.kind !== "available"
     || candidate.bindings.value.methodBindings.length <= call.typeArguments.length || candidate.endpoints.kind !== "available") return;
   const pay = (work: number, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
   const entry = pay(4);

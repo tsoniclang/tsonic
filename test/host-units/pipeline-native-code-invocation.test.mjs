@@ -77,6 +77,25 @@ test("one generic declaration has distinct reached integer and explicitly floati
   for (const row of selected) assert.equal(row.instance.bindings.bindings.methodBindings[0].type, row.mir.result);
 });
 
+test("a selected singleton result remains a value through storage and another generic call", async () => {
+  const fixture = await loadFrontFixture();
+  const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
+    function exact():42 {return 42;}
+    function identity<T>(value:T):T {return value;}
+    export function main(){const value=exact();return identity((value));}
+  `, ["main"]));
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const generic = chapter.bodies.find(row => row.kind === "selected" && row.instance.bindings.bindings.methodBindings.length === 1);
+  const result = generic.mir.result;
+  assert.equal(generic.instance.bindings.bindings.methodBindings[0].type, result);
+  const term = program.value.index.types.terms[result];
+  assert.equal(term.kind, "literal");
+  assert.equal(term.value.kind, "number");
+  assert.deepEqual(program.value.index.types.terms[term.base], { kind: "primitive", primitive: "float64" });
+});
+
 test("native code delivered to one physical formal invokes only the reached capture-free child", async () => {
   const fixture = await loadFrontFixture();
   const input = nativeCodeInput(analysisInput(fixture, "sdk-minimal", `
