@@ -3793,6 +3793,43 @@ test("constructor constraints request their own construct endpoint without makin
   assert.ok(constraints.constraints.some(row => row.kind === "flow" && row.role === "assignment"));
 });
 
+test("object construction evaluates its data initializers, not the intervening method body", () => {
+  const program = ready(`
+    interface Reader { before:boolean; read():boolean; after:boolean; }
+    export function make(flag:boolean):Reader {
+      return { before:flag, read():boolean {return this.before;}, after:false };
+    }
+  `);
+  const [, make] = program.checked.tree.statements.nodes;
+  const literal = make.body.statements.nodes[0].expression;
+  const [before, method, after] = literal.properties.nodes;
+  assert.equal(program.checked.bodies.find(row => row.body === method.tsonic.body)?.root === method.body, true);
+  Object.defineProperty(method, "body", { get() { assert.fail("construction opened the method body"); } });
+  const body = make.tsonic.body;
+  const group = program.inputs.groups.find(row => row.bodies.includes(body));
+  const deps = program.inputs.inference;
+  const step = wiring.infer.constraintsOf(deps, group);
+  assert.equal(step.kind, "paused");
+  const generated = wiring.infer.resumeConstraintsOf(deps, step.paused, step.requests.map(request => {
+    assert.equal(request.kind, "declaredSignatureOf");
+    assert.equal(request.request.definition, make.tsonic.definition);
+    const answer = program.database.run(program.queries.declaredSignatureOf, request.request);
+    assert.equal(answer.kind, "completed");
+    return { kind: request.kind, value: answer.value };
+  }));
+  assert.equal(generated.kind, "done");
+  assert.equal(generated.value.kind, "ok");
+  const owner = generated.value.value.constraints.find(row => row.body === body);
+  const creation = owner.constraints.find(row => row.kind === "construct-literal");
+  assert.deepEqual(creation.occurrence, { body, node: literal.id });
+  assert.deepEqual(creation.parts.map(part => [part.kind, part.occurrence]),
+    [before, after].map(field => ["property", { body, node: field.id }]));
+  const returned = owner.constraints.find(row => row.kind === "flow" && row.role === "return");
+  assert.notEqual(creation.result, creation.destination);
+  assert.equal(returned.from, creation.result);
+  assert.equal(returned.to, creation.destination);
+});
+
 test("new expressions contribute the solved inputs and independent checked construction to Rules", async () => {
   const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
   const program = ready(`

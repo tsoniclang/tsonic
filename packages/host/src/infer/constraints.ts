@@ -690,6 +690,16 @@ function isStatementListEntry(parent: HirNode, index: number): boolean {
   return parent.kind === "Block" || parent.kind === "DefaultClause" || parent.kind === "CaseClause" && index > 0;
 }
 
+function* constructionFields(node: Extract<HirNode, { readonly kind: "ObjectLiteralExpression" }>):
+  Generator<Extract<HirNode, { readonly kind: "PropertyAssignment" }>, void, undefined> {
+  for (const member of node.properties.nodes) {
+    if (member.kind === "MethodDeclaration" && member.name.kind !== "ComputedPropertyName" && member.tsonic.body !== null) continue;
+    if (member.kind !== "PropertyAssignment")
+      return notInferredYet(PORT, "the initialization effects of this object member", member.origin);
+    yield member;
+  }
+}
+
 function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, void, undefined> {
   switch (node.kind) {
     case "Block": case "SourceFile": yield* node.statements.nodes; return;
@@ -764,7 +774,8 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
           yield argument.kind === "SpreadElement" ? argument.expression : argument;
       return;
     case "ObjectLiteralExpression":
-      if (node.tsonic.role !== "layout-quote") yield* node.properties.nodes;
+      if (node.tsonic.role === "value") yield* constructionFields(node);
+      else if (node.tsonic.role !== "layout-quote") yield* node.properties.nodes;
       return;
     case "ArrayLiteralExpression":
       if (node.tsonic.role === "layout-quote") return;
@@ -2084,9 +2095,8 @@ function objectConstruction(walk: Walk, node: Extract<HirNode, { readonly kind: 
   if (read.kind !== "available" || contextual.kind !== "available")
     return notInferredYet(PORT, "the actual object construction's checked result and contextual destination", node.origin);
   const parts: DraftProperty[] = [];
-  for (const property of node.properties.nodes) {
-    if (property.kind !== "PropertyAssignment" || property.tsonic.key.kind !== "available"
-      || property.tsonic.origins.kind !== "available")
+  for (const property of constructionFields(node)) {
+    if (property.tsonic.key.kind !== "available" || property.tsonic.origins.kind !== "available")
       return notInferredYet(PORT, "the actual checked data-property construction part", property.origin);
     const occurrence = refOf(walk, property);
     if (!property.tsonic.origins.value.some(origin => origin.kind === "source-member"
