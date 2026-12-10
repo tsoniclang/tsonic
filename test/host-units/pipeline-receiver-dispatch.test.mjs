@@ -94,6 +94,36 @@ async function captureDispatch() {
   return { input, captured, box, run, unselected, read, peerRead, other, call: returned.expression };
 }
 
+test("a re-exported class selects its own declaration bodies, not executions or a same-named peer", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal");
+  const moduleOf = name => fixture.moduleOf(fixture.packageOf("/project"), `src/${name}.ts`);
+  const module = moduleOf("main");
+  const library = moduleOf("library");
+  const files = {
+    "main.ts": "export { Cell as PublicCell } from './library.js'; export { Cell as OtherCell } from './peer.js';",
+    "library.ts": "export class Cell<T> { read(value:T):T{return value;} }",
+    "peer.ts": "export class Cell<T> { other(value:T):T{return value;} }",
+  };
+  const run = sourceFiles => analyzeHostProgram({ ...input, snapshot: fixture.projectSnapshot({ sourceFiles,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+    externalEntries: [{ module, name: "PublicCell" }] }) });
+  const compiled = run(files);
+  assert.equal(compiled.kind, "ok", compiled.diagnostics[0]?.message);
+  const { index, modules } = compiled.value;
+  const [entry] = index.initialization.external;
+  assert.equal(entry.module, module);
+  assert.equal(entry.name, "PublicCell");
+  assert.deepEqual(entry.storage, []);
+  assert.equal(fixture.ids.decodeDefId(entry.definitions[0]).value.module, library);
+  const declarations = modules.flatMap(chapter => chapter.bodies.filter(row => row.kind === "declaration"));
+  assert.equal(declarations.length, 1);
+  assert.equal(declarations[0].tir.classReceiver.declaration.owner, entry.definitions[0]);
+  assert.equal(index.initialization.entries.some(row => row.instance.body === declarations[0].instance.body), false);
+  assert.throws(() => run({ ...files, "main.ts": files["main.ts"].replace("export { Cell as PublicCell", "export type { Cell as PublicCell") }),
+    /type-only export cannot expose a runtime entry/u);
+});
+
 test("open class member MIR uses its own declaration slots without scheduling phantom executions", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

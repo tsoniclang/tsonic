@@ -254,6 +254,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     return null;
   };
   return {
+    exposedDeclaration: (node: DeclarationClass) => rootDeclaration(node, true),
     exposedDeclarations: () => exposedClasses,
     allocatedDeclarations: () => allocatedClasses,
     allocated(construction: TirClassConstruction): DataflowStop | null {

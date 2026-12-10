@@ -4,7 +4,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, SourceNodeRef } from "../ids/contract.js";
 import type { ModuleStaticCellRef, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../ir-facts/index.js";
-import type { HirModuleExport } from "../ir-hir/contract.js";
+import type { CheckedPhase, ClassDeclaration, HirModuleExport } from "../ir-hir/contract.js";
 import { resolveModuleExport } from "../ir-hir/index.js";
 import type { ResolvedExternalEntry } from "../ir-program/contract.js";
 import type { ArtifactBindings, DeclarationRequest, Execution } from "../ir-types/contract.js";
@@ -18,6 +18,7 @@ function fail(message: string): never {
 
 export interface ExternalEntrySelection {
   readonly bodies: ReadonlyMap<BodyId, ArtifactBindings["kind"]>;
+  readonly classes: readonly ClassDeclaration<CheckedPhase>[] | null;
   readonly selections: readonly ExternalTarget[];
 }
 
@@ -34,7 +35,8 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
   if (initial !== null) return initial;
   const bodies = new Map<BodyId, ArtifactBindings["kind"]>();
   const selections: ExternalTarget[] = [];
-  if (requested.length === 0) return { kind: "complete", value: { bodies, selections } };
+  let classes: ClassDeclaration<CheckedPhase>[] | null = null;
+  if (requested.length === 0) return { kind: "complete", value: { bodies, classes, selections } };
   const index = chargeWork(account, source.modules.length) ?? chargeResultEntries(account, source.modules.length + 2);
   if (index !== null) return index;
   const modules = new Map(source.modules.map(module => [module.module.module, module]));
@@ -83,7 +85,7 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
     }
     if (resolution.target.kind !== "available" || resolution.target.value.kind !== "declarations")
       return fail("An external callable entry requires its actual completed exported declaration group.");
-    let callable = false;
+    let declarationEntry = false;
     const storageSetup = chargeResultEntries(account, 1);
     if (storageSetup !== null) return storageSetup;
     const storage: DefId[] = [];
@@ -95,6 +97,20 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
       const original = views.declarationSourceOf(definition);
       const node = original === null ? null : views.nodeOf(original);
       if (node === null) return fail("An external entry declaration must retain its actual checked source.");
+      if (node.kind === "ClassDeclaration") {
+        const header = chargeWork(account, 3);
+        if (header !== null) return header;
+        const owner = node.origin.module;
+        const lookup = chargeWork(account, definition.length + owner.length);
+        if (lookup !== null) return lookup;
+        if (node.tsonic.definition !== definition || modules.get(owner)?.role !== "source"
+          || source.nativeNominals?.has(definition)) return fail("An exposed class requires its actual authored declaration.");
+        const growth = chargeResultEntries(account, classes === null ? 2 : 1);
+        if (growth !== null) return growth;
+        (classes ??= []).push(node);
+        declarationEntry = true;
+        continue;
+      }
       if (node.kind === "VariableDeclaration" && "declaration" in node.tsonic && node.tsonic.declaration.kind === "definition"
         && node.tsonic.declaration.definition === definition) {
         const growth = chargeResultEntries(account, 1);
@@ -115,14 +131,14 @@ export function selectExternalEntries(source: SourceBarrier, views: CheckedSourc
           && scope.capturedParameters.length === 0 && scope.selfOwners.length === 0;
         bodies.set(body, closed ? "instantiated" : "parametric");
       }
-      callable = true;
+      declarationEntry = true;
     }
-    if (!callable && storage.length === 0) return fail("An external entry requires its actual callable or exposed storage selection.");
+    if (!declarationEntry && storage.length === 0) return fail("An external entry requires its actual callable, class or exposed storage selection.");
     const growth = chargeResultEntries(account, 2);
     if (growth !== null) return growth;
     selections.push({ module: request.module, name: request.name, definitions: resolution.target.value.definitions, storage });
   }
-  return { kind: "complete", value: { bodies, selections } };
+  return { kind: "complete", value: { bodies, classes, selections } };
 }
 
 export function bindExternalStorage(targets: readonly ExternalTarget[], modules: readonly Execution[], views: CheckedSourceViews,

@@ -253,6 +253,7 @@ function providedAt(account: DataflowAccount, types: SourceBarrier["types"], cap
 }
 
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
+  namedClasses: readonly ClassDeclaration<CheckedPhase>[] | null,
   requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
   memberSelection: (instance: BodyInstance, body: TirBody, node: NodeId) => ReadyMemberSelection | null,
   correspond: RuleTable<never>["correspondImplementation"], dispatchQueries: DispatchQueries,
@@ -373,6 +374,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     });
   };
   const classEntries = classDeclarationEntries(source, sources, account, unit, dispatchQueries.heritageOf, offerEntries, fail);
+  if (namedClasses !== null) for (let index = 0; index < namedClasses.length; index++) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return analysisStop(read, unit);
+    const node = namedClasses[index] ?? fail("An exposed class requires its selected declaration.");
+    const stop = classEntries.exposedDeclaration(node);
+    if (stop !== null) return analysisStop(stop, unit);
+  }
   for (const body of roots) {
     if (body.bindings.kind !== "instantiated") continue;
     const instance = { body: body.body, bindings: body.bindings };

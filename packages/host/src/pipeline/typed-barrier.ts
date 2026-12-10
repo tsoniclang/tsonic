@@ -853,7 +853,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     signatureOf: request => dispatchForm(request.definition) ?? settleDispatch(database.run(queries.declaredSignatureOf, request)),
   };
   if (explicit.length === 0 && (hasTemplateError || refusedInstances.size !== 0)) return refusal();
-  const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared,
+  const required = prepareRequiredExecutions(source, sources, explicit, exposure.value.classes, requireBody, readDeclared,
     (instance, body, node) => {
       const completed = bodies.get(instanceKey(instance));
       return completed?.body === body ? completed.members?.get(node) ?? null : null;
