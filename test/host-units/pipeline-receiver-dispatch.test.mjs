@@ -126,6 +126,42 @@ test("open class member MIR uses its own declaration slots without scheduling ph
   assert.deepEqual([left, right], pair.tsonic.parameters.map(parameter => ({kind:"param", parameter:parameter.declaration})));
 });
 
+test("open local initializer code retains its declaring method, receiver and captured formal without a source call", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box<T> {
+      constructor(public cell:T){}
+      first<U>(input:U):U {const saved=input; return saved;}
+      second<U>(input:U):T {const saved=this.cell; return saved;}
+    }
+    export function expose(value:Box<boolean>):Box<boolean>{return value;}
+  `, ["expose"]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, source.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+  const klass = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes[0];
+  const open = new Map([...typed.value.bodies.values()].filter(body => typed.value.declarationCodeOf(body) !== null).map(body => [body.body,body]));
+  for (const [position, method] of klass.members.nodes.slice(1).entries()) {
+    const initializer = method.body.statements.nodes[0].declarationList.declarations.nodes[0].tsonic.initializer;
+    const local = open.get(initializer);
+    const enclosing = open.get(method.tsonic.body);
+    assert.deepEqual(local.classReceiver, { ...enclosing.classReceiver, role: "local-initializer", member: method.tsonic.definition });
+    assert.deepEqual(local.bindings, enclosing.bindings);
+    assert.equal(local.captures.length, position === 0 ? 1 : 0);
+    assert.equal(typed.value.required.operationsByBody.has(initializer), false);
+    const mir = analysis.value.mir.get(instanceKey({ body: enclosing.body, bindings: enclosing.bindings }));
+    const calls = mir.blocks.map(block => block.terminator).filter(end => end.kind === "call" && end.callee.kind === "body");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].callee.instance.body, initializer);
+    assert.equal(calls[0].callee.captures.length, local.captures.length);
+    assert.equal(calls[0].receiver.kind, "place");
+  }
+});
+
 test("omitted formals, instance initializers and virtual self calls keep declaration code separate from execution", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

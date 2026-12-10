@@ -2443,6 +2443,30 @@ test("a method's type parameter and same-named value formal remain different dec
   }
 });
 
+test("a generic method's type binder is not its local value declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `
+    export class Box {
+      value<U>(arg:U):U{const U=arg;return U;}
+      peer<U>(arg:U):U{const U=true;return arg;}
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { deps, program } = fixture.openAndCapture(snapshot);
+  const captured = captureSingleModule(fixture.front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const raw = captured.value;
+  for (const method of raw.tree.statements.nodes[0].members.nodes) {
+    const binder = method.typeParameters.nodes[0];
+    const local = method.body.statements.nodes[0].declarationList.declarations.nodes[0];
+    for (const annotation of [method.type, method.parameters.nodes[0].type]) {
+      const form = raw.types.types[raw.annotations.find(row => row.node === annotation.id).type].form.value;
+      assert.equal(form.kind, "parameter");
+      assert.deepEqual(form.parameter, { module: raw.module, node: binder.id });
+      assert.notEqual(form.parameter.node, local.id);
+    }
+  }
+});
+
 test("a union arm cannot classify a mixed declaration inventory from its first native row", async () => {
   const fixture = await loadFrontFixture();
   const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `

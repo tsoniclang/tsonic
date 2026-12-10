@@ -223,6 +223,7 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, l
     return admit(1, 1) ? { role: "bound-closure", owner } : null;
   }
   let member: HirNode = declaration;
+  let initializerMember: DefId | undefined;
   if (member.kind === "Parameter") {
     if (!admit(1)) return null;
     const parent = member.tsonic.parent;
@@ -240,6 +241,7 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, l
     if (callable?.kind !== "Constructor" && callable?.kind !== "MethodDeclaration"
       && callable?.kind !== "GetAccessor" && callable?.kind !== "SetAccessor") return false;
     if (callable.tsonic.definition !== parent || callable.tsonic.body !== binding.local.body) return false;
+    initializerMember = parent;
     member = callable;
   }
   if (member.kind !== "Constructor" && member.kind !== "MethodDeclaration" && member.kind !== "GetAccessor"
@@ -265,6 +267,8 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, l
   const class_ = itemOf(owner);
   if (class_?.kind !== "ClassDeclaration" && class_?.kind !== "ClassExpression" || class_.id !== member.parent
     || class_.tsonic.definition !== owner || !ordinaryObjectRepresentation(class_.tsonic.core)) return false;
+  if (initializerMember !== undefined)
+    return admit(2, 1) ? { role: "local-initializer", member: initializerMember, owner: class_ } : null;
   return admit(1, 1) ? { role: "member", owner: class_ } : null;
 };
 

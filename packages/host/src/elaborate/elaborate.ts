@@ -408,7 +408,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "self", owner: lexicalClass }], signatures: [],
       });
       if (selected.kind !== "complete") return refuseTypeConstruction(deps.typeWork, selected, rootOrigin, unit);
-      classReceiver = { role, declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
+      classReceiver = { ...(role === "local-initializer" ? { role, member: receiver.member } : { role }),
+        declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
         failure("compiler defect", "the actual receiver type was not retained", rootOrigin)) };
     }
   }

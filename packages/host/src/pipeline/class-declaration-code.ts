@@ -182,10 +182,28 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
           if (slot.value !== null) inheritedMember = slot.value === "new" ? null : slot.value.endpoint.declaration;
         }
       }
-      (declarationEntries ??= new Map()).set(selected.value, { provided: entries, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
+      const declarations = declarationEntries ??= new Map();
+      declarations.set(selected.value, { provided: entries, ...(inheritedMember === undefined ? {} : { inheritedMember }) });
       const full = entries[0];
       const shortest = entries.at(-1);
       if (full === undefined || shortest === undefined) return invalid("A declaration requires its actual admitted entries.");
+      const retainInitializer = (childBody: BodyId, declaration: DefId, local: boolean): DataflowStop | ElaborationNoResult | null => {
+        const record = chargeResultEntries(account, 1);
+        if (record !== null) return record;
+        const child = { body: childBody, bindings: instance.bindings };
+        const identity = admit({ kind: "artifact", instance: child });
+        if (identity !== null) return identity;
+        const ready = requireBody(child);
+        if (ready.kind !== "ok") return ready;
+        const keep = chargeWork(account, local ? 5 : 2) ?? chargeResultEntries(account, 4);
+        if (keep !== null) return keep;
+        if (ready.value.owner !== declaration || ready.value.params.length !== 0)
+          return invalid("A declaration initializer requires the argumentless body of its actual binding.");
+        if (local && (ready.value.classReceiver?.role !== "local-initializer" || ready.value.classReceiver.member !== owner))
+          return invalid("A local initializer belongs to the lexical member that declares its binding.");
+        declarations.set(ready.value, { provided: [0] });
+        return null;
+      };
       for (let index = shortest; index < full; index++) {
         const step = chargeWork(account, 2);
         if (step !== null) return step;
@@ -193,18 +211,28 @@ export function prepareClassDeclarationCode(roots: RequiredExecutions | null, pa
         if (formal === undefined || !formal.acceptsOmission) return invalid("An omitted declaration formal must be omittable.");
         const initializer = formal.initializer;
         if (initializer === null) continue;
-        const record = chargeResultEntries(account, 1);
-        if (record !== null) return record;
-        const child = { body: initializer, bindings: instance.bindings };
-        const identity = admit({ kind: "artifact", instance: child });
-        if (identity !== null) return identity;
-        const ready = requireBody(child);
-        if (ready.kind !== "ok") return ready;
-        const keep = chargeWork(account, 2) ?? chargeResultEntries(account, 4);
-        if (keep !== null) return keep;
-        if (ready.value.owner !== formal.declaration || ready.value.params.length !== 0)
-          return invalid("A declaration default requires the argumentless initializer of its actual formal.");
-        declarationEntries.set(ready.value, { provided: [0] });
+        if (formal.declaration === null) return invalid("A declaration default belongs to a declared formal.");
+        const stop = retainInitializer(initializer, formal.declaration, false);
+        if (stop !== null) return stop;
+      }
+      for (let index = 0; index < selected.value.nestedBodies.length; index++) {
+        const read = pay();
+        if (read !== null) return read;
+        const child = selected.value.nestedBodies[index];
+        if (child === undefined) return invalid("A declaration has dense nested body placements.");
+        const lookup = pay(4 + child.length);
+        if (lookup !== null) return lookup;
+        const checked = sources.bodies.get(child);
+        if (checked === undefined) return invalid("A nested placement has its actual checked body.");
+        const binding = sources.parentOf(checked.root);
+        if (binding?.kind !== "VariableDeclaration") continue;
+        const retained = pay(5);
+        if (retained !== null) return retained;
+        const phase = binding.tsonic;
+        if (!("initializer" in phase) || phase.declaration.kind !== "local" || phase.declaration.local.body !== body || phase.initializer !== child
+          || binding.initializer !== checked.root) continue;
+        const stop = retainInitializer(child, checked.owner, true);
+        if (stop !== null) return stop;
       }
     }
     return null;

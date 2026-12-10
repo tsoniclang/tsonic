@@ -2590,17 +2590,21 @@ function classifyMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, dec
   if (!admit(scope, "edges")) return undefined;
   const ast = scope.checked.ast;
   let indexed: Map<Node, Node> | undefined;
-  let valueFormal: Node | undefined;
+  let valueDeclaration: Node | undefined;
+  let hasValueBinding = false;
   let nonParameter = false;
   for (let index = 0; index < declarations.length; index += 1) {
     if (!admit(scope, "edges")) return undefined;
     const declaration = declarations[index];
     if (declaration === undefined) return throwInvariant(invariant("A native declaration group cannot contain an absent row."));
     const kind = ast.kindName(declaration);
-    if (kind === "KindParameter") {
+    if (kind === "KindParameter" || kind === "KindVariableDeclaration" || kind === "KindBindingElement" || kind === "KindFunctionDeclaration") {
       if (!admit(scope, "edges")) return undefined;
-      if (scope.checker.getSymbolValueDeclaration(symbol) === declaration) {
-        valueFormal = declaration;
+      const name = ast.name(declaration);
+      if (name !== undefined && scope.checker.getSymbolAtLocation(name) === symbol) {
+        if (!admit(scope, "edges")) return undefined;
+        if (scope.checker.getSymbolValueDeclaration(symbol) === declaration) valueDeclaration = declaration;
+        hasValueBinding = true;
         continue;
       }
     }
@@ -2617,12 +2621,24 @@ function classifyMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, dec
     (indexed ??= new Map()).set(owner, declaration);
   }
   if (indexed === undefined) return undefined;
-  if (valueFormal !== undefined) {
+  if (hasValueBinding) {
     if (!admit(scope, "edges")) return undefined;
-    const owner = ast.parent(valueFormal);
-    const binder = owner === undefined ? undefined : indexed.get(owner);
-    if (binder === undefined || indexed.size !== 1)
-      return throwInvariant(invariant("The value formal and its type-space binder must belong to the same callable."));
+    const entry = indexed.entries().next();
+    if (valueDeclaration === undefined || entry.done || indexed.size !== 1)
+      return throwInvariant(invariant("A value binding requires its own checker declaration and type-space binder."));
+    const [owner, binder] = entry.value;
+    if (ast.kindName(valueDeclaration) === "KindParameter") {
+      if (ast.parent(valueDeclaration) !== owner)
+        return throwInvariant(invariant("The value formal and its type-space binder must belong to the same callable."));
+    } else {
+      const body = ast.body(owner);
+      let within: Node | undefined = valueDeclaration;
+      while (within !== undefined && within !== body) {
+        if (!admit(scope, "edges")) return undefined;
+        within = ast.parent(within);
+      }
+      if (within === undefined) return throwInvariant(invariant("The local value and its type-space binder must belong to the same callable."));
+    }
     if (!admit(scope, "edges")) return undefined;
     const name = ast.name(binder);
     if (name === undefined || scope.checker.getSymbolAtLocation(name) !== symbol)

@@ -93,7 +93,11 @@ test("generic super verifies the exact bound images of one authored base and off
   const constructor = checkedModule.tree.statements.nodes[1].members.nodes[0];
   const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const source = constructor.body.statements.nodes[0].expression;
-  const rows = chapter.bodies.filter(body => body.body === constructor.tsonic.body && body.bindings.kind === "instantiated")
+  const implementations = chapter.bodies.filter(body => body.body === constructor.tsonic.body && body.bindings.kind === "instantiated");
+  const open = implementations.filter(body => typed.value.declarationCodeOf(body) !== null);
+  assert.equal(open.length, 1);
+  assert.equal(open[0].bindings.bindings.classBindings[0].kind, "rigid");
+  const rows = implementations.filter(body => typed.value.declarationCodeOf(body) === null)
     .map(body => ({ body, node: body.root.statements.nodes[0].expression }));
   assert.equal(rows.length, 2);
   const [first, second] = rows;
@@ -415,7 +419,11 @@ test("specialized field access borrows only its own independently projected memb
   assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
   const rows = typed.value.modules.get(input.snapshot.entryPoint).bodies.filter(body => body.root.kind === "PropertyAccessExpression");
   const template = rows.find(body => body.bindings.kind === "parametric");
-  const bound = rows.filter(body => body.bindings.kind === "instantiated");
+  const open = rows.filter(body => typed.value.declarationCodeOf(body) !== null);
+  assert.equal(open.length, 1);
+  assert.equal(open[0].bindings.bindings.classBindings[0].kind, "rigid");
+  assert.equal(typed.value.required.entriesByInstance.has(instanceKey({ body: open[0].body, bindings: open[0].bindings })), false);
+  const bound = rows.filter(body => body.bindings.kind === "instantiated" && typed.value.declarationCodeOf(body) === null);
   assert.equal(bound.length, 2);
   assert.ok(bound.every(body => body.body === template.body));
   const selection = body => body.root.tsonic.selection.decision.decision;
@@ -670,13 +678,14 @@ test("placed local initializers use the actual enclosing class receiver", async 
   const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
   const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, constructor.classReceiver.declaration.owner, itemOf, admit);
   assert.equal(ownerOf(placed[0]).owner === itemOf(constructor.classReceiver.declaration.owner), true);
-  assert.equal(ownerOf(placed[0]).role, "member");
+  assert.equal(ownerOf(placed[0]).role, "local-initializer");
+  assert.equal(ownerOf(placed[0]).member, constructor.owner);
   assert.equal(ownerOf({ ...placed[0], root: placed[1].root }), false);
   assert.equal(ownerOf(placed[0], () => false), null);
   const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;
   const internal = placed.map(source => {
     const body = selected.find(row => row.body === source.body);
-    assert.deepEqual(body.classReceiver, constructor.classReceiver);
+    assert.deepEqual(body.classReceiver, { ...constructor.classReceiver, role: "local-initializer", member: constructor.owner });
     assert.equal(body.params.length, 0);
     return { instance: { body: body.body, bindings: body.bindings }, captures: body.captures,
       signature: body.signature, classReceiver: body.classReceiver };

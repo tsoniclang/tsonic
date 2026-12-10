@@ -4310,7 +4310,8 @@ export type CheckedClassMemberTemplateOf = (
 
 export type CheckedClassReceiverOwnerOf = (
   body: HirBody, lexicalClass: DefId, itemOf: (definition: DefId) => HirNode | null, admit: (work: number, records?: number) => boolean,
-) => { readonly role: "member" | "bound-closure"; readonly owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> } | false | null;
+) => (({ readonly role: "member" | "bound-closure" } | { readonly role: "local-initializer"; readonly member: DefId })
+  & { readonly owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> }) | false | null;
 
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
