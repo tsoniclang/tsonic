@@ -105,7 +105,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     && (destination.kind === "string" || destination.kind === "pointer" || destination.kind === "callable"
       || destination.kind === "array" || destination.kind === "fixed-array"
       || role === "return" && source.kind === "optional" && (destination.kind === "shape" || destination.kind === "declared"));
-  if (!absence && !injection && !optionalLiteral && !callableView && !nominalView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
+  if (embedding.conversion !== "string-reference-view" && !absence && !injection && !optionalLiteral && !callableView && !nominalView && !optionalView && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float"
     && embedding.conversion !== "numeric")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {

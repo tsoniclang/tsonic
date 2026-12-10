@@ -104,11 +104,17 @@ export interface ExtentConstraint extends OperatorConstraintInputs {
 }
 
 export interface ExpressionOperatorConstraint extends OperatorConstraintInputs {
-  readonly operator: "conditional" | "coalesce" | "interpolate";
+  readonly operator: "coalesce" | "interpolate";
   readonly permissionScope: null;
 }
 
-export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ExpressionOperatorConstraint;
+export interface ConditionalConstraint extends OperatorConstraintInputs {
+  readonly operator: "conditional";
+  readonly checkedResult: TyId | null;
+  readonly permissionScope: null;
+}
+
+export type OperatorConstraint = WrittenOperatorConstraint | ExtentConstraint | ExpressionOperatorConstraint | ConditionalConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
@@ -706,7 +712,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "optional-reference-view" | "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
+export type ConversionKind = "string-reference-view" | "optional-reference-view" | "numeric" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "nominal-reference-view";
 
 export type AbsenceTransport = "value" | "tuple-argument";
 
@@ -755,7 +761,7 @@ export interface ArrayIndexDecision extends IndexStorage {
 export type IndexDecision = ArrayIndexDecision | (IndexStorage & { readonly carrier: "tuple"; readonly ordinal: number });
 
 export type IntegerArgumentFit = "integer-widen" | "integer-check-abort" | "integer-check-unwind";
-export type ArgumentConversionKind = "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
+export type ArgumentConversionKind = "string-reference-view" | "optional-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "nominal-reference-view";
 export type IsIntegerArgumentFit = (fit: ArgumentConversionKind) => fit is IntegerArgumentFit;
 export type IntegerArgumentFitOf = (flow: NativeIntegerTransfer) => IntegerArgumentFit | "lossy-numeric" | null;
 export type IntegerEmbeddingMatches = (flow: NativeIntegerTransfer, check: CheckRequirement) => boolean;

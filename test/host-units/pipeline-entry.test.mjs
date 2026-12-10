@@ -10476,6 +10476,34 @@ test("authored backtick strings without substitutions retain cooked values throu
   }
 });
 
+test("a checked conditional string choice evaluates to the original text without a sum tag", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    'export function choose(flag:boolean):string { return flag ? "one" : "two"; }', ["choose"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { index: { types }, modules } = result.value;
+  const module = modules.find(row => row.module === input.snapshot.entryPoint);
+  const declaration = readyModuleStatements(readyModuleRoot(module.tree))[0];
+  const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.signatures[0].body);
+  const choice = body.tir.root.statements.nodes[0].expression;
+  const members = types.terms[choice.tsonic.type].members;
+  assert.deepEqual(members.map(id => types.terms[id].value.value).sort(), ["one", "two"]);
+  assert.equal(types.terms[choice.tsonic.convertedType].kind, "string");
+  const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
+  const formal = body.mir.locals.find(local => local.role.kind === "parameter");
+  for (const flag of [false, true]) {
+    const actual = evaluate(deps, body.instance, body.mir, [{ kind: "boolean", type: formal.storage, value: flag }],
+      "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+    assert.equal(actual.kind, "done");
+    assert.equal(actual.value.kind, "ok", actual.value.diagnostics[0]?.message);
+    assert.deepEqual(actual.value.value, { kind: "value", value: { kind: "string", type: body.tir.completion, value: flag ? "one" : "two" } });
+  }
+});
+
 test("discarded string literals preserve authored syntax without materializing unused native values", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

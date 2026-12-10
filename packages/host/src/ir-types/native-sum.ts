@@ -1,5 +1,5 @@
 import type { TyId } from "../ids/contract.js";
-import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeSumCarrier, NativeSumCarrierOf, NativeSumFit, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
+import type { NativeLiteralAdmission, NativeLiteralTypeOf, NativeStringUnionBaseOf, NativeSumCarrier, NativeSumCarrierOf, NativeSumFit, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive } from "./native-facts.js";
 import { literalCompatibilityOf } from "./literal-compatibility.js";
@@ -8,6 +8,25 @@ function isNativeSumAlternative(term: TypeTerm): boolean {
   return term.kind === "string" || term.kind === "primitive" && (term.primitive === "bool"
     || isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive));
 }
+
+export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = (term, member, typeOf, admit) => {
+  if (term.kind !== "union" || term.members.length < 2) return null;
+  let base: TyId | null = null;
+  let found = member === null;
+  for (let index = 0; index < term.members.length; ++index) {
+    if (!admit(2, 0)) return "resource-stop";
+    const alternative = term.members[index];
+    const literal = alternative === undefined ? undefined : typeOf(alternative);
+    if (literal === null) return "resource-stop";
+    if (literal?.kind !== "literal" || literal.value.kind !== "string" || base !== null && literal.base !== base) return null;
+    found ||= alternative === member;
+    base = literal.base;
+  }
+  if (!found || base === null) return null;
+  if (!admit(1, 0)) return "resource-stop";
+  const storage = typeOf(base);
+  return storage === null ? "resource-stop" : storage?.kind === "string" ? base : null;
+};
 
 function inspectAlternatives(term: TypeTerm | undefined, typeOf: NativeLiteralTypeOf,
   admit: NativeLiteralAdmission, accepts: (alternative: TyId, target: TypeTerm) => "continue" | "unavailable" | "resource-stop"): NativeSumCarrier {

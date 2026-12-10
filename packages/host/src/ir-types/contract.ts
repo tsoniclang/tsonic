@@ -130,6 +130,8 @@ export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, f
   admit: NativeLiteralAdmission) => NativeSumPayloadResult;
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
+export type NativeStringUnionBaseOf = (term: TypeTerm, member: TyId | null, typeOf: NativeLiteralTypeOf,
+  admit: NativeLiteralAdmission) => TyId | null | "resource-stop";
 export type NativeSumHasArm = (table: TypeTable, sum: TyId, arm: TyId) => boolean;
 type IncompleteLiteralCompatibility =
   | { readonly kind: "malformed-type"; readonly type: TyId }

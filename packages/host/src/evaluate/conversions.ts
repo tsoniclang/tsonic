@@ -118,6 +118,10 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   if (embedding.kind !== "conversion" || embedding.check.kind !== "none")
     return fail("Evaluate requires the actual selected conversion check and its failure execution.", site.origin);
   const read = (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null;
+  if (embedding.conversion === "string-reference-view") {
+    if (value.kind !== "string" && value.kind !== "absence") return fail("A selected string view requires a native string reference.", site.origin);
+    return { ...value, type: result };
+  }
   if (embedding.conversion === "optional-reference-view") {
     const source = read(operation.from);
     if (source === null) return null;

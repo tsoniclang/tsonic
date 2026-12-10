@@ -5,7 +5,7 @@ import type { BoundProducerId, OpenBoundaryId, OriginsId, PlaceId, ProducerId, T
 import { originsId } from "../../ids/index.js";
 import type { AppliedOriginsValue, AppliedSubject, AppliedSummary, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { NativeCarrierResult, TypeTerm } from "../../ir-types/contract.js";
-import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
+import { nativeCarrierOf, nativeStringUnionBaseOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { MirPlace } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { orderedRows } from "./source.js";
@@ -316,6 +316,11 @@ function nonProductKind(deps: BodyRoundDeps, term: Exclude<TypeTerm, InlineProdu
     const domain = optionalValueDomainOf(term, current => current === term.value ? payload : read(current));
     if (domain.kind === "optional-value") return domain.payload === "string" ? "optional-string"
       : domain.payload === "callable" ? "reference-optional" : "primitive-optional";
+  }
+  if (term.kind === "union") {
+    const text = nativeStringUnionBaseOf(term, null, id => deps.typeOf(id), steps => chargeWork(deps.account, steps) === null);
+    if (text === "resource-stop") return null;
+    if (text !== null) return "string";
   }
   if (term.kind === "union" && deps.nativeFacts.nonOptionalSumConstruction === "native-value") {
     const carrier = nativeSumCarrierOf(term, current => deps.typeOf(current), (work, records) =>

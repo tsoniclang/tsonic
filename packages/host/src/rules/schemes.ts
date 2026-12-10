@@ -12,7 +12,7 @@ import type {
 import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
   SourceObjectFieldPresence, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+  nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeCoalescingResultOf, nativeStringUnionBaseOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow, pauseNominalView, possibleNominalView } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
@@ -373,7 +373,10 @@ function selectInterpolation(deps: RulesDeps, operands: readonly TypeEvidence[],
     if (carrier.kind === "needs-selected-association") {
       const term = read(carrier.type);
       if (stopped !== null) return stopped;
-      if (term?.kind !== "string" && !(term?.kind === "intrinsic" && (term.intrinsic === "bigint" || term.intrinsic === "absence"))) {
+      const text = term?.kind === "union" ? nativeStringUnionBaseOf(term, null, id => readType(deps.types, id),
+        steps => (stopped ??= admitTypePublicationStep(work.typeWork, steps)) === null) : null;
+      if (stopped !== null) return stopped;
+      if (term?.kind !== "string" && text === null && !(term?.kind === "intrinsic" && (term.intrinsic === "bigint" || term.intrinsic === "absence"))) {
         const payload = term?.kind === "optional" ? nativeCarrierOf(table, term.value, read) : null;
         if (stopped !== null) return stopped;
         if (payload?.kind !== "primitive" && !(payload?.kind === "needs-selected-association" && read(payload.type)?.kind === "string")) {
@@ -493,6 +496,16 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
               return notDecidedYet("a conditional expression without a common native result carrier", input.origin());
             }
             result = left.type;
+            if (left.kind !== "primitive" && value.checkedResult !== null) {
+              const checked = typeOf(value.checkedResult);
+              if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+              if (checked?.kind === "union") {
+                const storage = nativeStringUnionBaseOf(checked, null, id => readType(deps.types, id),
+                  steps => (stop ??= admitTypePublicationStep(work.typeWork, steps)) === null);
+                if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin(), work.unit);
+                if (storage === result) result = value.checkedResult;
+              }
+            }
           }
           category = resultCategory([second, third]);
           decision = { kind: "selection", result };

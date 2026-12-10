@@ -489,7 +489,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
           const admitted = chargeWork(deps.account, view === "callable" ? 2 : 1);
           if (admitted !== null) return admitted;
           const operand = value.operand;
-          if (operand.kind !== "place" && view !== "optional-reference-view" || view === "nominal-reference-view" && deps.nativeFacts.nominalReferenceView !== "preserve-reference")
+          if (operand.kind !== "place" && view !== "optional-reference-view" && view !== "string-reference-view" || view === "nominal-reference-view" && deps.nativeFacts.nominalReferenceView !== "preserve-reference")
             return bodyFrontier(view === "nominal-reference-view" ? "A nominal reference view requires its actual selected reference operand."
               : "A callable view requires its actual selected operand and compatible result storage.");
           const origins = operandOrigins(input, constants, state, operand, slots, fields, reference, projected);

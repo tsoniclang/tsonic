@@ -11,8 +11,8 @@ import { substitute as transform, substituteSignature as transformSignature, pro
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf, NativeFloatingGeometryOf, NativeFloatingOperandsOf, NativeIntegerFloatingFitOf, NativeIntegerFloatingFlowOf, NativeIntegerFlowOf, NativeMixedIntegerComparisonOf } from "./contract.js";
-import type { NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
-import { nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
+import type { NativeStringUnionBaseOf, NativeSumCarrierOf, NativeSumHasArm, NativeSumPayloadOf } from "./contract.js";
+import { nativeStringUnionBaseOf as stringUnionBase, nativeSumCarrierOf as sumCarrier, nativeSumHasArm as hasSumArm, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic, nativeFloatingGeometryOf as floatGeometry, nativeFloatingOperandsOf as floatingOperands, nativeMixedIntegerComparisonOf as mixedIntegerComparison,
   nativeIntegerFloatingFitOf as integerFloatingFit, nativeIntegerFloatingFlowOf as integerFloatingFlow, nativeIntegerFlowOf as integerFlow } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
@@ -67,6 +67,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = literalCompatibili
 export const nativeOptionalIntegerLiteralFitOf: NativeOptionalIntegerLiteralFitOf = optionalIntegerLiteralFit;
 export const nativeSumPayloadOf: NativeSumPayloadOf = sumPayload;
 export const nativeSumCarrierOf: NativeSumCarrierOf = sumCarrier;
+export const nativeStringUnionBaseOf: NativeStringUnionBaseOf = stringUnionBase;
 export const nativeSumHasArm: NativeSumHasArm = hasSumArm;
 export const exactFloat64LiteralFit: ExactFloat64LiteralFit = exactFloat64;
 export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = integerGeometry;

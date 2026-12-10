@@ -2,7 +2,7 @@ import type { CheckerDiagnosticRef, Diagnostic, Result } from "../diag/contract.
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirExecutionChannel, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConditionalConstraint, Constraint, ConstraintSet, ConstructConstraint, DefaultConstraint, EqualityConstraint, ExtentConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, ExpressionOperatorConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -61,7 +61,7 @@ type DraftConstraint =
   | Omit<FlowConstraint, "from" | "to"> & { readonly from: Slot; readonly to: Slot }
   | Omit<EqualityConstraint, "left"> & { readonly left: Slot }
   | Omit<WrittenOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
-  | Omit<ExpressionOperatorConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
+  | (Omit<ExpressionOperatorConstraint, "operands" | "result"> | Omit<ConditionalConstraint, "operands" | "result">) & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<ExtentConstraint, "operands" | "result"> & { readonly operands: readonly Slot[]; readonly result: Slot }
   | Omit<MemberConstraint, "receiver" | "result"> & { readonly receiver: Slot; readonly result: Slot }
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
@@ -1436,7 +1436,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       return type;
     };
     const condition = operand(node.condition), whenTrue = operand(node.whenTrue), whenFalse = operand(node.whenFalse);
-    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
+    const read = node.tsonic.views.read;
+    walk.draft.constraints.push({ kind: "op", occurrence, operator: "conditional", checkedResult: read.kind === "available" ? read.value : null,
+      operands: [condition, whenTrue, whenFalse], result, permissionScope: null });
     walk.draft.evidence.push({ type: result, node, component: { kind: "body", value: occurrence } });
     if (whenTrue !== whenFalse) {
       const fit = admitTypePublicationStep(deps.typeWork, 4, 8);

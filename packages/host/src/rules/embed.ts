@@ -5,7 +5,7 @@ import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, IntegerAr
 import { integerArgumentFitOf, scalarEmbeddingOf } from "../ir-infer/index.js";
 import type { ExactRational, LiteralTypeValue, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNominalInstance, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeIntegerFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
-  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeCarrierHoldingOf, viewTypes } from "../ir-types/index.js";
+  readType, refuseTypeConstruction, nativeCallableAbiFlow, nativeCarrierHoldingOf, nativeStringUnionBaseOf, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { selectNativeSumPayload } from "./sums.js";
@@ -91,12 +91,20 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "string-reference-view" | IntegerArgumentFit | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "callable" | "optional-reference-view" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
   if (from === to) return source.kind === "error" ? null : "identity";
   const target = readType(deps.types, to);
+  if (target.kind === "union" && source.kind === "literal" && source.value.kind === "string"
+    || source.kind === "union" && target.kind === "string") {
+    let stop: TypePublicationStop | null = null;
+    const base = nativeStringUnionBaseOf(target.kind === "union" ? target : source, target.kind === "union" ? from : null,
+      id => readType(deps.types, id), steps => (stop ??= admitTypePublicationStep(work.typeWork, steps)) === null);
+    if (stop !== null) return stop;
+    if (base !== null && base !== "resource-stop" && (source.kind === "literal" ? base === source.base : base === to)) return "string-reference-view";
+  }
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
   if ((absent || source.kind === "optional" && source.value === to) && (target.kind === "array" || target.kind === "fixed-array")) {
     const header = admitTypePublicationStep(work.typeWork);

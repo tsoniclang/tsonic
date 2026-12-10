@@ -194,6 +194,25 @@ test("fixed callable slots transfer singleton results outward and promised argum
   assert.equal(flow(actual, signature(1, 3)), false);
 });
 
+test("a finite text choice shares its string base without admitting an unselected literal or a mixed carrier", () => {
+  const string = { kind: "string" };
+  const literal = value => ({ kind: "literal", value: { kind: "string", value }, base: 0 });
+  const terms = [string, literal("Hello"), literal("World"), literal("other"), { kind: "primitive", primitive: "bool" }];
+  const choice = { kind: "union", members: [1, 2] };
+  const base = (term, member) => product.nativeStringUnionBaseOf(term, member, type => terms[type], () => true);
+  assert.equal(base(choice, 2), 0);
+  assert.equal(base(choice, 3), null);
+  assert.equal(base({ kind: "union", members: [1, 4] }, null), null);
+  for (let work = 0; work <= 5; ++work) {
+    let remaining = work;
+    const reads = [];
+    const selected = product.nativeStringUnionBaseOf(choice, null, type => { reads.push(type); return terms[type]; },
+      amount => (remaining -= amount) >= 0);
+    assert.equal(selected, work === 5 ? 0 : "resource-stop");
+    assert.deepEqual(reads, [1, 2, 0].slice(0, work === 5 ? 3 : Math.floor(work / 2)));
+  }
+});
+
 test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {
   const facts = { nonOptionalSumConstruction: "native-value", floatingFormats: [], nativeIntegerWidths: [] };
   const number = { kind: "number", value: { numerator: 3n, denominator: 1n, negativeZero: false } };
