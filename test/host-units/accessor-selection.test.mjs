@@ -61,6 +61,32 @@ test("authored interface properties issue only their used accessors in the decla
   assert.equal(directory.ready(key(unused)), null);
 });
 
+test("inherited interface property arms bind the declaring parameters and the actual receiver Self", () => {
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Original<T> { value:T; }
+    interface Pass<U> extends Original<U> {}
+    interface Other { other:boolean; }
+    interface Slot extends Other,Pass<boolean> {}
+    export function update(slot:Slot,next:boolean):boolean {slot.value=next; return slot.value;}
+  `, ["update"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const [original, , , slot, update] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const { result, inventory } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const edges = inventory.dependencies.filter(edge => edge.at.body === update.tsonic.body && edge.target.kind === "declared");
+  assert.deepEqual(edges.map(edge => edge.target.execution.provided).sort(), [0, 1]);
+  const [receiver, next] = update.parameters.nodes;
+  assert.equal(types.readType(captured.value.types, receiver.type.tsonic.type.value).definition, slot.tsonic.definition);
+  for (const { target: { execution: { request } } } of edges) {
+    assert.equal(request.definition, original.members.nodes[0].tsonic.declaration.definition);
+    const bindings = request.bindings.bindings;
+    assert.deepEqual(bindings.selfBindings, [{ kind: "bound", owner: original.tsonic.definition, type: receiver.type.tsonic.type.value }]);
+    assert.deepEqual(bindings.classBindings, [{ kind: "bound", parameter: original.tsonic.parameters[0].declaration, type: next.type.tsonic.type.value }]);
+  }
+});
+
 function checkedAccess(sourceText, access) {
   const input = analysisInput(fixture, "sdk-minimal", `${interfaceSource}\n${sourceText}`, ["use"]);
   const captured = captureSourceBarrier(input);

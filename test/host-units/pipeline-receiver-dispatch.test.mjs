@@ -302,13 +302,14 @@ test("an externally exposed class needs its implemented slot without an allocati
   }
 });
 
-test("an incoming interface invokes only its declared method with open receiver and parameter effects", async () => {
+for (const inherited of [false, true]) test(`an incoming interface invokes only its declared method with open receiver and parameter effects (inherited: ${inherited})`, async () => {
   const fixture = await loadFrontFixture();
   const { create } = layoutInput(fixture);
   const raw = create(`
     interface Reader { echo(value:Reader):Reader; spare():boolean; }
+    ${inherited ? "interface Child extends Reader { other():boolean; }" : ""}
     class Peer implements Reader { echo(value:Reader):Reader {return this;} spare():boolean {return true;} }
-    export function invoke(reader:Reader, value:Reader):Reader {return reader.echo(value);}
+    export function invoke(reader:${inherited ? "Child" : "Reader"}, value:Reader):Reader {return reader.echo(value);}
   `);
   const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" },
     contributions: { ...raw.snapshot.contributions, externalEntries: [{ module: raw.snapshot.entryPoint, name: "invoke" }] } } };
@@ -328,7 +329,10 @@ test("an incoming interface invokes only its declared method with open receiver 
   assert.equal(target.kind, "declared");
   assert.equal(target.execution.provided, 1);
   assert.equal(target.execution.request.definition, method.tsonic.definition);
-  assert.equal(target.execution.request.bindings.bindings.selfBindings.at(-1).owner, reader.tsonic.definition);
+  const self = target.execution.request.bindings.bindings.selfBindings.at(-1);
+  assert.equal(self.owner, reader.tsonic.definition);
+  assert.equal(self.type, invoke.parameters.nodes[1].type.tsonic.type.value);
+  assert.equal(self.type === invoke.parameters.nodes[0].type.tsonic.type.value, !inherited);
   const summary = summaries.find(row => summaryKey(row.key) === summaryKey(target));
   assert.deepEqual(summary.parameters.map(row => [row.slot, row.reads.kind, row.writes.kind]),
     [[{ kind: "receiver" }, "open", "open"], [{ kind: "parameter", index: 0 }, "open", "open"]]);

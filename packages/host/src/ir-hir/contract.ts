@@ -4222,8 +4222,8 @@ export type CheckedClassBaseSourceOf = <Value, Stop extends object>(
   },
 ) => Value | Stop;
 
-export type CheckedClassInterfaceSourcesOf = <Stop extends object>(
-  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+export type CheckedInterfaceHeritageSourcesOf = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | InterfaceDeclaration<CheckedPhase>,
   read: {
     readonly admit: () => Stop | null;
     readonly invalid: (role: "clause" | "interfaces" | "operand") => Stop;

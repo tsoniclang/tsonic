@@ -2,7 +2,7 @@ import type { UnitRequest, UnitResult } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { CapturedFact, ClassDeclaration, ClassExpression, CheckedPhase, ExpressionWithTypeArguments, HeritageClause } from "../ir-hir/contract.js";
-import { checkedClassBaseSourceOf, checkedClassInterfaceSourcesOf } from "../ir-hir/index.js";
+import { checkedClassBaseSourceOf, checkedInterfaceHeritageSourcesOf } from "../ir-hir/index.js";
 import { admitTypePublicationStep, projectBindingValues, readType, refuseTypeConstruction, sameNominalInstanceOwner, substitute, verifyBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
 import type { ClassHeritage, ClassHeritageRequest, ClassInterface } from "../ir-infer/contract.js";
@@ -127,7 +127,7 @@ export const classInterfaceOf: ClassInterfaceOf = (deps, request, unit, origin) 
     const setup = admit(1, 1);
     if (setup !== null) return stopped(setup);
     const retained: { unavailable: UnavailableInterface | null } = { unavailable: null };
-    const matched = checkedClassInterfaceSourcesOf<UnitResult<ClassInterface>>(owner, {
+    const matched = checkedInterfaceHeritageSourcesOf<UnitResult<ClassInterface>>(owner, {
       admit: () => {
         const cut = admit();
         return cut === null ? null : stopped(cut);

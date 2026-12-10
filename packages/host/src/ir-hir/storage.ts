@@ -1,5 +1,5 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
-  CheckedClassBaseSourceOf, CheckedClassInterfaceSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
+  CheckedClassBaseSourceOf, CheckedInterfaceHeritageSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, CheckedOptionalGuardOf, CheckedNativeArgumentStorageOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
@@ -1120,8 +1120,8 @@ function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, defi
 type CheckedHeritageClause = Extract<HirNode, { readonly kind: "HeritageClause" }>;
 type CheckedHeritageOperand = Extract<HirNode, { readonly kind: "ExpressionWithTypeArguments" }>;
 
-function walkClassHeritage<Stop extends object>(
-  owner: Parameters<CheckedClassBaseSourceOf>[0], role: "ExtendsKeyword" | "ImplementsKeyword",
+function walkNominalHeritage<Stop extends object>(
+  owner: Parameters<CheckedInterfaceHeritageSourcesOf>[0], role: "ExtendsKeyword" | "ImplementsKeyword",
   admit: () => Stop | null, visit: (clause: CheckedHeritageClause, operand: CheckedHeritageOperand) => Stop | null,
 ): Stop | "clause" | "multiplicity" | "operand" | null {
   const header = admit();
@@ -1137,7 +1137,7 @@ function walkClassHeritage<Stop extends object>(
     if (clause.token !== role) continue;
     if (seen) return "multiplicity";
     const types = clause.types.nodes;
-    if (role === "ExtendsKeyword" ? types.length !== 1 : types.length === 0) return "multiplicity";
+    if (role === "ExtendsKeyword" && owner.kind !== "InterfaceDeclaration" ? types.length !== 1 : types.length === 0) return "multiplicity";
     for (let index = 0; index < types.length; index += 1) {
       const slot = admit();
       if (slot !== null) return slot;
@@ -1155,7 +1155,7 @@ function walkClassHeritage<Stop extends object>(
 export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = (owner, read) => {
   let base: CheckedHeritageClause | null = null;
   let operand: CheckedHeritageOperand | null = null;
-  const result = walkClassHeritage(owner, "ExtendsKeyword", read.admit, (clause, selected) => {
+  const result = walkNominalHeritage(owner, "ExtendsKeyword", read.admit, (clause, selected) => {
     const stopped = read.check(selected);
     if (stopped !== null) return stopped;
     base = clause;
@@ -1167,8 +1167,8 @@ export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = (owner, read) 
   return base === null || operand === null ? read.root() : read.base(base, operand);
 };
 
-export const checkedClassInterfaceSourcesOf: CheckedClassInterfaceSourcesOf = (owner, read) => {
-  const result = walkClassHeritage(owner, "ImplementsKeyword", read.admit, read.visit);
+export const checkedInterfaceHeritageSourcesOf: CheckedInterfaceHeritageSourcesOf = (owner, read) => {
+  const result = walkNominalHeritage(owner, owner.kind === "InterfaceDeclaration" ? "ExtendsKeyword" : "ImplementsKeyword", read.admit, read.visit);
   return typeof result !== "string" ? result : read.invalid(result === "multiplicity" ? "interfaces" : result);
 };
 
@@ -1189,7 +1189,7 @@ export function checkedDirectBase(
 export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacementOf = (field, owner, container, definition, read) => {
   if (!verifyParameterProperty(field, definition, read, (parent, node) => parent === owner && node === container.id)) return null;
   let placement: CheckedHeritageOperand | "entry" = "entry";
-  const stop = walkClassHeritage(container, "ExtendsKeyword", () => read.admit(1, 0) ? null : read, (_clause, operand) => {
+  const stop = walkNominalHeritage(container, "ExtendsKeyword", () => read.admit(1, 0) ? null : read, (_clause, operand) => {
     placement = operand;
     return null;
   });

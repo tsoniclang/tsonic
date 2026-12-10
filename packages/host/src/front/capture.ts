@@ -4342,7 +4342,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
       const target = scope.shape.getTypeReferenceTarget(info.receiver.type) ?? info.receiver.type;
       const declarations = nativeInterfaceDeclarations(scope, target);
       if (declarations === null) return null;
-      if (declarations?.length === 1 && declarations[0] === owner) {
+      if (declarations?.length === 1) {
         const application = nativeInterfaceApplication(scope, info.receiver.type);
         if (application === null || retainInterfaceDescription(scope, application) === null) return null;
       }

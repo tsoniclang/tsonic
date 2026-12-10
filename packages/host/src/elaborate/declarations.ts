@@ -4,7 +4,7 @@ import { tyId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { iterateChildrenOfSyntax, readCallableTypeSignature } from "../ir-hir/index.js";
 import type { BindingVector, Signature, SignatureParameter, TypeInterner, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, internType, internTypeGraph, literalTypeValuesEqual, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, internTypeGraph, literalTypeValuesEqual, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { DeclarationNameExpression, TypedName, TypedPhase } from "../ir-tir/contract.js";
 import type { ElaborateDeps } from "./contract.js";
 import { throwInvariant } from "../diag/index.js";
@@ -605,47 +605,11 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
     if (parameter.defaultType !== null) roots.push(parameter.defaultType);
   }
   const heritage: TyId[] = [];
-  const vector: Hir.HeritageClause<TypedPhase>[] = [];
-  const build: ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[] = [];
-  for (let position = 0; position < (clauses?.nodes.length ?? 0); position += 1) {
-    const paid = admit(1, 5);
-    if (paid !== null) return paid;
-    const clause = clauses?.nodes[position];
-    if (clause === undefined) return fail("A class must retain its actual authored heritage slots.");
-    const types: TyId[] = [];
-    const items: ((projection: DeclarationProjection) => Hir.ExpressionWithTypeArguments<TypedPhase>)[] = [];
-    for (let index = 0; index < clause.types.nodes.length; index += 1) {
-      const keep = admit(1, 5);
-      if (keep !== null) return keep;
-      const operand = clause.types.nodes[index];
-      if (operand?.tsonic.role !== "heritage")
-        return fail("A class heritage clause requires its actual named checked instance operand.");
-      if (operand.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, operand.tsonic.type);
-      if (operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
-        || operand.expression.tsonic.role !== "type-name")
-        return fail("A class heritage clause requires its actual named checked instance operand.");
-      const { type: { value: type }, declarations: { value: definitions } } = operand.tsonic;
-      const expression = typeNameIdentifier(operand.expression, type);
-      const arguments_ = operand.typeArguments;
-      if (arguments_ !== null) for (let argument = 0; argument < arguments_.nodes.length; argument += 1) {
-        const read = admit(1, 1);
-        if (read !== null) return read;
-        const annotation = arguments_.nodes[argument];
-        if (annotation === undefined) return fail("A heritage clause must retain its actual authored type arguments.");
-        roots.push(annotation);
-      }
-      types.push(type);
-      heritage.push(type);
-      if (clause.token === "ExtendsKeyword") onBase(type);
-      items.push(projection => ({ ...operand, expression,
-        typeArguments: arguments_ === null ? null : { ...arguments_, nodes: arguments_.nodes.map(projection.typeOf) },
-        tsonic: { role: "heritage", type, bindings, declarations: definitions } }));
-    }
-    build.push(projection => ({ ...clause, types: { ...clause.types, nodes: items.map(item => item(projection)) }, tsonic: { types } }));
-  }
+  const build = prepareHeritage(deps, clauses, bindings, { roots, heritage, onBase }, admit);
+  if (build.kind === "refused") return build;
   const annotations = projectDeclaration(deps, roots);
   if (annotations.kind === "refused") return annotations;
-  for (const clause of build) vector.push(clause(annotations.value));
+  const vector = build.value.map(clause => clause(annotations.value));
   const nominal = deps.nominalOf(checked.definition);
   if (nominal?.kind !== "declared" || !nominal.facets.includes("instance") || !nominal.facets.includes("value"))
     return fail("A class requires its actual checked instance and value facets.");
@@ -676,6 +640,52 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
   } };
 }
 
+function prepareHeritage<State>(deps: ElaborateDeps<State>, clauses: Hir.NodeList<Hir.HeritageClause<Checked>> | null, bindings: BindingVector,
+  classHeader: { readonly roots: Hir.TypeNode<Checked>[]; readonly heritage: TyId[]; readonly onBase: (type: TyId) => void } | null,
+  admit: (work: number, records?: number) => Extract<Result<never>, { readonly kind: "refused" }> | null):
+  Result<readonly ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[]> {
+  const build: ((projection: DeclarationProjection) => Hir.HeritageClause<TypedPhase>)[] = [];
+  for (let position = 0; position < (clauses?.nodes.length ?? 0); position += 1) {
+    const paid = admit(1, 5);
+    if (paid !== null) return paid;
+    const clause = clauses?.nodes[position];
+    if (clause === undefined) return fail("A class must retain its actual authored heritage slots.");
+    const types: TyId[] = [];
+    const items: ((projection: DeclarationProjection) => Hir.ExpressionWithTypeArguments<TypedPhase>)[] = [];
+    for (let index = 0; index < clause.types.nodes.length; index += 1) {
+      const keep = admit(1, 5);
+      if (keep !== null) return keep;
+      const operand = clause.types.nodes[index];
+      if (operand?.tsonic.role !== "heritage")
+        return fail("A class heritage clause requires its actual named checked instance operand.");
+      if (operand.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, operand.tsonic.type);
+      if (operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
+        || operand.expression.tsonic.role !== "type-name")
+        return fail("A class heritage clause requires its actual named checked instance operand.");
+      const { type: { value: type }, declarations: { value: definitions } } = operand.tsonic;
+      const expression = typeNameIdentifier(operand.expression, type);
+      const arguments_ = operand.typeArguments;
+      if (arguments_ !== null) for (let argument = 0; argument < arguments_.nodes.length; argument += 1) {
+        const read = admit(1, 1);
+        if (read !== null) return read;
+        const annotation = arguments_.nodes[argument];
+        if (annotation === undefined) return fail("A heritage clause must retain its actual authored type arguments.");
+        classHeader?.roots.push(annotation);
+      }
+      types.push(type);
+      if (classHeader !== null) {
+        classHeader.heritage.push(type);
+        if (clause.token === "ExtendsKeyword") classHeader.onBase(type);
+      }
+      items.push(projection => ({ ...operand, expression,
+        typeArguments: arguments_ === null ? null : { ...arguments_, nodes: arguments_.nodes.map(projection.typeOf) },
+        tsonic: { role: "heritage", type, bindings, declarations: definitions } }));
+    }
+    build.push(projection => ({ ...clause, types: { ...clause.types, nodes: items.map(item => item(projection)) }, tsonic: { types } }));
+  }
+  return { kind: "ok", diagnostics: [], value: build };
+}
+
 export function classBodylessMember<State>(deps: ElaborateDeps<State>, node: ClassCallable | Hir.IndexSignatureDeclaration<Checked>):
   Result<Hir.ClassElement<TypedPhase>> {
   if (node.kind !== "IndexSignature" && (node.body !== null || node.asteriskToken !== null))
@@ -693,15 +703,31 @@ export function classBodylessMember<State>(deps: ElaborateDeps<State>, node: Cla
 }
 
 export function declarationInterface<State>(deps: ElaborateDeps<State>, node: Hir.InterfaceDeclaration<Checked>): Result<Hir.InterfaceDeclaration<TypedPhase>> {
-  if (node.heritageClauses !== null) return fail("Interface heritage requires its actual selected declared type projection.");
   const projected = projectDeclaration(deps, [node]);
   if (projected.kind === "refused") return projected;
   const instance = interfaceInstance(deps, node);
   if (instance.kind === "refused") return instance;
   const checked = node.tsonic;
+  let heritageClauses: Hir.NodeList<Hir.HeritageClause<TypedPhase>> | null = null;
+  const clauses = node.heritageClauses;
+  if (clauses !== null) {
+    const admit = (work: number, records = 0) => {
+      const stop = admitTypePublicationStep(deps.typeWork, work, records);
+      return stop === null ? null : refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborate", key: checked.definition });
+    };
+    const start = admit(2 + checked.definition.length, 3);
+    if (start !== null) return start;
+    const scope = deps.bindingScopeOf(checked.definition);
+    const slots = scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length;
+    const retain = admit(1 + slots, 5 + slots);
+    if (retain !== null) return retain;
+    const build = prepareHeritage(deps, clauses, rigidBindings(scope), null, admit);
+    if (build.kind === "refused") return build;
+    heritageClauses = { loc: clauses.loc, nodes: build.value.map(clause => clause(projected.value)) };
+  }
   const read: TypeReader = annotation => annotation === null ? null : projected.value.typeOf(annotation);
   return { kind: "ok", diagnostics: [], value: { ...node, name: declarationName(node.name, null), modifiers: declarationModifiers(node.modifiers),
-    typeParameters: typeParameters(node.typeParameters, read), heritageClauses: null,
+    typeParameters: typeParameters(node.typeParameters, read), heritageClauses,
     members: { ...node.members, nodes: node.members.nodes.map(projected.value.memberOf) },
     tsonic: { definition: checked.definition, parameters: checked.parameters, type: instance.value, members: checked.members } } };
 }

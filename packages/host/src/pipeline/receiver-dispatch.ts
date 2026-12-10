@@ -9,7 +9,7 @@ import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDi
 import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BindingScope, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
 import { memberImplementation, methodBindings } from "./class-member-slot.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
@@ -385,6 +385,20 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
   };
   const start = read();
   if (start !== null) return start;
+  const appliedCandidate = (bindings: BindingVector): DataflowResult<BindingVector> => {
+    const setup = chargeResultEntries(account, 4);
+    if (setup !== null) return setup;
+    const applied = projectBindingValues(source.types, { types: [], signatures: [], bindings: [bindings] },
+      body.lexicalBindings, deps.queries.typeExpansion, { work: read, retain: count => chargeResultEntries(account, count) });
+    if (applied.kind !== "complete") {
+      if (applied.kind !== "resource-limit" || applied.dimension === "work" || applied.dimension === "state"
+        || applied.dimension === "result-entries") return applied;
+      return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: applied.dimension,
+        maximum: applied.maximum, site: { kind: "source", origin: call.origin }, unit: { request: deps.unit, position: { kind: "result" } } })] };
+    }
+    const result = applied.value.bindings[0];
+    return result == null ? unproved() : { kind: "complete", value: result };
+  };
   const { body: caller, node: occurrence } = at;
   const callRead = read(caller.length);
   if (callRead !== null) return callRead;
@@ -496,8 +510,20 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       if (lookup !== null) return lookup;
       const incoming = body.locals[typedLocal.local.local];
       const slot = inventory.members[memberIndex];
-      if (incoming?.role !== "parameter" || incoming.storage !== carrier || self.type !== carrier || methodSource === null
+      if (incoming?.role !== "parameter" || incoming.storage !== carrier || methodSource === null
         || slot?.kind !== "method" || slot.optional) return unproved();
+      const candidateRead = read(4 + owner.length);
+      if (candidateRead !== null) return candidateRead;
+      const selected = candidate.bindings;
+      if (selected.kind !== "available") return unproved();
+      let selectedSelf = selected.value.selfBindings.at(-1);
+      if (selectedSelf?.kind !== "bound" || selectedSelf.owner !== owner) return unproved();
+      if (selectedSelf.type !== self.type) {
+        const applied = appliedCandidate(selected.value);
+        if (applied.kind !== "complete") return applied;
+        selectedSelf = applied.value.selfBindings.at(-1);
+        if (selectedSelf?.kind !== "bound" || selectedSelf.owner !== owner || selectedSelf.type !== self.type) return unproved();
+      }
       let selectedOrigin = false;
       for (let position = 0; position < slot.readOrigins.length; position += 1) {
         const paid = read();
@@ -586,18 +612,9 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
               if (bindingVectorKey(actual) !== implementationKey) return unproved();
             }
           } else {
-            const setup = chargeResultEntries(account, 4);
-            if (setup !== null) return setup;
-            const applied = projectBindingValues(source.types, { types: [], signatures: [], bindings: [boundCandidate] },
-              body.lexicalBindings, deps.queries.typeExpansion, { work: read, retain: count => chargeResultEntries(account, count) });
-            if (applied.kind !== "complete") {
-              if (applied.kind !== "resource-limit" || applied.dimension === "work" || applied.dimension === "state"
-                || applied.dimension === "result-entries") return applied;
-              return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: applied.dimension,
-                maximum: applied.maximum, site: { kind: "source", origin: call.origin }, unit: { request: deps.unit, position: { kind: "result" } } })] };
-            }
-            const bindings = applied.value.bindings[0];
-            if (bindings == null) return unproved();
+            const applied = appliedCandidate(boundCandidate);
+            if (applied.kind !== "complete") return applied;
+            const bindings = applied.value;
             const paid = admitBindingIdentity(bindings, account);
             if (paid !== null) return paid;
             if (bindingVectorKey(bindings) !== implementationKey) return unproved();

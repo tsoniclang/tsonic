@@ -8,7 +8,7 @@ import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, Ch
   DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedClassQualifier, CheckedPhase, CheckedStaticFamilyQualifier, Expression, HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
-import { checkedClassQualifierOf, checkedMemberKeyOf } from "../ir-hir/index.js";
+import { checkedClassQualifierOf, checkedInterfaceHeritageSourcesOf, checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { AccessorQualification, AccessorQualificationDeps, DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, NativePropertySource, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
@@ -351,6 +351,64 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
       ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
+function inheritedPropertyInstance<Marker>(input: AccessorQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
+  unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>):
+  Result<Extract<TypeTerm, { kind: "declared" }> | { kind: "protected"; marker: Marker }> {
+  const deps = input.declarations;
+  const setup = admit(1, 3);
+  if (setup !== null) return stopped(setup);
+  const pending = [receiver];
+  const seen = new Set<TyId>();
+  let denied: { kind: "protected"; marker: Marker } | null = null;
+  for (let offset = 0; offset < pending.length; offset++) {
+    const take = admit(3);
+    if (take !== null) return stopped(take);
+    const applied = pending[offset];
+    if (applied === undefined || seen.has(applied)) continue;
+    const type = readType(deps.types, applied);
+    if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null) continue;
+    const lookup = admit(2 + type.definition.length, 1);
+    if (lookup !== null) return stopped(lookup);
+    seen.add(applied);
+    if (type.definition === declaring) return ready(type);
+    const marker = input.protectionOf(type.definition);
+    if (marker !== null) {
+      if (denied === null) {
+        const keep = admit(1, 1);
+        if (keep !== null) return stopped(keep);
+        denied = { kind: "protected", marker };
+      }
+      continue;
+    }
+    const source = input.declarationSourceOf(type.definition);
+    const owner = source === null ? null : input.nodeOf(source);
+    if (owner?.kind !== "InterfaceDeclaration" || owner.tsonic.definition !== type.definition
+      || owner.tsonic.parameters.length !== type.arguments.length) continue;
+    const retain = admit(1, 5);
+    if (retain !== null) return stopped(retain);
+    const lexical = classReceiverBindings(deps, receiver, type, index => owner.tsonic.parameters[index]?.declaration, owner.origin, unit);
+    if (lexical.kind === "refused") return lexical;
+    const issues = checkedInterfaceHeritageSourcesOf<Extract<Result<never>, { kind: "refused" }> | TypePublicationStop>(owner, {
+      admit, invalid: () => { throw new TypeError("decls: inherited access requires the checked interface's extends operands"); },
+      visit(_clause, operand) {
+        const phase = operand.tsonic;
+        if (phase.role !== "heritage" || phase.type.kind !== "available") return null;
+        const copy = admit(2, 2);
+        if (copy !== null) return copy;
+        const base = finishTypeTransform(deps, substitute(deps.types, [phase.type.value], lexical.value, deps.typeExpansion, deps.typeWork), operand.origin, unit);
+        if (base.kind === "refused") return base;
+        const parent = base.value[0];
+        if (parent === undefined) throw new TypeError("decls: an applied interface base requires its selected instance");
+        pending.push(parent);
+        return null;
+      },
+    });
+    if (issues !== null) return issues.kind === "refused" ? issues : stopped(issues);
+  }
+  if (denied !== null) return ready(denied);
+  throw new TypeError("decls: the selected property is not declared by the receiver or its applied base interfaces");
+}
+
 function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest,
   unit: UnitRequest, definition: DefId, property: NativePropertySource, operand: Expression<CheckedPhase> | null,
   family: CheckedStaticFamilyQualifier | null, admit: AccessorAdmission,
@@ -380,22 +438,29 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
   } else {
     if (carrier.kind !== "declared" || carrier.extent !== null || family !== null)
       throw new TypeError("decls: a native accessor requires its actual nominal carrier");
-    const ownerRead = admit(2 + carrier.definition.length);
-    if (ownerRead !== null) return stopped(ownerRead);
     const { node } = property;
-    const reference = input.declarationSourceOf(carrier.definition);
+    let declaring = carrier;
+    if (node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
+      const found = inheritedPropertyInstance(input, selection.receiver, node.tsonic.parent, unit, admit, stopped);
+      if (found.kind === "refused") return found;
+      if (found.value.kind === "protected") return ready(found.value);
+      declaring = found.value;
+    }
+    const ownerRead = admit(2 + declaring.definition.length);
+    if (ownerRead !== null) return stopped(ownerRead);
+    const reference = input.declarationSourceOf(declaring.definition);
     const owner = reference === null ? null : input.nodeOf(reference);
-    if (carrier.facet !== "instance" || node.tsonic.parent !== carrier.definition
+    if (declaring.facet !== "instance" || node.tsonic.parent !== declaring.definition
       || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
       || (node.kind === "PropertySignature") !== (owner.kind === "InterfaceDeclaration") || owner.id !== node.parent
-      || owner.tsonic.definition !== carrier.definition)
+      || owner.tsonic.definition !== declaring.definition)
       throw new TypeError("decls: a native instance property requires its actual declaring nominal application");
     const reserve = admit(1, 5);
     if (reserve !== null) return stopped(reserve);
     const parameters = owner.tsonic.parameters;
-    if (parameters.length !== carrier.arguments.length)
+    if (parameters.length !== declaring.arguments.length)
       throw new TypeError("decls: a native instance property must retain its ordered declaring parameters");
-    const supplied = classReceiverBindings(deps, selection.receiver, carrier, position => parameters[position]?.declaration, node.origin, unit);
+    const supplied = classReceiverBindings(deps, selection.receiver, declaring, position => parameters[position]?.declaration, node.origin, unit);
     if (supplied.kind === "refused") return supplied;
     bindings = supplied.value;
   }

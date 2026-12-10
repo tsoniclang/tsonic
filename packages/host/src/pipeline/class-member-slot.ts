@@ -4,7 +4,7 @@ import type { UnitRequest } from "../diag/contract.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { admitBindingIdentity } from "../ir-facts/index.js";
 import type { CheckedPhase, ClassDeclaration, ClassExpression, HirCallableEndpoint } from "../ir-hir/contract.js";
-import { checkedClassInterfaceSourcesOf } from "../ir-hir/index.js";
+import { checkedInterfaceHeritageSourcesOf } from "../ir-hir/index.js";
 import type { ClassHeritage, ClassHeritageRequest } from "../ir-infer/contract.js";
 import type { TirBody, TirClassConstruction } from "../ir-tir/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, MemberInventoryEntry, ReachedClass, Signature, TypeBinding } from "../ir-types/contract.js";
@@ -136,7 +136,7 @@ export function classInterfaceEntries(source: SourceBarrier, sources: CheckedSou
       const klass = at === null ? null : sources.nodeOf(at);
       if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression")
         return invalid("The implemented interface clause belongs to its original declaring class.");
-      const scan = checkedClassInterfaceSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
+      const scan = checkedInterfaceHeritageSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
         visit(_clause, operand) {
           const field = admit(2);
           if (field !== null) return field;

@@ -12,7 +12,7 @@ import { prepareSyntaxArgumentList as argumentList } from "./control-slots.js";
 import type { CheckedResultLiteralOf, CheckedUnsafeScopeOf, CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
 import type { PrepareSyntaxCopy } from "./contract.js";
 import { prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
-import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassInterfaceSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedInterfaceHeritageSourcesOf, CheckedClassMemberTemplateOf, CheckedClassQualifierOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassQualifierOf as classQualifier, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import type { CheckedInterfacePropertyAccess, CheckedOrdinaryInstanceField, CheckedOptionalGuardOf, CheckedReferenceClass } from "./contract.js";
@@ -36,7 +36,7 @@ import type { CheckedNativeArgumentStorageOf } from "./contract.js";
 import { checkedNativeArgumentStorageOf as nativeArgumentStorage } from "./storage.js";
 import type { CheckedFieldKeyOf, CheckedMemberKeyOf } from "./contract.js";
 import type { CheckedInterfaceFormalOf, SameCheckedMemberTarget } from "./contract.js";
-import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedClassInterfaceSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
+import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedInterfaceHeritageSourcesOf as classInterfaceSources, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedInterfaceFormalOf as interfaceFormal, checkedIterationOwnerOf as iterationOwner, checkedMemberKeyOf as memberKey,
   checkedMemberStorageOf as memberStorage, checkedOptionalGuardOf as optionalGuard, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
@@ -73,7 +73,7 @@ export const readWriteRootStorageOf: ReadWriteRootStorageOf = readWriteStorage;
 export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage;
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticField;
 export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = classBaseSource;
-export const checkedClassInterfaceSourcesOf: CheckedClassInterfaceSourcesOf = classInterfaceSources;
+export const checkedInterfaceHeritageSourcesOf: CheckedInterfaceHeritageSourcesOf = classInterfaceSources;
 export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = interfaceFormal;
 export const checkedUnsafeScopeOf: CheckedUnsafeScopeOf = unsafeScope;
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = classCallQualifier;
