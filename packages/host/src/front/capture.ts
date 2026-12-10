@@ -2405,13 +2405,9 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
         if (scope.meter.refusal !== null) return null;
         if (atSlot?.type !== before.type || atSlot.causes.length !== 0)
           throw new TypeError("front: an optional tuple slot requires its own checked type");
-        if (!admit(scope, "edges")) return null;
-        const parts = undefinedUnionArms(scope, before.type);
+        nestedUse = optionalParameterArm(scope, before.type, operand, authored.type);
         if (scope.meter.refusal !== null) return null;
-        if (parts?.value === authored.type) {
-          if (!admit(scope, "facts")) return null;
-          nestedUse = { kind: "union-arm", type: authored.type, source: operand };
-        } else {
+        if (nestedUse === null) {
           nestedUse = authoredCompoundArms(scope, before.type, operand, "optional", () => scope.shape.getUnionOrIntersectionTypes(before.type));
           if (scope.meter.refusal !== null) return null;
           if (nestedUse === null && !scope.shape.isBooleanLike(authored.type))
@@ -2528,6 +2524,11 @@ function undefinedUnionArms(scope: CaptureScope, type: Type, reference?: Type):
     }
   }
   return value === undefined || absent === undefined || !matchedReference ? undefined : { value, valueIndex, absent };
+}
+
+function optionalParameterArm(scope: CaptureScope, type: Type, syntax: Node, present: Type): UnionArmUse | null {
+  if (!admit(scope, "edges") || undefinedUnionArms(scope, type)?.value !== present || !admit(scope, "facts")) return null;
+  return { kind: "union-arm", type: present, source: syntax };
 }
 
 function authoredCompoundArms(scope: CaptureScope, type: Type, syntax: Node, role: "direct" | "optional" | "rest",
@@ -6603,7 +6604,22 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
       draft.signature.parameters[index] === symbol ? authoredCompoundArms(scope, formalType, originalUse, providerAnnotation === undefined ? role : "direct",
         () => scope.shape.getUnionOrIntersectionTypes(formalType)) : null;
     if (scope.meter.refusal !== null) return;
-    let use: FormalUse | AuthoredFormalArms | AppliedRestTupleUnion | undefined = draft.use?.formals?.get(index) ?? authoredArms ?? undefined;
+    let use: FormalUse | UnionArmUse | AuthoredFormalArms | AppliedRestTupleUnion | undefined = draft.use?.formals?.get(index) ?? authoredArms ?? undefined;
+    const optionalAnnotation = scope.sourcePrimitiveFacts && use === undefined && role === "optional" && providerAnnotation === undefined && parameterReference !== null &&
+      parameterSyntax?.Initializer === undefined ? parameterSyntax?.Type : undefined;
+    const annotationKind = scope.checked.ast.kindName(optionalAnnotation);
+    if (optionalAnnotation !== undefined && parameterSyntax !== undefined && (primitiveAnnotationKind(annotationKind)
+      || annotationKind === "KindParenthesizedType" || annotationKind === "KindIndexedAccessType") && scope.shape.isUnion(formalType)) {
+      if (!admit(scope, "edges")) return;
+      const atSlot = sourceType(scope, { kind: "expression", node: parameterSyntax });
+      if (scope.meter.refusal !== null) return;
+      if (atSlot?.type === formalType && atSlot.causes.length === 0) {
+        const written = sourceType(scope, { kind: "annotation", node: optionalAnnotation });
+        if (written !== undefined && written.causes.length === 0)
+          use = optionalParameterArm(scope, formalType, optionalAnnotation, written.type) ?? undefined;
+        if (scope.meter.refusal !== null) return;
+      }
+    }
     if (use === undefined && role === "rest" && draft.target !== null && scope.shape.isUnion(parameter.type)) {
       const acquired = scope.shape.acquireCompletedRestTupleUnion(draft.signature, index, parameter.type, nativeCaptureAdmission(scope));
       if (acquired.kind === "refused") {

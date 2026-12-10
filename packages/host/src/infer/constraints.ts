@@ -1838,6 +1838,15 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       }
       const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;
+      if (captured.value.kind === "call" && captured.value.valueOperand === node.expression.id && endpoints.api.body === null) {
+        if (formal.declaration === null) return notInferredYet(PORT, "the selected callable value's parameter source", source.origin);
+        const parameter = deps.itemOf(formal.declaration);
+        if (parameter.kind !== "Parameter" || parameter.tsonic.declaration.kind !== "definition"
+          || parameter.tsonic.declaration.definition !== formal.declaration)
+          return callerDefect(PORT, "a callable value's argument conversion requires its selected parameter declaration");
+        flow(walk, source, argument.type, formal.type, "argument", { kind: "item", value: { owner: formal.declaration, node: parameter.id } });
+        continue;
+      }
       declaredSignature ??= readSignature(walk.generation.deps.types, endpoints.api.signature);
       const declared = declaredSignature.parameters[index];
       if (formal.declaration === null || declaredSignature.kind !== "call" || declaredSignature.declaration !== endpoints.api.declaration

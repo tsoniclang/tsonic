@@ -212,7 +212,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   signature: Signature, original: Signature, advertised: Signature, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null,
   source: Pick<CandidateSource, "referenceArgument" | "nativeArgumentStorage">, work: RuleWork,
-  transport: "inferred" | "selected" | "constructor", nativeOmission = false): ArgumentSteps<readonly ParameterMapping[]> {
+  transport: "inferred" | "selected" | "constructor", omission: "source" | "provider" | "callable-value"): ArgumentSteps<readonly ParameterMapping[]> {
   const split = advertised !== signature;
   if (split) {
     const read = admitTypePublicationStep(work.typeWork);
@@ -292,12 +292,14 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     const next = supplied.next();
     if (next.done) {
       if (byReference) return noApplicableArgument(origin, "A native by-reference parameter requires a supplied storage operand.");
-      if (!parameter.acceptsOmission || endpoint.body === null && (!nativeOmission || parameter.kind !== "optional" || parameter.initializer !== null))
+      if (!parameter.acceptsOmission || endpoint.body === null && (omission === "source" || parameter.kind !== "optional" || parameter.initializer !== null))
         return notDecidedYet("the actual selected omission capability of a fixed formal", origin);
-      const declared = original.parameters[index];
-      if (declared?.declaration !== parameter.declaration || declared.kind !== parameter.kind
-        || declared.acceptsOmission !== parameter.acceptsOmission || declared.initializer !== parameter.initializer)
-        return callerDefect("an omitted formal must retain its original declaration and initializer", origin);
+      if (omission !== "callable-value") {
+        const declared = original.parameters[index];
+        if (declared?.declaration !== parameter.declaration || declared.kind !== parameter.kind
+          || declared.acceptsOmission !== parameter.acceptsOmission || declared.initializer !== parameter.initializer)
+          return callerDefect("an omitted formal must retain its original declaration and initializer", origin);
+      }
       if (parameter.kind === "default" && parameter.initializer !== null) {
         const retained = retainTransport();
         if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
@@ -305,7 +307,7 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
         continue;
       }
       if (parameter.kind === "optional" && parameter.initializer === null) {
-        if (endpoint.body === null) {
+        if (endpoint.body === null && omission === "provider") {
           const retained = retainTransport();
           if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
           parameters.push({ kind: "native-default", parameter: index, type: parameter.type });
@@ -478,7 +480,8 @@ function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedC
   authored: boolean, contextOf: () => Result<RuleContext>, nativeOmission = false): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
   const { candidate, signature, original, advertised } = ready;
   const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
-    checkedArguments, source, work, authored || input.receiver !== null ? "selected" : "inferred", nativeOmission);
+    checkedArguments, source, work, authored || input.receiver !== null ? "selected" : "inferred",
+    input.kind === "value-call" && candidate.api.body === null ? "callable-value" : nativeOmission ? "provider" : "source");
   if (parameters.kind === "refused") return parameters;
   const wider = advertised !== signature;
   if (wider) {
@@ -972,7 +975,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           const operands = admitTypePublicationStep(input.typeWork, 1, target.kind === "native" ? 0 : 1);
           if (operands !== null) return refuseTypeConstruction(input.typeWork, operands, origin, input.unit);
           const parameters = yield* mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
-            occurrence, origin, application.arguments, input, input, "constructor", target.kind === "native");
+            occurrence, origin, application.arguments, input, input, "constructor", target.kind === "native" ? "provider" : "source");
           if (parameters.kind === "refused") return parameters;
           if (target.kind === "native") {
             if (!allocation || target.endpoint.role !== "api-signature" || target.endpoint.body !== null

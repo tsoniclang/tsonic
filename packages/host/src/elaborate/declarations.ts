@@ -273,8 +273,7 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
         if (selected.kind === "resource-stop")
           return refuseTypeConstruction(deps.typeWork, selected.stop, node.origin, { query: "elaborate", key: owner });
         const signature = selected.signature;
-        if (signature === null || signature.id !== endpoint.signature || signature.receiver !== null
-          || signature.parameters.length !== node.parameters.nodes.length)
+        if (signature === null || signature.id !== endpoint.signature)
           return fail("A callable type requires its own checked signature, formal inventory and receiver.");
         result = { ...node, modifiers: declarationModifiers(node.modifiers), typeParameters: typeParameters(node.typeParameters, read),
           parameters: bodylessParameters(node.parameters, owner, [signature], read),
@@ -403,28 +402,37 @@ function accessorBoundary(node: Hir.GetAccessorDeclaration<Checked> | Hir.SetAcc
     return fail("A declaration accessor retains its actual nonexecuting body boundary.");
 }
 
-function formal(node: Hir.ParameterDeclaration<Checked>, owner: DefId, parameter: SignatureParameter, read: TypeReader): Hir.ParameterDeclaration<TypedPhase> {
+function formal(node: Hir.ParameterDeclaration<Checked>, owner: DefId, slot: SignatureParameter | TyId, read: TypeReader): Hir.ParameterDeclaration<TypedPhase> {
   const checked = node.tsonic;
   if (checked.parent !== owner || checked.declaration.kind !== "definition" || checked.declaredType.kind !== "available"
     || checked.declaredType.value === null || checked.initializer !== null || node.initializer !== null
-    || node.name.kind !== "Identifier" || parameter.declaration !== checked.declaration.definition || parameter.initializer !== null)
+    || node.name.kind !== "Identifier" || (typeof slot === "number" ? checked.declaredType.value !== slot || node.name.text !== "this"
+      : slot.declaration !== checked.declaration.definition || slot.initializer !== null))
     return fail("A bodyless formal requires its genuine checked definition and selected signature slot, without an execution local.");
+  const storage = typeof slot === "number" ? slot : slot.type;
   return { ...node, modifiers: declarationModifiers(node.modifiers),
     dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
     questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
-    name: declarationName(node.name, parameter.type), type: read(node.type), initializer: { kind: "none" },
-    tsonic: { declaration: checked.declaration.definition, local: null, storage: parameter.type, passing: parameter.passing,
-      initializer: null, role: parameter.kind } };
+    name: declarationName(node.name, storage), type: read(node.type), initializer: { kind: "none" },
+    tsonic: { declaration: checked.declaration.definition, local: null, storage, passing: typeof slot === "number" ? null : slot.passing,
+      initializer: null, role: typeof slot === "number" ? "this" : slot.kind } };
 }
 
 type ClassCallable = Hir.ConstructorDeclaration<Checked> | Hir.MethodDeclaration<Checked>
   | Hir.GetAccessorDeclaration<Checked> | Hir.SetAccessorDeclaration<Checked>;
 
 function bodylessParameters(source: Hir.ParameterList<Checked>, owner: DefId, signatures: readonly Signature[], read: TypeReader): Hir.ParameterList<TypedPhase> {
+  const first = source.nodes[0];
+  const offset = first?.name.kind === "Identifier" && first.name.text === "this" ? 1 : 0;
+  const receiver = signatures[0]?.receiver ?? null;
+  for (const signature of signatures)
+    if ((receiver !== null) !== (offset === 1) || signature.receiver !== receiver || signature.parameters.length !== source.nodes.length - offset)
+      return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
   const parameters = source.nodes.map((parameter, index) => {
+    if (receiver !== null && index === 0) return formal(parameter, owner, receiver, read);
     let selected: SignatureParameter | null = null;
     for (const signature of signatures) {
-      const candidate = signature.parameters[index];
+      const candidate = signature.parameters[index - offset];
       if (candidate === undefined)
         return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
       if (selected !== null && (selected.type !== candidate.type || selected.kind !== candidate.kind
@@ -446,8 +454,7 @@ function bodylessHeader<State>(deps: ElaborateDeps<State>, node: BodylessCallabl
   const signatures = checked.signatures.map(endpoint => {
     const signature = deps.signatureOf(endpoint.signature);
     if (signature.id !== endpoint.signature || endpoint.declaration !== checked.definition || endpoint.body !== null
-      || signature.declaration !== checked.definition || signature.receiver !== null
-      || signature.parameters.length !== node.parameters.nodes.length)
+      || signature.declaration !== checked.definition)
       return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
     return signature;
   });

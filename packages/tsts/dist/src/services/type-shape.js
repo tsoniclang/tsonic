@@ -20,7 +20,7 @@ import { createTypeNormalization } from "./type-normalization.js";
 import { completedAnnotationSource, originalSignatureDeclaration, signatureReturnAnswer } from "../internal/checker/checker/source-type-answers.js";
 import { querySourceType, resolveSourceTypeAnswer } from "./source-type-answer.js";
 import { Background } from "../go/context.js";
-import { Checker_GetApparentType, Checker_GetExpandedParameters, Checker_GetIndexInfosOfType, Checker_GetReturnTypeOfSignature, Checker_GetSignaturesOfType, Checker_GetTypeArguments, Checker_GetWidenedType, Checker_IsArrayLikeType, Checker_RemoveMissingOrUndefinedType, IsTupleType, } from "../internal/checker/exports.js";
+import { Checker_GetApparentType, Checker_GetExpandedParameters, Checker_GetIndexInfosOfType, Checker_GetReturnTypeOfSignature, Checker_GetTypeFromTypeNode, Checker_GetSignaturesOfType, Checker_GetTypeArguments, Checker_GetWidenedType, Checker_IsArrayLikeType, Checker_RemoveMissingOrUndefinedType, IsTupleType, } from "../internal/checker/exports.js";
 import { Checker_getTypeOfSymbol, Checker_getInstantiatedBaseTypes, Checker_resolveStructuredTypeMembers, } from "../internal/checker/checker/symbols.js";
 import { Checker_getBaseTypeOfLiteralType, Checker_getPropertiesOfObjectType, Checker_iteratePropertiesOfUnionOrIntersectionType, Checker_getReducedApparentType, Checker_GetNonNullableType } from "../internal/checker/checker/types.js";
 import { Checker_isOptionalParameter } from "../internal/checker/utilities.js";
@@ -592,9 +592,19 @@ function getTypeSignatureParameterInfos(checker, signature) {
             : unexpandedRest || (parameter.CheckFlags & CheckFlagsRestParameter) !== 0
                 ? "rest"
                 : "required";
-        const typeSource = owner !== undefined && declaration?.Parent === owner && parameterKind === "required"
-            && !tupleExpanded && !unexpandedRest && signature.parameters[index] === parameter && Node_Symbol(declaration) === parameter
-            ? completedAnnotationSource(checker, Node_Type(declaration), type) : undefined;
+        let typeSource;
+        if (parameterKind === "required" && declaration !== undefined) {
+            if (tupleElement?.declaration === declaration && tupleElement.type === type) {
+                admitNativeChecker(checker, "work");
+                const annotation = Node_Type(declaration);
+                if (annotation !== undefined && type !== checker.errorType && Checker_GetTypeFromTypeNode(checker, annotation) === type)
+                    typeSource = annotation;
+            }
+            else if (owner !== undefined && declaration.Parent === owner && !tupleExpanded && !unexpandedRest &&
+                signature.parameters[index] === parameter && Node_Symbol(declaration) === parameter) {
+                typeSource = completedAnnotationSource(checker, Node_Type(declaration), type);
+            }
+        }
         admitNativeChecker(checker, "retained", 2);
         rows.push(Object.freeze({
             sourceSymbol,

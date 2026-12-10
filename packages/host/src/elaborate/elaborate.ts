@@ -115,7 +115,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
 };
 
 function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () => SigId,
-  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: Pick<SelectedCallOperands, "argumentAt">,
+  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null | "indirect", { argumentAt }: Pick<SelectedCallOperands, "argumentAt">,
   origin: Origin, unit: UnitRequest): Result<readonly TirArgument[]> {
   const { signatureOf, typeWork } = deps;
   let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
@@ -173,7 +173,7 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
         operands.push({ kind: "omitted", parameter, value: { kind: "absence" } });
         continue;
       }
-      if (mapping.kind !== "default" || formal.kind !== "default" || mapping.initializer !== formal.initializer)
+      if (activationBindings === "indirect" || mapping.kind !== "default" || formal.kind !== "default" || mapping.initializer !== formal.initializer)
         return callerDefect("an omitted argument retains its actual selected default and callee activation", origin);
       operands.push({ kind: "omitted", parameter, value: { kind: "initializer",
         instance: { body: mapping.initializer, bindings: activationBindings } } });
@@ -204,7 +204,7 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   if (target.kind === "indirect") {
     const reserved = admitTypePublicationStep(deps.typeWork, 1, 2);
     if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
-    const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters, null, operands, origin, unit);
+    const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters, "indirect", operands, origin, unit);
     if (prepared.kind === "refused") return prepared;
     return { kind: "ok", diagnostics: [], value: { kind: "indirect", callee: { decision: application, operand: target.operand,
       ...(target.presence === undefined ? {} : { presence: target.presence }) },
