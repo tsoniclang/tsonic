@@ -261,6 +261,7 @@ export type MirAwaitRoute = "native-promise" | "immediate" | "invocation";
 
 export type MirTerminator = MirSite & (
   | { readonly kind: "goto"; readonly target: BlockId }
+  | { readonly kind: "absence-test"; readonly operand: MirOperand; readonly absent: BlockId; readonly present: BlockId }
   | { readonly kind: "switch"; readonly operand: MirOperand;
       readonly targets: readonly MirSwitchTarget[]; readonly otherwise: BlockId; readonly step: MirStepRef | null }
   | { readonly kind: "check"; readonly place: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }

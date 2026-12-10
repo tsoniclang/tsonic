@@ -373,8 +373,6 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const snapshot = temporary(lowering, read, site);
     if (snapshot === null || !emitStatement(state, { ...site, kind: "assign", place: snapshot,
       value: { kind: "use", operand: { kind: "place", place: field } }, step: null })) return false;
-    const absence = constantOperand(state, read, { kind: "literal", value: { kind: "absence" } });
-    if (absence === null) return false;
     const absent = newBlock(state, site);
     if (absent === null) return false;
     const present = newBlock(state, site);
@@ -384,8 +382,7 @@ function finishObjectPattern(lowering: Lowering, pattern: BindingPattern<TypedPh
     const view = newPlace(state, { kind: "checked", place: snapshot, projection: { kind: "refined" }, tir: site.tir },
       binding.present, site.origin);
     if (view === null) return false;
-    terminate(state, { ...site, kind: "switch", operand: { kind: "place", place: snapshot },
-      targets: [{ constant: absence.constant, target: absent }], otherwise: present, step: null });
+    terminate(state, { ...site, kind: "absence-test", operand: { kind: "place", place: snapshot }, absent, present });
     enterBlock(state, present);
     if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: { kind: "use", operand: { kind: "place", place: view } }, step: null }))
       return false;

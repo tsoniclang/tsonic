@@ -258,7 +258,7 @@ test("selected literal widening preserves exact false and Unicode payloads under
     const target = literal.kind === "boolean" ? T.bool : T.string;
     const source = declareType(`evaluation.literalWidening.${index}`, { kind: "literal", value: literal, base: target });
     const value = literalWidening(`evaluate-literal-widening.${index}`, source, target, literal);
-    const required = literal.kind === "boolean" ? 17 : 15 + 2 * literal.value.length;
+    const required = literal.kind === "boolean" ? 17 : 3;
     for (let maximum = 0; maximum <= required; maximum += 1) {
       const answer = value.start({ ...limits, maximumArithmeticWork: maximum });
       assert.equal(answer.kind, "done");
@@ -2653,7 +2653,7 @@ test("boolean switch selects its literal edge and otherwise without a truthiness
   }
 });
 
-test("coalescing a verified optional value compares only its own absence case and stops before unpaid reads", () => {
+test("a native absence branch reads only its reached successor; literal switch cases retain their own paid comparison", () => {
   for (const [name, primitive, present, work] of [
     ["text", T.string, { kind: "string", value: "" }, 4],
     ["float", T.float64, { kind: "floating", bits: 0x8000000000000000n }, 24],
@@ -2668,21 +2668,37 @@ test("coalescing a verified optional value compares only its own absence case an
         at => ({ type, convertedType: type, conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" },
           role: "short-circuit", selection: { kind: "coalesce", control: at("left"), right: at("right"), disposition: "dynamic" } }))));
     }, [["left", "required", type], ["right", "required", type]]);
-    const dispatch = value.body.blocks.find(row => row.terminator.kind === "switch");
-    const [actualTarget] = dispatch.terminator.targets;
+    const dispatch = value.body.blocks.find(row => row.terminator.kind === "absence-test");
+    const branch = dispatch.terminator;
+    assert.deepEqual(value.body.constants, []);
     const operands = [{ ...present, type }, { kind: "absence", type }];
     const run = (body, deps, args = operands) => product.evaluate(deps, value.entry, body, args, "compile-time", value.unit).value;
-    const changeTargets = (targets, constants = value.body.constants) => ({ ...value.body, constants,
-      blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { ...block.terminator, targets } }) });
+    for (const absent of [true, false]) {
+      const seen = [];
+      const body = { ...value.body, blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { ...branch,
+        get absent() { seen.push("absent"); return branch.absent; }, get present() { seen.push("present"); return branch.present; } } }) };
+      const args = absent ? [operands[1], operands[0]] : operands;
+      const stopped = run(body, { ...value.deps, limits: { ...limits, maximumArithmeticWork: 0 } }, args);
+      assert.equal(stopped.kind, "refused");
+      assert.deepEqual(seen, []);
+      same(run(body, value.deps, args).value, { kind: "value", value: operands[0] }, "the selected reference or native value is preserved");
+      assert.deepEqual(seen, [absent ? "absent" : "present"]);
+    }
+    const constants = [{ id: 0, type, value: { kind: "literal", value: { kind: "absence" } } }];
+    const targets = [{ constant: 0, target: branch.absent }];
+    const [actualTarget] = targets;
+    const changeTargets = (cases, table = constants) => ({ ...value.body, constants: table,
+      blocks: value.body.blocks.map(block => block !== dispatch ? block : { ...block, terminator: { kind: "switch", origin: branch.origin,
+        tir: branch.tir, operand: branch.operand, targets: cases, otherwise: branch.present, step: null } }) });
     const floatingValidation = 4;
     const threshold = name === "float" ? 3 * floatingValidation + 2 : 2;
     for (let maximum = 0; maximum <= work; maximum += 1) {
       const seen = [];
-      const targets = new Proxy(dispatch.terminator.targets, { get: (rows, id) => {
+      const observedTargets = new Proxy(targets, { get: (rows, id) => {
         if (id === "0") seen.push("target");
         return Reflect.get(rows, id);
       } });
-      const constants = new Proxy(value.body.constants, { get: (rows, id) => {
+      const observedConstants = new Proxy(constants, { get: (rows, id) => {
         if (id === String(actualTarget.constant)) seen.push("constant");
         return Reflect.get(rows, id);
       } });
@@ -2690,7 +2706,7 @@ test("coalescing a verified optional value compares only its own absence case an
         if (name !== "float") seen.push(id);
         return value.deps.typeOf(id);
       }, limits: { ...limits, maximumArithmeticWork: maximum } };
-      const answer = run(changeTargets(targets, constants), deps);
+      const answer = run(changeTargets(observedTargets, observedConstants), deps);
       assert.equal(answer.kind, maximum < work ? "refused" : "ok", `${name}/${maximum}`);
       if (name !== "float") assert.deepEqual(seen, maximum < threshold ? [] : ["target", "constant", ...[type, primitive].slice(0, maximum - threshold)]);
       else assert.deepEqual(seen, maximum < threshold ? [] : ["target", "constant"]);
@@ -2698,8 +2714,7 @@ test("coalescing a verified optional value compares only its own absence case an
       else same(answer.value, { kind: "value", value: operands[0] }, "a present native payload never takes the absence edge");
     }
     const failure = /selected native discriminant relation/u;
-    const withConstant = replace => changeTargets(dispatch.terminator.targets,
-      value.body.constants.map(constant => constant.id === actualTarget.constant ? replace(constant) : constant));
+    const withConstant = replace => changeTargets(targets, constants.map(replace));
     const crossed = withConstant(constant => ({ ...constant, type: T.absence }));
     assert.throws(() => run(crossed, value.deps), failure);
     assert.throws(() => run(crossed, value.deps, [operands[1], operands[0]]), failure);
@@ -2708,9 +2723,9 @@ test("coalescing a verified optional value compares only its own absence case an
     assert.throws(() => run(changeTargets(new Array(1)), value.deps), /complete target vector/u);
     if (name === "text") {
       for (const replacement of [{ kind: "optional", value: T.bool }, { kind: "string" }])
-        assert.throws(() => run(value.body, { ...value.deps, typeOf: id => id === type ? replacement : value.deps.typeOf(id) }), failure);
+        assert.throws(() => run(changeTargets(targets), { ...value.deps, typeOf: id => id === type ? replacement : value.deps.typeOf(id) }), failure);
       const rational = { kind: "number", type, value: { numerator: 0n, denominator: 1n, negativeZero: false } };
-      assert.throws(() => run(value.body, value.deps, [rational, operands[1]]), failure);
+      assert.throws(() => run(changeTargets(targets), value.deps, [rational, operands[1]]), failure);
     }
     same(run(value.body, value.deps, [operands[1], operands[0]]).value, { kind: "value", value: operands[0] },
       "only genuine absence takes the selected right operand");

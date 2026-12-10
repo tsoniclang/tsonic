@@ -122,13 +122,12 @@ export async function checkCoalescingAssignment() {
       const snapshots = entry.statements.filter(row => row.kind === "assign" && row.tir.node === assignment.left.id);
       assert.equal(snapshots.length, 1);
       const [snapshot] = snapshots;
-      assert.equal(entry.terminator.kind, "switch");
+      assert.equal(entry.terminator.kind, "absence-test");
       assert.deepEqual(entry.terminator.operand, { kind: "place", place: snapshot.place });
-      const [absence] = entry.terminator.targets;
-      assert.deepEqual(body.mir.constants[absence.constant].value, { kind: "literal", value: { kind: "absence" } });
+      assert.notEqual(entry.terminator.absent, entry.terminator.present);
       const stores = body.mir.blocks.flatMap(block => block.statements.flatMap(row =>
         row.kind === "assign" && row.tir.node === assignment.id && row.place === snapshot.value.operand.place ? [block.id] : []));
-      assert.deepEqual(stores, [absence.target]);
+      assert.deepEqual(stores, [entry.terminator.absent]);
       const constant = value => value === null ? { kind: "absence", type } : { kind: "boolean", type, value };
       const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
         selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };

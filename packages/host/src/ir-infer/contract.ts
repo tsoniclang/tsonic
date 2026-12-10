@@ -1036,7 +1036,7 @@ export type ConstraintDecision =
   | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
   | { readonly kind: "selection"; readonly result: TyId }
-  | { readonly kind: "coalesce"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic"; readonly fallback: "identity" | "literal-fit" }
+  | { readonly kind: "coalesce"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic"; readonly literalInputs: "left" | "right" | "both" | null }
   | { readonly kind: "iteration"; readonly iteration: IteratorDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "default"; readonly type: TyId }

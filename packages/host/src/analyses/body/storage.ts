@@ -110,7 +110,7 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
       const cleanup = cleanupTarget(terminator, resumed);
       if (cleanup !== null) edge(cleanup);
       else if (terminator.kind === "goto") edge(terminator.target);
-      else if (terminator.kind === "indexed-test" || terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
+      else if (terminator.kind === "absence-test" || terminator.kind === "indexed-test" || terminator.kind === "await" || terminator.kind === "yield" || terminator.kind === "delegate") {
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1),
           visit: target => retainEdge(target) ? null : accountFailure(borrowed) });
       }
@@ -202,7 +202,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       if (terminator.unwind.kind !== "escape" && terminator.unwind.kind !== "handler" && terminator.unwind.kind !== "carry")
         return bodyFrontier("BodyAnalysis requires the actual selected handler or process-ending throw transport.");
       return [terminator.operand];
-    case "switch": return [terminator.operand];
+    case "absence-test": case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
     case "interpolate": return terminator.stage === "part" ? [terminator.operand] : [];
     case "array-start": return terminator.range === null ? [] : [terminator.range.operand];
@@ -551,7 +551,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     lattice: assignedLattice(body.locals.length + staticCellCount + 1),
     statement: (statement, state, borrowed) => transferAssigned(body, statement, state, borrowed, slots),
     terminator: (terminator, state, borrowed, block, resumed) => {
-      if (terminator.kind === "indexed-test") {
+      if (terminator.kind === "indexed-test" || terminator.kind === "absence-test") {
         if (state === null) return [];
         const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
         const stop = visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),

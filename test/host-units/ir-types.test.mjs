@@ -818,7 +818,14 @@ test("coalescence selects only the actual native domain and stops before the nex
   const optionalText = put({ kind: "optional", value: string });
   const fallback = put({ kind: "literal", base: string, value: { kind: "string", value: "none" } });
   const wrong = put({ kind: "literal", base: integer, value: { kind: "bigint", value: 1n } });
-  assert.deepEqual(choose(optionalText, fallback), { kind: "literal-fit", result: string, disposition: "dynamic" });
+  assert.deepEqual(choose(string, string), { kind: "selected", result: string, disposition: "dynamic" });
+  const other = put({ kind: "literal", base: string, value: { kind: "string", value: "other" } });
+  assert.deepEqual(choose(string, fallback), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "right" });
+  assert.deepEqual(choose(fallback, string), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "left" });
+  assert.deepEqual(choose(fallback, other), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "both" });
+  assert.deepEqual(choose(fallback, fallback), { kind: "selected", result: fallback, disposition: "dynamic" });
+  assert.deepEqual(choose(fallback, other, type => type === string ? null : type === fallback ? readType(arena, type) : assert.fail("unreached fallback")), { kind: "resource-stop" });
+  assert.deepEqual(choose(optionalText, fallback), { kind: "literal-fit", result: string, disposition: "dynamic", inputs: "right" });
   assert.deepEqual(choose(optionalText, wrong), { kind: "unavailable" });
   assert.deepEqual(choose(absence, fallback), { kind: "selected", result: fallback, disposition: "right" });
   assert.deepEqual(choose(optionalText, fallback, type => type === fallback ? null : readType(arena, type)), { kind: "resource-stop" });

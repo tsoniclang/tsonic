@@ -172,12 +172,17 @@ function unwindValue(machine: Machine, failure: MirUnwind, signal: UnwindSignal)
   if (local !== null) store(machine, local, signal.value);
 }
 
-function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "switch" }>): void {
+function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "switch" | "absence-test" }>): void {
   const frame = current(machine);
   const operand = frame.values[0];
   if (operand === undefined) return fail("A verified branch must have its actual discriminant.", terminator.origin);
-  frame.block = terminator.otherwise;
   frame.statement = 0;
+  if (terminator.kind === "absence-test") {
+    if (!arithmetic(machine, 1, terminator.origin)) return;
+    frame.block = operand.kind === "absence" ? terminator.absent : terminator.present;
+    return;
+  }
+  frame.block = terminator.otherwise;
   for (let position = 0; position < terminator.targets.length; position += 1) {
     if (!arithmetic(machine, 2, terminator.origin)) return;
     const target = terminator.targets[position];
@@ -305,7 +310,7 @@ function execute(machine: Machine): void {
     if (task.kind === "read") read(machine, task.operand, task.site);
     else if (task.kind === "jump") { current(machine).block = task.block; current(machine).statement = 0; }
     else if (task.kind === "apply") apply(machine, task.operation, task.site, task.unwind);
-    else if (task.kind === "switch") selectBranch(machine, task.terminator);
+    else if (task.kind === "branch") selectBranch(machine, task.terminator);
     else if (task.kind === "call") call(machine, task.terminator);
     else if (task.kind === "throw") {
       const value = requirePresent(current(machine).values.at(-1), { owner: "evaluate", query: null, origin: task.site.origin,
@@ -375,7 +380,7 @@ function execute(machine: Machine): void {
       if (terminator.receiver !== null) frame.work.push({ kind: "read", operand: terminator.receiver, site: terminator });
       if (terminator.callee.kind === "indirect") frame.work.push({ kind: "read", operand: terminator.callee.operand, site: terminator });
       return;
-    case "switch": frame.work.push({ kind: "switch", terminator }, { kind: "read", operand: terminator.operand, site: terminator }); return;
+    case "switch": case "absence-test": frame.work.push({ kind: "branch", terminator }, { kind: "read", operand: terminator.operand, site: terminator }); return;
     case "invoke":
       frame.work.push({ kind: "jump", block: terminator.next });
       if (terminator.destination !== null) {

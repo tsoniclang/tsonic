@@ -505,7 +505,7 @@ export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
           if (selected.kind !== "selected" && selected.kind !== "literal-fit")
             return notDecidedYet("a coalescence without its native optional carrier and selected compatible fallback", input.origin());
           result = selected.result;
-          decision = { kind: "coalesce", result, disposition: selected.disposition, fallback: selected.kind === "literal-fit" ? "literal-fit" : "identity" };
+          decision = { kind: "coalesce", result, disposition: selected.disposition, literalInputs: selected.kind === "literal-fit" ? selected.inputs : null };
           category = selected.disposition === "left" ? first.category : selected.disposition === "right" ? second.category : resultCategory([first, second]);
         }
         return ok({ bounds: [bound(input.contribution.key, variable, "producer", { error: null, value: {

@@ -396,24 +396,38 @@ export const nativeCoalescingResultOf: NativeCoalescingResultOf = (left, right, 
   if (selected === null) return { kind: "resource-stop" };
   if (selected?.kind === "intrinsic" && selected.intrinsic === "absence" || selected?.kind === "literal" && selected.value.kind === "absence")
     return { kind: "selected", result: right, disposition: "right" };
-  if (selected?.kind === "string" || selected?.kind === "literal" || selected?.kind === "primitive"
+  if (selected?.kind === "literal" && selected.value.kind !== "string" || selected?.kind === "primitive"
     && (selected.primitive === "bool" || isNativeBinaryFloatPrimitive(selected.primitive) || isNativeIntegerPrimitive(selected.primitive)))
     return { kind: "selected", result: left, disposition: "left" };
-  if (selected?.kind !== "optional") return { kind: "unavailable" };
-  let missing = false;
-  const domain = optionalValueDomainOf(selected, type => {
-    const term = typeOf(type);
-    if (term === undefined) missing = true;
-    return term ?? null;
-  });
-  if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
-  if (domain.kind !== "optional-value") return { kind: "unavailable" };
-  if (right === left || right === domain.present) return { kind: "selected", result: right, disposition: "dynamic" };
-  if (domain.payload !== "string" && domain.payload !== "boolean") return { kind: "unavailable" };
+  let present = left;
+  let literal: "string" | "boolean" | null = "string";
+  const leftLiteral = selected?.kind === "literal";
+  if (leftLiteral) {
+    present = selected.base;
+    const base = typeOf(present);
+    if (base === null) return { kind: "resource-stop" };
+    if (base?.kind !== "string") return { kind: "unavailable" };
+  } else if (selected?.kind !== "string") {
+    if (selected?.kind !== "optional") return { kind: "unavailable" };
+    let missing = false;
+    const domain = optionalValueDomainOf(selected, type => {
+      const term = typeOf(type);
+      if (term === undefined) missing = true;
+      return term ?? null;
+    });
+    if (domain.kind === "resource-stop") return { kind: missing ? "unavailable" : "resource-stop" };
+    if (domain.kind !== "optional-value") return { kind: "unavailable" };
+    present = domain.present;
+    literal = domain.payload === "string" || domain.payload === "boolean" ? domain.payload : null;
+  }
+  if (right === left) return { kind: "selected", result: right, disposition: "dynamic" };
+  if (right === present) return leftLiteral ? { kind: "literal-fit", result: present, disposition: "dynamic", inputs: "left" }
+    : { kind: "selected", result: right, disposition: "dynamic" };
+  if (literal === null) return { kind: "unavailable" };
   const fallback = typeOf(right);
   if (fallback === null) return { kind: "resource-stop" };
-  return fallback?.kind === "literal" && fallback.base === domain.present && fallback.value.kind === domain.payload
-    ? { kind: "literal-fit", result: domain.present, disposition: "dynamic" } : { kind: "unavailable" };
+  return fallback?.kind === "literal" && fallback.base === present && fallback.value.kind === literal
+    ? { kind: "literal-fit", result: present, disposition: "dynamic", inputs: leftLiteral ? "both" : "right" } : { kind: "unavailable" };
 };
 
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = (left, right, typeOf, qualifiedPresent) => {

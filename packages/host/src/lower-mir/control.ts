@@ -133,24 +133,20 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
     && scheduleRight(lowering, node, when, { kind: "selected-end", node, discarded: discard !== null }, store, discard);
   if (selected.disposition === "right") return takeRight();
   if (selected.disposition === "left") return keepLeft(lowering, node, left);
-  let constant: ConstId;
-  let rightOnMatch: boolean;
+  let constant: ConstId | null = null;
+  const rightOnMatch = selected.kind === "and";
   if (selected.kind === "coalesce") {
     const type = lowering.typeOf(left.storage);
     if (type.kind === "intrinsic" && type.intrinsic === "absence")
       return takeRight();
-    if (type.kind !== "optional") return notLoweredYet("a coalescing selector without its selected absence carrier", node.origin);
-    const absence = constantOperand(lowering.state, left.storage, { kind: "literal", value: { kind: "absence" } });
-    if (absence === null) return false;
-    constant = absence.constant;
-    rightOnMatch = true;
+    if (type.kind !== "optional" && type.kind !== "string" && !(type.kind === "literal" && type.value.kind === "string" && lowering.typeOf(type.base).kind === "string"))
+      return notLoweredYet("a coalescing selector without its selected absence carrier", node.origin);
   } else {
     const control = booleanControl(lowering, left, node.left);
     if (control === null) return false;
     if (control.kind === "known") return control.value === (selected.kind === "and")
       ? takeRight() : keepLeft(lowering, node, left);
     constant = control.constant;
-    rightOnMatch = selected.kind === "and";
   }
   const head = lowering.state.current;
   if (head === null) return callerDefect("a short-circuit expression has no executing split", node.origin);
@@ -174,7 +170,7 @@ export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<Typ
   const operand: MirOperand = saved !== null ? { kind: "place", place: saved }
     : place !== null && guard !== null ? { kind: "place", place } : left.operand;
   const switchSite = discard !== null && left.pendingRead ? left.site : site;
-  terminate(lowering.state, { ...switchSite, kind: "switch", operand,
+  terminate(lowering.state, constant === null ? { ...switchSite, kind: "absence-test", operand, absent: right, present: retained } : { ...switchSite, kind: "switch", operand,
     targets: [{ constant, target: rightOnMatch ? right : retained }], otherwise: rightOnMatch ? retained : right, step: null });
   if (forward !== null && place !== null) {
     enterBlock(lowering.state, forward);

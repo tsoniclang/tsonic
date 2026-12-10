@@ -1108,7 +1108,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             return retainEdge(target, withValues(incoming, written, contents?.value ?? state.contents, fields?.value, drives?.value ?? null)) ? null : accountFailure(account);
           } });
       }
-      else if (terminator.kind === "indexed-test") {
+      else if (terminator.kind === "indexed-test" || terminator.kind === "absence-test") {
         visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),
           visit: target => retainEdge(target, state) ? null : accountFailure(account) });
       }

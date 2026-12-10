@@ -2462,7 +2462,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
       } else if ((terminator.kind === "yield" || terminator.kind === "delegate") && site?.kind === "YieldExpression") site = site.expression ?? undefined;
       else if (terminator.kind === "await" && site?.kind === "AwaitExpression") site = site.expression;
-      else site = operandSite(site, operandIndex, terminator.kind === "switch");
+      else site = operandSite(site, operandIndex, terminator.kind === "switch" || terminator.kind === "absence-test");
       const result = read(operand, site, assigned,
         { block: block.id, statement: null });
       if (result !== null) return result;

@@ -219,15 +219,17 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
   }
   if (embedding.conversion !== "literal-fit" || value.kind === "floating" || value.kind === "error")
     return fail("Evaluate requires the actual selected representation transformation for this conversion.", site.origin);
-  if (value.kind === "number") {
+  if (value.kind === "number" || value.kind === "string" || value.kind === "absence") {
     const source = read(operation.from);
     if (source === null) return null;
     sourceLiteral = source;
-    if (source.kind === "literal" && source.base === operation.to && source.value.kind === "number") {
+    if (source.kind === "literal" && source.base === operation.to && (source.value.kind === "number" || source.value.kind === "string")) {
       const destination = read(operation.to);
       if (destination === null) return null;
       literalDestination = destination;
-      if (destination.kind === "primitive" && destination.primitive === "float64") {
+      if (source.value.kind === "string" && destination.kind === "string" && (value.kind === "string" || value.kind === "absence"))
+        return { ...value, type: result };
+      if (source.value.kind === "number" && value.kind === "number" && destination.kind === "primitive" && destination.primitive === "float64") {
         const format = selectedFloatingFormat(machine, "float64", site.origin);
         if (format === null) return null;
         const bits = packFloat64Literal(machine, value.value, source.value.value, site, format, "authored");

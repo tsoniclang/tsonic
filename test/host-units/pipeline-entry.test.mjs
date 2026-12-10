@@ -432,7 +432,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
     const slot = binding.declarationList.declarations.nodes[0].name.elements.nodes[1];
     const invocation = returned.expression;
     const [spread, subsequent] = invocation.arguments.nodes;
-    const split = body.mir.blocks.find(row => row.terminator.tir.node === slot.id && row.terminator.kind === "switch");
+    const split = body.mir.blocks.find(row => row.terminator.tir.node === slot.id && row.terminator.kind === "absence-test");
     const calls = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call");
     assert.equal(slot.tsonic.role, "field-binding");
     assert.notEqual(slot.tsonic.initializer, null, "both cases retain the authored default");
@@ -442,10 +442,9 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
       assert.equal(slot.initializer.root === selectedDefault?.tir.root, true);
       assert.deepEqual(bodySummaries(summaries, selectedDefault.instance).map(row => row.key.execution.provided), [0]);
       assert.ok(split);
-      const [absence] = split.terminator.targets;
-      assert.deepEqual(body.mir.constants[absence.constant].value, { kind: "literal", value: { kind: "absence" } });
-      const initializer = body.mir.blocks[absence.target].terminator;
-      const present = body.mir.blocks[split.terminator.otherwise];
+      assert.equal(split.terminator.operand.kind, "place");
+      const initializer = body.mir.blocks[split.terminator.absent].terminator;
+      const present = body.mir.blocks[split.terminator.present];
       assert.equal(initializer.kind, "call");
       assert.equal(initializer.callee.instance.body, slot.tsonic.initializer);
       assert.equal(present.terminator.kind, "goto");
@@ -470,8 +469,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const capture = configurationCost(input);
   const scalarFormalReads = 2 * externalEntries.length;
   assert.deepEqual(spreadSlotCounts, [2, 2]);
-  const exactWork = 25561 + scalarFormalReads + spreadSlotCounts.reduce((total, count) => total + count, 0) + capture.work;
-  const exactRecords = 6421 + spreadSlotCounts.length + capture.entries;
+  const exactWork = 25554 + scalarFormalReads + spreadSlotCounts.reduce((total, count) => total + count, 0) + capture.work;
+  const exactRecords = 6420 + spreadSlotCounts.length + capture.entries;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],
@@ -537,11 +536,11 @@ test("a selected generic conditional field binding owns the exact initializer un
   const child = chapter.bodies.find(row => row.kind === "selected" && sameInstance(row.instance, expected));
   assert.equal(child?.tir.root === slot.initializer.root, true);
   assert.deepEqual(bodySummaries(programSummaries, child.instance).map(row => row.key.execution.provided), [0]);
-  const split = selected.mir.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === slot.id);
-  const call = selected.mir.blocks[split.terminator.targets[0].target].terminator;
+  const split = selected.mir.blocks.find(row => row.terminator.kind === "absence-test" && row.terminator.tir.node === slot.id);
+  const call = selected.mir.blocks[split.terminator.absent].terminator;
   assert.equal(call.kind, "call");
   assert.equal(sameInstance(call.callee.instance, expected), true);
-  assert.equal(selected.mir.blocks[split.terminator.otherwise].terminator.kind, "goto");
+  assert.equal(selected.mir.blocks[split.terminator.present].terminator.kind, "goto");
 });
 
 test("a finite spread of a checked tuple literal constructs its one product before the next argument", async () => {
@@ -1678,13 +1677,12 @@ test("verified Typed object bindings retain a native absence split and their sep
   const holder = fields[0].base.place;
   const statements = mir.blocks.flatMap(block => block.statements);
   assert.equal(statements.filter(row => row.kind === "assign" && row.place === holder).length, 1);
-  const split = mir.blocks.find(block => block.terminator.kind === "switch" && block.terminator.tir.node === right.id);
-  const { targets: [only], otherwise, operand } = split.terminator;
-  assert.deepEqual(mir.constants[only.constant].value, { kind: "literal", value: { kind: "absence" } });
+  const split = mir.blocks.find(block => block.terminator.kind === "absence-test" && block.terminator.tir.node === right.id);
+  const { operand } = split.terminator;
   assert.equal(split.statements.at(-1).place, operand.place);
   assert.deepEqual(split.statements.at(-1).value.operand, { kind: "place", place: fields[1].id });
-  const absent = mir.blocks[only.target].terminator;
-  const present = mir.blocks[otherwise];
+  const absent = mir.blocks[split.terminator.absent].terminator;
+  const present = mir.blocks[split.terminator.present];
   assert.equal(absent.kind, "call");
   assert.equal(absent.callee.instance.body, child.body);
   assert.equal(present.statements[0].place, absent.destination);
@@ -1720,7 +1718,7 @@ test("an always-present destructured field has no placed default execution edge"
     assert.equal(binding.tsonic.role, "field-binding");
     assert.equal(binding.tsonic.present !== null, optional);
     const edges = resultInventory.dependencies.filter(row => row.dependent.instance.body === enclosing.tir.body);
-    const terminators = enclosing.mir.blocks.map(block => block.terminator).filter(row => row.kind === "switch" || row.kind === "call");
+    const terminators = enclosing.mir.blocks.map(block => block.terminator).filter(row => row.kind === "absence-test" || row.kind === "call");
     if (!optional) {
       assert.deepEqual(edges, []);
       assert.deepEqual(terminators, []);
@@ -1732,7 +1730,7 @@ test("an always-present destructured field has no placed default execution edge"
     assert.deepEqual(edges.map(row => [row.at.node, row.reason, row.target]), [
       [binding.id, "initializer", { kind: "body", execution: { instance: initializer.instance, provided: 0 } }],
     ]);
-    assert.deepEqual(terminators.map(row => [row.tir.node, row.kind]), [[binding.id, "switch"], [binding.id, "call"]]);
+    assert.deepEqual(terminators.map(row => [row.tir.node, row.kind]), [[binding.id, "absence-test"], [binding.id, "call"]]);
     assert.equal(terminators[1].callee.instance.body, initializer.tir.body);
   }
 });
@@ -8713,7 +8711,7 @@ test(`ordinary native ${family} selection skips unselected RHS effects without a
       assert.deepEqual(expression.tsonic.selection, { kind, control: expression.left.id, right: expression.right.id, disposition: "dynamic" });
       assert.deepEqual(expression.right.tsonic.demand, { kind: "selected", control: expression.left.id, when });
       const entry = body.mir.blocks[body.mir.entries.find(row => row.provided === body.tir.params.length).block];
-      assert.equal(entry.terminator.kind, "switch");
+      assert.equal(entry.terminator.kind, kind === "coalesce" ? "absence-test" : "switch");
       const control = entry.terminator.operand;
       assert.equal(control.kind, "place");
       const copies = entry.statements.filter(row => row.kind === "assign" && row.tir.node === expression.left.id);
@@ -8721,7 +8719,7 @@ test(`ordinary native ${family} selection skips unselected RHS effects without a
         assert.deepEqual(copies, []);
         assert.equal(entry.terminator.tir.node, expression.left.id);
         assert.equal(body.mir.locals.some(row => row.role.kind === "temporary"), false);
-        const selected = take === false ? entry.terminator.otherwise : entry.terminator.targets[0].target;
+        const selected = kind === "coalesce" ? entry.terminator.absent : take === false ? entry.terminator.otherwise : entry.terminator.targets[0].target;
         const effect = expression.right.expression;
         const effects = body.mir.blocks.filter(block => block.statements.some(row => row.kind === "assign" && row.tir.node === effect.id));
         assert.deepEqual(effects.map(block => block.id), [selected]);
@@ -8776,7 +8774,7 @@ test("discarded short-circuit results need no slot but keep the actual guard rea
       module.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.signatures[0].body));
     const selection = caller.tir.root.statements.nodes[0].expression;
     const entry = caller.mir.blocks[caller.mir.entries[0].block];
-    assert.equal(entry.terminator.kind, "switch");
+    assert.equal(entry.terminator.kind, operator === "??" ? "absence-test" : "switch");
     assert.equal(entry.terminator.tir.node, selection.left.id);
     assert.equal(caller.mir.locals.some(row => row.role.kind === "temporary"), false);
     const calls = caller.mir.blocks.filter(block => block.terminator.kind === "call");
@@ -9300,10 +9298,9 @@ test("native string and Float64 coalescing branches only on their selected absen
       assert.deepEqual(expression.tsonic.selection, { kind: "coalesce", control: expression.left.id, right: expression.right.id, disposition: "dynamic" });
       assert.deepEqual(expression.right.tsonic.demand, { kind: "selected", control: expression.left.id, when: "absent" });
       assert.equal(types.terms[type].kind, "optional");
-      const dispatch = body.mir.blocks.find(row => row.terminator.kind === "switch");
-      assert.equal(dispatch.terminator.targets.length, 1);
-      const [target] = dispatch.terminator.targets;
-      assert.deepEqual(body.mir.constants[target.constant], { id: target.constant, type, value: { kind: "literal", value: { kind: "absence" } } });
+      const dispatch = body.mir.blocks.find(row => row.terminator.kind === "absence-test");
+      assert.notEqual(dispatch.terminator.absent, dispatch.terminator.present);
+      assert.equal(body.mir.constants.some(row => row.value.kind === "literal" && row.value.value.kind === "absence"), false);
       if (name !== "select") {
         const reads = dispatch.statements.filter(row => row.kind === "assign" && row.tir.node === expression.left.id);
         assert.equal(reads.length, 1);
@@ -9312,12 +9309,12 @@ test("native string and Float64 coalescing branches only on their selected absen
         const destination = snapshot.value.operand.place;
         const stores = body.mir.blocks.filter(row => row.statements.some(store => store.kind === "assign"
           && store.tir.node === expression.id && store.place === destination));
-        assert.deepEqual(stores.map(row => row.id), [target.target]);
+        assert.deepEqual(stores.map(row => row.id), [dispatch.terminator.absent]);
       }
       if (name === "effect") {
         const effects = body.mir.blocks.filter(row => row.statements.some(store => store.kind === "assign"
           && store.tir.node === expression.right.expression.id));
-        assert.deepEqual(effects.map(row => row.id), [target.target]);
+        assert.deepEqual(effects.map(row => row.id), [dispatch.terminator.absent]);
       }
       const absence = { kind: "absence" };
       const unit = { query: "constValue", key: [body.instance, "compile-time"] };

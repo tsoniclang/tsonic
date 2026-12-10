@@ -91,7 +91,7 @@ export type OptionalValueDomain =
 export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null) => OptionalValueDomain;
 export type NativeCoalescingResult =
   | { readonly kind: "selected"; readonly result: TyId; readonly disposition: "left" | "right" | "dynamic" }
-  | { readonly kind: "literal-fit"; readonly result: TyId; readonly disposition: "dynamic" }
+  | { readonly kind: "literal-fit"; readonly result: TyId; readonly disposition: "dynamic"; readonly inputs: "left" | "right" | "both" }
   | { readonly kind: "unavailable" | "resource-stop" };
 export type NativeCoalescingResultOf = (left: TyId, right: TyId, typeOf: NativeLiteralTypeOf) => NativeCoalescingResult;
 export type NativeAbsenceComparisonOf = (left: TypeTerm | undefined, right: TypeTerm | undefined,

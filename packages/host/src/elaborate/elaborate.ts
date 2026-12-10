@@ -558,15 +558,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (first === undefined || second === undefined) return callerDefect("a coalescence needs both solved operands", origin);
           const left = finalType(first, origin);
           const right = finalType(second, origin);
-          if (decision.fallback === "literal-fit") {
+          const fitLeft = decision.literalInputs === "left" || decision.literalInputs === "both";
+          const fitRight = decision.literalInputs === "right" || decision.literalInputs === "both";
+          const fit = (side: "left" | "right", source: TyId) => {
             const retained = admitTypePublicationStep(deps.typeWork, 1, 3);
             if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
-            if (node?.kind !== "BinaryExpression") return callerDefect("a coalescing fallback requires its binary expression", origin);
-            const slot = nodePosition(node.right.id);
-            if (flows[slot] !== undefined) return callerDefect("two conversions on the same coalescing fallback", origin);
-            flows[slot] = { embedding: scalarEmbeddingOf(decision.fallback, "value"), source: right, destination: decision.result, role: "selection" };
-          }
-          (selections ??= new Map()).set(position, { left, right: decision.fallback === "literal-fit" ? decision.result : right,
+            if (node?.kind !== "BinaryExpression") return callerDefect("a coalescing operand requires its binary expression", origin);
+            const slot = nodePosition(node[side].id);
+            if (flows[slot] !== undefined) return callerDefect("two conversions on the same coalescing operand", origin);
+            flows[slot] = { embedding: scalarEmbeddingOf("literal-fit", "value"), source, destination: decision.result, role: "selection" };
+            return null;
+          };
+          const refusal = (fitLeft ? fit("left", left) : null) ?? (fitRight ? fit("right", right) : null);
+          if (refusal !== null) return refusal;
+          (selections ??= new Map()).set(position, { left: fitLeft ? decision.result : left, right: fitRight ? decision.result : right,
             result: decision.result, disposition: decision.disposition });
         } else (selections ??= new Map()).set(position, decision.result);
         continue;

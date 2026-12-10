@@ -47,14 +47,14 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
       return visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator)
         ?? visitUnwindEdge(terminator.unwind, projection);
     }
-    case "indexed-test": {
+    case "absence-test": case "indexed-test": {
       const value = projection.admit("normal");
       if (value !== null) return value;
-      const next = visitAdmittedEdge(projection, "normal", terminator.next, null);
+      const next = visitAdmittedEdge(projection, "normal", terminator.kind === "absence-test" ? terminator.absent : terminator.next, null);
       if (next !== null) return next;
       const done = projection.admit("normal");
       if (done !== null) return done;
-      return visitAdmittedEdge(projection, "normal", terminator.done, null);
+      return visitAdmittedEdge(projection, "normal", terminator.kind === "absence-test" ? terminator.present : terminator.done, null);
     }
     case "array-start": {
       const stop = projection.admit("normal");

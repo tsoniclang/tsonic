@@ -100,10 +100,9 @@ test("a native coalescing expression selects and reads the actual present carrie
   assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int32" });
   assert.deepEqual(types.terms[storage], { kind: "optional", value: type });
   assert.equal(node.right.tsonic.operation.decision.decision.operation.carrier, "int32");
-  const split = body.mir.blocks.find(row => row.terminator.kind === "switch").terminator;
-  const [absence] = split.targets;
-  const present = body.mir.blocks[split.otherwise];
-  const fallback = body.mir.blocks[absence.target];
+  const split = body.mir.blocks.find(row => row.terminator.kind === "absence-test").terminator;
+  const present = body.mir.blocks[split.present];
+  const fallback = body.mir.blocks[split.absent];
   assert.equal(split.operand.kind, "place");
   const [view] = body.mir.places.filter(row => row.base.kind === "checked" && row.base.projection.kind === "refined");
   assert.equal(view.base.place, split.operand.place);
@@ -122,6 +121,27 @@ test("a native coalescing expression selects and reads the actual present carrie
     assert.equal(result.kind, "done");
     assert.equal(result.value.kind, "ok");
     assert.deepEqual(result.value.value, { kind: "value", value: number(type, expected) });
+  }
+});
+
+test("coalescing a text singleton tests its native reference, not its asserted payload", async () => {
+  const fixture = await loadFrontFixture();
+  const input = await inputOf(fixture, 'export function pick(value:"ok", fallback:string):string { return value ?? fallback; }', ["pick"]);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", output.diagnostics[0]?.message);
+  const body = readyBody(fixture, output.value, input.snapshot.entryPoint, "pick");
+  const types = output.value.index.types;
+  const singleton = body.mir.locals.find(row => row.role.kind === "parameter" && row.role.index === 0).storage;
+  const text = body.mir.result;
+  assert.equal(types.terms[singleton].base, text);
+  const deps = { types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
+  for (const [value, expected] of [[{ kind: "absence", type: singleton }, "fallback"],
+    [{ kind: "string", value: "ok", type: singleton }, "ok"]]) {
+    const result = evaluate(deps, body.instance, body.mir, [value, { kind: "string", type: text, value: "fallback" }],
+      "compile-time", { query: "constValue", key: ["pick"] });
+    assert.equal(result.kind, "done");
+    assert.deepEqual(result.value.value, { kind: "value", value: { kind: "string", type: text, value: expected } });
   }
 });
 
@@ -188,8 +208,8 @@ test("WT-4 preserves each selected entry and activates only its genuinely omitte
   }
   const capture = configurationCost(input);
   const suppliedFormalReads = providedCounts.reduce((sum, provided) => sum + provided, 0);
-  const work = 37630 + suppliedFormalReads + capture.work;
-  const entries = 10469 + capture.entries;
+  const work = 37554 + suppliedFormalReads + capture.work;
+  const entries = 10445 + capture.entries;
   const limits = { maximumWork: work, maximumResultEntries: entries };
   const run = dataflow => analyzeHostProgram({ ...input, limits: { ...input.limits, dataflow } });
   const exact = run(limits);
@@ -215,12 +235,12 @@ test("MIR coalescing saves its chosen carrier and only computes the fallback on 
   `, ["select"]);
   const { mir, body } = sourceMir(input, "select", 2);
   const expression = body.root.statements.nodes.at(-1).expression;
-  const split = mir.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === expression.id);
+  const split = mir.blocks.find(row => row.terminator.kind === "absence-test" && row.terminator.tir.node === expression.id);
   const retained = split.statements.find(row => row.kind === "assign" && row.place === split.terminator.operand.place);
   assert.equal(retained.value.kind, "use");
   const original = mir.places[retained.value.operand.place];
   assert.deepEqual(mir.locals[original.base.local].role, { kind: "parameter", index: 0 });
-  const fallback = mir.blocks[split.terminator.targets[0].target];
+  const fallback = mir.blocks[split.terminator.absent];
   const unary = fallback.statements.find(row => row.kind === "assign" && row.value.kind === "unary");
   assert.ok(unary);
   assert.equal(split.statements.some(row => row.kind === "assign" && row.value.kind === "unary"), false);
@@ -234,10 +254,10 @@ test("a nested effectful fallback requires both actual absence edges", async () 
   `, ["pick"]);
   const { mir, body } = sourceMir(input, "pick", 2);
   const expression = body.root.statements.nodes[0].expression;
-  const outer = mir.blocks.find(row => row.terminator.kind === "switch" && row.terminator.tir.node === expression.id);
-  const inner = mir.blocks[outer.terminator.targets[0].target];
-  assert.equal(inner.terminator.kind, "switch");
-  const effect = mir.blocks[inner.terminator.targets[0].target];
+  const outer = mir.blocks.find(row => row.terminator.kind === "absence-test" && row.terminator.tir.node === expression.id);
+  const inner = mir.blocks[outer.terminator.absent];
+  assert.equal(inner.terminator.kind, "absence-test");
+  const effect = mir.blocks[inner.terminator.absent];
   assert.equal(effect.terminator.kind, "call");
 
 });
@@ -252,9 +272,9 @@ test("a merged optional is the actual left value of a second coalescence", async
   const outer = body.root.statements.nodes[0].expression;
   const inner = outer.left.expression;
   const blocks = mir.blocks;
-  const first = blocks.find(block => block.terminator.tir.node === inner.id && block.terminator.kind === "switch");
-  const second = blocks.find(block => block.terminator.tir.node === outer.id && block.terminator.kind === "switch");
+  const first = blocks.find(block => block.terminator.tir.node === inner.id && block.terminator.kind === "absence-test");
+  const second = blocks.find(block => block.terminator.tir.node === outer.id && block.terminator.kind === "absence-test");
   assert.deepEqual(first.terminator.operand, second.terminator.operand);
-  const fallback = blocks[first.terminator.targets[0].target];
+  assert.notEqual(first.terminator.absent, first.terminator.present);
 
 });

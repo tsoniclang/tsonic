@@ -324,7 +324,7 @@ export function terminate(state: LowerState, terminator: MirTerminator): void {
       checkedPlaceWrite(state, terminator.destination);
       if (terminator.kind === "yield" || terminator.kind === "delegate") changeCatchAtPlace(state, terminator.return.destination);
       break;
-    case "switch": if (checks !== null) checks.epoch += 1; break;
+    case "switch": case "absence-test": if (checks !== null) checks.epoch += 1; break;
     case "invoke":
       if (checks !== null && terminator.operation.decision.execution.kind === "invocation" &&
         terminator.operation.decision.execution.writesStorage) checks.epoch += 1;

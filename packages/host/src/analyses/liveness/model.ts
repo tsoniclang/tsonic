@@ -213,8 +213,8 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       if (!readPlace(analysis, uses, terminator.place) || !edge(terminator.next, null, null)) return [];
       unwind(terminator.unwind);
       break;
-    case "indexed-test":
-      if (!readPlace(analysis, uses, terminator.place)) return [];
+    case "absence-test": case "indexed-test":
+      if (!(terminator.kind === "absence-test" ? operandReads(analysis, uses, terminator.operand) : readPlace(analysis, uses, terminator.place))) return [];
       visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(analysis.account, 1),
         visit: target => { edges.push({ target, writes: null, role: null }); return null; } });
       break;

@@ -105,6 +105,9 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
     const value = read();
     switch (value.kind) {
       case "goto": case "check": case "indexed-test": case "unreachable": return copied(value);
+      case "absence-test": return ops.record(6, () => then(operand(() => value.operand), operand => copied({
+        origin: value.origin, tir: value.tir, kind: "absence-test", operand, absent: value.absent, present: value.present,
+      })));
       case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return copied(value);
       case "switch": return ops.record(6, () => then(operand(() => value.operand), operand =>
         then(ops.orderedRows(value.targets, readTarget => ops.record(2, () => {

@@ -1648,7 +1648,7 @@ test("native boolean and/or and optional absence select exactly their authored s
     const program = shaped(`logical.dynamic.${kind}`, [["left", "required", storage], ["right", "required", storage]], storage,
       b => shortCircuit(b, kind, b.id("left", 0, storage), b.id("right", 1, storage), storage));
     const mir = lower(program);
-    assert.deepEqual(mir.blocks.map(block => block.terminator.kind), ["switch", "goto", "return"]);
+    assert.deepEqual(mir.blocks.map(block => block.terminator.kind), [kind === "coalesce" ? "absence-test" : "switch", "goto", "return"]);
     assert.equal(mir.locals.filter(local => local.role.kind === "temporary").length, 1);
     for (const input of kind === "coalesce" ? [null, true] : [true, false]) {
       const readsRight = kind === "and" ? input : kind === "or" ? !input : input === null;
@@ -1720,7 +1720,7 @@ test("discarded short-circuit values preserve only the guard, demanded reads, an
       return b.block(b.expressionStatement(expression), b.returns(b.id("left", 0, storage)));
     });
     const mir = lower(program);
-    assert.deepEqual(mir.blocks.map(block => block.terminator.kind), ["switch", "goto", "return"]);
+    assert.deepEqual(mir.blocks.map(block => block.terminator.kind), [kind === "coalesce" ? "absence-test" : "switch", "goto", "return"]);
     assert.equal(mir.locals.filter(local => local.role.kind === "temporary").length, effect === "write" ? 0 : 1);
     assert.equal(mir.blocks[0].terminator.tir.node === program.at("logical.control"), !writesConditionally);
     for (const input of kind === "coalesce" ? [null, true] : [true, false]) {
