@@ -5154,7 +5154,7 @@ function tupleContextOperand(scope: CaptureScope, wrapper: Node): Node | undefin
     : writtenAssertion(scope, wrapper)?.Expression;
 }
 
-function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: Node, role: "tuple" | "native-array"): Node | undefined {
+function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: Node, role: "tuple" | "container"): Node | undefined {
   const ast = scope.checked.ast;
   let operand = node;
   let owner: Node | undefined = parent;
@@ -5173,7 +5173,7 @@ function contextualLiteralAnnotation(scope: CaptureScope, node: Node, parent: No
   }
   if (ast.kindName(owner) === "KindVariableDeclaration" && ast.as.AsVariableDeclaration(owner)?.Initializer === operand)
     return ast.typeNode(owner);
-  if (role === "native-array" && scope.rootAssignmentAnnotations !== null && ast.kindName(owner) === "KindBinaryExpression") {
+  if (role === "container" && scope.rootAssignmentAnnotations !== null && ast.kindName(owner) === "KindBinaryExpression") {
     if (!admit(scope, "edges") || ast.as.AsBinaryExpression(owner)?.Right !== operand) return undefined;
     return scope.rootAssignmentAnnotations.get(owner);
   }
@@ -5304,11 +5304,13 @@ function authoredSpreadTupleUse(scope: CaptureScope, source: Node, original: Typ
   return expression === undefined ? null : retainTupleLiteral(scope, source, expression, original);
 }
 
-function contextualNativeArrayAnnotation(scope: CaptureScope, node: Node, parent: Node, contextual: ResolvedSourceTypeInfo): Node | null {
-  const annotation = contextualLiteralAnnotation(scope, node, parent, "native-array");
+function contextualContainerAnnotation(scope: CaptureScope, node: Node, parent: Node, contextual: ResolvedSourceTypeInfo,
+  kind: "KindObjectLiteralExpression" | "KindArrayLiteralExpression"): Node | null {
+  const annotation = contextualLiteralAnnotation(scope, node, parent, "container");
   if (annotation === undefined) return null;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== contextual.type || written.causes.length !== 0) return null;
+  if (kind === "KindObjectLiteralExpression") return annotation;
   const array = scope.shape.acquireNativeArrayType(contextual.type, nativeCaptureAdmission(scope));
   if (array.kind === "refused" && array.stop !== scope.meter.refusal)
     return throwInvariant(invariant("A native array context must retain its actual first capture refusal."));
@@ -9090,9 +9092,10 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null, false, selectedPrimitive);
       if (kind === "KindCallExpression" && (selectedPrimitive !== undefined || methodResult !== null)) sharedCallResult = read;
       let contextualSource = tupleEvidence !== null && "Kind" in tupleEvidence ? tupleEvidence : null;
-      if (tupleEvidence === null && scope.sourcePrimitiveFacts && kind === "KindArrayLiteralExpression" && parent !== undefined
-        && contextual !== undefined && contextual.causes.length === 0 && !scope.shape.isTuple(contextual.type))
-        contextualSource = contextualNativeArrayAnnotation(scope, node, parent, contextual);
+      if (tupleEvidence === null && scope.sourcePrimitiveFacts && parent !== undefined
+        && contextual !== undefined && contextual.causes.length === 0 && (kind === "KindObjectLiteralExpression"
+          || kind === "KindArrayLiteralExpression" && !scope.shape.isTuple(contextual.type)))
+        contextualSource = contextualContainerAnnotation(scope, node, parent, contextual, kind);
       if (scope.meter.refusal !== null) break;
       const contextualType = contextual === undefined ? null
         : rawType(scope, () => contextual, component(scope, reference, null), contextualSource, tupleContext, null, true);

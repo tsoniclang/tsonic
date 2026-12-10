@@ -80,6 +80,37 @@ test("a contextual field selects its actual declared storage independently of eq
   }
 });
 
+test("an object literal keeps the native arguments of its own written destination, not of its initializer", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    interface Box<T> { value:T; }
+    export function run(next:Native):Box<Native> {
+      const exact:Box<Native> = { value:next };
+      const wide:Box<number> = { value:next };
+      return ({ value:next });
+    }`, true, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [, box, run] = module.tree.statements.nodes;
+  const [first, second, returned] = run.body.statements.nodes;
+  const read = type => fixture.types.readType(captured.value.types, type);
+  const cases = [first, second].map(statement => {
+    const local = statement.declarationList.declarations.nodes[0];
+    return [local.initializer, local.tsonic.declaredType.value];
+  });
+  cases.push([returned.expression.expression, run.type.tsonic.type.value]);
+  for (const [index, [literal, destination]] of cases.entries()) {
+    const { contextual, read: source } = literal.tsonic.value.views;
+    assert.equal(read(source.value).kind, "shape");
+    assert.equal(contextual.value, destination);
+    const applied = read(destination);
+    assert.equal(applied.definition, box.tsonic.definition);
+    assert.deepEqual(applied.arguments.map(read), [{ kind: "primitive", primitive: index === 1 ? "float64" : "int32" }]);
+  }
+});
+
 test("authored allocation and both super branches retain exact construction placements and receiver", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
