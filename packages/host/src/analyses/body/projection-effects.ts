@@ -38,6 +38,10 @@ export function fieldHolding(kind: ReturnType<typeof valueKind>): ReturnType<typ
   return kind === "callable" || kind === "array-reference" ? "reference" : kind;
 }
 
+export function trackedFieldHolding(kind: ReturnType<typeof fieldHolding>): kind is "primitive" | "primitive-optional" | "reference" | "reference-optional" {
+  return kind === "primitive" || kind === "primitive-optional" || kind === "reference" || kind === "reference-optional";
+}
+
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
     ({ readonly value: "origin-free" | "absence" | "inline-scalar" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
@@ -500,7 +504,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         if (holding.kind !== "complete") return holding;
         value = holding.value;
       }
-      if (value !== "primitive" && value !== "primitive-optional" && value !== "reference" && value !== "reference-optional")
+      if (!trackedFieldHolding(value))
         return bodyFrontier("A parameter field store needs its actual selected value representation.");
       const spelling = name.text;
       const retained = chargeWork(account, spelling.length + field.owner.length) ?? chargeResultEntries(account, 12);

@@ -27,7 +27,7 @@ import type { AssignedState, AwaitAssignments } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, fieldHolding, heldProjections, nominalReferenceOperand, localReferenceProducerKind, localReferenceProducers, trackedFieldHolding } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { IncomingFieldExits, InitializedFields, ProjectedState, ProjectedStore } from "./projected-fields.js";
@@ -567,10 +567,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const member = directReceiverField(summary, path, access);
       const storage = access === "read" ? member?.decision.read : member?.decision.write;
       if (member === null || storage == null || appliedReceiverFields?.has(member) === true) continue;
-      const kind = valueKind(deps, storage);
+      const kind = fieldHolding(valueKind(deps, storage));
       const stop = accountFailure(account);
       if (stop !== null) return stop;
-      if (kind !== "primitive" && kind !== "reference" && kind !== "reference-optional") continue;
+      if (!trackedFieldHolding(kind)) continue;
       const keep = chargeResultEntries(account, appliedReceiverFields === null ? 2 : 1);
       if (keep !== null) return keep;
       (appliedReceiverFields ??= new Set()).add(member);
@@ -1134,7 +1134,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const kind = fieldHolding(valueKind(deps, storage));
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      if (kind !== "primitive" && kind !== "primitive-optional" && kind !== "reference" && kind !== "reference-optional")
+      if (!trackedFieldHolding(kind))
         return { kind: "complete", value: null };
       const key = deps.initializerFieldKeyOf(account, field);
       if (key.kind !== "complete") return key;

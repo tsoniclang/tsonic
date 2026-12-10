@@ -6258,6 +6258,31 @@ async function analyzeNativeTextSource(source, names) {
     ...analysisInput(fixture, "sdk-minimal"), snapshot, extensions: opened.deps.extensions })) };
 }
 
+test("a constructor applies the optional primitive field write at both provided entries", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+    class Cell { constructor(readonly value?:boolean){} }
+    export function empty():Cell {return new Cell();}
+    export function supplied(flag:boolean):Cell {return new Cell(flag);}`, ["empty","supplied"]);
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const constructor = result.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.classReceiver !== undefined);
+  const [formal] = constructor.tir.params;
+  const rows = bodySummaries(summaries, constructor.instance);
+  assert.deepEqual(rows.map(row => row.key.execution.provided).sort(), [0, 1]);
+  for (const row of rows) {
+    const receiver = row.parameters.find(parameter => parameter.slot.kind === "receiver");
+    const [path] = receiver.writes.paths;
+    const projection = row.arena.projections[path].projection;
+    assert.equal(projection.kind, "field");
+    assert.equal(projection.member.decision.primary, formal.tsonic.declaration);
+    assert.equal(projection.member.decision.write, formal.tsonic.storage);
+    assert.equal(row.arena.contexts[0].arguments[0].kind, row.key.execution.provided === 0 ? "omitted" : "provided");
+  }
+});
+
 test("a caller retains an open static content on unwind and its independently replaced normal content", async () => {
   const { result, summaries } = await analyzeNativeTextSource(`import { resolve } from "native:text";
 let state:string="entry";
