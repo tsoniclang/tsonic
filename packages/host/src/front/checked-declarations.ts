@@ -142,6 +142,11 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
         result = { ...header(node), kind: node.kind, types: { loc: node.types.loc, nodes: node.types.nodes.map(child) }, tsonic }; break;
       case "ParenthesizedType": case "OptionalType": case "RestType":
         result = { ...header(node), kind: node.kind, type: child(node.type), tsonic }; break;
+      case "NamedTupleMember":
+        result = { ...node, name: { ...node.name, tsonic: { core: context.core(node.name.id), role: "tuple-label" } },
+          dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
+          questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
+          type: child(node.type), tsonic }; break;
       case "ArrayType": result = { ...header(node), kind: node.kind, elementType: child(node.elementType), tsonic }; break;
       case "FunctionType": case "ConstructorType": {
         const owner = definitionOf(context, node.id);

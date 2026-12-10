@@ -134,6 +134,11 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
         result = { ...node, types: { ...node.types, nodes: node.types.nodes.map(child) }, tsonic }; break;
       case "ParenthesizedType": case "OptionalType":
         result = { ...node, type: child(node.type), tsonic }; break;
+      case "NamedTupleMember":
+        result = { ...node, name: { ...node.name, tsonic: { role: "tuple-label" } },
+          dotDotDotToken: node.dotDotDotToken === null ? null : { ...node.dotDotDotToken, tsonic: null },
+          questionToken: node.questionToken === null ? null : { ...node.questionToken, tsonic: null },
+          type: child(node.type), tsonic }; break;
       case "ArrayType": {
         const elementType = child(node.elementType);
         const selected = readType(deps.types, tsonic.type);

@@ -210,6 +210,7 @@ export interface DeclarationNameExpression {
 export type TypedValueOccurrence = TypedValue | DeclarationNameExpression;
 
 export type TypedName =
+  | { readonly role: "tuple-label" }
   | DeclarationNameExpression
   | (TypedValue & { readonly role: "value"; readonly resolution: TirResolution })
   | (TypedValue & { readonly role: "shorthand-value"; readonly key: MemberKey; readonly resolution: TirResolution })

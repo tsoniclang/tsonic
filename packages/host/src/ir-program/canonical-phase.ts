@@ -83,7 +83,7 @@ function prepareName(scan: ProjectionInventory, value: TypedName, at: string): P
       const { declarations } = value;
       return { kind: "copied", value: image => ({ role: "type-name", type: type(image), declarations }) };
     }));
-    case "property-name": case "label": case "binding-name": case "private-name": case "enum-qualifier": return borrowPhase(scan, 1, value);
+    case "property-name": case "label": case "binding-name": case "private-name": case "enum-qualifier": case "tuple-label": return borrowPhase(scan, 1, value);
   }
 }
 

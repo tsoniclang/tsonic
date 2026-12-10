@@ -2183,6 +2183,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     if (scope.meter.refusal !== null) return null;
   }
   const inferredPattern = !nativeProjection && syntax === undefined && literalSlots === undefined && patternSlots === undefined;
+  let requireLabels = false;
   if (inferredPattern) {
     const occurrence = originalUse === null && binding === null && parent.path === null
       ? admittedTypeUse(scope, parent.root) : undefined;
@@ -2191,7 +2192,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     if (scope.meter.refusal !== null) return null;
     if (qualified === null && !actualIndexedTupleBinding(scope, occurrence, type)) {
       if (scope.meter.refusal !== null) return null;
-      throw new TypeError("front: a tuple requires its actual authored, projected or inferred destructuring association");
+      requireLabels = true;
     }
     if (qualified === "nested" && !contextual) {
       const literal = occurrence === undefined ? undefined : tupleLiteralExpression(scope, occurrence);
@@ -2213,6 +2214,8 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     throw new TypeError("front: a tuple requires its actual native target and ordered slot information");
   const { elements: originalSlots } = originalTuple;
   const { elements: selected } = selectedTuple;
+  if (requireLabels && selected.length === 0)
+    throw new TypeError("front: a tuple requires its actual authored, projected or inferred destructuring association");
   if (originalSlots.length !== selected.length || literalSlots !== undefined && literalSlots.length !== selected.length
     || patternSlots !== undefined && patternSlots.length !== selected.length || syntax !== undefined &&
     (originalSlots.length !== syntax.elements.length || syntax.readonly !== originalTuple.readonly))
@@ -2224,25 +2227,57 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     const before = originalSlots[index];
     const slot = selected[index];
     const annotation = syntax?.elements[index];
+    const label = before?.declaration;
+    if (requireLabels && label === undefined)
+      throw new TypeError("front: a tuple requires its actual authored, projected or inferred destructuring association");
     const role = ast.kindName(annotation);
     if (before === undefined || slot === undefined || literalSlots !== undefined && slot.type !== before.type ||
       before.elementKind === "rest" || slot.elementKind !== before.elementKind ||
-      before.declaration !== undefined || slot.declaration !== undefined ||
-      (slot.elementKind === "variadic" ? role !== "KindRestType"
+      slot.declaration !== label || label !== undefined && syntax !== undefined && label !== annotation ||
+      label === undefined && (slot.elementKind === "variadic" ? role !== "KindRestType"
         : syntax !== undefined && (annotation === undefined || role === "KindRestType" ||
           (role === "KindOptionalType") !== (slot.elementKind === "optional"))))
       throw new TypeError("front: a tuple slot requires its actual ordered unlabelled association");
-    const operand = slot.elementKind === "variadic" ? ast.as.AsRestTypeNode(annotation)?.Type : annotation;
+    let operand = slot.elementKind === "variadic" ? ast.as.AsRestTypeNode(annotation)?.Type : annotation;
+    if (label !== undefined) {
+      if (!admit(scope, "edges")) return null;
+      const declaration = ast.as.AsNamedTupleMember(label) ?? ast.as.AsParameterDeclaration(label);
+      if (declaration?.Type === undefined || ast.parent(declaration.Type) !== label ||
+        (declaration.DotDotDotToken !== undefined) !== (slot.elementKind === "variadic"))
+        throw new TypeError("front: a labelled tuple requires the actual selected slot's type syntax");
+      operand = declaration.Type;
+    }
     if (slot.elementKind === "variadic" && operand === undefined)
       throw new TypeError("front: a generic tuple spread requires its actual authored sequence operand");
+    let nestedUse: LiteralTupleUse | ProjectedOperandUse | BindingPatternTuple | UnionArmUse | AuthoredFormalArms | null = null;
     if (operand !== undefined) {
       const authored = sourceType(scope, { kind: "annotation", node: operand });
       if (scope.meter.refusal !== null) return null;
-      if (authored?.type !== before.type || authored.causes.length !== 0)
+      if (authored === undefined || authored.causes.length !== 0)
         throw new TypeError("front: a tuple slot requires its actual authored checker type");
+      if (authored.type !== before.type) {
+        if (label === undefined || slot.elementKind !== "optional" || slot.type !== before.type)
+          throw new TypeError("front: a tuple slot requires its actual authored checker type");
+        const atLabel = sourceType(scope, { kind: "expression", node: label });
+        if (scope.meter.refusal !== null) return null;
+        if (atLabel?.type !== before.type || atLabel.causes.length !== 0)
+          throw new TypeError("front: an optional labelled tuple slot requires its own checked type");
+        if (!admit(scope, "edges")) return null;
+        const parts = undefinedUnionArms(scope, before.type);
+        if (scope.meter.refusal !== null) return null;
+        if (parts?.value === authored.type) {
+          if (!admit(scope, "facts")) return null;
+          nestedUse = { kind: "union-arm", type: authored.type, source: operand };
+        } else {
+          nestedUse = authoredCompoundArms(scope, before.type, operand, "optional", () => scope.shape.getUnionOrIntersectionTypes(before.type));
+          if (scope.meter.refusal !== null) return null;
+          if (nestedUse === null && !scope.shape.isBooleanLike(authored.type))
+            throw new TypeError("front: an optional labelled tuple slot requires its selected present type");
+        }
+        operand = undefined;
+      }
     }
     let sourceUse: Node | null = operand ?? null;
-    let nestedUse: LiteralTupleUse | ProjectedOperandUse | BindingPatternTuple | null = null;
     if (patternSlots !== undefined) {
       if (!admit(scope, "edges")) return null;
       const element = patternSlots[index];
@@ -5097,6 +5132,8 @@ function declaredContainerRead(scope: CaptureScope, type: Type, declaration: Nod
   const annotation = ast.typeNode(declaration);
   if (annotation === undefined) return null;
   let tuple = tupleSyntax(scope, annotation) !== undefined;
+  if (!tuple && scope.shape.isTuple(type) && parameterReferenceName(scope, annotation) !== undefined)
+    return tupleAnnotationOf(scope, type, annotation) ?? null;
   let arrayCandidate = false;
   let fixedCandidate = false;
   if (!tuple) {

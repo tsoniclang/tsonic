@@ -4690,6 +4690,7 @@ export type CheckedLiteral = HirCoreCarrier & (
 );
 
 export type CheckedName = HirCoreCarrier & (
+  | { readonly role: "tuple-label" }
   | { readonly role: "value"; readonly value: CheckedValue; readonly resolution: HirResolution; readonly presenceGuard?: NodeId }
   | { readonly role: "assignment-target"; readonly resolution: HirResolution;
       readonly views: HirCheckerViews; readonly place: CapturedFact<HirStoragePlace>;
