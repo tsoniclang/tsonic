@@ -1,11 +1,11 @@
-import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
+import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport, NativePropertySources } from "../decls/contract.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, LibraryExportIdentity, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef, RawProviderDeclaration } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes } from "../ir-hir/contract.js";
-import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
+import { checkedInterfacePropertyAccess, createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, LibraryMember, ProviderLibraryDocument, ProviderLibraryOrigin } from "../libraries/contract.js";
 import type { NativeNominalRecord } from "../ir-program/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
@@ -50,7 +50,8 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly nativeNominals: ReadonlyMap<DefId, NativeNominalRecord> | null;
   readonly nativeFieldOf: ((field: DefId) => LibraryExportIdentity | null) | null;
-  readonly nativePropertyOf: ((definition: DefId) => ReturnType<typeof nativePropertySource> | null) | null;
+  readonly nativeProperties: NativePropertySources | null;
+  readonly nativePropertyProviderOf: ((definition: DefId) => LibraryExportIdentity | null) | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
   readonly nativeSignatureOf: ((declaration: DefId) => LibraryExportIdentity | null) | null;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
@@ -482,6 +483,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     }
   }
   const descriptions = new Map<DefId, DefinitionDescription>();
+  let hasInterfaceProperties = false;
   const enums: EnumSource[] = [];
   const enumInitializers = new Set<BodyId>();
   let layoutOperands: Set<BodyId> | null = null;
@@ -498,6 +500,8 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     const described = pipelineWiring.decls.describeDefinitions(module, declarationScopes, names);
     for (const row of described.definitions) {
       descriptions.set(row.definition, row);
+      if (row.kind === "PropertySignature" && module.role === "source" && inputs.snapshot.nativeFacts.nominalReferenceView === "preserve-reference")
+        hasInterfaceProperties = true;
       if (row.kind !== "EnumDeclaration") continue;
       const reference = sources.declarationSourceOf(row.definition);
       const declaration = reference === null ? null : sources.nodeOf(reference);
@@ -611,13 +615,43 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (nativeGuarantees.has(guarantee.declaration)) return fail("An actual canonical provider signature owns one authored guarantee.");
     nativeGuarantees.set(guarantee.declaration, guarantee);
   }
+  const providerPropertyOf = nativeProperties === null ? null : (definition: DefId) => nativeProperties?.get(definition)?.provider ?? null;
+  const readyProperty = (definition: DefId) => nativeProperties?.get(definition) ?? null;
+  const propertySources: NativePropertySources | null = !hasInterfaceProperties && nativeProperties === null ? null : {
+    ready: readyProperty,
+    prepare(definition) {
+      const previous = readyProperty(definition);
+      if (previous !== null || !hasInterfaceProperties) return previous;
+      const header = admitTypePublicationStep(typeWork, 2 + definition.length);
+      if (header !== null) return header;
+      const description = descriptions.get(definition);
+      if (description?.kind !== "PropertySignature" || description.parent === null || snapshotModules.get(description.path.module)?.role !== "source") return null;
+      const lookup = admitTypePublicationStep(typeWork, 8 + definition.length + description.parent.length);
+      if (lookup !== null) return lookup;
+      const reference = sources.declarationSourceOf(definition);
+      const node = reference === null ? null : sources.nodeOf(reference);
+      if (node?.kind !== "PropertySignature" || node.tsonic.declaration.kind !== "definition" || node.tsonic.declaration.definition !== definition
+        || node.tsonic.parent !== description.parent) return null;
+      const owner = sources.parentOf(node);
+      if (owner?.kind !== "InterfaceDeclaration" || owner.tsonic.definition !== description.parent) return null;
+      let stop: TypePublicationStop | null = null;
+      const access = checkedInterfacePropertyAccess(owner, node, work => (stop = admitTypePublicationStep(typeWork, work)) === null);
+      if (stop !== null || access === null) return stop;
+      const keep = admitTypePublicationStep(typeWork, 2 + definition.length, 3 + (nativeProperties === null ? 1 : 0) + (propertyTypes === null ? 1 : 0));
+      if (keep !== null) return keep;
+      propertyTypes ??= { types, work: typeWork };
+      const property = nativePropertySource(propertyTypes, definition, node, null, access === "writable", "by-reference");
+      (nativeProperties ??= new Map()).set(definition, property);
+      return property;
+    },
+  };
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
       hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0,
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
-      nativePropertyOf: nativeProperties === null ? null : definition => nativeProperties.get(definition) ?? null,
+      nativeProperties: propertySources, nativePropertyProviderOf: providerPropertyOf,
       nativeFieldOf: nativeFields === null ? null : field => nativeFields.get(field) ?? null,
       nativeFieldHoldingOf: nativeNominals === null || nativeFields === null ? null : (field, receiver) => {
         const carrier = nativeNominals.get(receiver);

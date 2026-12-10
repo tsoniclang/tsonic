@@ -369,6 +369,19 @@ function singleProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
     if (place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
       return { kind: "complete", value: null };
     if (statement.callee.kind !== "direct") {
+      const callee = statement.callee;
+      if (callee.kind === "accessor" && callee.endpoint.role === "api-signature") {
+        const paid = chargeWork(account, 5);
+        if (paid !== null) return paid;
+        if (callee.role !== "getter" || statement.arguments.length !== 0) return { kind: "complete", value: null };
+        const target = deps.declaredAt(statement.tir, "getter");
+        const stopped = accountFailure(account);
+        if (stopped !== null) return stopped;
+        if (target === null || target.execution.provided !== 0 || target.execution.request.endpoint !== "api-signature"
+          || target.execution.request.definition !== callee.endpoint.declaration) return { kind: "complete", value: null };
+        const keep = chargeResultEntries(account, 2);
+        return keep ?? deps.sourceCallResultOf(account, { dispatched: { target, signature: callee.application.signature }, result: local.storage });
+      }
       const role = mirDispatchRoleOf(statement.callee);
       if (role === null) return { kind: "complete", value: null };
       const paid = chargeWork(account, 2);

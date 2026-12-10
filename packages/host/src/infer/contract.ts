@@ -1,6 +1,6 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, NativeResultLocation, ReceiverAccess, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, NativeResultLocation, ReceiverAccess, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirApplication, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationSelection, NominalSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
@@ -47,7 +47,7 @@ export interface InferDeps<State> extends InferenceInputs {
   readonly rules: RuleTable<State>;
   readonly nativeResultLocationOf: ((declaration: DefId) => NativeResultLocation | null) | null;
   readonly nativeFieldHoldingOf: ((field: DefId, receiver: DefId) => ReceiverAccess | null) | null;
-  readonly isNativeProperty: ((declaration: DefId) => boolean) | null;
+  readonly isNativeProperty: ((declaration: DefId) => boolean | TypePublicationStop) | null;
   readonly sourceFields: (body: BodyId) => CheckedSourceObjectFields | null;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly staticField: (occurrence: NodeRef) => CheckedClassStaticField | null;

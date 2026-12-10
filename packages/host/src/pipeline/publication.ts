@@ -69,9 +69,9 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
       const signature = nativeSignatureOf(definition);
       if (signature !== null) return { kind: "complete", value: signature };
     }
-    if (source.nativePropertyOf === null) return { kind: "complete", value: null };
+    if (source.nativePropertyProviderOf === null) return { kind: "complete", value: null };
     const lookup = chargeWork(account, 1 + definition.length);
-    return lookup ?? { kind: "complete", value: source.nativePropertyOf(definition)?.provider ?? null };
+    return lookup ?? { kind: "complete", value: source.nativePropertyProviderOf(definition) };
   }
   const modules: ModuleBodies[] = [];
   const signatures = new Map<string, SignatureRecord>();

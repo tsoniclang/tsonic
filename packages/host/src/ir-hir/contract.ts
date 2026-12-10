@@ -4272,6 +4272,9 @@ export type CheckedClassFieldPlacementOf = (
 export type CheckedReferenceClass = (owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
   admit: (work: number, records: number) => boolean) => boolean;
 
+export type CheckedInterfacePropertyAccess = (owner: InterfaceDeclaration<CheckedPhase>, property: PropertySignatureDeclaration<CheckedPhase>,
+  admit: (work: number) => boolean) => "readonly" | "writable" | null;
+
 export type CheckedOrdinaryInstanceField = (
   owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, field: PropertyDeclaration<CheckedPhase>,
   admit: (work: number) => boolean,

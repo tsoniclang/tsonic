@@ -1,5 +1,5 @@
 import type { DefId, LocalRef, NodeRef } from "../ids/contract.js";
-import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedName, CheckedOrdinaryInstanceField, CheckedPhase, CheckedReferenceClass, CheckedSourceTypeRead, ClassDeclaration, ClassExpression,
+import type { CheckedCatchClassViewOf, CheckedClassTestOf, CheckedInterfacePropertyAccess, CheckedName, CheckedOrdinaryInstanceField, CheckedPhase, CheckedReferenceClass, CheckedSourceTypeRead, ClassDeclaration, ClassExpression,
   Expression, HirCoreCapture, HirNode, HirResolution, PropertyDeclaration } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 
@@ -27,6 +27,20 @@ export function excludesRuntimeDeclaration(node: ClassDeclaration<CheckedPhase> 
 
 export const checkedReferenceClass: CheckedReferenceClass = (owner, admit) =>
   ordinaryObjectRepresentation(owner.tsonic.core) && excludesRuntimeDeclaration(owner, admit) === false;
+
+export const checkedInterfacePropertyAccess: CheckedInterfacePropertyAccess = (owner, property, admit) => {
+  if (!admit(8) || property.parent !== owner.id || property.postfixToken !== null || property.tsonic.parent !== owner.tsonic.definition
+    || property.origin.module !== owner.origin.module || !ordinaryObjectRepresentation(owner.tsonic.core)
+    || !ordinaryObjectRepresentation(property.tsonic.core)) return null;
+  const modifiers = property.modifiers?.nodes;
+  if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
+    if (!admit(1)) return null;
+    const modifier = modifiers[position];
+    if (modifier?.parent !== property.id) return null;
+    if (modifier.kind === "ReadonlyKeyword") return "readonly";
+  }
+  return "writable";
+};
 
 export const checkedOrdinaryInstanceField: CheckedOrdinaryInstanceField = (owner, field, admit) => {
   if (!admit(5)) return false;

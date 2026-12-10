@@ -448,6 +448,16 @@ function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrie
               const owner = itemOf(request.definition);
               const refused = accountFailure(meter);
               if (refused !== null) return refused;
+              if (owner?.kind === "PropertySignature" || owner?.kind === "PropertyDeclaration") {
+                if (target.kind !== "declared" || request.endpoint !== "api-signature" || request.ordinal !== 0
+                  || target.execution.provided !== 0 || placed.signature.parameters.length !== 0) return { kind: "complete", value: null };
+                const lookup = chargeWork(meter, 4 + request.definition.length);
+                if (lookup !== null) return lookup;
+                const property = source.nativeProperties?.ready(request.definition);
+                if (property == null || property.node !== owner) return { kind: "complete", value: null };
+                const endpoint = property.getter;
+                return endpoint === null ? { kind: "complete", value: null } : resultHolding(owner, endpoint, callee.result);
+              }
               if (owner?.kind !== "MethodDeclaration" && owner?.kind !== "MethodSignature" && owner?.kind !== "GetAccessor")
                 return { kind: "complete", value: null };
               const start = chargeWork(meter, 3);

@@ -3,7 +3,7 @@ import type { TypeGraphDeps, TypePublicationStop, TypePublicationWork } from "..
 import { admitTypePublicationStep, internTypeGraph, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { DefId, LibraryExportIdentity } from "../ids/contract.js";
 import { tyId } from "../ids/index.js";
-import type { CheckedPhase, HirCallableEndpoint, PropertyDeclaration } from "../ir-hir/contract.js";
+import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { NativePropertySource } from "../decls/contract.js";
 
 export function providerStorageMembers(model: LibraryModuleModel, work: TypePublicationWork):
@@ -35,9 +35,9 @@ export function providerStorageMembers(model: LibraryModuleModel, work: TypePubl
   return exports;
 }
 
-export function nativePropertySource(deps: TypeGraphDeps, definition: DefId, node: PropertyDeclaration<CheckedPhase>,
-  provider: LibraryExportIdentity, writable: boolean, receiver: NativePropertySource["receiver"]): NativePropertySource & { readonly provider: LibraryExportIdentity } {
-  const property: NativePropertySource & { readonly provider: LibraryExportIdentity; getter: HirCallableEndpoint | null; setter: HirCallableEndpoint | null } = {
+export function nativePropertySource(deps: TypeGraphDeps, definition: DefId, node: NativePropertySource["node"],
+  provider: LibraryExportIdentity | null, writable: boolean, receiver: NativePropertySource["receiver"]): NativePropertySource & { readonly provider: LibraryExportIdentity | null } {
+  const property: NativePropertySource & { readonly provider: LibraryExportIdentity | null; getter: HirCallableEndpoint | null; setter: HirCallableEndpoint | null } = {
     node, provider, writable, receiver, getter: null, setter: null,
     endpoint(role, unit) {
       const entered = admitTypePublicationStep(deps.work);

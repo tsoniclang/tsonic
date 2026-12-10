@@ -323,8 +323,9 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
     throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
   const row = admit();
   if (row !== null) return stopped(row);
-  if (declaration.kind === "PropertyDeclaration") {
-    const native = deps.nativePropertyOf?.(definition);
+  if (declaration.kind === "PropertyDeclaration" || declaration.kind === "PropertySignature") {
+    const native = deps.nativeProperties?.prepare(definition);
+    if (native != null && "kind" in native) return stopped(native);
     if (native?.node !== declaration || role === "setter" && !native.writable)
       throw new TypeError("decls: a native accessor needs its actual qualified property and selected role");
     return bindNativePropertyArm(input, selection, unit, definition, native, operand, family, admit, stopped);
@@ -385,9 +386,10 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
     const reference = input.declarationSourceOf(carrier.definition);
     const owner = reference === null ? null : input.nodeOf(reference);
     if (carrier.facet !== "instance" || node.tsonic.parent !== carrier.definition
-      || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression") || owner.id !== node.parent
+      || (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
+      || (node.kind === "PropertySignature") !== (owner.kind === "InterfaceDeclaration") || owner.id !== node.parent
       || owner.tsonic.definition !== carrier.definition)
-      throw new TypeError("decls: a native instance property requires its actual declaring class application");
+      throw new TypeError("decls: a native instance property requires its actual declaring nominal application");
     const reserve = admit(1, 5);
     if (reserve !== null) return stopped(reserve);
     const parameters = owner.tsonic.parameters;
@@ -642,12 +644,13 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInv
   for (let index = 0; index < term.members.length; ++index) {
     const member = term.members[index];
     if (member === undefined) throw new TypeError("decls: a member inventory must be dense");
-    if (nominalOrigin !== undefined && deps.nativePropertyOf != null && member.kind === "property") {
+    if (nominalOrigin !== undefined && deps.nativeProperties != null && member.kind === "property") {
       const original = member.origins.length === 1 ? member.origins[0] : undefined;
       if (original?.kind === "declared") {
         const read = admitTypePublicationStep(deps.typeWork, 1 + original.declaration.length);
         if (read !== null) return refuseTypeConstruction(deps.typeWork, read, nominalOrigin, unit);
-        const property = deps.nativePropertyOf(original.declaration);
+        const property = deps.nativeProperties.prepare(original.declaration);
+        if (property !== null && "kind" in property) return refuseTypeConstruction(deps.typeWork, property, nominalOrigin, unit);
         if (property !== null) {
           const retain = admitTypePublicationStep(deps.typeWork, 3 + (promoted === null ? term.members.length : 0), promoted === null ? 3 : 2);
           if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, nominalOrigin, unit);

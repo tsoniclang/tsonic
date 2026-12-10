@@ -779,8 +779,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
       let actual: typeof endpoint | null | undefined;
-      if (item.kind === "PropertyDeclaration") {
-        const native = source.nativePropertyOf?.(request.definition);
+      if (item.kind === "PropertyDeclaration" || item.kind === "PropertySignature") {
+        const native = source.nativeProperties?.ready(request.definition);
         if (native?.node !== item || request.ordinal !== (role === "getter" ? 0 : 1) || endpoint.declaration !== request.definition)
           return absent();
         actual = native[role];

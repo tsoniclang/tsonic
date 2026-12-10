@@ -105,7 +105,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     ?? fail("A binding environment needs its actual checked declaration scope.");
   const base: SourceSemanticInputs = { declarations: { modules: source.modules, types: source.types, typeWork: source.typeWork, bindingScopeOf: scopeOf,
     typeExpansion: inputs.limits.instantiation.typeExpansion, interfaceDescriptionOf: source.interfaceDescriptionOf, classDescriptionOf: source.classDescriptionOf,
-    checkedArrayMemberOf: source.checkedArrayMemberOf, checkedArrayIteratorOf: source.checkedArrayIteratorOf, nativePropertyOf: source.nativePropertyOf },
+    checkedArrayMemberOf: source.checkedArrayMemberOf, checkedArrayIteratorOf: source.checkedArrayIteratorOf, nativeProperties: source.nativeProperties },
     instantiation: inputs.limits.instantiation };
   const { database, bind } = createSourceSemanticDatabase(base, inputs.limits.query);
   const checkedModules = new Map<ModuleId, SourceModule>();
@@ -197,14 +197,17 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       && "nodes" in item.parameters ? item.parameters.nodes.length : null,
       endpoints: item.tsonic !== null && "signatures" in item.tsonic ? item.tsonic.signatures : [], family: source.callableFamilyOf(definition) };
   };
-  const nativePropertyOf = source.nativePropertyOf;
+  const properties = source.nativeProperties;
   const inference = inferDepsOf({ rules: { types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
     checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts, nativeResultLocationOf: source.nativeResultLocationOf,
     nativeFieldHoldingOf: source.nativeFieldHoldingOf,
-    isNativeProperty: nativePropertyOf === null ? null : declaration => nativePropertyOf(declaration) !== null });
+    isNativeProperty: properties === null ? null : declaration => {
+      const property = properties.prepare(declaration);
+      return property !== null && "kind" in property ? property : property !== null;
+    } });
   const grouped = pipelineWiring.infer.groupsOf(inference, [...sources.bodies.keys()].filter(body => !sources.structuralCuts.body(body)));
   if (grouped.kind === "refused") return refusal(grouped);
   type Detected = Extract<ElaborationCause, { readonly kind: "inference" }>;

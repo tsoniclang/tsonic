@@ -194,6 +194,13 @@ type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
 function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId | null,
   offeredBody: BodyId | null, role: "api-body" | "api-signature", read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  if (declaration?.kind === "PropertySignature" || declaration?.kind === "PropertyDeclaration") {
+    if (role !== "api-signature" || offeredBody !== null || signature === null || !read.admit(3, 0)) return null;
+    const target = declaration.tsonic.declaration;
+    if (target.kind !== "definition" || target.definition !== identity || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
+    const annotation = declaration.type;
+    return annotation === null || annotation.parent !== declaration.id ? null : annotation;
+  }
   if (declaration?.kind !== "FunctionDeclaration" && declaration?.kind !== "MethodDeclaration"
     && declaration?.kind !== "MethodSignature" && declaration?.kind !== "GetAccessor") return null;
   const details = declaration.tsonic;

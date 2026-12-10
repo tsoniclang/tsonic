@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, ReceiverAccess, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyDeclaration, SyntaxKind } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirBindingViews, HirCallableEndpoint, HirDeclarationScopes, HirModule, HirNode, PropertyDeclaration, PropertySignatureDeclaration, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, AppliedIteratorCall, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -149,12 +149,17 @@ export type ClassInterfaceOf = (deps: HeritageOfDeps, request: ClassInterfaceReq
   Extract<Step<UnitResult<ClassInterface>, never, never, Diagnostic>, { readonly kind: "done" }>;
 
 export interface NativePropertySource {
-  readonly node: PropertyDeclaration<CheckedPhase>;
+  readonly node: PropertyDeclaration<CheckedPhase> | PropertySignatureDeclaration<CheckedPhase>;
   readonly writable: boolean;
   readonly receiver: ReceiverAccess | "static";
   readonly getter: HirCallableEndpoint | null;
   readonly setter: HirCallableEndpoint | null;
   readonly endpoint: (role: "getter" | "setter", unit: UnitRequest) => Result<HirCallableEndpoint>;
+}
+
+export interface NativePropertySources {
+  readonly ready: (definition: DefId) => NativePropertySource | null;
+  readonly prepare: (definition: DefId) => NativePropertySource | TypePublicationStop | null;
 }
 
 /** What Decls reads: data, and the type interner. */
@@ -174,7 +179,7 @@ export interface DeclsDeps {
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
-  readonly nativePropertyOf: ((definition: DefId) => NativePropertySource | null) | null;
+  readonly nativeProperties: NativePropertySources | null;
 }
 
 /** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */

@@ -60,7 +60,7 @@ function declarationNode(inputs: DeclsDeps, request: SignatureRequest): HirNode 
 }
 
 function propertyRole(node: HirNode, request: SignatureRequest): "getter" | "setter" | null {
-  return node.kind !== "PropertyDeclaration" || request.endpoint !== "api-signature" ? null
+  return node.kind !== "PropertyDeclaration" && node.kind !== "PropertySignature" || request.endpoint !== "api-signature" ? null
     : request.ordinal === 0 ? "getter" : request.ordinal === 1 ? "setter" : null;
 }
 
@@ -77,7 +77,7 @@ export function endpointOf(inputs: DeclsDeps, request: SignatureRequest): Endpoi
   const node = declarationNode(inputs, request);
   const role = propertyRole(node, request);
   if (role !== null) {
-    const property = inputs.nativePropertyOf?.(request.definition);
+    const property = inputs.nativeProperties?.ready(request.definition);
     const endpoint = property?.node === node ? property[role] : null;
     if (endpoint != null) return { endpoint, node, origin: node.origin };
   }
@@ -242,7 +242,8 @@ export function declaredSignatureOf(inputs: DeclsDeps, request: SignatureRequest
     const unit = { query: "declaredSignatureOf", key: signatureRequestData(request) };
     const read = admitTypePublicationStep(inputs.typeWork, 1 + request.definition.length);
     if (read !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, read, node.origin, unit) };
-    const property = inputs.nativePropertyOf?.(request.definition);
+    const property = inputs.nativeProperties?.prepare(request.definition);
+    if (property != null && "kind" in property) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, property, node.origin, unit) };
     if (property?.node !== node) return throwInvariant(defect(request, node.origin, "a native accessor requires its actual checked property"));
     const opened = property.endpoint(role, unit);
     if (opened.kind === "refused") return { kind: "done", value: opened };

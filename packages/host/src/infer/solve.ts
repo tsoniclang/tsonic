@@ -1077,7 +1077,9 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         && (node?.kind === "PropertyAccessExpression" || node?.kind === "ElementAccessExpression") && !reads.some(value => value.error !== null)) {
         const paid = admitTypePublicationStep(deps.typeWork, 1 + original.declaration.length);
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
-        if (isNativeProperty(original.declaration)) return deps.rules.constraints.member.evaluate({ ...common, constraint, origin,
+        const property = isNativeProperty(original.declaration);
+        if (typeof property !== "boolean") return refuseTypeConstruction(deps.typeWork, property, origin, unit);
+        if (property) return deps.rules.constraints.member.evaluate({ ...common, constraint, origin,
           storage: null, checkedRead: null, method: null, nativeProperty: true }, { typeWork: deps.typeWork, unit });
       }
       const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"

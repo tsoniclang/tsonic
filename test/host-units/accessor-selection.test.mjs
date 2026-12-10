@@ -32,6 +32,35 @@ before(async () => {
   ({ sameCheckedMemberTarget } = await import("../../packages/host/dist/ir-hir/index.js"));
 });
 
+test("authored interface properties issue only their used accessors in the declaring scope", () => {
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Left {value:boolean; untouched:boolean;}
+    interface Right {readonly value:boolean;}
+    export function update(left:Left,right:Right):boolean {left.value=right.value;return left.value;}
+  `, ["update"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const source = captured.value;
+  const [left, right] = source.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const [value, unused] = left.members.nodes;
+  const [peer] = right.members.nodes;
+  const directory = source.nativeProperties;
+  const key = property => property.tsonic.declaration.definition;
+  for (const property of [value, unused, peer]) assert.equal(directory.ready(key(property)), null);
+  const typed = typeSourceBarrier(input, source, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const writable = directory.ready(key(value));
+  const readonly = directory.ready(key(peer));
+  assert.equal(writable.node === value && readonly.node === peer, true);
+  assert.equal(writable.getter.declaration, key(value));
+  assert.equal(writable.setter.declaration, key(value));
+  assert.notEqual(writable.getter.signature, writable.setter.signature);
+  assert.equal(readonly.getter.declaration, key(peer));
+  assert.equal(readonly.setter, null);
+  assert.equal(directory.ready(key(unused)), null);
+});
+
 function checkedAccess(sourceText, access) {
   const input = analysisInput(fixture, "sdk-minimal", `${interfaceSource}\n${sourceText}`, ["use"]);
   const captured = captureSourceBarrier(input);
