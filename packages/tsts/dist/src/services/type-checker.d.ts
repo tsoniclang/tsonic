@@ -179,7 +179,7 @@ export interface TypeCheckerQueries {
     readonly acquireResolvedPropertyAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourcePropertyAccessInfo, Stop>;
     readonly acquireResolvedElementAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceElementAccessInfo, Stop>;
     readonly acquireResolvedIteration: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceIterationInfo, Stop>;
-    readonly getResolvedObjectLiteralElementInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceObjectLiteralElementInfo>;
+    readonly acquireResolvedObjectLiteralElement: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceObjectLiteralElementInfo, Stop>;
     readonly getResolvedStorageInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceStorageInfo>;
     readonly acquireResolvedStorage: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceStorageInfo, Stop>;
     readonly acquireCallableEnd: <Stop extends object>(declaration: GoPtr<Node>, body: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<boolean, Stop>;

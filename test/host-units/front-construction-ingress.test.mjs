@@ -4,6 +4,40 @@ import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { captureSingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
+test("object methods retain their own body and the checked contextual declaration, not a same-signature peer", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    interface Data { value:boolean; }
+    interface Left { read():boolean; }
+    interface Right { read():boolean; }
+    export function choose(flag:boolean):boolean {
+      const left:Data & Left = { value:true, read():boolean {return this.value;} };
+      const right:Right = { read():boolean {return false;} };
+      const own = { read():boolean {return true;} };
+      return flag ? left.read() : right.read();
+    }
+  `, ["choose"]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const module = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [, left, right, choose] = module.tree.statements.nodes;
+  const [leftSlot, rightSlot] = [left, right].map(row => row.members.nodes[0].tsonic.definition);
+  assert.notEqual(leftSlot, rightSlot);
+  const literals = choose.body.statements.nodes.slice(0, 3).map(row => row.declarationList.declarations.nodes[0].initializer);
+  const bodies = new Set();
+  for (const [index, literal] of literals.entries()) {
+    const method = literal.properties.nodes.find(member => member.kind === "MethodDeclaration");
+    const selected = [leftSlot, rightSlot][index];
+    assert.deepEqual(method.tsonic.objectMember, { kind: "available",
+      value: selected === undefined ? [] : [{ kind: "declared", declaration: selected }] });
+    assert.notEqual(method.tsonic.definition, selected);
+    assert.equal(module.bodies.find(body => body.body === method.tsonic.body)?.root === method.body, true);
+    bodies.add(method.tsonic.body);
+  }
+  assert.equal(bodies.size, 3);
+});
+
 test("authored allocation and both super branches retain exact construction placements and receiver", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

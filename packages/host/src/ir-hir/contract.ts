@@ -4992,7 +4992,7 @@ export interface CheckedPhase extends Phase {
   readonly SetAccessorDeclaration: CheckedCallable;
   readonly IndexSignatureDeclaration: CheckedCallable;
   readonly MethodSignatureDeclaration: CheckedCallable;
-  readonly MethodDeclaration: CheckedCallable;
+  readonly MethodDeclaration: CheckedCallable & { readonly objectMember?: CapturedFact<readonly MemberOrigin[]> };
   readonly PropertySignatureDeclaration: CheckedVariable;
   readonly PropertyDeclaration: CheckedVariable;
   readonly SemicolonClassElement: null;

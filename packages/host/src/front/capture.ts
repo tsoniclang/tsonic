@@ -8066,6 +8066,35 @@ interface OverloadBody {
   readonly family: RawModule["callableFamilies"][number];
 }
 
+function objectMethodContract(scope: CaptureScope, method: Node, object: Node): RawFact<readonly RawMemberOrigin[]> | null {
+  const read = scope.checker.acquireResolvedObjectLiteralElement(method, nativeCaptureAdmission(scope));
+  if (read.kind === "refused") {
+    if (read.stop !== scope.meter.refusal) return throwInvariant(invariant("Object member acquisition must retain its first refusal."));
+    return null;
+  }
+  if (!admit(scope, "facts")) return null;
+  if (read.kind === "unavailable") return notProvided();
+  const selected = read.value;
+  if (selected.element !== method || selected.objectLiteral !== object || selected.elementKind !== "method")
+    return throwInvariant(invariant("An object method must retain the contract of its own checked occurrence."));
+  if (!admit(scope, "facts")) return null;
+  const declarations: RawMemberOrigin[] = [];
+  if (selected.sourceSelectedSymbol !== selected.sourceElementSymbol) {
+    const slots = selected.sourceSelectedDeclarations;
+    for (let index = 0; index < slots.length; ++index) {
+      if (!admit(scope, "edges")) return null;
+      const slot = slots[index];
+      if (slot === undefined) return throwInvariant(invariant("A selected object member must retain each declaration."));
+      const source = referenceTo(scope, scope.program, slot);
+      if (scope.meter.refusal !== null) return null;
+      if (source === null) return { kind: "unavailable", reason: "missing-original-component", causes: [] };
+      if (!admit(scope, "facts", 2)) return null;
+      declarations.push(capturedMemberOrigin(scope.checked.ast.kindName(slot), source, "read"));
+    }
+  }
+  return available(declarations);
+}
+
 function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): OverloadBody | null {
   if (!admit(scope, "edges")) return null;
   const { ast } = scope.checked;
@@ -9151,9 +9180,12 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         }
         if (end.kind === "complete") reachesEnd = end.value;
       }
-      if (!admit(scope, "facts")) break;
+      const objectMember = kind === "KindMethodDeclaration" && parent !== undefined && ast.kindName(parent) === "KindObjectLiteralExpression"
+        ? objectMethodContract(scope, node, parent) : undefined;
+      if (objectMember === null || !admit(scope, "facts")) break;
       associations.push({
         declaration: reference, advertised: [advertised],
+        ...(objectMember === undefined ? {} : { objectMember }),
         reachesEnd,
         body: bodyReference === undefined ? implementation?.body ?? notProvided() : available({ module, node: bodyReference }),
         classParameters: available([]), advertisedParameters: [{ signature: advertised, parameters: available(parameters) }],
@@ -9330,7 +9362,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])], lexicalTypeSources: lexical === null ? [] : [...lexical] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
     providerDeclarations, providerDeclarationModel, references, links, exports, bindings,
-    implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage: scope.storage, core,
+    heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage: scope.storage, core,
     checkerDiagnostics, diagnosticCoverage,
   };
   return { kind: "ok", value: raw, diagnostics: checkerDiagnostics };

@@ -19,13 +19,13 @@ import { GetSourceFileOfNode, IsCallOrNewExpression, IsFunctionLike, IsObjectLit
 import { Program_GetSourceFile, Program_GetTypeChecker, Program_HasUsableCheckerSession, Program_IsSourceFileDefaultLibrary } from "../internal/compiler/program.js";
 import { CheckerLifetimeAPI, CheckerLifetimeDiagnostics, WithCheckerLifetime } from "../internal/core/context.js";
 import { getExtensionHost } from "../extensions/host.js";
-import { Checker_GetPropertyOfType, Checker_GetPropertiesOfType, Checker_ResolveName, Checker_GetSignaturesOfType, Checker_GetTypeOfPropertyOfType, } from "../internal/checker/exports.js";
+import { Checker_GetPropertyOfType, Checker_ResolveName, Checker_GetSignaturesOfType, Checker_GetTypeOfPropertyOfType, } from "../internal/checker/exports.js";
 import { Checker_getCompletedCallEvidence, Checker_getResolvedSignature, } from "../internal/checker/checker/signatures.js";
 import { CheckModeNormal, getNumberLiteralValue } from "../internal/checker/checker/state.js";
 import { Checker_GetAliasedSymbol, Checker_getResolvedSourceElementAccessInfo, Checker_getResolvedSourcePropertyAccessInfo, Checker_GetSymbolAtLocation, Checker_getDeclarationOfAliasSymbol, Checker_getDeclaredTypeOfSymbol, Checker_getEffectivePropertyNameForPropertyNameNode, Checker_getExportSymbolOfValueSymbolIfExported, Checker_getIdentifierAssignmentError, Checker_getImmediateAliasedSymbol, Checker_getLiteralTypeFromPropertyName, Checker_getTypeOfPropertyOfContextualTypeEx, Checker_getResolvedSymbolOrNil, Checker_getModuleSpecifierForImportOrExport, Checker_getExportsOfModule, Checker_getTypeOfSymbol, Checker_getWriteTypeOfSymbol, Checker_resolveExternalModuleName, Checker_resolveExternalModuleSymbol, isSourceModuleBinding, retainedAliasFailure, } from "../internal/checker/checker/symbols.js";
 import { Checker_getApparentTypeOfContextualType, Checker_getAwaitedType, Checker_GetTypeAtLocation, } from "../internal/checker/checker/types.js";
 import { Checker_isAssignmentToReadonlyEntity } from "../internal/checker/checker/relations.js";
-import { AssignmentKindDefinite, AssignmentKindNone, getAssignmentTargetKind, isReservedMemberName } from "../internal/checker/utilities.js";
+import { AssignmentKindDefinite, AssignmentKindNone, getAssignmentTargetKind, getPropertyNameFromType, isReservedMemberName, isTypeUsableAsPropertyName } from "../internal/checker/utilities.js";
 import { Checker_getResolvedSourceIterationInfo } from "../internal/checker/checker/syntax-checking.js";
 import { Checker_GetConstantValue, Checker_GetRootSymbols, Checker_GetSignatureFromDeclaration, } from "../internal/checker/services.js";
 import { Checker_TypeToString } from "../internal/checker/printer.js";
@@ -179,7 +179,6 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         return selected;
     };
     const objectLiteralElementInfos = new WeakMap();
-    const objectLiteralElementSymbols = new WeakMap();
     const storageInfos = new WeakMap();
     const readStorage = (node, admit) => {
         if (node === undefined)
@@ -389,7 +388,18 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         acquireResolvedPropertyAccess: readProperty,
         acquireResolvedElementAccess: readElement,
         acquireResolvedIteration: (node, admit) => readOccurrence(node, admit, readIteration),
-        getResolvedObjectLiteralElementInfo: (node) => memoizeResolvedNodeQuery(objectLiteralElementInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => getResolvedSourceObjectLiteralElementInfo(checker, node, objectLiteralElementSymbols))),
+        acquireResolvedObjectLiteralElement: (element, admit) => readOccurrence(element, admit, (checker, _file, node) => {
+            admitNativeChecker(checker, "work");
+            const known = objectLiteralElementInfos.get(node);
+            if (known !== undefined)
+                return known;
+            const resolved = getResolvedSourceObjectLiteralElementInfo(checker, node);
+            if (resolved !== undefined) {
+                admitNativeChecker(checker, "retained");
+                objectLiteralElementInfos.set(node, resolved);
+            }
+            return resolved;
+        }),
         getResolvedStorageInfo: (node) => {
             const result = readStorage(node, null);
             return result.kind === "complete" ? result.value : undefined;
@@ -482,12 +492,11 @@ export function createTypeCheckerQueries(program, defaultOptions) {
     };
     return Object.freeze(queries);
 }
-function getResolvedSourceObjectLiteralElementInfo(checker, element, symbolsByType) {
+function getResolvedSourceObjectLiteralElementInfo(checker, element) {
+    admitNativeChecker(checker, "work");
     const elementKind = resolvedSourceObjectLiteralElementKind(element);
-    const objectLiteral = element?.Parent;
-    if (checker === undefined || element === undefined || elementKind === undefined ||
-        objectLiteral === undefined ||
-        !IsObjectLiteralExpression(objectLiteral)) {
+    const objectLiteral = element.Parent;
+    if (elementKind === undefined || objectLiteral === undefined || !IsObjectLiteralExpression(objectLiteral)) {
         return undefined;
     }
     const objectLiteralType = Checker_GetTypeAtLocation(checker, objectLiteral);
@@ -496,35 +505,29 @@ function getResolvedSourceObjectLiteralElementInfo(checker, element, symbolsByTy
     if (objectLiteralType === undefined || sourceElementType === undefined) {
         return undefined;
     }
-    let symbols = symbolsByType.get(objectLiteralType);
-    if (symbols === undefined) {
-        const selected = new Map();
-        const ambiguous = new Set();
-        for (const symbol of Checker_GetPropertiesOfType(checker, objectLiteralType)) {
-            if (symbol === undefined)
-                continue;
-            for (const declaration of symbol.Declarations ?? []) {
-                if (declaration === undefined || ambiguous.has(declaration))
-                    continue;
-                const prior = selected.get(declaration);
-                if (prior !== undefined && prior !== symbol) {
-                    selected.delete(declaration);
-                    ambiguous.add(declaration);
-                }
-                else {
-                    selected.set(declaration, symbol);
-                }
-            }
-        }
-        symbols = selected;
-        symbolsByType.set(objectLiteralType, symbols);
-    }
-    const sourceElementSymbol = symbols.get(element);
+    admitNativeChecker(checker, "work");
+    const keyType = Checker_getLiteralTypeFromPropertyName(checker, Node_Name(element));
+    if (keyType === undefined || !isTypeUsableAsPropertyName(keyType))
+        return undefined;
+    const key = getPropertyNameFromType(keyType);
+    admitNativeChecker(checker, "work", 1 + key.length);
+    const sourceElementSymbol = Checker_GetPropertyOfType(checker, objectLiteralType, key);
     if (sourceElementSymbol === undefined)
+        return undefined;
+    const own = sourceElementSymbol.Declarations;
+    let found = false;
+    for (let index = 0; own !== undefined && index < own.length; ++index) {
+        admitNativeChecker(checker, "work");
+        if (own[index] === element) {
+            found = true;
+            break;
+        }
+    }
+    if (!found)
         return undefined;
     const contextualElementType = contextualType === undefined
         ? undefined
-        : Checker_getTypeOfPropertyOfContextualTypeEx(checker, contextualType, sourceElementSymbol.Name, Checker_getLiteralTypeFromPropertyName(checker, Node_Name(element)));
+        : Checker_getTypeOfPropertyOfContextualTypeEx(checker, contextualType, sourceElementSymbol.Name, keyType);
     const sourceSelectedSymbol = contextualElementType === undefined
         ? sourceElementSymbol
         : Checker_GetPropertyOfType(checker, contextualType, sourceElementSymbol.Name);
@@ -534,13 +537,19 @@ function getResolvedSourceObjectLiteralElementInfo(checker, element, symbolsByTy
     if (sourceSelectedType === undefined) {
         return undefined;
     }
-    const rawSourceSelectedDeclarations = sourceSelectedSymbol?.Declarations ?? [];
-    if (rawSourceSelectedDeclarations.some((declaration) => declaration === undefined)) {
-        return undefined;
+    admitNativeChecker(checker, "retained");
+    const sourceSelectedDeclarations = [];
+    const declarations = sourceSelectedSymbol?.Declarations;
+    for (let index = 0; declarations !== undefined && index < declarations.length; ++index) {
+        admitNativeChecker(checker, "work");
+        const declaration = declarations[index];
+        if (declaration === undefined)
+            return undefined;
+        admitNativeChecker(checker, "retained");
+        sourceSelectedDeclarations.push(declaration);
     }
-    const sourceSelectedDeclarations = Object.freeze([
-        ...rawSourceSelectedDeclarations,
-    ]);
+    const sourceSelectedDeclaration = sourceSelectedSymbol?.ValueDeclaration ?? sourceSelectedDeclarations[0];
+    admitNativeChecker(checker, "retained");
     return Object.freeze({
         objectLiteral,
         element,
@@ -550,11 +559,8 @@ function getResolvedSourceObjectLiteralElementInfo(checker, element, symbolsByTy
         sourceElementSymbol,
         sourceElementType,
         ...(sourceSelectedSymbol === undefined ? {} : { sourceSelectedSymbol }),
-        ...(() => {
-            const sourceSelectedDeclaration = getPrimarySymbolDeclaration(sourceSelectedSymbol);
-            return sourceSelectedDeclaration === undefined ? {} : { sourceSelectedDeclaration };
-        })(),
-        sourceSelectedDeclarations,
+        ...(sourceSelectedDeclaration === undefined ? {} : { sourceSelectedDeclaration }),
+        sourceSelectedDeclarations: Object.freeze(sourceSelectedDeclarations),
         sourceSelectedType,
     });
 }

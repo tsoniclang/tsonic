@@ -1664,7 +1664,27 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           const parent = nestedCallableParent(lowering, identity);
           if (typeof parent !== "string") return parent;
           const prepared = namedCallableFields(lowering, declarationLowering(lowering), method, identity, parent);
-          return prepared.kind === "complete" ? { ...headerOf(method), kind: method.kind, ...prepared.value } : prepared;
+          if (prepared.kind !== "complete") return prepared;
+          const field = admitTypePublicationStep(lowering.typeWork, 2, 1);
+          if (field !== null) return field;
+          const raw = lowering.associations.get(method.id)?.objectMember;
+          if (raw === undefined) return throwInvariant(invariant("An object method requires its captured contextual member association."));
+          let objectMember: Hir.CapturedFact<readonly MemberOrigin[]>;
+          if (raw.kind === "unavailable") objectMember = raw;
+          else {
+            const keep = admitTypePublicationStep(lowering.typeWork, 1, 1);
+            if (keep !== null) return keep;
+            const slots: MemberOrigin[] = [];
+            for (let index = 0; index < raw.value.length; ++index) {
+              const read = admitTypePublicationStep(lowering.typeWork, 1, 2);
+              if (read !== null) return read;
+              const slot = raw.value[index];
+              if (slot === undefined) return throwInvariant(invariant("A selected object member requires its qualified declaration."));
+              slots.push(lowerMemberOrigin(lowering.deps, slot));
+            }
+            objectMember = { kind: "available", value: slots };
+          }
+          return { ...headerOf(method), kind: method.kind, ...prepared.value, tsonic: { ...prepared.value.tsonic, objectMember } };
         });
       if ("kind" in properties) return properties;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, multiLine: node.multiLine, properties, tsonic: aggregate } };

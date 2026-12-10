@@ -448,6 +448,7 @@ export type RawConstraint =
 
 export interface RawCallableAssociation {
   readonly declaration: RawNodeRef;
+  readonly objectMember?: RawFact<readonly RawMemberOrigin[]>;
   readonly advertised: readonly RawSignatureId[];
   readonly body: RawFact<RawNodeRef>;
   readonly reachesEnd: boolean | null;
@@ -517,13 +518,6 @@ export type RawSymbolTarget = RawFact<RawBindingTarget> | RawDeclarationMeanings
 export interface RawBinding {
   readonly binding: RawNodeRef;
   readonly target: RawSymbolTarget;
-}
-
-export interface RawImplementation {
-  readonly declaration: RawNodeRef;
-  readonly selection:
-    | { readonly kind: "selected"; readonly contract: RawNodeRef; readonly implementation: RawReference }
-    | { readonly kind: "unrelated" };
 }
 
 export interface RawHeritageEdge {
@@ -960,7 +954,6 @@ export interface RawModule {
   readonly links: readonly RawModuleLink[];
   readonly exports: readonly RawModuleExport[];
   readonly bindings: readonly RawBinding[];
-  readonly implementations: readonly RawImplementation[];
   readonly heritage: readonly RawHeritageEdge[];
   readonly constructors: readonly RawConstructor[];
   readonly enums: readonly RawEnum[];
