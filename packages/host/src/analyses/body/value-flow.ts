@@ -22,7 +22,7 @@ import { receivedInputs, returnedReceiverPlace } from "./formed-fields.js";
 import type { FormedInputs } from "./created-results.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import type { ReachedSuspension } from "./suspension.js";
-import { appliedOrigins, appliedRetentionValue, disjointAllocations, isOriginFreeProduct, joinOrigins, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
+import { appliedOrigins, appliedRetentionValue, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, presentOrigins, unknownValueOrigins, valueKind, visitValueSubjects } from "./values.js";
 import type { OpenCallTransport, ResultOrigins } from "./open-calls.js";
 import { callbackCompletionImage, noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -425,7 +425,7 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
 export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, constants: readonly OriginsId[],
   initial: readonly OriginsId[], state: readonly OriginsId[], statement: MirStatement, arrays: ArrayOrigins,
   slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState,
-  codeValue: ReadCodeValue, block: BlockId, position: number):
+  codeValue: ReadCodeValue, block: BlockId, position: number, values: ValueOrigins, admit: AdmitOrigins):
   { readonly kind: "complete"; readonly value: readonly OriginsId[]; readonly copied?: MirOperand } | DataflowStop {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -480,8 +480,39 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       const kind = valueKind(deps, storage.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;
-      if (statement.value.kind === "aggregate" && (statement.value.aggregate.kind !== "tuple" || !isOriginFreeProduct(kind)))
-        return bodyFrontier("A constructed product needs its actual selected content and Origins proof.");
+      if (statement.value.kind === "aggregate") {
+        const aggregate = statement.value.aggregate;
+        if (aggregate.kind !== "tuple" || kind !== "native-aggregate" && !isOriginFreeProduct(kind))
+          return bodyFrontier("A constructed product requires its selected native storage.");
+        if (kind === "native-aggregate") {
+          let contents = originsId(0);
+          for (let index = 0; index < aggregate.elements.length; index += 1) {
+            const entry = chargeWork(deps.account, 1);
+            if (entry !== null) return entry;
+            const element = aggregate.elements[index];
+            if (element === undefined) return bodyFrontier("A constructed tuple requires its evaluated element.");
+            const origins = operandOrigins(input, constants, state, element, slots, fields, reference, projected);
+            if (typeof origins !== "number") return origins;
+            if (origins === originsId(0)) continue;
+            const row = chargeWork(deps.account, 1);
+            if (row !== null) return row;
+            const type = element.kind === "place" ? input.mir.places[element.place]?.storage : input.mir.constants[element.constant]?.type;
+            if (type === undefined) return bodyFrontier("A constructed tuple requires its evaluated operand storage.");
+            const elementKind = valueKind(deps, type);
+            const stop = accountFailure(deps.account);
+            if (stop !== null) return stop;
+            if (elementKind === null) return bodyFrontier("A constructed tuple requires its selected element holding.");
+            if (elementKind === "primitive-optional" || !hasValueOrigins(elementKind)) continue;
+            const held = presentOrigins(deps, values, origins, admit);
+            if (typeof held !== "number") return held;
+            const joined = joinOrigins(deps, values, contents, held, admit);
+            if (typeof joined !== "number") return joined;
+            contents = joined;
+          }
+          next[local] = contents;
+          return { kind: "complete", value: next };
+        }
+      }
       if (kind === "callable") return bodyFrontier("A constructed callable value requires its actual creator and Origins producer.");
       if (kind === "primitive-sum" || kind === "reference-sum") {
         const value = statement.value;
@@ -881,7 +912,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       if (state === null) return state;
       const held = state.projected ?? null;
       const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference, held,
-        codeValue, block, position);
+        codeValue, block, position, values, admit);
       if (next.kind !== "complete") return state;
       const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
       if (admission !== null) return state;

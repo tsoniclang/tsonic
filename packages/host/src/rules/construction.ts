@@ -136,7 +136,7 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   if (payHolding !== null) return refuseTypeConstruction(typeWork, payHolding, origin, unit);
   if (nativeCarrierHoldingOf(native, "tuple") !== "in-place")
     return notDecidedYet("a tuple literal without its selected in-place carrier", origin);
-  if (source.elements.length !== input.parts.length || product.elements.length !== input.parts.length
+  if (source.elements.length !== input.parts.length || product.elements.length < input.parts.length
     || input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body || input.result.component.value.node !== occurrence.node
     || result.component.kind !== "body" || result.component.value.body !== occurrence.body || result.component.value.node !== occurrence.node)
     return callerDefect("a tuple literal requires its exact selected product component and arity", origin);
@@ -147,8 +147,9 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
     const part = input.parts[index];
     const slot = product.elements[index];
-    if (part?.kind !== "element" || part.occurrence.body !== occurrence.body || source.elements[index]?.kind !== "required" || slot?.kind !== "required")
-      return callerDefect("a fixed tuple construction requires an actual required operand at its selected slot", origin);
+    if (part?.kind !== "element" || part.occurrence.body !== occurrence.body || source.elements[index]?.kind !== "required"
+      || slot?.kind !== "required" && slot?.kind !== "optional")
+      return callerDefect("a fixed tuple construction requires an actual operand at its selected slot", origin);
     const destination: TypeComponent = { root: result.component, path: [{ kind: "tuple-element", index }] };
     const embedding = decideComponentEmbedding(deps, part.value.type, slot.type,
       "initialization", part.occurrence, origin, work, null);
@@ -161,6 +162,13 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
     }
     operands.push(slot.type);
     parts.push({ part: index, source: part.occurrence, destination, member: null, embedding: embedding.value });
+  }
+  for (let index = parts.length; index < product.elements.length; index += 1) {
+    const reached = admitTypePublicationStep(typeWork);
+    if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
+    const slot = product.elements[index];
+    if (slot?.kind !== "optional" || readType(deps.types, slot.type).kind !== "optional")
+      return notDecidedYet("a missing tuple operand without optional slot storage", origin);
   }
   return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "array-construction", parts },
     operands, result: result.type, execution: { kind: "pure" } } });

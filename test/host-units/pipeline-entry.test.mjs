@@ -209,6 +209,32 @@ test("an inline product forwards its incoming value without inventing origins fo
   }
 });
 
+test("a constructed inline tuple retains its supplied references, not its copied flag or an omitted field", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Pair = [flag:boolean, left?:string, right?:string];
+    function take(pair:Pair):Pair { return pair; }
+    export function absent(flag:boolean):Pair { return take([flag]); }
+    export function both(flag:boolean, left:string, right:string):Pair { return take([flag,left,right]); }
+  `, ["absent", "both"]);
+  const native = input.snapshot.nativeFacts;
+  const { result, summaries } = observeAnalysis(() => analyzeHostProgram({ ...input, snapshot: { ...input.snapshot,
+    nativeFacts: { ...native, carrierHolding: [...native.carrierHolding, { carrier: "tuple", holding: "in-place" }] } } }));
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  for (const [name, provided, parameters] of [["absent", 1, []], ["both", 3, [1, 2]]]) {
+    const declaration = readyModuleStatements(readyModuleRoot(chapter.tree)).find(node => node.name?.text === name);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === declaration.tsonic.definition);
+    const summary = bodySummaries(summaries, body.instance).find(row => row.key.execution.provided === provided);
+    const value = summary.arena.origins[summary.result];
+    assert.equal(value.includesAbsence, false, name);
+    const producers = value.producers.map(bound => summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(producers.map(source => [source.kind, source.index, source.path]),
+      parameters.map(index => ["parameter", index, null]), name);
+  }
+});
+
 test("nested tuple bindings retain exact slots without reading the hole or skipping its producer", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

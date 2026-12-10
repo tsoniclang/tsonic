@@ -1786,7 +1786,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const local = rootSlot(mir, statement.place, storageSlots);
         const capture = capturedLocals.get(local);
         const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
-          projections, referenceRead, currentFields, codeValue, block.id, position);
+          projections, referenceRead, currentFields, codeValue, block.id, position, values.value, admitUnion);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
         const staticTarget = staticCell(local);
@@ -1806,7 +1806,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       if (effectsReady && statement.kind !== "assign" && (hasReference || hasOptional)) {
         const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
-          projections, referenceRead, currentFields, codeValue, block.id, position);
+          projections, referenceRead, currentFields, codeValue, block.id, position, values.value, admitUnion);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
       }

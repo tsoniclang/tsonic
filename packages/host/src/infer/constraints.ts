@@ -2070,7 +2070,7 @@ function prepareArrayHeader(walk: Walk, node: ArrayNode): ArrayHeader | Refusal 
   const destination = destinationId === null ? source : readType(deps.types, destinationId);
   const tuple = source.kind === "tuple" && destination.kind === "tuple" ? { source, destination } : null;
   if (tuple !== null ? tuple.source.elements.length !== node.elements.nodes.length
-    || tuple.destination.elements.length !== tuple.source.elements.length
+    || tuple.destination.elements.length < tuple.source.elements.length
     : source.kind !== "array" || destination.kind !== "array")
     return notInferredYet(PORT, "a construction without matching checked array carriers or fixed tuple arity", node.origin);
   let inferredResult: TyId | null = null;
@@ -2095,7 +2095,7 @@ function arrayConstruction(walk: Walk, header: ArrayHeader): Refusal | undefined
     const element = node.elements.nodes[index];
     if (element === undefined || element.kind === "OmittedExpression"
       || tuple !== null && (element.kind === "SpreadElement" || tuple.source.elements[index]?.kind !== "required"
-        || tuple.destination.elements[index]?.kind !== "required"))
+        || tuple.destination.elements[index]?.kind !== "required" && tuple.destination.elements[index]?.kind !== "optional"))
       return notInferredYet(PORT, "an actual authored value at every reached construction part", node.origin);
     const operand = element.kind === "SpreadElement" ? element.expression : element;
     const occurrence = refOf(walk, operand);

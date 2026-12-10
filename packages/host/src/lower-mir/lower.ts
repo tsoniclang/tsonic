@@ -738,15 +738,22 @@ function tupleValue(lowering: Lowering, pending: Extract<Work, { readonly kind: 
     return true;
   }
   const type = lowering.typeOf(decision.result);
-  if (type.kind !== "tuple" || type.elements.length !== position)
+  if (type.kind !== "tuple" || type.elements.length < position)
     return callerDefect("a tuple literal must build its actual selected product storage", node.origin);
   const elements: MirOperand[] = [];
   for (let index = position - 1; index >= 0; index -= 1) {
     const part = popOperand(lowering, failure("a tuple slot is missing its evaluated value", node.origin));
     const slot = type.elements[index];
-    if (slot?.kind !== "required" || part.storage !== slot.type || decision.operands[index] !== slot.type)
+    if (slot?.kind !== "required" && slot?.kind !== "optional" || part.storage !== slot.type || decision.operands[index] !== slot.type)
       return callerDefect("a tuple construction operand must retain its initialized slot type", node.origin);
     elements[index] = part.operand;
+  }
+  for (let index = position; index < type.elements.length; index += 1) {
+    const slot = type.elements[index];
+    if (slot?.kind !== "optional") return callerDefect("an omitted tuple slot requires selected optional storage", node.origin);
+    const absent = constantOperand(lowering.state, slot.type, { kind: "literal", value: { kind: "absence" } });
+    if (absent === null) return false;
+    elements.push(absent);
   }
   const site = siteOf(lowering.body, node);
   const place = temporary(lowering, decision.result, site);
