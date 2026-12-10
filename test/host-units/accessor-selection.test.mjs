@@ -87,6 +87,43 @@ test("inherited interface property arms bind the declaring parameters and the ac
   }
 });
 
+test("an intersection property retains one declaring application and the original receiver in both Typed arms", () => {
+  for (const receiver of ["Other & Pass<boolean>", "Pass<boolean> & Other", "Pass<boolean> & Peer", "Original<string> & Original<number>"]) {
+    const raw = analysisInput(fixture, "sdk-minimal", `
+      interface Original<T> { flag:boolean; }
+      interface Pass<U> extends Original<U> {}
+      interface Peer extends Original<boolean> {}
+      interface Other { other:boolean; }
+      export function update(slot:${receiver}, next:boolean):boolean {slot.flag=next; return slot.flag;}
+    `, ["update"]);
+    const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, nominalReferenceView: "preserve-reference" } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const [original, , , , update] = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+    const self = update.parameters.nodes[0].type.tsonic.type.value;
+    assert.equal(types.readType(captured.value.types, self).kind, "intersection");
+    const result = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    if (receiver === "Original<string> & Original<number>") {
+      assert.equal(result.kind, "refused");
+      const [issue] = result.diagnostics;
+      assert.equal(issue.code.rendered, "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+      assert.ok(update.body.statements.nodes.some(statement =>
+        (statement.expression.left ?? statement.expression).origin === issue.site.origin));
+      continue;
+    }
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const body = [...result.value.bodies.values()].find(row => row.body === update.tsonic.body && row.bindings.kind === "parametric");
+    const [assign, returned] = body.root.statements.nodes;
+    for (const [member, role] of [[assign.expression.left, "setter"], [returned.expression, "getter"]]) {
+      const { decision } = member.tsonic.selection;
+      assert.equal(decision.decision[role].declaration, original.members.nodes[0].tsonic.declaration.definition);
+      assert.deepEqual(decision[role].bindings.selfBindings, [{ kind: "bound", owner: original.tsonic.definition, type: self }]);
+      assert.deepEqual(decision[role].bindings.classBindings, [{ kind: "bound", parameter: original.tsonic.parameters[0].declaration,
+        type: update.parameters.nodes[1].type.tsonic.type.value }]);
+    }
+  }
+});
+
 function checkedAccess(sourceText, access) {
   const input = analysisInput(fixture, "sdk-minimal", `${interfaceSource}\n${sourceText}`, ["use"]);
   const captured = captureSourceBarrier(input);

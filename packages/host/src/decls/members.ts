@@ -1,4 +1,5 @@
 import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
 import type { DefId, ItemNodeRef, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { AccessorArmRequest, IteratorResultSubject } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
@@ -345,7 +346,7 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
   const declaring = declaration.tsonic.parent;
   if (declaring !== null && (carrier.kind === "declared" && carrier.definition !== declaring
     || carrier.kind === "self" && carrier.owner !== declaring)) {
-    const applied = inheritedPropertyInstance(input, receiverType, declaring, unit, admit, stopped, (instance, term) => {
+    const applied = inheritedPropertyInstance(input, selection, declaring, unit, admit, stopped, (instance, term) => {
       carrier = term;
       return instance;
     });
@@ -362,15 +363,19 @@ function bindAccessorArm<Marker>(input: AccessorQualificationDeps<Marker>, selec
       ready({ kind: "qualified", arm: { selection, endpoint, request, receiver: "by-reference", unit: qualifiedUnit } }));
 }
 
-function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDeps<Marker>, receiver: TyId, declaring: DefId,
+function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDeps<Marker>, selection: AccessorArmRequest, declaring: DefId,
   unit: UnitRequest, admit: AccessorAdmission, stopped: (stop: TypePublicationStop) => Result<never>,
   select: (instance: TyId, term: Extract<DeclaredType, { kind: "declared" }>) => Value):
   Result<Value | { kind: "protected"; marker: Marker }> {
   const deps = input.declarations;
+  const receiver = selection.receiver;
   const setup = admit(1, 3);
   if (setup !== null) return stopped(setup);
   const pending = [receiver];
   const seen = new Set<TyId>();
+  let composite = false;
+  let matchedId = receiver;
+  let matched: Extract<DeclaredType, { kind: "declared" }> | null = null;
   let denied: { kind: "protected"; marker: Marker } | null = null;
   for (let offset = 0; offset < pending.length; offset++) {
     const take = admit(3);
@@ -378,12 +383,40 @@ function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDe
     const applied = pending[offset];
     if (applied === undefined || seen.has(applied)) continue;
     const type = readType(deps.types, applied);
+    if (type.kind === "intersection") {
+      const retain = admit(1, 1);
+      if (retain !== null) return stopped(retain);
+      seen.add(applied);
+      composite = true;
+      const members = type.members;
+      for (let position = 0; position < members.length; ++position) {
+        const add = admit(2, 1);
+        if (add !== null) return stopped(add);
+        const member = members[position];
+        if (member === undefined) throw new TypeError("decls: an intersection requires its actual constituents");
+        pending.push(member);
+      }
+      continue;
+    }
     if (type.kind !== "self" && (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)) continue;
     const definition = type.kind === "self" ? type.owner : type.definition;
     const lookup = admit(2 + definition.length, 1);
     if (lookup !== null) return stopped(lookup);
     seen.add(applied);
-    if (type.kind === "declared" && definition === declaring) return ready(select(applied, type));
+    if (type.kind === "declared" && definition === declaring) {
+      if (!composite) return ready(select(applied, type));
+      if (matched !== null) {
+        const diagnostic = admit(1, 9);
+        if (diagnostic !== null) return stopped(diagnostic);
+        const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+        return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+          site: { kind: "source", origin: selection.origin }, source: "decls", evidence: [], arguments: [], related: [], fix: null,
+          message: "The selected property belongs to different native applications of its declaring type." }] };
+      }
+      matched = type;
+      matchedId = applied;
+      continue;
+    }
     const marker = input.protectionOf(definition);
     if (marker !== null) {
       if (denied === null) {
@@ -433,6 +466,7 @@ function inheritedPropertyInstance<Marker, Value>(input: AccessorQualificationDe
     if (issues !== null) return issues.kind === "refused" ? issues : stopped(issues);
   }
   if (denied !== null) return ready(denied);
+  if (matched !== null) return ready(select(matchedId, matched));
   throw new TypeError("decls: the selected property is not declared by the receiver or its applied bases");
 }
 
@@ -463,16 +497,17 @@ function bindNativePropertyArm<Marker>(input: AccessorQualificationDeps<Marker>,
     if (stop !== null) return stopped(stop);
     if (qualifier === null) throw new TypeError("decls: a static accessor must retain its checked class name and any prefix");
   } else {
-    if (carrier.kind !== "declared" || carrier.extent !== null || family !== null)
+    if (family !== null || carrier.kind !== "intersection" && (carrier.kind !== "declared" || carrier.extent !== null))
       throw new TypeError("decls: a native accessor requires its actual nominal carrier");
     const { node } = property;
-    let declaring = carrier;
-    if (node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
-      const found = inheritedPropertyInstance(input, selection.receiver, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
+    let declaring: Extract<DeclaredType, { kind: "declared" }>;
+    if (carrier.kind === "intersection" || node.kind === "PropertySignature" && node.tsonic.parent !== null && node.tsonic.parent !== carrier.definition) {
+      if (node.tsonic.parent === null) throw new TypeError("decls: a native instance property requires its declaring owner");
+      const found = inheritedPropertyInstance(input, selection, node.tsonic.parent, unit, admit, stopped, (_instance, term) => term);
       if (found.kind === "refused") return found;
       if (found.value.kind === "protected") return ready(found.value);
       declaring = found.value;
-    }
+    } else declaring = carrier;
     const ownerRead = admit(2 + declaring.definition.length);
     if (ownerRead !== null) return stopped(ownerRead);
     const reference = input.declarationSourceOf(declaring.definition);
