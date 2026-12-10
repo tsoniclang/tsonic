@@ -227,6 +227,29 @@ for (const generic of [true, false]) test(`an exposed non-generic class retains 
   assert.equal(typed.value.required.operationsByBody.has(method.tsonic.body), false);
 });
 
+test("public class ABI follows cyclic field and method types, not private signatures or peer declarations", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Peer{read():boolean{return false;}}
+    class Leaf{read():boolean{return true;}}
+    class Branch{parent:Root|undefined; select(leaf:Leaf){return leaf;}}
+    class Root{branch:Branch|undefined; private hidden(peer:Peer):Peer{return peer;}}
+    export function expose(value:Root):Root{return value;}
+  `, ["expose"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [peer, leaf, branch, root] = chapter.tree.statements.nodes;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const declarations = [...typed.value.bodies.values()].filter(body => typed.value.declarationCodeOf(body) !== null);
+  assert.deepEqual(declarations.map(body => body.owner).sort(), [
+    leaf.members.nodes[0].tsonic.definition, branch.members.nodes[1].tsonic.definition, root.members.nodes[1].tsonic.definition,
+  ].sort());
+  assert.equal(declarations.some(body => body.owner === peer.members.nodes[0].tsonic.definition), false);
+  for (const body of declarations) assert.equal(typed.value.required.operationsByBody.has(body.body), false);
+});
+
 test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
   const { input, captured, box, run, unselected, read, peerRead, call } = await captureDispatch();
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));

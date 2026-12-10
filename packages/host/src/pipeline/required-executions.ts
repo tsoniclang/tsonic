@@ -98,7 +98,8 @@ export interface RequiredExecutions {
   readonly entryPlacementAt: ExecutionEntryPlacementAt | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
-  readonly openClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
+  readonly exposedClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
+  readonly allocatedClasses: ReadonlySet<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
   readonly declaredPlacements: ReadonlyMap<string, DeclaredPlacement> | null;
 }
@@ -1097,7 +1098,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       ...(group.slot == null ? {} : { inheritedMember: group.slot.kind === "new" ? null : group.slot.definition }) });
   }
   return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
-    operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance, openClasses: classEntries.declarations(),
+    operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
+    exposedClasses: classEntries.exposedDeclarations(), allocatedClasses: classEntries.allocatedDeclarations(),
     dispatchAt: dispatch === null ? null : dispatchReader(dispatch),
     entryPlacementAt: entryPlacements === null ? null : entryPlacementReader(entryPlacements),
     declared, declaredPlacements } };

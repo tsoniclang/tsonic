@@ -1,4 +1,4 @@
-import type { TypeInterner, TypeTerm, Signature, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes, VisitSignatureInstances } from "./contract.js";
+import type { TypeInterner, TypeTerm, Signature, CreateTypeInterner, InternType, ReadType, ReadSignature, ViewTypes, VisitDeclaredInstances } from "./contract.js";
 import type { TyId, SigId } from "../ids/contract.js";
 import { TypeArena, type GraphIdentity } from "./arena.js";
 import { signatureIdentifier, typeIdentifier } from "./value.js";
@@ -40,10 +40,10 @@ function publish(storage: TypeInterner, term: TypeTerm): TyId {
 
 export const createTypeInterner: CreateTypeInterner = () => TypeArena.create();
 
-export const visitSignatureInstances: VisitSignatureInstances = (interner, signature, admission, visit) => {
+export const visitDeclaredInstances: VisitDeclaredInstances = (interner, root, admission, visit) => {
   const setup = admission.retain(4);
   if (setup !== null) return setup;
-  const pending: GraphIdentity[] = [{ kind: "signature", identity: signature }];
+  const pending: GraphIdentity[] = [root];
   const types = new Set<number>();
   const signatures = new Set<number>();
   for (let row = pending.pop(); row !== undefined; row = pending.pop()) {

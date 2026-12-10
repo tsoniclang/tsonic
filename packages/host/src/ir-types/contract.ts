@@ -237,7 +237,8 @@ export type FixedTypeTerm = Extract<TypeTerm, { readonly kind:
 export type InternType = (interner: TypeInterner, term: FixedTypeTerm) => TyId;
 export type ReadType = (interner: TypeInterner, type: TyId) => TypeTerm;
 export type ReadSignature = (interner: TypeInterner, signature: SigId) => Signature;
-export type VisitSignatureInstances = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, signature: SigId,
+export type InstanceGraphRoot = { readonly kind: "signature"; readonly identity: SigId } | { readonly kind: "type"; readonly identity: TyId };
+export type VisitDeclaredInstances = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, root: InstanceGraphRoot,
   admission: TypeTableAdmissionWork<Stop>, visit: (type: TyId, definition: DefId) => Stop | null) => Stop | null;
 export type FixedFormalCount = (signature: Signature) => number;
 export type ViewTypes = (interner: TypeInterner) => TypeTable;

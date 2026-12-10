@@ -8,7 +8,7 @@ import { checkedInterfaceHeritageSourcesOf } from "../ir-hir/index.js";
 import type { ClassHeritage, ClassHeritageRequest } from "../ir-infer/contract.js";
 import type { TirBody, TirClassConstruction } from "../ir-tir/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, MemberInventoryEntry, ReachedClass, Signature, TypeBinding } from "../ir-types/contract.js";
-import { prepareClassBindings, projectBindingScope, readSignature, readType, visitSignatureInstances } from "../ir-types/index.js";
+import { prepareClassBindings, projectBindingScope, readSignature, readType, visitDeclaredInstances } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
@@ -116,6 +116,18 @@ export function inheritedDeclaration(source: SourceBarrier, sources: CheckedSour
     ? memberImplementation(sources, previous.value, role, admit, invalid) : missing;
 }
 
+export type DeclarationClass = ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>;
+
+export function authoredInstanceClass(source: SourceBarrier, sources: CheckedSourceViews, definition: DefId,
+  invalid: (message: string) => never): DeclarationClass | null {
+  if (source.nativeNominals?.has(definition) || source.classDescriptionOf(definition, "instance") === null) return null;
+  const reference = sources.declarationSourceOf(definition);
+  const node = reference === null ? null : sources.nodeOf(reference);
+  if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
+    return invalid("An exposed class recipe belongs to its original declaration.");
+  return node;
+}
+
 export function classDeclarationEntries(source: SourceBarrier, sources: CheckedSourceViews, account: DataflowAccount, unit: UnitRequest,
   heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>,
   offer: (instance: BodyInstance, signature: Signature, receiver: ReachedClass | null) => DataflowStop | null,
@@ -123,8 +135,9 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
   const admit: Admit = (work = 1, records = 0) => chargeWork(account, work) ?? (records === 0 ? null : chargeResultEntries(account, records));
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
-  let openClasses: Set<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null = null;
-  const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, required: boolean): DataflowStop | boolean => {
+  let exposedClasses: Set<DeclarationClass> | null = null;
+  let allocatedClasses: Set<DeclarationClass> | null = null;
+  const requireDeclaration = (node: DeclarationClass, required: boolean, exposed: boolean): DataflowStop | boolean => {
     if (!required && source.classesWithOpenCode === null) return false;
     const read = admit(2);
     if (read !== null) return read;
@@ -134,14 +147,16 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       if (lookup !== null) return lookup;
       if (!source.classesWithOpenCode.has(key)) return false;
     }
-    if (openClasses?.has(node)) return true;
-    const grow = admit(1, openClasses === null ? 2 : 1);
+    if (exposedClasses?.has(node) || !exposed && allocatedClasses?.has(node)) return true;
+    const classes = exposed ? exposedClasses : allocatedClasses;
+    const grow = admit(1, classes === null ? 2 : 1);
     if (grow !== null) return grow;
-    (openClasses ??= new Set()).add(node);
+    if (exposed) (exposedClasses ??= new Set()).add(node);
+    else (allocatedClasses ??= new Set()).add(node);
     return true;
   };
-  const rootDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, required: boolean): DataflowStop | null => {
-    const retained = requireDeclaration(node, required);
+  const rootDeclaration = (node: DeclarationClass, exposed: boolean): DataflowStop | null => {
+    const retained = requireDeclaration(node, exposed, exposed);
     return typeof retained === "boolean" ? null : retained;
   };
   const include = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, type: TyId, exposed: boolean, lexical: () => BindingVector): DataflowStop | null => {
@@ -178,7 +193,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       const klass = at === null ? null : sources.nodeOf(at);
       if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression")
         return invalid("The implemented interface clause belongs to its original declaring class.");
-      const retained = requireDeclaration(klass, required);
+      const retained = requireDeclaration(klass, required, exposed);
       if (typeof retained !== "boolean") return retained;
       required = retained;
       const scan = checkedInterfaceHeritageSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
@@ -239,7 +254,8 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     return null;
   };
   return {
-    declarations: () => openClasses,
+    exposedDeclarations: () => exposedClasses,
+    allocatedDeclarations: () => allocatedClasses,
     allocated(construction: TirClassConstruction): DataflowStop | null {
       const fields = admit(2);
       if (fields !== null) return fields;
@@ -258,13 +274,10 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     },
     exposed(body: TirBody): DataflowStop | null {
       if (!source.hasClassDeclarations || body.root.kind === "SourceFile") return null;
-      return visitSignatureInstances<DataflowStop>(source.types, body.signature,
+      return visitDeclaredInstances<DataflowStop>(source.types, { kind: "signature", identity: body.signature },
         { work: admit, retain: count => admit(0, count) }, (type, definition) => {
-          if (source.nativeNominals?.has(definition) || source.classDescriptionOf(definition, "instance") === null) return null;
-          const reference = sources.declarationSourceOf(definition);
-          const node = reference === null ? null : sources.nodeOf(reference);
-          if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
-            return invalid("An exposed class recipe belongs to its original declaration.");
+          const node = authoredInstanceClass(source, sources, definition, invalid);
+          if (node === null) return null;
           return node.heritageClauses === null ? rootDeclaration(node, true) : include(node, type, true, () => body.lexicalBindings);
         });
     },

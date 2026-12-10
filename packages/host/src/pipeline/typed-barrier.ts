@@ -901,7 +901,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     constantEntries.set(selected.body, [selected.placed.signature.parameters.length]);
   }
   const constantEntriesOf = (body: TirBody): readonly number[] | null => constantEntries?.get(body) ?? null;
-  const declarations = prepareClassDeclarationCode(diagnosed ? null : required.value.openClasses, parametric, source, sources, cuts, unit,
+  const declarations = prepareClassDeclarationCode(diagnosed ? null : required.value, parametric, source, sources, cuts, unit,
     account, admit, requireBody, fail);
   if (declarations.kind === "no-result") return refusal();
   if (declarations.kind === "refused") return refusal(declarations);

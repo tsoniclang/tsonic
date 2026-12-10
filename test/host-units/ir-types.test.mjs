@@ -71,7 +71,7 @@ test("an exposed signature visits each actual nominal instance across shared and
     const account = createAccount({ maximumWork, maximumResultEntries });
     const observed = [];
     let work = 0, entries = 0;
-    const run = () => product.visitSignatureInstances(types, issued.signatures[0], {
+    const run = () => product.visitDeclaredInstances(types, { kind: "signature", identity: issued.signatures[0] }, {
       work: count => { work += count; return chargeWork(account, count); },
       retain: count => { entries += count; return chargeResultEntries(account, count); },
     }, (type, declaration) => { observed.push([type, declaration]); return null; });
@@ -90,7 +90,13 @@ test("an exposed signature visits each actual nominal instance across shared and
   const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 10 });
   const refused = chargeWork(stopped, 1);
   const first = [];
-  assert.equal(product.visitSignatureInstances(types, issued.signatures[0], fixtureTypeAdmission(), (type, declaration) => {
+  const field = [];
+  assert.equal(product.visitDeclaredInstances(types, { kind: "type", identity: issued.types[2] }, fixtureTypeAdmission(), (type, declaration) => {
+    field.push([type, declaration]);
+    return null;
+  }), null);
+  assert.deepEqual(field, [[issued.types[0], owner]]);
+  assert.equal(product.visitDeclaredInstances(types, { kind: "signature", identity: issued.signatures[0] }, fixtureTypeAdmission(), (type, declaration) => {
     first.push([type, declaration]);
     return refused;
   }), refused);
