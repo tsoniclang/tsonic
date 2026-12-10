@@ -124,11 +124,11 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
   const scopeOf = (definition: DefId) => source.descriptions.get(definition)?.generics
     ?? invalid("An implemented interface member requires its actual source declaration scope.");
   let openClasses: Set<ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>> | null = null;
-  const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, inherited: boolean): DataflowStop | boolean => {
-    if (source.classesWithOpenCode === null) return false;
+  const requireDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, required: boolean): DataflowStop | boolean => {
+    if (!required && source.classesWithOpenCode === null) return false;
     const read = admit(2);
     if (read !== null) return read;
-    if (!inherited) {
+    if (!required && source.classesWithOpenCode !== null) {
       const key = node.tsonic.definition;
       const lookup = admit(key.length);
       if (lookup !== null) return lookup;
@@ -140,11 +140,11 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     (openClasses ??= new Set()).add(node);
     return true;
   };
-  const rootDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>): DataflowStop | null => {
-    const retained = requireDeclaration(node, false);
+  const rootDeclaration = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, required: boolean): DataflowStop | null => {
+    const retained = requireDeclaration(node, required);
     return typeof retained === "boolean" ? null : retained;
   };
-  const include = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, type: TyId, lexical: () => BindingVector): DataflowStop | null => {
+  const include = (node: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>, type: TyId, exposed: boolean, lexical: () => BindingVector): DataflowStop | null => {
     const storage = admit(3, 3);
     if (storage !== null) return storage;
     const bindingsOf = prepareClassBindings(lexical(), scopeOf, admit, invalid);
@@ -170,7 +170,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
     const reached = lineage.get(node.tsonic.definition);
     if (reached === undefined || reached.type !== type)
       return invalid("The required class must own its instantiated declaration and member inventory.");
-    let inherited = false;
+    let required = exposed;
     for (const definition of lineage.keys()) {
       const read = admit(2 + definition.length);
       if (read !== null) return read;
@@ -178,9 +178,9 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       const klass = at === null ? null : sources.nodeOf(at);
       if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression")
         return invalid("The implemented interface clause belongs to its original declaring class.");
-      const retained = requireDeclaration(klass, inherited);
+      const retained = requireDeclaration(klass, required);
       if (typeof retained !== "boolean") return retained;
-      inherited = retained;
+      required = retained;
       const scan = checkedInterfaceHeritageSourcesOf<DataflowStop>(klass, { admit, invalid: () => invalid("Invalid checked interface clause."),
         visit(_clause, operand) {
           const field = admit(2);
@@ -250,14 +250,14 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
       const node = sources.nodeOf({ kind: "item", value: declaration });
       if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
         return invalid("An authored allocation requires its own class declaration.");
-      if (node.heritageClauses === null) return rootDeclaration(node);
-      return include(node, receiver.storage, () => {
+      if (node.heritageClauses === null) return rootDeclaration(node, false);
+      return include(node, receiver.storage, false, () => {
         const target = construction.decision.target;
         return target.inherited[0]?.bindings ?? target.bindings;
       });
     },
     exposed(body: TirBody): DataflowStop | null {
-      if (!source.hasClassInterfaceRecipes && source.classesWithOpenCode === null || body.root.kind === "SourceFile") return null;
+      if (!source.hasClassDeclarations || body.root.kind === "SourceFile") return null;
       return visitSignatureInstances<DataflowStop>(source.types, body.signature,
         { work: admit, retain: count => admit(0, count) }, (type, definition) => {
           if (source.nativeNominals?.has(definition) || source.classDescriptionOf(definition, "instance") === null) return null;
@@ -265,7 +265,7 @@ export function classDeclarationEntries(source: SourceBarrier, sources: CheckedS
           const node = reference === null ? null : sources.nodeOf(reference);
           if (node?.kind !== "ClassDeclaration" && node?.kind !== "ClassExpression")
             return invalid("An exposed class recipe belongs to its original declaration.");
-          return node.heritageClauses === null ? rootDeclaration(node) : include(node, type, () => body.lexicalBindings);
+          return node.heritageClauses === null ? rootDeclaration(node, true) : include(node, type, true, () => body.lexicalBindings);
         });
     },
   };

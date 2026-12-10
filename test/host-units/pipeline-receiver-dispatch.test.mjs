@@ -201,11 +201,13 @@ test("an open override uses the declaring ancestor rather than a same-named peer
   assert.equal(declared.has(peer.members.nodes[0].tsonic.definition), false);
 });
 
-test("a method's own rigid binder requires declaration code even without a class type parameter", async () => {
+for (const generic of [true, false]) test(`an exposed non-generic class retains its method declaration without a call (generic method: ${generic})`, async () => {
   const fixture = await loadFrontFixture();
+  const binder = generic ? "<U>" : "";
+  const storage = generic ? "U" : "boolean";
   const input = analysisInput(fixture, "sdk-minimal", `
-    class Box{choose<U>(first:U,second:U):U{return second;}}
-    class Peer{choose<U>(first:U,second:U):U{return first;}}
+    class Box{choose${binder}(first:${storage},second:${storage}):${storage}{return second;}}
+    class Peer{choose${binder}(first:${storage},second:${storage}):${storage}{return first;}}
     export function expose(value:Box):Box{return value;}
   `, ["expose"]);
   const captured = captureSourceBarrier(input);
@@ -220,7 +222,7 @@ test("a method's own rigid binder requires declaration code even without a class
   const [body] = declarations;
   assert.equal(body.owner, method.tsonic.definition);
   assert.deepEqual(body.lexicalBindings.classBindings, []);
-  assert.deepEqual(body.lexicalBindings.methodBindings, [{ kind: "rigid", parameter: method.tsonic.parameters[0].declaration }]);
+  assert.deepEqual(body.lexicalBindings.methodBindings, generic ? [{ kind: "rigid", parameter: method.tsonic.parameters[0].declaration }] : []);
   assert.deepEqual(typed.value.declarationCodeOf(body).provided, [2]);
   assert.equal(typed.value.required.operationsByBody.has(method.tsonic.body), false);
 });

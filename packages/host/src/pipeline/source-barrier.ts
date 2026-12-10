@@ -44,7 +44,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
-  readonly hasClassInterfaceRecipes: boolean;
+  readonly hasClassDeclarations: boolean;
   readonly classesWithOpenCode: ReadonlySet<DefId> | null;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
@@ -670,7 +670,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   };
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf,
-      hasClassInterfaceRecipes: classDescriptions !== null && interfaceDescriptions.size !== 0, classesWithOpenCode,
+      hasClassDeclarations: classDescriptions !== null, classesWithOpenCode,
       checkedArrayMemberOf, checkedArrayIteratorOf,
       nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null,
       nativeNominals,
