@@ -203,6 +203,10 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
       ? deps.itemOf(body.owner) : null;
     const initializer = authoredInitializerOf(body, owner);
     if (initializer !== null && initializer.kind !== "EnumMember") {
+      if (body.initializerDiagnostics !== undefined) {
+        const stopped = collectWriteDiagnostics(deps, body.initializerDiagnostics, originalDiagnostics);
+        if (stopped !== null) return stopInspection(stopped, initializer.origin);
+      }
       const read = admitTypePublicationStep(deps.typeWork, 1);
       if (read !== null) return stopInspection(read, initializer.origin);
       const annotation = initializer.type;
@@ -917,6 +921,20 @@ function valueSignatureRequest(deps: InferenceInputs, endpoint: HirCallableEndpo
     ? { kind: "instantiated", bindings: TEMPLATE } : { kind: "parametric" });
 }
 
+function collectWriteDiagnostics(deps: InferenceInputs, roots: readonly CheckerDiagnosticRef[], diagnostics: Set<Diagnostic>): TypePublicationStop | null {
+  for (let index = 0; index < roots.length; ++index) {
+    const paid = admitTypePublicationStep(deps.typeWork);
+    if (paid !== null) return paid;
+    const diagnostic = originalDiagnostic(deps, present(roots[index], "the rejected write's original diagnostic"));
+    if (!diagnostics.has(diagnostic)) {
+      const retain = admitTypePublicationStep(deps.typeWork, 1, 1);
+      if (retain !== null) return retain;
+      diagnostics.add(diagnostic);
+    }
+  }
+  return null;
+}
+
 function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnostics: Set<Diagnostic>,
   request: (part: InferredSignaturePart) => void, requestSignature: (value: SignatureRequest) => void):
   FormCutRequest | TypePublicationStop | ({ readonly kind: "complete" } & DiscoveredCandidates) {
@@ -959,15 +977,8 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     if (!inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
     if (current.kind === "ReturnStatement" && current.tsonic !== null) {
-      for (let index = 0; index < current.tsonic.length; index += 1) {
-        const read = admitTypePublicationStep(deps.typeWork, 1);
-        if (read !== null) return read;
-        const diagnostic = originalDiagnostic(deps, present(current.tsonic[index], "the checked return's original diagnostic"));
-        if (diagnostics.has(diagnostic)) continue;
-        const retain = admitTypePublicationStep(deps.typeWork, 1, 1);
-        if (retain !== null) return retain;
-        diagnostics.add(diagnostic);
-      }
+      const stopped = collectWriteDiagnostics(deps, current.tsonic, diagnostics);
+      if (stopped !== null) return stopped;
     }
     collectOriginalDiagnostics(deps, body, current, diagnostics);
     if (cut === null && diagnostics.size === 0 && (current.kind === "NewExpression"

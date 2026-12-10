@@ -21,7 +21,7 @@ import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
 import { captureNode, expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import type { SyntaxCaptureContext } from "./syntax-support.js";
-import type { RawStaticFamilyQualifier, RawSymbolTarget } from "./contract.js";
+import type { RawStaticFamilyQualifier, RawSymbolTarget, RawWriteSite } from "./contract.js";
 import { authoredNumericType, capturePragmas, originOf, writtenCompoundAssignmentKinds } from "./syntax-support.js";
 import { classQualifierTerminalOf, isModuleBindingKind, readLayoutDescriptor, readLayoutSelector } from "../ir-hir/index.js";
 import { captureFileDiagnostics } from "./diagnostics.js";
@@ -5064,43 +5064,56 @@ function captureDiagnosticCoverage(scope: CaptureScope, diagnostics: readonly Di
     const group = groups.get(index);
     if (group === undefined || group === null) { rows.push({ kind: "unavailable", root }); continue; }
     const obligations: RawConstraint[] = [];
-    let returnSite: NodeId | null | undefined;
+    let writeSite: Node | null | undefined;
+    let complete = true;
     for (const edge of group) {
       if (!admit(scope, "facts")) return null;
       const [leftEvidence, rightEvidence] = backingEndpoints(edge);
+      if (writeSite !== null) {
+        const site = checkedWriteSite(scope, edge, leftEvidence, rightEvidence);
+        writeSite = writeSite === undefined || writeSite === site ? site : null;
+      }
+      if (!complete) continue;
       const left = endpoint(leftEvidence);
-      if (left === undefined) break;
+      if (left === undefined) { complete = false; continue; }
       const right = endpoint(rightEvidence);
-      if (right === undefined) break;
+      if (right === undefined) { complete = false; continue; }
       const context = { diagnostic: root, root, site: source(edge.site), application: null };
       switch (edge.kind) {
         case "operator": obligations.push({ ...context, kind: "operator", operation: source(edge.operation), left, right }); break;
         case "index": obligations.push({ ...context, kind: "index", access: source(edge.access), receiver: left, index: right }); break;
         case "write-fit": obligations.push({ ...context, kind: "write-fit", source: left, destination: right }); break;
       }
-      if (returnSite !== null) {
-        const statement = checkedReturnSite(scope, edge, leftEvidence, rightEvidence);
-        returnSite = returnSite === undefined || returnSite === statement ? statement : null;
-      }
     }
     if (scope.meter.refusal !== null) return null;
-    if (obligations.length !== group.length) { rows.push({ kind: "unavailable", root }); continue; }
-    rows.push({ kind: "complete", root, obligations,
-      purpose: returnSite == null ? { kind: "other" } : { kind: "return", statement: returnSite } });
+    let purpose: RawWriteSite | undefined;
+    if (writeSite != null) {
+      if (!complete && !admit(scope, "facts")) return null;
+      const node = scope.ownNodes.get(writeSite);
+      if (node === undefined) return throwInvariant(invariant("A rejected write must belong to its checked module."));
+      purpose = scope.checked.ast.kindName(writeSite) === "KindReturnStatement" ? { kind: "return", statement: node }
+        : { kind: "initializer", expression: node };
+    }
+    if (complete) rows.push({ kind: "complete", root, obligations, purpose: purpose ?? { kind: "other" } });
+    else rows.push(purpose === undefined ? { kind: "unavailable", root } : { kind: "unavailable", root, purpose });
   }
   return rows;
 }
 
-function checkedReturnSite(scope: CaptureScope, edge: ResolvedCheckerBackingConstraint,
-  value: ResolvedCheckedComponentEvidence, destination: ResolvedCheckedComponentEvidence): NodeId | null {
+function checkedWriteSite(scope: CaptureScope, edge: ResolvedCheckerBackingConstraint,
+  value: ResolvedCheckedComponentEvidence, destination: ResolvedCheckedComponentEvidence): Node | null {
   if (edge.kind !== "write-fit" || value.root.kind !== "value" || destination.root.kind !== "annotation"
     || edge.site !== value.root.node || !admit(scope, "edges")) return null;
   const ast = scope.checked.ast;
   const statement = ast.parent(edge.site);
-  if (statement === undefined || !admit(scope, "edges") || ast.kindName(statement) !== "KindReturnStatement"
-    || ast.as.AsReturnStatement(statement)?.Expression !== edge.site
-    || authoredReturnAnnotation(scope, statement) !== destination.root.node) return null;
-  return scope.ownNodes.get(statement) ?? null;
+  if (statement === undefined || !admit(scope, "edges")) return null;
+  const kind = ast.kindName(statement);
+  if (kind === "KindReturnStatement") return ast.as.AsReturnStatement(statement)?.Expression === edge.site
+    && authoredReturnAnnotation(scope, statement) === destination.root.node ? statement : null;
+  const declaration = kind === "KindVariableDeclaration" ? ast.as.AsVariableDeclaration(statement)
+    : kind === "KindParameter" ? ast.as.AsParameterDeclaration(statement)
+    : kind === "KindPropertyDeclaration" ? ast.as.AsPropertyDeclaration(statement) : undefined;
+  return declaration?.Initializer === edge.site && declaration.Type === destination.root.node ? edge.site : null;
 }
 
 function tupleLiteralElementAnnotation(scope: CaptureScope, parent: Node, operand: Node): Node | undefined {

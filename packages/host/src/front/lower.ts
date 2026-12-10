@@ -388,7 +388,7 @@ interface Lowering extends SuspensionConversion {
   readonly storage: Map<NodeId, RawStorageCapture>;
   readonly calls: ReadonlyMap<NodeId, RawCallSelection>;
   readonly protocols: ReadonlyMap<NodeId, RawProtocolCapture> | null;
-  readonly returnDiagnostics: ReadonlyMap<NodeId, readonly CheckerDiagnosticRef[]> | null;
+  readonly writeDiagnostics: ReadonlyMap<NodeId, readonly CheckerDiagnosticRef[]> | null;
   readonly candidateLists: Map<BodyId, Hir.HirCandidateList[]>;
   readonly expressions: Map<NodeId, Hir.Expression<Checked>>;
   readonly statements: Map<NodeId, Hir.Statement<Checked>>;
@@ -1868,7 +1868,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
     }
     case "ReturnStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ReturnStatement", expression: node.expression === null ? null : expression(lowering, node.expression),
-        tsonic: lowering.returnDiagnostics?.get(node.id) ?? null } };
+        tsonic: lowering.writeDiagnostics?.get(node.id) ?? null } };
     case "ThrowStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ThrowStatement", expression: expression(lowering, node.expression), tsonic: null } };
     case "TryStatement": {
@@ -2750,19 +2750,21 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
       protocols.set(row.node.node, row);
     }
   }
-  let returnDiagnostics: Map<NodeId, CheckerDiagnosticRef[]> | null = null;
+  let writeDiagnostics: Map<NodeId, CheckerDiagnosticRef[]> | null = null;
   for (let index = 0; index < raw.diagnosticCoverage.length; index += 1) {
     const read = admitTypePublicationStep(deps.typeWork, 1);
     if (read !== null) return publicationRefusal(raw, read);
     const row = raw.diagnosticCoverage[index];
-    if (row?.kind !== "complete" || row.purpose.kind !== "return") continue;
-    const statement = row.purpose.statement;
+    if (row === undefined) return throwInvariant(invariant("A checked diagnostic requires its coverage row."));
+    const purpose = row.purpose;
+    if (purpose?.kind !== "return" && purpose?.kind !== "initializer") continue;
+    const site = purpose.kind === "return" ? purpose.statement : purpose.expression;
     if (row.root.module !== raw.module || row.root.index !== index)
-      return throwInvariant(invariant("A rejected return requires its actual original local diagnostic."));
-    const previous = returnDiagnostics?.get(statement);
-    const retain = admitTypePublicationStep(deps.typeWork, 1, returnDiagnostics === null ? 4 : previous === undefined ? 3 : 1);
+      return throwInvariant(invariant("A rejected write requires its actual original local diagnostic."));
+    const previous = writeDiagnostics?.get(site);
+    const retain = admitTypePublicationStep(deps.typeWork, 1, writeDiagnostics === null ? 4 : previous === undefined ? 3 : 1);
     if (retain !== null) return publicationRefusal(raw, retain);
-    if (previous === undefined) (returnDiagnostics ??= new Map()).set(statement, [row.root]);
+    if (previous === undefined) (writeDiagnostics ??= new Map()).set(site, [row.root]);
     else previous.push(row.root);
   }
   const lowering: Lowering = {
@@ -2781,7 +2783,7 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls, protocols, returnDiagnostics, candidateLists: new Map(),
+    calls, protocols, writeDiagnostics, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
     authoredTypes: authoredAnnotations(raw), nativeArrayReferences: null, nativeArraySelections: null,
   };
@@ -2829,7 +2831,11 @@ export function lowerRawModule(deps: LowerModuleDeps, raw: RawModule): Result<Lo
   // Each body's captures, and its nested bodies: the bodies it directly encloses, in preorder, as the body walk recorded them.
   const actualBodies: Hir.HirBody[] = [{ body: moduleBody, owner: moduleDefinition, params: [], locals: variableLocals.get(moduleBody) ?? [], root: tree, captures: [], scopes: [],
     reachesEnd: null, suspension: null, candidateLists: lowering.candidateLists.get(moduleBody) ?? [], nestedBodies: [] }, ...lowering.bodies]
-    .map(body => ({ ...body, captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [] }));
+    .map(body => {
+      const diagnostics = writeDiagnostics?.get(body.root.id);
+      return { ...body, captures: lowering.captures.get(body.body)?.ordered ?? [], nestedBodies: structure.children.get(body.body) ?? [],
+        ...(diagnostics === undefined ? {} : { initializerDiagnostics: diagnostics }) };
+    });
   const bodyRows = new Map(actualBodies.map(body => [body.body, body]));
   const bodies = actualBodies.map(body => ({ ...body, locals: [...body.locals, ...body.captures.map((reference, index): Hir.HirLocal => {
     const source = bodyRows.get(reference.body)?.locals[reference.local];

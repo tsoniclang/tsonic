@@ -3179,6 +3179,30 @@ function readyChecked({ checked, interner, typeWork, snapshot, owner, classDescr
     classDescriptionOf: owner === undefined ? classDescriptionOf : owner.classDescriptionOf };
 }
 
+test("a rejected conditional initializer retains its checker diagnostic without rejecting an independent initializer", () => {
+  const program = ready(`type Greeting = "Hello" | "World";
+    export function run(flag:boolean):boolean {
+      const invalid:Greeting = flag ? "Hello" : "wrong";
+      const healthy:boolean = flag;
+      return healthy;
+    }`);
+  const [diagnostic] = program.checked.checkerDiagnostics;
+  assert.equal(diagnostic.code.number, 2322);
+  const [invalid, healthy] = program.checked.tree.statements.nodes[1].body.statements.nodes
+    .slice(0, 2).map(row => row.declarationList.declarations.nodes[0]);
+  const solve = declaration => {
+    const group = program.inputs.groups.find(row => row.bodies.includes(declaration.tsonic.initializer));
+    return program.database.run(program.queries.solutionOf, group.id);
+  };
+  assert.equal(invalid.tsonic.declaredType.kind, "available");
+  assert.equal(invalid.initializer.tsonic.views.read.kind, "available");
+  const refused = solve(invalid);
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused.diagnostics.length, 1);
+  assert.equal(refused.diagnostics[0] === diagnostic, true);
+  assert.equal(solve(healthy).kind, "completed");
+});
+
 test("WT-1 actual add declaration computes once when total requests it cold or warm", async tester => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const source = `

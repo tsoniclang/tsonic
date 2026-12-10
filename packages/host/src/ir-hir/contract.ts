@@ -5173,6 +5173,7 @@ export type HirSuspension =
 
 export interface HirBody {
   readonly body: BodyId;
+  readonly initializerDiagnostics?: readonly CheckerDiagnosticRef[];
   readonly owner: DefId;
   readonly params: readonly HirParam[];
   readonly locals: readonly HirLocal[];

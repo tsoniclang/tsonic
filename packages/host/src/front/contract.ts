@@ -432,13 +432,17 @@ export interface RawLexicalCallee {
   readonly formal: RawNodeRef;
 }
 
+export type RawWriteSite =
+  | { readonly kind: "return"; readonly statement: NodeId }
+  | { readonly kind: "initializer"; readonly expression: NodeId };
+
 export type RawDiagnosticCoverage =
-  | { readonly kind: "unavailable"; readonly root: RawDiagnosticReference }
+  | { readonly kind: "unavailable"; readonly root: RawDiagnosticReference; readonly purpose?: RawWriteSite }
   | { readonly kind: "complete"; readonly root: RawDiagnosticReference;
       readonly obligations: readonly RawConstraint[];
       readonly purpose:
         | { readonly kind: "alternative-applicability"; readonly invocation: RawNodeRef; readonly notes: readonly RawDiagnosticReference[] }
-        | { readonly kind: "return"; readonly statement: NodeId }
+        | RawWriteSite
         | { readonly kind: "other" } };
 
 export type RawConstraint =
