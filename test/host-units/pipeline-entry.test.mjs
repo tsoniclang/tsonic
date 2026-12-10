@@ -10457,8 +10457,37 @@ test("finite template type annotations retain the checked literals, operands and
     && initializer.mir.blocks.every(block => block.statements.length === 0), true);
   const nonfinite = analysisInput(fixture, "sdk-minimal", 'export type Open = `${string}`;');
   assert.throws(() => analyzeHostProgram(nonfinite), /actual finite checked string result/u);
-  const runtime = analysisInput(fixture, "sdk-minimal", 'export const greeting = `left-${true}`;');
-  assert.throws(() => analyzeHostProgram(runtime), /checked annotation not implemented: TemplateExpression/u);
+});
+
+test("runtime template spans retain their checked operands and cooked fragments, including an original operand error", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const run = expression => analysisInput(fixture, "sdk-minimal",
+    'export function label(value:string, flag:boolean):string {return `\\u03bb${value}:{${' + expression + '}}`;}',
+    ["label"]);
+  const literalInput = analysisInput(fixture, "sdk-minimal", 'export const greeting = `left-${true}`;');
+  const literal = captureSourceBarrier(literalInput);
+  assert.equal(literal.kind, "ok", literal.diagnostics[0]?.message);
+  const literalModule = literal.value.modules.find(row => row.module.module === literalInput.snapshot.entryPoint).module;
+  const initializer = literalModule.tree.statements.nodes[0].declarationList.declarations.nodes[0].initializer;
+  assert.equal(initializer.kind, "TemplateExpression");
+  assert.deepEqual([initializer.head.text, initializer.templateSpans.nodes[0].expression.kind,
+    initializer.templateSpans.nodes[0].literal.text], ["left-", "TrueKeyword", ""]);
+  const input = run("flag");
+  const result = captureSourceBarrier(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const checked = result.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const template = checked.tree.statements.nodes[0].body.statements.nodes[0].expression;
+  assert.equal(template.kind, "TemplateExpression");
+  assert.equal(template.tsonic.views.read.kind, "available");
+  assert.deepEqual([template.head.text, ...template.templateSpans.nodes.map(span => span.literal.text)], ["λ", ":{", "}"]);
+  assert.deepEqual(template.templateSpans.nodes.map(span => [span.expression.text, span.expression.tsonic.role,
+    span.expression.tsonic.resolution.kind, span.literal.kind]), [["value", "value", "local", "TemplateMiddle"],
+    ["flag", "value", "local", "TemplateTail"]]);
+  const broken = analyzeHostProgram(run("missing"));
+  assert.equal(broken.kind, "refused");
+  assert.deepEqual(broken.diagnostics.map(row => [row.code.rendered, row.site.origin.length]), [["TS2304", 7]]);
 });
 
 test("closed keyof and indexed access annotations publish the actual checker results without a runtime member access", async () => {

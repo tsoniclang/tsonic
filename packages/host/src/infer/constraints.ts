@@ -754,6 +754,9 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": yield node.operand; return;
     case "BinaryExpression": yield node.left; yield node.right; return;
     case "ConditionalExpression": yield node.condition; yield node.whenTrue; yield node.whenFalse; return;
+    case "TemplateExpression":
+      for (const span of node.templateSpans.nodes) yield span.expression;
+      return;
     case "CallExpression": case "NewExpression":
       if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword") yield node.expression;
       if (node.arguments !== null)
@@ -785,7 +788,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   if (node.kind === "AwaitExpression" || node.kind === "YieldExpression") {
     collectOriginalFact(deps, node.tsonic.protocol, diagnostics);
     fact = node.tsonic.views.read;
-  } else if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression") fact = node.tsonic.views.read;
+  } else if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression" || node.kind === "TemplateExpression") fact = node.tsonic.views.read;
   else if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) fact = node.tsonic.views.read;
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;

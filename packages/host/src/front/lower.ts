@@ -75,7 +75,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "EnumDeclaration", "EnumMember", "ConstKeyword",
   "CallSignature", "ConstructSignature", "FunctionType", "ConstructorType", "MethodSignature", "IndexSignature", "GetAccessor", "SetAccessor", "TypeReference", "TypeQuery", "ImportType", "UnionType", "IntersectionType",
   "ArrayType", "TupleType", "NamedTupleMember", "OptionalType", "RestType", "TypeOperator", "IndexedAccessType", "ConditionalType", "InferType", "ThisType", "TypePredicate", "LiteralType", "ParenthesizedType", "MappedType",
-  "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
+  "TemplateLiteralType", "TemplateLiteralTypeSpan", "TemplateExpression", "TemplateSpan", "TemplateHead", "TemplateMiddle", "TemplateTail",
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
   "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
 
@@ -1508,6 +1508,11 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       return { kind: "complete", value: { ...headerOf(node), kind: "Identifier", text: node.text, tsonic: { core: coreOf(lowering, node.id),
         role: "value", value: value.value, resolution, ...(predicate === undefined ? {} : { presenceGuard: predicate }) } } };
     }
+    case "TemplateExpression":
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, head: { ...node.head, tsonic: null },
+        templateSpans: { loc: node.templateSpans.loc, nodes: node.templateSpans.nodes.map(span => ({
+          ...headerOf(span), kind: span.kind, expression: expression(lowering, span.expression), literal: { ...span.literal, tsonic: null }, tsonic: null })) },
+        tsonic: { core: coreOf(lowering, node.id), ...value.value } } };
     case "ConditionalExpression":
       return { kind: "complete", value: { ...headerOf(node), kind: "ConditionalExpression",
         condition: expression(lowering, node.condition), questionToken: token(node.questionToken),
@@ -2185,7 +2190,9 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
   let statementIndex = 0;
   for (const child of iterateChildrenOfSyntax(node)) {
     if (work.kind === "expression") {
-      if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
+      if (node.kind === "TemplateExpression" && child.kind === "TemplateSpan")
+        yield { kind: "expression", node: child.expression, owner };
+      else if (node.kind === "ObjectLiteralExpression" && child.kind === "PropertyAssignment")
         yield { kind: "expression", node: child.initializer, owner };
       else if (node.kind === "ObjectLiteralExpression" && child.kind === "MethodDeclaration") {
         const methodOwner = ownerOf(child.id);
