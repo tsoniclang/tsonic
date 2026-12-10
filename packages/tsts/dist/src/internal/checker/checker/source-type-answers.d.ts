@@ -46,6 +46,7 @@ export declare function retainDirectErrorSource(checker: Checker, result: Node, 
 export declare function retainHeritageFailure(checker: Checker, operand: Node, cause: Diagnostic | undefined): void;
 export declare function completedCallErrorAnswer(checker: Checker, node: Node | undefined, admits: CheckerDiagnosticMembership | undefined): SourceTypeAnswer | undefined;
 export declare function retainErrorOperandSource(checker: Checker, result: Node | undefined, mode: CheckMode, left: Node | undefined, right?: Node): void;
+export declare function directPropertyAnnotation(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedRequiredPropertySource(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedRequiredPropertyAnnotation(checker: Checker, property: Symbol, type: Type): Node | undefined;
 export declare function completedAnnotationSource(checker: Checker, annotation: Node | undefined, type: Type): Node | undefined;

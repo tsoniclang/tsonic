@@ -1292,6 +1292,58 @@ test("a field on a parenthesized allocation uses its own qualified construction 
   }
 });
 
+test("mapped reads and writes use the value of this mapping at this receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = await nativeInt32Input(fixture, `
+    type Slots<Key extends string, Value> = { [P in Key]:Value };
+    type Fixed = { [P in "id"]:Native };
+    type Replaced<T> = { [P in keyof T]:number };
+    type Named = Slots<"id",Native>;
+    type Width = Native;
+    type Defaults<Key extends string, Value=Native, Stored=Value> = { [P in Key]:Stored };
+    interface Model { id:Native; }
+    interface Other { id:number; }
+    type Copy<T> = { [P in keyof T]:T[P] };
+    type Maybe<T> = { [P in keyof T]?:T[P] };
+    type FromOther = { [P in keyof Model]:Other[P] };
+    export function use(exact:Slots<"id",Native>, wide:Slots<"id",number>,
+      fixed:Fixed, replaced:Replaced<Model>, named:Named, omitted:Defaults<"id">,
+      copy:Copy<Model>, other:FromOther, optional:Maybe<Model>, wrapped:Slots<"id",Width>):void {
+      exact.id = exact.id; wide.id = wide.id; fixed.id = fixed.id; replaced.id = replaced.id;
+      named.id = named.id; omitted.id = omitted.id;
+      copy.id = copy.id; other.id = other.id;
+      optional.id = optional.id;
+      wrapped.id = wrapped.id;
+    }`, true, ["use"]);
+  const result = captureSourceBarrier(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const { checked, types, modules } = result.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const callable = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const expected = new Map([["exact", "int32"], ["wide", "float64"], ["fixed", "int32"], ["replaced", "float64"],
+    ["named", "int32"], ["omitted", "int32"], ["copy", "int32"], ["other", "float64"], ["optional", "int32"], ["wrapped", "int32"]]);
+  const check = (id, name, role) => {
+    const selected = fixture.types.readType(types, id);
+    if (name === "optional") assert.equal(selected.kind, "optional", role);
+    const value = name === "optional" ? fixture.types.readType(types, selected.value) : selected;
+    assert.deepEqual(value, { kind: "primitive", primitive: expected.get(name) }, name + ":" + role);
+  };
+  for (const parameter of callable.parameters.nodes) {
+    const shape = fixture.types.readType(types, parameter.type.tsonic.type.value);
+    assert.equal(shape.kind, "shape");
+    assert.equal(shape.members.length, 1);
+    for (const operation of ["read", "write"]) check(shape.members[0][operation], parameter.name.text, operation);
+  }
+  const body = checked.bodies.get(callable.tsonic.body);
+  const accesses = fixture.hir.walkSyntaxTree(body.root, []).filter(node => node.kind === "PropertyAccessExpression");
+  assert.equal(accesses.length, 20);
+  for (const access of accesses) {
+    const selected = access.tsonic.role === "assignment-target" ? access.tsonic.place.value.write : access.tsonic.value.views.read;
+    check(selected.value, access.expression.text, access.tsonic.role);
+  }
+});
+
 test("checked class field access retains the native primitive of its actual declaration", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

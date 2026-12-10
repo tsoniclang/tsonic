@@ -134,8 +134,8 @@ function isCompletedSourceType(checker, node, type) {
     return links?.resolvedType === type && links.resolutionFailure === undefined
         && links.grammarFailure === undefined && links.declarationFailure === undefined;
 }
-function requiredPropertyAnnotation(checker, property, type) {
-    if (type === checker.errorType || (property.Flags & (SymbolFlagsProperty | SymbolFlagsOptional | SymbolFlagsTransient)) !== SymbolFlagsProperty)
+export function directPropertyAnnotation(checker, property, type) {
+    if (type === checker.errorType || (property.Flags & (SymbolFlagsProperty | SymbolFlagsTransient)) !== SymbolFlagsProperty)
         return undefined;
     const declaration = property.ValueDeclaration;
     if (declaration === undefined || !IsPropertySignatureDeclaration(declaration) || property.Declarations?.length !== 1
@@ -144,10 +144,10 @@ function requiredPropertyAnnotation(checker, property, type) {
     return Node_Type(declaration);
 }
 export function completedRequiredPropertySource(checker, property, type) {
-    return completedAnnotationSource(checker, requiredPropertyAnnotation(checker, property, type), type);
+    return (property.Flags & SymbolFlagsOptional) !== 0 ? undefined : completedAnnotationSource(checker, directPropertyAnnotation(checker, property, type), type);
 }
 export function completedRequiredPropertyAnnotation(checker, property, type) {
-    const annotation = requiredPropertyAnnotation(checker, property, type);
+    const annotation = (property.Flags & SymbolFlagsOptional) !== 0 ? undefined : directPropertyAnnotation(checker, property, type);
     return isCompletedSourceType(checker, unparenthesizedTypeSource(checker, annotation), type) ? annotation : undefined;
 }
 export function completedAnnotationSource(checker, annotation, type) {
