@@ -126,6 +126,50 @@ test("open class member MIR uses its own declaration slots without scheduling ph
   assert.deepEqual([left, right], pair.tsonic.parameters.map(parameter => ({kind:"param", parameter:parameter.declaration})));
 });
 
+test("omitted formals, instance initializers and virtual self calls keep declaration code separate from execution", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Cell<T>{
+      ready:boolean=true;
+      constructor(public value:T,public other:T=value){}
+      helper():T{return this.other;}
+      read():T{return this.helper();}
+    }
+    export function expose(value:Cell<boolean>):Cell<boolean>{return value;}
+  `, ["expose"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [klass] = module.tree.statements.nodes;
+  const [field, constructor, helper, read] = klass.members.nodes;
+  const initializer = constructor.parameters.nodes[1].tsonic.initializer;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
+  const rows = new Map([...typed.value.bodies.values()].filter(body => typed.value.declarationEntriesOf(body) !== null)
+    .map(body => [body.body, body]));
+  assert.equal(rows.size, 5);
+  for (const [id, provided] of [[field.tsonic.initializer,[0]], [initializer,[0]], [constructor.tsonic.body,[2,1]],
+    [helper.tsonic.body,[0]], [read.tsonic.body,[0]]]) {
+    const body = rows.get(id);
+    assert.ok(body);
+    assert.deepEqual(typed.value.declarationEntriesOf(body), provided);
+    assert.equal(typed.value.required.operationsByBody.has(id), false);
+    assert.equal(body.classReceiver.declaration.owner, klass.tsonic.definition);
+    const mir = analyzed.value.mir.get(instanceKey({ body: id, bindings: body.bindings }));
+    assert.deepEqual(mir.entries.map(entry => entry.provided).sort((left, right) => right-left), provided);
+    if (id === read.tsonic.body) {
+      const calls = mir.blocks.map(block => block.terminator).filter(transfer => transfer.kind === "call");
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].callee.kind, "virtual");
+      assert.equal(calls[0].callee.slot.carrier, body.classReceiver.storage);
+      assert.equal(calls[0].callee.slot.decision.advertised.declaration, helper.tsonic.definition);
+    }
+  }
+});
+
 test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
   const { input, captured, box, run, unselected, read, peerRead, call } = await captureDispatch();
   const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));

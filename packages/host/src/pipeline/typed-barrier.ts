@@ -32,7 +32,8 @@ import { createSourceSemanticDatabase } from "./semantic-queries.js";
 import { pipelineWiring } from "./wiring.js";
 import { analysisStop } from "./analysis-stop.js";
 import { selectExternalEntries, type ExternalEntrySelection } from "./external-entries.js";
-import { prepareRequiredExecutions, visitCallableEntries, type RequiredBody, type RequiredExecutions } from "./required-executions.js";
+import { prepareRequiredExecutions, type RequiredBody, type RequiredExecutions } from "./required-executions.js";
+import { prepareClassDeclarationCode } from "./class-declaration-code.js";
 import { planModuleInitialization } from "./module-initialization.js";
 
 function fail(message: string): never {
@@ -900,48 +901,11 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     constantEntries.set(selected.body, [selected.placed.signature.parameters.length]);
   }
   const constantEntriesOf = (body: TirBody): readonly number[] | null => constantEntries?.get(body) ?? null;
-  let declarationEntries: Map<TirBody, number[]> | null = null;
-  if (!diagnosed && required.value.openClasses !== null) for (const klass of required.value.openClasses) {
-    const header = chargeWork(account, 2);
-    if (header !== null) return verificationStop(header);
-    const members = klass.members.nodes;
-    for (let position = 0; position < members.length; position++) {
-      const paid = chargeWork(account, 1);
-      if (paid !== null) return verificationStop(paid);
-      const member = members[position];
-      if (member === undefined) return fail("A reached class has a dense member inventory.");
-      if (member.kind !== "Constructor" && member.kind !== "MethodDeclaration" && member.kind !== "GetAccessor" && member.kind !== "SetAccessor") continue;
-      const body = member.tsonic.body;
-      if (body === null) continue;
-      const reserve = chargeWork(account, 1 + body.length) ?? chargeResultEntries(account, 1);
-      if (reserve !== null) return verificationStop(reserve);
-      const template = requireBody({ body, bindings: parametric });
-      if (template.kind === "refused") return refusal(template);
-      if (template.kind === "no-result") return refusal();
-      if (template.value.classReceiver === undefined) continue;
-      if (template.value.owner !== member.tsonic.definition || template.value.classReceiver.declaration.owner !== klass.tsonic.definition)
-        return fail("An open member belongs to its actual checked class declaration.");
-      const operands = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
-      if (operands !== null) return verificationStop(operands);
-      const instance: BodyInstance = { body, bindings: { kind: "instantiated", bindings: template.value.lexicalBindings } };
-      const demand = admit({ kind: "artifact", instance });
-      if (demand !== null) return verificationStop(demand);
-      const selected = requireBody(instance);
-      if (selected.kind === "refused") return refusal(selected);
-      if (selected.kind === "no-result") return refusal();
-      const growth = chargeWork(account, 1) ?? chargeResultEntries(account, declarationEntries === null ? 3 : 2);
-      if (growth !== null) return verificationStop(growth);
-      const entries: number[] = [];
-      const stop = visitCallableEntries(readSignature(source.types, selected.value.signature), account, provided => {
-        const hold = chargeResultEntries(account, 1);
-        if (hold === null) entries.push(provided);
-        return hold;
-      });
-      if (stop !== null) return verificationStop(stop);
-      (declarationEntries ??= new Map()).set(selected.value, entries);
-    }
-  }
-  const declarationEntriesOf = (body: TirBody): readonly number[] | null => declarationEntries?.get(body) ?? null;
+  const declarations = prepareClassDeclarationCode(diagnosed ? null : required.value.openClasses, parametric, source.types, account, admit, requireBody, fail);
+  if (declarations.kind === "no-result") return refusal();
+  if (declarations.kind === "refused") return refusal(declarations);
+  if (declarations.kind !== "complete") return verificationStop(declarations);
+  const declarationEntriesOf = (body: TirBody): readonly number[] | null => declarations.value?.get(body) ?? null;
   const layoutOnly = ({ body, root }: TirBody): boolean => source.layoutOperands?.has(body) === true ||
     root.kind !== "SourceFile" && root.kind !== "Block" && layoutBindingOf(root) !== null;
   for (let index = 0; index < attachments.length; index += 1) {

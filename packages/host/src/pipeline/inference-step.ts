@@ -164,10 +164,12 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         if (stopped !== null) return stopped;
         if (qualifier === null) return fail("A replayed static call must retain its actual class qualifier.");
         target = { kind: "ordinary", qualifier };
-      } else if (term.kind === "array" || term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
+      } else if (term.kind === "array" || term.kind === "self" || term.kind === "merged-interface"
+        || term.kind === "declared" && term.facet === "instance" && term.extent === null) {
         const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
         if (operand === null) return fail("A replayed method call requires its checked receiver.");
         const lexical = operand.kind === "SuperKeyword";
+        if (lexical && term.kind !== "declared") return fail("A replayed base call requires its actual base class carrier.");
         if (!lexical && term.kind === "declared" && api.role === "api-signature" && deps.nativeMethodHoldingOf !== null) {
           const authority = chargeWork(account, 2 + api.declaration.length + term.definition.length);
           if (authority !== null) return authority;
