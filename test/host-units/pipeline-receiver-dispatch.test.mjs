@@ -339,6 +339,25 @@ test("a constructed class receiver demands the selected method entry, not its lo
   assert.equal(selectedCall.callee.receiver, call.tsonic.application.value.receiver);
 });
 
+test("ordinary structural parameters return the original reference with an unrelated provider registered", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture);
+  for (const annotation of ["Box", "{ readonly enabled: boolean }"]) {
+    const raw = create(`type Box = { readonly enabled: boolean };
+      export function keep(first: ${annotation}, second: ${annotation}) { return second; }`);
+    const input = { ...raw, snapshot: { ...raw.snapshot, contributions: { ...raw.snapshot.contributions,
+      externalEntries: [{ module: raw.snapshot.entryPoint, name: "keep" }] } } };
+    const { result, summaries } = observeAnalysis(() => analyzeHostProgram(input));
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(body => body.kind === "selected" && body.tir.owner.endsWith(";keep]"));
+    const summary = bodySummaries(summaries, selected.instance).find(row => row.key.execution.provided === 2);
+    const producers = summary.arena.origins[summary.result].producers.map(bound =>
+      summary.arena.producers[summary.arena.boundProducers[bound].producer]);
+    assert.deepEqual(producers.map(row => [row.kind, row.index, row.path]), [["parameter", 1, null]]);
+  }
+});
+
 test("a registered declaration provider does not erase observed ordinary class storage", async () => {
   const fixture = await loadFrontFixture();
   const { create } = layoutInput(fixture);

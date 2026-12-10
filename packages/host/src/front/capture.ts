@@ -4748,15 +4748,16 @@ function coreFacts(node: RawNodeRef, scope: CaptureScope, noLayoutQuery: boolean
 
 function sourceStorageRepresentation(scope: CaptureScope, kind: string, node: NodeId, annotation: RawTypeId | null): boolean {
   if (kind === "KindClassDeclaration" || kind === "KindClassExpression" || kind === "KindConstructor"
-    || kind === "KindPropertyDeclaration" || kind === "KindPropertySignature" || kind === "KindInterfaceDeclaration"
+    || kind === "KindPropertyDeclaration" || kind === "KindPropertySignature" || kind === "KindInterfaceDeclaration" || kind === "KindTypeAliasDeclaration"
     || kind === "KindFunctionDeclaration" || kind === "KindMethodDeclaration"
     || kind === "KindMethodSignature" || kind === "KindGetAccessor") return true;
   if (kind !== "KindParameter" && annotation === null) return false;
   if (!admit(scope, "edges")) return false;
   if (annotation !== null) {
     const form = scope.tables.types[annotation]?.form;
-    if (form?.kind !== "available" || (form.value.kind !== "declared" || form.value.facet !== "instance")
-      && form.value.kind !== "merged-interface-dependency" || form.value.nativeArrayReadonly !== null) return false;
+    if (form?.kind !== "available" || !(form.value.kind === "structure" ||
+      (form.value.kind === "declared" && form.value.facet === "instance" || form.value.kind === "merged-interface-dependency")
+      && form.value.nativeArrayReadonly === null)) return false;
   }
   const source = scope.syntaxOf(node);
   if (source === undefined || source.parent === null) return false;
